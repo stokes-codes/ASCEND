@@ -624,6 +624,36 @@ test("a dodge that covers too much ground is pulled back along its own path", fu
     near(back.z / back.x, 80 / 60)
 end)
 
+test("a pull-back with a clear path still reaches the allowed point", function()
+    local current = vector.create(60, 5, 80)
+    local allowed = DodgeLimit.clamp(vector.create(0, 3, 0), current, 0.53)
+    local safe = DodgeLimit.stopBeforeWall(current, allowed, nil)
+    equal(safe.x, allowed.x)
+    equal(safe.y, allowed.y)
+    equal(safe.z, allowed.z)
+end)
+
+test("a pull-back stops in front of a wall instead of snapping through it", function()
+    local current = vector.create(40, 7, 0)
+    local allowed = vector.create(20, 7, 0)
+    local safe = DodgeLimit.stopBeforeWall(current, allowed, 8)
+    equal(safe.y, 7)
+    near(safe.x, 33, "8 studs to the wall, then 1 stud of body gap")
+    near(safe.z, 0)
+    if safe.x <= 32 then
+        error("the pull-back entered the wall")
+    end
+end)
+
+test("a pull-back already against a wall stays put", function()
+    local current = vector.create(40, 4, 2)
+    local allowed = vector.create(10, 4, 2)
+    local safe = DodgeLimit.stopBeforeWall(current, allowed, 0.4)
+    equal(safe.x, 40)
+    equal(safe.z, 2)
+    equal(safe.y, 4)
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} combat checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end

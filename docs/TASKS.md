@@ -248,3 +248,15 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   in-memory Floor 1 settlement and listener cleanup with simulated players.
 - [ ] Test real client arrival, missed initial snapshots (C13 pending), two
   Studio clients, victory timing and input devices. Durability remains a gate.
+
+### G01 follow-up after #53
+
+Static follow-up for the six Low notes on merged PR #53. G01 owner and status stay
+unchanged. No Studio playtest is claimed.
+
+- Cached pose joints and dodge `RaycastParams` in `CombatController`.
+- Server dodge pull-back now stops at a wall instead of snapping through it.
+- `CombatEffects.prepare` skips parts that cannot be cloned.
+- Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
+- `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.
+

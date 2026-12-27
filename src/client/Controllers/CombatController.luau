@@ -13,6 +13,8 @@ local ActionGate = require(script.Parent.Parent.Combat.ActionGate)
 local AimAssist = require(script.Parent.Parent.Combat.AimAssist)
 local DashCurve = require(script.Parent.Parent.Combat.DashCurve)
 local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
+local PoseJoints = require(script.Parent.Parent.Combat.PoseJoints)
+local RemoteGate = require(script.Parent.Parent.Combat.RemoteGate)
 local Timing = require(script.Parent.Parent.Combat.Timing)
 local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
@@ -84,6 +86,13 @@ function CombatController.new(): Controller
     local lastAction = ""
     local lastAttackAt = -math.huge
     local onRefused: (string, string) -> () = function() end
+    local remoteGate = RemoteGate.new()
+    local poseCache: { character: Model, joints: { Instance } }? = nil
+    local wallParams = RaycastParams.new()
+    wallParams.FilterType = Enum.RaycastFilterType.Exclude
+    wallParams.RespectCanCollide = true
+    local wallCharacter: Model? = nil
+    local wallEnemies: Instance? = nil
 
     local function findEnemy(enemyId: string): Model?
         local enemies = Workspace:FindFirstChild("Enemies")
@@ -163,11 +172,41 @@ function CombatController.new(): Controller
         end
     end
 
+    local function poseJoints(character: Model): { Instance }
+        local cached = poseCache
+        if cached and cached.character == character then
+            local stale = false
+            for _, joint in cached.joints do
+                if joint.Parent == nil then
+                    stale = true
+                    break
+                end
+            end
+            if not stale then
+                return cached.joints
+            end
+        end
+        local joints: { Instance } = {}
+        for _, joint in character:GetDescendants() do
+            if PoseJoints.usable(joint.Name, joint.ClassName, joint:IsA("Motor6D")) then
+                table.insert(joints, joint)
+            end
+        end
+        poseCache = { character = character, joints = joints }
+        return joints
+    end
+
+    local function refreshWallFilter(character: Model)
+        local enemies = Workspace:FindFirstChild("Enemies")
+        if wallCharacter ~= character or wallEnemies ~= enemies then
+            wallParams.FilterDescendantsInstances = { character, enemies } :: { any }
+            wallCharacter = character
+            wallEnemies = enemies
+        end
+    end
+
     local function castWalls(body: Body): DashCurve.Cast
-        local params = RaycastParams.new()
-        params.FilterType = Enum.RaycastFilterType.Exclude
-        params.FilterDescendantsInstances = { body.character, Workspace:FindFirstChild("Enemies") } :: { any }
-        params.RespectCanCollide = true
+        refreshWallFilter(body.character)
         return function(from: vector, move: vector): (number?, vector?)
             local forward = vector.normalize(move)
             local side = vector.create(-forward.z, 0, forward.x) * (BODY * 0.9)
@@ -176,7 +215,7 @@ function CombatController.new(): Controller
             for _, height in WALL_HEIGHTS do
                 for offset = -1, 1 do
                     local start = from + side * offset + vector.create(0, height, 0)
-                    local result = Workspace:Raycast(start :: any, (forward * (length + BODY)) :: any, params)
+                    local result = Workspace:Raycast(start :: any, (forward * (length + BODY)) :: any, wallParams)
                     if result and (not nearest or result.Distance - BODY < nearest) then
                         nearest, normal = result.Distance - BODY, result.Normal :: any
                     end
@@ -223,7 +262,14 @@ function CombatController.new(): Controller
 
     local function send(id: string)
         local body, combatAction = getBody(), remote
-        if not body or not combatAction then
+        if not body then
+            return
+        end
+        if not combatAction then
+            if RemoteGate.missing(remoteGate) then
+                warn("[ASCEND] CombatAction is not ready, so this combat key was not sent")
+            end
+            onRefused(id, "Waiting")
             return
         end
         stopGuard()
@@ -289,6 +335,7 @@ function CombatController.new(): Controller
         local body = getBody()
         if not body then
             dash, facing, playing = nil, nil, nil
+            poseCache = nil
             stopGuard()
             return
         end
@@ -331,10 +378,10 @@ function CombatController.new(): Controller
                 playing = nil
             end
             local pose, weight = CombatPose.sample(action.name, progress)
-            for _, joint in body.character:GetDescendants() do
+            for _, joint in poseJoints(body.character) do
                 local target = pose[joint.Name]
                 -- Runs after the normal animation, so it only replaces the joints it names.
-                if target and (joint:IsA("Motor6D") or joint.ClassName == "AnimationConstraint") then
+                if target then
                     local rotation = CFrame.Angles(0, math.rad(target.yaw), 0) * CFrame.Angles(math.rad(target.pitch), 0, 0)
                     local motor = joint :: any
                     motor.Transform = motor.Transform:Lerp(rotation, weight)
@@ -412,11 +459,18 @@ function CombatController.new(): Controller
 
     local function withRemote(name: string, handle: (RemoteEvent) -> ())
         task.spawn(function()
-            local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
-            local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
-            local event = network and network:WaitForChild(name, REMOTE_TIMEOUT)
-            if event and event:IsA("RemoteEvent") then
-                handle(event)
+            while true do
+                local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
+                local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
+                local event = network and network:WaitForChild(name, REMOTE_TIMEOUT)
+                if event and event:IsA("RemoteEvent") then
+                    handle(event)
+                    return
+                end
+                if RemoteGate.loadFailed(remoteGate, name) then
+                    warn(`[ASCEND] {name} did not load; combat will keep waiting`)
+                end
+                task.wait(5)
             end
         end)
     end
