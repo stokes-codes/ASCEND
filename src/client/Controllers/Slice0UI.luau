@@ -266,15 +266,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local xpTrack, xpFill, xpLabel = createBar(sanctuary, "XPBar", "XPFill", 0.22, "xp", "gold")
     xpTrack.Position = UDim2.fromScale(0.04, 0.22)
     xpTrack.Size = UDim2.fromScale(0.92, 0.06)
-    local waitingLabel = createText(sanctuary, "Waiting", Theme.copy.chooseFlame, 12, UDim2.fromScale(0.04, 0.29))
-    waitingLabel.Size = UDim2.fromScale(0.92, 0.06)
-    waitingLabel.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.styleLabel(waitingLabel, 13, "gold", true)
-
     local cardRow = Instance.new("Frame")
     cardRow.Name = "PowerCards"
     cardRow.BackgroundTransparency = 1
-    cardRow.Position = UDim2.fromScale(0.04, 0.36)
+    cardRow.Position = UDim2.fromScale(0.04, 0.30)
     cardRow.Size = UDim2.fromScale(0.92, 0.42)
     cardRow.Parent = sanctuary
     local cardLayout = Instance.new("UIListLayout")
@@ -562,7 +557,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         local inCombat = latestRun ~= nil
             and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
             and sanctuary.Visible == false
-        enemyPanel.Visible = inCombat and (showContext or living > 0)
+        enemyPanel.Visible = inCombat and showContext
         if not Theme.needsEnemyFallback(living, billboards) then
             clearEnemyFallback()
             return
@@ -604,7 +599,11 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 enemyFallbackRows[enemyId] = nil
             end
         end
-        enemyFallback.Size = UDim2.fromScale(0.9, math.min(0.4, 0.12 * rows))
+        enemyFallback.Size = UDim2.fromScale(0.9, math.min(0.46, 0.14 * rows))
+        local view = gui.AbsoluteSize
+        local height = math.max(view.Y, 1)
+        local grown = math.min(160, 72 + rows * 26)
+        enemyPanel.Size = UDim2.fromScale(enemyPanel.Size.X.Scale, grown / height)
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -750,13 +749,18 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function applyHudLayout()
-        local camera = Workspace.CurrentCamera
-        local view = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 720)
-        local layout = Theme.hudLayout(view.X, view.Y)
+        local view = gui.AbsoluteSize
+        if view.X <= 1 or view.Y <= 1 then
+            local camera = Workspace.CurrentCamera
+            view = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 720)
+        end
+        local width = math.max(view.X, 1)
+        local height = math.max(view.Y, 1)
+        local layout = Theme.hudLayout(width, height)
         local function place(guiObject: GuiObject, rect: Theme.LayoutRect, anchor: Vector2?)
             guiObject.AnchorPoint = anchor or Vector2.new(0, 0)
-            guiObject.Position = UDim2.fromScale(rect.x / view.X, rect.y / view.Y)
-            guiObject.Size = UDim2.fromScale(rect.w / view.X, rect.h / view.Y)
+            guiObject.Position = UDim2.fromScale(rect.x / width, rect.y / height)
+            guiObject.Size = UDim2.fromScale(rect.w / width, rect.h / height)
         end
         place(vitals, layout.vitals)
         place(runPanel, layout.run, Vector2.new(0, 0))
@@ -791,8 +795,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
         latestState = state
         paintVitals(state, previousState ~= nil)
         local showChooseFlame = UIState.chooseFlamePromptVisible(state.powerId, starterPowerRejectVisible)
-        waitingLabel.Visible = false
-        waitingLabel.Text = ""
 
         if state.powerId ~= nil then
             sanctuaryTitle.Text = Theme.copy.flameSelected
@@ -908,7 +910,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
             skipPendingRunId = nil
         end
         latestRun = run
-        if run.phase == "Combat" or run.phase == "Boss" then
+        if run.phase == "Boss" then
+            runLabel.Text = "Floor " .. tostring(run.floor) .. "  ·  Boss"
+        elseif run.phase == "Combat" then
             runLabel.Text = "Floor " .. tostring(run.floor)
         elseif run.phase == "Cleared" then
             runLabel.Text = Theme.copy.floorClear
@@ -1043,10 +1047,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     function self.init()
         gui.Parent = player.PlayerGui
         applyHudLayout()
-        local camera = Workspace.CurrentCamera
-        if camera ~= nil then
-            camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyHudLayout)
-        end
+        gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(applyHudLayout)
         setSanctuary()
     end
 
@@ -1122,8 +1123,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     end
                     if copy == "Choose a starter power first" then
                         starterPowerRejectVisible = true
-                        waitingLabel.Visible = false
-                        waitingLabel.Text = ""
                         sanctuaryTitle.Text = Theme.copy.chooseStarter
                         local expectedReject = "[" .. string.upper(cue) .. "] " .. copy
                         task.delay(2.5, function()
@@ -1131,8 +1130,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
                                 starterPowerRejectVisible = false
                                 local powerId = if latestState ~= nil then latestState.powerId else nil
                                 if UIState.chooseFlamePromptVisible(powerId, false) then
-                                    waitingLabel.Visible = false
-                                    waitingLabel.Text = ""
                                     sanctuaryTitle.Text = Theme.copy.chooseFlame
                                 end
                             end

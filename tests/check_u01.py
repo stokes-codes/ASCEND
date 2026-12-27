@@ -57,6 +57,8 @@ assert "HealthBar" in ui and "ManaBar" in ui and "XPBar" in ui
 assert "Theme.hudLayout" in ui
 assert "UDim2.fromScale" in ui
 assert "applyHudLayout" in ui
+assert "gui.AbsoluteSize" in ui
+assert 'run.phase == "Boss"' in ui
 assert "progressLabel" in ui
 assert "Emblem" in ui
 assert "StarterBadge" in ui
