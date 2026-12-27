@@ -122,7 +122,10 @@ a 48×48 `X` and reopen from a Sanctuary chip. Choose Flame stays on screen
 until a power is bound. Victory still keeps Skip and the countdown; result
 screens do not gain a dismiss `X`. Joshua's 27 Dec combat HUD declutter stays
 in place. Headless Luau tests cover the motion helpers without TweenService.
-Studio click/open/close play remains unrun. Live Bootstrap stays inactive.
+QA follow-up: Sanctuary stats sit below the 48×48 close header, and returning
+to Sanctuary hides the reject panel through the motion runtime so a stale
+open/close cannot flash it back. Studio click/open/close play remains unrun.
+Live Bootstrap stays inactive.
 
 ## C23 server adapter — Astra, staged integration
 

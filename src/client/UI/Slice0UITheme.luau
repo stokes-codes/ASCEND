@@ -197,9 +197,9 @@ function Theme.hudLayout(width: number, height: number): {[string]: LayoutRect}
 	local sanctW = math.min(math.floor(viewW * 0.88), 640)
 	local sanctTop = vitalsBottom + margin
 	local sanctBottom = viewH - margin
-	local sanctH = math.max(160, math.min(360, sanctBottom - sanctTop))
+	local sanctH = math.max(220, math.min(360, sanctBottom - sanctTop))
 	if sanctTop + sanctH > sanctBottom then
-		sanctH = math.max(140, sanctBottom - sanctTop)
+		sanctH = math.max(180, sanctBottom - sanctTop)
 	end
 	local sanctY = sanctTop + math.max(0, math.floor((sanctBottom - sanctTop - sanctH) / 2))
 	local resultH = math.min(200, math.floor(viewH * 0.40))
@@ -454,6 +454,35 @@ function Theme.closeButtonMinSize(): (number, number)
 	return 48, 48
 end
 
+function Theme.sanctuaryHeaderReserve(): number
+	return 56
+end
+
+function Theme.sanctuaryStatsTop(): number
+	return 58
+end
+
+function Theme.sanctuaryStatsHeight(): number
+	return 18
+end
+
+function Theme.closeButtonOverlapsStats(statsY: number, statsH: number): boolean
+	if type(statsY) ~= "number" or type(statsH) ~= "number" then
+		return true
+	end
+	local closeTop = 8
+	local closeBottom = 8 + 48
+	return statsY < closeBottom and statsY + statsH > closeTop
+end
+
+function Theme.reducedMotionEnabled(): boolean
+	local enabled = false
+	pcall(function()
+		enabled = game:GetService("GuiService").ReducedMotionEnabled == true
+	end)
+	return enabled
+end
+
 function Theme.createPanelMotion(visible: boolean?): PanelMotionState
 	local shown = visible == true
 	return {
@@ -487,6 +516,15 @@ function Theme.requestPanelClose(state: PanelMotionState): PanelMotionState
 		phase = "closing",
 		visible = true,
 		scale = state.scale,
+	}
+end
+
+function Theme.forcePanelHidden(state: PanelMotionState): PanelMotionState
+	return {
+		generation = state.generation + 1,
+		phase = "closed",
+		visible = false,
+		scale = Theme.panelRestScale(),
 	}
 end
 
@@ -663,7 +701,7 @@ function Theme.bindClickMotion(button: any)
 	end
 	local function showHover()
 		hovering = true
-		if not pressed then
+		if not pressed and not Theme.reducedMotionEnabled() then
 			Theme.tween(scale, 0.12, {Scale = Theme.clickHoverScale()})
 		end
 	end
@@ -675,16 +713,27 @@ function Theme.bindClickMotion(button: any)
 	end
 	local function press()
 		pressed = true
+		if Theme.reducedMotionEnabled() then
+			scale.Scale = Theme.clickPressScale()
+			return
+		end
 		Theme.tween(scale, 0.07, {Scale = Theme.clickPressScale()})
 	end
 	local function release()
 		pressed = false
+		if Theme.reducedMotionEnabled() then
+			scale.Scale = restScale()
+			return
+		end
 		local bounceOk = pcall(function()
 			return Enum.EasingStyle.Back
 		end)
 		if bounceOk then
 			Theme.tween(scale, 0.1, {Scale = Theme.clickBounceScale()}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 			task.delay(0.1, function()
+				if button.Parent == nil or scale.Parent == nil then
+					return
+				end
 				if not pressed then
 					Theme.tween(scale, 0.1, {Scale = restScale()})
 				end
@@ -703,8 +752,30 @@ function Theme.bindClickMotion(button: any)
 		pressed = false
 		showRest()
 	end)
+	local function isPressInput(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonA
+	end
 	button.MouseButton1Down:Connect(press)
 	button.MouseButton1Up:Connect(release)
+	button.InputBegan:Connect(function(input: InputObject)
+		if isPressInput(input) then
+			press()
+		end
+	end)
+	button.InputEnded:Connect(function(input: InputObject)
+		if isPressInput(input) then
+			release()
+		end
+	end)
+	button.Activated:Connect(function()
+		if pressed then
+			return
+		end
+		press()
+		task.defer(release)
+	end)
 	pcall(function()
 		button.Destroying:Connect(function()
 			Theme.cancelTween(scale)
@@ -759,6 +830,8 @@ type PanelRuntime = {
 	token: number,
 	restTransparency: number,
 	destroyBound: boolean,
+	onClosed: (() -> ())?,
+	suppressed: {GuiButton}?,
 }
 
 local panelRuntime: {[any]: PanelRuntime} = {}
@@ -774,9 +847,38 @@ local function readPanelRuntime(panel: GuiObject): PanelRuntime
 		token = 0,
 		restTransparency = panel.BackgroundTransparency,
 		destroyBound = false,
+		onClosed = nil,
+		suppressed = nil,
 	}
 	panelRuntime[panel] = created
 	return created
+end
+
+local function restorePanelButtons(runtime: PanelRuntime)
+	local suppressed = runtime.suppressed
+	if suppressed == nil then
+		return
+	end
+	for _, button in ipairs(suppressed) do
+		pcall(function()
+			button.Active = true
+		end)
+	end
+	runtime.suppressed = nil
+end
+
+local function suppressPanelButtons(panel: GuiObject, runtime: PanelRuntime)
+	restorePanelButtons(runtime)
+	local suppressed: {GuiButton} = {}
+	pcall(function()
+		for _, descendant in ipairs(panel:GetDescendants()) do
+			if descendant:IsA("GuiButton") and descendant.Active then
+				descendant.Active = false
+				table.insert(suppressed, descendant)
+			end
+		end
+	end)
+	runtime.suppressed = suppressed
 end
 
 local function settlePanelHidden(panel: GuiObject, runtime: PanelRuntime)
@@ -786,6 +888,7 @@ local function settlePanelHidden(panel: GuiObject, runtime: PanelRuntime)
 	if runtime.scale ~= nil then
 		runtime.scale.Scale = Theme.panelRestScale()
 	end
+	restorePanelButtons(runtime)
 end
 
 local function settlePanelShown(panel: GuiObject, runtime: PanelRuntime)
@@ -795,6 +898,19 @@ local function settlePanelShown(panel: GuiObject, runtime: PanelRuntime)
 	if runtime.scale ~= nil then
 		runtime.scale.Scale = Theme.panelRestScale()
 	end
+	restorePanelButtons(runtime)
+end
+
+local function bindPanelDestroy(panel: GuiObject, runtime: PanelRuntime)
+	if runtime.destroyBound then
+		return
+	end
+	runtime.destroyBound = true
+	pcall(function()
+		panel.Destroying:Connect(function()
+			Theme.releasePanelMotion(panel)
+		end)
+	end)
 end
 
 function Theme.releasePanelMotion(panel: any)
@@ -811,6 +927,35 @@ function Theme.releasePanelMotion(panel: any)
 	end
 end
 
+function Theme.hidePanelNow(panel: any)
+	if panel == nil then
+		return
+	end
+	if not Theme.hasRobloxVisuals() then
+		pcall(function()
+			panel.Visible = false
+		end)
+		return
+	end
+	local runtime = readPanelRuntime(panel)
+	runtime.token += 1
+	runtime.onClosed = nil
+	if runtime.scale ~= nil then
+		Theme.cancelTween(runtime.scale)
+	end
+	Theme.cancelTween(panel)
+	runtime.state = Theme.forcePanelHidden(runtime.state)
+	panel.Visible = false
+	panel.BackgroundTransparency = runtime.restTransparency
+	local scale = runtime.scale or ensureScale(panel)
+	runtime.scale = scale
+	if scale ~= nil then
+		scale.Scale = Theme.panelRestScale()
+	end
+	restorePanelButtons(runtime)
+	bindPanelDestroy(panel, runtime)
+end
+
 function Theme.playPanelOpen(panel: any)
 	if panel == nil then
 		return
@@ -822,17 +967,29 @@ function Theme.playPanelOpen(panel: any)
 		return
 	end
 	local runtime = readPanelRuntime(panel)
-	if runtime.state.phase == "opening" or runtime.state.phase == "open" then
+	if (runtime.state.phase == "opening" or runtime.state.phase == "open") and panel.Visible then
 		panel.Visible = true
+		restorePanelButtons(runtime)
 		return
 	end
 	runtime.token += 1
+	runtime.onClosed = nil
 	local token = runtime.token
 	runtime.state = Theme.requestPanelOpen(runtime.state)
 	local generation = runtime.state.generation
 	local scale = ensureScale(panel)
 	runtime.scale = scale
+	restorePanelButtons(runtime)
 	panel.Visible = true
+	if Theme.reducedMotionEnabled() then
+		if scale ~= nil then
+			scale.Scale = Theme.panelRestScale()
+		end
+		panel.BackgroundTransparency = runtime.restTransparency
+		settlePanelShown(panel, runtime)
+		bindPanelDestroy(panel, runtime)
+		return
+	end
 	if scale ~= nil then
 		Theme.cancelTween(scale)
 		scale.Scale = Theme.panelOpenFromScale()
@@ -857,14 +1014,7 @@ function Theme.playPanelOpen(panel: any)
 		return
 	end
 	task.delay(Theme.panelOpenDuration(), finish)
-	if not runtime.destroyBound then
-		runtime.destroyBound = true
-		pcall(function()
-			panel.Destroying:Connect(function()
-				Theme.releasePanelMotion(panel)
-			end)
-		end)
-	end
+	bindPanelDestroy(panel, runtime)
 end
 
 function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
@@ -884,7 +1034,18 @@ function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
 		return
 	end
 	local runtime = readPanelRuntime(panel)
+	if not panel.Visible then
+		runtime.state = Theme.forcePanelHidden(runtime.state)
+		restorePanelButtons(runtime)
+		if onClosed ~= nil then
+			onClosed()
+		end
+		return
+	end
 	if runtime.state.phase == "closing" then
+		if onClosed ~= nil then
+			runtime.onClosed = onClosed
+		end
 		return
 	end
 	if runtime.state.phase == "closed" and not panel.Visible then
@@ -894,12 +1055,24 @@ function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
 		return
 	end
 	runtime.token += 1
+	runtime.onClosed = onClosed
 	local token = runtime.token
 	runtime.state = Theme.requestPanelClose(runtime.state)
 	local generation = runtime.state.generation
 	local scale = ensureScale(panel)
 	runtime.scale = scale
+	suppressPanelButtons(panel, runtime)
 	panel.Visible = true
+	if Theme.reducedMotionEnabled() then
+		settlePanelHidden(panel, runtime)
+		local closed = runtime.onClosed
+		runtime.onClosed = nil
+		if closed ~= nil then
+			closed()
+		end
+		bindPanelDestroy(panel, runtime)
+		return
+	end
 	local faded = Theme.tween(panel, Theme.panelCloseDuration(), {BackgroundTransparency = 1})
 	local scaled = false
 	if scale ~= nil then
@@ -913,8 +1086,10 @@ function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
 			return
 		end
 		settlePanelHidden(panel, runtime)
-		if onClosed ~= nil then
-			onClosed()
+		local closed = runtime.onClosed
+		runtime.onClosed = nil
+		if closed ~= nil then
+			closed()
 		end
 	end
 	if not faded and not scaled then
@@ -922,14 +1097,7 @@ function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
 		return
 	end
 	task.delay(Theme.panelCloseDuration(), finish)
-	if not runtime.destroyBound then
-		runtime.destroyBound = true
-		pcall(function()
-			panel.Destroying:Connect(function()
-				Theme.releasePanelMotion(panel)
-			end)
-		end)
-	end
+	bindPanelDestroy(panel, runtime)
 end
 
 function Theme.playEntrance(panel: any)

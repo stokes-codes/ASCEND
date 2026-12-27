@@ -233,7 +233,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local sanctuaryScale = Instance.new("UIScale")
     sanctuaryScale.Parent = sanctuary
     local sanctuaryTitle = createText(sanctuary, "Title", Theme.copy.chooseFlame, 22, UDim2.fromScale(0.04, 0.04))
-    sanctuaryTitle.Size = UDim2.fromScale(0.78, 0.1)
+    sanctuaryTitle.Size = UDim2.new(1, -64, 0, 28)
+    sanctuaryTitle.Position = UDim2.fromOffset(8, 8)
     local sanctuaryClose = Instance.new("TextButton")
     sanctuaryClose.Name = "Close"
     sanctuaryClose.AnchorPoint = Vector2.new(1, 0)
@@ -251,20 +252,20 @@ function Slice0UI.new(combat: CombatInput?): Controller
     sanctuaryCloseConstraint.Parent = sanctuaryClose
     sanctuaryTitle.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(sanctuaryTitle, 22, "gold", true)
-    local progressLabel = createText(sanctuary, "Progress", "Level --", 13, UDim2.fromScale(0.04, 0.14))
-    progressLabel.Size = UDim2.fromScale(0.44, 0.07)
-    local goldBadge = createText(sanctuary, "GoldBadge", "Gold --", 13, UDim2.fromScale(0.52, 0.14))
-    goldBadge.Size = UDim2.fromScale(0.44, 0.07)
+    local progressLabel = createText(sanctuary, "Progress", "Level --", 13, UDim2.new(0.04, 0, 0, Theme.sanctuaryStatsTop()))
+    progressLabel.Size = UDim2.new(0.44, 0, 0, Theme.sanctuaryStatsHeight())
+    local goldBadge = createText(sanctuary, "GoldBadge", "Gold --", 13, UDim2.new(0.52, 0, 0, Theme.sanctuaryStatsTop()))
+    goldBadge.Size = UDim2.new(0.44, 0, 0, Theme.sanctuaryStatsHeight())
     goldBadge.TextXAlignment = Enum.TextXAlignment.Right
     Theme.styleLabel(goldBadge, 13, "gold", false)
     local xpTrack, xpFill, xpLabel = createBar(sanctuary, "XPBar", "XPFill", 0.22, "xp", "gold")
-    xpTrack.Position = UDim2.fromScale(0.04, 0.22)
-    xpTrack.Size = UDim2.fromScale(0.92, 0.06)
+    xpTrack.Position = UDim2.new(0.04, 0, 0, 80)
+    xpTrack.Size = UDim2.new(0.92, 0, 0, 16)
     local cardRow = Instance.new("Frame")
     cardRow.Name = "PowerCards"
     cardRow.BackgroundTransparency = 1
-    cardRow.Position = UDim2.fromScale(0.04, 0.30)
-    cardRow.Size = UDim2.fromScale(0.92, 0.42)
+    cardRow.Position = UDim2.new(0.04, 0, 0, 102)
+    cardRow.Size = UDim2.new(0.92, 0, 1, -158)
     cardRow.Parent = sanctuary
     local cardLayout = Instance.new("UIListLayout")
     cardLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -331,8 +332,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local gate = Instance.new("TextButton")
     gate.Name = "EnterTower"
-    gate.Size = UDim2.fromScale(0.92, 0.14)
-    gate.Position = UDim2.fromScale(0.04, 0.82)
+    gate.Size = UDim2.new(0.92, 0, 0, 48)
+    gate.Position = UDim2.new(0.04, 0, 1, -52)
     gate.Text = Theme.copy.enterTower
     gate.Visible = false
     Theme.styleButton(gate, "ember")
@@ -652,7 +653,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         actions.Visible = false
         enemyPanel.Visible = false
         flags.Visible = false
-        reject.Visible = false
+        Theme.hidePanelNow(reject)
         runPanel.Visible = true
         vitals.Visible = true
         sanctuaryReopen.Visible = false

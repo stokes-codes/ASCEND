@@ -111,7 +111,13 @@ assert "Enter the tower" in theme
 assert "function Theme.bindClickMotion" in theme
 assert "function Theme.playPanelOpen" in theme
 assert "function Theme.playPanelClose" in theme
+assert "function Theme.hidePanelNow" in theme
+assert "function Theme.forcePanelHidden" in theme
 assert "function Theme.cancelTween" in theme
+assert "Theme.hidePanelNow(reject)" in ui
+assert "Theme.sanctuaryStatsTop()" in ui
+assert "function Theme.closeButtonOverlapsStats" in theme
+assert "function Theme.reducedMotionEnabled" in theme
 assert "function Theme.requestPanelOpen" in theme
 assert "function Theme.requestPanelClose" in theme
 assert "function Theme.completePanelMotion" in theme
