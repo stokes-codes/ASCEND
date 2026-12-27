@@ -19,6 +19,8 @@ with tempfile.TemporaryDirectory() as temp:
         "TOWER_WIRING": "TowerWiring.luau",
         "ENCOUNTERS": "EncounterWiring.luau",
         "SPAWN": "PlayerSpawn.luau",
+        "SESSION_ADAPTER": "Network/SessionRequestAdapter.luau",
+        "SESSION_WIRING": "SessionWiring.luau",
         "SKIP": "Network/SkipReturnAdapter.luau",
         "WIRING": "CombatWiring.luau",
     }.items():

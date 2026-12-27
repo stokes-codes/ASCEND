@@ -212,3 +212,12 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] After B01 review, verify a fresh Floor 1 win in Studio with the real
   callback. Expect level 2, 8/55 XP and 40 Gold. Check a second client,
   late payment and victory UI timing. Live activation remains gated.
+
+### C23 session integration
+
+- [x] Stage SessionWiring with the existing StarterPower, SessionRequestAdapter
+  and Tower stack. Bind before exposing the Network folder. Keep Bootstrap off.
+- [x] Exercise owner-only rejection, join and late join, Flame, Solo, real
+  in-memory Floor 1 settlement and listener cleanup with simulated players.
+- [ ] Test real client arrival, missed initial snapshots (C13 pending), two
+  Studio clients, victory timing and input devices. Durability remains a gate.
