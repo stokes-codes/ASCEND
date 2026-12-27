@@ -3,13 +3,25 @@
 | ID | Owner | Status | Acceptance |
 |---|---|---|---|
 | A01 | Astra | In review, contracts owner-approved; Studio checks remain | Rojo sync, clean boot, contracts |
-| D01 | Grok | Ready | Design and balance proposal |
+| D01 | Grok | In review | Design and balance proposal; see D01 docs below |
 | G01 | Claude | Blocked by A01 | Combat and three powers |
 | B01 | Codex | Blocked by A01 | In-memory XP, Gold and profile |
 | U01 | Copilot | Blocked by A01 | Starter selection and combat HUD |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 
 Owner approves each milestone.
+
+## D01 proposal links
+
+D01 is a docs/design proposal. Joshua approves or overrides before implementation owners treat these files as design truth. These links do not change other task owners, branches, or blocked status.
+
+- [Slice 0 vertical slice](SLICE_0_VERTICAL_SLICE.md) — one floor, Flame, HollowStalker, combat, death, Sanctuary respawn
+- [Milestone 1 five-floor specification](MILESTONE_1_FIVE_FLOOR.md) — three powers, three archetypes, HollowSentinel, balance tables
+- [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — approve or override each architecture question
+- [GitHub coordination](GITHUB_COORDINATION.md) — task tracking, labels, review routing
+- [Digest and handoff protocol](DIGEST_AND_HANDOFF.md) — proposal only; no scheduled automation
+
+No Luau runtime code changed in D01. No Studio playtest is claimed.
 
 ## A01 evidence and remaining checks
 

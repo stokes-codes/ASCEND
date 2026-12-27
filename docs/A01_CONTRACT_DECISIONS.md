@@ -1,0 +1,357 @@
+# A01 contract decision sheet (D01 proposal)
+
+Status: **proposal for Joshua**. This sheet does not change [API_CONTRACTS.md](API_CONTRACTS.md), [Types.luau](../src/shared/Types.luau), or [ServiceTypes.luau](../src/server/ServiceTypes.luau). Astra owns contract edits after Joshua approves or overrides each item.
+
+## How to use this sheet
+
+For each item: read the question, read the recommendation, then mark **Approve** or **Override**. Overrides should name the replacement rule in one or two sentences.
+
+Goal: unblock A01 follow-through and the G01 / B01 / U01 consumers without silent contract drift.
+
+## Repository state this sheet used
+
+Inspected without modifying any architecture branch:
+
+| Source | What it showed |
+|---|---|
+| `main` at `3cd9f48` | PR #1 merged. Owner-approved v0.1 contracts are on `main`. |
+| PR #1 head `d89cad5` | Draft contracts. Open questions listed: snapshot handshake, rejection delivery, starter lifetime, rejoin, action limits, Block vs Parry, combat-stat ownership, level thresholds, partial rewards, ledger cleanup. |
+| PR #5 | Recorded owner approval of those drafts, added Block, ActionRejected, enemy snapshots, tells, expanded CombatService / EnemyService / BossService, and hardened aim / requestId rules. |
+| Current `docs/TASKS.md` | A01 still lists Studio checks. G01 / B01 / U01 still say blocked by A01. This D01 PR does not change those rows. |
+
+Several questions that were open at `d89cad5` are now **already approved on `main`**. Those items still appear below so Joshua can confirm they remain the intended rule. Remaining gaps are marked **Needs decision**.
+
+Approved rules stay unimplemented until handlers exist. Approval is not a claim that remotes work.
+
+---
+
+## Decision index
+
+| ID | Topic | Current `main` status | D01 recommendation |
+|---|---|---|---|
+| C01 | Initial snapshot handshake | Approved on `main` | Confirm; add missed-snapshot recovery |
+| C02 | Action rejection delivery | Approved on `main` | Confirm; set numeric rejection rate limit |
+| C03 | Starter power lifetime and rejoin | Approved on `main` | Confirm session scope; keep power through death |
+| C04 | Authoritative action list and rate limits | Approved on `main` | Confirm 8/s and the eight actions |
+| C05 | Block vs Parry | Approved as separate actions | Confirm; adopt Slice 0 timings |
+| C06 | Health / mana service ownership | Approved on `main` | Confirm CombatService ownership |
+| C07 | Level thresholds | Ownership approved; curve missing | Adopt the Milestone 1 XP table |
+| C08 | Partial XP / Gold failure and ledger cleanup | Approved on `main` | Confirm; map Result reasons |
+| C09 | Enemy health, tells, encounter IDs for U01 | Payloads approved on `main` | Confirm; adopt Slice 0 / M1 tell IDs |
+| C10 | CombatService methods and Result reasons | Expanded on `main` vs `d89cad5` | Confirm current methods; add respawn ownership note |
+| C11 | TowerService → B01 reward callback shape | Still open | Narrow server adapter callback |
+| C12 | ChoosePower / StartRun rejection path | Needs decision | Reuse ActionRejected-style reasons without a new combat remote |
+| C13 | Client snapshot recovery | Needs decision | Server re-push on request; no client-authored state |
+| C14 | Death and respawn authority | Needs decision | CombatService + TowerService, Sanctuary return |
+| C15 | A01 Studio gate vs feature start | Process, not a type change | Joshua decides whether G01/B01/U01 may start |
+
+---
+
+## C01 — Initial snapshot handshake
+
+**Question.** When does the client first receive player and run state? PR #1 at `d89cad5` left this open. Architecture still says to decide the handshake before remotes.
+
+**Current `main`.** Approved: the server pushes a full `StateChanged` snapshot when the player joins and again after a successful `ChoosePower` or `StartRun`. The client ignores stale revisions and does not invent missing combat or run state. Version starts at 1. Revision increases per stream per player session.
+
+**Recommendation.** Confirm the approved push model. Also require:
+
+1. The client connects `StateChanged` and `RunChanged` listeners **before** it can send ChoosePower or StartRun.
+2. Join snapshot may have `powerId = nil` and no active run.
+3. After StartRun, the server also pushes `RunChanged`.
+4. If the client has listeners but no snapshot after 3 seconds, it may fire a server-only recovery request (see C13). It still must not invent state.
+
+**Why.** Push-on-join matches the approved text and keeps the client dumb. Listener-first ordering closes the race Architecture already warned about. Recovery is only for a missed packet, not a second source of truth.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C02 — Action rejection delivery
+
+**Question.** How does the client learn that a combat action failed? PR #1 drafts had no `ActionRejected` remote.
+
+**Current `main`.** Approved: rejected combat actions send `ActionRejected` with `actionId`, `ActionRejectReason`, and `requestId` only when the client supplied a valid one (string, ≤ 36 bytes). Invalid `requestId` rejects as `Invalid` and is not echoed. Rejection delivery is rate-limited.
+
+**Recommendation.** Confirm. Set the missing number: at most **4** `ActionRejected` events per second per player. Drop extras. Do not queue a backlog. Combat action accept limit stays 8/s.
+
+**Why.** U01 needs a closed reason set to show cooldown, mana, and death feedback. A separate rejection cap stops a bad client from turning 8 invalid actions into 8 UI interrupts. Dropping extras is safer than delaying combat.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C03 — Starter power lifetime and rejoin
+
+**Question.** Does Flame / Lightning / Frost persist across death, respawn, and rejoin? `d89cad5` ChoosePower only said “not already chosen”.
+
+**Current `main`.** Approved: prototype starter is session-scoped. Choose once per session. Rejoin resets the choice until live DataStore persistence exists. Disconnects must not grant rewards or skip validation.
+
+**Recommendation.** Confirm session scope. Also decide the in-session cases the draft left implicit:
+
+- Death and Sanctuary respawn **keep** the chosen power.
+- The player cannot change power mid-session in the prototype.
+- A new Play session or rejoin clears the choice and shows selection again.
+- StartRun without a chosen power fails.
+
+**Why.** Slice 0 feel tests need the same power after a death. Mid-session swapping would muddy balance. Persistence is a later owner-approved design, not a prototype shortcut.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C04 — Authoritative action list and rate limits
+
+**Question.** Which actions exist, and how fast may a client send them? `d89cad5` `ActionId` had no `Block` and CombatAction had no `requestId`.
+
+**Current `main`.** Approved actions: `Basic`, `Dodge`, `Parry`, `Block`, `Skill1`, `Skill2`, `Skill3`, `Ultimate`. At most 8 actions per second per player. Aim must be `Vector3`, finite, magnitude ≥ `1e-3`, then server-normalized.
+
+**Recommendation.** Confirm the list, 8/s cap, and aim rules. Slice 0 may reject `Skill2`, `Skill3`, and `Ultimate` as `Unavailable` until those skills ship. Do not remove them from the type union.
+
+**Why.** G01 and U01 need a stable action vocabulary. Slice 0 can lock unused skills without a contract edit. The 8/s cap is high enough for combo + dodge and low enough to bound spam.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C05 — Block vs Parry
+
+**Question.** Is Block a separate action from Parry? GAME_DESIGN says “block/parry”. The `d89cad5` action list had Parry only.
+
+**Current `main`.** Approved: Block is a separate action from Parry. Snapshots include `isParrying` and `isBlocking`.
+
+**Recommendation.** Confirm they stay separate. Adopt these prototype rules:
+
+- **Parry:** tap, 0.18 s window, success negates that hit, stagger eligible non-Wardens, +8 mana, 1.40 s cooldown.
+- **Block:** hold, frontal damage ×0.50, move ×0.45, 8 mana/s drain, breaks at 0 mana.
+- Parry is the skill check. Block is the safer, costlier fallback.
+- Neither action is client-authoritative.
+
+**Why.** One blended “block/parry” button hides timing quality and makes the Slice 0 feel test mushy. Separate actions match the approved types and give U01 two HUD flags. Hold-to-block works on touch and controller.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C06 — Health and mana service ownership
+
+**Question.** Who owns runtime health and mana versus persistent profile fields? `d89cad5` ServiceTypes had no combat state.
+
+**Current `main`.** Approved: `CombatService` owns runtime health, mana, dodge/parry/block windows, and i-frames. `DataService` owns persistent profile fields: level, XP, and Gold. Clients display snapshots only.
+
+**Recommendation.** Confirm. Add these ownership notes for implementers:
+
+- Mana spend and regen happen only in CombatService.
+- DataService never writes health or mana in the prototype.
+- Snapshot assembly may read both services; it still publishes one `StateChanged`.
+- Sanctuary full restore is a CombatService write, triggered by Tower / respawn flow.
+
+**Why.** Split ownership stops B01 from becoming a second combat kernel and stops G01 from writing Gold. U01 stays a listener.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C07 — Level thresholds
+
+**Question.** What XP curve does `ProgressionService.GetXpToNextLevel` use? Approval on `main` says the curve is monotonic and owned by ProgressionService. It does not give numbers. `d89cad5` did not even list `GetXpToNextLevel`.
+
+**Current `main`.** `GetXpToNextLevel(level) -> number` exists. Snapshots carry `xp` as progress within the level and `xpToNextLevel` as the target.
+
+**Recommendation.** Adopt the Milestone 1 table in [MILESTONE_1_FIVE_FLOOR.md](MILESTONE_1_FIVE_FLOOR.md):
+
+`xpToNext(level) = 40 + 15 * (level - 1) + 2 * (level - 1)^2`, rounded to integer.
+
+Level 1 starts at 0 XP. Level-ups may occur in Slice 0 if the curve is crossed. No skill points in Slice 0.
+
+**Why.** B01 cannot implement leveling against an unnamed curve. These numbers let a first five-floor clear reach about level 5–6 without purchases, which matches fair progression.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C08 — Partial XP / Gold grant failure and ledger cleanup
+
+**Question.** If XP succeeds and Gold fails, what happens? How long is the dedupe ledger kept? `d89cad5` listed this as a review item.
+
+**Current `main`.** Approved: reserve each `(player, transactionId, operation)` before yielding work. XP, Gold, and floor advancement are separate operations on the same ID. Advance only after both grants succeed or are known to have succeeded. Concurrent retries must not repeat in-flight work. Partial failure retries only missing work. Prototype in-memory ledger cleans up on player leave and run end. Duplicate detection is scoped by player, encounter transaction ID, and grant kind so XP cannot suppress Gold.
+
+**Recommendation.** Confirm. Map `Result.reason` as follows:
+
+| Case | Reason |
+|---|---|
+| Bad amount, unknown player, malformed ID | `Invalid` |
+| Profile not loaded | `Unavailable` |
+| Operation already completed for that kind | `Duplicate` (treat as success for the retrying adapter) |
+| Same operation already in flight | `Conflict` (adapter waits / retries later, does not grant again) |
+| Floor advance after a finished transaction | `Duplicate`, no second advance |
+
+On player leave mid-grant: finish or roll back the in-memory reservation; never persist a half grant as a live DataStore write, because persistence is out of scope.
+
+**Why.** B01 needs a closed failure vocabulary. Treating `Duplicate` as “already done” lets the adapter complete a retry without double-paying. Ledger cleanup on leave/run end matches the approved prototype and avoids unbounded memory.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C09 — Regular enemy health, tells, and encounter IDs for U01
+
+**Question.** How does the HUD show ordinary enemies, not only bosses? `d89cad5` `RunChanged` had run ID, floor, phase, and optional boss only.
+
+**Current `main`.** Approved payloads now include `RunChanged.encounterId`, `RunChanged.enemies` (`EnemySnapshot`: `enemyId`, `archetypeId`, health, maxHealth, `isBoss`), and `CombatTell` (`sourceId`, `tellId`, `duration`, `startedAt`).
+
+**Recommendation.** Confirm those payloads. Adopt these content rules:
+
+- `archetypeId` is `HollowStalker`, `AshCantor`, or `VaultWarden` for regular enemies. Boss uses `HollowSentinel` and `isBoss = true`.
+- `tellId` values come from the Slice 0 and Milestone 1 tables (`StalkerSwipe`, `CantorBolt`, `WardenSlam`, `SentinelCleave`, and the rest).
+- U01 draws enemy health from `EnemySnapshot` and tell timing from `CombatTell` plus server time.
+- Clients never send health, tell start, or encounter IDs as authority.
+
+**Why.** U01 was blocked in part because the draft HUD could not show regular enemies or tells. The approved types now can. Design IDs keep the HUD and gameplay on one vocabulary.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C10 — CombatService methods and Result failure reasons
+
+**Question.** `d89cad5` `CombatService` only had `ApplyDamage(attackId) -> Result`. Failure reasons were `Invalid | Unavailable | Conflict | Duplicate`. G01 could not bind encounters, apply incoming damage, or read combat state from the draft.
+
+**Current `main`.** ServiceTypes now include `HandleAction`, `ApplyDamage` returning `DamageResult` with hit and killed enemy IDs, `GetCombatState`, `ApplyIncomingDamage`, `BindEncounter`, `UnbindEncounter`, `SpawnPlayer`, and `CleanupPlayer`. Failure reasons now also include `Cooldown`, `InsufficientMana`, `Dead`, `WrongPhase`, and `RateLimited`.
+
+**Recommendation.** Confirm the current method set and reason set. Do not revert to the `d89cad5` draft. Implementation notes:
+
+- `HandleAction` is the only entry from the validated remote adapter.
+- `ApplyDamage` never accepts a client attack ID.
+- `ApplyIncomingDamage` amount and `sourceId` are server-chosen.
+- `SpawnPlayer` places or restores the character; it does not grant rewards.
+- `CleanupPlayer` runs on leave.
+- Death uses C14; no extra public method is required if `ApplyIncomingDamage` can drive health to 0 and Tower listens.
+
+Optional later, not required to start G01: a types-only comment that `DamageResult` killed IDs are how Tower detects a regular floor clear.
+
+**Why.** The merged signatures already close the `d89cad5` gap. Changing them again before G01 starts would churn consumers. Remaining combat design belongs in config and this decision sheet, not a new type rewrite.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C11 — TowerService → B01 reward callback shape
+
+**Question.** Architecture says: pass a narrow reward callback into Tower and an encounter callback into Combat. `TowerService.CompleteFloor(player, transactionId)` returns `Result` and does not name XP or Gold. Who computes amounts, and what is the callback signature?
+
+**Current `main`.** Still unspecified. CompleteFloor resolves run and floor from server encounter state and deduplicates. GrantExperience and GrantGold exist on B01 services.
+
+**Recommendation.** Keep Tower free of Data / Progression / Economy requires. Boot passes one adapter callback:
+
+```text
+GrantEncounterRewards(
+    player: Player,
+    transactionId: string,
+    xp: number,
+    gold: number
+) -> Result
+```
+
+Rules:
+
+1. Tower computes `xp` and `gold` from server encounter records and the approved tables. Clients never send amounts.
+2. Adapter calls `GrantExperience` then `GrantGold` with the same `transactionId`.
+3. If Gold fails after XP succeeds, adapter returns the Gold failure. Tower does **not** advance. Retry uses the same ID and skips the completed XP operation.
+4. Adapter returns `ok = true` only when both grants are done or already done (`Duplicate` counts as done).
+5. Tower then records floor completion. A second CompleteFloor for that ID returns `Duplicate`.
+6. Combat’s encounter callback is similarly narrow: `OnEncounterCleared(player, encounterId) -> ()`. Combat does not grant rewards.
+
+**Why.** This matches the approved “narrow callback” architecture, keeps B01 as the only mutator of XP and Gold, and gives CompleteFloor a single success condition. Putting amounts on the client or inside DataService would break server authority.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C12 — ChoosePower and StartRun rejection path
+
+**Question.** Combat has `ActionRejected`. ChoosePower and StartRun can also fail (unknown power, already chosen, active run). How does U01 learn why selection or start failed?
+
+**Current `main`.** Not specified. Only CombatAction rejection delivery is approved.
+
+**Recommendation.** Add a small server → client `RequestRejected` payload, or reuse one shared rejection remote:
+
+```text
+{ request: "ChoosePower" | "StartRun", reason: ActionRejectReason }
+```
+
+Use `Invalid`, `Conflict`, `Unavailable`, `WrongPhase`, `RateLimited` as needed. Do not overload `ActionRejected.actionId` with fake combat actions. Rate-limit this path the same way as C02.
+
+If Joshua prefers zero new remotes for the prototype, U01 may infer failure from the next snapshot not changing, but that is weaker UX. D01 prefers an explicit rejection.
+
+**Why.** Silent failure on starter select will look like a broken button. A dedicated rejection keeps combat reasons honest.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C13 — Client snapshot recovery
+
+**Question.** Approved handshake is server push. Architecture also says the client connects listeners before requesting initial state. There is no RequestState remote. What if the join snapshot is missed?
+
+**Recommendation.** Add a client → server `RequestSnapshot` remote with an empty or version-only payload. Server responds by pushing current full `StateChanged` and, if a run exists, `RunChanged`. Rate-limit to 1 request per 2 seconds per player. Ignore unknown fields. Never accept client-supplied health, XP, or floor on this path.
+
+**Why.** Push remains primary. Recovery prevents a stuck blank HUD after a missed join packet. A tight rate limit stops snapshot spam.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C14 — Death and respawn authority
+
+**Question.** Slice 0 requires death and Sanctuary respawn. Contracts mention `Dead` rejection and `SpawnPlayer`, but not the defeat sequence.
+
+**Recommendation.**
+
+1. CombatService sets health to 0 and marks the player dead.
+2. TowerService sets run phase `Defeat`, unbinds the encounter, and grants no current-floor rewards.
+3. After 2.0 s, Tower asks CombatService.SpawnPlayer to restore the character in Sanctuary at full health and mana.
+4. Session power stays chosen.
+5. Clients only present the Defeat snapshot and Sanctuary HUD.
+
+Disconnect uses CleanupPlayer and UnbindEncounter, with no Defeat rewards path.
+
+**Why.** Death is a run-state change plus a combat-state change. Splitting it this way keeps CombatService as health owner and TowerService as run owner, matching Architecture.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C15 — A01 Studio gate versus feature start
+
+**Question.** TASKS.md still says G01, B01, and U01 are blocked by A01, and A01 Studio checks remain. PR #1 is merged. D01 must not change other developers’ assignments.
+
+**Recommendation.** Joshua records one of:
+
+- **Hold:** G01 / B01 / U01 stay blocked until the A01 Studio checklist on `main` is recorded.
+- **Start on approved contracts:** feature branches may begin against the approved v0.1 contracts while Astra / Joshua finish Studio evidence on `main`.
+
+D01 does not unblock those tasks in TASKS.md.
+
+**Why.** Assignment changes need owner approval. The board and the merge state currently disagree, and only Joshua can close that.
+
+**Joshua:** Hold / Start on approved contracts / Override: _______________
+
+---
+
+## Items already closed on `main` (no type edit requested)
+
+These `d89cad5` review items were closed by owner-approved text on `main`. D01 asks Joshua only to confirm they still stand:
+
+- Server creates attack IDs; ApplyDamage resolves from server state.
+- CompleteFloor takes server player + server transaction ID; stale or uncleared encounters reject; repeats return Duplicate.
+- Unknown fields, invalid IDs, non-finite aim, and client-supplied damage / XP / rewards stay rejected.
+- ServiceTypes remains server-only.
+
+## What this sheet does not do
+
+- It does not edit Types.luau, ServiceTypes.luau, or API_CONTRACTS.md.
+- It does not approve itself.
+- It does not mark A01, G01, B01, U01, or A02 complete or unblocked.
+- It does not claim Studio tests ran.
+
+After Joshua marks the items, Astra can land any required contract edits on an architecture branch. Design numbers can land in gameplay config after that.
