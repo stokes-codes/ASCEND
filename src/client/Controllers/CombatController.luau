@@ -1,0 +1,476 @@
+--!strict
+-- Turns key presses into combat. It moves, turns and animates your own character at once and tells the server what
+-- you did. The server alone decides cost, cooldown, invulnerability, hits and damage.
+-- Rules that need no Studio live in ../Combat and are tested by tests/combat_input.luau.
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local ActionGate = require(script.Parent.Parent.Combat.ActionGate)
+local AimAssist = require(script.Parent.Parent.Combat.AimAssist)
+local DashCurve = require(script.Parent.Parent.Combat.DashCurve)
+local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
+local Timing = require(script.Parent.Parent.Combat.Timing)
+local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
+local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
+
+local REMOTE_TIMEOUT = 60
+-- Above the default camera and shift lock bindings, so Left Shift always dodges during a fight.
+local DODGE_PRIORITY = Enum.ContextActionPriority.High.Value + 1
+-- Block and Parry turn you to a Stalker within this many studs.
+local GUARD_RANGE = 12
+local TURN_SPEED = math.rad(1800)
+local FOLLOW_THROUGH = 0.12
+-- Half the body, and the heights at which a dodge looks for walls. Low trim on the floor does not stop it.
+local BODY = 1
+local WALL_HEIGHTS = { -1, 1 }
+local MAX_DASH_SPEED = 120
+
+export type Controller = {
+    init: () -> (),
+    start: () -> (),
+    press: (actionId: string) -> (),
+    release: (actionId: string) -> (),
+    -- Called when a press cannot work yet, so the HUD can say why.
+    setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
+}
+type Body = { character: Model, root: BasePart, humanoid: Humanoid }
+type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
+type Playing = { name: string, startedAt: number, seconds: number, holds: boolean }
+
+local KEYS: { [Enum.KeyCode]: string } = {
+    [Enum.KeyCode.ButtonR2] = "Basic",
+    [Enum.KeyCode.ButtonB] = "Dodge",
+    [Enum.KeyCode.F] = "Parry",
+    [Enum.KeyCode.ButtonX] = "Parry",
+    [Enum.KeyCode.Q] = "Block",
+    [Enum.KeyCode.ButtonL1] = "Block",
+    [Enum.KeyCode.E] = "Skill1",
+    [Enum.KeyCode.ButtonY] = "Skill1",
+}
+
+local function flat(value: Vector3): Vector3
+    return Vector3.new(value.X, 0, value.Z)
+end
+
+local function getBody(): Body?
+    local character = Players.LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if character and root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 then
+        return { character = character, root = root, humanoid = humanoid }
+    end
+    return nil
+end
+
+local CombatController = {}
+
+function CombatController.new(): Controller
+    local gate = ActionGate.new()
+    local feed = HitFeed.new()
+    local remote: RemoteEvent? = nil
+    local runId: string? = nil
+    local fighting = false
+    local living: { [string]: boolean } = {}
+    local dash: Dash? = nil
+    local facing: { direction: Vector3, endsAt: number }? = nil
+    local playing: Playing? = nil
+    local lowerGuard: (() -> ())? = nil
+    local blockHeld = false
+    local serverBlocking = false
+    local lastAction = ""
+    local lastAttackAt = -math.huge
+    local onRefused: (string, string) -> () = function() end
+
+    local function findEnemy(enemyId: string): Model?
+        local enemies = Workspace:FindFirstChild("Enemies")
+        local models: { Instance } = if enemies then enemies:GetChildren() else {}
+        for _, model in models do
+            if model:IsA("Model") and model:GetAttribute("EnemyId") == enemyId then
+                return model
+            end
+        end
+        return nil
+    end
+
+    local function getTargets(): { vector }
+        local targets: { vector } = {}
+        for enemyId in living do
+            local model = findEnemy(enemyId)
+            local root = model and model.PrimaryPart
+            if root then
+                table.insert(targets, root.Position :: any)
+            end
+        end
+        return targets
+    end
+
+    -- With a free mouse you attack where you point. Touch, gamepad and a locked mouse use the camera.
+    local function pointer(body: Body): Vector3
+        local camera = Workspace.CurrentCamera
+        if not camera then
+            return body.root.CFrame.LookVector
+        end
+        local input = UserInputService:GetLastInputType()
+        local free = UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
+        if UserInputService.MouseEnabled and free and input ~= Enum.UserInputType.Touch and input ~= Enum.UserInputType.Gamepad1 then
+            local mouse = UserInputService:GetMouseLocation()
+            local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+            local height = body.root.Position.Y - ray.Origin.Y
+            -- Above the horizon there is no ground to point at, so the ray's own direction is used.
+            if math.abs(ray.Direction.Y) > 0.02 and height / ray.Direction.Y > 0 then
+                return ray.Origin + ray.Direction * (height / ray.Direction.Y) - body.root.Position
+            end
+            return ray.Direction
+        end
+        return camera.CFrame.LookVector
+    end
+
+    local function aimAt(body: Body, reach: number): Vector3
+        local look: any = body.root.CFrame.LookVector
+        return AimAssist.pick(body.root.Position :: any, pointer(body) :: any, getTargets(), reach, look) :: any
+    end
+
+    local function face(direction: Vector3, seconds: number)
+        facing = { direction = direction, endsAt = os.clock() + seconds }
+    end
+
+    local function play(name: string, seconds: number, holds: boolean?)
+        playing = { name = name, startedAt = os.clock(), seconds = seconds, holds = holds == true }
+    end
+
+    local function stopGuard()
+        blockHeld = false
+        if lowerGuard then
+            lowerGuard()
+            lowerGuard = nil
+        end
+        if playing and playing.holds then
+            playing = nil
+        end
+    end
+
+    local function stopDash()
+        local current = dash
+        dash = nil
+        local body = getBody()
+        if current and body and body.root == current.root then
+            local walk = flat(body.humanoid.MoveDirection) * body.humanoid.WalkSpeed
+            body.root.AssemblyLinearVelocity = walk + Vector3.yAxis * body.root.AssemblyLinearVelocity.Y
+        end
+    end
+
+    local function castWalls(body: Body): DashCurve.Cast
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.FilterDescendantsInstances = { body.character, Workspace:FindFirstChild("Enemies") } :: { any }
+        params.RespectCanCollide = true
+        return function(from: vector, move: vector): (number?, vector?)
+            local forward = vector.normalize(move)
+            local side = vector.create(-forward.z, 0, forward.x) * (BODY * 0.9)
+            local length = vector.magnitude(move)
+            local nearest: number?, normal: vector? = nil, nil
+            for _, height in WALL_HEIGHTS do
+                for offset = -1, 1 do
+                    local start = from + side * offset + vector.create(0, height, 0)
+                    local result = Workspace:Raycast(start :: any, (forward * (length + BODY)) :: any, params)
+                    if result and (not nearest or result.Distance - BODY < nearest) then
+                        nearest, normal = result.Distance - BODY, result.Normal :: any
+                    end
+                end
+            end
+            return nearest, normal
+        end
+    end
+
+    -- Shows an action that was just sent, without waiting for the answer.
+    local function perform(body: Body, id: string, aim: Vector3)
+        local root = body.root
+        if id == "Basic" then
+            local index = gate.comboStep
+            local attack = Timing.Basic.combo[index]
+            local seconds = attack.windup + attack.active + FOLLOW_THROUGH
+            face(aim, seconds)
+            play("Basic" .. index, seconds)
+            CombatEffects.swing(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active, index == 2)
+            if index == 3 then
+                CombatEffects.slam(root, aim, attack.reach, attack.arcDegrees, attack.windup)
+            end
+        elseif id == "Skill1" then
+            local attack = Timing.Skill1
+            local seconds = attack.windup + attack.active + FOLLOW_THROUGH
+            face(aim, seconds)
+            play("Skill1", seconds)
+            CombatEffects.sweep(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active)
+        elseif id == "Dodge" then
+            dash = { root = root, direction = aim :: any, position = root.Position :: any, elapsed = 0 }
+            face(aim, Timing.Dodge.duration)
+            play("Dodge", Timing.Dodge.duration)
+            CombatEffects.dodge(body.character, Timing.Dodge.duration)
+        elseif id == "Parry" then
+            face(aim, Timing.Parry.window)
+            play("Parry", Timing.Parry.window + FOLLOW_THROUGH)
+            CombatEffects.parry(root)
+        elseif id == "Block" then
+            blockHeld = true
+            lowerGuard = CombatEffects.guard(root)
+            play("Block", 1, true)
+        end
+    end
+
+    local function send(id: string)
+        local body, combatAction = getBody(), remote
+        if not body or not combatAction then
+            return
+        end
+        stopGuard()
+        ActionGate.sent(gate, id, os.clock())
+        local aim: Vector3
+        if id == "Dodge" then
+            local move = flat(body.humanoid.MoveDirection)
+            local direction = if move.Magnitude >= 1e-3 then move else flat(body.root.CFrame.LookVector)
+            aim = if direction.Magnitude >= 1e-3 then direction.Unit else -Vector3.zAxis
+        else
+            aim = aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
+                elseif id == "Skill1" then Timing.Skill1.reach
+                else GUARD_RANGE)
+        end
+        combatAction:FireServer({ actionId = id, aim = aim, released = if id == "Block" then false else nil })
+        lastAction = id
+        if id == "Basic" or id == "Skill1" then
+            lastAttackAt = os.clock()
+        end
+        perform(body, id, aim)
+    end
+
+    local function press(id: string)
+        if not fighting or (id == "Block" and blockHeld) then
+            return
+        end
+        local answer, reason = ActionGate.press(gate, id, os.clock())
+        if answer == "Send" then
+            send(id)
+        elseif answer == "Refused" and reason then
+            onRefused(id, reason)
+        end
+    end
+
+    local function release(id: string)
+        if id == "Basic" then
+            ActionGate.hold(gate, false)
+        elseif id == "Block" then
+            if gate.queued == "Block" then
+                gate.queued = nil
+            end
+            if blockHeld then
+                stopGuard()
+                if remote then
+                    remote:FireServer({ actionId = "Block", aim = -Vector3.zAxis, released = true })
+                end
+            end
+        end
+    end
+
+    local function letGo()
+        release("Basic")
+        release("Block")
+    end
+
+    -- Before each physics step: the next part of a dodge, the turn toward the aim and the pose.
+    local function step(deltaTime: number)
+        local now = os.clock()
+        local due = ActionGate.step(gate, now)
+        if due and fighting then
+            send(due)
+        end
+        local body = getBody()
+        if not body then
+            dash, facing, playing = nil, nil, nil
+            stopGuard()
+            return
+        end
+        local root, humanoid = body.root, body.humanoid
+        local current = dash
+        if current and (current.root ~= root or current.elapsed >= Timing.Dodge.duration) then
+            stopDash()
+        elseif current then
+            current.position += DashCurve.step(current.position, current.direction, current.elapsed, deltaTime, castWalls(body))
+            current.elapsed += deltaTime
+            -- Aiming for a position and not for a speed keeps the distance right at any frame rate.
+            local velocity = flat((current.position :: any) - root.Position) / math.max(deltaTime, 1e-3)
+            if velocity.Magnitude > MAX_DASH_SPEED then
+                velocity = velocity.Unit * MAX_DASH_SPEED
+            end
+            root.AssemblyLinearVelocity = velocity + Vector3.yAxis * root.AssemblyLinearVelocity.Y
+        end
+
+        if blockHeld then
+            face(aimAt(body, GUARD_RANGE), 0.1)
+        end
+        local turn = facing
+        if turn and now < turn.endsAt then
+            humanoid.AutoRotate = false
+            local look = flat(root.CFrame.LookVector)
+            local angle = math.atan2(look:Cross(turn.direction).Y, look:Dot(turn.direction))
+            local limit = TURN_SPEED * deltaTime
+            root.CFrame *= CFrame.Angles(0, math.clamp(angle, -limit, limit), 0)
+        elseif turn then
+            facing = nil
+            humanoid.AutoRotate = true
+        end
+
+        local action = playing
+        if action then
+            local progress = (now - action.startedAt) / action.seconds
+            if action.holds then
+                progress = math.min(progress, 0.5)
+            elseif progress >= 1 then
+                playing = nil
+            end
+            local pose, weight = CombatPose.sample(action.name, progress)
+            for _, joint in body.character:GetDescendants() do
+                local target = pose[joint.Name]
+                -- Runs after the normal animation, so it only replaces the joints it names.
+                if target and (joint:IsA("Motor6D") or joint.ClassName == "AnimationConstraint") then
+                    local rotation = CFrame.Angles(0, math.rad(target.yaw), 0) * CFrame.Angles(math.rad(target.pitch), 0, 0)
+                    local motor = joint :: any
+                    motor.Transform = motor.Transform:Lerp(rotation, weight)
+                end
+            end
+        end
+    end
+
+    local function onState(update: any)
+        if type(update) ~= "table" or type(update.health) ~= "number" or type(update.mana) ~= "number" then
+            return
+        end
+        -- The server speaks in server time and the gate runs on the local clock.
+        local offset = os.clock() - Workspace:GetServerTimeNow()
+        local readyAt: { [string]: number } = {}
+        for id, endsAt in update.cooldownEndsAt or {} do
+            readyAt[id] = endsAt + offset
+        end
+        ActionGate.sync(gate, { mana = update.mana, cooldownEndsAt = readyAt })
+        local result = HitFeed.state(feed, update, os.clock())
+        local body = getBody()
+        if body and fighting then
+            if result.damage > 0 then
+                CombatEffects.hurt(body.root, body.humanoid, result.damage)
+            elseif result.parried and lastAction == "Parry" then
+                CombatEffects.parried(body.root, body.humanoid)
+            end
+        end
+        -- Block ends by itself when mana runs out.
+        if serverBlocking and not update.isBlocking then
+            stopGuard()
+        end
+        serverBlocking = update.isBlocking == true
+    end
+
+    local function onRun(update: any)
+        if type(update) ~= "table" or type(update.enemies) ~= "table" then
+            return
+        end
+        if update.runId ~= runId then
+            runId = update.runId
+            gate = ActionGate.new()
+        end
+        table.clear(living)
+        for _, enemy in update.enemies do
+            if enemy.health > 0 then
+                living[enemy.enemyId] = true
+            end
+        end
+        local body = getBody()
+        local attacked = os.clock() - lastAttackAt < 0.7
+        for _, hit in HitFeed.run(feed, update) do
+            CombatEffects.hit(findEnemy(hit.enemyId), hit.damage, hit.killed, if body and attacked then body.humanoid else nil)
+        end
+        fighting = update.phase == "Combat" or update.phase == "Boss"
+        if fighting and body then
+            CombatEffects.prepare(body.character)
+        elseif not fighting then
+            letGo()
+            gate.queued = nil
+        end
+    end
+
+    local function onRejected(update: any)
+        if type(update) ~= "table" or type(update.actionId) ~= "string" then
+            return
+        end
+        ActionGate.refused(gate, update.actionId, update.reason, os.clock())
+        if update.actionId == "Dodge" then
+            stopDash()
+        elseif update.actionId == "Block" then
+            stopGuard()
+        end
+    end
+
+    local function withRemote(name: string, handle: (RemoteEvent) -> ())
+        task.spawn(function()
+            local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
+            local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
+            local event = network and network:WaitForChild(name, REMOTE_TIMEOUT)
+            if event and event:IsA("RemoteEvent") then
+                handle(event)
+            end
+        end)
+    end
+
+    local function start()
+        withRemote("CombatAction", function(event)
+            remote = event
+        end)
+        for name, handle in { StateChanged = onState, RunChanged = onRun, ActionRejected = onRejected } :: { [string]: (any) -> () } do
+            withRemote(name, function(event)
+                event.OnClientEvent:Connect(handle)
+            end)
+        end
+        ContextActionService:BindActionAtPriority("ASCENDDodge", function(_, state: Enum.UserInputState)
+            if not fighting or UserInputService:GetFocusedTextBox() then
+                return Enum.ContextActionResult.Pass
+            end
+            if state == Enum.UserInputState.Begin then
+                press("Dodge")
+            end
+            return Enum.ContextActionResult.Sink
+        end, false, DODGE_PRIORITY, Enum.KeyCode.LeftShift)
+        UserInputService.InputBegan:Connect(function(input, processed)
+            if processed or not fighting then
+                return
+            end
+            local id = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
+            if id then
+                press(id)
+                if id == "Basic" then
+                    ActionGate.hold(gate, true)
+                end
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            local id = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
+            if id then
+                release(id)
+            end
+        end)
+        UserInputService.WindowFocusReleased:Connect(letGo)
+        RunService.PreSimulation:Connect(step)
+    end
+
+    local controller: Controller = {
+        init = function() end,
+        start = start,
+        press = press,
+        release = release,
+        setOnRefused = function(callback: (string, string) -> ())
+            onRefused = callback
+        end,
+    }
+    return controller
+end
+
+return table.freeze(CombatController)
