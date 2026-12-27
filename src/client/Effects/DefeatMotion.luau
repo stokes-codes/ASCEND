@@ -6,6 +6,8 @@ local IMPACT = 0.16
 -- Studs per second, over the floor and upwards.
 local PUSH = 20
 local LIFT = 12
+-- With reduced motion the body sinks where it stands.
+local REDUCED_PUSH = 6
 
 export type Stage = "White" | "Black" | "Hold" | "Limp"
 
@@ -20,14 +22,15 @@ local function stage(age: number, reduced: boolean): Stage
 end
 
 -- `awayX` and `awayZ` point from the attacker to the player. Without them the body falls backwards.
-local function push(awayX: number, awayZ: number, lookX: number, lookZ: number): (number, number, number)
+local function push(awayX: number, awayZ: number, lookX: number, lookZ: number, reduced: boolean): (number, number, number)
     local x, z = awayX, awayZ
     local length = math.sqrt(x * x + z * z)
     if not (length > 1e-3) then
         x, z = -lookX, -lookZ
         length = math.max(math.sqrt(x * x + z * z), 1e-3)
     end
-    return x / length * PUSH, LIFT, z / length * PUSH
+    local speed = if reduced then REDUCED_PUSH else PUSH
+    return x / length * speed, if reduced then 0 else LIFT, z / length * speed
 end
 
 return table.freeze({ IMPACT = IMPACT, PUSH = PUSH, stage = stage, push = push })

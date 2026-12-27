@@ -289,6 +289,25 @@ test("a cleared floor lifts the arms once and then lets the body go", function()
     near(move(state, 0.5, {}).LeftShoulder.pitch, 0, 1e-6, "not a second time")
 end)
 
+test("a cheer that is cut short eases down", function()
+    for _, seconds in { 0.15, 0.5 } do
+        local state = PlayerMotion.new()
+        PlayerMotion.watchRun(state, "run", "Cleared")
+        local before = move(state, seconds, {}).LeftShoulder.pitch
+        PlayerMotion.watchRun(state, "run", "Returning")
+        local first = move(state, FRAME, {}).LeftShoulder.pitch
+        check(first < before and before - first < 15, `from {before} to {first} in one frame`)
+        near(move(state, 0.4, {}).LeftShoulder.pitch, 0, 1e-6, "arms down")
+    end
+end)
+
+test("reduced motion softens the cheer", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, "run", "Cleared")
+    local arms = move(state, 0.5, { reduced = true }).LeftShoulder.pitch
+    check(arms > 40 and arms < 80, `arms at {arms}`)
+end)
+
 test("a fight or a defeat starts no pose", function()
     for _, phase in { "Combat", "Boss", "Defeat" } do
         local pose = after(phase, 0.5)
@@ -333,16 +352,24 @@ test("reduced motion shows no flash and still holds the hit", function()
 end)
 
 test("the last hit throws the body away from the attacker and a little up", function()
-    local x, y, z = DefeatMotion.push(3, 4, 0, -1)
+    local x, y, z = DefeatMotion.push(3, 4, 0, -1, false)
     near(math.sqrt(x * x + z * z), DefeatMotion.PUSH, 1e-6, "speed over the floor")
     near(x / z, 3 / 4, 1e-6, "straight away from the attacker")
     check(x > 0 and z > 0 and y > 5 and y < DefeatMotion.PUSH, "away, and up less than sideways")
 end)
 
+test("reduced motion lets the body sink instead of throwing it", function()
+    local x, y, z = DefeatMotion.push(3, 4, 0, -1, true)
+    local speed = math.sqrt(x * x + z * z)
+    check(speed > 2 and speed < DefeatMotion.PUSH / 2, `speed {speed}`)
+    near(x / speed, 0.6, 1e-6, "still away from the attacker")
+    near(y, 0, 1e-6, "not lifted")
+end)
+
 test("without a known attacker the body falls backwards", function()
     -- Looking along -Z, so backwards is +Z.
     for _, unknown in { { 0, 0 }, { 0 / 0, 0 }, { 1e-9, 0 } } do
-        local x, _, z = DefeatMotion.push(unknown[1], unknown[2], 0, -1)
+        local x, _, z = DefeatMotion.push(unknown[1], unknown[2], 0, -1, false)
         near(x, 0, 1e-6, "sideways")
         near(z, DefeatMotion.PUSH, 1e-6, "backwards")
     end

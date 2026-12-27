@@ -46,6 +46,11 @@ local function prepare(character: Model)
     if old and old.character == character and old.gui.Parent then
         return
     end
+    -- Called again with every update of a fight, so it never has to wait.
+    local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+    if not playerGui then
+        return
+    end
     if old then
         old.gui:Destroy()
     end
@@ -96,7 +101,7 @@ local function prepare(character: Model)
         end
     end
     view.Parent = gui
-    gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+    gui.Parent = playerGui
     drawing = {
         character = character, gui = gui, back = back, lines = lines, view = view, camera = camera,
         copies = copies, blocks = {},

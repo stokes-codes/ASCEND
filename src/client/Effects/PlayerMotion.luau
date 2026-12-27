@@ -11,6 +11,8 @@ local GUARD_SECONDS = 0.25
 local DIVE = 28
 local HURT = 14
 local CHEER_UP, CHEER_HOLD, CHEER_DOWN = 0.3, 0.6, 0.5
+-- Just fast enough for the cheer to follow its own curve, so one that is cut short still eases down.
+local CHEER_SPEED = 1.5 / CHEER_UP
 
 -- Positive pitch raises an arm or leans the body back. Positive yaw turns left, positive roll tips left.
 export type Joint = { pitch: number, yaw: number, roll: number }
@@ -21,6 +23,8 @@ export type State = {
     seen: string,
     -- Seconds since the floor was cleared.
     cheerAge: number,
+    -- How far the arms are up, from 0 to 1.
+    cheer: number,
 }
 export type Input = {
     deltaTime: number,
@@ -36,7 +40,7 @@ export type Input = {
 local function new(): State
     return {
         pitch = 0, roll = 0, guard = 0, dive = 0, hurtAge = math.huge,
-        seen = "", cheerAge = math.huge,
+        seen = "", cheerAge = math.huge, cheer = 0,
     }
 end
 
@@ -79,8 +83,10 @@ local function step(state: State, input: Input): { [string]: Joint }
     local jolt = MotionMath.jolt(state.hurtAge) * HURT * (if input.reduced then 0.5 else 1)
     local guard = MotionMath.smooth(state.guard)
     state.cheerAge += deltaTime
-    local cheer = MotionMath.smooth(state.cheerAge / CHEER_UP)
+    local raised = MotionMath.smooth(state.cheerAge / CHEER_UP)
         * (1 - MotionMath.smooth((state.cheerAge - CHEER_UP - CHEER_HOLD) / CHEER_DOWN))
+    state.cheer = MotionMath.approach(state.cheer, raised, CHEER_SPEED * deltaTime)
+    local cheer = state.cheer * (if input.reduced then 0.5 else 1)
     local joints: { [string]: Joint } = {
         Root = { pitch = state.dive, yaw = 0, roll = 0 },
         Waist = { pitch = state.pitch + jolt, yaw = -8 * guard, roll = state.roll },

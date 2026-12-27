@@ -3,8 +3,8 @@
 -- Nothing is put back: the server brings a new character two seconds later.
 -- Degrees a joint may bend, for bodies that bring no ball joints of their own.
 local BEND = 60
--- Radians per second the body tips over in the direction of the throw.
-local TUMBLE = 5
+-- Radians per second the body tips over in the direction of the throw, for each stud per second of it.
+local TUMBLE = 0.25
 
 local function noCollision(parent: BasePart, first: BasePart, second: BasePart)
     local pair = Instance.new("NoCollisionConstraint")
@@ -49,8 +49,7 @@ local function drop(character: Model, root: BasePart, humanoid: Humanoid, veloci
         joint.Enabled = false
         noCollision(second, first, second)
     end
-    local axis = Vector3.yAxis:Cross(velocity)
-    local spin = if axis.Magnitude > 1e-3 then axis.Unit * TUMBLE else Vector3.zero
+    local spin = Vector3.yAxis:Cross(velocity) * TUMBLE
     for _, part in character:GetChildren() do
         if part:IsA("BasePart") then
             -- The root is a tall invisible box that would prop the body up.

@@ -221,7 +221,10 @@ function CombatController.new(): Controller
             end
         end
         poseCache = { character = character, joints = joints, scannedAt = os.clock() }
-        table.clear(layers)
+        -- An older body is scanned again and again. Its joints still hold what was written over them.
+        if not cached or cached.character ~= character then
+            table.clear(layers)
+        end
         return joints
     end
 
@@ -413,7 +416,8 @@ function CombatController.new(): Controller
             ImpactFrame.hide()
             local away = if threat then root.Position - threat.position else Vector3.zero
             local look = root.CFrame.LookVector
-            Ragdoll.drop(body.character, root, humanoid, Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z)))
+            local throw = Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z, GuiService.ReducedMotionEnabled))
+            Ragdoll.drop(body.character, root, humanoid, throw)
         end
         return true
     end
