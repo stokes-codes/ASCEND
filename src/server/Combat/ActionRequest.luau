@@ -57,7 +57,8 @@ local function parse(payload: any, facing: vector?): ParseResult
     if type(payload.aim) ~= "vector" then
         return reject("Invalid")
     end
-    local aim: vector = payload.aim
+    -- Studio narrows this to Vector3, which it does not accept as a vector.
+    local aim = (payload.aim :: any) :: vector
     local length = vector.magnitude(aim)
     if length ~= length or length == math.huge then
         return reject("Invalid")

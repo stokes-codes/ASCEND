@@ -35,7 +35,7 @@ local function create(
     local characterConnections: { [Player]: RBXScriptConnection } = {}
     -- One active load per session. Cleanup invalidates work suspended in Roblox.
     local loading: { [Player]: {} } = {}
-    local victoryCharacter: { [Player]: Model } = {}
+    local victoryCharacter: { [Player]: Model? } = {}
     local onCharacterLost: (player: Player) -> ()
 
     local function applyMoveSpeed(player: Player)
@@ -102,7 +102,8 @@ local function create(
             task.spawn(function()
                 for attempt = 1, 3 do
                     if loading[player] ~= ticket or player.Parent ~= Players then return end
-                    local ok, err = pcall(player.LoadCharacterAsync, player)
+                    -- Studio types this call as returning nothing, which hides pcall's error message.
+                    local ok: boolean, err: any = (pcall :: any)(player.LoadCharacterAsync, player)
                     if loading[player] ~= ticket then return end
                     if ok or player.Parent ~= Players then break end
                     warn(`[ASCEND] Character load {attempt} failed for {player.UserId}: {err}`)
