@@ -1,0 +1,299 @@
+# U01 — HUD and Sanctuary onboarding handoff (D04)
+
+Status: **D04 handoff for Copilot U01**. Docs only. Not implemented. No Studio playtest has been run.
+
+This file tells U01 how to present Slice 0 (Sanctuary + Floor 1) from contracts that already exist on `main` (`d366633`). It does **not** add remotes, state fields, rejection codes, or gameplay rules. It does **not** edit [API_CONTRACTS.md](API_CONTRACTS.md), [A01_CONTRACT_DECISIONS.md](A01_CONTRACT_DECISIONS.md), D01/D02/D03 docs, or Luau.
+
+Authority order if two files disagree: [API_CONTRACTS.md](API_CONTRACTS.md) and [src/shared/Types.luau](../src/shared/Types.luau), then recorded C01–C23 in [A01_CONTRACT_DECISIONS.md](A01_CONTRACT_DECISIONS.md), then [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md), then D02/D03 presentation briefs. This handoff copies those identifiers. It does not retune them.
+
+U01 displays snapshots only. The client never authors health, mana, damage, XP, Gold, tells, encounter IDs, or rewards.
+
+## Identifier check (read first)
+
+These names are **not** types on `main`. Do not invent replacements.
+
+| Name used in briefs | What exists on `main` |
+|---|---|
+| `PlayerSnapshot` | **Absent.** Player HUD binds `StateChanged`. |
+| `RequestRejected` | Approved C12 payload `{ request: "ChoosePower" \| "StartRun", reason }`. **Not** in `Types.luau` or the `API_CONTRACTS.md` interface table. |
+| `RequestSnapshot` | Approved C13 client → server recovery. **Not** in `Types.luau` or the `API_CONTRACTS.md` interface table. |
+| `hasIFrames` | Server-only `CombatState`. **Not** on `StateChanged`. Do not draw an i-frame flag from a guessed field. |
+
+`EquipItem`, `UnlockSkill`, and `BuyItem` exist on the v0.1 table and stay deferred. Slice 0 HUD has no shop, inventory, or skill-tree chrome.
+
+C16 `released` is on `CombatAction` and `Network/BlockRelease.isValid`. Remotes are still unwired.
+
+---
+
+## 1. HUD wireframe (Slice 0)
+
+Landscape. Keep every combat read inside the device safe area (`GuiService:GetGuiInset()` plus a small margin). Charcoal panels, gold labels, purple accents. Contrast must hold on charcoal / purple / gold.
+
+### Desktop / keyboard
+
+```text
++------------------------------------------------------------------+
+| [HP ##########]  Flame     F1  Combat          [Stalker 60/60]   |
+| [MP ######----]  Lv 1      F1-Stalkers         [Stalker 60/60]   |
+|  XP ####------   Gold 0                         tell: Swipe 0.4s |
+|                                                                  |
+|                         (playfield / tells)                      |
+|                                                                  |
+|  [DODGE] [PARRY] [BLOCK] [BASIC] [SWEEP]   flags: DODGE PARRY    |
+|   1.1s     1.4s    HOLD    0.28s   5.0s            BLOCK STUN    |
+|  reject line (one short reason, lower-left, not over the tell)   |
++------------------------------------------------------------------+
+```
+
+| Region | Anchor | Contents |
+|---|---|---|
+| Vitals | Top-left | `health`/`maxHealth`, `mana`/`maxMana`, `powerId`, `level`, `xp`/`xpToNextLevel`, `gold` |
+| Run | Top-center | `floor`, `phase`, `encounterId` when present |
+| Enemies + tell | Top-right | Living `EnemySnapshot` rows; active `CombatTell` |
+| Actions | Bottom-center | Cooldown pips for `Basic`, `Dodge`, `Parry`, `Block`, `Skill1` |
+| Flags | Bottom-right of actions | `isDodging`, `isParrying`, `isBlocking`, `isStunned` as text + shape |
+| Reject | Lower-left | One `ActionRejected` or C12 `RequestRejected` line |
+| Result | Center | Terminal `Cleared` / `Defeat` / `Conquest` only |
+
+Sanctuary hides combat action chrome, enemy list, and tell timer. It shows vitals, chosen power, starter cards, and the tower-gate prompt.
+
+### Mobile / touch (landscape)
+
+Thumbs own the bottom corners. Do not put timing text under the sticks.
+
+```text
++------------------------------------------------------------------+
+| HP/MP/power          F1 Combat           enemies + tell timer    |
+|                                                                  |
+|                         (playfield)                              |
+|                                                                  |
+| (move stick)                                      [PARRY] [DODGE]|
+|                                                   [BLOCK] [SWEEP]|
+|                                                   [ BASIC  tap ] |
+| reject line sits above the stick, never on the tell timer        |
++------------------------------------------------------------------+
+```
+
+- Left thumb: Roblox move stick.
+- Right thumb: Basic (largest), then Skill1, Dodge, Parry, Block.
+- Parry and Block are separate targets. Block is hold; release on lift.
+- `Skill2`, `Skill3`, and `Ultimate` stay hidden or locked in Slice 0. They reject as `Unavailable` if sent.
+- Camera look uses the remaining right-side drag area. Do not cover the tell floor shapes.
+
+### Controller focus order
+
+Combat uses bound buttons, not a GUI cursor. Sanctuary menus need a visible selection.
+
+1. Flame card (Slice 0 default focus).
+2. Lightning card (visible, locked, not activatable in Slice 0).
+3. Frost card (same).
+4. Enter tower (`StartRun` with `modeId = "Solo"`), only after `powerId` is set.
+5. After `Defeat` or `Cleared`, no purchase button and no “continue” prompt. Auto-return owns the beat.
+
+Locked cards stay in the list so Milestone 1 has a landing place, but they must not look selectable in Slice 0.
+
+---
+
+## 2. Contract states and HUD binding map
+
+Connect `StateChanged` and `RunChanged` listeners **before** sending `ChoosePower` or `StartRun` (C01). Ignore stale `revision` values and unsupported `version`. Version starts at 1. Do not invent missing combat or run state.
+
+Handshake: the server pushes full `StateChanged` on join and again after a successful `ChoosePower` or `StartRun`. After `StartRun`, the server also pushes `RunChanged`. Join may have `powerId = nil` and no active run.
+
+If listeners are connected and no snapshot arrives after **3 seconds**, C13 allows `RequestSnapshot` (empty or version-only). Rate limit: **1** request per **2** seconds per player. Until that remote exists on the branch, show a waiting state. Do not fill bars from defaults.
+
+### `StateChanged` → vitals and flags
+
+| Field | HUD widget | Notes |
+|---|---|---|
+| `version`, `revision` | Hidden | Drop stale packets |
+| `powerId` | Power label | Optional. `nil` until chosen. Slice 0 expects `"Flame"` after select |
+| `level`, `xp`, `xpToNextLevel` | Level + XP bar | `xp` is progress within the level |
+| `gold` | Gold count | Slice 0: 0 until a clear grants 40 |
+| `health`, `maxHealth` | Health bar + numbers | |
+| `mana`, `maxMana` | Mana bar + numbers | Flash on `InsufficientMana` |
+| `cooldownEndsAt` | Action pips | Keys are `ActionId`. Values are absolute `workspace:GetServerTimeNow()` timestamps |
+| `isDodging` | `DODGE` flag | Text + dash shape. Cooldown still uses `Dodge` |
+| `isParrying` | `PARRY` flag | Text + frontal ring |
+| `isBlocking` | `BLOCK` flag | Text + shield shape. Mana drains while true |
+| `isStunned` | `STUN` flag | Text + pose. Combat buttons look disabled |
+| `activeStatuses` | Status chips | Strings only. Slice 0 may be empty on the player. Do not invent enemy status fields |
+
+Cooldown remaining = `cooldownEndsAt[actionId] - workspace:GetServerTimeNow()`. Clamp at 0. Missing keys mean ready.
+
+### `RunChanged` → floor, enemies, boss
+
+| Field | HUD widget | Notes |
+|---|---|---|
+| `version`, `revision` | Hidden | Same stale-drop rule |
+| `runId` | Debug only | Not required on the player HUD |
+| `floor` | Floor number | Slice 0: `1` |
+| `phase` | Phase label | `"Combat"` \| `"Boss"` \| `"Cleared"` \| `"Defeat"` \| `"Conquest"` |
+| `encounterId` | Optional debug / run chip | Optional field |
+| `enemies` | Enemy list | Array of `EnemySnapshot` |
+| `boss` | Boss bar | Optional `{ name, health, maxHealth }`. Slice 0 stays empty. Show when `phase` is `"Boss"` |
+
+Terminal phases `Cleared`, `Defeat`, and `Conquest` clear combat HUD chrome, show a short result, then Sanctuary ([API_CONTRACTS.md](API_CONTRACTS.md)).
+
+### `EnemySnapshot` → enemy rows
+
+| Field | HUD widget |
+|---|---|
+| `enemyId` | Row key. Match `CombatTell.sourceId` |
+| `archetypeId` | Name. Slice 0: `HollowStalker` |
+| `health`, `maxHealth` | Enemy health bar. Floor 1 HollowStalker max is 60 |
+| `isBoss` | Boss styling. Slice 0: `false` |
+
+Drop the row when that `enemyId` leaves `enemies`. Do not keep a client-side corpse bar.
+
+### `CombatTell` → tell timer
+
+| Field | HUD widget |
+|---|---|
+| `sourceId` | Which enemy (match `enemyId`) |
+| `tellId` | Tell name. Slice 0: `StalkerSwipe`, `StalkerLunge`, `StalkerRecover` |
+| `duration` | Wind-up length the timer counts down |
+| `startedAt` | Absolute server start. Remaining = `duration - (workspace:GetServerTimeNow() - startedAt)` |
+
+Presentation clocks follow `startedAt`. Recover tells use pose and a missing damage shape; the HUD may still name `StalkerRecover` so the punish window is obvious.
+
+### Client → server (U01 sends, never trusts)
+
+| Interface | Payload | HUD use |
+|---|---|---|
+| `ChoosePower` | `{ powerId }` | Starter cards |
+| `StartRun` | `{ modeId: "Solo" }` | Tower gate |
+| `CombatAction` | `{ actionId, aim, requestId?, released? }` | Combat buttons. `released` only on `Block` |
+| `RequestSnapshot` | Empty or version-only (C13) | Missed-join recovery only |
+
+`CombatAction.aim` is a `Vector3`. Dodge sends the current move vector, or facing if that vector is near zero. Optional `requestId` is a string of at most 36 bytes.
+
+Block: press omits `released` or sends `false`; release sends `released = true`. Both count against the **8/s** cap. A late release after Block already ended is a silent no-op, not `ActionRejected`.
+
+---
+
+## 3. Rejection and error feedback copy
+
+Show **one** short local line. Do not queue a toast backlog. C02: at most **4** `ActionRejected` events per second per player; extras drop. Rejection text must not cover the tell timer. Pair every line with a non-color cue (icon/shape + optional audio). Color is support.
+
+### `ActionRejected`
+
+Payload: `actionId`, `reason` (`ActionRejectReason`), optional `requestId`. Echo `requestId` only when the client sent a valid one. Invalid `requestId` rejects as `Invalid` and is not echoed.
+
+| `reason` | Copy | Placement | Non-color cue |
+|---|---|---|---|
+| `Invalid` | Action failed. | Reject line | Broken-square icon. No swing |
+| `Unavailable` | Skill locked. | Reject line + that button | Lock shape on `Skill2` / `Skill3` / `Ultimate` |
+| `Conflict` | Busy. | Reject line | Body-block icon. Used when a dodge dash is active |
+| `Duplicate` | Already sent. | Reject line | Repeat-mark icon. No second swing |
+| `Cooldown` | Not ready. | Matching action pip | Pip stays filled; short tick |
+| `InsufficientMana` | Not enough mana. | Mana bar + reject line | Mana bar hatch flash; action does not start |
+| `Dead` | You fell. | Defeat owns the screen | Combat chrome already clearing |
+| `WrongPhase` | Not now. | Reject line | Sanctuary / result phase label stays visible |
+| `RateLimited` | Too fast. | Reject line | Cap icon. No extra hits |
+
+Slice 0 `Unavailable` is the expected read for `Skill2`, `Skill3`, and `Ultimate`.
+
+### C12 `RequestRejected`
+
+Do **not** overload `ActionRejected.actionId` with fake combat actions. C12 reasons: `Invalid`, `Conflict`, `Unavailable`, `WrongPhase`, `RateLimited`.
+
+Handlers own the exact `reason`. U01 shows copy for the C12 code that arrives. Do not invent extra codes.
+
+| `reason` | Copy | Placement | Non-color cue |
+|---|---|---|---|
+| `Invalid` | Request failed. | Under the starter cards or tower gate | Deny mark. Cards stay readable |
+| `Unavailable` | Not available. | Same | Lock / closed-gate mark |
+| `Conflict` | Already done. | Same | Chosen card or active-run label stays visible |
+| `WrongPhase` | Not now. | Same | Sanctuary / result phase label stays visible |
+| `RateLimited` | Wait. | Same | Hourglass / wait mark |
+
+Known cases U01 must present without silence: unknown `ChoosePower`; second `ChoosePower`; `StartRun` with `powerId = nil`; `StartRun` during an active run. Slice 0 Lightning / Frost cards stay locked in the UI and must not look selectable. `PowerId` still includes `"Lightning"` and `"Frost"`; this handoff does not add a new reject rule for those IDs.
+
+Until `RequestRejected` exists on the tested branch, U01 still must not fail silently: keep the previous snapshot, keep the button readable, and show the waiting/unchanged state. Do not invent a new remote.
+
+No purchase copy. No “continue for Robux”. No lost-progress scare line.
+
+---
+
+## 4. Keyboard / touch / controller accessibility
+
+D02/D03 left bindings as proposals. These D04 defaults are for U01 implementation. Joshua may remap them. They are not contract edits.
+
+Keyboard, touch, and controller must all reach `Basic`, `Dodge`, `Parry`, `Block`, and `Skill1`.
+
+| Action | Keyboard | Controller | Touch |
+|---|---|---|---|
+| Move | WASD | Left stick | Left stick |
+| Camera | Mouse | Right stick | Right-side drag |
+| Jump | Space | ButtonA | Roblox jump, if shown |
+| `Basic` | MouseButton1 | ButtonR2 | Large right tap |
+| `Dodge` | LeftShift | ButtonB | Dedicated tap; `aim` from move stick |
+| `Parry` | F (tap) | ButtonX (tap) | Distinct tap, not Block |
+| `Block` | Q (hold) | ButtonL1 (hold) | Separate hold; release on lift |
+| `Skill1` | E | ButtonY | Separate tap |
+| `Skill2` | 2 | ButtonR1 | Hidden / locked in Slice 0 |
+| `Skill3` | 3 | ButtonL2 | Hidden / locked in Slice 0 |
+| `Ultimate` | R | DPadUp | Hidden / locked in Slice 0 |
+| Confirm menu | Enter / MouseButton1 | ButtonA | Tap the focused card |
+| `StartRun` | Enter at the gate, or click the gate prompt | ButtonA on the gate prompt | Large gate button |
+
+Rules:
+
+- Parry and Block never share a control.
+- Hold-to-block works while the key, button, or thumb stays down.
+- Dodge with a near-zero stick still dashes along server facing.
+- Touch targets: at least **48×48** px, Basic larger. This is a D04 presentation target, not a contract field.
+- Leave Space / ButtonA as jump unless Astra/G01 later disable jump for combat.
+- Controller camera must keep the active tell shape on screen.
+- Timing cues cannot be color-only. Use text, shape, pose, pip fill, and optional audio.
+- Mute-safe: tells still read from pose + floor shape + HUD timer.
+- Reduced-effects may thin particles. Shapes, poses, pips, and timings stay.
+- Do not use red-versus-green as the only success/fail pair.
+
+Flag glyphs (text required): `DODGE` dash chevron, `PARRY` ring, `BLOCK` shield, `STUN` burst. Health and mana bars also print numbers.
+
+---
+
+## 5. Sanctuary starter-power selection and onboarding
+
+Session power is chosen once. Death and Sanctuary respawn **keep** it. Rejoin or a new Play session clears it (C03). `StartRun` without a chosen power fails.
+
+### Slice 0 steps
+
+1. **Spawn.** Server places the player in Sanctuary. Client already listening. First `StateChanged` may have `powerId = nil`. Show vitals. Hide combat chrome.
+2. **Choose Flame.** Cards: Flame selectable; Lightning and Frost visible as locked Milestone 1 silhouettes, not selectable. Confirm sends `ChoosePower` with `powerId = "Flame"`. Success: next `StateChanged` has `powerId = "Flame"`. Second `ChoosePower` is rejected.
+3. **Enter Floor 1.** Tower gate sends `StartRun` with `modeId = "Solo"`. Success: `RunChanged` with `floor = 1`, `phase = "Combat"`, `encounterId`, `enemies`. Slice 0 `boss` stays empty. Encounter `F1-Stalkers`.
+4. **Fight.** Show enemy bars, tell timer, cooldowns, flags. Two HollowStalkers, then two more. No clear banner while wave 2 has not spawned.
+5. **Clear.** `phase = "Cleared"`. Combat chrome clears. Short result. Floor 1 grants **48 XP** and **40 Gold** once. Return toward Sanctuary. No shop.
+6. **Death.** `phase = "Defeat"`. Combat chrome clears. After **2.0 s** the server respawns in Sanctuary at full health and mana. Flame stays chosen. Failed floor grants **0** XP and **0** Gold. No purchase UI. Target: controllable Sanctuary under 3 seconds from death.
+7. **Retry.** Gate is available again. Same session Flame. `StartRun` `"Solo"`.
+8. **Rejoin.** New session: `powerId` resets. Show starter selection again.
+
+### Milestone 1 delta (do not ship in Slice 0)
+
+When Milestone 1 is the active gate, Flame, Lightning, and Frost are all selectable (`Config.StarterPowers`). `Skill2`, `Skill3`, and `Ultimate` unlock on the chosen power. Boss bar appears when `phase` is `"Boss"`. `Conquest` uses the same terminal chrome rule as `Cleared` / `Defeat`. Floors 2–5 are out of this Slice 0 handoff.
+
+### First-run prompts (short, skippable)
+
+Keep prompts to one line, lower-center, never over the tell timer:
+
+1. Sanctuary, no power: `Choose Flame`.
+2. Flame chosen: `Enter the tower`.
+3. First `StalkerSwipe`: `Dodge or Parry`.
+4. First mana spend: `Watch mana`.
+5. First death: `Returned to Sanctuary`.
+
+No lore dump. No compulsory cutscene.
+
+---
+
+## Out of scope
+
+- New remotes, fields, or reject reasons
+- Editing contracts, TASKS, D01/D02/D03, or Luau
+- Shop, persistence, co-op, purchases
+- Lightning / Frost kits, Floors 2–5, HollowSentinel spawn
+- Claiming Studio, Rojo, or Luau results from this handoff
+
+Playtest rows stay in [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md) (`HUD-*`, `UX-*`). All Observed Results remain **Not run** until a recorded Studio pass.
