@@ -108,15 +108,19 @@ function CombatController.new(): Controller
         return targets
     end
 
+    local function hasFreeMouse(): boolean
+        local input = UserInputService:GetLastInputType()
+        return UserInputService.MouseEnabled and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
+            and input ~= Enum.UserInputType.Touch and input ~= Enum.UserInputType.Gamepad1
+    end
+
     -- With a free mouse you attack where you point. Touch, gamepad and a locked mouse use the camera.
     local function pointer(body: Body): Vector3
         local camera = Workspace.CurrentCamera
         if not camera then
             return body.root.CFrame.LookVector
         end
-        local input = UserInputService:GetLastInputType()
-        local free = UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter
-        if UserInputService.MouseEnabled and free and input ~= Enum.UserInputType.Touch and input ~= Enum.UserInputType.Gamepad1 then
+        if hasFreeMouse() then
             local mouse = UserInputService:GetMouseLocation()
             local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
             local height = body.root.Position.Y - ray.Origin.Y
@@ -129,9 +133,11 @@ function CombatController.new(): Controller
         return camera.CFrame.LookVector
     end
 
-    local function aimAt(body: Body, reach: number): Vector3
+    local function aimAt(body: Body, reach: number, onlyPointed: boolean?): Vector3
         local look: any = body.root.CFrame.LookVector
-        return AimAssist.pick(body.root.Position :: any, pointer(body) :: any, getTargets(), reach, look) :: any
+        return AimAssist.pick(
+            body.root.Position :: any, pointer(body) :: any, getTargets(), reach, look, onlyPointed
+        ) :: any
     end
 
     local function face(direction: Vector3, seconds: number)
@@ -236,7 +242,7 @@ function CombatController.new(): Controller
         else
             aim = aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
                 elseif id == "Skill1" then Timing.Skill1.reach
-                else GUARD_RANGE)
+                else GUARD_RANGE, id == "Skill1" and hasFreeMouse())
         end
         combatAction:FireServer({ actionId = id, aim = aim, released = if id == "Block" then false else nil })
         lastAction = id
@@ -253,7 +259,8 @@ function CombatController.new(): Controller
         local answer, reason = ActionGate.press(gate, id, os.clock())
         if answer == "Send" then
             send(id)
-        elseif answer == "Refused" and reason then
+        elseif answer == "Refused" and reason and not (id == "Basic" and reason == "Cooldown") then
+            -- Fast clicking is normal, so an early attack says nothing.
             onRefused(id, reason)
         end
     end
