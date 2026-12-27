@@ -7,6 +7,7 @@ local Economy = require("../src/server/Economy/EconomyService") :: any
 local Rewards = require("../src/server/Progression/EncounterRewards") :: any
 
 local disk: { [string]: any } = {}
+local writes = 0
 local blockGold = false
 local fault = ""
 local race: (() -> ())? = nil
@@ -20,7 +21,10 @@ local function update(key: string, transform: (any) -> any): any
         hook()
         nextValue = transform(disk[key])
     end
-    if nextValue then disk[key] = nextValue end
+    if nextValue then
+        writes += 1
+        disk[key] = nextValue
+    end
     if fault == "after" then error("reply lost") end
     return nextValue
 end
@@ -155,4 +159,77 @@ assert(disk["profile/22"] == nil)
 fault = ""
 expect(final.grantEncounterRewards({ UserId = 22 }, encounter, 48, 40))
 check(22, 2, 8, 40)
+-- Local Studio users have distinct signed keys. Zero and unsafe numbers are invalid.
+for _, uid in { 0, 0.5, -1.5, 0/0, math.huge, -math.huge, 2^53, -(2^53) } do
+    expect(final.load(uid), "Invalid")
+    expect(final.resume(uid), "Invalid")
+end
+local before = writes
+check(-1, 1, 0, 0)
+expect(final.resume(-1))
+assert(writes == before and disk["profile/-1"] == nil, "read created a record")
+expect(final.enqueue(-1, id, 48, 40))
+expect(final.enqueue(-2, id, 0, 5))
+expect(final.enqueue(1, id, 0, 6))
+before = writes
+expect(final.enqueue(-1, id, 48, 40))
+check(-1, 1, 0, 0)
+assert(writes == before, "pending replay or load rewrote the record")
+
+-- The read lock alone cannot stop overlap while the payment callback yields.
+local worker = coroutine.create(function()
+    expect(final.recover(-1, function(p: any, n: number, tx: string)
+        coroutine.yield()
+        return xp3(p, n, tx)
+    end, gold3))
+end)
+assert(coroutine.resume(worker))
+assert(coroutine.status(worker) == "suspended")
+expect(final.resume(-1), "Conflict")
+expect(final.recover(-1, xp3, gold3), "Conflict")
+expect(final.resume(-2))
+assert(coroutine.resume(worker))
+assert(coroutine.status(worker) == "dead")
+check(-1, 2, 8, 40)
+check(-2, 1, 0, 5)
+check(1, 1, 0, 0)
+before = writes
+expect(final.resume(-1))
+check(-1, 2, 8, 40)
+assert(writes == before, "settled recovery wrote to storage")
+fault = "before"
+expect(final.resume(-1), "Unavailable")
+fault = ""
+expect(final.resume(-1))
+
+-- Simulate a later server admitting smaller rewards. Honor old receipts and debt.
+expect(final.enqueue(23, id, 48, 40))
+local limited = Journal.new(update, 10)
+expect((limited.load(-1)))
+expect(limited.enqueue(-1, id, 48, 40), "Duplicate")
+expect(limited.enqueue(23, "new", 11, 0), "Invalid")
+expect(limited.enqueue(23, id, 48, 40))
+expect(limited.resume(23))
+check(23, 2, 8, 40)
+expect(limited.enqueue(23, "small", 0, 10))
+expect(limited.resume(23))
+check(23, 2, 8, 50)
+-- Never trust the candidate if the backend fails after running the read callback.
+fault = "after"
+local unavailable, leaked = limited.load(23)
+expect(unavailable, "Unavailable")
+assert(leaked == nil)
+fault = ""
+-- If a concurrent writer settles the debt, the final transform wins.
+expect(final.enqueue(24, id, 48, 40))
+race = function() expect(limited.resume(24)) end
+expect(final.enqueue(24, id, 48, 40), "Duplicate")
+check(24, 2, 8, 40)
+-- A historical Gold-first receipt is readable. Only XP remains due.
+disk["profile/25"] = {
+    schema = 1, profile = { version = 1, level = 1, xp = 0, gold = 40 },
+    encounters = { [id] = { xp = 48, gold = 40, xpDone = false, goldDone = true } },
+}
+expect(limited.resume(25))
+check(25, 2, 8, 40)
 print("Reward journal checks passed")

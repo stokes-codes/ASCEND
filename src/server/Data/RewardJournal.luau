@@ -16,6 +16,13 @@ type Update = (key: string, transform: (any) -> Record?) -> Record?
 type Grant = (player: any, amount: number, transactionId: string) -> Result
 local MAX_SAFE = 9007199254740991
 
+-- Schema 1 was issued with this ceiling. Never reinterpret old debt using live tuning.
+local SCHEMA_1_MAX = 1000
+
+local function validUser(uid: number): boolean
+    return type(uid) == "number" and uid ~= 0 and math.abs(uid) <= MAX_SAFE and uid % 1 == 0
+end
+
 local function integer(n: any, limit: number): boolean
     return type(n) == "number" and n >= 0 and n <= limit and n % 1 == 0
 end
@@ -34,10 +41,10 @@ local function valid(r: any): boolean
         return false
     end
     for id, e in r.encounters do
-        if not validId(id) or type(e) ~= "table" or not integer(e.xp, Tuning.maxGrant)
-            or not integer(e.gold, Tuning.maxGrant) or type(e.xpDone) ~= "boolean"
+        if not validId(id) or type(e) ~= "table" or not integer(e.xp, SCHEMA_1_MAX)
+            or not integer(e.gold, SCHEMA_1_MAX) or type(e.xpDone) ~= "boolean"
             or type(e.goldDone) ~= "boolean" or (e.xp == 0 and not e.xpDone)
-            or (e.gold == 0 and not e.goldDone) or (e.gold > 0 and e.goldDone and not e.xpDone) then
+            or (e.gold == 0 and not e.goldDone) then
             return false
         end
     end
@@ -48,13 +55,17 @@ local function fail(reason: string): Result
     return { ok = false, reason = reason }
 end
 
-local function new(update: Update)
+local function new(update: Update, admissionLimit: number?)
+    -- A caller may tighten admission, never expand it beyond tuning or schema.
+    local cap = math.min(admissionLimit or Tuning.maxGrant, Tuning.maxGrant, SCHEMA_1_MAX)
+    assert(integer(cap, SCHEMA_1_MAX), "invalid admission cap")
+    local recovering: { [number]: boolean } = {}
     local busy: { [number]: boolean } = {}
 
     -- Serialize this server's writes before yielding. Other servers must compete
     -- on the same key. Never write a cached profile back on leave.
-    local function transact(uid: number, edit: (Record) -> Result): (Result, Record?)
-        if not integer(uid, MAX_SAFE) or uid == 0 then
+    local function transact(uid: number, edit: ((Record) -> Result?)?): (Result, Record?)
+        if not validUser(uid) then
             return fail("Invalid"), nil
         end
         if busy[uid] then
@@ -62,8 +73,10 @@ local function new(update: Update)
         end
         busy[uid] = true
         local result: Result = fail("Unavailable")
+        local observed: Record? = nil
         local function transform(old: any): Record?
             -- This callback may run multiple times. Use only the latest base.
+            observed = nil
             result = fail("Unavailable")
             local r: Record
             if old == nil then
@@ -73,7 +86,14 @@ local function new(update: Update)
             else
                 return nil -- unknown schema or corruption: never reset a profile
             end
-            result = edit(r)
+            -- A read or unchanged pending replay cancels without committing.
+            local decision = if edit then edit(r) else nil
+            if not decision then
+                observed = r
+                result = { ok = true } :: Result
+                return nil
+            end
+            result = decision
             if not result.ok then
                 return nil
             end
@@ -82,17 +102,19 @@ local function new(update: Update)
         end
         local ok, saved = pcall(update, "profile/" .. string.format("%.0f", uid), transform)
         busy[uid] = nil
-        if not ok or (result.ok and saved == nil) then
+        if not ok then return fail("Unavailable"), nil end
+        if observed then return result, observed end
+        if result.ok and saved == nil then
             return fail("Unavailable"), nil
         end
         return result, saved
     end
 
     local function enqueue(uid: number, id: string, xp: number, gold: number): Result
-        if not validId(id) or not integer(xp, Tuning.maxGrant) or not integer(gold, Tuning.maxGrant) then
+        if not validId(id) or not integer(xp, SCHEMA_1_MAX) or not integer(gold, SCHEMA_1_MAX) then
             return fail("Invalid")
         end
-        local result = transact(uid, function(r): Result
+        local result = transact(uid, function(r): Result?
             local e = r.encounters[id]
             if e then
                 if e.xp ~= xp or e.gold ~= gold then
@@ -102,6 +124,9 @@ local function new(update: Update)
                 if e.xpDone and e.goldDone then
                     return fail("Duplicate")
                 end
+                return nil
+            elseif xp > cap or gold > cap then
+                return fail("Invalid")
             else
                 r.encounters[id] = { xp = xp, gold = gold, xpDone = xp == 0, goldDone = gold == 0 }
             end
@@ -114,7 +139,7 @@ local function new(update: Update)
     -- and confined to the candidate profile. Never publish from a transform.
     local applyGrant: DataService.ApplyGrant = function(player, kind, amount, id, change)
         if not player or not validId(id) or (kind ~= "Experience" and kind ~= "Gold")
-            or not integer(amount, Tuning.maxGrant) or amount == 0 then
+            or not integer(amount, SCHEMA_1_MAX) or amount == 0 then
             return fail("Invalid")
         end
         local result = transact(player.UserId, function(r): Result
@@ -141,13 +166,13 @@ local function new(update: Update)
     -- Bind to a dedicated key namespace. Preserve user IDs and metadata in
     -- the caller's storage adapter if that backend stores either separately.
     local function load(uid: number): (Result, Profile?)
-        local result, r = transact(uid, function(_): Result return { ok = true } end)
+        local result, r = transact(uid, nil)
         return result, if r then table.clone(r.profile) else nil
     end
 
     -- One pass on join or worker retry. A failed entry must not starve later ones.
-    local function recover(uid: number, experience: Grant, gold: Grant): Result
-        local result, r = transact(uid, function(_): Result return { ok = true } end)
+    local function recoverPass(uid: number, experience: Grant, gold: Grant): Result
+        local result, r = transact(uid, nil)
         if not r then return result end
         local player = { UserId = uid }
         local function paid(grant: Grant, amount: number, id: string): boolean
@@ -166,6 +191,17 @@ local function new(update: Update)
             end
         end
         return result
+    end
+
+    -- Separate from busy: this pass must be able to make its own atomic grants.
+    local function recover(uid: number, experience: Grant, gold: Grant): Result
+        if not validUser(uid) then return fail("Invalid") end
+        if recovering[uid] then return fail("Conflict") end
+        recovering[uid] = true
+        local ok, answer = pcall(recoverPass, uid, experience, gold)
+        recovering[uid] = nil
+        if not ok then return fail("Unavailable") end
+        return answer
     end
 
     local progression = Progression.new(applyGrant)
