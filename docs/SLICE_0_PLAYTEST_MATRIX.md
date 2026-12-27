@@ -2,7 +2,7 @@
 
 Status: **D02 proposal**, except the **Approved owner decisions** recorded in [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026). Not implemented. **No Roblox Studio playtest has been run. No Luau test has been run for this matrix.**
 
-This matrix turns [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md) into reproducible checks. It does not change D01 numbers, `tellId` values, rewards, or [API_CONTRACTS.md](API_CONTRACTS.md). Presentation reads come from [SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md](SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md). Victory countdown, Skip, same-step victory precedence, and durable reward recovery follow Joshua’s 27 Dec 2026 owner decisions.
+This matrix turns [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md) into reproducible checks. It does not change D01 numbers, `tellId` values, rewards, or [API_CONTRACTS.md](API_CONTRACTS.md). Presentation reads come from [SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md](SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md). Victory countdown, Skip, same-step victory precedence, and durable reward recovery follow Joshua’s 27 Dec 2026 owner decisions. Combat HUD rows for the Foes list, text tell timer, flag chips, and combat Run label follow Joshua’s 27 Dec 2026 full-declutter ruling in [U01_HUD_AND_ONBOARDING_HANDOFF.md](U01_HUD_AND_ONBOARDING_HANDOFF.md).
 
 Static reading of docs is not a playtest. A filled Observed Result cell requires a real Studio session, the tested commit SHA, the device, and the date. Until then every Observed Result stays **Not run**.
 
@@ -606,7 +606,7 @@ Required readable data: health and max health; mana and max mana; Flame selected
 
 1. Join. Confirm a full `StateChanged` snapshot arrives. `powerId` may be nil.
 2. Choose Flame. Confirm a new snapshot with `powerId = "Flame"`.
-3. Spend mana, take damage, Dodge, Parry, Block. Confirm health, mana, cooldown timestamps, and combat flags update.
+3. Spend mana, take damage, Dodge, Parry, Block. Confirm health, mana, and cooldown timestamps update. Flag chips stay hidden under the 27 Dec declutter ruling; a stun still dims the ability buttons.
 4. Confirm stale revisions are ignored.
 
 **Pass criteria**
@@ -653,7 +653,7 @@ Required readable data: health and max health; mana and max mana; Flame selected
 
 **Pass criteria**
 
-- HUD enemy health comes from `EnemySnapshot`.
+- Enemy health comes from `EnemySnapshot` and reads on the world BillboardGui bars. The Foes list stays hidden under the 27 Dec declutter ruling.
 - Max health 60 on Floor 1 HollowStalker.
 - Dead enemies leave the living list.
 - Clients never send health as authority.
@@ -667,12 +667,12 @@ Required readable data: health and max health; mana and max mana; Flame selected
 **Planned steps**
 
 1. Watch a `StalkerSwipe` and a `StalkerLunge`.
-2. Confirm HUD shows which enemy, which `tellId`, and remaining wind-up.
-3. Confirm remaining time uses `startedAt` and `duration` plus server time.
+2. Confirm the tell reads from pose and the server floor shape. The text tell timer stays hidden under the 27 Dec declutter ruling.
+3. Confirm remaining time uses `startedAt` and `duration` plus server time on the world tell, not a client guess.
 
 **Pass criteria**
 
-- Active tell is readable without Output.
+- Active tell is readable without Output and without a HUD tell timer.
 - `tellId` values are `StalkerSwipe`, `StalkerLunge`, or `StalkerRecover`.
 - Clients never send tell start as authority.
 - Reduced-effects mode keeps tell shapes and timing.
@@ -811,11 +811,11 @@ Slice 0 feel gate asks Joshua to play PC first, then a shorter pass on touch or 
 
 **Planned steps**
 
-1. On a phone-sized viewport or device, confirm health, mana, cooldowns, enemy health, and tell timer stay on screen.
+1. On a phone-sized viewport or device, confirm health, mana, cooldowns, and world enemy health stay on screen. The text tell timer stays hidden under the 27 Dec declutter ruling.
 2. Confirm contrast holds on charcoal / purple / gold.
 3. Mute audio. Confirm tells still read.
 4. Enable reduced effects if the setting exists. Confirm tell shapes and timing stay.
-5. Confirm ActionRejected text does not cover the tell timer.
+5. Confirm ActionRejected text does not cover the ability bar or vitals.
 
 **Pass criteria**
 

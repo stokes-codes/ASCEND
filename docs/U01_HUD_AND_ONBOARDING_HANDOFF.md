@@ -2,7 +2,7 @@
 
 Status: **D04 handoff for Copilot U01**, updated with Joshua’s 27 Dec 2026 **Approved owner decisions** for victory countdown and Skip. Docs only. Not implemented. No Studio playtest has been run.
 
-**27 Dec 2026 combat HUD ruling (Joshua):** keep the compact ability bar and hide the Foes list, text attack-tell box, flag chips, missed-billboard HP rows, and combat Run label during normal Floor 1 fights. Stalker HP stays on world BillboardGui bars. Attack tells stay on pose and the server floor shape. A Boss phase may still show a top-center boss bar. This ruling overrides the combat tell-timer, flag, enemy-list, and Run-label HUD rows below until a later owner decision restores them.
+**27 Dec 2026 combat HUD ruling (Joshua):** keep the compact ability bar and hide the Foes list, text attack-tell box, flag chips, missed-billboard HP rows, and combat Run label during normal Floor 1 fights. Stalker HP stays on world BillboardGui bars. Attack tells stay on pose and the server floor shape. A Boss phase may still show a top-center boss bar. Stunned combat buttons still dim so the disabled state stays readable. This ruling overrides the combat tell-timer, flag, enemy-list, and Run-label HUD rows below until a later owner decision restores them.
 
 This file tells U01 how to present Slice 0 (Sanctuary + Floor 1) from contracts that already exist on `main` (`d366633`). It does **not** add remotes, state fields, rejection codes, or gameplay rules. It does **not** edit [API_CONTRACTS.md](API_CONTRACTS.md) or Luau. Astra owns the shared run / victory-deadline / Skip contract. U01 binds to that contract after it exists and must not invent a parallel remote.
 
@@ -120,7 +120,7 @@ If listeners are connected and no snapshot arrives after **3 seconds**, C13 allo
 | `isDodging` | `DODGE` flag | Text + dash shape. Cooldown still uses `Dodge` |
 | `isParrying` | `PARRY` flag | Text + frontal ring |
 | `isBlocking` | `BLOCK` flag | Text + shield shape. Mana drains while true |
-| `isStunned` | `STUN` flag | Text + pose. Combat buttons look disabled |
+| `isStunned` | Dimmed combat buttons | Pose + disabled-looking ability bar. The `STUN` flag chip stays hidden under the 27 Dec declutter ruling |
 | `activeStatuses` | Status chips | Strings only. Slice 0 may be empty on the player. Do not invent enemy status fields |
 
 Cooldown remaining = `cooldownEndsAt[actionId] - workspace:GetServerTimeNow()`. Clamp at 0. Missing keys mean ready.

@@ -501,7 +501,26 @@ function Slice0UI.new(combat: CombatInput?): Controller
         for actionId, label in pairs(actionKeyLabels) do
             local text = Theme.keybindLabel(actionId, kind)
             label.Text = text
-            label.Visible = text ~= ""
+            local cooldownLabel = actionCooldownLabels[actionId]
+            local cooling = cooldownLabel ~= nil and cooldownLabel.Text ~= ""
+            label.Visible = text ~= "" and not cooling
+        end
+    end
+
+    local function paintStun(stunned: boolean)
+        local fade = if stunned then 0.5 else 0
+        for _, button in pairs(actionButtons) do
+            button.BackgroundTransparency = fade
+            button.AutoButtonColor = false
+            local stroke = button:FindFirstChildOfClass("UIStroke")
+            if stroke ~= nil then
+                stroke.Transparency = fade
+            end
+            for _, child in ipairs(button:GetChildren()) do
+                if child:IsA("TextLabel") then
+                    child.TextTransparency = fade
+                end
+            end
         end
     end
 
@@ -715,6 +734,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         stateBeforeLatest = previousState
         latestState = state
         paintVitals(state, previousState ~= nil)
+        paintStun(state.isStunned)
         local showChooseFlame = UIState.chooseFlamePromptVisible(state.powerId, starterPowerRejectVisible)
 
         if state.powerId ~= nil then

@@ -76,6 +76,7 @@ assert "Theme.foeTitle" in ui
 assert "actions.BackgroundTransparency = 1" in ui
 assert "actionsConstraint.MaxSize = Vector2.new(280, 48)" in ui
 assert "flags.Visible = false" in ui
+assert "paintStun(state.isStunned)" in ui
 assert "enemyPanel.Visible = inCombat and bossLabel.Visible" in ui
 assert 'parent.Name == "CombatTell"' not in ui
 assert "runPanel.Visible = false" in ui
