@@ -172,4 +172,48 @@ assert(Theme.needsEnemyFallback(0, 0) == false)
 assert(Theme.actionGlyphs.Basic == "*")
 assert(Theme.powerGlyphs.Lightning == "/")
 
+-- Click and panel motion helpers stay engine-free and keep rest/press scales readable.
+assert(Theme.clickPressScale() < Theme.clickRestScale())
+assert(Theme.clickHoverScale() > Theme.clickRestScale())
+assert(Theme.clickBounceScale() > Theme.clickRestScale())
+assert(Theme.panelOpenFromScale() < Theme.panelRestScale())
+assert(Theme.panelCloseToScale() == 0)
+assert(Theme.panelOpenDuration() > 0 and Theme.panelOpenDuration() <= 0.25)
+assert(Theme.panelCloseDuration() > 0 and Theme.panelCloseDuration() <= 0.25)
+local closeMinW, closeMinH = Theme.closeButtonMinSize()
+assert(closeMinW >= 48 and closeMinH >= 48)
+
+-- Rapid open/close must ignore stale completions so a panel never sticks hidden or half-scaled.
+local motion = Theme.createPanelMotion(false)
+assert(Theme.panelMotionIsHidden(motion))
+motion = Theme.requestPanelOpen(motion)
+local firstOpen = motion.generation
+assert(motion.visible and motion.phase == "opening")
+motion = Theme.requestPanelClose(motion)
+local firstClose = motion.generation
+assert(firstClose ~= firstOpen)
+assert(motion.visible and motion.phase == "closing")
+motion = Theme.completePanelMotion(motion, firstOpen, "opening")
+assert(motion.visible and motion.phase == "closing", "stale open must not settle during close")
+motion = Theme.requestPanelOpen(motion)
+local secondOpen = motion.generation
+assert(motion.visible and motion.phase == "opening")
+motion = Theme.completePanelMotion(motion, firstClose, "closing")
+assert(motion.visible and motion.phase == "opening", "stale close must not hide a reopened panel")
+assert(motion.scale == Theme.panelOpenFromScale())
+motion = Theme.completePanelMotion(motion, secondOpen, "opening")
+assert(motion.visible and motion.phase == "open" and motion.scale == Theme.panelRestScale())
+assert(Theme.panelMotionIsSettledVisible(motion))
+motion = Theme.requestPanelClose(motion)
+local lastClose = motion.generation
+motion = Theme.completePanelMotion(motion, lastClose, "closing")
+assert(Theme.panelMotionIsHidden(motion))
+assert(motion.scale == Theme.panelRestScale(), "closed panels reset scale for the next open")
+
+-- Headless close/open helpers must not throw when TweenService and Instances are missing.
+Theme.playPanelOpen(nil :: any)
+Theme.playPanelClose(nil :: any)
+Theme.cancelTween(nil)
+assert(Theme.getTweenService() == nil)
+
 print("Slice 0 UI checks passed")

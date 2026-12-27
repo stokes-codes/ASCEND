@@ -225,6 +225,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     bossLabel.Visible = false
 
     local sanctuary = createPanel(gui, "Sanctuary", UDim2.fromScale(0.86, 0.58), UDim2.fromScale(0.5, 0.58), Vector2.new(0.5, 0.5))
+    sanctuary.Visible = false
     local sanctuaryConstraint = Instance.new("UISizeConstraint")
     sanctuaryConstraint.MaxSize = Vector2.new(640, 380)
     sanctuaryConstraint.MinSize = Vector2.new(260, 180)
@@ -232,7 +233,22 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local sanctuaryScale = Instance.new("UIScale")
     sanctuaryScale.Parent = sanctuary
     local sanctuaryTitle = createText(sanctuary, "Title", Theme.copy.chooseFlame, 22, UDim2.fromScale(0.04, 0.04))
-    sanctuaryTitle.Size = UDim2.fromScale(0.92, 0.1)
+    sanctuaryTitle.Size = UDim2.fromScale(0.78, 0.1)
+    local sanctuaryClose = Instance.new("TextButton")
+    sanctuaryClose.Name = "Close"
+    sanctuaryClose.AnchorPoint = Vector2.new(1, 0)
+    sanctuaryClose.Position = UDim2.new(1, -8, 0, 8)
+    sanctuaryClose.Size = UDim2.fromOffset(48, 48)
+    sanctuaryClose.Text = "X"
+    sanctuaryClose.Visible = false
+    sanctuaryClose.Selectable = true
+    sanctuaryClose.ZIndex = 5
+    Theme.styleButton(sanctuaryClose, "gold")
+    Theme.bindHoverPress(sanctuaryClose, "panelRaised", "slate")
+    sanctuaryClose.Parent = sanctuary
+    local sanctuaryCloseConstraint = Instance.new("UISizeConstraint")
+    sanctuaryCloseConstraint.MinSize = Vector2.new(48, 48)
+    sanctuaryCloseConstraint.Parent = sanctuaryClose
     sanctuaryTitle.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(sanctuaryTitle, 22, "gold", true)
     local progressLabel = createText(sanctuary, "Progress", "Level --", 13, UDim2.fromScale(0.04, 0.14))
@@ -326,6 +342,20 @@ function Slice0UI.new(combat: CombatInput?): Controller
     gateConstraint.MinSize = Vector2.new(48, 48)
     gateConstraint.Parent = gate
 
+    local sanctuaryReopen = Instance.new("TextButton")
+    sanctuaryReopen.Name = "SanctuaryReopen"
+    sanctuaryReopen.AnchorPoint = Vector2.new(0.5, 0.5)
+    sanctuaryReopen.Size = UDim2.fromOffset(168, 48)
+    sanctuaryReopen.Text = Theme.copy.sanctuary
+    sanctuaryReopen.Visible = false
+    sanctuaryReopen.Selectable = true
+    Theme.styleButton(sanctuaryReopen, "ember")
+    Theme.bindHoverPress(sanctuaryReopen, "gold", "ember")
+    sanctuaryReopen.Parent = gui
+    local sanctuaryReopenConstraint = Instance.new("UISizeConstraint")
+    sanctuaryReopenConstraint.MinSize = Vector2.new(48, 48)
+    sanctuaryReopenConstraint.Parent = sanctuaryReopen
+
     local actions = createPanel(gui, "Actions", UDim2.fromScale(0.28, 0.08), UDim2.fromScale(0.5, 0.98), Vector2.new(0.5, 1))
     actions.Visible = false
     actions.BackgroundTransparency = 1
@@ -380,6 +410,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         sweep.Active = false
         sweep.Parent = button
         Theme.applyCorner(sweep, 8)
+        Theme.bindClickMotion(button)
         actionButtons[actionId] = button
         actionKeyLabels[actionId] = keyBadge
         actionSweeps[actionId] = sweep
@@ -471,6 +502,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local victoryRecoveryStateAt = 0
     local victoryRecoveryRevisionAtAsk: number? = nil
     local starterPowerRejectVisible = false
+    local sanctuaryCollapsed = false
     local victoryBaseline: StateChanged? = nil
     local rewardAnimStartedAt: number? = nil
     local rewardAnimFromXp = 0
@@ -484,9 +516,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
         local displayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
         rejectLabel.Text = displayText
         reject.Visible = true
+        Theme.playPanelOpen(reject)
         task.delay(2.5, function()
             if rejectLabel.Text == displayText then
-                reject.Visible = false
+                Theme.playPanelClose(reject)
             end
         end)
     end
@@ -537,7 +570,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local function refreshEnemyFallback(_enemies: {EnemySnapshot})
         local inCombat = latestRun ~= nil
             and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
-            and sanctuary.Visible == false
         enemyPanel.Visible = inCombat and bossLabel.Visible
         enemiesTitle.Visible = false
     end
@@ -600,16 +632,33 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
     end
 
+    local function refreshSanctuaryChrome()
+        local inSanctuary = latestRun == nil
+            or (latestRun.phase ~= "Combat" and latestRun.phase ~= "Boss"
+                and latestRun.phase ~= "Cleared" and latestRun.phase ~= "Defeat"
+                and latestRun.phase ~= "Conquest")
+        local powerChosen = latestState ~= nil and latestState.powerId ~= nil
+        sanctuaryClose.Visible = powerChosen and not sanctuaryCollapsed and inSanctuary
+        if sanctuaryCollapsed and inSanctuary then
+            sanctuaryReopen.Visible = true
+            sanctuaryReopen.Text = if powerChosen then Theme.copy.sanctuary else Theme.copy.chooseFlame
+        else
+            sanctuaryReopen.Visible = false
+        end
+    end
+
     local function setSanctuary()
-        sanctuary.Visible = true
+        sanctuaryCollapsed = false
         actions.Visible = false
         enemyPanel.Visible = false
         flags.Visible = false
         reject.Visible = false
         runPanel.Visible = true
         vitals.Visible = true
+        sanctuaryReopen.Visible = false
         clearEnemyBars()
-        Theme.playEntrance(sanctuary)
+        Theme.playPanelOpen(sanctuary)
+        refreshSanctuaryChrome()
         if currentInputKind() == "gamepad" then
             GuiService.SelectedObject = flame
         end
@@ -627,26 +676,28 @@ function Slice0UI.new(combat: CombatInput?): Controller
         rewardAnimStartedAt = nil
         levelUpLabel.Visible = false
         levelUpLabel.Text = ""
+        Theme.playPanelClose(resultPanel)
         setSanctuary()
-        resultPanel.Visible = false
         if currentInputKind() ~= "gamepad" then
             GuiService.SelectedObject = nil
         end
     end
 
     local function setCombat()
-        sanctuary.Visible = false
+        sanctuaryCollapsed = false
+        sanctuaryReopen.Visible = false
+        sanctuaryClose.Visible = false
+        Theme.playPanelClose(sanctuary)
         actions.Visible = true
         enemyPanel.Visible = false
         flags.Visible = false
         runPanel.Visible = false
-        resultPanel.Visible = false
+        Theme.playPanelClose(resultPanel)
     end
 
     local function isActiveCombat(): boolean
         return latestRun ~= nil
             and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
-            and sanctuary.Visible == false
     end
 
     local function sendAction(actionId: string, released: boolean?)
@@ -707,6 +758,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
         enemyPanel.Position = UDim2.fromScale(layout.enemies.x / width, layout.enemies.y / height)
         enemyPanel.Size = UDim2.fromScale(layout.enemies.w / width, 0)
         place(sanctuary, layout.sanctuary)
+        sanctuaryReopen.Position = UDim2.fromScale(
+            (layout.sanctuary.x + layout.sanctuary.w / 2) / width,
+            (layout.sanctuary.y + layout.sanctuary.h / 2) / height
+        )
         place(actions, layout.actions)
         place(resultPanel, layout.result)
     end
@@ -746,6 +801,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
             gate.Visible = false
             setFlameCardSelected(false)
         end
+        refreshSanctuaryChrome()
         vitals.Visible = true
 
         flags.Visible = false
@@ -892,7 +948,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
             elseif not isVictory then
                 countdownText.Text = ""
             end
-            sanctuary.Visible = false
+            sanctuaryCollapsed = false
+            sanctuaryReopen.Visible = false
+            sanctuaryClose.Visible = false
+            Theme.playPanelClose(sanctuary)
             actions.Visible = false
             enemyPanel.Visible = false
             flags.Visible = false
@@ -901,9 +960,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 task.delay(2, function()
                     local currentRun = latestRun
                     if currentRun ~= nil and currentRun.runId == run.runId and currentRun.phase == run.phase then
-                        setSanctuary()
-                        resultPanel.Visible = false
                         latestRun = nil
+                        Theme.playPanelClose(resultPanel)
+                        setSanctuary()
                         GuiService.SelectedObject = nil
                     end
                 end)
@@ -1100,6 +1159,34 @@ function Slice0UI.new(combat: CombatInput?): Controller
             end
             startRunRemote:FireServer({modeId = "Solo"})
         end)
+        sanctuaryClose.Activated:Connect(function()
+            local powerChosen = latestState ~= nil and latestState.powerId ~= nil
+            if not powerChosen or latestRun ~= nil then
+                return
+            end
+            sanctuaryCollapsed = true
+            sanctuaryClose.Visible = false
+            Theme.playPanelClose(sanctuary, function()
+                if sanctuaryCollapsed and latestRun == nil then
+                    refreshSanctuaryChrome()
+                    if currentInputKind() == "gamepad" then
+                        GuiService.SelectedObject = sanctuaryReopen
+                    end
+                end
+            end)
+        end)
+        sanctuaryReopen.Activated:Connect(function()
+            if latestRun ~= nil then
+                return
+            end
+            sanctuaryCollapsed = false
+            sanctuaryReopen.Visible = false
+            Theme.playPanelOpen(sanctuary)
+            refreshSanctuaryChrome()
+            if currentInputKind() == "gamepad" then
+                GuiService.SelectedObject = flame
+            end
+        end)
         skipButton.Activated:Connect(function()
             local run = latestRun
             if run == nil or run.phase ~= "Cleared" or run.returnsAt == nil then
@@ -1180,8 +1267,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         refreshKeybinds()
         UserInputService.LastInputTypeChanged:Connect(function()
             refreshKeybinds()
-            if sanctuary.Visible and currentInputKind() == "gamepad" then
-                GuiService.SelectedObject = flame
+            if latestRun == nil and currentInputKind() == "gamepad" then
+                GuiService.SelectedObject = if sanctuaryCollapsed then sanctuaryReopen else flame
             end
         end)
 

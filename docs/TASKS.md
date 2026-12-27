@@ -111,6 +111,19 @@ U01 follow-ups, not built in this change:
   scope ruling land. Do not show a confirmed reward after a timeout return
   until that contract exists.
 
+### Stokes Grok Bot 2 U01 HUD animation follow-up
+
+Client UI only. Tabs, power cards, menu buttons, HUD ability buttons, Skip,
+and the Sanctuary close control use UIScale press/hover motion. Sanctuary and
+result panels scale in on open and shrink/fade out before hiding. Rapid
+open/close bumps a generation token so a stale tween cannot leave a panel
+invisible or half-scaled. After Flame is chosen, Sanctuary can collapse with
+a 48×48 `X` and reopen from a Sanctuary chip. Choose Flame stays on screen
+until a power is bound. Victory still keeps Skip and the countdown; result
+screens do not gain a dismiss `X`. Joshua's 27 Dec combat HUD declutter stays
+in place. Headless Luau tests cover the motion helpers without TweenService.
+Studio click/open/close play remains unrun. Live Bootstrap stays inactive.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests

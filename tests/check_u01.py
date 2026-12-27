@@ -106,4 +106,23 @@ assert "function Theme.rectsOverlap" in theme
 assert "function Theme.rectInside" in theme
 assert "Choose Flame" in theme
 assert "Enter the tower" in theme
+
+# Click, open, and shrink-close motion stay on the client UI helpers.
+assert "function Theme.bindClickMotion" in theme
+assert "function Theme.playPanelOpen" in theme
+assert "function Theme.playPanelClose" in theme
+assert "function Theme.cancelTween" in theme
+assert "function Theme.requestPanelOpen" in theme
+assert "function Theme.requestPanelClose" in theme
+assert "function Theme.completePanelMotion" in theme
+assert "Theme.panelCloseToScale()" in theme
+assert "Theme.bindClickMotion(button)" in ui
+assert "Theme.playPanelOpen(sanctuary)" in ui
+assert "Theme.playPanelClose(sanctuary)" in ui
+assert "Theme.playPanelClose(resultPanel)" in ui
+assert 'sanctuaryClose.Name = "Close"' in ui
+assert 'sanctuaryClose.Text = "X"' in ui
+assert "sanctuaryCloseConstraint.MinSize = Vector2.new(48, 48)" in ui
+assert 'sanctuaryReopen.Name = "SanctuaryReopen"' in ui
+assert "skipButton.Visible = hasReturnDeadline" in ui
 print("U01 source checks passed")
