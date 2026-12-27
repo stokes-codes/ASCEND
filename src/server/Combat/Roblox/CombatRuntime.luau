@@ -120,7 +120,12 @@ local function create(
         ApplyIncomingDamage = combat.ApplyIncomingDamage,
         BindEncounter = combat.BindEncounter,
         UnbindEncounter = combat.UnbindEncounter,
-        SpawnPlayer = combat.SpawnPlayer,
+        SpawnPlayer = function(player: Player)
+            -- A delayed respawn can arrive after the player has left and been cleaned up.
+            if player.Parent == Players then
+                combat.SpawnPlayer(player)
+            end
+        end,
         CleanupPlayer = function(player: Player)
             combat.CleanupPlayer(player)
             moveMultipliers[player] = nil
