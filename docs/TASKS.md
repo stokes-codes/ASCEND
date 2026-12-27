@@ -4,6 +4,9 @@
 |---|---|---|---|
 | A01 | Astra | In review | Rojo sync, clean boot, contracts |
 | D01 | Grok | In review | Design and balance proposal; see D01 docs below |
+| D02 | Grok | Done | Slice 0 visual brief, planned playtest matrix and floor variations ([#9](https://github.com/stokes-codes/ASCEND/pull/9)) |
+| D03 | Grok | Done | Milestone 1 telegraphs and planned playtest matrix ([#11](https://github.com/stokes-codes/ASCEND/pull/11)) |
+| D04 | Grok | Done | HUD and onboarding handoff ([#12](https://github.com/stokes-codes/ASCEND/pull/12)) |
 | G01 | Claude | Ready | Combat and three powers |
 | B01 | Codex | Ready | In-memory XP, Gold and profile |
 | U01 | Copilot | Ready | Starter selection and combat HUD |
@@ -43,6 +46,19 @@ A01 stays in review. A02 still requires all three feature reviews.
 Use current main as the base. Coordinate C16 consumers before integrating input.
 Keep character auto-loading enabled until the complete [C22 spawn change](A01_CONTRACT_DECISIONS.md#implementation-sequence).
 Slice 0 precedes the five-floor milestone. Joshua reviews each merge.
+
+## C23 server adapter — Astra, in review
+
+`feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
+with an injected handler. No live listeners yet. D02–D04 completion covers design
+documents only. The [handoff](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8116259231)
+leaves combat with G01 and input with U01.
+
+- [ ] Agree on remote instances and wire once with CombatService. Update the boot
+  harness in that same change (C21). Do not change automatic character loading here.
+- [ ] Verify real Block input and late release with U01/G01, two-player isolation,
+  rejection routing, cleanup and limits in Studio. See [adapter checks](../tests/README.md#c23-combat-adapter).
+- [ ] Coordinate C12/C13 types separately before implementing recovery or request rejections.
 
 ## A01 evidence and remaining checks
 
