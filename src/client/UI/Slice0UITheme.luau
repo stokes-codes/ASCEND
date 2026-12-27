@@ -145,11 +145,18 @@ function Theme.skipMinSize(): (number, number)
 	return 48, 48
 end
 
+local visualsChecked = false
+local visualsReady = false
+
 function Theme.hasRobloxVisuals(): boolean
-	local ok = pcall(function()
+	if visualsChecked then
+		return visualsReady
+	end
+	visualsChecked = true
+	visualsReady = pcall(function()
 		return Color3.fromRGB(0, 0, 0)
 	end)
-	return ok
+	return visualsReady
 end
 
 local function rgbColor(entry: Rgb): Color3
@@ -177,7 +184,16 @@ function Theme.getTweenService(): any
 	return nil
 end
 
+local activeTweens: {[Instance]: any} = {}
+
 function Theme.tween(instance: Instance, duration: number, props: {[string]: any}): boolean
+	local previous = activeTweens[instance]
+	if previous ~= nil then
+		pcall(function()
+			previous:Cancel()
+		end)
+		activeTweens[instance] = nil
+	end
 	local tweenService = Theme.getTweenService()
 	if tweenService == nil then
 		for key, value in pairs(props) do
@@ -185,9 +201,11 @@ function Theme.tween(instance: Instance, duration: number, props: {[string]: any
 		end
 		return false
 	end
+	local created: any = nil
 	local ok = pcall(function()
 		local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-		tweenService:Create(instance, info, props):Play()
+		created = tweenService:Create(instance, info, props)
+		created:Play()
 	end)
 	if not ok then
 		for key, value in pairs(props) do
@@ -195,6 +213,7 @@ function Theme.tween(instance: Instance, duration: number, props: {[string]: any
 		end
 		return false
 	end
+	activeTweens[instance] = created
 	return true
 end
 
@@ -301,22 +320,30 @@ function Theme.styleButton(button: TextButton, accentName: string?)
 	Theme.applyStroke(button, accentName or "purple", 1.2)
 end
 
-function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restColorName: string)
+function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restColorName: string | () -> string)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local rest = Theme.color(restColorName)
 	local hover = Theme.color(hoverColorName)
-	button.MouseEnter:Connect(function()
+	local function restColor(): Color3?
+		local name = if type(restColorName) == "function" then restColorName() else restColorName
+		return Theme.color(name)
+	end
+	local function showHover()
 		if hover ~= nil then
 			Theme.tween(button, 0.12, {BackgroundColor3 = hover})
 		end
-	end)
-	button.MouseLeave:Connect(function()
+	end
+	local function showRest()
+		local rest = restColor()
 		if rest ~= nil then
 			Theme.tween(button, 0.12, {BackgroundColor3 = rest})
 		end
-	end)
+	end
+	button.MouseEnter:Connect(showHover)
+	button.MouseLeave:Connect(showRest)
+	button.SelectionGained:Connect(showHover)
+	button.SelectionLost:Connect(showRest)
 	button.MouseButton1Down:Connect(function()
 		Theme.tween(button, 0.08, {BackgroundTransparency = 0.18})
 	end)
@@ -327,6 +354,9 @@ end
 
 function Theme.setBarFill(fill: Frame, ratio: number, animate: boolean)
 	local clamped = math.clamp(ratio, 0, 1)
+	if math.abs(fill.Size.X.Scale - clamped) < 0.001 and fill.Size.X.Offset == 0 then
+		return
+	end
 	local goal = UDim2.new(clamped, 0, 1, 0)
 	if animate then
 		Theme.tween(fill, 0.18, {Size = goal})

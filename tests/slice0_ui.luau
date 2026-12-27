@@ -90,6 +90,12 @@ assert(UIState.chooseFlamePromptVisible(nil, false))
 assert(not UIState.chooseFlamePromptVisible(nil, true))
 assert(not UIState.chooseFlamePromptVisible("Flame", false))
 
+-- A new Cleared run hides a leftover level-up line; a later win must earn it again.
+assert(not UIState.levelUpBannerVisible(true, 1, 2, true))
+assert(UIState.levelUpBannerVisible(false, 1, 2, false))
+assert(not UIState.levelUpBannerVisible(false, 2, 2, false))
+assert(UIState.levelUpBannerVisible(false, 2, 2, true))
+
 -- Theme helpers stay engine-free for CLI tests and keep player-facing copy.
 assert(Theme.fillRatio(50, 100) == 0.5)
 assert(Theme.fillRatio(0, 100) == 0)

@@ -383,4 +383,22 @@ function UIState.chooseFlamePromptVisible(powerId: string?, starterPowerRejectVi
     return powerId == nil and not starterPowerRejectVisible
 end
 
+function UIState.levelUpBannerVisible(
+    isNewClearedRun: boolean,
+    previousLevel: number?,
+    currentLevel: number,
+    currentlyVisible: boolean
+): boolean
+    if isNewClearedRun then
+        return false
+    end
+    if type(currentLevel) ~= "number" then
+        return false
+    end
+    if previousLevel ~= nil and currentLevel > previousLevel then
+        return true
+    end
+    return currentlyVisible
+end
+
 return table.freeze(UIState)

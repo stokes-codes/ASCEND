@@ -160,11 +160,6 @@ local function findEnemyModel(enemyId: string): Model?
             end
         end
     end
-    for _, descendant in ipairs(Workspace:GetDescendants()) do
-        if descendant:IsA("Model") and descendant:GetAttribute("EnemyId") == enemyId then
-            return descendant
-        end
-    end
     return nil
 end
 
@@ -191,6 +186,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local latestTell: TellChanged? = nil
     local activeEncounterId: string? = nil
     local enemyBars: {[string]: BillboardGui?} = {}
+    local flameSelected = false
     local actionButtons: {[string]: TextButton} = {}
     local actionSweeps: {[string]: Frame?} = {}
     local actionCooldownLabels: {[string]: TextLabel?} = {}
@@ -279,7 +275,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
             Theme.styleLabel(badge, 12, "gold", false)
             card.Active = false
         else
-            Theme.bindHoverPress(card, "panelRaised", "slate")
+            Theme.bindHoverPress(card, "ember", function()
+                return if flameSelected then "panelRaised" else "slate"
+            end)
         end
         return card
     end
@@ -498,6 +496,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function setFlameCardSelected(selected: boolean)
+        flameSelected = selected
         local stroke = flame:FindFirstChildOfClass("UIStroke")
         if stroke ~= nil then
             local color = Theme.color(if selected then "ember" else "gold")
@@ -533,6 +532,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         victoryRecoveryRevisionAtAsk = nil
         victoryBaseline = nil
         rewardAnimStartedAt = nil
+        levelUpLabel.Visible = false
+        levelUpLabel.Text = ""
         setSanctuary()
         resultPanel.Visible = false
         GuiService.SelectedObject = nil
@@ -658,8 +659,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 rewardAnimToGold = state.gold
                 rewardAnimToLevel = state.level
                 rewardAnimStartedAt = os.clock()
-                if state.level > fromState.level then
-                    levelUpLabel.Visible = true
+                levelUpLabel.Visible = UIState.levelUpBannerVisible(false, fromState.level, state.level, levelUpLabel.Visible)
+                if levelUpLabel.Visible then
                     levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(state.level)
                 end
             end
@@ -708,6 +709,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 stateRevisionAtClear = if latestState ~= nil then latestState.revision else nil
                 victoryBaseline = latestState
                 rewardAnimStartedAt = nil
+                levelUpLabel.Visible = UIState.levelUpBannerVisible(true, nil, 1, levelUpLabel.Visible)
+                levelUpLabel.Text = ""
             end
         else
             stateRevisionAtClear = nil
@@ -800,14 +803,36 @@ function Slice0UI.new(combat: CombatInput?): Controller
         else
             bossLabel.Visible = false
         end
-        clearEnemyBars()
         local seenEnemyIds: {[string]: boolean} = {}
         for _, enemy in ipairs(run.enemies) do
             if seenEnemyIds[enemy.enemyId] then
                 -- Ignore duplicate enemy IDs.
             else
                 seenEnemyIds[enemy.enemyId] = true
-                attachEnemyBar(enemy)
+                local existing = enemyBars[enemy.enemyId]
+                if existing == nil then
+                    attachEnemyBar(enemy)
+                else
+                    local track = existing:FindFirstChild("Track")
+                    if track ~= nil then
+                        local fill = track:FindFirstChild("Fill")
+                        local value = track:FindFirstChild("Value")
+                        if fill ~= nil and fill:IsA("Frame") then
+                            Theme.setBarFill(fill, Theme.fillRatio(enemy.health, enemy.maxHealth), true)
+                        end
+                        if value ~= nil and value:IsA("TextLabel") then
+                            value.Text = UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth)
+                        end
+                    end
+                end
+            end
+        end
+        for enemyId, billboard in pairs(enemyBars) do
+            if not seenEnemyIds[enemyId] then
+                if billboard ~= nil then
+                    billboard:Destroy()
+                end
+                enemyBars[enemyId] = nil
             end
         end
         local tell = latestTell
@@ -1156,9 +1181,11 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             local shownXp = Theme.countUpValue(rewardAnimFromXp, rewardAnimToXp, elapsed, 0.8)
                             rewardXp.Text = "XP  " .. UIState.formatNumber(shownXp)
                         end
-                        if rewardAnimToLevel > rewardAnimFromLevel and elapsed >= 0.35 then
-                            levelUpLabel.Visible = true
-                            levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(rewardAnimToLevel)
+                        if elapsed >= 0.35 then
+                            levelUpLabel.Visible = UIState.levelUpBannerVisible(false, rewardAnimFromLevel, rewardAnimToLevel, levelUpLabel.Visible)
+                            if levelUpLabel.Visible then
+                                levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(rewardAnimToLevel)
+                            end
                         end
                         if elapsed >= 0.8 then
                             rewardAnimStartedAt = nil

@@ -28,14 +28,20 @@ assert "finishVictoryReturn" in ui
 assert "Choose a starter power first" in state
 assert "chooseFlamePromptVisible" in ui
 
-# Combat input stays in Slice0UI until G01 moves it. Polish must not rewrite these.
+# G01 owns combat keys in CombatController. Polish must keep the button bridge.
+assert "function Slice0UI.new(combat: CombatInput?)" in ui
 assert "local function sendAction(actionId: string, released: boolean?)" in ui
 assert "local function beginBlock()" in ui
 assert "local function endBlock()" in ui
-assert "UserInputService.InputBegan:Connect(function(input, processed)" in ui
-assert 'sendAction("Basic")' in ui
+assert "controls.press(actionId)" in ui
+assert "controls.release(actionId)" in ui
+assert "onPressRefused" in ui
+assert "UserInputService.InputBegan:Connect(function(input, processed)" not in ui
 assert "beginBlock()" in ui
 assert "endBlock()" in ui
+assert "levelUpLabel.Visible = false" in ui
+assert "levelUpBannerVisible" in ui
+assert "levelUpBannerVisible" in state
 
 # Developer-facing HUD copy is gone from the live controller.
 for banned in (
