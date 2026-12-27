@@ -11,6 +11,7 @@ local CombatService = require("../../Combat/CombatService")
 local EnemyService = require("../EnemyService")
 local ServiceTypes = require("../../ServiceTypes")
 local StalkerBody = require("./StalkerBody")
+local StalkerPose = require("../StalkerPose")
 local groundDash = require("../../Combat/Roblox/groundDash")
 
 local ENEMY_GROUP = "AscendEnemies"
@@ -160,7 +161,8 @@ local function create(hooks: Hooks): Runtime
         getPose = function(enemyId: string)
             local actor = actors[enemyId]
             local root = actor and actor.body.root
-            return if root and root:IsDescendantOf(Workspace)
+            -- A Stalker whose Humanoid died to the world counts as lost, like one that fell out of it.
+            return if root and root:IsDescendantOf(Workspace) and actor.body.humanoid.Health > 0
                 then { position = root.Position :: any, facing = root.CFrame.LookVector :: any }
                 else nil
         end,
@@ -196,6 +198,12 @@ local function create(hooks: Hooks): Runtime
             if actor then
                 stopDash(actor)
                 actor.cancelDash = groundDash(actor.body.root, direction, distance, duration)
+            end
+        end,
+        pose = function(enemyId: string, poseId: StalkerPose.PoseId)
+            local actor = actors[enemyId]
+            if actor then
+                StalkerBody.pose(actor.body, poseId)
             end
         end,
     }

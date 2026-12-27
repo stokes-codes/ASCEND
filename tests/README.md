@@ -59,10 +59,10 @@ request limit belong to the C23 adapter check.
 character loading and frame loop need Studio once it is registered.
 
 The enemy check drives EnemyService and HollowStalker the same way: waves, the C18
-clear signal, tells, swipe and lunge hits, seeded waits, stagger and lost bodies.
+clear signal, tells, poses, swipe and lunge hits, seeded waits, stagger and lost bodies.
 Its last tests join them to the real CombatService. `Enemies/Roblox` is only type
-checked. Bodies, walking, pathfinding, collision groups, lunge distance and floor
-markings need Studio.
+checked. Bodies, walking, pathfinding, collision groups, lunge distance, floor
+markings and how the poses look need Studio.
 
 The tower check drives TowerService with recorded calls: starting, clear, rewards
 and their retries, defeat, the Sanctuary return and leaving at any point. Its last

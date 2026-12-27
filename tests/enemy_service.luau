@@ -4,6 +4,7 @@
 -- Expected values come from docs/SLICE_0_VERTICAL_SLICE.md and C18/C19, not from Tuning.
 local CombatService = require("../src/server/Combat/CombatService") :: any
 local EnemyService = require("../src/server/Enemies/EnemyService") :: any
+local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
 local TellShape = require("../src/server/Enemies/TellShape") :: any
 
 local failures: { string } = {}
@@ -34,7 +35,7 @@ local FAR = { vector.create(-60, 0, -60), vector.create(60, 0, -60), vector.crea
 local function arena(options: any?): any
     local a: any = {
         now = 100, target = vector.zero, points = FAR, pathClear = true, bodies = {}, ids = {}, removed = {},
-        tells = {}, hits = {}, clears = {}, onCleared = function() end,
+        tells = {}, poses = {}, hits = {}, clears = {}, onCleared = function() end,
     }
     for key, value in options or {} :: any do
         a[key] = value
@@ -63,6 +64,10 @@ local function arena(options: any?): any
             body.goal, body.speed, body.dash = nil, 0, nil
         end,
         face = function(enemyId: string, direction: vector) a.bodies[enemyId].facing = direction end,
+        pose = function(enemyId: string, poseId: string)
+            equal(a.bodies[enemyId] ~= nil, true, "posed a body that exists")
+            table.insert(a.poses, { source = enemyId, id = poseId, at = a.now })
+        end,
         lunge = function(enemyId: string, direction: vector, distance: number, duration: number)
             a.bodies[enemyId].dash = { velocity = direction * (distance / duration), endsAt = a.now + duration }
         end,
@@ -79,7 +84,8 @@ local function arena(options: any?): any
             a.combat.hitTarget(encounterId, amount, sourceId)
         end,
         onTell = function(encounterId: string, tell: any)
-            table.insert(a.tells, { encounterId = encounterId, id = tell.tellId, source = tell.sourceId, duration = tell.duration, at = tell.startedAt })
+            local gone = if a.bodies[tell.sourceId] then nil else true
+            table.insert(a.tells, { gone = gone, encounterId = encounterId, id = tell.tellId, source = tell.sourceId, duration = tell.duration, at = tell.startedAt })
         end,
         onCleared = function(encounterId: string)
             table.insert(a.clears, encounterId)
@@ -237,6 +243,24 @@ test("a hit may end encounters while they are being stepped", function()
             equal(removed.died, false)
         end
         equal(#a.clears, 0)
+    end
+end)
+test("a hit that ends the encounter is the last thing that Stalker does", function()
+    for attack, distance in { StalkerSwipe = 5, StalkerLunge = 12 } :: { [string]: number } do
+        local a = arena()
+        a.solo(vector.create(0, 0, -distance))
+        local tell = a.untilTell(attack)
+        a.combat.hitTarget = function(encounterId: string)
+            table.insert(a.hits, encounterId)
+            a.service.ClearEncounter(encounterId)
+        end
+        -- One long frame, so a lunge hits and finishes in the same step.
+        a.jump(tell.at + tell.duration)
+        a.jump(tell.at + tell.duration + 0.4)
+        equal(#a.hits, 1, attack)
+        for _, sent in a.tells do
+            equal(sent.gone, nil, attack .. " tell after the end")
+        end
     end
 end)
 test("SpawnEncounter rejects bad input, unknown floors, repeats and missing spawn points", function()
@@ -430,6 +454,16 @@ test("moving out of the lunge line avoids it", function()
         a.untilTell("StalkerRecover")
         equal(#a.hits, 0)
     end
+end)
+test("stepping into the lunge line behind the Stalker is safe", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -12))
+    local tell = a.untilTell("StalkerLunge")
+    a.target = vector.create(8, 0, -11)
+    a.run(tell.at + 0.8 + 0.2)
+    a.target = vector.create(0, 0, -11)
+    a.run(tell.at + 1.2)
+    equal(#a.hits, 0)
 end)
 test("one long frame during a lunge still hits a player it passed", function()
     local a = arena()
@@ -695,6 +729,72 @@ test("the lunge marking covers everything within 3 studs of its 14 stud path and
 end)
 test("recovering marks no floor", function()
     equal(#TellShape.strips("StalkerRecover"), 0)
+end)
+
+-- Poses
+local function posesOf(a: any, enemyId: string): string
+    local names: { string } = {}
+    for _, pose in a.poses do
+        if pose.source == enemyId then
+            table.insert(names, pose.id)
+        end
+    end
+    return table.concat(names, " ")
+end
+test("a swipe is posed with its tell, then overextends, then rests", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -5))
+    equal(posesOf(a, a.ids[1]), "Idle")
+    local tell = a.untilTell("StalkerSwipe")
+    equal(posesOf(a, a.ids[1]), "Idle StalkerSwipe")
+    equal(a.poses[#a.poses].at, tell.at)
+    a.untilTell("StalkerRecover")
+    equal(posesOf(a, a.ids[1]), "Idle StalkerSwipe StalkerRecover")
+    a.run(a.now + 0.5)
+    equal(posesOf(a, a.ids[1]), "Idle StalkerSwipe StalkerRecover Idle")
+end)
+test("a lunging Stalker stays crouched until it has landed", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -12))
+    local tell = a.untilTell("StalkerLunge")
+    a.run(tell.at + 1.05)
+    equal(posesOf(a, a.ids[1]), "Idle StalkerLunge")
+    a.run(tell.at + 1.15)
+    equal(posesOf(a, a.ids[1]), "Idle StalkerLunge StalkerRecover")
+end)
+test("a parried Stalker folds, then rests after 0.80 s", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -5))
+    a.untilTell("StalkerSwipe")
+    a.service.Enemies.stagger(a.ids[1], 0.8)
+    local at = a.now
+    equal(posesOf(a, a.ids[1]), "Idle StalkerSwipe Stagger")
+    a.run(at + 0.75)
+    equal(posesOf(a, a.ids[1]), "Idle StalkerSwipe Stagger")
+    a.run(at + 0.85)
+    equal(posesOf(a, a.ids[1]), "Idle StalkerSwipe Stagger Idle")
+end)
+test("each attack can be told from its silhouette alone, early in its wind-up", function()
+    local idle, swipe, lunge = StalkerPose.Idle, StalkerPose.StalkerSwipe, StalkerPose.StalkerLunge
+    equal(swipe.lean - idle.lean >= 15, true, "swipe leans back")
+    equal(swipe.armSpread - idle.armSpread >= 45, true, "swipe opens both arms")
+    equal(lunge.drop - idle.drop >= 1, true, "lunge crouches")
+    equal(swipe.drop - idle.drop < 0.5, true, "swipe does not crouch")
+    -- Settled within the first half of the 0.55 s and 0.80 s wind-ups.
+    between(swipe.blend, 0.05, 0.275, "swipe blend")
+    between(lunge.blend, 0.05, 0.40, "lunge blend")
+end)
+test("a Stalker that is safe to hit bends forward with a dim chest and no arm glow", function()
+    for _, id in { "StalkerRecover", "Stagger" } do
+        local pose = StalkerPose[id]
+        equal(pose.lean <= StalkerPose.Idle.lean - 15, true, id .. " bends forward")
+        equal(pose.chestGlow <= StalkerPose.Idle.chestGlow / 2, true, id .. " chest is dim")
+        equal(pose.armsGlow, false, id .. " arms")
+        between(pose.blend, 0.05, 0.2, id .. " blend")
+    end
+    equal(StalkerPose.StalkerSwipe.armsGlow, true)
+    equal(StalkerPose.Idle.armsGlow, false)
+    equal(StalkerPose.StalkerLunge.chestScale < StalkerPose.Idle.chestScale, true, "lunge pulls the chest glow tight")
 end)
 
 if #failures > 0 then
