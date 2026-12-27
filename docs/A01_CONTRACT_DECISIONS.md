@@ -58,7 +58,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 1. The client connects `StateChanged` and `RunChanged` listeners **before** it can send ChoosePower or StartRun.
 2. Join snapshot may have `powerId = nil` and no active run.
 3. After StartRun, the server also pushes `RunChanged`.
-4. If the client has listeners but no snapshot after 3 seconds, it may fire a server-only recovery request (see C13). It still must not invent state.
+4. If the client has listeners but no snapshot after 3 seconds, it may send a client → server `RequestSnapshot` (C13). The server validates and rate-limits that request. The client still must not invent state.
 
 **Why.** Push-on-join matches the approved text and keeps the client dumb. Listener-first ordering closes the race Architecture already warned about. Recovery is only for a missed packet, not a second source of truth.
 
@@ -157,13 +157,11 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Current `main`.** `GetXpToNextLevel(level) -> number` exists. Snapshots carry `xp` as progress within the level and `xpToNextLevel` as the target.
 
-**Recommendation.** Adopt the Milestone 1 table in [MILESTONE_1_FIVE_FLOOR.md](MILESTONE_1_FIVE_FLOOR.md):
-
-`xpToNext(level) = 40 + 15 * (level - 1) + 2 * (level - 1)^2`, rounded to integer.
+**Recommendation.** Adopt the Milestone 1 XP table in [MILESTONE_1_FIVE_FLOOR.md](MILESTONE_1_FIVE_FLOOR.md) as the only curve. Levels 1–10 need 40 / 55 / 70 / 90 / 110 / 135 / 160 / 190 / 220 / 255 XP to advance. After level 10, continue the documented step pattern. Do not use a separate quadratic formula.
 
 Level 1 starts at 0 XP. Level-ups may occur in Slice 0 if the curve is crossed. No skill points in Slice 0.
 
-**Why.** B01 cannot implement leveling against an unnamed curve. These numbers let a first five-floor clear reach about level 5–6 without purchases, which matches fair progression.
+**Why.** B01 cannot implement leveling against an unnamed curve. A first five-floor clear grants 407 XP and reaches level 6 on this table, without purchases.
 
 **Joshua:** Approve / Override: _______________
 
@@ -256,10 +254,12 @@ Rules:
 
 1. Tower computes `xp` and `gold` from server encounter records and the approved tables. Clients never send amounts.
 2. Adapter calls `GrantExperience` then `GrantGold` with the same `transactionId`.
-3. If Gold fails after XP succeeds, adapter returns the Gold failure. Tower does **not** advance. Retry uses the same ID and skips the completed XP operation.
+3. If Gold fails after XP succeeds, adapter returns the Gold failure. Tower does **not** advance. The adapter retries only the missing operation immediately, up to 3 times, with no extra client request. If those retries still fail, `CompleteFloor` returns the failure. A later `CompleteFloor` for the same `transactionId` retries only missing work and skips completed operations.
 4. Adapter returns `ok = true` only when both grants are done or already done (`Duplicate` counts as done).
 5. Tower then records floor completion. A second CompleteFloor for that ID returns `Duplicate`.
 6. Combat’s encounter callback is similarly narrow: `OnEncounterCleared(player, encounterId) -> ()`. Combat does not grant rewards.
+7. Defeat does not start a grant. If a reservation exists for an uncleared encounter, release it and grant nothing for that encounter.
+8. Player leave cancels further retries. Clean up the in-memory ledger on leave, per the approved contract. Do not grant an unfinished encounter after leave.
 
 **Why.** This matches the approved “narrow callback” architecture, keeps B01 as the only mutator of XP and Gold, and gives CompleteFloor a single success condition. Putting amounts on the client or inside DataService would break server authority.
 
@@ -312,6 +312,7 @@ If Joshua prefers zero new remotes for the prototype, U01 may infer failure from
 3. After 2.0 s, Tower asks CombatService.SpawnPlayer to restore the character in Sanctuary at full health and mana.
 4. Session power stays chosen.
 5. Clients only present the Defeat snapshot and Sanctuary HUD.
+6. The 2.0 s respawn timer is cancelled if the player leaves or a new run starts. Before spawning, the server re-checks that the same player and session are still present and still in Defeat. `CleanupPlayer` cancels any pending respawn for that player.
 
 Disconnect uses CleanupPlayer and UnbindEncounter, with no Defeat rewards path.
 

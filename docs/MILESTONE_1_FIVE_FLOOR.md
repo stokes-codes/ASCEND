@@ -145,9 +145,9 @@ Original test boss. Not a permanent floor-5 story boss. Three phases. No permane
 
 | Stat | Value |
 |---|---|
-| Max health | 900 |
+| Max health | 900 (authored Floor-5 value; not floor-scaled) |
 | Arena | 90×90 studs, four pillars |
-| XP on defeat | 120 |
+| XP on defeat | 120 (authored; not floor-scaled) |
 | Gold on defeat | 100 (elite-tier test reward; 500 stays reserved for later major realm bosses) |
 | Permanent checkpoint | none |
 
@@ -226,7 +226,7 @@ enemyDamage(f)  = round(baseDamage  * (1 + 0.08 * (f - 1)))
 enemyXp(f)      = round(baseXp      * (1 + 0.10 * (f - 1)))
 ```
 
-Floor 1 multipliers are 1.00. Boss health uses the same health formula with base 900.
+Floor 1 multipliers are 1.00. Regular enemies use these formulas. HollowSentinel does **not**: its Floor-5 max health is the authored 900, its defeat XP is the authored 120, and its Gold is the authored 100. Do not apply `enemyHealth(5)` or `enemyXp(5)` to the boss.
 
 Tell wind-ups do **not** shrink with floor, except HollowSentinel phase 3 as authored. Faster tells are a boss identity, not a global difficulty cheat.
 
@@ -237,7 +237,7 @@ Tell wind-ups do **not** shrink with floor, except HollowSentinel phase 3 as aut
 | HollowStalker | 60 | 12 / 18 | 12 | 10 |
 | AshCantor | 45 | 14 / 20 | 16 | 25 |
 | VaultWarden | 140 | 24 / 18 | 28 | 25 |
-| HollowSentinel | 900 | 20–26 | 120 | 100 |
+| HollowSentinel | 900 (Floor-5 authored) | 20–26 | 120 (authored) | 100 |
 
 ### XP and leveling
 
@@ -256,18 +256,18 @@ Tell wind-ups do **not** shrink with floor, except HollowSentinel phase 3 as aut
 | 9 | 220 | 850 |
 | 10 | 255 | 1070 |
 
-Formula for later levels: `xpToNext(level) = 40 + 15 * (level - 1) + 2 * (level - 1)^2` rounded to integer. Milestone 1 is expected to land most first clears around levels 3–5.
+The table is authoritative. After level 10, continue the same step pattern: the increase between successive `xpToNext` values grows by 5 every two levels (level 11 needs 290, level 12 needs 330, and so on).
 
-A full five-floor clear, first time, grants roughly:
+A full five-floor clear, first time, grants:
 
-- Floor 1: 48 XP, 40 Gold
-- Floor 2: 3×13 + 18 = 57 XP, 55 Gold
-- Floor 3: 2×18 + 31 = 67 XP, 75 Gold
-- Floor 4: 2×14 + 2×19 + 34 = 100 XP, 95 Gold
-- Floor 5: 120 XP, 100 Gold
-- Total: about 392 XP and 365 Gold
+- Floor 1 (×1.00): 4×12 = 48 XP, 40 Gold
+- Floor 2 (×1.10): 3×13 + 18 = 57 XP, 55 Gold
+- Floor 3 (×1.20): 2×19 + 34 = 72 XP, 75 Gold
+- Floor 4 (×1.30): 2×16 + 2×21 + 36 = 110 XP, 95 Gold
+- Floor 5: HollowSentinel authored 120 XP, 100 Gold
+- Total: 407 XP and 365 Gold
 
-That is enough to reach level 5 or 6 without purchases. Exact grants happen on floor clear, using scaled kill XP summed by the server.
+Regular-enemy XP uses `enemyXp(f)`. Boss XP is not floor-scaled. Gold credits are not floor-scaled. 407 XP reaches level 6 with 42 XP into that level (level 6 starts at 365 cumulative XP). A wipe before Floor 5 lands lower. Exact grants happen on floor clear, using scaled kill XP summed by the server.
 
 ### Earnable Gold
 
