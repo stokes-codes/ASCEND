@@ -48,45 +48,45 @@ local function apply(preset: PresetName, lighting: Lighting?)
 	local grade = ensure("ColorCorrectionEffect", "AscendGrade", service) :: ColorCorrectionEffect
 
 	service.GlobalShadows = not options.mobileSafe
-	grade.Contrast = 0.08
-	grade.Saturation = -0.05
+	grade.Contrast = 0.1
+	grade.Saturation = -0.06
 	grade.TintColor = Color3.fromRGB(255, 255, 255)
 
 	if preset == "Sanctuary" then
-		service.Ambient = colorOf(Theme.palette.violetDeep)
-		service.OutdoorAmbient = Color3.fromRGB(48, 40, 36)
-		service.Brightness = 1.4
-		service.ClockTime = 17.4
-		service.GeographicLatitude = 20
-		service.EnvironmentDiffuseScale = 0.4
-		service.EnvironmentSpecularScale = 0.2
-		atmosphere.Density = 0.22
-		atmosphere.Offset = 0.1
-		atmosphere.Color = Color3.fromRGB(92, 74, 62)
-		atmosphere.Decay = Color3.fromRGB(58, 42, 48)
-		atmosphere.Glare = 0.05
-		atmosphere.Haze = 1.1
-		bloom.Intensity = if reduced then 0.15 else 0.35
+		service.Ambient = Color3.fromRGB(52, 42, 48)
+		service.OutdoorAmbient = Color3.fromRGB(58, 44, 36)
+		service.Brightness = 1.55
+		service.ClockTime = 17.6
+		service.GeographicLatitude = 18
+		service.EnvironmentDiffuseScale = 0.45
+		service.EnvironmentSpecularScale = 0.22
+		atmosphere.Density = 0.26
+		atmosphere.Offset = 0.12
+		atmosphere.Color = Color3.fromRGB(104, 78, 58)
+		atmosphere.Decay = Color3.fromRGB(62, 44, 46)
+		atmosphere.Glare = 0.08
+		atmosphere.Haze = 1.25
+		bloom.Intensity = if reduced then 0.14 else 0.32
 		bloom.Size = 18
-		bloom.Threshold = 1.1
-		grade.TintColor = Color3.fromRGB(255, 244, 230)
+		bloom.Threshold = 1.15
+		grade.TintColor = Color3.fromRGB(255, 240, 222)
 	else
-		service.Ambient = colorOf(Theme.palette.violetDeep)
-		service.OutdoorAmbient = Color3.fromRGB(28, 30, 42)
-		service.Brightness = 1.15
-		service.ClockTime = 0.2
+		service.Ambient = Color3.fromRGB(36, 34, 48)
+		service.OutdoorAmbient = Color3.fromRGB(24, 28, 40)
+		service.Brightness = 1.22
+		service.ClockTime = 0.15
 		service.GeographicLatitude = 0
-		service.EnvironmentDiffuseScale = 0.25
-		service.EnvironmentSpecularScale = 0.15
-		atmosphere.Density = 0.18
-		atmosphere.Offset = 0.05
-		atmosphere.Color = Color3.fromRGB(46, 42, 62)
+		service.EnvironmentDiffuseScale = 0.28
+		service.EnvironmentSpecularScale = 0.16
+		atmosphere.Density = 0.2
+		atmosphere.Offset = 0.04
+		atmosphere.Color = Color3.fromRGB(42, 40, 58)
 		atmosphere.Decay = colorOf(Theme.palette.violetDeep)
 		atmosphere.Glare = 0
-		atmosphere.Haze = 0.8
-		bloom.Intensity = if reduced then 0.08 else 0.22
-		bloom.Size = 14
-		bloom.Threshold = 1.25
+		atmosphere.Haze = 0.95
+		bloom.Intensity = if reduced then 0.07 else 0.18
+		bloom.Size = 12
+		bloom.Threshold = 1.35
 	end
 
 	if reduced then

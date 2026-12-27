@@ -233,8 +233,9 @@ inactive. ART-01 concept images are references only and are not committed.
 
 Static checks: `luau tests/art02.luau`, `python3 tests/check_art02.py`, existing
 Python/Luau suites, `luau-compile`, `rojo build`. Construction counts from the
-mock: Sanctuary 74 BaseParts and 1 shadowed / 2 unshadowed lights; Floor 1 114
-BaseParts and 1 shadowed / 4 unshadowed lights. These are not Studio measurements.
+mock after the visual polish pass: Sanctuary 104 BaseParts, 1 shadowed / 2
+unshadowed lights, 6 emitters; Floor 1 140 BaseParts, 1 shadowed / 4 unshadowed
+lights, 6 emitters. These are not Studio measurements.
 
 Not run: Roblox Studio playtest, before/after screenshots S1–S8, mobile device
 budget measurement, tell readability with bloom reduced. Open owner picks remain

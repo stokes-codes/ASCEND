@@ -106,6 +106,14 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     model:PivotTo(CFrame.new(floorPosition + Vector3.yAxis * ROOT_HEIGHT))
     model.Parent = parent
     StalkerLook.apply(model, root, collisionGroup)
+    StalkerLook.materialize(model)
+    for _, child in model:GetChildren() do
+        if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
+            local target = child:GetAttribute("AscendFadeTarget")
+            TweenService:Create(child, TweenInfo.new(0.35), { Transparency = if type(target) == "number" then target else 0 }):Play()
+        end
+    end
+    StalkerLook.startIdle(model)
     poolFor(parent).playSpawnAsh(floorPosition)
     root:SetNetworkOwner(nil)
     return { model = model, root = root, humanoid = humanoid, limbs = limbs, markings = {} }
@@ -213,13 +221,18 @@ local function remove(body: StalkerBody, died: boolean)
         body.model:Destroy()
         return
     end
+    local ember = Color3.fromRGB(Theme.palette.ember.r, Theme.palette.ember.g, Theme.palette.ember.b)
     for _, part in body.model:GetChildren() do
         if part:IsA("BasePart") then
             part.Anchored = true
             part.CanCollide = false
             part.CanQuery = false
-            TweenService:Create(part, TweenInfo.new(FADE_SECONDS), { Transparency = 1 }):Play()
+            TweenService:Create(part, TweenInfo.new(FADE_SECONDS), { Transparency = 1, Color = ember }):Play()
         end
+    end
+    local aura = body.model:FindFirstChild("StalkerAura")
+    if aura and aura:IsA("Highlight") then
+        aura.Enabled = false
     end
     local parent = body.model.Parent
     if parent then

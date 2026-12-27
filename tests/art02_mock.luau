@@ -90,6 +90,7 @@ Enum = {
 		"CrackedLava",
 		"SmoothPlastic",
 		"Plastic",
+		"CorrodedMetal",
 	}), {
 		__index = function(_, key)
 			return key
@@ -219,8 +220,35 @@ game = {
 	end,
 }
 
+Vector2 = {
+	new = function(x: number, y: number)
+		return { X = x, Y = y }
+	end,
+}
+
+NumberRange = {
+	new = function(a: number, b: number?)
+		return { Min = a, Max = b or a }
+	end,
+}
+
+NumberSequence = {
+	new = function(...)
+		return { ... }
+	end,
+}
+
+ColorSequence = {
+	new = function(...)
+		return { ... }
+	end,
+}
+
 task = {
 	delay = function(_seconds: number, fn: () -> ())
 		fn()
 	end,
+	wait = function() end,
+	-- Idle aura loops must not run forever in the mock.
+	spawn = function(_fn: () -> ()) end,
 }

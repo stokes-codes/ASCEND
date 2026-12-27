@@ -165,6 +165,7 @@ local function brazier(parent: Instance, position: Vector3)
 	decor("KIT_BrazierBowl", Vector3.new(1.4, 0.35, 1.4), CFrame.new(position + Vector3.new(0, 1.5, 0)), colorOf(Theme.palette.obsidian), Enum.Material.Metal, parent)
 	local flame = decor("KIT_BrazierFlame", Vector3.new(0.7, 0.9, 0.7), CFrame.new(position + Vector3.new(0, 2.05, 0)), colorOf(Theme.palette.ember), Enum.Material.Neon, parent)
 	flame.Transparency = 0.15
+	return flame
 end
 
 local function gateFrame(parent: Instance, origin: Vector3, facing: Vector3)
@@ -203,6 +204,89 @@ local function ceilingRib(parent: Instance, origin: Vector3, length: number, alo
 	decor("KIT_CeilingRib", size, CFrame.new(origin + Vector3.new(0, 15.6, 0)), colorOf(Theme.palette.obsidian), Enum.Material.Slate, parent)
 end
 
+local function plinth(parent: Instance, position: Vector3, width: number)
+	decor("KIT_Plinth", Vector3.new(width, 0.7, 1.1), CFrame.new(position + Vector3.new(0, 0.35, 0)), colorOf(Theme.palette.slateMid), Enum.Material.Slate, parent)
+	decor("KIT_PlinthStep", Vector3.new(width - 0.4, 0.35, 0.8), CFrame.new(position + Vector3.new(0, 0.85, 0)), colorOf(Theme.palette.obsidian), Enum.Material.Basalt, parent)
+end
+
+local function buttress(parent: Instance, position: Vector3)
+	decor("KIT_Buttress", Vector3.new(1.4, 10, 1.6), CFrame.new(position + Vector3.new(0, 5, 0)), colorOf(Theme.palette.slateDeep), Enum.Material.Basalt, parent)
+	decor("KIT_ButtressCap", Vector3.new(1.7, 0.4, 1.9), CFrame.new(position + Vector3.new(0, 10.1, 0)), colorOf(Theme.palette.slateMid), Enum.Material.Slate, parent)
+end
+
+local function cornice(parent: Instance, origin: Vector3, length: number, alongX: boolean)
+	local size = if alongX then Vector3.new(length, 0.45, 0.7) else Vector3.new(0.7, 0.45, length)
+	decor("KIT_Cornice", size, CFrame.new(origin + Vector3.new(0, 15.2, 0)), colorOf(Theme.palette.slateMid), Enum.Material.Slate, parent)
+end
+
+-- Flagstone tops stay at or below 0.08 so tell strips remain the brightest floor shapes.
+local function flagstone(parent: Instance, position: Vector3, size: number)
+	decor(
+		"KIT_Flagstone",
+		Vector3.new(size, 0.05, size),
+		CFrame.new(position + Vector3.new(0, 0.025, 0)),
+		colorOf(Theme.palette.slateMid),
+		Enum.Material.Slate,
+		parent
+	)
+end
+
+local function runeInlay(parent: Instance, position: Vector3)
+	decor("KIT_RuneInlay", Vector3.new(2.4, 0.04, 2.4), CFrame.new(position + Vector3.new(0, 0.02, 0)), colorOf(Theme.palette.obsidian), Enum.Material.Slate, parent)
+end
+
+local function sconce(parent: Instance, position: Vector3)
+	decor("KIT_Sconce", Vector3.new(0.28, 0.7, 0.28), CFrame.new(position), colorOf(Theme.palette.slateDeep), Enum.Material.Metal, parent)
+	local flame = decor("KIT_SconceFlame", Vector3.new(0.28, 0.4, 0.28), CFrame.new(position + Vector3.new(0, 0.5, 0)), colorOf(Theme.palette.ember), Enum.Material.Neon, parent)
+	flame.Transparency = 0.2
+	return flame
+end
+
+local function chain(parent: Instance, position: Vector3, length: number)
+	decor("KIT_Chain", Vector3.new(0.12, length, 0.12), CFrame.new(position + Vector3.new(0, -length / 2, 0)), colorOf(Theme.palette.slateDeep), Enum.Material.Metal, parent)
+end
+
+local function addAshEmitter(host: BasePart, rate: number, color: Color3): ParticleEmitter?
+	local options = Theme.getOptions()
+	if options.reducedEffects or options.mobileSafe then
+		return nil
+	end
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "AscendAshEmitter"
+	emitter.Rate = rate
+	emitter.Lifetime = NumberRange.new(1.4, 2.2)
+	emitter.Speed = NumberRange.new(0.2, 0.6)
+	emitter.SpreadAngle = Vector2.new(25, 25)
+	emitter.Size = NumberSequence.new(0.18, 0.04)
+	emitter.Transparency = NumberSequence.new(0.45, 1)
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightEmission = 0.2
+	emitter.Parent = host
+	return emitter
+end
+
+local function sanctuaryHero(parent: Instance, origin: Vector3)
+	-- Gate dressing stays outside the 8-stud opening and the pad-to-gate lane.
+	decor("HeroTowerGate", Vector3.new(11.2, 0.55, 0.7), CFrame.new(origin + Vector3.new(0, 13.15, -19)), colorOf(Theme.palette.sanctuaryGold), Enum.Material.Metal, parent)
+	decor("HeroTowerGateCrest", Vector3.new(1.4, 1.6, 0.5), CFrame.new(origin + Vector3.new(0, 14.1, -19)), colorOf(Theme.palette.obsidian), Enum.Material.Basalt, parent)
+	local hearth = decor("HeroRunicHearth", Vector3.new(3.2, 0.35, 3.2), CFrame.new(origin + Vector3.new(0, 0.18, -15.2)), colorOf(Theme.palette.slateDeep), Enum.Material.Metal, parent)
+	local flame = decor("HeroRunicFlame", Vector3.new(1.1, 0.7, 1.1), CFrame.new(origin + Vector3.new(0, 0.7, -15.2)), colorOf(Theme.palette.ember), Enum.Material.Neon, parent)
+	flame.Transparency = 0.18
+	decor("HeroRunicRing", Vector3.new(4.1, 0.06, 4.1), CFrame.new(origin + Vector3.new(0, 0.03, -15.2)), colorOf(Theme.palette.sanctuaryGold), Enum.Material.Metal, parent)
+	return hearth, flame
+end
+
+local function arenaHero(parent: Instance, origin: Vector3)
+	-- North backdrop behind the Stalker spawns. Non-colliding and outside the fight floor.
+	decor("HeroCinderCrown", Vector3.new(16, 0.7, 1.1), CFrame.new(origin + Vector3.new(0, 13.4, -29.2)), colorOf(Theme.palette.slateMid), Enum.Material.Basalt, parent)
+	decor("HeroCinderCrownPeak", Vector3.new(2.2, 2.4, 0.8), CFrame.new(origin + Vector3.new(0, 14.8, -29.2)), colorOf(Theme.palette.obsidian), Enum.Material.Rock, parent)
+	decor("HeroCinderArchL", Vector3.new(0.8, 8, 0.8), CFrame.new(origin + Vector3.new(-7.2, 9.2, -29.2)), colorOf(Theme.palette.slateDeep), Enum.Material.Basalt, parent)
+	decor("HeroCinderArchR", Vector3.new(0.8, 8, 0.8), CFrame.new(origin + Vector3.new(7.2, 9.2, -29.2)), colorOf(Theme.palette.slateDeep), Enum.Material.Basalt, parent)
+	local ember = decor("HeroCinderEmber", Vector3.new(1.3, 0.8, 0.5), CFrame.new(origin + Vector3.new(0, 12.4, -29.05)), colorOf(Theme.palette.ember), Enum.Material.Neon, parent)
+	ember.Transparency = 0.2
+	return ember
+end
+
 return table.freeze({
 	colorOf = colorOf,
 	materialOf = materialOf,
@@ -225,4 +309,14 @@ return table.freeze({
 	ramp = ramp,
 	pilaster = pilaster,
 	ceilingRib = ceilingRib,
+	plinth = plinth,
+	buttress = buttress,
+	cornice = cornice,
+	flagstone = flagstone,
+	runeInlay = runeInlay,
+	sconce = sconce,
+	chain = chain,
+	addAshEmitter = addAshEmitter,
+	sanctuaryHero = sanctuaryHero,
+	arenaHero = arenaHero,
 })

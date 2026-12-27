@@ -71,6 +71,22 @@ test("D02/D03 mobile budgets stay at the documented caps", function()
 	equal(Theme.hitSparkSeconds < 0.25, true, "hit spark lifetime")
 end)
 
+test("tiny Stalker aura stays dimmer than tell gold and defaults PointLight off", function()
+	if Theme.aura.fillTransparency < 0.9 then
+		error("aura fill must stay very transparent")
+	end
+	if Theme.aura.outlineTransparency < 0.5 then
+		error("aura outline must stay subtle")
+	end
+	equal(Theme.aura.usePointLight, false, "default aura PointLight")
+	if Theme.luminance(Theme.palette.auraAsh) >= Theme.luminance(Theme.palette.tellGold) then
+		error("aura ash must stay dimmer than tell gold")
+	end
+	if Theme.contrast(Theme.palette.tellGold, Theme.palette.arenaFloor) < 5.8 then
+		error("tell contrast fell below 5.8:1")
+	end
+end)
+
 test("owner look options toggle without changing defaults permanently", function()
 	Theme.resetOptions()
 	equal(Theme.getOptions().stalkerSilhouette, "chunky")

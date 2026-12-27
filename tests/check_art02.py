@@ -20,7 +20,9 @@ MODULES = [
     ("VfxPool", ROOT / "src/server/Art/VfxPool.luau"),
     ("WorldBuilder", ROOT / "src/server/Art/WorldBuilder.luau"),
     ("Greybox", ROOT / "src/server/Tower/Roblox/Greybox.luau"),
+    ("StalkerLook", ROOT / "src/server/Art/StalkerLook.luau"),
 ]
+# StalkerLook is loaded after Theme because it requires Theme.
 
 
 def static_checks() -> None:
@@ -50,6 +52,13 @@ def static_checks() -> None:
             raise SystemExit(f"WorldBuilder missing collision proxy {token}")
     if "TellShape.strips" not in stalker:
         raise SystemExit("StalkerBody must keep TellShape markings")
+    look = (ROOT / "src/server/Art/StalkerLook.luau").read_text(encoding="utf-8")
+    if "StalkerAura" not in look or "StalkerAuraWisp" not in look:
+        raise SystemExit("StalkerLook must add the tiny aura glow")
+    if "HeroTowerGate" not in kit or "HeroCinderCrown" not in kit:
+        raise SystemExit("GothicKit must add the room hero landmarks")
+    if "ParticleEmitter" not in kit:
+        raise SystemExit("GothicKit must add ash/ember emitters")
     if (ROOT / "src/server/Art/Theme.luau").read_text(encoding="utf-8").find("tellGold") < 0:
         raise SystemExit("Theme is missing tell gold")
 
@@ -62,6 +71,7 @@ def rewrite(source: str) -> str:
         'require("./LightingPresets")': 'Modules.LightingPresets',
         'require("./VfxPool")': 'Modules.VfxPool',
         'require("../../Art/WorldBuilder")': 'Modules.WorldBuilder',
+        'require("../../Art/StalkerLook")': 'Modules.StalkerLook',
     }
     for old, new in replacements.items():
         source = source.replace(old, new)

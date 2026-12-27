@@ -85,7 +85,7 @@ local function create(parent: Instance, size: number): Pool
 			play(position, colorOf(Theme.palette.slateMid), Vector3.new(1.6, 0.4, 1.6), Theme.deathFadeSeconds)
 		end,
 		playSpawnAsh = function(position: Vector3)
-			play(position + Vector3.new(0, 0.4, 0), colorOf(Theme.palette.violetAccent), Vector3.new(1.1, 1.4, 1.1), 0.35)
+			play(position + Vector3.new(0, 0.4, 0), colorOf(Theme.palette.auraAsh), Vector3.new(1.1, 1.4, 1.1), 0.35)
 		end,
 		aliveCount = function(): number
 			local n = 0

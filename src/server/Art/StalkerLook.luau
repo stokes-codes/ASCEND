@@ -1,6 +1,7 @@
 --!strict
 -- Visual-only HollowStalker dressing. Core limb sizes and pose welds stay on StalkerBody.
 -- Toggle Theme.options.stalkerSilhouette between "chunky" and "lean".
+-- Tiny aura glow is Highlight + a dim shell; it must never read as a tell.
 
 local Theme = require("./Theme")
 
@@ -8,12 +9,21 @@ local function colorOf(rgb: Theme.Rgb): Color3
 	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
 end
 
-local function addPlate(model: Model, root: BasePart, name: string, size: Vector3, offset: CFrame, collisionGroup: string)
+local function addPlate(
+	model: Model,
+	root: BasePart,
+	name: string,
+	size: Vector3,
+	offset: CFrame,
+	collisionGroup: string,
+	color: Color3?,
+	material: Enum.Material?
+)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Size = size
-	part.Color = colorOf(Theme.palette.stalkerBody)
-	part.Material = Enum.Material.Basalt
+	part.Color = color or colorOf(Theme.palette.stalkerBody)
+	part.Material = material or Enum.Material.Basalt
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
@@ -32,28 +42,143 @@ local function addPlate(model: Model, root: BasePart, name: string, size: Vector
 	return part
 end
 
+local function addWisp(host: BasePart)
+	local options = Theme.getOptions()
+	if options.reducedEffects or options.mobileSafe then
+		return
+	end
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "StalkerAuraWisp"
+	emitter.Rate = Theme.aura.wispRate
+	emitter.Lifetime = NumberRange.new(Theme.aura.wispLifetime)
+	emitter.Speed = NumberRange.new(0.15, 0.45)
+	emitter.SpreadAngle = Vector2.new(18, 18)
+	emitter.Size = NumberSequence.new(0.12, 0.02)
+	emitter.Transparency = NumberSequence.new(0.55, 1)
+	emitter.Color = ColorSequence.new(colorOf(Theme.palette.auraAsh))
+	emitter.LightEmission = 0.25
+	emitter.LockedToPart = true
+	emitter.Parent = host
+end
+
+local function applyAura(model: Model, root: BasePart, collisionGroup: string)
+	local options = Theme.getOptions()
+	local reduced = options.reducedEffects or options.mobileSafe
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "StalkerAura"
+	highlight.FillColor = colorOf(Theme.palette.auraAsh)
+	highlight.OutlineColor = colorOf(Theme.palette.violetAccent)
+	highlight.FillTransparency = if reduced then Theme.aura.reducedFillTransparency else Theme.aura.fillTransparency
+	highlight.OutlineTransparency = if reduced then Theme.aura.reducedOutlineTransparency else Theme.aura.outlineTransparency
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = model
+
+	-- Keep the older rim name so earlier ART-02 checks still find a silhouette edge.
+	local rim = Instance.new("Highlight")
+	rim.Name = "StalkerRim"
+	rim.FillTransparency = 1
+	rim.OutlineColor = colorOf(Theme.palette.violetAccent)
+	rim.OutlineTransparency = if reduced then 0.42 else 0.22
+	rim.DepthMode = Enum.HighlightDepthMode.Occluded
+	rim.Parent = model
+
+	local shell = addPlate(
+		model,
+		root,
+		"StalkerAuraShell",
+		Vector3.new(2.35, 2.7, 1.35),
+		CFrame.new(0, 0.15, 0),
+		collisionGroup,
+		colorOf(Theme.palette.auraAsh),
+		Enum.Material.Neon
+	)
+	shell.Transparency = if reduced then 0.92 else Theme.aura.shellTransparency
+	shell.CastShadow = false
+	addWisp(shell)
+
+	if Theme.aura.usePointLight and not reduced then
+		local light = Instance.new("PointLight")
+		light.Name = "StalkerAuraLight"
+		light.Color = colorOf(Theme.palette.auraAsh)
+		light.Range = Theme.aura.lightRange
+		light.Brightness = Theme.aura.lightBrightness
+		light.Shadows = false
+		light.Parent = shell
+	end
+end
+
 local function apply(model: Model, root: BasePart, collisionGroup: string)
 	local options = Theme.getOptions()
 	local chunky = options.stalkerSilhouette == "chunky"
-	local shoulder = if chunky then Vector3.new(1.15, 0.7, 1.05) else Vector3.new(0.7, 0.45, 0.7)
-	local crest = if chunky then Vector3.new(0.9, 0.7, 0.9) else Vector3.new(0.45, 0.85, 0.55)
-	addPlate(model, root, "LookShoulderL", shoulder, CFrame.new(-1.15, 1.15, 0), collisionGroup)
-	addPlate(model, root, "LookShoulderR", shoulder, CFrame.new(1.15, 1.15, 0), collisionGroup)
-	addPlate(model, root, "LookCrest", crest, CFrame.new(0, 2.55, -0.15), collisionGroup)
+	local metal = colorOf(Theme.palette.slateDeep)
+	local obsidian = colorOf(Theme.palette.obsidian)
+	local shoulder = if chunky then Vector3.new(1.25, 0.78, 1.15) else Vector3.new(0.72, 0.42, 0.68)
+	local crest = if chunky then Vector3.new(0.95, 0.85, 0.7) else Vector3.new(0.38, 1.05, 0.42)
+	local horn = if chunky then Vector3.new(0.28, 0.85, 0.28) else Vector3.new(0.18, 1.05, 0.18)
+
+	addPlate(model, root, "LookPauldronL", shoulder, CFrame.new(-1.2, 1.2, 0.05) * CFrame.Angles(0, 0, math.rad(18)), collisionGroup, metal, Enum.Material.Metal)
+	addPlate(model, root, "LookPauldronR", shoulder, CFrame.new(1.2, 1.2, 0.05) * CFrame.Angles(0, 0, math.rad(-18)), collisionGroup, metal, Enum.Material.Metal)
+	addPlate(model, root, "LookCrest", crest, CFrame.new(0, 2.62, -0.12), collisionGroup, obsidian, Enum.Material.Basalt)
+	addPlate(model, root, "LookSpine", Vector3.new(0.28, if chunky then 1.8 else 2.1, 0.28), CFrame.new(0, 0.35, 0.52), collisionGroup, obsidian, Enum.Material.Slate)
+	addPlate(model, root, "LookRibL", Vector3.new(0.18, 1.15, 0.55), CFrame.new(-0.72, 0.2, 0.15), collisionGroup, metal, Enum.Material.CorrodedMetal)
+	addPlate(model, root, "LookRibR", Vector3.new(0.18, 1.15, 0.55), CFrame.new(0.72, 0.2, 0.15), collisionGroup, metal, Enum.Material.CorrodedMetal)
+	addPlate(model, root, "LookMask", Vector3.new(if chunky then 1.25 else 1.05, 0.55, 0.7), CFrame.new(0, 2.15, -0.55), collisionGroup, obsidian, Enum.Material.Basalt)
+	addPlate(model, root, "LookHornL", horn, CFrame.new(-0.38, 2.85, -0.2) * CFrame.Angles(math.rad(-18), 0, math.rad(-12)), collisionGroup, metal, Enum.Material.Metal)
+	addPlate(model, root, "LookHornR", horn, CFrame.new(0.38, 2.85, -0.2) * CFrame.Angles(math.rad(-18), 0, math.rad(12)), collisionGroup, metal, Enum.Material.Metal)
+	addPlate(model, root, "LookClawL", Vector3.new(0.22, 0.7, 0.22), CFrame.new(-1.45, -1.85, -0.15), collisionGroup, obsidian, Enum.Material.Basalt)
+	addPlate(model, root, "LookClawR", Vector3.new(0.22, 0.7, 0.22), CFrame.new(1.45, -1.85, -0.15), collisionGroup, obsidian, Enum.Material.Basalt)
+
+	local eyeColor = colorOf(Theme.palette.stalkerEye)
+	local eyeL = addPlate(model, root, "LookEyeL", Vector3.new(0.16, 0.12, 0.12), CFrame.new(-0.22, 2.18, -0.72), collisionGroup, eyeColor, Enum.Material.Neon)
+	local eyeR = addPlate(model, root, "LookEyeR", Vector3.new(0.16, 0.12, 0.12), CFrame.new(0.22, 2.18, -0.72), collisionGroup, eyeColor, Enum.Material.Neon)
+	eyeL.CastShadow = false
+	eyeR.CastShadow = false
+
 	if chunky then
-		addPlate(model, root, "LookHip", Vector3.new(1.8, 0.45, 1.05), CFrame.new(0, -0.85, 0), collisionGroup)
+		addPlate(model, root, "LookHip", Vector3.new(1.9, 0.48, 1.1), CFrame.new(0, -0.85, 0), collisionGroup, metal, Enum.Material.Metal)
+		addPlate(model, root, "LookKneeL", Vector3.new(0.7, 0.35, 0.7), CFrame.new(-0.43, -1.55, 0), collisionGroup, obsidian, Enum.Material.Basalt)
+		addPlate(model, root, "LookKneeR", Vector3.new(0.7, 0.35, 0.7), CFrame.new(0.43, -1.55, 0), collisionGroup, obsidian, Enum.Material.Basalt)
 	else
-		addPlate(model, root, "LookRib", Vector3.new(1.3, 1.4, 0.25), CFrame.new(0, 0.15, 0.45), collisionGroup)
+		addPlate(model, root, "LookRib", Vector3.new(1.15, 1.55, 0.22), CFrame.new(0, 0.15, 0.48), collisionGroup, obsidian, Enum.Material.Slate)
 	end
 
-	-- Violet rim separates the dark body from masonry. Chest glow stays the hunt read, not a tell.
-	local highlight = Instance.new("Highlight")
-	highlight.Name = "StalkerRim"
-	highlight.FillTransparency = 1
-	highlight.OutlineColor = colorOf(Theme.palette.violetAccent)
-	highlight.OutlineTransparency = if options.reducedEffects then 0.35 else 0.12
-	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-	highlight.Parent = model
+	applyAura(model, root, collisionGroup)
 end
 
-return table.freeze({ apply = apply })
+local function startIdle(model: Model)
+	local shell = model:FindFirstChild("StalkerAuraShell")
+	if not shell or not shell:IsA("BasePart") then
+		return
+	end
+	if Theme.getOptions().reducedEffects then
+		return
+	end
+	task.spawn(function()
+		while model.Parent and shell.Parent do
+			local up = Theme.aura.shellTransparency - 0.06
+			shell.Transparency = up
+			task.wait(0.7)
+			if not shell.Parent then
+				break
+			end
+			shell.Transparency = Theme.aura.shellTransparency
+			task.wait(0.7)
+		end
+	end)
+end
+
+local function materialize(model: Model)
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
+			local target = child.Transparency
+			child.Transparency = 1
+			child:SetAttribute("AscendFadeTarget", target)
+		end
+	end
+end
+
+return table.freeze({
+	apply = apply,
+	startIdle = startIdle,
+	materialize = materialize,
+})

@@ -87,10 +87,36 @@ local function dressSanctuary(model: Model, origin: Vector3)
 	GothicKit.brokenArch(model, origin + Vector3.new(19.1, 0, 0), -Vector3.xAxis)
 	GothicKit.gateFrame(model, origin + Vector3.new(0, 0, s.gatePostZ), Vector3.zAxis)
 
-	GothicKit.brazier(model, origin + Vector3.new(-16, 0, -12))
-	GothicKit.brazier(model, origin + Vector3.new(16, 0, -12))
-	GothicKit.brazier(model, origin + Vector3.new(-16, 0, 12))
-	GothicKit.brazier(model, origin + Vector3.new(16, 0, 12))
+	local ember = colorOf(Theme.palette.ember)
+	local ash = colorOf(Theme.palette.slateMid)
+	for _, offset in {
+		Vector3.new(-16, 0, -12),
+		Vector3.new(16, 0, -12),
+		Vector3.new(-16, 0, 12),
+		Vector3.new(16, 0, 12),
+	} do
+		local flame = GothicKit.brazier(model, origin + offset)
+		GothicKit.addAshEmitter(flame, 2, ember)
+	end
+
+	for _, x in { -16, 16 } do
+		GothicKit.plinth(model, origin + Vector3.new(x, 0, -18.4), 5)
+		GothicKit.plinth(model, origin + Vector3.new(x, 0, 18.4), 5)
+		GothicKit.buttress(model, origin + Vector3.new(x, 0, -18.6))
+		GothicKit.sconce(model, origin + Vector3.new(x, 8.5, -18.7))
+		GothicKit.chain(model, origin + Vector3.new(x, 14.8, -18.5), 3.2)
+	end
+	GothicKit.cornice(model, origin + Vector3.new(0, 0, -19.15), 36, true)
+	GothicKit.cornice(model, origin + Vector3.new(0, 0, 19.15), 36, true)
+	GothicKit.flagstone(model, origin + Vector3.new(-10, 0, 0), 6)
+	GothicKit.flagstone(model, origin + Vector3.new(10, 0, 0), 6)
+	GothicKit.runeInlay(model, origin + Vector3.new(-12, 0, 6))
+	GothicKit.runeInlay(model, origin + Vector3.new(12, 0, 6))
+	local _, heroFlame = GothicKit.sanctuaryHero(model, origin)
+	GothicKit.addAshEmitter(heroFlame, 3, ember)
+	local sanctuaryAsh = GothicKit.decor("SanctuaryAshHost", Vector3.new(0.2, 0.2, 0.2), CFrame.new(origin + Vector3.new(0, 12, 0)), ash, Enum.Material.SmoothPlastic, model)
+	sanctuaryAsh.Transparency = 1
+	GothicKit.addAshEmitter(sanctuaryAsh, 1, ash)
 
 	GothicKit.floorBorder(model, origin, 40, 40, true)
 	GothicKit.ceilingRib(model, origin, 36, true)
@@ -244,12 +270,41 @@ local function dressArena(model: Model, origin: Vector3)
 	GothicKit.brokenArch(model, origin + Vector3.new(20, 0, 29.1), -Vector3.zAxis)
 	GothicKit.gateFrame(model, origin + Vector3.new(0, 0, 29.2), -Vector3.zAxis)
 
-	GothicKit.brazier(model, origin + Vector3.new(-36, 0, -20))
-	GothicKit.brazier(model, origin + Vector3.new(36, 0, -20))
-	GothicKit.brazier(model, origin + Vector3.new(-36, 0, 8))
-	GothicKit.brazier(model, origin + Vector3.new(36, 0, 8))
-	GothicKit.brazier(model, origin + Vector3.new(-18, 0, -27))
-	GothicKit.brazier(model, origin + Vector3.new(18, 0, -27))
+	local ember = colorOf(Theme.palette.ember)
+	local ash = colorOf(Theme.palette.violetDeep)
+	local brazierOffsets = {
+		Vector3.new(-36, 0, -20),
+		Vector3.new(36, 0, -20),
+		Vector3.new(-36, 0, 8),
+		Vector3.new(36, 0, 8),
+		Vector3.new(-18, 0, -27),
+		Vector3.new(18, 0, -27),
+	}
+	for index, offset in brazierOffsets do
+		local flame = GothicKit.brazier(model, origin + offset)
+		-- Four braziers carry wisps so Floor 1 stays inside the 12-emitter cap with Stalker auras.
+		if index <= 4 then
+			GothicKit.addAshEmitter(flame, 2, ember)
+		end
+	end
+
+	for _, x in { -30, 30 } do
+		GothicKit.buttress(model, origin + Vector3.new(x, 0, -28.3))
+		GothicKit.plinth(model, origin + Vector3.new(x, 0, -28.1), 6)
+		GothicKit.sconce(model, origin + Vector3.new(x, 8.2, -28.4))
+		GothicKit.chain(model, origin + Vector3.new(x, 14.6, -28.2), 3.4)
+	end
+	GothicKit.cornice(model, origin + Vector3.new(0, 0, -29.15), 74, true)
+	GothicKit.cornice(model, origin + Vector3.new(0, 0, 29.15), 74, true)
+	GothicKit.flagstone(model, origin + Vector3.new(-22, 0, 8), 7)
+	GothicKit.flagstone(model, origin + Vector3.new(22, 0, 8), 7)
+	GothicKit.runeInlay(model, origin + Vector3.new(-24, 0, -8))
+	GothicKit.runeInlay(model, origin + Vector3.new(24, 0, -8))
+	local crown = GothicKit.arenaHero(model, origin)
+	GothicKit.addAshEmitter(crown, 3, ember)
+	local arenaAsh = GothicKit.decor("ArenaAshHost", Vector3.new(0.2, 0.2, 0.2), CFrame.new(origin + Vector3.new(0, 13, -8)), ash, Enum.Material.SmoothPlastic, model)
+	arenaAsh.Transparency = 1
+	GothicKit.addAshEmitter(arenaAsh, 1, ash)
 
 	GothicKit.rubble(model, origin + Vector3.new(-37, 0, 22), false)
 	GothicKit.rubble(model, origin + Vector3.new(37, 0, 22), true)

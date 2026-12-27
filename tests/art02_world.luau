@@ -183,11 +183,64 @@ test("Sanctuary and Floor 1 stay inside mobile budgets", function()
 	if aShadow > 1 or aFree > 4 then
 		error(`Arena lights shadowed={aShadow} unshadowed={aFree}`)
 	end
-	equal(countClass(sanctuary, "ParticleEmitter"), 0)
-	equal(countClass(arena.model, "ParticleEmitter"), 0)
+	local sanctuaryEmitters = countClass(sanctuary, "ParticleEmitter")
+	local arenaEmitters = countClass(arena.model, "ParticleEmitter")
+	if sanctuaryEmitters < 1 or sanctuaryEmitters > Theme.budgets.sanctuary.particleEmitters then
+		error(`Sanctuary emitters {sanctuaryEmitters} outside 1..6`)
+	end
+	if arenaEmitters < 1 or arenaEmitters > Theme.budgets.arena.particleEmitters then
+		error(`Arena emitters {arenaEmitters} outside 1..12`)
+	end
 	equal(countClass(sanctuary, "Beam") + countClass(sanctuary, "Trail"), 0)
 	equal(countClass(arena.model, "Beam") + countClass(arena.model, "Trail"), 0)
-	print(`counts sanctuaryParts={sanctuaryParts} arenaParts={arenaParts} sanctuaryLights={sShadow}/{sFree} arenaLights={aShadow}/{aFree}`)
+	print(`counts sanctuaryParts={sanctuaryParts} arenaParts={arenaParts} sanctuaryLights={sShadow}/{sFree} arenaLights={aShadow}/{aFree} sanctuaryEmitters={sanctuaryEmitters} arenaEmitters={arenaEmitters}`)
+end)
+
+test("hero landmarks exist and stay non-colliding", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local arena = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	assert(partsNamed(sanctuary, "HeroTowerGate")[1], "Sanctuary Tower Gate landmark missing")
+	assert(partsNamed(sanctuary, "HeroRunicHearth")[1], "Sanctuary runic hearth missing")
+	assert(partsNamed(arena.model, "HeroCinderCrown")[1], "Floor 1 Cinder Crown missing")
+	for _, name in { "HeroTowerGate", "HeroRunicHearth", "HeroCinderCrown" } do
+		local model = if name == "HeroCinderCrown" then arena.model else sanctuary
+		local part = partsNamed(model, name)[1]
+		equal(part.Anchored, true, name .. " anchored")
+		equal(part.CanCollide, false, name .. " collide")
+		equal(part.CanQuery, false, name .. " query")
+		equal(part.CanTouch, false, name .. " touch")
+	end
+end)
+
+test("Stalker look adds a tiny aura, eyes and layered plates", function()
+	Theme.resetOptions()
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	assert(model:FindFirstChild("StalkerAura"), "tiny aura Highlight missing")
+	assert(model:FindFirstChild("StalkerAuraShell"), "aura shell missing")
+	assert(model:FindFirstChild("LookEyeL"), "left eye missing")
+	assert(model:FindFirstChild("LookEyeR"), "right eye missing")
+	assert(model:FindFirstChild("LookPauldronL"), "pauldron missing")
+	assert(model:FindFirstChild("LookHornL"), "horn missing")
+	assert(model:FindFirstChild("LookClawL"), "claw missing")
+	local aura = model:FindFirstChild("StalkerAura")
+	if aura.FillTransparency < 0.9 then
+		error("Stalker aura fill is too strong")
+	end
+	equal(model:FindFirstChild("StalkerAuraLight"), nil, "default aura PointLight")
+	local shell = model:FindFirstChild("StalkerAuraShell")
+	equal(shell.CanCollide, false)
+	equal(shell.CanQuery, false)
+	equal(shell.CanTouch, false)
+	local wisp = shell:FindFirstChild("StalkerAuraWisp")
+	assert(wisp, "aura wisp emitter missing")
 end)
 
 test("hooded Keeper is optional visual dressing around the same marker", function()

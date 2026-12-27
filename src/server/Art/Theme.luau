@@ -42,6 +42,8 @@ local palette = table.freeze({
 	violetDeep = rgb(58, 42, 92), -- #3A2A5C
 	tellOutline = rgb(26, 20, 8), -- #1A1408
 	tellPeak = rgb(255, 233, 168), -- #FFE9A8
+	stalkerEye = rgb(232, 118, 58), -- ember eyes; never tell gold
+	auraAsh = rgb(92, 74, 110), -- dark violet-ash aura, kept dimmer than tells
 })
 
 local materials = table.freeze({
@@ -74,6 +76,21 @@ local budgets = table.freeze({
 		beamsOrTrails = 4,
 		vfxPool = 16,
 	}) :: Budget,
+})
+
+-- Tiny Stalker aura. Highlight + neon shell + optional wisp. PointLight stays off
+-- by default so Floor 1 can keep its four unshadowed room lights inside the cap.
+local aura = table.freeze({
+	fillTransparency = 0.94,
+	outlineTransparency = 0.58,
+	reducedFillTransparency = 0.98,
+	reducedOutlineTransparency = 0.78,
+	shellTransparency = 0.82,
+	lightRange = 5.5,
+	lightBrightness = 0.16,
+	usePointLight = false,
+	wispRate = 3,
+	wispLifetime = 0.55,
 })
 
 local defaultOptions: Options = {
@@ -130,6 +147,7 @@ return table.freeze({
 	palette = palette,
 	materials = materials,
 	budgets = budgets,
+	aura = aura,
 	defaultOptions = table.freeze(table.clone(defaultOptions)),
 	tellContrastFloor = 4.5,
 	hitSparkSeconds = 0.24,
