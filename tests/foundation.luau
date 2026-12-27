@@ -1,6 +1,72 @@
 --!strict
 local Config = require("../src/shared/Config")
 local Lifecycle = require("../src/shared/Lifecycle")
+local UIState = require("../src/client/UI/Slice0UIState")
+
+assert(UIState.formatBar("HP", 75, 100) == "HP 75/100")
+assert(UIState.formatNumber(-1) == "0")
+assert(UIState.cooldownRemaining(10, {["Dodge"] = 12}, "Dodge") == 2)
+assert(UIState.cooldownRemaining(10, {["Dodge"] = 8}, "Dodge") == 0)
+local actionCopy, actionCue = UIState.actionRejectCopy("InsufficientMana")
+assert(actionCopy == "Not enough mana." and actionCue == "hatch")
+local requestCopy, requestCue = UIState.requestRejectCopy("RateLimited")
+assert(requestCopy == "Wait." and requestCue == "hourglass")
+local revisions: {[string]: number} = {}
+assert(UIState.isCurrent(revisions, "state", {version = 1, revision = 4}))
+assert(not UIState.isCurrent(revisions, "state", {version = 1, revision = 3}))
+assert(not UIState.isCurrent(revisions, "run", {version = 2, revision = 1}))
+assert(UIState.isTellSnapshot({
+    sourceId = "Stalker-1",
+    tellId = "StalkerSwipe",
+    duration = 0.55,
+    startedAt = 10,
+}))
+assert(not UIState.isTellSnapshot({sourceId = "Stalker-1", tellId = "StalkerSwipe", duration = -1, startedAt = 10}))
+assert(UIState.isEnemySnapshot({enemyId = "Stalker-1", archetypeId = "HollowStalker", health = 60, maxHealth = 60, isBoss = false}))
+assert(not UIState.isEnemySnapshot({enemyId = "Stalker-1", archetypeId = "HollowStalker", health = "60", maxHealth = 60, isBoss = false}))
+assert(UIState.isRejectSnapshot({reason = "Cooldown"}))
+assert(not UIState.isRejectSnapshot("Cooldown"))
+assert(UIState.isStateSnapshot({
+    version = 1,
+    level = 1,
+    xp = 0,
+    xpToNextLevel = 40,
+    gold = 0,
+    health = 100,
+    maxHealth = 100,
+    mana = 100,
+    maxMana = 100,
+    cooldownEndsAt = {},
+    isDodging = false,
+    isParrying = false,
+    isBlocking = false,
+    isStunned = false,
+    activeStatuses = {},
+}))
+assert(not UIState.isStateSnapshot({
+    version = 1,
+    level = 1,
+    xp = 0,
+    xpToNextLevel = 40,
+    gold = 0,
+    health = 100,
+    maxHealth = 100,
+    mana = 100,
+    maxMana = 100,
+    cooldownEndsAt = false,
+    isDodging = false,
+    isParrying = false,
+    isBlocking = false,
+    isStunned = false,
+    activeStatuses = {},
+}))
+assert(UIState.isRunSnapshot({
+    version = 1,
+    floor = 1,
+    phase = "Combat",
+    enemies = {},
+}))
+assert(not UIState.isRunSnapshot({version = 1, floor = 1, phase = "Unknown", enemies = {}}))
 
 assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
 assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")
