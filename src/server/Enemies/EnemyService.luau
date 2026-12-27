@@ -147,7 +147,10 @@ local function new(world: World, hooks: Hooks)
     local function getTargets(encounterId: string): { CombatService.Target }
         local targets: { CombatService.Target } = {}
         local encounter = encounters[encounterId]
-        for _, enemy in if encounter then encounter.enemies else {} do
+        if not encounter then
+            return targets
+        end
+        for _, enemy in encounter.enemies do
             local pose = world.getPose(enemy.id)
             if pose then
                 table.insert(targets, { id = enemy.id, position = pose.position })
@@ -160,7 +163,7 @@ local function new(world: World, hooks: Hooks)
         assert(amount >= 0 and amount < math.huge, "damage must be finite and not negative")
         local encounter = encounterOf[enemyId]
         local enemy = if encounter then findEnemy(encounter, enemyId) else nil
-        if not enemy then
+        if not encounter or not enemy then
             return "Gone"
         end
         enemy.health = math.max(0, enemy.health - amount)
@@ -240,7 +243,10 @@ local function new(world: World, hooks: Hooks)
     function service.GetSnapshots(encounterId: string): { Snapshot }
         local snapshots: { Snapshot } = {}
         local encounter = encounters[encounterId]
-        for _, enemy in if encounter then encounter.enemies else {} do
+        if not encounter then
+            return snapshots
+        end
+        for _, enemy in encounter.enemies do
             table.insert(snapshots, {
                 enemyId = enemy.id,
                 archetypeId = ARCHETYPE,
