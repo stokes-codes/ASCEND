@@ -9,7 +9,7 @@ local function boot(game, print)
     -- BOOTSTRAP
 end
 
-for _, missing in {"none", "ASCEND", "Config", "Lifecycle", "wrong class"} do
+for _, missing in {"none", "ASCEND", "Config", "Lifecycle", "invalid Config", "invalid Lifecycle"} do
     local storage, folder, logs, waits = {}, {}, {}, {}
     local function wait(parent, name, timeout)
         assert(timeout == 10, "unexpected timeout")
@@ -18,7 +18,7 @@ for _, missing in {"none", "ASCEND", "Config", "Lifecycle", "wrong class"} do
         -- Instances appear only when waited for.
         local child = if name == "ASCEND" then folder else {
             IsA = function(_, class)
-                return class == "ModuleScript" and missing ~= "wrong class"
+                return class == "ModuleScript" and missing ~= "invalid " .. name
             end,
         }
         parent[name] = child
@@ -36,7 +36,7 @@ for _, missing in {"none", "ASCEND", "Config", "Lifecycle", "wrong class"} do
         assert(table.concat(waits, ",") == "ASCEND,Config,Lifecycle")
         assert(#logs == 1 and string.find(logs[1], "[ASCEND] SIDE ready", 1, true))
     else
-        local expected = if missing == "wrong class" then "Config" else missing
+        local expected = string.gsub(missing, "^invalid ", "")
         assert(not ok and string.find(tostring(err), expected, 1, true), tostring(err))
         assert(#logs == 0, "failed boot printed ready")
     end

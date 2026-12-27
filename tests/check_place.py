@@ -35,17 +35,29 @@ def scripts(node, path=()):
     for child in node.findall("Item"):
         current = (*path, child.findtext("Properties/string[@name='Name']"))
         if child.get("class") in {"ModuleScript", "Script", "LocalScript"}:
-            yield current
+            yield current, child
         yield from scripts(child, current)
 
 
 # Inspect every descendant, including copies that did not come from src/server.
 allowed = {("ReplicatedStorage", "ASCEND", name) for name in ("Config", "Lifecycle", "Types")}
-for path in scripts(tree):
+# Names alone miss a server file copied over a permitted shared module.
+server_sources = {
+    file.read_text(encoding="utf-8").strip(): file.relative_to(root)
+    for file in (root / "src/server").rglob("*.luau")
+}
+for path, script in scripts(tree):
     if path[0] == "ReplicatedStorage" and path not in allowed:
         raise ValueError(f"Unexpected replicated script: {'/'.join(path)}")
     if path[-1] == "ServiceTypes" and path != ("ServerScriptService", "ASCEND", "ServiceTypes"):
         raise ValueError(f"Unexpected ServiceTypes copy: {'/'.join(path)}")
+    if path[:2] != ("ServerScriptService", "ASCEND"):
+        source = script.findtext("Properties/*[@name='Source']")
+        if source is None:
+            raise ValueError(f"Cannot inspect source at {'/'.join(path)}")
+        duplicate = server_sources.get(source.strip())
+        if duplicate is not None:
+            raise ValueError(f"Server source copied from {duplicate} to {'/'.join(path)}")
 print("Rojo place checks passed")
 
 # A valid server mapping alone does not rule out a second, replicated copy.

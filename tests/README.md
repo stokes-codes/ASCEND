@@ -11,6 +11,7 @@ From the repository root with Rojo, Python 3 and the Luau CLI on PATH, run:
 
 ```sh
 python3 tests/check_place.py
+python3 tests/check_isolation.py
 python3 tests/check_boot.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
@@ -20,7 +21,13 @@ luau-compile --null src/*/*.luau tests/*.luau
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
 ReplicatedStorage and ServiceTypes outside its server path. It also checks the Rojo
-source map. The boot check runs both bootstrap sources with simulated instance
+source map and compares script bodies outside the server folder against server
+Luau files. This detects whole-file copies with surrounding whitespace removed.
+It cannot detect edited excerpts or prove server authority. The isolation test
+builds four temporary projects to verify rejection of direct, nested, client and
+renamed copies, including a copy replacing shared Types.
+
+The boot check runs both bootstrap sources with simulated instance
 arrival, timeout and class failures. It checks timeout arguments and log behavior,
 without simulating elapsed time or real replication. Luau tests
 cover frozen prototype config, empty boot, malformed lists, registration mutation, two-phase ordering and

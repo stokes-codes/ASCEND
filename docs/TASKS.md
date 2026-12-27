@@ -20,7 +20,21 @@ Owner approves each milestone.
 - QA revision on feature/architecture-foundation adds bounded server waits.
   Local checks cover simulated boot, lifecycle order, built-place isolation,
   compilation and Roblox-aware analysis. See [test instructions](../tests/README.md).
-- [ ] Repeat Studio analysis, Play and client visibility with the revised server.
-  Check delayed and missing dependencies, then restore and repeat clean boot.
+- Follow-up to b3248fd added four reproducible isolation regressions and separate
+  wrong-class cases for Config and Lifecycle. No runtime code changed in this follow-up.
+
+### Resume A01 on feature/architecture-foundation
+
+Record Studio results against the tested PR commit. Earlier Play results predate
+the new server waits. Use disposable places with Rojo disconnected for fault tests.
+
+- [ ] Run Script Analysis and two clean Play sessions. Confirm one ready line per
+  side per session and five prototype floors in server Output.
+- [ ] Check Client Explorer for Config, Lifecycle and Types under ReplicatedStorage.ASCEND.
+  Search for ServiceTypes on the client (absent) and server (present only under ServerScriptService.ASCEND).
+- [ ] Delay Lifecycle by three seconds. Expect both ready lines after it arrives.
+- [ ] Omit ASCEND, Config and Lifecycle separately. Each case should time out on
+  both sides after ten seconds without either ready message.
+- [ ] Return to the complete place and repeat clean Play.
 - [ ] Owner reviews and approves the [proposed interfaces](API_CONTRACTS.md)
   before any feature depends on them. A01 remains open.
