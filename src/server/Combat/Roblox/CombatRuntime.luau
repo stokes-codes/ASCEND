@@ -35,7 +35,7 @@ local function create(
     local characterConnections: { [Player]: RBXScriptConnection } = {}
     -- One active load per session. Cleanup invalidates work suspended in Roblox.
     local loading: { [Player]: {} } = {}
-    local victoryCharacter: { [Player]: Model } = {}
+    local victoryCharacter: { [Player]: Model? } = {}
     local onCharacterLost: (player: Player) -> ()
 
     local function applyMoveSpeed(player: Player)
