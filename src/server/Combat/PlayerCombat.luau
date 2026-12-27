@@ -156,15 +156,18 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     local id = request.actionId
     if not takeActionSlot(state, now) then
         return { ok = false, reason = "RateLimited" }
-    elseif state.dead then
-        return { ok = false, reason = "Dead" }
-    elseif not SLICE_ACTIONS[id] then
-        return { ok = false, reason = "Unavailable" }
     end
+    -- C16: a release that arrives after Block already ended, even by death, is accepted silently.
     if id == "Block" and request.released then
         local wasBlocking = state.blocking
         endBlock(state, now)
         return { ok = true, ignored = not wasBlocking }
+    end
+
+    if state.dead then
+        return { ok = false, reason = "Dead" }
+    elseif not SLICE_ACTIONS[id] then
+        return { ok = false, reason = "Unavailable" }
     end
 
     local offense = id == "Basic" or id == "Skill1"

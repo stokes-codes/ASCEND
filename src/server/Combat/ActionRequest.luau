@@ -1,5 +1,7 @@
 --!strict
 -- Turns an untrusted CombatAction payload into a validated request. Never trusts client vectors or lengths.
+local BlockRelease = require("../Network/BlockRelease")
+
 local MIN_AIM = 1e-3
 local MAX_REQUEST_ID_BYTES = 36
 
@@ -48,7 +50,7 @@ local function parse(payload: any, facing: vector?): ParseResult
             return reject("Invalid")
         end
     end
-    if payload.released ~= nil and (actionId ~= "Block" or type(payload.released) ~= "boolean") then
+    if not BlockRelease.isValid(actionId, payload.released) then
         return reject("Invalid")
     end
     -- Vector3 is Luau's native vector type. A NaN, infinite or overflowing component makes the length fail here.
