@@ -300,6 +300,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
             badge.TextXAlignment = Enum.TextXAlignment.Center
             Theme.styleLabel(badge, 12, "gold", false)
             card.Active = false
+            card.Selectable = false
         else
             Theme.bindHoverPress(card, "ember", function()
                 return if flameSelected then "panelRaised" else "slate"

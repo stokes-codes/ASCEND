@@ -58,6 +58,8 @@ assert "Theme.vitalsTopOffset()" in ui
 assert "BillboardGui" in ui
 assert "ASCENDEnemyBar" in ui
 assert "EnemyFallback" in ui
+assert "enemyDisplayName" in theme
+assert "card.Selectable = false" in ui
 assert "refreshEnemyFallback" in ui
 assert "Theme.foeTitle" in ui
 assert "LastInputTypeChanged" in ui

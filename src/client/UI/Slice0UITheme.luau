@@ -189,8 +189,18 @@ function Theme.keybindLabel(actionId: string, kind: string): string
 	return Theme.keybinds[actionId] or ""
 end
 
+function Theme.enemyDisplayName(archetypeId: string): string
+	if archetypeId == "HollowStalker" then
+		return "Hollow Stalker"
+	end
+	if type(archetypeId) ~= "string" or archetypeId == "" then
+		return "Foe"
+	end
+	return archetypeId
+end
+
 function Theme.fallbackEnemyLabel(archetypeId: string, index: number, healthText: string, maxHealthText: string): string
-	local name = if type(archetypeId) == "string" and archetypeId ~= "" then archetypeId else "Foe"
+	local name = Theme.enemyDisplayName(archetypeId)
 	local slot = if type(index) == "number" then math.max(1, math.floor(index)) else 1
 	return name .. " " .. tostring(slot) .. "  " .. healthText .. "/" .. maxHealthText
 end
