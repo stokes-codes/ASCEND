@@ -2,7 +2,7 @@
 -- Bind once from server integration when both remotes and CombatService exist.
 local Players = game:GetService("Players")
 local Contracts = require(script.Parent.Parent.ServiceTypes)
-local BlockRelease = require(script.Parent.BlockRelease)
+local ActionRequest = require(script.Parent.Parent.Combat.ActionRequest)
 
 type ActionId = Contracts.ActionId
 type Handler = (Player, Contracts.CombatAction) -> Contracts.Result
@@ -29,30 +29,14 @@ local function take(times: {number}, limit: number, now: number): boolean
     return true
 end
 
-local function unit(v: Vector3, horizontal: boolean): Vector3?
-    local x, y, z = v.X, v.Y, v.Z
-    -- Check all components before discarding Dodge elevation. Calculate the
-    -- length in Luau numbers to avoid overflow in large finite float vectors.
-    if not (math.abs(x) < math.huge and math.abs(y) < math.huge and math.abs(z) < math.huge) then
-        return nil
+local function facing(player: Player): vector?
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    if root and root:IsA("BasePart") then
+        local look = root.CFrame.LookVector
+        return vector.create(look.X, look.Y, look.Z)
     end
-    if horizontal then y = 0 end
-    local length = math.sqrt(x*x + y*y + z*z)
-    if length < 1e-3 then return nil end
-    return Vector3.new(x / length, y / length, z / length)
-end
-
-local function aimFor(player: Player, actionId: ActionId, aim: unknown): Vector3?
-    if typeof(aim) ~= "Vector3" then return nil end
-    if actionId ~= "Dodge" then return unit(aim, false) end
-    -- Only finite, near-zero horizontal input may use server facing.
-    if aim.X*aim.X + aim.Z*aim.Z < 1e-6 and math.abs(aim.Y) < math.huge then
-        local character = player.Character
-        local root = character and character:FindFirstChild("HumanoidRootPart")
-        if not root or not root:IsA("BasePart") then return nil end
-        return unit(root.CFrame.LookVector, true)
-    end
-    return unit(aim, true)
+    return nil
 end
 
 local function bind(input: RemoteEvent, output: RemoteEvent, handle: Handler, clock: (() -> number)?)
@@ -78,9 +62,9 @@ local function bind(input: RemoteEvent, output: RemoteEvent, handle: Handler, cl
         local id = payload.actionId
         if type(id) ~= "string" or not actions[id] then return end
         local actionId = id :: ActionId
-        local request = payload.requestId
+        local token = payload.requestId
         local requestId: string? = nil
-        if type(request) == "string" and #request <= 36 then requestId = request end
+        if type(token) == "string" and #token <= 36 then requestId = token end
 
         local function reject(reason: Contracts.FailureReason)
             if not active or budgets[player] ~= budget or player.Parent ~= Players then return end
@@ -93,23 +77,25 @@ local function bind(input: RemoteEvent, output: RemoteEvent, handle: Handler, cl
         end
 
         if not allowed then return reject("RateLimited") end
-        if select("#", ...) ~= 0 or (request ~= nil and requestId == nil) then
-            return reject("Invalid")
-        end
-        for key in pairs(payload) do
-            if key ~= "actionId" and key ~= "aim" and key ~= "requestId" and key ~= "released" then
-                return reject("Invalid")
-            end
-        end
-        local aim = aimFor(player, actionId, payload.aim)
-        if not aim or not BlockRelease.isValid(actionId, payload.released) then
-            return reject("Invalid")
-        end
-        local result = handle(player, {
-            actionId = actionId, aim = aim, requestId = requestId,
-            released = payload.released :: boolean?,
+        if select("#", ...) ~= 0 then return reject("Invalid") end
+        -- G01 owns field checks, C16 validation and normalization. The budget
+        -- was charged before parsing, including for requests that fail here.
+        local parsed = ActionRequest.parse(payload, if actionId == "Dodge" then facing(player) else nil)
+        if not parsed.ok then return reject(parsed.reason) end
+        local request = parsed.request
+        local ok, result = pcall(handle, player, {
+            actionId = actionId, requestId = request.requestId,
+            aim = Vector3.new(request.aim.x, request.aim.y, request.aim.z),
+            -- The parser defaults omitted flags to false internally. Preserve
+            -- omission on the wire-shaped record so non-Block actions stay valid.
+            released = if payload.released == nil then nil else request.released,
         })
-        if not result.ok then reject(result.reason) end
+        if not ok then
+            warn("[ASCEND] Combat action handler failed", result)
+            reject("Unavailable")
+        elseif not result.ok then
+            reject(result.reason)
+        end
     end)
 
     return function()

@@ -72,7 +72,8 @@ restart with everything present and verify one ready line per side.
 
 `check_adapter.py` inserts the unmodified server module into a Luau harness using
 CLI vectors, a controllable clock, mock event senders, and an injected handler.
-It exercises the real BlockRelease predicate. These are local simulations.
+It exercises G01 ActionRequest.parse, BlockRelease and an eight-release burst
+through PlayerCombat.tryAction. No live CombatService or remotes are required. These are local simulations.
 
 For integration call `CombatActionAdapter.bind(input, output, CombatService.HandleAction)`
 once on the server. Supply the CombatAction and ActionRejected RemoteEvents, in
@@ -83,13 +84,18 @@ fourth argument is a monotonic test clock. No remotes are created by this module
   then the same record with `released = true`. A second valid release also
   reaches G01, which owns the silent no-op. Late release still uses the rate budget.
 - C04 Dodge flattens aim and uses horizontal server root facing for degenerate
-  input. Missing or unusable facing rejects as Invalid. Other actions reject
+  input. Missing or unusable facing rejects as Unavailable. Other actions reject
   near-zero aim. The service owns state, cooldowns, damage and skill availability.
 - Each player's first eight attempts per rolling second consume slots, including
   malformed attempts. Up to four replies per rolling second go only to that player.
   Excess attempts with recognized IDs get RateLimited if reply capacity remains.
   Non-records and unknown IDs are dropped because ActionRejected requires a known
   ActionId. No invalid requestId, arbitrary result data or combat state is echoed.
+  Handler exceptions warn on the server and return a bounded Unavailable.
+- The transport budget counts every attempt before parsing. Pass the validated
+  action once to CombatService. Do not reparse it or reserve another transport
+  slot. PlayerCombat has its own gameplay window. The burst test verifies eight
+  valid requests reach the rules once each before the ninth is throttled.
 - In Studio after wiring, use two clients. Exercise Block on all input devices,
   send malformed flags, verify no cross-player rejection or budget effects, then
   leave and rejoin. Check service transitions and client feedback independently.

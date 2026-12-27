@@ -8,8 +8,10 @@ root = Path(__file__).resolve().parents[1]
 server = root / "src/server"
 with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp)
-    for path in (server / "ServiceTypes.luau", server / "Network/BlockRelease.luau"):
-        shutil.copy(path, folder)
+    shutil.copy(server / "ServiceTypes.luau", folder)
+    shutil.copytree(server / "Combat", folder / "Combat")
+    (folder / "Network").mkdir()
+    shutil.copy(server / "Network/BlockRelease.luau", folder / "Network")
     adapter = (server / "Network/CombatActionAdapter.luau").read_text()
     harness = (root / "tests/combat_adapter.luau").read_text()
     script = folder / "test.luau"
