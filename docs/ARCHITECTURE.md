@@ -32,7 +32,8 @@ The empty lists are intentional until feature reviews.
 - The runner rejects gaps and duplicate names, then runs a snapshot of validated callbacks. Initialize
   private state in init. Connect listeners and begin processing in start, after every init.
 - Exceptions stop boot and prevent the ready log. Failures name the component, for
-  example `[ASCEND] init failed: Combat`. There is no rollback or automatic retry.
+  example `[ASCEND] init failed: Combat`, and include the callback traceback. There is
+  no rollback or automatic retry.
   Restart the Play session after a failure. Components own player removal and disconnection.
 - Keep shared modules free of server state. The client waits for `game.Loaded` when
   the DataModel is not loaded yet, then both bootstraps wait up to ten seconds per

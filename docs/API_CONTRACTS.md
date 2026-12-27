@@ -31,8 +31,9 @@ The solo payloads live in [Types](../src/shared/Types.luau). Server signatures l
 module depends on them yet.
 
 - One record per request. Derive the player from the server event. Reject unknown
-  fields, invalid IDs, nonfinite aim, impossible actions and excessive requests.
-  Types alone cannot validate a network payload. The server selects targets and damage.
+  fields, invalid IDs, non-Vector3 or nonfinite aim, near-zero aim, impossible actions
+  and excessive requests. Types alone cannot validate a network payload. The server
+  selects targets and damage.
 - Send full snapshots to the owning player. Start version at 1 and increase revision per
   stream per player session across runs. Ignore stale revisions and unsupported versions.
   XP is progress within the level, xpToNextLevel is its target. Cooldowns use `ActionId`
@@ -51,8 +52,10 @@ not invent missing combat or run state.
 ### Action rejection delivery
 
 When the server rejects a combat action it sends `ActionRejected` with `actionId` and
-the failure reason. Include `requestId` when the client supplied one. Rejection delivery
-is rate-limited so a flood of invalid actions cannot spam the client.
+an `ActionRejectReason`. Include `requestId` only when the client supplied a valid one.
+Rejection delivery is rate-limited so a flood of invalid actions cannot spam the client.
+If `requestId` is present it must be a string of at most 36 bytes; otherwise reject the
+action as `Invalid` and do not echo the value.
 
 ### Starter power lifetime and rejoin
 
@@ -64,8 +67,10 @@ must not grant rewards or skip validation.
 
 Accepted actions are `Basic`, `Dodge`, `Parry`, `Block`, `Skill1`, `Skill2`, `Skill3`
 and `Ultimate`. Block is a separate action from Parry. The server accepts at most
-8 actions per second per player. Reject NaN or infinite aim components, then normalize
-the remaining aim vector on the server. Do not trust a client-supplied unit length.
+8 actions per second per player. Require `typeof(aim) == "Vector3"`. Reject NaN or
+infinite aim components, and reject an aim whose `Magnitude` is below `1e-3`, before
+normalizing. Then normalize the remaining aim vector on the server. Do not trust a
+client-supplied unit length.
 
 ### Health and mana ownership
 

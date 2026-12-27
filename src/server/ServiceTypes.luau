@@ -1,9 +1,11 @@
 --!strict
 -- Owner-approved v0.1 server-only interfaces for the solo prototype.
 -- Keep this module under ServerScriptService.ASCEND. Do not replicate it.
--- Shared payload types stay in ReplicatedStorage.ASCEND.Types.
-local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
+-- CombatAction and FailureReason must stay aligned with ReplicatedStorage.ASCEND.Types.
+-- This types-only module does not require Types at runtime.
 
+export type ActionId = "Basic" | "Dodge" | "Parry" | "Block" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
+export type CombatAction = { actionId: ActionId, aim: Vector3, requestId: string? }
 export type FailureReason =
     "Invalid"
     | "Unavailable"
@@ -56,7 +58,7 @@ export type TowerService = {
     CompleteFloor: (player: Player, transactionId: string) -> Result,
 }
 export type CombatService = {
-    HandleAction: (player: Player, action: Types.CombatAction) -> Result,
+    HandleAction: (player: Player, action: CombatAction) -> Result,
     -- Look up the validated attack, attacker, hit targets and damage on the server.
     ApplyDamage: (attackId: string) -> DamageResult,
     GetCombatState: (player: Player) -> CombatState?,

@@ -5,6 +5,7 @@ export type PowerId = "Flame" | "Lightning" | "Frost"
 export type ActionId = "Basic" | "Dodge" | "Parry" | "Block" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
 export type ChoosePower = { powerId: PowerId }
 export type StartRun = { modeId: "Solo" }
+-- requestId, when present, must be a string of at most 36 bytes.
 export type CombatAction = { actionId: ActionId, aim: Vector3, requestId: string? }
 
 export type StateChanged = {
@@ -44,9 +45,20 @@ export type CombatTell = {
     startedAt: number,
 }
 
+export type ActionRejectReason =
+    "Invalid"
+    | "Unavailable"
+    | "Conflict"
+    | "Duplicate"
+    | "Cooldown"
+    | "InsufficientMana"
+    | "Dead"
+    | "WrongPhase"
+    | "RateLimited"
+
 export type ActionRejected = {
     actionId: ActionId,
-    reason: string,
+    reason: ActionRejectReason,
     requestId: string?,
 }
 

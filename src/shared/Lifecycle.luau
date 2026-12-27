@@ -13,7 +13,7 @@ local function invoke(phase: string, name: string, callback: () -> ())
     local thread = coroutine.create(callback)
     local ok, err = coroutine.resume(thread)
     if not ok then
-        error("[ASCEND] " .. phase .. " failed: " .. name .. ": " .. tostring(err), 0)
+        error("[ASCEND] " .. phase .. " failed: " .. name .. ": " .. debug.traceback(thread, tostring(err)), 0)
     end
     if coroutine.status(thread) ~= "dead" then
         pcall(coroutine.close, thread)

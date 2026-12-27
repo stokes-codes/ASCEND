@@ -43,6 +43,7 @@ b.init = function(): () error("init failure") end
 local initOk, initErr = pcall(Lifecycle.boot, {a, b})
 assertFailed(initOk, initErr, "[ASCEND] init failed: B")
 assert(string.find(tostring(initErr), "init failure", 1, true), tostring(initErr))
+assert(string.find(tostring(initErr), "foundation.luau", 1, true), tostring(initErr))
 assert(table.concat(events) == "init A")
 
 table.clear(events)

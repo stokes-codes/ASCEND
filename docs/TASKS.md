@@ -32,6 +32,10 @@ Owner approves each milestone.
   rejection. Server-only ServiceTypes add combat, enemy and boss signatures.
   G01, B01 and U01 stay blocked until A01 Studio verification and merge. Studio
   checks remain the final human verification step before merging.
+- Follow-up review on PR #5: reject near-zero aim before normalize, cap echoed
+  `requestId` length, keep `ServiceTypes` free of a runtime `Types` require, restore
+  lifecycle failure tracebacks, and close `ActionRejected.reason` over the shared
+  reject-reason union. Server boot still waits only for Config and Lifecycle.
 
 ### Resume A01 on feature/architecture-foundation
 
