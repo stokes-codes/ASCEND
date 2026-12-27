@@ -30,19 +30,21 @@ assert(UIState.isRewardSettlementSnapshot(combatFull, paidFull))
 assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 5, 10, true))
 assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidHurt, combatHurt, 5, 10, true))
 
--- After Skip, a later full-resource snapshot with unchanged rewards is the return.
-assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 10, true))
+-- After Skip, a restored-resource snapshot is the return. An identical paid snapshot is not.
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 10, true))
 assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedAfterHurt, paidHurt, 5, 10, true))
 
--- Deadline return still waits for a non-settlement snapshot.
+-- Deadline return still waits for a non-settlement, non-identical snapshot.
 assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 5, 15, false))
-assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 15, false))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 15, false))
+assert(UIState.isIdenticalHudSnapshot(paidFull, returnedFull))
+assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedAfterHurt, paidHurt, 5, 15, false))
 
 -- Missing baseline: first snapshot after Cleared is adopted, not treated as return.
 assert(UIState.adoptVictoryBaseline(nil, nil, combatFull) == 5)
 assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, combatFull, nil, 5, 10, true))
 assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 5, 10, true))
-assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 16, false))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 16, false))
 
 -- Skip RequestRejected is recognized; other request rejections are not.
 assert(UIState.isSkipRequestRejected({request = "SkipReturn", reason = "WrongPhase"}))
@@ -56,8 +58,30 @@ assert(not UIState.shouldRequestVictorySnapshot("Cleared", 15, 10, false, true))
 assert(not UIState.shouldRequestVictorySnapshot("Cleared", 15, 16, false, false))
 assert(not UIState.shouldRequestVictorySnapshot("Combat", 15, 16, true, true))
 
+-- Client RequestSnapshot cooldown is at least 3 seconds.
+assert(UIState.snapshotRequestCooldown() >= 3)
+assert(not UIState.canSendSnapshotRequest(10, 8))
+assert(UIState.canSendSnapshotRequest(10, 7))
+assert(UIState.canSendSnapshotRequest(13, 10))
+
+-- After a return there is no run, so C13 answers StateChanged only.
+assert(not UIState.victoryRecoveryReturned(true, true, true, 1.5))
+assert(not UIState.victoryRecoveryReturned(true, true, false, 0.4))
+assert(UIState.victoryRecoveryReturned(true, true, false, 1))
+assert(not UIState.victoryRecoveryReturned(true, false, false, 2))
+
 assert(UIState.canonicalSkipReturnPath() == "ASCEND.Network.SkipReturn")
+assert(UIState.canonicalRequestSnapshotPath() == "ASCEND.Network.RequestSnapshot")
 local minWidth, minHeight = UIState.skipButtonMinSize()
 assert(minWidth >= 48 and minHeight >= 48)
+
+-- StartRun Unavailable is "Choose a starter power first" only when powerId is missing.
+local noPowerCopy = UIState.startRunRejectCopy("Unavailable", nil)
+local notReadyCopy = UIState.startRunRejectCopy("Unavailable", "Flame")
+assert(noPowerCopy == "Choose a starter power first")
+assert(notReadyCopy == "Not available.")
+assert(UIState.chooseFlamePromptVisible(nil, false))
+assert(not UIState.chooseFlamePromptVisible(nil, true))
+assert(not UIState.chooseFlamePromptVisible("Flame", false))
 
 print("Slice 0 UI checks passed")

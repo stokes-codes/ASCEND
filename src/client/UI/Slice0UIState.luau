@@ -189,6 +189,19 @@ function UIState.isRewardSettlementSnapshot(previous: VictoryStateView?, state: 
     return sameVitals and rewardsChanged
 end
 
+function UIState.isIdenticalHudSnapshot(previous: VictoryStateView?, state: VictoryStateView): boolean
+    if previous == nil then
+        return false
+    end
+    return previous.health == state.health
+        and previous.maxHealth == state.maxHealth
+        and previous.mana == state.mana
+        and previous.maxMana == state.maxMana
+        and previous.level == state.level
+        and previous.xp == state.xp
+        and previous.gold == state.gold
+end
+
 function UIState.adoptVictoryBaseline(
     stateRevisionAtClear: number?,
     previousState: VictoryStateView?,
@@ -232,7 +245,23 @@ function UIState.isVictoryReturnSnapshot(
     if UIState.isRewardSettlementSnapshot(previousState, state) then
         return false
     end
+    -- A duplicate paid snapshot can match the last HUD values except revision.
+    -- That is not proof that Tower already returned the player.
+    if UIState.isIdenticalHudSnapshot(previousState, state) then
+        return false
+    end
     return skipRequested or UIState.victoryCountdownRemaining(returnsAt, serverTime) == 0
+end
+
+function UIState.snapshotRequestCooldown(): number
+    return 3
+end
+
+function UIState.canSendSnapshotRequest(nowClock: number, lastSentAt: number): boolean
+    if not isFinite(nowClock) or not isFinite(lastSentAt) then
+        return false
+    end
+    return nowClock - lastSentAt >= UIState.snapshotRequestCooldown()
 end
 
 function UIState.shouldRequestVictorySnapshot(
@@ -245,7 +274,26 @@ function UIState.shouldRequestVictorySnapshot(
     if not hasRequestSnapshotRemote or phase ~= "Cleared" then
         return false
     end
+    -- Ask after Skip or after the server deadline, when the return update may be missing.
     return skipRequested or UIState.victoryCountdownRemaining(returnsAt, serverTime) == 0
+end
+
+function UIState.canonicalRequestSnapshotPath(): string
+    return "ASCEND.Network.RequestSnapshot"
+end
+
+-- C13 answers StateChanged first, then RunChanged only while a run still exists.
+-- After Tower returns, RequestSnapshot yields StateChanged alone.
+function UIState.victoryRecoveryReturned(
+    asked: boolean,
+    gotState: boolean,
+    gotRun: boolean,
+    elapsedSinceState: number
+): boolean
+    if not asked or not gotState or gotRun then
+        return false
+    end
+    return isFinite(elapsedSinceState) and elapsedSinceState >= 1
 end
 
 function UIState.canonicalSkipReturnPath(): string
@@ -312,6 +360,17 @@ function UIState.requestRejectCopy(reason: string?): (string, string)
         return "Waiting.", "wait"
     end
     return entry[1], entry[2]
+end
+
+function UIState.startRunRejectCopy(reason: string?, powerId: string?): (string, string)
+    if reason == "Unavailable" and powerId == nil then
+        return "Choose a starter power first", "lock"
+    end
+    return UIState.requestRejectCopy(reason)
+end
+
+function UIState.chooseFlamePromptVisible(powerId: string?, starterPowerRejectVisible: boolean): boolean
+    return powerId == nil and not starterPowerRejectVisible
 end
 
 return table.freeze(UIState)

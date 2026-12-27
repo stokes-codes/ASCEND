@@ -141,7 +141,7 @@ local function findAscendRemote(name: string): RemoteEvent?
     return nil
 end
 
-local function findCanonicalSkipReturn(): RemoteEvent?
+local function findCanonicalNetworkRemote(name: string): RemoteEvent?
     local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
     if ascend == nil then
         return nil
@@ -150,7 +150,7 @@ local function findCanonicalSkipReturn(): RemoteEvent?
     if network == nil then
         return nil
     end
-    local remote = network:FindFirstChild("SkipReturn")
+    local remote = network:FindFirstChild(name)
     if remote ~= nil and remote:IsA("RemoteEvent") then
         return remote
     end
@@ -345,10 +345,15 @@ function Slice0UI.new(): Controller
     local isBlockHeld = false
     local blockTouchInput: InputObject? = nil
     local lastSkipSentAt = 0
-    local lastVictorySnapshotRequestAt = 0
+    local lastSnapshotRequestAt = 0
     local stateRevisionAtClear: number? = nil
     local skipPendingRunId: string? = nil
     local stateBeforeLatest: StateChanged? = nil
+    local victoryRecoveryAsked = false
+    local victoryRecoveryGotState = false
+    local victoryRecoveryGotRun = false
+    local victoryRecoveryStateAt = 0
+    local starterPowerRejectVisible = false
 
     local function showReject(message: string, cue: string?)
         local displayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
@@ -447,14 +452,15 @@ function Slice0UI.new(): Controller
         manaLabel.Text = UIState.formatBar("MP", state.mana, state.maxMana)
         xpLabel.Text = "XP " .. UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
             .. "  Gold " .. UIState.formatNumber(state.gold)
-        waitingLabel.Text = if state.powerId == nil then "Choose Flame" else "Snapshot ready"
+        local showChooseFlame = UIState.chooseFlamePromptVisible(state.powerId, starterPowerRejectVisible)
+        waitingLabel.Text = if showChooseFlame then "Choose Flame" else "Snapshot ready"
         waitingLabel.TextColor3 = COLORS.gold
 
         if state.powerId ~= nil then
             sanctuaryTitle.Text = "Flame selected"
             gate.Visible = true
         else
-            sanctuaryTitle.Text = "Choose Flame"
+            sanctuaryTitle.Text = if showChooseFlame then "Choose Flame" else "Sanctuary"
             gate.Visible = false
         end
 
@@ -464,6 +470,11 @@ function Slice0UI.new(): Controller
         if state.isBlocking then table.insert(flagText, "[BLOCK]") end
         if state.isStunned then table.insert(flagText, "[STUN]") end
         flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else "READY"
+
+        if victoryRecoveryAsked then
+            victoryRecoveryGotState = true
+            victoryRecoveryStateAt = os.clock()
+        end
 
         local activeRun = latestRun
         if activeRun ~= nil and activeRun.phase == "Cleared" then
@@ -483,6 +494,9 @@ function Slice0UI.new(): Controller
                 latestRun = nil
                 stateRevisionAtClear = nil
                 skipPendingRunId = nil
+                victoryRecoveryAsked = false
+                victoryRecoveryGotState = false
+                victoryRecoveryGotRun = false
                 setSanctuary()
                 resultPanel.Visible = false
                 GuiService.SelectedObject = nil
@@ -506,6 +520,9 @@ function Slice0UI.new(): Controller
             activeEncounterId = run.encounterId
             latestTell = nil
             tellLabel.Text = "No active tell"
+        end
+        if victoryRecoveryAsked then
+            victoryRecoveryGotRun = true
         end
         local previousRun = latestRun
         if run.phase == "Cleared" then
@@ -613,8 +630,8 @@ function Slice0UI.new(): Controller
         combatActionRemote = findAscendRemote("CombatAction")
         choosePowerRemote = findAscendRemote("ChoosePower")
         startRunRemote = findAscendRemote("StartRun")
-        requestSnapshotRemote = findAscendRemote("RequestSnapshot")
-        skipReturnRemote = findCanonicalSkipReturn()
+        requestSnapshotRemote = findCanonicalNetworkRemote("RequestSnapshot")
+        skipReturnRemote = findCanonicalNetworkRemote("SkipReturn")
 
         local network = ascend:FindFirstChild("Network")
         local receiveConnections: {[string]: boolean} = {}
@@ -623,7 +640,7 @@ function Slice0UI.new(): Controller
                 if parent.Name == "CombatAction" then combatActionRemote = parent end
                 if parent.Name == "ChoosePower" then choosePowerRemote = parent end
                 if parent.Name == "StartRun" then startRunRemote = parent end
-                if parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end
+                if fromNetwork and parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end
                 if fromNetwork and parent.Name == "SkipReturn" then skipReturnRemote = parent end
             end
         end
@@ -662,7 +679,30 @@ function Slice0UI.new(): Controller
                     if UIState.isSkipRequestRejected(snapshot) then
                         skipPendingRunId = nil
                     end
-                    local copy, cue = UIState.requestRejectCopy(snapshot.reason)
+                    local currentPowerId = if latestState ~= nil then latestState.powerId else nil
+                    local copy: string
+                    local cue: string
+                    if snapshot.request == "StartRun" then
+                        copy, cue = UIState.startRunRejectCopy(snapshot.reason, currentPowerId)
+                    else
+                        copy, cue = UIState.requestRejectCopy(snapshot.reason)
+                    end
+                    if copy == "Choose a starter power first" then
+                        starterPowerRejectVisible = true
+                        waitingLabel.Text = "Snapshot ready"
+                        sanctuaryTitle.Text = "Sanctuary"
+                        local expectedReject = "[" .. string.upper(cue) .. "] " .. copy
+                        task.delay(2.5, function()
+                            if rejectLabel.Text == expectedReject then
+                                starterPowerRejectVisible = false
+                                local powerId = if latestState ~= nil then latestState.powerId else nil
+                                if UIState.chooseFlamePromptVisible(powerId, false) then
+                                    waitingLabel.Text = "Choose Flame"
+                                    sanctuaryTitle.Text = "Choose Flame"
+                                end
+                            end
+                        end)
+                    end
                     showReject(copy, cue)
                 end)
             end
@@ -882,6 +922,25 @@ function Slice0UI.new(): Controller
                         latestRun = nil
                         stateRevisionAtClear = nil
                         skipPendingRunId = nil
+                        victoryRecoveryAsked = false
+                        victoryRecoveryGotState = false
+                        victoryRecoveryGotRun = false
+                        setSanctuary()
+                        resultPanel.Visible = false
+                        GuiService.SelectedObject = nil
+                    elseif UIState.victoryRecoveryReturned(
+                        victoryRecoveryAsked,
+                        victoryRecoveryGotState,
+                        victoryRecoveryGotRun,
+                        os.clock() - victoryRecoveryStateAt
+                    )
+                    then
+                        latestRun = nil
+                        stateRevisionAtClear = nil
+                        skipPendingRunId = nil
+                        victoryRecoveryAsked = false
+                        victoryRecoveryGotState = false
+                        victoryRecoveryGotRun = false
                         setSanctuary()
                         resultPanel.Visible = false
                         GuiService.SelectedObject = nil
@@ -895,8 +954,11 @@ function Slice0UI.new(): Controller
                     then
                         local snapshotRemote = requestSnapshotRemote
                         local nowClock = os.clock()
-                        if snapshotRemote ~= nil and nowClock - lastVictorySnapshotRequestAt >= 2 then
-                            lastVictorySnapshotRequestAt = nowClock
+                        if snapshotRemote ~= nil and UIState.canSendSnapshotRequest(nowClock, lastSnapshotRequestAt) then
+                            lastSnapshotRequestAt = nowClock
+                            victoryRecoveryAsked = true
+                            victoryRecoveryGotState = false
+                            victoryRecoveryGotRun = false
                             snapshotRemote:FireServer({version = 1})
                         end
                     end
@@ -905,14 +967,14 @@ function Slice0UI.new(): Controller
             end
         end)
 
-        local snapshotRemote = requestSnapshotRemote
-        if snapshotRemote ~= nil then
-            task.delay(3, function()
-                if latestState == nil then
-                    snapshotRemote:FireServer({version = 1})
-                end
-            end)
-        end
+        task.delay(3, function()
+            local snapshotRemote = requestSnapshotRemote
+            local nowClock = os.clock()
+            if latestState == nil and snapshotRemote ~= nil and UIState.canSendSnapshotRequest(nowClock, lastSnapshotRequestAt) then
+                lastSnapshotRequestAt = nowClock
+                snapshotRemote:FireServer({version = 1})
+            end
+        end)
     end
 
     return table.freeze(self)

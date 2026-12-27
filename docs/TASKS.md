@@ -78,10 +78,15 @@ when HP/mana are already full and Skip is pending. `RequestRejected` for
 `SkipReturn` clears the pending Skip flag and restores the Cleared UI. A missing
 clear baseline adopts the first later snapshot instead of dismissing. If the
 post-return snapshot is lost, the client rechecks on the existing tick and may
-send C13 `RequestSnapshot` only when that remote already exists; C13 itself
-remains with Original Astra. Skip binds only `ReplicatedStorage.ASCEND.Network.SkipReturn`
-and uses a 48×48 minimum target. Studio keyboard/touch/controller checks remain
-open.
+send C13 `RequestSnapshot` only when that remote already exists. After #49,
+the client uses `ASCEND.Network.RequestSnapshot`, waits at least 3 seconds
+between asks, and treats a post-deadline recovery answer with `StateChanged`
+and no `RunChanged` as the Sanctuary return. Identical paid snapshots do not
+dismiss Cleared by themselves. `StartRun` `Unavailable` shows
+`Choose a starter power first` only when the latest snapshot has no `powerId`,
+and that line is not shown together with `Choose Flame`. Skip binds only
+`ReplicatedStorage.ASCEND.Network.SkipReturn` and uses a 48×48 minimum target.
+Studio keyboard/touch/controller checks remain open.
 
 ## C23 server adapter — Astra, staged integration
 
