@@ -190,3 +190,14 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   stubs between test cases.
 - [ ] Run the disposable Studio outage checks in tests/README.md. Record
   actual feedback, real spawn counts and multiplayer timing before activation.
+
+### Integration QA follow-up on d74b8b3
+
+- [x] Match the victory fixture to the optional return deadline. Run foundation
+  assertions and strict analysis with the documented CLI commands.
+- [x] Single-client Studio tests passed for [join and reset](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8127193826)
+  and [all three return paths](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8127286128).
+  Injected load failures recovered with one character per transition.
+  The fixtures counted reward requests and sent Skip directly.
+- [ ] Verify two concurrent players, disconnect during retry, outage feedback
+  and actual Skip controls on keyboard, touch and controller before activation.
