@@ -51,7 +51,15 @@ local function create(deps: Dependencies)
     tower = TowerRuntime.create({
         combat = combat.service, enemies = encounters.enemies,
         getSnapshots = encounters.getSnapshots, getPower = deps.getPower,
-        grantEncounterRewards = deps.grantEncounterRewards,
+        grantEncounterRewards = function(player, id, xp, gold)
+            local result = deps.grantEncounterRewards(player, id, xp, gold)
+            -- Match Tower's settled outcomes. A HUD error must never retry a payment.
+            if result.ok or result.reason == "Duplicate" then
+                local sent = pcall(combat.publish, player)
+                if not sent then warn("[ASCEND] Reward snapshot failed") end
+            end
+            return result
+        end,
         onRunChanged = function(player, snapshot: Types.RunChanged)
             if player.Parent == Players then
                 if snapshot.phase == "Cleared" then
