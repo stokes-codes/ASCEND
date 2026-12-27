@@ -221,28 +221,43 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local enemyPanel = createPanel(gui, "Enemies", UDim2.fromScale(0.26, 0.16), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
     enemyPanel.Visible = false
     local enemyConstraint = Instance.new("UISizeConstraint")
-    enemyConstraint.MaxSize = Vector2.new(260, 160)
+    enemyConstraint.MaxSize = Vector2.new(260, 240)
     enemyConstraint.Parent = enemyPanel
-    local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14, UDim2.fromScale(0.05, 0.06))
-    enemiesTitle.Size = UDim2.fromScale(0.9, 0.22)
+    enemyPanel.AutomaticSize = Enum.AutomaticSize.Y
+    local enemyPad = Instance.new("UIPadding")
+    enemyPad.PaddingTop = UDim.new(0, 8)
+    enemyPad.PaddingBottom = UDim.new(0, 8)
+    enemyPad.PaddingLeft = UDim.new(0, 10)
+    enemyPad.PaddingRight = UDim.new(0, 10)
+    enemyPad.Parent = enemyPanel
+    local enemyStack = Instance.new("UIListLayout")
+    enemyStack.Padding = UDim.new(0, 4)
+    enemyStack.SortOrder = Enum.SortOrder.LayoutOrder
+    enemyStack.Parent = enemyPanel
+    local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14)
+    enemiesTitle.Size = UDim2.new(1, 0, 0, 18)
+    enemiesTitle.LayoutOrder = 1
     Theme.styleLabel(enemiesTitle, 14, "gold", true)
-    local bossLabel = createText(enemyPanel, "Boss", "", 13, UDim2.fromScale(0.05, 0.28))
-    bossLabel.Size = UDim2.fromScale(0.9, 0.18)
+    local bossLabel = createText(enemyPanel, "Boss", "", 13)
+    bossLabel.Size = UDim2.new(1, 0, 0, 16)
+    bossLabel.LayoutOrder = 2
     Theme.styleLabel(bossLabel, 13, "gold", false)
     bossLabel.Visible = false
     local enemyFallback = Instance.new("Frame")
     enemyFallback.Name = "EnemyFallback"
     enemyFallback.BackgroundTransparency = 1
-    enemyFallback.Position = UDim2.fromScale(0.05, 0.46)
-    enemyFallback.Size = UDim2.fromScale(0.9, 0.28)
+    enemyFallback.Size = UDim2.new(1, 0, 0, 0)
+    enemyFallback.AutomaticSize = Enum.AutomaticSize.Y
+    enemyFallback.LayoutOrder = 3
     enemyFallback.Visible = false
     enemyFallback.Parent = enemyPanel
     local enemyFallbackLayout = Instance.new("UIListLayout")
     enemyFallbackLayout.Padding = UDim.new(0, 4)
     enemyFallbackLayout.SortOrder = Enum.SortOrder.LayoutOrder
     enemyFallbackLayout.Parent = enemyFallback
-    local tellLabel = createText(enemyPanel, "Tell", "", 13, UDim2.fromScale(0.05, 0.74))
-    tellLabel.Size = UDim2.fromScale(0.9, 0.2)
+    local tellLabel = createText(enemyPanel, "Tell", "", 13)
+    tellLabel.Size = UDim2.new(1, 0, 0, 18)
+    tellLabel.LayoutOrder = 4
     Theme.styleLabel(tellLabel, 13, "ember", false)
     tellLabel.Visible = false
 
@@ -522,7 +537,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
         table.clear(enemyFallbackRows)
         enemyFallback.Visible = false
-        enemyFallback.Size = UDim2.new(1, -24, 0, 0)
+        enemyFallback.Size = UDim2.new(1, 0, 0, 0)
     end
 
     local function clearEnemyBars()
@@ -599,11 +614,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 enemyFallbackRows[enemyId] = nil
             end
         end
-        enemyFallback.Size = UDim2.fromScale(0.9, math.min(0.46, 0.14 * rows))
-        local view = gui.AbsoluteSize
-        local height = math.max(view.Y, 1)
-        local grown = math.min(160, 72 + rows * 26)
-        enemyPanel.Size = UDim2.fromScale(enemyPanel.Size.X.Scale, grown / height)
+        enemyFallback.Size = UDim2.new(1, 0, 0, 0)
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -700,7 +711,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local function setCombat()
         sanctuary.Visible = false
         actions.Visible = true
-        enemyPanel.Visible = true
+        enemyPanel.Visible = false
         flags.Visible = true
         resultPanel.Visible = false
     end
@@ -765,7 +776,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         place(vitals, layout.vitals)
         place(runPanel, layout.run, Vector2.new(0, 0))
         runPanel.AnchorPoint = Vector2.new(0, 0)
-        place(enemyPanel, layout.enemies)
+        enemyPanel.AnchorPoint = Vector2.new(0, 0)
+        enemyPanel.Position = UDim2.fromScale(layout.enemies.x / width, layout.enemies.y / height)
+        enemyPanel.Size = UDim2.fromScale(layout.enemies.w / width, 0)
         place(sanctuary, layout.sanctuary)
         place(actions, layout.actions)
         place(resultPanel, layout.result)

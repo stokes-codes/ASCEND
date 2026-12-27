@@ -66,6 +66,8 @@ assert 'Theme.styleButton(gate, "ember")' in ui
 assert "BillboardGui" in ui
 assert "ASCENDEnemyBar" in ui
 assert "EnemyFallback" in ui
+assert "enemyPanel.AutomaticSize" in ui
+assert "tellLabel.LayoutOrder = 4" in ui
 assert "enemyDisplayName" in theme
 assert "card.Selectable = false" in ui
 assert "refreshEnemyFallback" in ui
