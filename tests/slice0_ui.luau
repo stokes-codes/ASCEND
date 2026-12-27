@@ -1,5 +1,6 @@
 --!strict
 local UIState = require("../src/client/UI/Slice0UIState")
+local Theme = require("../src/client/UI/Slice0UITheme")
 
 local function state(revision: number, health: number, mana: number, xp: number, gold: number, level: number?): UIState.VictoryStateView
     return {
@@ -88,5 +89,32 @@ assert(notReadyCopy == "Not available.")
 assert(UIState.chooseFlamePromptVisible(nil, false))
 assert(not UIState.chooseFlamePromptVisible(nil, true))
 assert(not UIState.chooseFlamePromptVisible("Flame", false))
+
+-- Theme helpers stay engine-free for CLI tests and keep player-facing copy.
+assert(Theme.fillRatio(50, 100) == 0.5)
+assert(Theme.fillRatio(0, 100) == 0)
+assert(Theme.fillRatio(120, 100) == 1)
+assert(Theme.fillRatio(10, 0) == 0)
+assert(Theme.cooldownSweep(0.5, 1.0) == 0.5)
+assert(Theme.cooldownSweep(2, 1) == 1)
+assert(Theme.cooldownSweep(1, 0) == 0)
+assert(Theme.countUpValue(0, 40, 0.4, 0.8) == 20)
+assert(Theme.countUpValue(0, 40, 1, 0.8) == 40)
+assert(Theme.vitalsTopOffset() >= 80)
+local skipWidth, skipHeight = Theme.skipMinSize()
+assert(skipWidth >= 48 and skipHeight >= 48)
+assert(Theme.copy.chooseFlame == "Choose Flame")
+assert(Theme.copy.enterTower == "Enter the tower")
+assert(Theme.copy.sanctuary == "Sanctuary")
+assert(Theme.isDeveloperFacingCopy("Snapshot ready"))
+assert(Theme.isDeveloperFacingCopy("Waiting for snapshot"))
+assert(Theme.isDeveloperFacingCopy("READY"))
+assert(Theme.isDeveloperFacingCopy("No active tell"))
+assert(Theme.isDeveloperFacingCopy("Enter tower  |  StartRun Solo"))
+assert(not Theme.isDeveloperFacingCopy(Theme.copy.chooseFlame))
+assert(not Theme.hasRobloxVisuals())
+assert(Theme.getTweenService() == nil)
+assert(Theme.keybinds.Basic == "LMB")
+assert(Theme.actionNames.Skill1 == "SWEEP")
 
 print("Slice 0 UI checks passed")

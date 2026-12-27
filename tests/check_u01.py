@@ -4,8 +4,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 ui = (root / "src/client/Controllers/Slice0UI.luau").read_text()
 state = (root / "src/client/UI/Slice0UIState.luau").read_text()
+theme = (root / "src/client/UI/Slice0UITheme.luau").read_text()
 
-assert 'skipButton.Size = UDim2.new(0, 92, 0, 48)' in ui, "Skip target is not 48px tall"
+assert 'skipButton.Size = UDim2.new(0, 108, 0, 52)' in ui, "Skip target is not at least 48px tall"
 assert "skipConstraint.MinSize = Vector2.new(48, 48)" in ui, "Skip minimum size is missing"
 assert "findCanonicalNetworkRemote" in ui, "Canonical Network remote lookup is missing"
 assert "network:FindFirstChild(name)" in ui, "Canonical remotes are not read from ASCEND.Network"
@@ -26,4 +27,45 @@ assert "UIState.isVictoryRecoveryState" in ui
 assert "finishVictoryReturn" in ui
 assert "Choose a starter power first" in state
 assert "chooseFlamePromptVisible" in ui
+
+# Combat input stays in Slice0UI until G01 moves it. Polish must not rewrite these.
+assert "local function sendAction(actionId: string, released: boolean?)" in ui
+assert "local function beginBlock()" in ui
+assert "local function endBlock()" in ui
+assert "UserInputService.InputBegan:Connect(function(input, processed)" in ui
+assert 'sendAction("Basic")' in ui
+assert "beginBlock()" in ui
+assert "endBlock()" in ui
+
+# Developer-facing HUD copy is gone from the live controller.
+for banned in (
+    "Enter tower  |  StartRun Solo",
+    "Snapshot ready",
+    "Waiting for snapshot",
+    '"READY"',
+    "No active tell",
+):
+    assert banned not in ui, f"Developer-facing copy remains: {banned}"
+
+assert "HealthBar" in ui and "ManaBar" in ui and "XPBar" in ui
+assert "Theme.vitalsTopOffset()" in ui
+assert "BillboardGui" in ui
+assert "ASCENDEnemyBar" in ui
+assert "CooldownSweep" in ui
+assert "Keybind" in ui
+assert 'Theme.copy.enterTower' in ui
+assert 'Theme.copy.chooseFlame' in ui
+assert "createPowerCard" in ui
+assert "LockedBadge" in ui
+assert "RewardXP" in ui and "RewardGold" in ui
+assert "LevelUp" in ui
+assert "require(script.Parent.Parent.UI.Slice0UITheme)" in ui
+
+assert "function Theme.fillRatio" in theme
+assert "function Theme.cooldownSweep" in theme
+assert "function Theme.hasRobloxVisuals" in theme
+assert "function Theme.getTweenService" in theme
+assert "vitalsTopOffset" in theme
+assert "Choose Flame" in theme
+assert "Enter the tower" in theme
 print("U01 source checks passed")

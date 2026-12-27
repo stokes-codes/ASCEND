@@ -88,6 +88,16 @@ and that line is not shown together with `Choose Flame`. Skip binds only
 `ReplicatedStorage.ASCEND.Network.SkipReturn` and uses a 48×48 minimum target.
 Studio keyboard/touch/controller checks remain open.
 
+### Stokes Grok Bot 2 U01 visual polish follow-up
+
+Draft stacked on PR #48. Client UI restyle only: dark-fantasy panels, framed
+HP/Mana/XP bars below the chat band, ability bar with key badges and cooldown
+sweeps, Sanctuary power cards, world health bars on Stalkers, and a Cleared
+overlay that counts Gold and shows a level-up line from snapshots. Developer
+HUD strings listed in Joshua's Floor 1 playtest are replaced or hidden.
+Combat input (`sendAction`, `beginBlock`, `endBlock`, key handlers) is
+unchanged. Studio screenshots were not captured. Live Bootstrap stays inactive.
+
 U01 follow-ups, not built in this change:
 - TODO: once C18 publishes an explicit returned or pending field, switch
   victory dismissal to that field and drop the current snapshot heuristics.

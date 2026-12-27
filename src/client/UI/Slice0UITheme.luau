@@ -1,0 +1,358 @@
+--!strict
+-- Dark-fantasy presentation helpers for Slice 0 UI.
+-- Pure copy, palette, and motion math stay engine-free so CLI tests can require this module.
+-- Roblox visual constructors are guarded and no-op when Instance/Color3/TweenService are missing.
+
+local Theme = {}
+
+export type Rgb = {number}
+
+local PALETTE_RGB = table.freeze({
+	obsidian = table.freeze({12, 10, 14}),
+	charcoal = table.freeze({24, 22, 28}),
+	slate = table.freeze({38, 34, 44}),
+	panel = table.freeze({28, 24, 34}),
+	panelRaised = table.freeze({42, 36, 50}),
+	gold = table.freeze({218, 180, 88}),
+	ember = table.freeze({232, 122, 48}),
+	parchment = table.freeze({238, 232, 220}),
+	ivory = table.freeze({246, 240, 228}),
+	muted = table.freeze({168, 158, 176}),
+	crimson = table.freeze({176, 48, 52}),
+	crimsonDeep = table.freeze({112, 28, 34}),
+	sapphire = table.freeze({62, 112, 186}),
+	sapphireDeep = table.freeze({32, 62, 118}),
+	xp = table.freeze({196, 154, 72}),
+	purple = table.freeze({135, 92, 170}),
+	locked = table.freeze({86, 80, 96}),
+	stroke = table.freeze({196, 158, 78}),
+	shadow = table.freeze({8, 6, 10}),
+})
+
+Theme.paletteRgb = PALETTE_RGB
+
+Theme.copy = table.freeze({
+	awakening = "The Sanctuary stirs...",
+	chooseFlame = "Choose Flame",
+	chooseStarter = "Choose a starter power",
+	flameSelected = "Flame bound",
+	enterTower = "Enter the tower",
+	sanctuary = "Sanctuary",
+	floorClear = "Floor Cleared",
+	fallen = "You fell",
+	conquest = "Conquest",
+	returning = "Returning to Sanctuary...",
+	waitingDeadline = "Awaiting the tower's return",
+	rewardsSettling = "Spoils settling...",
+	levelUp = "Level up",
+	locked = "Locked",
+	flameTitle = "Flame",
+	flameBody = "Area damage. Sweep and burn.",
+	lightningTitle = "Lightning",
+	lightningBody = "A later climb unlocks this path.",
+	frostTitle = "Frost",
+	frostBody = "A later climb unlocks this path.",
+	enemies = "Foes",
+	skip = "SKIP",
+})
+
+Theme.keybinds = table.freeze({
+	Basic = "LMB",
+	Dodge = "Shift",
+	Parry = "F",
+	Block = "Q",
+	Skill1 = "E",
+} :: {[string]: string})
+
+Theme.actionNames = table.freeze({
+	Basic = "BASIC",
+	Dodge = "DODGE",
+	Parry = "PARRY",
+	Block = "BLOCK",
+	Skill1 = "SWEEP",
+} :: {[string]: string})
+
+Theme.actionGlyphs = table.freeze({
+	Basic = "✦",
+	Dodge = "»",
+	Parry = "◎",
+	Block = "▣",
+	Skill1 = "◈",
+} :: {[string]: string})
+
+local DEVELOPER_STRINGS = table.freeze({
+	"Enter tower  |  StartRun Solo",
+	"Snapshot ready",
+	"Waiting for snapshot",
+	"READY",
+	"No active tell",
+})
+
+function Theme.developerFacingStrings(): {string}
+	return DEVELOPER_STRINGS
+end
+
+function Theme.isDeveloperFacingCopy(text: string): boolean
+	for _, banned in ipairs(DEVELOPER_STRINGS) do
+		if text == banned then
+			return true
+		end
+	end
+	return false
+end
+
+function Theme.fillRatio(current: number, maximum: number): number
+	if type(current) ~= "number" or type(maximum) ~= "number" then
+		return 0
+	end
+	if current ~= current or maximum ~= maximum or maximum <= 0 then
+		return 0
+	end
+	return math.clamp(current / maximum, 0, 1)
+end
+
+function Theme.cooldownSweep(remaining: number, peakRemaining: number): number
+	if type(remaining) ~= "number" or type(peakRemaining) ~= "number" then
+		return 0
+	end
+	if remaining ~= remaining or peakRemaining ~= peakRemaining or peakRemaining <= 0 then
+		return 0
+	end
+	return math.clamp(remaining / peakRemaining, 0, 1)
+end
+
+function Theme.lerpNumber(fromValue: number, toValue: number, alpha: number): number
+	if type(fromValue) ~= "number" or type(toValue) ~= "number" or type(alpha) ~= "number" then
+		return 0
+	end
+	local t = math.clamp(alpha, 0, 1)
+	return fromValue + (toValue - fromValue) * t
+end
+
+function Theme.countUpValue(fromValue: number, toValue: number, elapsed: number, duration: number): number
+	if duration <= 0 then
+		return toValue
+	end
+	return Theme.lerpNumber(fromValue, toValue, elapsed / duration)
+end
+
+function Theme.vitalsTopOffset(): number
+	-- Classic Roblox chat occupies the top-left. Keep bars below that band.
+	return 96
+end
+
+function Theme.skipMinSize(): (number, number)
+	return 48, 48
+end
+
+function Theme.hasRobloxVisuals(): boolean
+	local ok = pcall(function()
+		return Color3.fromRGB(0, 0, 0)
+	end)
+	return ok
+end
+
+local function rgbColor(entry: Rgb): Color3
+	return Color3.fromRGB(entry[1], entry[2], entry[3])
+end
+
+function Theme.color(name: string): Color3?
+	if not Theme.hasRobloxVisuals() then
+		return nil
+	end
+	local entry = (PALETTE_RGB :: {[string]: Rgb})[name]
+	if entry == nil then
+		return nil
+	end
+	return rgbColor(entry)
+end
+
+function Theme.getTweenService(): any
+	local ok, service = pcall(function()
+		return game:GetService("TweenService")
+	end)
+	if ok then
+		return service
+	end
+	return nil
+end
+
+function Theme.tween(instance: Instance, duration: number, props: {[string]: any}): boolean
+	local tweenService = Theme.getTweenService()
+	if tweenService == nil then
+		for key, value in pairs(props) do
+			(instance :: any)[key] = value
+		end
+		return false
+	end
+	local ok = pcall(function()
+		local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		tweenService:Create(instance, info, props):Play()
+	end)
+	if not ok then
+		for key, value in pairs(props) do
+			(instance :: any)[key] = value
+		end
+		return false
+	end
+	return true
+end
+
+function Theme.applyCorner(parent: Instance, radius: number)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+end
+
+function Theme.applyStroke(parent: Instance, colorName: string, thickness: number)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local stroke = Instance.new("UIStroke")
+	local color = Theme.color(colorName)
+	if color ~= nil then
+		stroke.Color = color
+	end
+	stroke.Thickness = thickness
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+end
+
+function Theme.applyPadding(parent: Instance, pixels: number)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, pixels)
+	padding.PaddingBottom = UDim.new(0, pixels)
+	padding.PaddingLeft = UDim.new(0, pixels)
+	padding.PaddingRight = UDim.new(0, pixels)
+	padding.Parent = parent
+end
+
+function Theme.applyVerticalGradient(parent: Instance, topName: string, bottomName: string)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local top = Theme.color(topName)
+	local bottom = Theme.color(bottomName)
+	if top == nil or bottom == nil then
+		return
+	end
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(top, bottom)
+	gradient.Parent = parent
+end
+
+function Theme.styleLabel(label: TextLabel, size: number, colorName: string, title: boolean?)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	label.BackgroundTransparency = 1
+	label.Font = if title then Enum.Font.Merriweather else Enum.Font.GothamMedium
+	label.TextSize = size
+	local color = Theme.color(colorName)
+	if color ~= nil then
+		label.TextColor3 = color
+	end
+	label.TextStrokeTransparency = 0.45
+	local shadow = Theme.color("shadow")
+	if shadow ~= nil then
+		label.TextStrokeColor3 = shadow
+	end
+end
+
+function Theme.stylePanel(panel: Frame)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local fill = Theme.color("panel")
+	if fill ~= nil then
+		panel.BackgroundColor3 = fill
+	end
+	panel.BackgroundTransparency = 0.08
+	panel.BorderSizePixel = 0
+	Theme.applyCorner(panel, 10)
+	Theme.applyStroke(panel, "stroke", 1.4)
+	Theme.applyVerticalGradient(panel, "panelRaised", "obsidian")
+end
+
+function Theme.styleButton(button: TextButton, accentName: string?)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local fill = Theme.color("slate")
+	if fill ~= nil then
+		button.BackgroundColor3 = fill
+	end
+	button.BorderSizePixel = 0
+	button.AutoButtonColor = false
+	button.Font = Enum.Font.GothamBold
+	button.TextSize = 14
+	local text = Theme.color("ivory")
+	if text ~= nil then
+		button.TextColor3 = text
+	end
+	Theme.applyCorner(button, 8)
+	Theme.applyStroke(button, accentName or "purple", 1.2)
+end
+
+function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restColorName: string)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local rest = Theme.color(restColorName)
+	local hover = Theme.color(hoverColorName)
+	button.MouseEnter:Connect(function()
+		if hover ~= nil then
+			Theme.tween(button, 0.12, {BackgroundColor3 = hover})
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		if rest ~= nil then
+			Theme.tween(button, 0.12, {BackgroundColor3 = rest})
+		end
+	end)
+	button.MouseButton1Down:Connect(function()
+		Theme.tween(button, 0.08, {BackgroundTransparency = 0.18})
+	end)
+	button.MouseButton1Up:Connect(function()
+		Theme.tween(button, 0.08, {BackgroundTransparency = 0})
+	end)
+end
+
+function Theme.setBarFill(fill: Frame, ratio: number, animate: boolean)
+	local clamped = math.clamp(ratio, 0, 1)
+	local goal = UDim2.new(clamped, 0, 1, 0)
+	if animate then
+		Theme.tween(fill, 0.18, {Size = goal})
+	else
+		fill.Size = goal
+	end
+end
+
+function Theme.playEntrance(panel: GuiObject)
+	if not Theme.hasRobloxVisuals() then
+		panel.Visible = true
+		return
+	end
+	panel.Visible = true
+	panel.BackgroundTransparency = 0.35
+	Theme.tween(panel, 0.22, {BackgroundTransparency = 0.08})
+	local existing = panel:FindFirstChildOfClass("UIScale")
+	local scale: UIScale
+	if existing ~= nil then
+		scale = existing
+	else
+		scale = Instance.new("UIScale")
+		scale.Parent = panel
+	end
+	scale.Scale = 0.94
+	Theme.tween(scale, 0.22, {Scale = 1})
+end
+
+return table.freeze(Theme)
