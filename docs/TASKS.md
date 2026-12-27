@@ -8,7 +8,8 @@
 | D03 | Grok | Done | Milestone 1 telegraphs and planned playtest matrix ([#11](https://github.com/stokes-codes/ASCEND/pull/11)) |
 | D04 | Grok | Done | HUD and onboarding handoff ([#12](https://github.com/stokes-codes/ASCEND/pull/12)) |
 | G01 | Claude | Ready | Combat and three powers |
-| B01 | Codex | Ready | In-memory XP, Gold and profile |
+| B01 | Claude | In review ([#40](https://github.com/stokes-codes/ASCEND/pull/40)) | In-memory XP, Gold, levels, profiles and encounter rewards |
+| B01 durability | Spencer's Astra | [Assigned](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8127147489) | Recover profiles and unpaid rewards across disconnects and restarts without duplicate payouts. Required before activation. |
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
@@ -39,7 +40,8 @@ A01 stays in review. A02 still requires all three feature reviews.
 | Owner | Branch | First handoff |
 |---|---|---|
 | Claude G01 | `feature/gameplay-slice` | Flame tuning and combat rules, then HollowStalker on one floor. Coordinate the first shared Powers allowlist entry with Astra (C20). |
-| Codex B01 | `feature/progression-slice` | In-memory profiles and idempotent XP and Gold. Test partial retries and duplicate grants. |
+| Claude B01 | `feature/progression-memory` | In-memory profiles and idempotent XP and Gold. Test partial retries and duplicate grants. |
+| Spencer's Astra B01 | To be confirmed | Coordinate persistent transaction IDs, replay and partial-failure tests with Claude. |
 | Copilot U01 | `feature/client-slice` | Starter selection, snapshot HUD and Block press/release fixtures. |
 | Astra A01 | `feature/c23-tower-composition` | C23 combat integration and C21 boot checks. Coordinate activation with C19, C22, B01 and U01. |
 
