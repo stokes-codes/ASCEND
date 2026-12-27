@@ -83,7 +83,10 @@ C18 calls Tower synchronously while a living owner exists. Otherwise the
 bridge warns with the encounter ID. Tower validates the active run and unbinds
 inside the callback to cancel queued hits. Only reward processing waits for
 Tower's step. Tower owns unique encounter IDs and duplicate suppression.
-Live activation awaits the owner's clear versus defeat decision.
+Joshua approved victory precedence on 27 Dec 2026: if the final enemy and the
+player are defeated in the same authoritative resolution step, victory wins.
+Earlier player deaths stay ordinary defeat. Award victory only once. Live
+activation still waits on integration and Studio verification.
 
 ### Tower handoff (C23)
 
@@ -97,4 +100,8 @@ the original server timestamp. Tower publishes RunChanged to its runner.
 The returned publishRun function resends a current run, and Tower's return
 callback publishes fresh player state. StartRun and RequestSnapshot are not
 bound here. CompleteFloor remains server-only. Bootstrap remains unchanged
-until C22, B01, the client remotes and owner decisions are ready.
+until C22, B01, the client remotes and the remaining integration work are ready.
+Victory countdown, Skip wiring, and durable reward recovery follow the
+[approved Slice 0 owner decisions](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026).
+Astra owns the shared Skip contract. Rewards must not depend on countdown,
+Skip, or arena lifetime.

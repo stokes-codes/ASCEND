@@ -328,6 +328,7 @@ U01 displays snapshots only.
 **Terminal**
 
 - `Cleared`, `Defeat`, `Conquest` clear combat HUD chrome and show a short result, then Sanctuary.
+- Slice 0 victory return uses the approved 5-second countdown and Skip. Defeat stays 2.0 s. See [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026).
 
 Devices: keyboard, touch, controller. Contrast must hold on charcoal / purple / gold. Reduced-effects setting is required before A02 sign-off if particles hide tells.
 
@@ -336,7 +337,7 @@ Devices: keyboard, touch, controller. Contrast must hold on charcoal / purple / 
 1. Tower starts a floor and issues `encounterId` and reward `transactionId`.
 2. Combat / enemies / boss run until clear or defeat.
 3. On clear, adapter grants XP then Gold with the same transaction ID and distinct operations.
-4. Floor advances only after both grants succeed or are known to have succeeded.
+4. Floor advances only after both grants succeed or are known to have succeeded. Reliable recovery is required; do not drop a pending clear grant because of a 10 s cutoff, countdown, Skip, or arena close.
 5. Test boss clear uses phase `Conquest`, still no permanent checkpoint.
 6. Duplicate completion returns `Duplicate` and does not advance.
 

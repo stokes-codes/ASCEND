@@ -1,8 +1,8 @@
 # Slice 0 — playtest and acceptance matrix (D02 proposal)
 
-Status: **D02 proposal**. Not approved. Not implemented. **No Roblox Studio playtest has been run. No Luau test has been run for this matrix.**
+Status: **D02 proposal**, except the **Approved owner decisions** recorded in [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026). Not implemented. **No Roblox Studio playtest has been run. No Luau test has been run for this matrix.**
 
-This matrix turns [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md) into reproducible checks. It does not change D01 numbers, `tellId` values, rewards, or [API_CONTRACTS.md](API_CONTRACTS.md). Presentation reads come from [SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md](SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md).
+This matrix turns [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md) into reproducible checks. It does not change D01 numbers, `tellId` values, rewards, or [API_CONTRACTS.md](API_CONTRACTS.md). Presentation reads come from [SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md](SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md). Victory countdown, Skip, same-step victory precedence, and durable reward recovery follow Joshua’s 27 Dec 2026 owner decisions.
 
 Static reading of docs is not a playtest. A filled Observed Result cell requires a real Studio session, the tested commit SHA, the device, and the date. Until then every Observed Result stays **Not run**.
 
@@ -309,6 +309,30 @@ Clear signal under D01 C18: after the last authored wave has spawned, EnemyServi
 |---|---|---|---|---|
 | WC-TELL-01 | Not run | | | |
 
+### 2.5 Same-step victory precedence
+
+Approved owner decision. If the final enemy and the player are defeated in the same authoritative encounter resolution step, victory wins. Earlier player deaths keep ordinary defeat. Award victory only once.
+
+**Planned steps**
+
+1. If a debug path can defeat the last HollowStalker and the player in one resolution step, run that case with the final enemy resolved first, then the player.
+2. Repeat with the player resolved first, then the final enemy.
+3. After victory is recorded, apply stale or later damage. Confirm the result stays victory and is not awarded twice.
+4. Kill the player while at least one HollowStalker still lives. Confirm ordinary `Defeat`.
+
+**Pass criteria**
+
+- Same-step mutual defeat awards `Cleared` / victory, not `Defeat`.
+- Both resolution orders produce the same victory result.
+- Victory is awarded only once. Duplicate clear or defeat signals do not grant twice or flip the phase.
+- Stale or later damage after the resolution step does not change the result.
+- A player death before the encounter is clear remains ordinary defeat, with no Floor 1 rewards and no victory countdown.
+- Deterministic tests exist for both orders and for stale/later damage. If those tests or the debug path are absent, record Blocked, not Pass.
+
+| ID | Observed Result | Commit | Date | Device |
+|---|---|---|---|---|
+| WC-PRECEDENCE-01 | Not run | | | |
+
 ---
 
 ## 3. Defeat and 2.0 s Sanctuary respawn
@@ -334,6 +358,7 @@ D01 C14 / C17: CombatService sets health to 0. Boot-wired `OnPlayerDefeated(play
 - Respawn target: under 3 seconds from death to controllable Sanctuary spawn.
 - Session Flame remains chosen.
 - Failed Floor 1 grants no XP and no Gold.
+- Defeat shows no victory countdown and no Skip button.
 - No “continue for Robux” or lost-progress scare copy.
 
 | ID | Observed Result | Commit | Date | Device |
@@ -384,11 +409,84 @@ D01 C14 / C17: CombatService sets health to 0. Boot-wired `OnPlayerDefeated(play
 
 ---
 
+## 3A. Victory countdown and Skip
+
+Approved owner decision. Supersedes the earlier 2.0 s victory return. Defeat stays in section 3.
+
+On `Cleared`, the server owns a 5.0 s deadline. The HUD shows a decreasing/sliding progress bar, the remaining countdown, and **Skip**. At zero the server returns the player to Sanctuary. Skip from the run owner returns immediately.
+
+### 3A.1 Countdown bar, remaining time, and auto-return
+
+**Planned steps**
+
+1. Clear Floor 1. Confirm phase `Cleared`.
+2. Confirm a 5-second decreasing/sliding progress bar, the remaining countdown, and a clear Skip button.
+3. Do not press Skip. Watch the bar and remaining time fall toward zero.
+4. At zero, confirm automatic Sanctuary return, full health and mana, Flame still chosen.
+5. Confirm the displayed remaining time follows the server deadline, not a client-only timer.
+
+**Pass criteria**
+
+- Victory shows the 5-second bar, remaining countdown, and Skip.
+- Remaining time is derived from the server deadline and `workspace:GetServerTimeNow()`.
+- At zero, the server returns the player to Sanctuary.
+- Combat HUD chrome is cleared. No purchase UI. Skip is not a paid control.
+- Defeat does not use this countdown.
+
+| ID | Observed Result | Commit | Date | Device |
+|---|---|---|---|---|
+| VC-COUNTDOWN-01 | Not run | | | |
+
+### 3A.2 Skip returns immediately and is idempotent
+
+**Planned steps**
+
+1. Clear Floor 1. During the countdown, activate Skip.
+2. Confirm immediate Sanctuary return.
+3. Activate Skip again after return, and again during a later countdown if a second clear is available.
+4. If a debug client can send Skip from another player, or after the victory phase ends, send those requests.
+
+**Pass criteria**
+
+- Owner Skip in `Cleared` returns immediately.
+- Repeat Skip is idempotent: one return, no second spawn fight, no second grant.
+- Skip from a player who does not own that run is ignored.
+- Stale Skip after the victory phase, or for an old run, is ignored.
+- The server owns the transition. The client does not return the player on its own authority.
+
+| ID | Observed Result | Commit | Date | Device |
+|---|---|---|---|---|
+| VC-SKIP-01 | Not run | | | |
+
+### 3A.3 Keyboard, touch, and controller Skip
+
+**Planned steps**
+
+1. Clear on keyboard. Activate Skip with the bound key or click.
+2. Clear on touch. Tap Skip.
+3. Clear on controller. Activate the focused Skip control.
+4. Confirm each device can also wait for auto-return without using Skip.
+
+**Pass criteria**
+
+- Keyboard, touch, and controller can all Skip.
+- Skip is a clear, reachable control. Touch target stays at least 48×48 px if the D04 presentation target is in use.
+- Timing of the bar and remaining countdown does not rely on color alone.
+- If a device is unavailable, record Blocked for that device, not Pass.
+
+| ID | Observed Result | Commit | Date | Device |
+|---|---|---|---|---|
+| VC-SKIP-UX-01 | Not run | | | |
+
+---
+
 ## 4. XP / Gold grants and idempotency
 
 Slice 0 rewards: HollowStalker kill feeds 12 XP into the floor pool, granted on clear. Gold on kill is 0. Floor 1 clear grants **48 XP** and **40 Gold** once. Death grants 0 / 0.
 
 D01 C11: Tower calls `GrantEncounterRewards(player, transactionId, xp, gold)`. Adapter calls `GrantExperience` then `GrantGold` with the same `transactionId`. Grant order on clear: reserve transaction → GrantExperience → GrantGold → mark floor complete.
+
+Approved owner decision: reliable reward recovery is required. A 10-second cutoff that can lose rewards is superseded. Do not tie rewards or retries to the countdown, Skip, or arena lifetime. Use a stable transaction ID, idempotent application, durable pending/recovery across disconnects and server restarts, and partial-failure handling without double granting. If durable recovery is not ready, mark the row Blocked and do not claim production readiness.
 
 ### 4.1 GrantEncounterRewards on clear
 
@@ -406,6 +504,7 @@ D01 C11: Tower calls `GrantEncounterRewards(player, transactionId, xp, gold)`. A
 - Clients never send amounts.
 - Level and XP may increment on the profile and HUD.
 - Slice 0 still keeps health, mana, and damage at the level-1 values.
+- The grant is not delayed until the countdown ends, and Skip does not skip or cancel the grant.
 
 | ID | Observed Result | Commit | Date | Device |
 |---|---|---|---|---|
@@ -445,12 +544,13 @@ D01 C11: Tower calls `GrantEncounterRewards(player, transactionId, xp, gold)`. A
 - Adapter returns `ok = true` only when both grants are done or already done.
 - `Conflict` means the same operation is already in flight; the adapter waits / retries later and does not grant again.
 - If no fault injection exists on the tested branch, record Blocked, not Pass.
+- A failed grant is not abandoned because 10 seconds passed, the countdown ended, Skip was used, or the arena closed.
 
 | ID | Observed Result | Commit | Date | Device |
 |---|---|---|---|---|
 | RW-PARTIAL-01 | Not run | | | |
 
-### 4.4 No grant on Defeat or leave
+### 4.4 No grant on Defeat or unfinished leave
 
 **Planned steps**
 
@@ -462,13 +562,35 @@ D01 C11: Tower calls `GrantEncounterRewards(player, transactionId, xp, gold)`. A
 
 - Defeat does not start a grant.
 - If a reservation exists for an uncleared encounter, release it and grant nothing for that encounter.
-- Player leave cancels further retries. Unfinished encounter is not granted after leave.
-- Disconnects must not count as defeat and must not grant rewards.
+- Disconnect during an unfinished encounter grants nothing for that encounter.
+- Disconnects must not count as defeat and must not grant unfinished-encounter rewards.
 - XP and Gold already granted from earlier successful clears stay. Slice 0 has at most one successful clear.
 
 | ID | Observed Result | Commit | Date | Device |
 |---|---|---|---|---|
 | RW-NONE-01 | Not run | | | |
+
+### 4.5 Durable recovery after a clear
+
+**Planned steps**
+
+1. Clear Floor 1. If a debug fault can leave the grant pending, leave it pending.
+2. Skip or wait out the countdown. Confirm Sanctuary return does not drop the pending grant.
+3. Disconnect after the clear, then rejoin. Confirm the same transaction ID recovers the missing grant once.
+4. If a restart path exists, restart the server with a pending clear grant and confirm recovery without a second grant.
+5. Confirm XP success plus Gold failure still retries only Gold.
+
+**Pass criteria**
+
+- Rewards and retries are independent of countdown, Skip, and arena lifetime.
+- Stable transaction ID. Idempotent application. No double grant.
+- Pending clear grants recover across disconnect and server restart.
+- Partial failure retries only missing work.
+- If durable recovery is not implemented, record **Blocked**. Do not mark Pass. Do not claim production readiness.
+
+| ID | Observed Result | Commit | Date | Device |
+|---|---|---|---|---|
+| RW-RECOVER-01 | Not run | | | |
 
 ---
 
@@ -505,14 +627,15 @@ Required readable data: health and max health; mana and max mana; Flame selected
 
 1. Start Solo. Confirm `RunChanged` with run ID, floor 1, phase `Combat`, `encounterId`, and enemies.
 2. Kill a Stalker. Confirm the enemy list updates.
-3. Clear the floor. Confirm phase `Cleared` and combat HUD chrome clears.
-4. On a later death, confirm phase `Defeat`.
+3. Clear the floor. Confirm phase `Cleared`, combat HUD chrome clears, and the 5-second countdown bar, remaining time, and Skip appear.
+4. On a later death, confirm phase `Defeat` and no victory countdown.
 
 **Pass criteria**
 
 - After StartRun, the server pushes `RunChanged`.
 - `RunChanged.enemies` carries `EnemySnapshot` rows.
 - Terminal phases `Cleared`, `Defeat`, and later `Conquest` clear combat HUD chrome and show a short result, then Sanctuary.
+- `Cleared` shows the approved 5-second countdown and Skip. The client renders the server deadline. `Defeat` has no victory countdown.
 - Slice 0 has no boss bar. `boss` stays empty.
 
 | ID | Observed Result | Commit | Date | Device |
@@ -699,7 +822,8 @@ Slice 0 feel gate asks Joshua to play PC first, then a shorter pass on touch or 
 - Timing cues cannot rely on color alone.
 - HUD remains readable during a two-Stalker wave.
 - Death and Sanctuary return are obvious.
-- No purchase UI appears on death or clear.
+- Victory countdown, remaining time, and Skip stay readable on a phone-sized viewport.
+- No purchase UI appears on death, clear, countdown, or Skip.
 
 | ID | Observed Result | Commit | Date | Device |
 |---|---|---|---|---|
@@ -739,10 +863,13 @@ These Slice 0 acceptance lines remain the gate. This matrix maps them to IDs. No
 | Parry success negates the hit and staggers the Stalker | CF-PARRY-01 | Not run | | |
 | Dodge i-frames can avoid a telegraphed hit | CF-DODGE-01 | Not run | | |
 | Health reaching 0 ends the run and returns the player to Sanctuary at full health and mana | DF-RESPAWN-01, DF-POWER-01 | Not run | | |
+| Same-step final-enemy and player defeat awards victory once | WC-PRECEDENCE-01 | Not run | | |
+| Victory shows a 5-second countdown and Skip; defeat has no victory countdown | VC-COUNTDOWN-01, VC-SKIP-01, VC-SKIP-UX-01, HUD-RUN-01 | Not run | | |
 | Death grants no Floor 1 rewards. Clear grants 48 XP and 40 Gold once | RW-CLEAR-01, RW-NONE-01 | Not run | | |
 | Replaying the clear transaction does not grant twice | RW-DEDUPE-01 | Not run | | |
-| Disconnect during Floor 1 grants nothing and does not count as a recorded defeat reward skip exploit | RW-NONE-01, DF-CANCEL-01 | Not run | | |
-| No purchase UI appears on death or clear | DF-RESPAWN-01, RW-CLEAR-01, UX-HUD-01 | Not run | | |
+| Clear rewards recover independently of countdown, Skip, and arena lifetime | RW-PARTIAL-01, RW-RECOVER-01 | Not run | | |
+| Disconnect during an unfinished Floor 1 grants nothing and does not count as a recorded defeat reward skip exploit | RW-NONE-01, DF-CANCEL-01 | Not run | | |
+| No purchase UI appears on death or clear | DF-RESPAWN-01, RW-CLEAR-01, UX-HUD-01, VC-COUNTDOWN-01 | Not run | | |
 
 ## 8. Feel gate (Joshua)
 
@@ -755,6 +882,7 @@ Pass the feel gate only if Joshua agrees with all of these after at least three 
 | Flame hits feel connected to the swing or cone, not delayed or random. | Not run | | |
 | Mana and cooldowns stop me from holding one button, without making me wait around. | Not run | | |
 | Death is clear and returning to Sanctuary is quick enough to try again. | Not run | | |
+| Victory countdown and Skip are readable, and Skip is easy to reach on the device I am using. | Not run | | | |
 | I want to run Floor 1 again. | Not run | | |
 
 If any feel item fails, do not start Milestone 1 content expansion. Tune Slice 0 first.
@@ -764,5 +892,7 @@ If any feel item fails, do not start Milestone 1 content expansion. Tune Slice 0
 - Every Observed Result in this file is **Not run**.
 - No Luau combat tests exist yet for these rows.
 - D01 C12 `RequestRejected`, C13 `RequestSnapshot`, C16 `released`, C18 `OnEncounterCleared`, and C22 `CharacterAutoLoads` may still be unimplemented on a given branch. Those rows should be Blocked, not guessed.
-- Persistence is out of scope. Starter choice is session-scoped.
+- Astra still owns the shared Skip / victory-deadline contract. If that contract or remote is absent, record VC-* rows Blocked. Do not invent a parallel remote.
+- Durable reward recovery across disconnects and server restarts is approved and still a blocker until implemented. RW-RECOVER-01 stays Blocked until then. Do not claim production readiness.
+- Persistence is out of scope for starter choice. Starter choice is session-scoped.
 - This matrix does not mark Slice 0, G01, B01, U01, or A02 complete.

@@ -1,8 +1,8 @@
 # U01 — HUD and Sanctuary onboarding handoff (D04)
 
-Status: **D04 handoff for Copilot U01**. Docs only. Not implemented. No Studio playtest has been run.
+Status: **D04 handoff for Copilot U01**, updated with Joshua’s 27 Dec 2026 **Approved owner decisions** for victory countdown and Skip. Docs only. Not implemented. No Studio playtest has been run.
 
-This file tells U01 how to present Slice 0 (Sanctuary + Floor 1) from contracts that already exist on `main` (`d366633`). It does **not** add remotes, state fields, rejection codes, or gameplay rules. It does **not** edit [API_CONTRACTS.md](API_CONTRACTS.md), [A01_CONTRACT_DECISIONS.md](A01_CONTRACT_DECISIONS.md), D01/D02/D03 docs, or Luau.
+This file tells U01 how to present Slice 0 (Sanctuary + Floor 1) from contracts that already exist on `main` (`d366633`). It does **not** add remotes, state fields, rejection codes, or gameplay rules. It does **not** edit [API_CONTRACTS.md](API_CONTRACTS.md) or Luau. Astra owns the shared run / victory-deadline / Skip contract. U01 binds to that contract after it exists and must not invent a parallel remote.
 
 Authority order if two files disagree: [API_CONTRACTS.md](API_CONTRACTS.md) and [src/shared/Types.luau](../src/shared/Types.luau), then recorded C01–C23 in [A01_CONTRACT_DECISIONS.md](A01_CONTRACT_DECISIONS.md), then [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md), then D02/D03 presentation briefs. This handoff copies those identifiers. It does not retune them.
 
@@ -18,6 +18,7 @@ These names are **not** types on `main`. Do not invent replacements.
 | `RequestRejected` | Approved C12 payload `{ request: "ChoosePower" \| "StartRun", reason }`. **Not** in `Types.luau` or the `API_CONTRACTS.md` interface table. |
 | `RequestSnapshot` | Approved C13 client → server recovery. **Not** in `Types.luau` or the `API_CONTRACTS.md` interface table. |
 | `hasIFrames` | Server-only `CombatState`. **Not** on `StateChanged`. Do not draw an i-frame flag from a guessed field. |
+| Victory deadline / Skip | Approved UX. **Not** on `Types.luau` or the `API_CONTRACTS.md` interface table yet. Astra owns the shared contract. Do not invent a remote or field name. |
 
 `EquipItem`, `UnlockSkill`, and `BuyItem` exist on the v0.1 table and stay deferred. Slice 0 HUD has no shop, inventory, or skill-tree chrome.
 
@@ -53,7 +54,7 @@ Landscape. Keep every combat read inside the device safe area (`GuiService:GetGu
 | Actions | Bottom-center | Cooldown pips for `Basic`, `Dodge`, `Parry`, `Block`, `Skill1` |
 | Flags | Bottom-right of actions | `isDodging`, `isParrying`, `isBlocking`, `isStunned` as text + shape |
 | Reject | Lower-left | One `ActionRejected` or C12 `RequestRejected` line |
-| Result | Center | Terminal `Cleared` / `Defeat` / `Conquest` only |
+| Result | Center | Terminal `Cleared` / `Defeat` / `Conquest` only. On `Cleared`: 5-second decreasing/sliding progress bar, remaining countdown, and **Skip** |
 
 Sanctuary hides combat action chrome, enemy list, and tell timer. It shows vitals, chosen power, starter cards, and the tower-gate prompt.
 
@@ -88,7 +89,8 @@ Combat uses bound buttons, not a GUI cursor. Sanctuary menus need a visible sele
 2. Lightning card (visible, locked, not activatable in Slice 0).
 3. Frost card (same).
 4. Enter tower (`StartRun` with `modeId = "Solo"`), only after `powerId` is set.
-5. After `Defeat` or `Cleared`, no purchase button and no “continue” prompt. Auto-return owns the beat.
+5. After `Defeat`, no purchase button and no “continue” prompt. The 2.0 s defeat return owns the beat. No victory countdown.
+6. After `Cleared`, focus **Skip**. ButtonA / confirm activates Skip. No purchase button. Auto-return at the server deadline still owns the beat if Skip is unused.
 
 Locked cards stay in the list so Milestone 1 has a landing place, but they must not look selectable in Slice 0.
 
@@ -134,6 +136,8 @@ Cooldown remaining = `cooldownEndsAt[actionId] - workspace:GetServerTimeNow()`. 
 | `boss` | Boss bar | Optional `{ name, health, maxHealth }`. Slice 0 stays empty. Show when `phase` is `"Boss"` |
 
 Terminal phases `Cleared`, `Defeat`, and `Conquest` clear combat HUD chrome, show a short result, then Sanctuary ([API_CONTRACTS.md](API_CONTRACTS.md)).
+
+On `Cleared`, show the approved 5-second victory countdown and Skip. Remaining time = server deadline − `workspace:GetServerTimeNow()`, clamped at 0. The client displays that server deadline. It does not start its own return as authority. `Defeat` shows no victory countdown and no Skip.
 
 ### `EnemySnapshot` → enemy rows
 
@@ -237,6 +241,7 @@ Keyboard, touch, and controller must all reach `Basic`, `Dodge`, `Parry`, `Block
 | `Ultimate` | R | DPadUp | Hidden / locked in Slice 0 |
 | Confirm menu | Enter / MouseButton1 | ButtonA | Tap the focused card |
 | `StartRun` | Enter at the gate, or click the gate prompt | ButtonA on the gate prompt | Large gate button |
+| Skip (victory only) | Enter, or click Skip | ButtonA on focused Skip | Tap Skip |
 
 Rules:
 
@@ -265,8 +270,8 @@ Session power is chosen once. Death and Sanctuary respawn **keep** it. Rejoin or
 2. **Choose Flame.** Cards: Flame selectable; Lightning and Frost visible as locked Milestone 1 silhouettes, not selectable. Confirm sends `ChoosePower` with `powerId = "Flame"`. Success: next `StateChanged` has `powerId = "Flame"`. Second `ChoosePower` is rejected.
 3. **Enter Floor 1.** Tower gate sends `StartRun` with `modeId = "Solo"`. Success: `RunChanged` with `floor = 1`, `phase = "Combat"`, `encounterId`, `enemies`. Slice 0 `boss` stays empty. Encounter `F1-Stalkers`.
 4. **Fight.** Show enemy bars, tell timer, cooldowns, flags. Two HollowStalkers, then two more. No clear banner while wave 2 has not spawned.
-5. **Clear.** `phase = "Cleared"`. Combat chrome clears. Short result. Floor 1 grants **48 XP** and **40 Gold** once. Return toward Sanctuary. No shop.
-6. **Death.** `phase = "Defeat"`. Combat chrome clears. After **2.0 s** the server respawns in Sanctuary at full health and mana. Flame stays chosen. Failed floor grants **0** XP and **0** Gold. No purchase UI. Target: controllable Sanctuary under 3 seconds from death.
+5. **Clear.** `phase = "Cleared"`. Combat chrome clears. Short result. Show a 5-second decreasing/sliding progress bar, the remaining countdown from the server deadline, and **Skip**. At zero, the server returns to Sanctuary. Skip returns immediately. Floor 1 grants **48 XP** and **40 Gold** once, independently of countdown, Skip, and arena lifetime. No shop. No paid Skip.
+6. **Death.** `phase = "Defeat"`. Combat chrome clears. No victory countdown. After **2.0 s** the server respawns in Sanctuary at full health and mana. Flame stays chosen. Failed floor grants **0** XP and **0** Gold. No purchase UI. Target: controllable Sanctuary under 3 seconds from death.
 7. **Retry.** Gate is available again. Same session Flame. `StartRun` `"Solo"`.
 8. **Rejoin.** New session: `powerId` resets. Show starter selection again.
 
@@ -288,6 +293,21 @@ No lore dump. No compulsory cutscene.
 
 ---
 
+## Victory countdown and Skip — U01 acceptance
+
+Approved owner decision. Implement after PR #15 boot/type errors are fixed, and only against Astra’s shared contract.
+
+- [ ] On `Cleared`, show a 5-second decreasing/sliding progress bar, the remaining countdown, and a clear **Skip** button.
+- [ ] Remaining time and bar fill follow the server deadline and `workspace:GetServerTimeNow()`. A late or missing deadline does not invent a client-owned return.
+- [ ] At zero, wait for the server Sanctuary return. Do not teleport or grant locally.
+- [ ] Skip is reachable by keyboard, touch tap, and controller confirm. Touch target at least 48×48 px.
+- [ ] One Skip activation is enough. Repeat activation does not send a second distinct return.
+- [ ] `Defeat` shows no victory countdown and no Skip.
+- [ ] No purchase copy, no paid Skip, no lost-progress scare line.
+- [ ] Do not invent a parallel Skip remote. If Astra’s contract is not on the branch, show the waiting/unchanged state and record the playtest row Blocked.
+
+Studio checks: [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md) `VC-COUNTDOWN-01`, `VC-SKIP-01`, `VC-SKIP-UX-01`. All Observed Results remain **Not run** until a recorded Studio pass.
+
 ## Out of scope
 
 - New remotes, fields, or reject reasons
@@ -296,4 +316,4 @@ No lore dump. No compulsory cutscene.
 - Lightning / Frost kits, Floors 2–5, HollowSentinel spawn
 - Claiming Studio, Rojo, or Luau results from this handoff
 
-Playtest rows stay in [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md) (`HUD-*`, `UX-*`). All Observed Results remain **Not run** until a recorded Studio pass.
+Playtest rows stay in [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md) (`HUD-*`, `UX-*`, `VC-*`). All Observed Results remain **Not run** until a recorded Studio pass.

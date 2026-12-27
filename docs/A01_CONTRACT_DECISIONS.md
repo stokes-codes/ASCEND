@@ -13,6 +13,11 @@
   direction. Joshua retains merge and milestone approval.
 - This change updates the C16 types and adds an isolated server field check. Other decisions remain
   implementation requirements. No new network or spawn behavior ships here.
+- Joshua’s 27 Dec 2026 [victory, countdown, and reward-recovery decisions](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8126366571)
+  are **Approved owner decisions**. They supersede the earlier 2.0 s victory-return
+  proposal and any 10 s reward-retry cutoff. Defeat keeps the C14 2.0 s Sanctuary
+  respawn. Astra owns the shared run / victory-deadline / Skip contract. This sheet
+  does not add that remote. Durable reward recovery is a blocker until it exists.
 
 The decision index and questions below describe the original D01 review baseline.
 Use the decision line under each item for its disposition.
@@ -208,6 +213,8 @@ On player leave mid-grant: finish or roll back the in-memory reservation; never 
 
 **Decision:** Approved as recommended (reported above).
 
+**Superseded in part (27 Dec 2026):** Joshua approved reliable reward recovery. A 10-second cutoff that can lose rewards is not allowed. Do not tie rewards or retries to the victory countdown, Skip, or arena lifetime. Use a stable transaction ID, idempotent application, durable pending/recovery across disconnects and server restarts, and partial-failure handling without double granting. An unfinished encounter still grants nothing. If durable recovery is not ready, mark it as a blocker and do not claim production readiness.
+
 ---
 
 ## C09 — Regular enemy health, tells, and encounter IDs for U01
@@ -283,6 +290,8 @@ Rules:
 
 **Decision:** Approved as recommended (reported above).
 
+**Superseded in part (27 Dec 2026):** Item 8 still applies to an unfinished encounter. After a clear, a pending grant must recover across disconnect and server restart. Leave, Skip, countdown end, and arena close must not drop that pending grant. Codex (B01) owns reliable reward recovery and coordinates the transaction API with Claude.
+
 ---
 
 ## C12 — ChoosePower and StartRun rejection path
@@ -336,7 +345,7 @@ Disconnect uses CleanupPlayer and UnbindEncounter, with no Defeat rewards path.
 
 **Why.** Death is a run-state change plus a combat-state change. Splitting it this way keeps CombatService as health owner and TowerService as run owner, matching Architecture.
 
-**Decision:** Approved as recommended (reported above).
+**Decision:** Approved as recommended (reported above). The 2.0 s timer remains the defeat return. It is not the victory return.
 
 ---
 
@@ -390,6 +399,10 @@ The later C15 decision controls the A01 handoff.
 **Why.** Slice 0 has two waves and delayed Burn deaths. A single server clear event prevents a false clear and a missed clear.
 
 **Decision:** Approved as recommended (reported above).
+
+**Approved addition (27 Dec 2026):** Victory takes priority if the final enemy and the player are defeated in the same authoritative encounter resolution step. Keep ordinary defeat for earlier player deaths. Award victory only once. Deterministic tests must cover both resolution orders and stale or later damage.
+
+**Approved victory return (27 Dec 2026):** On victory, show a 5-second decreasing/sliding progress bar, the remaining countdown, and Skip. At zero, return to Sanctuary. Skip returns immediately. Server owns victory state, deadline, and transition. Accept Skip only from that run’s owner in the victory phase, idempotently. Ignore stale, duplicate, or cross-player requests. Client displays the server deadline. No victory countdown on defeat. Not a paid feature. Astra owns the shared Skip contract; this sheet does not name the remote.
 
 ---
 

@@ -565,6 +565,7 @@ Required readable data: health, max health, mana, max mana, level, XP, xpToNextL
 - `RunChanged.enemies` carries `EnemySnapshot` rows.
 - Boss bar appears when phase is `Boss`.
 - Terminal phases `Cleared`, `Defeat`, and `Conquest` clear combat HUD chrome and show a short result, then Sanctuary.
+- Slice 0 `Cleared` uses the approved 5-second countdown and Skip. `Defeat` has no victory countdown.
 
 | ID | Observed Result | Commit | Date | Device |
 |---|---|---|---|---|
