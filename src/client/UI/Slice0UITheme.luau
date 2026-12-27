@@ -197,9 +197,9 @@ function Theme.hudLayout(width: number, height: number): {[string]: LayoutRect}
 	local sanctW = math.min(math.floor(viewW * 0.88), 640)
 	local sanctTop = vitalsBottom + margin
 	local sanctBottom = viewH - margin
-	local sanctH = math.max(160, math.min(360, sanctBottom - sanctTop))
+	local sanctH = math.max(220, math.min(360, sanctBottom - sanctTop))
 	if sanctTop + sanctH > sanctBottom then
-		sanctH = math.max(140, sanctBottom - sanctTop)
+		sanctH = math.max(180, sanctBottom - sanctTop)
 	end
 	local sanctY = sanctTop + math.max(0, math.floor((sanctBottom - sanctTop - sanctH) / 2))
 	local resultH = math.min(200, math.floor(viewH * 0.40))
@@ -319,15 +319,24 @@ function Theme.getTweenService(): any
 	local ok, service = pcall(function()
 		return game:GetService("TweenService")
 	end)
-	if ok then
-		return service
+	if ok and service ~= nil then
+		local usable = pcall(function()
+			return service.Create
+		end)
+		if usable then
+			return service
+		end
 	end
 	return nil
 end
 
-local activeTweens: {[Instance]: any} = {}
+local activeTweens: {[any]: any} = {}
+local tweenConnections: {[any]: any} = {}
 
-function Theme.tween(instance: Instance, duration: number, props: {[string]: any}): boolean
+function Theme.cancelTween(instance: any)
+	if instance == nil then
+		return
+	end
 	local previous = activeTweens[instance]
 	if previous ~= nil then
 		pcall(function()
@@ -335,32 +344,229 @@ function Theme.tween(instance: Instance, duration: number, props: {[string]: any
 		end)
 		activeTweens[instance] = nil
 	end
+	local connection = tweenConnections[instance]
+	if connection ~= nil then
+		pcall(function()
+			connection:Disconnect()
+		end)
+		tweenConnections[instance] = nil
+	end
+end
+
+function Theme.tween(instance: any, duration: number, props: {[string]: any}, easingStyle: any?, easingDirection: any?): boolean
+	if instance == nil or type(props) ~= "table" then
+		return false
+	end
+	Theme.cancelTween(instance)
 	local tweenService = Theme.getTweenService()
 	if tweenService == nil then
 		for key, value in pairs(props) do
-			(instance :: any)[key] = value
+			pcall(function()
+				instance[key] = value
+			end)
 		end
 		return false
 	end
 	local created: any = nil
 	local ok = pcall(function()
-		local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local style = easingStyle
+		local direction = easingDirection
+		if style == nil then
+			style = Enum.EasingStyle.Quad
+		end
+		if direction == nil then
+			direction = Enum.EasingDirection.Out
+		end
+		local info = TweenInfo.new(duration, style, direction)
 		created = tweenService:Create(instance, info, props)
 		created:Play()
-		created.Completed:Connect(function()
+		tweenConnections[instance] = created.Completed:Connect(function()
 			if activeTweens[instance] == created then
 				activeTweens[instance] = nil
+			end
+			local connection = tweenConnections[instance]
+			if connection ~= nil then
+				pcall(function()
+					connection:Disconnect()
+				end)
+				tweenConnections[instance] = nil
 			end
 		end)
 	end)
 	if not ok then
 		for key, value in pairs(props) do
-			(instance :: any)[key] = value
+			pcall(function()
+				instance[key] = value
+			end)
 		end
 		return false
 	end
 	activeTweens[instance] = created
 	return true
+end
+
+export type PanelMotionPhase = "closed" | "opening" | "open" | "closing"
+
+export type PanelMotionState = {
+	generation: number,
+	phase: PanelMotionPhase,
+	visible: boolean,
+	scale: number,
+}
+
+function Theme.panelOpenFromScale(): number
+	return 0.82
+end
+
+function Theme.panelCloseToScale(): number
+	return 0
+end
+
+function Theme.panelRestScale(): number
+	return 1
+end
+
+function Theme.panelOpenDuration(): number
+	return 0.2
+end
+
+function Theme.panelCloseDuration(): number
+	return 0.16
+end
+
+function Theme.clickPressScale(): number
+	return 0.9
+end
+
+function Theme.clickHoverScale(): number
+	return 1.05
+end
+
+function Theme.clickBounceScale(): number
+	return 1.06
+end
+
+function Theme.clickRestScale(): number
+	return 1
+end
+
+function Theme.closeButtonMinSize(): (number, number)
+	return 48, 48
+end
+
+function Theme.sanctuaryHeaderReserve(): number
+	return 56
+end
+
+function Theme.sanctuaryStatsTop(): number
+	return 58
+end
+
+function Theme.sanctuaryStatsHeight(): number
+	return 18
+end
+
+function Theme.closeButtonOverlapsStats(statsY: number, statsH: number): boolean
+	if type(statsY) ~= "number" or type(statsH) ~= "number" then
+		return true
+	end
+	local closeTop = 8
+	local closeBottom = 8 + 48
+	return statsY < closeBottom and statsY + statsH > closeTop
+end
+
+function Theme.reducedMotionEnabled(): boolean
+	local enabled = false
+	pcall(function()
+		enabled = game:GetService("GuiService").ReducedMotionEnabled == true
+	end)
+	return enabled
+end
+
+function Theme.createPanelMotion(visible: boolean?): PanelMotionState
+	local shown = visible == true
+	return {
+		generation = 0,
+		phase = if shown then "open" else "closed",
+		visible = shown,
+		scale = if shown then Theme.panelRestScale() else Theme.panelCloseToScale(),
+	}
+end
+
+function Theme.requestPanelOpen(state: PanelMotionState): PanelMotionState
+	return {
+		generation = state.generation + 1,
+		phase = "opening",
+		visible = true,
+		scale = Theme.panelOpenFromScale(),
+	}
+end
+
+function Theme.requestPanelClose(state: PanelMotionState): PanelMotionState
+	if state.phase == "closed" and not state.visible then
+		return {
+			generation = state.generation,
+			phase = "closed",
+			visible = false,
+			scale = Theme.panelRestScale(),
+		}
+	end
+	return {
+		generation = state.generation + 1,
+		phase = "closing",
+		visible = true,
+		scale = state.scale,
+	}
+end
+
+function Theme.forcePanelHidden(state: PanelMotionState): PanelMotionState
+	return {
+		generation = state.generation + 1,
+		phase = "closed",
+		visible = false,
+		scale = Theme.panelRestScale(),
+	}
+end
+
+function Theme.completePanelMotion(state: PanelMotionState, generation: number, finishedPhase: string): PanelMotionState
+	if type(generation) ~= "number" or generation ~= state.generation then
+		return {
+			generation = state.generation,
+			phase = state.phase,
+			visible = state.visible,
+			scale = state.scale,
+		}
+	end
+	if finishedPhase == "opening" and state.phase == "opening" then
+		return {
+			generation = state.generation,
+			phase = "open",
+			visible = true,
+			scale = Theme.panelRestScale(),
+		}
+	end
+	if finishedPhase == "closing" and state.phase == "closing" then
+		return {
+			generation = state.generation,
+			phase = "closed",
+			visible = false,
+			scale = Theme.panelRestScale(),
+		}
+	end
+	return {
+		generation = state.generation,
+		phase = state.phase,
+		visible = state.visible,
+		scale = state.scale,
+	}
+end
+
+function Theme.panelMotionIsSettledVisible(state: PanelMotionState): boolean
+	return state.visible and (state.phase == "open" or state.phase == "opening")
+end
+
+function Theme.panelMotionIsHidden(state: PanelMotionState): boolean
+	return (not state.visible) and state.phase == "closed"
 end
 
 function Theme.applyCorner(parent: Instance, radius: number)
@@ -466,6 +672,118 @@ function Theme.styleButton(button: TextButton, accentName: string?)
 	Theme.applyStroke(button, accentName or "purple", 1.2)
 end
 
+local function ensureScale(target: GuiObject): UIScale?
+	if not Theme.hasRobloxVisuals() then
+		return nil
+	end
+	local existing = target:FindFirstChildOfClass("UIScale")
+	if existing ~= nil then
+		return existing
+	end
+	local scale = Instance.new("UIScale")
+	scale.Scale = Theme.panelRestScale()
+	scale.Parent = target
+	return scale
+end
+
+function Theme.bindClickMotion(button: any)
+	if not Theme.hasRobloxVisuals() or button == nil then
+		return
+	end
+	local scale = ensureScale(button)
+	if scale == nil then
+		return
+	end
+	local hovering = false
+	local pressed = false
+	local function restScale(): number
+		return if hovering then Theme.clickHoverScale() else Theme.clickRestScale()
+	end
+	local function showHover()
+		hovering = true
+		if not pressed and not Theme.reducedMotionEnabled() then
+			Theme.tween(scale, 0.12, {Scale = Theme.clickHoverScale()})
+		end
+	end
+	local function showRest()
+		hovering = false
+		if not pressed then
+			Theme.tween(scale, 0.12, {Scale = Theme.clickRestScale()})
+		end
+	end
+	local function press()
+		pressed = true
+		if Theme.reducedMotionEnabled() then
+			scale.Scale = Theme.clickPressScale()
+			return
+		end
+		Theme.tween(scale, 0.07, {Scale = Theme.clickPressScale()})
+	end
+	local function release()
+		pressed = false
+		if Theme.reducedMotionEnabled() then
+			scale.Scale = restScale()
+			return
+		end
+		local bounceOk = pcall(function()
+			return Enum.EasingStyle.Back
+		end)
+		if bounceOk then
+			Theme.tween(scale, 0.1, {Scale = Theme.clickBounceScale()}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			task.delay(0.1, function()
+				if button.Parent == nil or scale.Parent == nil then
+					return
+				end
+				if not pressed then
+					Theme.tween(scale, 0.1, {Scale = restScale()})
+				end
+			end)
+		else
+			Theme.tween(scale, 0.12, {Scale = restScale()})
+		end
+	end
+	button.MouseEnter:Connect(showHover)
+	button.MouseLeave:Connect(function()
+		pressed = false
+		showRest()
+	end)
+	button.SelectionGained:Connect(showHover)
+	button.SelectionLost:Connect(function()
+		pressed = false
+		showRest()
+	end)
+	local function isPressInput(input: InputObject): boolean
+		return input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+			or input.KeyCode == Enum.KeyCode.ButtonA
+	end
+	button.MouseButton1Down:Connect(press)
+	button.MouseButton1Up:Connect(release)
+	button.InputBegan:Connect(function(input: InputObject)
+		if isPressInput(input) then
+			press()
+		end
+	end)
+	button.InputEnded:Connect(function(input: InputObject)
+		if isPressInput(input) then
+			release()
+		end
+	end)
+	button.Activated:Connect(function()
+		if pressed then
+			return
+		end
+		press()
+		task.defer(release)
+	end)
+	pcall(function()
+		button.Destroying:Connect(function()
+			Theme.cancelTween(scale)
+			Theme.cancelTween(button)
+		end)
+	end)
+end
+
 function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restColorName: string | () -> string)
 	if not Theme.hasRobloxVisuals() then
 		return
@@ -490,22 +808,7 @@ function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restCol
 	button.MouseLeave:Connect(showRest)
 	button.SelectionGained:Connect(showHover)
 	button.SelectionLost:Connect(showRest)
-	local existing = button:FindFirstChildOfClass("UIScale")
-	local scale: UIScale
-	if existing ~= nil then
-		scale = existing
-	else
-		scale = Instance.new("UIScale")
-		scale.Parent = button
-	end
-	button.MouseButton1Down:Connect(function()
-		Theme.tween(button, 0.08, {BackgroundTransparency = 0.12})
-		Theme.tween(scale, 0.08, {Scale = 0.96})
-	end)
-	button.MouseButton1Up:Connect(function()
-		Theme.tween(button, 0.08, {BackgroundTransparency = 0})
-		Theme.tween(scale, 0.1, {Scale = 1})
-	end)
+	Theme.bindClickMotion(button)
 end
 
 function Theme.setBarFill(fill: Frame, ratio: number, animate: boolean)
@@ -521,40 +824,296 @@ function Theme.setBarFill(fill: Frame, ratio: number, animate: boolean)
 	end
 end
 
-function Theme.playEntrance(panel: GuiObject)
-	if not Theme.hasRobloxVisuals() then
-		panel.Visible = true
-		return
-	end
-	panel.Visible = true
-	panel.BackgroundTransparency = 0.35
-	Theme.tween(panel, 0.22, {BackgroundTransparency = 0.08})
-	local existing = panel:FindFirstChildOfClass("UIScale")
-	local scale: UIScale
+type PanelRuntime = {
+	state: PanelMotionState,
+	scale: UIScale?,
+	token: number,
+	restTransparency: number,
+	destroyBound: boolean,
+	onClosed: (() -> ())?,
+	suppressed: {GuiButton}?,
+}
+
+local panelRuntime: {[any]: PanelRuntime} = {}
+
+local function readPanelRuntime(panel: GuiObject): PanelRuntime
+	local existing = panelRuntime[panel]
 	if existing ~= nil then
-		scale = existing
-	else
-		scale = Instance.new("UIScale")
-		scale.Parent = panel
+		return existing
 	end
-	scale.Scale = 0.94
-	Theme.tween(scale, 0.18, {Scale = 1})
+	local created: PanelRuntime = {
+		state = Theme.createPanelMotion(panel.Visible),
+		scale = nil,
+		token = 0,
+		restTransparency = panel.BackgroundTransparency,
+		destroyBound = false,
+		onClosed = nil,
+		suppressed = nil,
+	}
+	panelRuntime[panel] = created
+	return created
 end
 
-function Theme.playPulse(target: GuiObject)
+local function restorePanelButtons(runtime: PanelRuntime)
+	local suppressed = runtime.suppressed
+	if suppressed == nil then
+		return
+	end
+	for _, button in ipairs(suppressed) do
+		pcall(function()
+			button.Active = true
+		end)
+	end
+	runtime.suppressed = nil
+end
+
+local function suppressPanelButtons(panel: GuiObject, runtime: PanelRuntime)
+	restorePanelButtons(runtime)
+	local suppressed: {GuiButton} = {}
+	pcall(function()
+		for _, descendant in ipairs(panel:GetDescendants()) do
+			if descendant:IsA("GuiButton") and descendant.Active then
+				descendant.Active = false
+				table.insert(suppressed, descendant)
+			end
+		end
+	end)
+	runtime.suppressed = suppressed
+end
+
+local function settlePanelHidden(panel: GuiObject, runtime: PanelRuntime)
+	runtime.state = Theme.completePanelMotion(runtime.state, runtime.state.generation, "closing")
+	panel.Visible = false
+	panel.BackgroundTransparency = runtime.restTransparency
+	if runtime.scale ~= nil then
+		runtime.scale.Scale = Theme.panelRestScale()
+	end
+	restorePanelButtons(runtime)
+end
+
+local function settlePanelShown(panel: GuiObject, runtime: PanelRuntime)
+	runtime.state = Theme.completePanelMotion(runtime.state, runtime.state.generation, "opening")
+	panel.Visible = true
+	panel.BackgroundTransparency = runtime.restTransparency
+	if runtime.scale ~= nil then
+		runtime.scale.Scale = Theme.panelRestScale()
+	end
+	restorePanelButtons(runtime)
+end
+
+local function bindPanelDestroy(panel: GuiObject, runtime: PanelRuntime)
+	if runtime.destroyBound then
+		return
+	end
+	runtime.destroyBound = true
+	pcall(function()
+		panel.Destroying:Connect(function()
+			Theme.releasePanelMotion(panel)
+		end)
+	end)
+end
+
+function Theme.releasePanelMotion(panel: any)
+	if panel == nil then
+		return
+	end
+	local runtime = panelRuntime[panel]
+	if runtime ~= nil then
+		if runtime.scale ~= nil then
+			Theme.cancelTween(runtime.scale)
+		end
+		Theme.cancelTween(panel)
+		panelRuntime[panel] = nil
+	end
+end
+
+function Theme.hidePanelNow(panel: any)
+	if panel == nil then
+		return
+	end
+	if not Theme.hasRobloxVisuals() then
+		pcall(function()
+			panel.Visible = false
+		end)
+		return
+	end
+	local runtime = readPanelRuntime(panel)
+	runtime.token += 1
+	runtime.onClosed = nil
+	if runtime.scale ~= nil then
+		Theme.cancelTween(runtime.scale)
+	end
+	Theme.cancelTween(panel)
+	runtime.state = Theme.forcePanelHidden(runtime.state)
+	panel.Visible = false
+	panel.BackgroundTransparency = runtime.restTransparency
+	local scale = runtime.scale or ensureScale(panel)
+	runtime.scale = scale
+	if scale ~= nil then
+		scale.Scale = Theme.panelRestScale()
+	end
+	restorePanelButtons(runtime)
+	bindPanelDestroy(panel, runtime)
+end
+
+function Theme.playPanelOpen(panel: any)
+	if panel == nil then
+		return
+	end
+	if not Theme.hasRobloxVisuals() then
+		pcall(function()
+			panel.Visible = true
+		end)
+		return
+	end
+	local runtime = readPanelRuntime(panel)
+	if (runtime.state.phase == "opening" or runtime.state.phase == "open") and panel.Visible then
+		panel.Visible = true
+		restorePanelButtons(runtime)
+		return
+	end
+	runtime.token += 1
+	runtime.onClosed = nil
+	local token = runtime.token
+	runtime.state = Theme.requestPanelOpen(runtime.state)
+	local generation = runtime.state.generation
+	local scale = ensureScale(panel)
+	runtime.scale = scale
+	restorePanelButtons(runtime)
+	panel.Visible = true
+	if Theme.reducedMotionEnabled() then
+		if scale ~= nil then
+			scale.Scale = Theme.panelRestScale()
+		end
+		panel.BackgroundTransparency = runtime.restTransparency
+		settlePanelShown(panel, runtime)
+		bindPanelDestroy(panel, runtime)
+		return
+	end
+	if scale ~= nil then
+		Theme.cancelTween(scale)
+		scale.Scale = Theme.panelOpenFromScale()
+	end
+	panel.BackgroundTransparency = math.clamp(runtime.restTransparency + 0.28, 0, 1)
+	local faded = Theme.tween(panel, Theme.panelOpenDuration(), {BackgroundTransparency = runtime.restTransparency})
+	local scaled = false
+	if scale ~= nil then
+		scaled = Theme.tween(scale, Theme.panelOpenDuration(), {Scale = Theme.panelRestScale()})
+	end
+	local function finish()
+		if panelRuntime[panel] ~= runtime or runtime.token ~= token then
+			return
+		end
+		if runtime.state.generation ~= generation then
+			return
+		end
+		settlePanelShown(panel, runtime)
+	end
+	if not faded and not scaled then
+		finish()
+		return
+	end
+	task.delay(Theme.panelOpenDuration(), finish)
+	bindPanelDestroy(panel, runtime)
+end
+
+function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
+	if panel == nil then
+		if onClosed ~= nil then
+			onClosed()
+		end
+		return
+	end
+	if not Theme.hasRobloxVisuals() then
+		pcall(function()
+			panel.Visible = false
+		end)
+		if onClosed ~= nil then
+			onClosed()
+		end
+		return
+	end
+	local runtime = readPanelRuntime(panel)
+	if not panel.Visible then
+		runtime.state = Theme.forcePanelHidden(runtime.state)
+		restorePanelButtons(runtime)
+		if onClosed ~= nil then
+			onClosed()
+		end
+		return
+	end
+	if runtime.state.phase == "closing" then
+		if onClosed ~= nil then
+			runtime.onClosed = onClosed
+		end
+		return
+	end
+	if runtime.state.phase == "closed" and not panel.Visible then
+		if onClosed ~= nil then
+			onClosed()
+		end
+		return
+	end
+	runtime.token += 1
+	runtime.onClosed = onClosed
+	local token = runtime.token
+	runtime.state = Theme.requestPanelClose(runtime.state)
+	local generation = runtime.state.generation
+	local scale = ensureScale(panel)
+	runtime.scale = scale
+	suppressPanelButtons(panel, runtime)
+	panel.Visible = true
+	if Theme.reducedMotionEnabled() then
+		settlePanelHidden(panel, runtime)
+		local closed = runtime.onClosed
+		runtime.onClosed = nil
+		if closed ~= nil then
+			closed()
+		end
+		bindPanelDestroy(panel, runtime)
+		return
+	end
+	local faded = Theme.tween(panel, Theme.panelCloseDuration(), {BackgroundTransparency = 1})
+	local scaled = false
+	if scale ~= nil then
+		scaled = Theme.tween(scale, Theme.panelCloseDuration(), {Scale = Theme.panelCloseToScale()})
+	end
+	local function finish()
+		if panelRuntime[panel] ~= runtime or runtime.token ~= token then
+			return
+		end
+		if runtime.state.generation ~= generation or runtime.state.phase ~= "closing" then
+			return
+		end
+		settlePanelHidden(panel, runtime)
+		local closed = runtime.onClosed
+		runtime.onClosed = nil
+		if closed ~= nil then
+			closed()
+		end
+	end
+	if not faded and not scaled then
+		finish()
+		return
+	end
+	task.delay(Theme.panelCloseDuration(), finish)
+	bindPanelDestroy(panel, runtime)
+end
+
+function Theme.playEntrance(panel: any)
+	Theme.playPanelOpen(panel)
+end
+
+function Theme.playPulse(target: any)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local existing = target:FindFirstChildOfClass("UIScale")
-	local scale: UIScale
-	if existing ~= nil then
-		scale = existing
-	else
-		scale = Instance.new("UIScale")
-		scale.Parent = target
+	local scale = ensureScale(target)
+	if scale == nil then
+		return
 	end
-	scale.Scale = 1.06
-	Theme.tween(scale, 0.16, {Scale = 1})
+	scale.Scale = Theme.clickBounceScale()
+	Theme.tween(scale, 0.16, {Scale = Theme.panelRestScale()})
 end
 
 return table.freeze(Theme)

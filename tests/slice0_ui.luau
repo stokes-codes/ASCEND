@@ -128,6 +128,7 @@ local function assertLayoutFits(width: number, height: number)
     assert(layout.actions.h <= 48, "Ability bar is taller than the compact combat size")
     assert(layout.actions.w <= 280, "Ability bar is wider than the compact combat size")
     assert(not Theme.rectsOverlap(layout.result, layout.vitals), "Result overlaps vitals")
+    assert(layout.sanctuary.h >= 180, "Sanctuary is too short for the close header")
 end
 
 assertLayoutFits(1920, 1080)
@@ -171,5 +172,62 @@ assert(Theme.fallbackEnemyLabel("HollowStalker", 2, "30", "60") == "Hollow Stalk
 assert(Theme.needsEnemyFallback(0, 0) == false)
 assert(Theme.actionGlyphs.Basic == "*")
 assert(Theme.powerGlyphs.Lightning == "/")
+
+-- Click and panel motion helpers stay engine-free and keep rest/press scales readable.
+assert(Theme.clickPressScale() < Theme.clickRestScale())
+assert(Theme.clickHoverScale() > Theme.clickRestScale())
+assert(Theme.clickBounceScale() > Theme.clickRestScale())
+assert(Theme.panelOpenFromScale() < Theme.panelRestScale())
+assert(Theme.panelCloseToScale() == 0)
+assert(Theme.panelOpenDuration() > 0 and Theme.panelOpenDuration() <= 0.25)
+assert(Theme.panelCloseDuration() > 0 and Theme.panelCloseDuration() <= 0.25)
+local closeMinW, closeMinH = Theme.closeButtonMinSize()
+assert(closeMinW >= 48 and closeMinH >= 48)
+
+-- Rapid open/close must ignore stale completions so a panel never sticks hidden or half-scaled.
+local motion = Theme.createPanelMotion(false)
+assert(Theme.panelMotionIsHidden(motion))
+motion = Theme.requestPanelOpen(motion)
+local firstOpen = motion.generation
+assert(motion.visible and motion.phase == "opening")
+motion = Theme.requestPanelClose(motion)
+local firstClose = motion.generation
+assert(firstClose ~= firstOpen)
+assert(motion.visible and motion.phase == "closing")
+motion = Theme.completePanelMotion(motion, firstOpen, "opening")
+assert(motion.visible and motion.phase == "closing", "stale open must not settle during close")
+motion = Theme.requestPanelOpen(motion)
+local secondOpen = motion.generation
+assert(motion.visible and motion.phase == "opening")
+motion = Theme.completePanelMotion(motion, firstClose, "closing")
+assert(motion.visible and motion.phase == "opening", "stale close must not hide a reopened panel")
+assert(motion.scale == Theme.panelOpenFromScale())
+motion = Theme.completePanelMotion(motion, secondOpen, "opening")
+assert(motion.visible and motion.phase == "open" and motion.scale == Theme.panelRestScale())
+assert(Theme.panelMotionIsSettledVisible(motion))
+motion = Theme.requestPanelClose(motion)
+local lastClose = motion.generation
+motion = Theme.completePanelMotion(motion, lastClose, "closing")
+assert(Theme.panelMotionIsHidden(motion))
+assert(motion.scale == Theme.panelRestScale(), "closed panels reset scale for the next open")
+
+-- Immediate hide must cancel an in-flight open so a later close cannot flash the panel back.
+motion = Theme.requestPanelOpen(Theme.createPanelMotion(false))
+local interruptedOpen = motion.generation
+motion = Theme.forcePanelHidden(motion)
+assert(Theme.panelMotionIsHidden(motion))
+motion = Theme.completePanelMotion(motion, interruptedOpen, "opening")
+assert(Theme.panelMotionIsHidden(motion), "stale open must not revive an immediately hidden panel")
+assert(not Theme.closeButtonOverlapsStats(Theme.sanctuaryStatsTop(), Theme.sanctuaryStatsHeight()))
+assert(Theme.closeButtonOverlapsStats(43, 21), "legacy Gold row still overlaps the close header")
+assert(Theme.sanctuaryHeaderReserve() >= 56)
+assert(Theme.reducedMotionEnabled() == false)
+
+-- Headless close/open helpers must not throw when TweenService and Instances are missing.
+Theme.playPanelOpen(nil :: any)
+Theme.playPanelClose(nil :: any)
+Theme.hidePanelNow(nil :: any)
+Theme.cancelTween(nil)
+assert(Theme.getTweenService() == nil)
 
 print("Slice 0 UI checks passed")
