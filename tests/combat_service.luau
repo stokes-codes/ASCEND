@@ -618,6 +618,18 @@ test("two players do not affect each other", function()
     equal(a.service.GetCombatState(other).health, 88)
 end)
 
+test("a player is fighting from the start of an encounter until it ends", function()
+    local a = arena({ unbound = true })
+    equal(a.service.IsFighting(a.player), false)
+    a.service.BindEncounter(a.player, "floor-1")
+    equal(a.service.IsFighting(a.player), true)
+    a.service.UnbindEncounter(a.player, "floor-1")
+    equal(a.service.IsFighting(a.player), false)
+    a.service.BindEncounter(a.player, "floor-2")
+    a.service.HandleCharacterLost(a.player)
+    equal(a.service.IsFighting(a.player), false, "after dying")
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} combat service checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end

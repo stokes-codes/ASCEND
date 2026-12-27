@@ -32,7 +32,14 @@ local services = {
     ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
-local task = {spawn = function(fn) fn() end}
+local delayed = {}
+local task = {spawn = function(fn) fn() end, delay = function(_, fn) table.insert(delayed, fn) end}
+local CFrame = {new = function(position)
+    return setmetatable({position = position, LookVector = vector.create(0,0,-1)}, {__mul = function(moved, turn)
+        assert(turn == "turn", "A pulled back player must keep facing the same way")
+        return moved
+    end})
+end}
 local Vector3 = {new = vector.create}
 local loadWarnings = {}
 local function loadRuntime()
@@ -41,7 +48,7 @@ local function loadRuntime()
 end
 local server = {
     ServiceTypes = "../../ServiceTypes",
-    Combat = {ActionRequest = "../ActionRequest", CombatService = "../CombatService", Roblox = {}},
+    Combat = {ActionRequest = "../ActionRequest", CombatService = "../CombatService", StateWatch = "../StateWatch", Roblox = {}},
     Network = {},
 }
 local function loadAdapter()
@@ -62,7 +69,7 @@ end
 local Wiring = loadWiring()
 
 local function player()
-    local root = {Position = vector.zero, CFrame = {LookVector = vector.create(0,0,-1)},
+    local root = {Position = vector.zero, CFrame = {LookVector = vector.create(0,0,-1), Rotation = "turn"},
         IsA = function(_, class) return class == "BasePart" end}
     return {
         Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
@@ -70,6 +77,7 @@ local function player()
     }
 end
 local a, b = player(), player()
+players.GetPlayers = function() return {a, b} end
 local profiles = {}
 local input, rejected, state = remote("CombatAction"), remote("ActionRejected"), remote("StateChanged")
 local deps = {
@@ -140,11 +148,55 @@ assert(bridge.publish(a) and state.messages[6].value.cooldownEndsAt.Skill1 == no
 assert(bridge.publish(b) and not state.messages[7].value.cooldownEndsAt.Skill1)
 now += 5
 heartbeat.fire()
-assert(bridge.publish(a) and state.messages[8].value.cooldownEndsAt.Skill1 == nil)
+assert(bridge.publish(a) and state.messages[#state.messages].value.cooldownEndsAt.Skill1 == nil)
+
+-- The HUD follows the fight by itself. Nobody calls publish here.
+local function updates(p, fn)
+    local before = #state.messages
+    fn()
+    heartbeat.fire()
+    local mine = {}
+    for index = before + 1, #state.messages do
+        if state.messages[index].owner == p then table.insert(mine, state.messages[index].value) end
+    end
+    return mine
+end
+now += 5
+heartbeat.fire()
+assert(#updates(a, function() now += 1/60 end) == 0, "An idle fighter must not flood the HUD")
+local dodge = updates(a, function() send(a, "Dodge") end)
+assert(#dodge == 1 and dodge[1].isDodging and dodge[1].mana == 90, "Dodge must reach the HUD by itself")
+assert(dodge[1].cooldownEndsAt.Dodge == now + 1.1)
+assert(#updates(a, function() now += 0.3 end) == 1, "The end of a dodge must reach the HUD")
+assert(#updates(b, function() now += 1 end) == 0, "Nobody else hears about this fight")
+-- The owning client moves itself. The server only pulls back a dodge that covered too much ground.
+local root = a.Character.FindFirstChild()
+local pose = root.CFrame
+assert(#delayed == 1, "The server must check a dodge once")
+root.Position = vector.create(19, 0, 0)
+delayed[1]()
+assert(root.CFrame == pose, "A normal dodge and walk must not be touched")
+now += 5
+root.Position = vector.zero
+send(a, "Dodge")
+root.Position = vector.create(500, 7, 0)
+now += 0.53
+delayed[2]()
+assert(root.CFrame ~= pose and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "Too far must be pulled back")
+root.CFrame, root.Position = pose, vector.zero
+now += 5
+send(a, "Dodge")
+root.Position = vector.create(500, 0, 0)
+assert(#updates(a, function() bridge.service.UnbindEncounter(a, "arena") end) == 1, "The end of a fight must reach the HUD")
+delayed[3]()
+assert(root.CFrame == pose, "Moving to the Sanctuary is not a dodge")
+root.Position = vector.zero
+assert(#updates(a, function() now += 1 end) == 0, "Outside a fight the other publishers own the HUD")
+
 players.PlayerRemoving.fire(a)
 assert(not bridge.publish(a))
 bridge.service.SpawnPlayer(a)
-assert(bridge.publish(a) and state.messages[9].value.revision == 1)
+assert(bridge.publish(a) and state.messages[#state.messages].value.revision == 1)
 bridge.disconnectNetwork()
 assert(input.OnServerEvent.empty() and not bridge.publish(a))
 print("C21/C23 staged combat integration passed")

@@ -164,7 +164,14 @@ export type Controller = {
     start: () -> (),
 }
 
-function Slice0UI.new(): Controller
+-- What the combat buttons need. CombatController owns the keys, aim and timing.
+export type CombatInput = {
+    press: (actionId: string) -> (),
+    release: (actionId: string) -> (),
+    setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
+}
+
+function Slice0UI.new(combat: CombatInput?): Controller
     local self: any = {}
     local player = Players.LocalPlayer
     local streamRevisions: {[string]: number} = {}
@@ -403,35 +410,25 @@ function Slice0UI.new(): Controller
     end
 
     local function sendAction(actionId: string, released: boolean?)
-        if combatActionRemote == nil then
+        local controls = combat
+        if combatActionRemote == nil or controls == nil then
             showReject("Waiting.")
             return
         end
-        local camera = workspace.CurrentCamera
-        local aim = if camera ~= nil then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
-        if actionId == "Dodge" then
-            local character = player.Character
-            if character ~= nil then
-                local humanoid = character:FindFirstChildOfClass("Humanoid")
-                if humanoid ~= nil then
-                    local moveDirection = humanoid.MoveDirection
-                    moveDirection = Vector3.new(moveDirection.X, 0, moveDirection.Z)
-                    if moveDirection.Magnitude >= 1e-3 then
-                        aim = moveDirection
-                    else
-                        local root = character:FindFirstChild("HumanoidRootPart")
-                        if root ~= nil and root:IsA("BasePart") then
-                            aim = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-                        end
-                    end
-                end
-            end
+        if released then
+            controls.release(actionId)
+        else
+            controls.press(actionId)
         end
-        local payload: {[string]: any} = {actionId = actionId, aim = aim}
-        if actionId == "Block" then
-            payload.released = released
+    end
+
+    -- CombatController owns the keys and says why a press could not work.
+    local function onPressRefused(show: (reason: string) -> ())
+        if combat ~= nil then
+            combat.setOnRefused(function(_actionId: string, reason: string)
+                show(reason)
+            end)
         end
-        combatActionRemote:FireServer(payload)
     end
 
     local function beginBlock()
@@ -673,6 +670,10 @@ function Slice0UI.new(): Controller
                         showReject("Action failed.", "invalid")
                         return
                     end
+                    -- CombatController tries these again by itself.
+                    if snapshot.reason == "Cooldown" or snapshot.reason == "Conflict" then
+                        return
+                    end
                     local copy, cue = UIState.actionRejectCopy(snapshot.reason)
                     showReject(copy, cue)
                 end)
@@ -824,23 +825,11 @@ function Slice0UI.new(): Controller
             end
         end
 
-        UserInputService.InputBegan:Connect(function(input, processed)
-            if processed then
-                return
-            end
-            if not isActiveCombat() then
-                return
-            end
-            if input.UserInputType == Enum.UserInputType.MouseButton1 then
-                sendAction("Basic")
-            elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonB then
-                sendAction("Dodge")
-            elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonX then
-                sendAction("Parry")
-            elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then
-                beginBlock()
-            elseif input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonY then
-                sendAction("Skill1")
+        onPressRefused(function(reason: string)
+            -- The ability buttons already show cooldowns.
+            if reason ~= "Cooldown" then
+                local copy, cue = UIState.actionRejectCopy(reason)
+                showReject(copy, cue)
             end
         end)
         UserInputService.InputEnded:Connect(function(input: InputObject)

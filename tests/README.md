@@ -19,19 +19,21 @@ luau tests/foundation.luau
 luau tests/slice0_ui.luau
 python3 tests/check_u01.py
 luau tests/combat.luau
+luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
 luau tests/tower_service.luau
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
+luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau tests/combat_input.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
-luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau tests/*.luau
+luau-compile --null src/*/*.luau src/client/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -47,7 +49,7 @@ arrival, timeout and class failures. It checks timeout arguments and log behavio
 without simulating elapsed time or real replication. The client case also covers
 waiting for `game.Loaded` before those ten-second module waits and mocks the
 client bootstrap's local `script.Parent.Controllers` and `script.Parent.UI`
-modules, including the `Slice0UI` require. Luau tests
+modules, including the `Slice0UI` and `CombatController` requires. Luau tests
 cover frozen prototype config, empty boot, malformed lists, registration mutation, two-phase ordering,
 named failure propagation and rejected yielding callbacks. Compilation does not
 check Roblox types or execute scripts.
@@ -62,8 +64,22 @@ The combat service check drives CombatService with a hand-moved clock, in-memory
 enemies and a fake world: attack windows, target choice, Burn, latency grace,
 encounter binding, defeat, respawn and server stalls. Request validation and the
 request limit belong to the C23 adapter check.
-`Combat/Roblox/CombatRuntime` is only type checked. Its dash distance, walk speed,
-character loading and frame loop need Studio once it is registered.
+The wiring check covers live StateChanged updates during a fight and the server's
+limit on how far a dodge may go. Walk speed, character loading and the frame loop
+need Studio once `Combat/Roblox/CombatRuntime` is registered.
+
+The combat input check covers the client half without Studio: when a press is sent,
+queued or refused, what an attack aims at, the path of a dodge along walls, and which
+server updates count as a hit or a parry. It also fails when a timing in
+`src/client/Combat/Timing.luau` differs from the server's Tuning. CombatController,
+CombatEffects, the keys, touch and gamepad need Studio:
+
+1. Click quickly near Stalkers beside and behind you. The character turns to one, the
+   combo continues, and no "Not ready" message appears.
+2. Dodge with Left Shift in the open, into a wall, along a wall and in the air. It
+   starts at once, covers about 12 studs and never shakes or passes through.
+3. Repeat with shift lock on, on a gamepad and on touch. Chat must still accept Shift.
+4. Hold Block until mana runs out. The shield must disappear by itself.
 
 The enemy check drives EnemyService and HollowStalker the same way: waves, the C18
 clear signal, tells, poses, swipe and lunge hits, seeded waits, stagger and lost bodies.
