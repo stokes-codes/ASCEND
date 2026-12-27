@@ -33,6 +33,22 @@ function UIState.isCurrent(streamRevisions: {[string]: number}, stream: string, 
     return true
 end
 
+function UIState.isTellSnapshot(snapshot: any): boolean
+    if type(snapshot) ~= "table" then
+        return false
+    end
+    if type(snapshot.sourceId) ~= "string" or type(snapshot.tellId) ~= "string" then
+        return false
+    end
+    if type(snapshot.duration) ~= "number" or not isFinite(snapshot.duration) or snapshot.duration < 0 then
+        return false
+    end
+    if type(snapshot.startedAt) ~= "number" or not isFinite(snapshot.startedAt) then
+        return false
+    end
+    return true
+end
+
 function UIState.formatNumber(value: number, fallback: string?): string
     if type(value) ~= "number" or not isFinite(value) then
         return fallback or "--"

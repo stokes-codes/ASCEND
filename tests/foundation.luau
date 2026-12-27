@@ -15,6 +15,13 @@ local revisions: {[string]: number} = {}
 assert(UIState.isCurrent(revisions, "state", {version = 1, revision = 4}))
 assert(not UIState.isCurrent(revisions, "state", {version = 1, revision = 3}))
 assert(not UIState.isCurrent(revisions, "run", {version = 2, revision = 1}))
+assert(UIState.isTellSnapshot({
+    sourceId = "Stalker-1",
+    tellId = "StalkerSwipe",
+    duration = 0.55,
+    startedAt = 10,
+}))
+assert(not UIState.isTellSnapshot({sourceId = "Stalker-1", tellId = "StalkerSwipe", duration = -1, startedAt = 10}))
 
 assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
 assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")

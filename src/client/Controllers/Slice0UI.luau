@@ -437,6 +437,9 @@ function Slice0UI.new(): Controller
         end
         if tellRemote ~= nil and tellRemote:IsA("RemoteEvent") then
             tellRemote.OnClientEvent:Connect(function(snapshot: any)
+                if not UIState.isTellSnapshot(snapshot) then
+                    return
+                end
                 latestTell = snapshot
                 tellLabel.Text = snapshot.tellId .. "  " .. snapshot.duration
             end)
