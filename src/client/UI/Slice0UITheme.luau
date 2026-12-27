@@ -27,6 +27,11 @@ local PALETTE_RGB = table.freeze({
 	locked = table.freeze({86, 80, 96}),
 	stroke = table.freeze({196, 158, 78}),
 	shadow = table.freeze({8, 6, 10}),
+	-- The defeat screen.
+	void = table.freeze({12, 6, 20}),
+	violetDeep = table.freeze({38, 15, 68}),
+	violet = table.freeze({168, 112, 232}),
+	lilac = table.freeze({218, 194, 248}),
 })
 
 Theme.paletteRgb = PALETTE_RGB
@@ -219,6 +224,53 @@ function Theme.hudLayout(width: number, height: number): {[string]: LayoutRect}
 			w = math.floor(viewW * 0.84),
 			h = resultH,
 		},
+	}
+end
+
+export type DefeatLook = {
+	shade: number,
+	title: number,
+	titleScale: number,
+	rule: number,
+	close: number,
+	ash: boolean,
+}
+
+local function smooth(value: number): number
+	local t = math.clamp(value, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
+-- What the defeat screen shows, in seconds after the defeat. The first 0.16 s are under the impact frame.
+-- It is dark after 1.95 s, just before the server brings the new body (C14, 2 s).
+function Theme.defeatLook(age: number, reduced: boolean): DefeatLook
+	local title = smooth((age - 0.2) / 0.5)
+	local settle = 1 - math.clamp((age - 0.2) / 1.1, 0, 1)
+	return {
+		shade = smooth(age / 0.45),
+		title = title,
+		titleScale = if reduced then 1 else 1 + 0.22 * settle * settle * settle,
+		rule = if reduced then 1 else smooth((age - 0.35) / 0.6),
+		close = smooth((age - 1.6) / 0.35),
+		ash = not reduced,
+	}
+end
+
+-- How much of the defeat screen is left, in seconds after the return to the Sanctuary.
+function Theme.defeatLift(age: number): number
+	return 1 - smooth(age / 0.45)
+end
+
+-- Title and line sit above the middle and the note below it, so the body is never covered.
+function Theme.defeatLayout(width: number, height: number): {[string]: LayoutRect}
+	local titleW = width * 0.94
+	local titleH = math.min(height * 0.2, titleW / 4.7, 190)
+	local titleY = height * 0.33 - titleH
+	local ruleW = math.min(titleH * 5, width * 0.8)
+	return {
+		title = { x = (width - titleW) / 2, y = titleY, w = titleW, h = titleH },
+		rule = { x = (width - ruleW) / 2, y = height * 0.35, w = ruleW, h = 2 },
+		note = { x = width * 0.1, y = height * 0.86, w = width * 0.8, h = 20 },
 	}
 end
 
