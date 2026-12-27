@@ -27,6 +27,7 @@ def check(path, expected):
 for module in ("Config", "Lifecycle", "Types"):
     check("ReplicatedStorage/ASCEND/" + module, "ModuleScript")
 check("ServerScriptService/ASCEND/ServiceTypes", "ModuleScript")
+check("ServerScriptService/ASCEND/Network/BlockRelease", "ModuleScript")
 check("ServerScriptService/ASCEND/Bootstrap", "Script")
 check("StarterPlayer/StarterPlayerScripts/ASCEND/Bootstrap", "LocalScript")
 
