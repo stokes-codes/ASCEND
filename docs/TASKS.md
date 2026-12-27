@@ -88,6 +88,19 @@ and that line is not shown together with `Choose Flame`. Skip binds only
 `ReplicatedStorage.ASCEND.Network.SkipReturn` and uses a 48×48 minimum target.
 Studio keyboard/touch/controller checks remain open.
 
+### Stokes Grok Bot 2 U01 visual polish follow-up
+
+Rebased onto `main` after #48, #53, #55 and #54. Combat HUD keeps HP, Mana
+and a compact ability bar. Joshua chose the full declutter on 27 Dec 2026:
+normal Floor 1 fights hide the Foes list, text attack-tell box, flag chips,
+fallback HP rows, and the combat Run label. Stalkers keep world BillboardGui
+HP bars. Floor tells stay on pose and the server floor shape. A Boss phase
+can still show a top-center boss bar. Stunned ability buttons dim. Level, XP
+and Gold sit on the Sanctuary menu and result screens. Sanctuary and HUD panels use Scale layout
+so the power menu stays below the vitals and inside the viewport. Flame is
+the featured starter card; Enter the tower is the ember primary action.
+Studio screenshots were not captured. Live Bootstrap stays inactive.
+
 U01 follow-ups, not built in this change:
 - TODO: once C18 publishes an explicit returned or pending field, switch
   victory dismissal to that field and drop the current snapshot heuristics.

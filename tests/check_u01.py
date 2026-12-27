@@ -4,8 +4,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 ui = (root / "src/client/Controllers/Slice0UI.luau").read_text()
 state = (root / "src/client/UI/Slice0UIState.luau").read_text()
+theme = (root / "src/client/UI/Slice0UITheme.luau").read_text()
 
-assert 'skipButton.Size = UDim2.new(0, 92, 0, 48)' in ui, "Skip target is not 48px tall"
+assert 'skipButton.Size = UDim2.new(0, 108, 0, 52)' in ui, "Skip target is not at least 48px tall"
 assert "skipConstraint.MinSize = Vector2.new(48, 48)" in ui, "Skip minimum size is missing"
 assert "findCanonicalNetworkRemote" in ui, "Canonical Network remote lookup is missing"
 assert "network:FindFirstChild(name)" in ui, "Canonical remotes are not read from ASCEND.Network"
@@ -26,4 +27,83 @@ assert "UIState.isVictoryRecoveryState" in ui
 assert "finishVictoryReturn" in ui
 assert "Choose a starter power first" in state
 assert "chooseFlamePromptVisible" in ui
+
+# G01 owns combat keys in CombatController. Polish must keep the button bridge.
+assert "function Slice0UI.new(combat: CombatInput?)" in ui
+assert "local function sendAction(actionId: string, released: boolean?)" in ui
+assert "local function beginBlock()" in ui
+assert "local function endBlock()" in ui
+assert "controls.press(actionId)" in ui
+assert "controls.release(actionId)" in ui
+assert "onPressRefused" in ui
+assert "UserInputService.InputBegan:Connect(function(input, processed)" not in ui
+assert "beginBlock()" in ui
+assert "endBlock()" in ui
+assert "levelUpLabel.Visible = false" in ui
+assert "levelUpBannerVisible" in ui
+assert "levelUpBannerVisible" in state
+
+# Developer-facing HUD copy is gone from the live controller.
+for banned in (
+    "Enter tower  |  StartRun Solo",
+    "Snapshot ready",
+    "Waiting for snapshot",
+    '"READY"',
+    "No active tell",
+):
+    assert banned not in ui, f"Developer-facing copy remains: {banned}"
+
+assert "HealthBar" in ui and "ManaBar" in ui and "XPBar" in ui
+assert "Theme.hudLayout" in ui
+assert "UDim2.fromScale" in ui
+assert "applyHudLayout" in ui
+assert "gui.AbsoluteSize" in ui
+assert 'run.phase == "Boss"' in ui
+assert "progressLabel" in ui
+assert "Emblem" in ui
+assert "StarterBadge" in ui
+assert 'Theme.styleButton(gate, "ember")' in ui
+assert "BillboardGui" in ui
+assert "ASCENDEnemyBar" in ui
+assert "enemyPanel.AutomaticSize" in ui
+assert 'Name = "EnemyFallback"' not in ui
+assert "tellLabel" not in ui
+assert "Theme.tellCue" in theme
+assert "enemyDisplayName" in theme
+assert "card.Selectable = false" in ui
+assert "refreshEnemyFallback" in ui
+assert "Theme.foeTitle" in ui
+assert "actions.BackgroundTransparency = 1" in ui
+assert "actionsConstraint.MaxSize = Vector2.new(280, 48)" in ui
+assert "flags.Visible = false" in ui
+assert "paintStun(state.isStunned)" in ui
+assert "enemyPanel.Visible = inCombat and bossLabel.Visible" in ui
+assert 'parent.Name == "CombatTell"' not in ui
+assert "runPanel.Visible = false" in ui
+assert "LastInputTypeChanged" in ui
+assert "Theme.keybindLabel" in ui
+assert "CooldownSweep" in ui
+assert "Keybind" in ui
+assert 'Theme.copy.enterTower' in ui
+assert 'Theme.copy.chooseFlame' in ui
+assert "createPowerCard" in ui
+assert "PowerCards" in ui
+assert "clearedRewardBaseline" in ui
+assert "clearedRewardBaseline" in state
+assert "enteringResult" in ui
+assert "LockedBadge" in ui
+assert "RewardXP" in ui and "RewardGold" in ui
+assert "LevelUp" in ui
+assert "require(script.Parent.Parent.UI.Slice0UITheme)" in ui
+
+assert "function Theme.fillRatio" in theme
+assert "function Theme.cooldownSweep" in theme
+assert "function Theme.hasRobloxVisuals" in theme
+assert "function Theme.getTweenService" in theme
+assert "vitalsTopOffset" in theme
+assert "function Theme.hudLayout" in theme
+assert "function Theme.rectsOverlap" in theme
+assert "function Theme.rectInside" in theme
+assert "Choose Flame" in theme
+assert "Enter the tower" in theme
 print("U01 source checks passed")

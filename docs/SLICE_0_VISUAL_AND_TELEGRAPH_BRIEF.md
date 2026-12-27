@@ -4,7 +4,7 @@ Status: **D02 proposal**, except the **Approved owner decisions** for victory co
 
 This brief is the presentation companion to [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md). It tells art, VFX, audio, and HUD work how Slice 0 should look, sound, and read. It does **not** change combat numbers, `tellId` values, rewards, or [API_CONTRACTS.md](API_CONTRACTS.md).
 
-[GAME_DESIGN.md](GAME_DESIGN.md) remains the long-term design source of truth. [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md) remains the Slice 0 combat and loop specification. [MILESTONE_1_FIVE_FLOOR.md](MILESTONE_1_FIVE_FLOOR.md) remains the five-floor and HollowSentinel specification. Where this brief restates a timing, damage value, or identifier, the D01 tables win if the two ever disagree.
+[GAME_DESIGN.md](GAME_DESIGN.md) remains the long-term design source of truth. [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md) remains the Slice 0 combat and loop specification. [MILESTONE_1_FIVE_FLOOR.md](MILESTONE_1_FIVE_FLOOR.md) remains the five-floor and HollowSentinel specification. Where this brief restates a timing, damage value, or identifier, the D01 tables win if the two ever disagree. Combat HUD tell-timer, flag, and enemy-list rows follow Joshua’s 27 Dec 2026 full-declutter ruling in [U01_HUD_AND_ONBOARDING_HANDOFF.md](U01_HUD_AND_ONBOARDING_HANDOFF.md).
 
 Placeholder greybox is acceptable for the first playable. Original names, silhouettes, and layouts only. No copied proprietary games, characters, or audio.
 
@@ -339,7 +339,7 @@ For each damaging `tellId`:
 2. **Shape** — fan, line, ring, or circle on the floor or in the air, matching the authored arc and reach.
 3. **Motion** — the shape grows or the body commits across the published `duration`.
 4. **Audio** — a distinct onset. Mute must still leave 1–3 intact.
-5. **HUD** — active tell: which enemy, which `tellId`, remaining wind-up, from `CombatTell.startedAt` and `duration` plus server time.
+5. **HUD** — under the 27 Dec declutter ruling, the text tell timer stays hidden. The active tell still reads from pose and the server floor shape, timed from `CombatTell.startedAt` and `duration` plus server time.
 
 `CombatTell.duration` is the wind-up the HUD counts down. Presentation clocks follow `startedAt`, not a client guess.
 
@@ -375,7 +375,7 @@ Show a short, non-spammy local reason. Do not queue a backlog of toasts.
 ### Block hold / release / 0-mana break
 
 - Hold is a held button or held touch, not a toggle, unless Joshua later overrides.
-- `isBlocking` drives the guard pose and HUD flag.
+- `isBlocking` drives the guard pose. The HUD flag chip stays hidden under the 27 Dec declutter ruling.
 - Release ends Block immediately.
 - 0 mana ends Block even if the button is still held. The HUD must show the break, then `InsufficientMana` if the player tries Dodge or Skill1 at 0 mana.
 - A late release after a 0-mana break is a silent no-op.
@@ -403,7 +403,7 @@ Rules:
 - Parry and Block are never the same control.
 - Hold-to-block must work if the thumb stays down.
 - Dodge aim uses the move vector; a near-zero stick still Dodges along server facing.
-- Touch targets stay large enough for a phone in landscape. HUD health, mana, and tell timer stay inside the safe area.
+- Touch targets stay large enough for a phone in landscape. HUD health, mana, and the ability bar stay inside the safe area.
 - Controller camera must keep the active tell shape on screen during a lunge.
 - No timing cue may exist only as a color change on a tiny icon.
 
