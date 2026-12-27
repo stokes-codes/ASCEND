@@ -523,7 +523,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 end
             end
         end
-        enemiesTitle.Text = Theme.foeTitle(living)
+        local title = Theme.foeTitle(living)
+        if enemiesTitle.Text ~= title then
+            enemiesTitle.Text = title
+        end
         if not Theme.needsEnemyFallback(living, billboards) then
             clearEnemyFallback()
             enemyPanel.Size = UDim2.new(0, 260, 0, 86)
@@ -538,7 +541,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 kept[enemy.enemyId] = true
                 rows += 1
                 local existingRow = enemyFallbackRows[enemy.enemyId]
-                local labelText = enemy.archetypeId .. " " .. UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth)
+                local labelText = Theme.fallbackEnemyLabel(
+                    enemy.archetypeId,
+                    rows,
+                    UIState.formatNumber(enemy.health),
+                    UIState.formatNumber(enemy.maxHealth)
+                )
                 if existingRow == nil then
                     local row = createPanel(enemyFallback, enemy.enemyId, UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 0))
                     row.LayoutOrder = index
@@ -548,7 +556,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     nameLabel.Size = UDim2.new(1, -16, 0, 18)
                 else
                     local nameLabel = existingRow:FindFirstChild("Name")
-                    if nameLabel ~= nil and nameLabel:IsA("TextLabel") then
+                    if nameLabel ~= nil and nameLabel:IsA("TextLabel") and nameLabel.Text ~= labelText then
                         nameLabel.Text = labelText
                     end
                 end
@@ -632,7 +640,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         flags.Visible = false
         reject.Visible = false
         clearEnemyBars()
-        if UserInputService.GamepadEnabled then
+        if currentInputKind() == "gamepad" then
             GuiService.SelectedObject = flame
         end
     end
@@ -1209,6 +1217,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         refreshKeybinds()
         UserInputService.LastInputTypeChanged:Connect(function()
             refreshKeybinds()
+            if sanctuary.Visible and currentInputKind() == "gamepad" then
+                GuiService.SelectedObject = flame
+            end
         end)
 
         task.spawn(function()

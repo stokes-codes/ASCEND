@@ -90,7 +90,7 @@ Studio keyboard/touch/controller checks remain open.
 
 ### Stokes Grok Bot 2 U01 visual polish follow-up
 
-Rebased onto `main` after #48 and #53. Client UI restyle only: dark-fantasy
+Rebased onto `main` after #48, #53 and #55. Client UI restyle only: dark-fantasy
 panels, framed HP/Mana/XP bars below the chat band, ability bar with key
 badges and cooldown sweeps, Sanctuary power cards, world health bars on
 Stalkers, and a Cleared overlay that counts Gold and shows a level-up line
@@ -99,8 +99,10 @@ are replaced or hidden. G01 `CombatController` still owns keys, aim and
 timing; Slice 0 buttons still call `press`/`release`. The level-up line
 resets when a new Cleared run starts. Living foes always show a `Foes N`
 count; if a Stalker model has no billboard yet, the Foes panel lists that
-enemy's HP. Key badges follow keyboard, gamepad, or touch. Studio
-screenshots were not captured. Live Bootstrap stays inactive.
+enemy's HP, numbered so two Stalkers stay distinct. Key badges follow
+keyboard, gamepad, or touch. Reward count-up uses the snapshot just
+before the latest one. Studio screenshots were not captured. Live
+Bootstrap stays inactive.
 
 U01 follow-ups, not built in this change:
 - TODO: once C18 publishes an explicit returned or pending field, switch

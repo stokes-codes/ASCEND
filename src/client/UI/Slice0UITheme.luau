@@ -189,6 +189,12 @@ function Theme.keybindLabel(actionId: string, kind: string): string
 	return Theme.keybinds[actionId] or ""
 end
 
+function Theme.fallbackEnemyLabel(archetypeId: string, index: number, healthText: string, maxHealthText: string): string
+	local name = if type(archetypeId) == "string" and archetypeId ~= "" then archetypeId else "Foe"
+	local slot = if type(index) == "number" then math.max(1, math.floor(index)) else 1
+	return name .. " " .. tostring(slot) .. "  " .. healthText .. "/" .. maxHealthText
+end
+
 function Theme.needsEnemyFallback(livingCount: number, billboardCount: number): boolean
 	if type(livingCount) ~= "number" or type(billboardCount) ~= "number" then
 		return false
