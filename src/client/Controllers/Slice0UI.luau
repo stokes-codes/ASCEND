@@ -259,15 +259,28 @@ function Slice0UI.new(combat: CombatInput?): Controller
     sanctuaryTitle.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(sanctuaryTitle, 22, "gold", true)
 
-    local function createPowerCard(name: string, title: string, body: string, glyph: string, xScale: number, xOffset: number, locked: boolean): TextButton
+    local cardRow = Instance.new("Frame")
+    cardRow.Name = "PowerCards"
+    cardRow.BackgroundTransparency = 1
+    cardRow.Position = UDim2.new(0, 16, 0, 50)
+    cardRow.Size = UDim2.new(1, -32, 0, 168)
+    cardRow.Parent = sanctuary
+    local cardLayout = Instance.new("UIListLayout")
+    cardLayout.FillDirection = Enum.FillDirection.Horizontal
+    cardLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    cardLayout.Padding = UDim.new(0, 10)
+    cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    cardLayout.Parent = cardRow
+
+    local function createPowerCard(name: string, title: string, body: string, glyph: string, order: number, locked: boolean): TextButton
         local card = Instance.new("TextButton")
         card.Name = name
-        card.Size = UDim2.new(0, 180, 0, 168)
-        card.Position = UDim2.new(xScale, xOffset, 0, 54)
+        card.Size = UDim2.new(0.31, 0, 1, 0)
+        card.LayoutOrder = order
         card.Text = ""
         card.AutoButtonColor = false
         Theme.styleButton(card, if locked then "locked" else "ember")
-        card.Parent = sanctuary
+        card.Parent = cardRow
         local icon = createText(card, "Icon", glyph, 28, UDim2.new(0, 0, 0, 12))
         icon.Size = UDim2.new(1, 0, 0, 36)
         icon.TextXAlignment = Enum.TextXAlignment.Center
@@ -295,9 +308,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         return card
     end
 
-    local flame = createPowerCard("Flame", Theme.copy.flameTitle, Theme.copy.flameBody, Theme.powerGlyphs.Flame, 0, 20, false)
-    createPowerCard("Lightning", Theme.copy.lightningTitle, Theme.copy.lightningBody, Theme.powerGlyphs.Lightning, 0.5, -90, true)
-    createPowerCard("Frost", Theme.copy.frostTitle, Theme.copy.frostBody, Theme.powerGlyphs.Frost, 1, -200, true)
+    local flame = createPowerCard("Flame", Theme.copy.flameTitle, Theme.copy.flameBody, Theme.powerGlyphs.Flame, 1, false)
+    createPowerCard("Lightning", Theme.copy.lightningTitle, Theme.copy.lightningBody, Theme.powerGlyphs.Lightning, 2, true)
+    createPowerCard("Frost", Theme.copy.frostTitle, Theme.copy.frostBody, Theme.powerGlyphs.Frost, 3, true)
     flame.Selectable = true
 
     local gate = Instance.new("TextButton")
@@ -809,10 +822,28 @@ function Slice0UI.new(combat: CombatInput?): Controller
         if run.phase == "Cleared" then
             if previousRun == nil or previousRun.phase ~= "Cleared" or previousRun.runId ~= run.runId then
                 stateRevisionAtClear = if latestState ~= nil then latestState.revision else nil
-                victoryBaseline = latestState
+                local baseline = UIState.clearedRewardBaseline(latestState, stateBeforeLatest)
+                victoryBaseline = if baseline ~= nil then baseline :: StateChanged else latestState
                 rewardAnimStartedAt = nil
                 levelUpLabel.Visible = UIState.levelUpBannerVisible(true, nil, 1, levelUpLabel.Visible)
                 levelUpLabel.Text = ""
+                local rewarded = latestState
+                local fromState = victoryBaseline
+                if rewarded ~= nil and fromState ~= nil
+                    and (rewarded.xp ~= fromState.xp or rewarded.gold ~= fromState.gold or rewarded.level ~= fromState.level)
+                then
+                    rewardAnimFromXp = fromState.xp
+                    rewardAnimFromGold = fromState.gold
+                    rewardAnimFromLevel = fromState.level
+                    rewardAnimToXp = rewarded.xp
+                    rewardAnimToGold = rewarded.gold
+                    rewardAnimToLevel = rewarded.level
+                    rewardAnimStartedAt = os.clock()
+                    levelUpLabel.Visible = UIState.levelUpBannerVisible(false, fromState.level, rewarded.level, false)
+                    if levelUpLabel.Visible then
+                        levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(rewarded.level)
+                    end
+                end
             end
         else
             stateRevisionAtClear = nil
@@ -840,7 +871,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
             else
                 resultLabel.Text = Theme.copy.conquest
             end
-            Theme.playEntrance(resultPanel)
+            local enteringResult = previousRun == nil or previousRun.phase ~= run.phase or previousRun.runId ~= run.runId
+            if enteringResult then
+                Theme.playEntrance(resultPanel)
+            else
+                resultPanel.Visible = true
+            end
             local isVictory = run.phase == "Cleared"
             local hasReturnDeadline = isVictory and run.returnsAt ~= nil
             countdownTrack.Visible = hasReturnDeadline

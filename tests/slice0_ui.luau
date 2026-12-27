@@ -95,6 +95,10 @@ assert(not UIState.levelUpBannerVisible(true, 1, 2, true))
 assert(UIState.levelUpBannerVisible(false, 1, 2, false))
 assert(not UIState.levelUpBannerVisible(false, 2, 2, false))
 assert(UIState.levelUpBannerVisible(false, 2, 2, true))
+assert(UIState.clearedRewardBaseline(paidFull, combatFull) == combatFull)
+assert(UIState.clearedRewardBaseline(combatFull, nil) == combatFull)
+assert(UIState.clearedRewardBaseline(paidFull, paidFull) == paidFull)
+assert(UIState.clearedRewardBaseline(nil, combatFull) == nil)
 
 -- Theme helpers stay engine-free for CLI tests and keep player-facing copy.
 assert(Theme.fillRatio(50, 100) == 0.5)

@@ -257,6 +257,11 @@ function Theme.tween(instance: Instance, duration: number, props: {[string]: any
 		local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 		created = tweenService:Create(instance, info, props)
 		created:Play()
+		created.Completed:Connect(function()
+			if activeTweens[instance] == created then
+				activeTweens[instance] = nil
+			end
+		end)
 	end)
 	if not ok then
 		for key, value in pairs(props) do

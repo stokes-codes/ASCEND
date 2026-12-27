@@ -67,6 +67,10 @@ assert "Keybind" in ui
 assert 'Theme.copy.enterTower' in ui
 assert 'Theme.copy.chooseFlame' in ui
 assert "createPowerCard" in ui
+assert "PowerCards" in ui
+assert "clearedRewardBaseline" in ui
+assert "clearedRewardBaseline" in state
+assert "enteringResult" in ui
 assert "LockedBadge" in ui
 assert "RewardXP" in ui and "RewardGold" in ui
 assert "LevelUp" in ui
