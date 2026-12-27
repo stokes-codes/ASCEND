@@ -62,11 +62,47 @@ assert(not UIState.isStateSnapshot({
 }))
 assert(UIState.isRunSnapshot({
     version = 1,
+    runId = "run-1",
     floor = 1,
     phase = "Combat",
     enemies = {},
 }))
-assert(not UIState.isRunSnapshot({version = 1, floor = 1, phase = "Unknown", enemies = {}}))
+assert(UIState.isRunSnapshot({
+    version = 1,
+    runId = "run-1",
+    floor = 1,
+    phase = "Cleared",
+    returnsAt = 15,
+    enemies = {},
+}))
+assert(not UIState.isRunSnapshot({
+    version = 1,
+    runId = "run-1",
+    floor = 1,
+    phase = "Combat",
+    returnsAt = 15,
+    enemies = {},
+}))
+assert(not UIState.isRunSnapshot({
+    version = 1,
+    runId = "run-1",
+    floor = 1,
+    phase = "Cleared",
+    returnsAt = math.huge,
+    enemies = {},
+}))
+assert(not UIState.isRunSnapshot({version = 1, runId = "run-1", floor = 1, phase = "Unknown", enemies = {}}))
+assert(not UIState.isRunSnapshot({version = 1, floor = 1, phase = "Cleared", enemies = {}}))
+assert(UIState.victoryCountdownRemaining(15, 10) == 5)
+assert(UIState.victoryCountdownRemaining(12.25, 10) == 2.25)
+assert(UIState.victoryCountdownRemaining(9, 10) == 0)
+assert(UIState.victoryCountdownRemaining(nil, 10) == nil)
+local clearedRun = {phase = "Cleared", returnsAt = 15}
+local returnedState = {revision = 6, health = 100, maxHealth = 100, mana = 100, maxMana = 100}
+assert(not UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 10, false))
+assert(UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 10, true))
+assert(UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 15, false))
+assert(not UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 6, 15, false))
 
 assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
 assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")
