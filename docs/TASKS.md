@@ -289,3 +289,10 @@ unchanged. No Studio playtest is claimed.
 - Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
 - `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.
 
+### Client floor, checkpoint and death motion
+
+Draft follow-up on the character-animation architecture. Client-only procedural sequences for the next-floor
+transition, distinct 25-floor checkpoints, and the player death collapse. Server timing, tells, dodge rules and
+authority are unchanged. Headless checks live in `tests/animation.luau`. Studio preview and Joshua's playtest remain
+open. Live Bootstrap stays off.
+

@@ -284,5 +284,6 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
    player sees and whether controls recover after removing the fault.
 
 The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
-during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. It does not
-cover joints, welds or how the result looks. Those need Studio.
+during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. It also
+covers the next-floor sequence, distinct 25-floor checkpoint poses, the player death collapse and reduced motion.
+It does not cover joints, welds or how the result looks. Those need Studio.

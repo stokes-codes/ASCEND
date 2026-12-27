@@ -6,6 +6,7 @@ local StalkerMotion = require("../src/client/Effects/StalkerMotion") :: any
 local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
 local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
 local CombatTiming = require("../src/client/Combat/Timing") :: any
+local Config = require("../src/shared/Config") :: any
 
 local FRAME = 1 / 60
 local SPEED = EnemyTuning.HollowStalker.moveSpeed
@@ -213,6 +214,14 @@ test("no Stalker motion jumps between two frames", function()
 end)
 
 -- Player
+local function copyPose(pose: any): any
+    local copied = {}
+    for name, joint in pose do
+        copied[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+    end
+    return copied
+end
+
 local function move(state: any, seconds: number, input: any): any
     local result
     for _ = 1, math.round(seconds / FRAME) do
@@ -222,7 +231,7 @@ local function move(state: any, seconds: number, input: any): any
         end
         result = PlayerMotion.step(state, full)
     end
-    return result
+    return copyPose(result)
 end
 
 test("a player who stands outside a fight keeps the normal Roblox animation", function()
@@ -266,6 +275,294 @@ test("a hit throws the player back for a moment, but not behind a raised guard",
     check(move(open, 0.06, {}).Waist.pitch > 8, "a clear jolt")
     near(move(open, 0.5, {}).Waist.pitch, 0, 1e-6, "over quickly")
     near(move(guarded, 0.06, {}).Waist.pitch, 0, 1e-6, "no body reaction behind Block")
+end)
+
+local PLAYER_JOINTS = { "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder" }
+local PLAYER_AXES = { "pitch", "yaw", "roll" }
+
+local function runSnapshot(runId: string, floor: number, phase: string): any
+    return { runId = runId, floor = floor, phase = phase, enemies = {} }
+end
+
+local function playCue(state: any, seconds: number, reduced: boolean?): { any }
+    local frames: { any } = {}
+    for _ = 1, math.round(seconds / FRAME) do
+        local frame = copyPose(PlayerMotion.step(state, {
+            deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = reduced == true,
+        }))
+        table.insert(frames, frame)
+    end
+    return frames
+end
+
+local function jointPeak(frames: { any }, name: string, axis: string): number
+    local most = 0
+    for _, frame in frames do
+        most = math.max(most, math.abs(frame[name][axis]))
+    end
+    return most
+end
+
+local function signature(pose: any): string
+    local parts: { string } = {}
+    for _, name in PLAYER_JOINTS do
+        for _, axis in PLAYER_AXES do
+            table.insert(parts, string.format("%.2f", pose[name][axis]))
+        end
+    end
+    return table.concat(parts, ",")
+end
+
+local function poseDistance(a: any, b: any): number
+    local total = 0
+    for _, name in PLAYER_JOINTS do
+        for _, axis in PLAYER_AXES do
+            total += math.abs(a[name][axis] - b[name][axis])
+        end
+    end
+    return total
+end
+
+test("the checkpoint interval matches the shared tower config", function()
+    check(PlayerMotion.CHECKPOINT == Config.CheckpointInterval, "PlayerMotion and Config disagree on the 25-floor checkpoint")
+    check(PlayerMotion.isCheckpoint(25) and PlayerMotion.isCheckpoint(50), "25 and 50 are checkpoints")
+    check(PlayerMotion.isCheckpoint(75) and PlayerMotion.isCheckpoint(100), "75 and 100 are checkpoints")
+    check(not PlayerMotion.isCheckpoint(1) and not PlayerMotion.isCheckpoint(24), "ordinary floors are not checkpoints")
+    check(not PlayerMotion.isCheckpoint(26) and not PlayerMotion.isCheckpoint(5), "the floor after a checkpoint is ordinary")
+end)
+
+test("clearing a floor or stepping onto the next one plays the next-floor sequence", function()
+    local cleared = PlayerMotion.new()
+    PlayerMotion.watchRun(cleared, runSnapshot("run-a", 1, "Combat"))
+    check(PlayerMotion.cueKind(cleared) == "None", "entering floor 1 does not play a transition")
+    PlayerMotion.watchRun(cleared, runSnapshot("run-a", 1, "Cleared"))
+    check(PlayerMotion.cueKind(cleared) == "Floor", "Cleared on a normal floor starts the next-floor motion")
+    local peak = move(cleared, 0.55, {})
+    check(peak.Neck.pitch > 10 and peak.LeftShoulder.pitch > 20, "the body looks up and lifts both arms")
+    near(move(cleared, PlayerMotion.FLOOR_SECONDS, {}).Neck.pitch, 0, 1, "the next-floor motion settles")
+
+    local advanced = PlayerMotion.new()
+    PlayerMotion.watchRun(advanced, runSnapshot("run-a", 1, "Combat"))
+    PlayerMotion.watchRun(advanced, runSnapshot("run-a", 2, "Combat"))
+    check(PlayerMotion.cueKind(advanced) == "None", "a floor rise into Combat waits so tells stay readable")
+    PlayerMotion.watchRun(advanced, runSnapshot("run-a", 2, "Cleared"))
+    check(PlayerMotion.cueKind(advanced) == "Floor", "clearing the new floor starts the next-floor motion")
+end)
+
+test("every 25-floor checkpoint is distinct, and ordinary floors never use that motion", function()
+    local peaks: { [number]: any } = {}
+    for _, floor in { 25, 50, 75, 100 } do
+        local state = PlayerMotion.new()
+        PlayerMotion.cueAdvance(state, floor)
+        check(PlayerMotion.cueKind(state) == "Checkpoint", `{floor} starts checkpoint motion`)
+        peaks[floor] = move(state, 0.7, {})
+        local reach = 0
+        for _, name in PLAYER_JOINTS do
+            reach = math.max(reach, math.abs(peaks[floor][name].pitch), math.abs(peaks[floor][name].yaw), math.abs(peaks[floor][name].roll))
+        end
+        check(reach > 20, `{floor} checkpoint only moved {reach} degrees`)
+    end
+    local marks = { 25, 50, 75, 100 }
+    for i = 1, #marks do
+        for j = i + 1, #marks do
+            local apart = poseDistance(peaks[marks[i]], peaks[marks[j]])
+            check(apart > 40, `{marks[i]} and {marks[j]} look too alike ({apart})`)
+            check(signature(peaks[marks[i]]) ~= signature(peaks[marks[j]]), `{marks[i]} and {marks[j]} share a pose`)
+        end
+    end
+
+    local later = PlayerMotion.new()
+    PlayerMotion.cueAdvance(later, 125)
+    check(PlayerMotion.cueKind(later) == "Checkpoint", "125 is still a checkpoint")
+    local high = move(later, 0.7, {})
+    check(poseDistance(high, peaks[25]) > 4, "a later multiple of 25 is not a copy of floor 25")
+
+    for _, floor in { 1, 2, 5, 24, 26, 49, 51, 99 } do
+        local state = PlayerMotion.new()
+        PlayerMotion.watchRun(state, runSnapshot("run-b", math.max(floor - 1, 1), "Combat"))
+        if floor == 1 then
+            PlayerMotion.watchRun(state, runSnapshot("run-b", 1, "Cleared"))
+        else
+            PlayerMotion.watchRun(state, runSnapshot("run-b", floor, "Combat"))
+            check(PlayerMotion.cueKind(state) == "None", `{floor} does not gesture during Combat`)
+            PlayerMotion.watchRun(state, runSnapshot("run-b", floor, "Cleared"))
+        end
+        check(PlayerMotion.cueKind(state) == "Floor", `{floor} must use the ordinary next-floor motion`)
+        check(PlayerMotion.cueKind(state) ~= "Checkpoint", `{floor} triggered checkpoint motion`)
+    end
+
+    local cleared = PlayerMotion.new()
+    PlayerMotion.watchRun(cleared, runSnapshot("run-c", 25, "Combat"))
+    PlayerMotion.watchRun(cleared, runSnapshot("run-c", 25, "Cleared"))
+    check(PlayerMotion.cueKind(cleared) == "Checkpoint", "clearing floor 25 plays the checkpoint")
+end)
+
+test("a checkpoint lasts longer and reads larger than a regular next-floor transition", function()
+    local floor = PlayerMotion.new()
+    PlayerMotion.cueAdvance(floor, 2)
+    local floorFrames = playCue(floor, PlayerMotion.FLOOR_SECONDS, false)
+    local checkpoint = PlayerMotion.new()
+    PlayerMotion.cueAdvance(checkpoint, 50)
+    local checkpointFrames = playCue(checkpoint, PlayerMotion.CHECKPOINT_SECONDS, false)
+    check(PlayerMotion.CHECKPOINT_SECONDS > PlayerMotion.FLOOR_SECONDS, "the checkpoint holds longer")
+    check(jointPeak(checkpointFrames, "LeftShoulder", "pitch") > jointPeak(floorFrames, "LeftShoulder", "pitch") + 20, "checkpoint arms rise higher")
+    playCue(floor, FRAME, false)
+    playCue(checkpoint, FRAME, false)
+    check(PlayerMotion.cueKind(floor) == "None", "the next-floor motion ends")
+    check(PlayerMotion.cueKind(checkpoint) == "None", "the checkpoint motion ends")
+end)
+
+test("defeat and a lost character play a death collapse that holds, then resets on respawn", function()
+    local defeated = PlayerMotion.new()
+    PlayerMotion.watchRun(defeated, runSnapshot("run-d", 1, "Combat"))
+    PlayerMotion.watchRun(defeated, runSnapshot("run-d", 1, "Defeat"))
+    check(PlayerMotion.cueKind(defeated) == "Death", "Defeat starts the death motion")
+    local start = move(defeated, FRAME, {})
+    local middle = move(defeated, 0.35, {})
+    local settled = move(defeated, 0.6, {})
+    check(start.Root.pitch > middle.Root.pitch and middle.Root.pitch > settled.Root.pitch, "the body folds forward")
+    check(settled.Root.pitch < -40 and settled.Waist.pitch < -20, "the collapse is readable")
+    local held = move(defeated, 1.2, {})
+    near(held.Root.pitch, settled.Root.pitch, 1e-6, "the collapse holds until respawn")
+    PlayerMotion.watchAlive(defeated, true)
+    check(PlayerMotion.cueKind(defeated) == "Death", "Defeat keeps the collapse while the same body is still up")
+    PlayerMotion.revive(defeated)
+    check(PlayerMotion.cueKind(defeated) == "None", "respawn clears the death motion")
+    for name, joint in move(defeated, 0.2, {}) do
+        check(joint.pitch == 0 and joint.yaw == 0 and joint.roll == 0, name .. " still posed after respawn")
+    end
+
+    local fallen = PlayerMotion.new()
+    PlayerMotion.watchHealth(fallen, 0)
+    check(PlayerMotion.cueKind(fallen) == "Death", "health 0 starts the death motion")
+    PlayerMotion.watchAlive(fallen, false)
+    check(PlayerMotion.cueKind(fallen) == "Death", "a dead character keeps the collapse")
+    PlayerMotion.watchAlive(fallen, true)
+    check(PlayerMotion.cueKind(fallen) == "Death", "a still-living body does not cancel the collapse")
+    PlayerMotion.revive(fallen)
+    check(PlayerMotion.cueKind(fallen) == "None", "a replacement character resets the pose")
+
+    local victory = PlayerMotion.new()
+    PlayerMotion.watchRun(victory, runSnapshot("run-e", 1, "Cleared"))
+    PlayerMotion.watchHealth(victory, 0)
+    PlayerMotion.watchAlive(victory, false)
+    check(PlayerMotion.cueKind(victory) ~= "Death", "a reset during Cleared does not play the defeat collapse")
+end)
+
+test("health 0 before Defeat holds the collapse instead of restarting it", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-f", 1, "Combat"))
+    PlayerMotion.watchHealth(state, 0)
+    check(PlayerMotion.cueKind(state) == "Death", "health 0 starts death")
+    move(state, 0.3, {})
+    PlayerMotion.watchAlive(state, true)
+    check(PlayerMotion.cueKind(state) == "Death", "the same living body keeps the collapse")
+    local held = move(state, FRAME, {})
+    PlayerMotion.watchRun(state, runSnapshot("run-f", 1, "Defeat"))
+    check(PlayerMotion.cueKind(state) == "Death", "Defeat does not restart death")
+    local after = move(state, FRAME, {})
+    check(after.Root.pitch <= held.Root.pitch + 1e-6, "the collapse keeps folding instead of snapping back")
+end)
+
+test("leaving the run lets a Sanctuary reset play the death collapse", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-g", 1, "Combat"))
+    PlayerMotion.watchRun(state, runSnapshot("run-g", 1, "Cleared"))
+    PlayerMotion.revive(state)
+    PlayerMotion.leaveRun(state)
+    PlayerMotion.watchAlive(state, false)
+    check(PlayerMotion.cueKind(state) == "Death", "a Sanctuary reset after the run plays death")
+end)
+
+test("death folds from the pose already on the body", function()
+    local state = PlayerMotion.new()
+    local before = move(state, 0.4, { fighting = true, dodge = 0.5 })
+    PlayerMotion.beginDeath(state)
+    local first = move(state, FRAME, {})
+    check(math.abs(first.Root.pitch - before.Root.pitch) < 8, "death starts from the current pose")
+    check(math.abs(first.LeftShoulder.pitch - before.LeftShoulder.pitch) < 8, "the guard does not snap off")
+end)
+
+test("a checkpoint waits until the floor is cleared, then does not replay", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-h", 24, "Combat"))
+    PlayerMotion.watchRun(state, runSnapshot("run-h", 25, "Combat"))
+    check(PlayerMotion.cueKind(state) == "None", "entering floor 25 during Combat does not gesture")
+    PlayerMotion.watchRun(state, runSnapshot("run-h", 25, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "Checkpoint", "clearing floor 25 plays the checkpoint")
+    move(state, PlayerMotion.CHECKPOINT_SECONDS + FRAME, {})
+    check(PlayerMotion.cueKind(state) == "None", "the checkpoint pose ends")
+    PlayerMotion.watchRun(state, runSnapshot("run-h", 25, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "None", "a repeated Cleared snapshot does not replay the checkpoint")
+end)
+
+test("a dead Cleared character keeps its run phase across frames", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 1, "Combat"))
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 1, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "Floor", "the clear still plays the floor cue")
+    for _ = 1, 8 do
+        check(PlayerMotion.watchBody(state, true, false) == "Hold", "Cleared death holds without resetting")
+        check(PlayerMotion.cueKind(state) ~= "Death", "reset during Cleared does not start the collapse")
+    end
+    check(PlayerMotion.watchBody(state, false, false) == "Reset", "no character rebuilds motion")
+    PlayerMotion.revive(state)
+    PlayerMotion.leaveRun(state)
+    check(PlayerMotion.cueKind(state) == "None", "Sanctuary respawn drops a leftover floor cue")
+end)
+
+test("floor, checkpoint and death motion stay smooth from frame to frame", function()
+    local function maxJump(frames: { any }): number
+        local most = 0
+        for index = 2, #frames do
+            for _, name in PLAYER_JOINTS do
+                for _, axis in PLAYER_AXES do
+                    most = math.max(most, math.abs(frames[index][name][axis] - frames[index - 1][name][axis]))
+                end
+            end
+        end
+        return most
+    end
+    local floor = PlayerMotion.new()
+    PlayerMotion.cueAdvance(floor, 3)
+    check(maxJump(playCue(floor, PlayerMotion.FLOOR_SECONDS, false)) <= 8, "next-floor motion jumped")
+    for _, mark in { 25, 50, 75, 100, 125 } do
+        local state = PlayerMotion.new()
+        PlayerMotion.cueAdvance(state, mark)
+        check(maxJump(playCue(state, PlayerMotion.CHECKPOINT_SECONDS, false)) <= 10, `{mark} checkpoint jumped`)
+    end
+    local dead = PlayerMotion.new()
+    PlayerMotion.beginDeath(dead)
+    check(maxJump(playCue(dead, 1.2, false)) <= 8, "death motion jumped")
+end)
+
+test("reduced motion keeps floor, checkpoint and death readable with smaller angles", function()
+    local floor = PlayerMotion.new()
+    PlayerMotion.cueAdvance(floor, 4)
+    local full = jointPeak(playCue(floor, PlayerMotion.FLOOR_SECONDS, false), "Neck", "pitch")
+    local reducedState = PlayerMotion.new()
+    PlayerMotion.cueAdvance(reducedState, 4)
+    local reduced = jointPeak(playCue(reducedState, PlayerMotion.FLOOR_SECONDS, true), "Neck", "pitch")
+    check(reduced > 5 and reduced < full, `reduced next-floor look of {reduced} against {full}`)
+
+    local checkpoint = PlayerMotion.new()
+    PlayerMotion.cueAdvance(checkpoint, 100)
+    local high = jointPeak(playCue(checkpoint, PlayerMotion.CHECKPOINT_SECONDS, false), "LeftShoulder", "pitch")
+    local quiet = PlayerMotion.new()
+    PlayerMotion.cueAdvance(quiet, 100)
+    local low = jointPeak(playCue(quiet, PlayerMotion.CHECKPOINT_SECONDS, true), "LeftShoulder", "pitch")
+    check(low > 20 and low < high, `reduced checkpoint arms of {low} against {high}`)
+
+    local dead = PlayerMotion.new()
+    PlayerMotion.beginDeath(dead)
+    local collapse = move(dead, 1, { reduced = true })
+    check(collapse.Root.pitch < -20 and collapse.Root.pitch > -50, `reduced collapse of {collapse.Root.pitch}`)
+end)
+
+test("Stalker death collapse is unchanged by the player sequences", function()
+    local start, finish = StalkerMotion.collapse(0), StalkerMotion.collapse(1)
+    near(start.pitch, 0, 1e-6, "Stalker collapse still starts at rest")
+    check(finish.pitch < -50 and finish.drop > 1, "Stalker still folds forward and sinks")
 end)
 
 if #failures > 0 then
