@@ -65,11 +65,19 @@ local function turned(pitch: number, yaw: number, roll: number): CFrame
     return CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, math.rad(roll))
 end
 
-local function getBody(): Body?
+local function getCharacter(): (Model?, BasePart?, Humanoid?)
     local character = Players.LocalPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
     local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-    if character and root and root:IsA("BasePart") and humanoid and humanoid.Health > 0 then
+    if character and root and root:IsA("BasePart") and humanoid then
+        return character, root, humanoid
+    end
+    return nil, nil, nil
+end
+
+local function getBody(): Body?
+    local character, root, humanoid = getCharacter()
+    if character and root and humanoid and humanoid.Health > 0 then
         return { character = character, root = root, humanoid = humanoid }
     end
     return nil
@@ -96,6 +104,7 @@ function CombatController.new(): Controller
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance } }? = nil
     local motion = PlayerMotion.new()
+    local posedCharacter: Model? = nil
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
     local wallParams = RaycastParams.new()
@@ -343,6 +352,28 @@ function CombatController.new(): Controller
         release("Block")
     end
 
+    -- Death keeps the fallen character on screen until Roblox replaces it. Combat poses stay off.
+    local function showDeath(character: Model, deltaTime: number)
+        local moved = PlayerMotion.step(motion, {
+            deltaTime = deltaTime,
+            forward = 0,
+            side = 0,
+            fighting = false,
+            dodge = nil,
+            reduced = GuiService.ReducedMotionEnabled,
+        })
+        for _, joint in poseJoints(character) do
+            local motor = joint :: any
+            local animated: CFrame = motor.Transform
+            local layer = layers[joint]
+            local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
+            local added = moved[joint.Name]
+            local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
+            motor.Transform = result
+            layers[joint] = { base = base, written = result }
+        end
+    end
+
     -- Before each physics step: the next part of a dodge, the turn toward the aim and the pose.
     local function step(deltaTime: number)
         local now = os.clock()
@@ -353,11 +384,26 @@ function CombatController.new(): Controller
         local body = getBody()
         if not body then
             dash, facing, playing = nil, nil, nil
-            poseCache = nil
-            motion = PlayerMotion.new()
             stopGuard()
+            local character, _, humanoid = getCharacter()
+            if character and humanoid and humanoid.Health <= 0 then
+                PlayerMotion.watchAlive(motion, false)
+                if PlayerMotion.cueKind(motion) == "Death" then
+                    posedCharacter = character
+                    showDeath(character, deltaTime)
+                    return
+                end
+            end
+            poseCache = nil
+            posedCharacter = nil
+            motion = PlayerMotion.new()
             return
         end
+        if posedCharacter ~= body.character then
+            PlayerMotion.revive(motion)
+            posedCharacter = body.character
+        end
+        PlayerMotion.watchAlive(motion, true)
         local root, humanoid = body.root, body.humanoid
         local current = dash
         if current and (current.root ~= root or current.elapsed >= Timing.Dodge.duration) then
@@ -400,13 +446,14 @@ function CombatController.new(): Controller
             pose, weight = CombatPose.sample(action.name, progress)
             dodging = if action.name == "Dodge" then progress else nil
         end
+        local dying = PlayerMotion.cueKind(motion) == "Death"
         local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
         local moved = PlayerMotion.step(motion, {
             deltaTime = deltaTime,
-            forward = -walk.Z,
-            side = walk.X,
-            fighting = fighting,
-            dodge = dodging,
+            forward = if dying then 0 else -walk.Z,
+            side = if dying then 0 else walk.X,
+            fighting = fighting and not dying,
+            dodge = if dying then nil else dodging,
             reduced = GuiService.ReducedMotionEnabled,
         })
         -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
@@ -418,7 +465,7 @@ function CombatController.new(): Controller
             local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
             local added, target = moved[joint.Name], pose[joint.Name]
             local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
-            if target then
+            if target and not dying then
                 result = result:Lerp(turned(target.pitch, target.yaw, 0), weight)
             end
             motor.Transform = result
@@ -437,6 +484,7 @@ function CombatController.new(): Controller
             readyAt[id] = endsAt + offset
         end
         ActionGate.sync(gate, { mana = update.mana, cooldownEndsAt = readyAt })
+        PlayerMotion.watchHealth(motion, update.health)
         local result = HitFeed.state(feed, update, os.clock())
         local body = getBody()
         if body and fighting then
@@ -458,6 +506,7 @@ function CombatController.new(): Controller
         if type(update) ~= "table" or type(update.enemies) ~= "table" then
             return
         end
+        PlayerMotion.watchRun(motion, update)
         if update.runId ~= runId then
             runId = update.runId
             gate = ActionGate.new()
