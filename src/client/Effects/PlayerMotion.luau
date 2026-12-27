@@ -31,6 +31,8 @@ export type State = {
     runId: string?,
     floor: number?,
     phase: string?,
+    last: { [string]: Joint },
+    deathFrom: { [string]: Joint },
 }
 export type Input = {
     deltaTime: number,
@@ -55,6 +57,14 @@ local function joints(): { [string]: Joint }
         LeftShoulder = zero(),
         RightShoulder = zero(),
     }
+end
+
+local function copyJoints(source: { [string]: Joint }): { [string]: Joint }
+    local copied = joints()
+    for name, joint in source do
+        copied[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+    end
+    return copied
 end
 
 local function add(into: { [string]: Joint }, extra: { [string]: Joint })
@@ -105,6 +115,8 @@ local function new(): State
         runId = nil,
         floor = nil,
         phase = nil,
+        last = joints(),
+        deathFrom = joints(),
     }
 end
 
@@ -120,6 +132,7 @@ local function beginDeath(state: State)
         state.cue = "Death"
         state.cueAge = 0
         state.cueFloor = 0
+        state.deathFrom = copyJoints(state.last)
     end
 end
 
@@ -133,7 +146,16 @@ local function revive(state: State)
         state.guard = 0
         state.dive = 0
         state.hurtAge = math.huge
+        state.last = joints()
+        state.deathFrom = joints()
     end
+end
+
+-- Sanctuary return sends no RunChanged. A replacement character means the last run is over.
+local function leaveRun(state: State)
+    state.runId = nil
+    state.floor = nil
+    state.phase = nil
 end
 
 -- Starts the matching floor or checkpoint sequence. Death keeps the body until revive.
@@ -159,12 +181,9 @@ local function watchHealth(state: State, health: number)
 end
 
 local function watchAlive(state: State, alive: boolean)
-    if alive then
-        -- Defeat can arrive a frame before Humanoid.Health hits 0. Keep the collapse until the body is gone.
-        if state.phase ~= "Defeat" then
-            revive(state)
-        end
-    elseif state.phase ~= "Cleared" and state.phase ~= "Conquest" then
+    -- A living Humanoid does not cancel death: combat defeat can drop health before Humanoid.Health hits 0,
+    -- and Defeat can arrive a frame later. Only revive() on a replacement character clears the collapse.
+    if not alive and state.phase ~= "Cleared" and state.phase ~= "Conquest" then
         beginDeath(state)
     end
 end
@@ -188,7 +207,10 @@ local function watchRun(state: State, update: any)
     if previousRun == update.runId and previousFloor ~= nil and update.floor > previousFloor then
         cueAdvance(state, update.floor)
     elseif (update.phase == "Cleared" or update.phase == "Conquest") and previousPhase ~= update.phase then
-        cueAdvance(state, update.floor)
+        -- Arrival already played this floor's cue. Do not repeat it on the clear.
+        if state.cueFloor ~= update.floor then
+            cueAdvance(state, update.floor)
+        end
     elseif previousRun ~= nil and previousRun ~= update.runId and update.floor > 1 then
         cueAdvance(state, update.floor)
     end
@@ -251,15 +273,24 @@ local function checkpointPose(floor: number, age: number, reduced: boolean): { [
     return pose
 end
 
-local function deathPose(age: number, reduced: boolean): { [string]: Joint }
-    local part = MotionMath.smooth(math.clamp(age / DEATH_SECONDS, 0, 1))
+local function deathPose(state: State, reduced: boolean): { [string]: Joint }
+    local part = MotionMath.smooth(math.clamp(state.cueAge / DEATH_SECONDS, 0, 1))
+    local folded = joints()
+    folded.Root.pitch = scale(-78, reduced)
+    folded.Waist.pitch = scale(-42, reduced)
+    folded.Waist.roll = scale(8, reduced)
+    folded.Neck.pitch = scale(-28, reduced)
+    folded.LeftShoulder.pitch = scale(-24, reduced)
+    folded.RightShoulder.pitch = scale(-24, reduced)
     local pose = joints()
-    pose.Root.pitch = scale(-78, reduced) * part
-    pose.Waist.pitch = scale(-42, reduced) * part
-    pose.Waist.roll = scale(8, reduced) * part
-    pose.Neck.pitch = scale(-28, reduced) * part
-    pose.LeftShoulder.pitch = scale(-24, reduced) * part
-    pose.RightShoulder.pitch = scale(-24, reduced) * part
+    for name, joint in folded do
+        local from = state.deathFrom[name] or zero()
+        pose[name] = {
+            pitch = MotionMath.mix(from.pitch, joint.pitch, part),
+            yaw = MotionMath.mix(from.yaw, joint.yaw, part),
+            roll = MotionMath.mix(from.roll, joint.roll, part),
+        }
+    end
     return pose
 end
 
@@ -277,7 +308,7 @@ local function sequence(state: State, reduced: boolean): { [string]: Joint }?
         end
         return checkpointPose(state.cueFloor, state.cueAge, reduced)
     elseif state.cue == "Death" then
-        return deathPose(state.cueAge, reduced)
+        return deathPose(state, reduced)
     end
     return nil
 end
@@ -286,7 +317,9 @@ local function step(state: State, input: Input): { [string]: Joint }
     local deltaTime = input.deltaTime
     state.cueAge += deltaTime
     if state.cue == "Death" then
-        return deathPose(state.cueAge, input.reduced)
+        local fallen = deathPose(state, input.reduced)
+        state.last = copyJoints(fallen)
+        return fallen
     end
     state.hurtAge += deltaTime
     local lean = -input.forward * (if input.forward > 0 then 7 else 4)
@@ -309,6 +342,7 @@ local function step(state: State, input: Input): { [string]: Joint }
     if extra then
         add(moved, extra)
     end
+    state.last = copyJoints(moved)
     return moved
 end
 
@@ -326,6 +360,7 @@ return table.freeze({
     watchRun = watchRun,
     watchHealth = watchHealth,
     watchAlive = watchAlive,
+    leaveRun = leaveRun,
     isCheckpoint = isCheckpoint,
     cueKind = cueKind,
     CHECKPOINT = CHECKPOINT,

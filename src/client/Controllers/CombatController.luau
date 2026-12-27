@@ -401,6 +401,7 @@ function CombatController.new(): Controller
         end
         if posedCharacter ~= body.character then
             PlayerMotion.revive(motion)
+            PlayerMotion.leaveRun(motion)
             posedCharacter = body.character
         end
         PlayerMotion.watchAlive(motion, true)
