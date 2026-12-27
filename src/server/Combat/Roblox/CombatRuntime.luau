@@ -32,6 +32,8 @@ local function create(
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
+    -- One active load per session. Cleanup invalidates work suspended in Roblox.
+    local loading: { [Player]: {} } = {}
     local onCharacterLost: (player: Player) -> ()
 
     local function applyMoveSpeed(player: Player)
@@ -43,13 +45,13 @@ local function create(
 
     local function onCharacterAdded(player: Player, character: Model)
         local humanoid = character:WaitForChild("Humanoid", 10)
-        if not humanoid or not humanoid:IsA("Humanoid") or player.Character ~= character then
+        if not humanoid or not humanoid:IsA("Humanoid") or player.Character ~= character or not characterConnections[player] then
             return
         end
         applyMoveSpeed(player)
         humanoid.Died:Once(function()
             -- A replaced character must not defeat the player who already respawned.
-            if player.Character == character then
+            if player.Character == character and characterConnections[player] then
                 onCharacterLost(player)
             end
         end)
@@ -85,12 +87,20 @@ local function create(
                     onCharacterAdded(player, character)
                 end)
             end
+            if loading[player] then return end
+            local ticket = {}
+            loading[player] = ticket
             -- Loading yields, so it must not run on the caller's thread.
             task.spawn(function()
-                local ok, err = pcall(player.LoadCharacterAsync, player)
-                if not ok and player.Parent == Players then
-                    warn(`[ASCEND] Could not load the character for {player.UserId}: {err}`)
+                for attempt = 1, 3 do
+                    if loading[player] ~= ticket or player.Parent ~= Players then return end
+                    local ok, err = pcall(player.LoadCharacterAsync, player)
+                    if loading[player] ~= ticket then return end
+                    if ok or player.Parent ~= Players then break end
+                    warn(`[ASCEND] Character load {attempt} failed for {player.UserId}: {err}`)
+                    if attempt < 3 then task.wait(attempt) end
                 end
+                loading[player] = nil
             end)
         end,
     }, enemies, onPlayerDefeated)
@@ -111,6 +121,7 @@ local function create(
         end,
         CleanupPlayer = function(player: Player)
             combat.CleanupPlayer(player)
+            loading[player] = nil
             moveMultipliers[player] = nil
             local connection = characterConnections[player]
             if connection then

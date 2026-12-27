@@ -5,6 +5,7 @@ local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
 local CombatWiring = require(script.Parent.CombatWiring)
 local EncounterWiring = require(script.Parent.EncounterWiring)
 local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
+local PlayerSpawn = require(script.Parent.PlayerSpawn)
 local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
@@ -57,6 +58,7 @@ local function create(deps: Dependencies)
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
+    table.insert(components, PlayerSpawn.create(combat.service))
     return {
         components = components,
         combat = combat,
