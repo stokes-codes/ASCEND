@@ -57,8 +57,9 @@ local function bind(input: RemoteEvent, output: RemoteEvent, handle: Handler, cl
         -- Malformed attempts also consume capacity. Never reflect an unknown
         -- action ID: ActionRejected requires a valid ActionId.
         local allowed = take(budget.requests, 8, now())
-        if type(raw) ~= "table" or getmetatable(raw) ~= nil then return end
+        if type(raw) ~= "table" then return end
         local payload = raw :: {[any]: unknown}
+        if getmetatable(payload :: any) ~= nil then return end
         local id = payload.actionId
         if type(id) ~= "string" or not actions[id] then return end
         local actionId = id :: ActionId
@@ -83,13 +84,14 @@ local function bind(input: RemoteEvent, output: RemoteEvent, handle: Handler, cl
         local parsed = ActionRequest.parse(payload, if actionId == "Dodge" then facing(player) else nil)
         if not parsed.ok then return reject(parsed.reason) end
         local request = parsed.request
-        local ok, result = pcall(handle, player, {
+        local action = {
             actionId = actionId, requestId = request.requestId,
             aim = Vector3.new(request.aim.x, request.aim.y, request.aim.z),
             -- The parser defaults omitted flags to false internally. Preserve
             -- omission on the wire-shaped record so non-Block actions stay valid.
             released = if payload.released == nil then nil else request.released,
-        })
+        } :: Contracts.CombatAction
+        local ok, result = pcall(handle, player, action)
         if not ok then
             warn("[ASCEND] Combat action handler failed", result)
             reject("Unavailable")
