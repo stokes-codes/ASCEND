@@ -44,7 +44,10 @@ local function valid(r: any): boolean
         if not validId(id) or type(e) ~= "table" or not integer(e.xp, SCHEMA_1_MAX)
             or not integer(e.gold, SCHEMA_1_MAX) or type(e.xpDone) ~= "boolean"
             or type(e.goldDone) ~= "boolean" or (e.xp == 0 and not e.xpDone)
-            or (e.gold == 0 and not e.goldDone) then
+            or (e.gold == 0 and not e.goldDone)
+            -- Schema 1 never pays positive Gold before XP. A zero component
+            -- starts complete, so XP-only entitlements remain valid.
+            or (e.gold > 0 and e.goldDone and not e.xpDone) then
             return false
         end
     end
@@ -61,7 +64,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
     -- A caller may tighten admission, never expand it beyond tuning or schema.
     local cap = math.min(admissionLimit or Tuning.maxGrant, Tuning.maxGrant, SCHEMA_1_MAX)
     assert(integer(cap, SCHEMA_1_MAX) and cap >= 1, "invalid admission cap")
-    local recovering: { [number]: boolean } = {}
+    local jobs: { [number]: boolean } = {}
     local busy: { [number]: boolean } = {}
 
     -- Serialize this server's writes before yielding. Other servers must compete
@@ -144,30 +147,51 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
         return result
     end
 
-    -- Inject into Claude's existing services. change must be pure, non-yielding
-    -- and confined to the candidate profile. Never publish from a transform.
+    -- Mutate only the current transform's candidate. A retry always gets a
+    -- fresh profile and cloned receipt, including after another server wins.
+    local function applyTo(r: Record, kind: string, amount: number, id: string, change: (Profile) -> ()): Result
+        local prior = r.encounters[id]
+        if not prior or amount ~= (if kind == "Experience" then prior.xp else prior.gold) then
+            return fail("Invalid")
+        end
+        local e = table.clone(prior)
+        if kind == "Experience" then
+            if e.xpDone then return fail("Duplicate") end
+            e.xpDone = true
+        else
+            if e.goldDone then return fail("Duplicate") end
+            if not e.xpDone then return fail("Conflict") end
+            e.goldDone = true
+        end
+        change(r.profile)
+        r.encounters[id] = e
+        return { ok = true }
+    end
+
+    -- Single-component boundary for partial recovery and injected services.
     local applyGrant: DataService.ApplyGrant = function(player, kind, amount, id, change)
         if not player or not validId(id) or (kind ~= "Experience" and kind ~= "Gold")
             or not integer(amount, SCHEMA_1_MAX) or amount == 0 then
             return fail("Invalid")
         end
         local result = transact(player.UserId, function(r): Result
-            local prior = r.encounters[id]
-            if not prior or amount ~= (if kind == "Experience" then prior.xp else prior.gold) then
-                return fail("Invalid")
+            return applyTo(r, kind, amount, id, change)
+        end)
+        return result
+    end
+
+    -- XP and Gold keep distinct receipts and run in order through the existing
+    -- services. No nested storage operation or external effect in the transform.
+    local function settle(uid: number, id: string, xp: number, gold: number): Result
+        local result = transact(uid, function(r): Result?
+            local e = r.encounters[id]
+            if not e or e.xp ~= xp or e.gold ~= gold then return fail("Invalid") end
+            if e.xpDone and e.goldDone then return nil end
+            local stage: DataService.ApplyGrant = function(_, kind, amount, tx, change)
+                return applyTo(r, kind, amount, tx, change)
             end
-            local e = table.clone(prior)
-            if kind == "Experience" then
-                if e.xpDone then return fail("Duplicate") end
-                e.xpDone = true
-            else
-                if e.goldDone then return fail("Duplicate") end
-                if not e.xpDone then return fail("Conflict") end
-                e.goldDone = true
-            end
-            change(r.profile)
-            r.encounters[id] = e
-            return { ok = true }
+            local pay = Rewards.new(Progression.new(stage), Economy.new(stage))
+            return pay({ UserId = uid }, id, if e.xpDone then 0 else xp, if e.goldDone then 0 else gold)
         end)
         return result
     end
@@ -180,7 +204,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
     end
 
     -- One pass on join or worker retry. A failed entry must not starve later ones.
-    local function recoverPass(uid: number, experience: Grant, gold: Grant): Result
+    local function recoverPass(uid: number, experience: Grant?, gold: Grant?): Result
         local result, r = transact(uid, nil)
         if not r then return result end
         local player = { UserId = uid }
@@ -195,40 +219,54 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
             return false
         end
         for id, e in r.encounters do
-            if (e.xpDone or paid(experience, e.xp, id)) and not e.goldDone then
-                paid(gold, e.gold, id)
+            if e.xpDone and e.goldDone then continue end
+            if experience and gold then
+                if (e.xpDone or paid(experience, e.xp, id)) and not e.goldDone then
+                    paid(gold, e.gold, id)
+                end
+            else
+                local settled = settle(uid, id, e.xp, e.gold)
+                if not settled.ok then result = settled end
             end
         end
         return result
     end
 
-    -- Separate from busy: this pass must be able to make its own atomic grants.
-    local function recover(uid: number, experience: Grant, gold: Grant): Result
+    -- Live payment and recovery share one per-user reservation across yields.
+    -- Conflict before admission means the caller must retain and retry that ID.
+    local function runJob(uid: number, job: () -> Result): Result
         if not validUser(uid) then return fail("Invalid") end
-        if recovering[uid] then return fail("Conflict") end
-        recovering[uid] = true
-        local ok, answer = pcall(recoverPass, uid, experience, gold)
-        recovering[uid] = nil
+        if jobs[uid] then return fail("Conflict") end
+        jobs[uid] = true
+        local ok, answer = pcall(job)
+        jobs[uid] = nil
         if not ok then return fail("Unavailable") end
         return answer
     end
 
-    local progression = Progression.new(applyGrant)
-    local economy = Economy.new(applyGrant)
-    local pay = Rewards.new(progression, economy)
+    local function recover(uid: number, experience: Grant, gold: Grant): Result
+        return runJob(uid, function(): Result
+            return recoverPass(uid, experience, gold)
+        end)
+    end
+
     local function grantEncounterRewards(player: any, id: string, xp: number, gold: number): Result
         if not player then return fail("Invalid") end
         local uid = player.UserId
-        local saved = enqueue(uid, id, xp, gold)
-        if not saved.ok then return saved end
-        return pay({ UserId = uid }, id, xp, gold)
+        return runJob(uid, function(): Result
+            local saved = enqueue(uid, id, xp, gold)
+            if not saved.ok or (xp == 0 and gold == 0) then return saved end
+            return settle(uid, id, xp, gold)
+        end)
     end
 
     return {
         enqueue = enqueue, applyGrant = applyGrant, load = load, recover = recover,
         grantEncounterRewards = grantEncounterRewards,
         resume = function(uid: number): Result
-            return recover(uid, progression.GrantExperience, economy.GrantGold)
+            return runJob(uid, function(): Result
+                return recoverPass(uid, nil, nil)
+            end)
         end,
     }
 end

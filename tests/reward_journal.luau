@@ -143,7 +143,10 @@ tower.Step()
 expect(tower.SkipReturn(owner, id))
 tower.HandlePlayerLeaving(owner)
 blockGold = false
-check(20, 2, 8, 0)
+-- The combined payout failed. The full entitlement survives, neither balance changed.
+check(20, 1, 0, 0)
+local owed = disk["profile/20"].encounters[encounter]
+assert(not owed.xpDone and not owed.goldDone)
 local restarted = server()
 expect(restarted.resume(20))
 expect(restarted.grantEncounterRewards({ UserId = 20 }, encounter, 48, 40), "Duplicate")
@@ -225,13 +228,14 @@ expect(final.enqueue(24, id, 48, 40))
 race = function() expect(limited.resume(24)) end
 expect(final.enqueue(24, id, 48, 40), "Duplicate")
 check(24, 2, 8, 40)
--- A historical Gold-first receipt is readable. Only XP remains due.
+-- No schema 1 writer pays positive Gold first. Do not repair by minting XP.
 disk["profile/25"] = {
     schema = 1, profile = { version = 1, level = 1, xp = 0, gold = 40 },
     encounters = { [id] = { xp = 48, gold = 40, xpDone = false, goldDone = true } },
 }
-expect(limited.resume(25))
-check(25, 2, 8, 40)
+expect(limited.resume(25), "Unavailable")
+expect(limited.load(25), "Unavailable")
+assert(disk["profile/25"].profile.xp == 0 and not disk["profile/25"].encounters[id].xpDone)
 -- An adapter with an authoritative read must not spend update calls on scans.
 assert(not pcall(Journal.new, update, 0))
 local updates = 0
@@ -258,9 +262,82 @@ race = function()
     expect(reader.grantEncounterRewards(incoming, "next", 48, 40), "Conflict")
 end
 expect(reader.resume(26))
-assert(updates == 3, "conflict should not issue a nested update")
+assert(updates == 2, "conflict should not issue a nested update")
 check(26, 2, 8, 40)
 expect(reader.grantEncounterRewards(incoming, "next", 48, 40))
 expect(reader.grantEncounterRewards(incoming, "next", 48, 40), "Duplicate")
 check(26, 3, 1, 80)
+-- One durable entitlement plus one atomic payout. Both grants share the same
+-- candidate. Even a lost acknowledgement cannot cause a second level-up.
+local commits = 0
+local loseReply = false
+local function countingUpdate(key: string, transform: (any) -> any): any
+    local value = update(key, transform)
+    if value then
+        commits += 1
+        if loseReply and value.profile.gold == 80 then error("reply lost") end
+    end
+    return value
+end
+local batched = Journal.new(countingUpdate)
+local live = { UserId = 27 }
+expect(batched.grantEncounterRewards(live, id, 48, 40))
+assert(commits == 2, "normal clear should commit entitlement and payout only")
+check(27, 2, 8, 40)
+loseReply = true
+expect(batched.grantEncounterRewards(live, "next", 48, 40), "Unavailable")
+loseReply = false
+expect(batched.grantEncounterRewards(live, "next", 48, 40), "Duplicate")
+assert(commits == 4)
+check(27, 3, 1, 80)
+
+-- Pause after the read lock releases but before XP. No competing live job
+-- may bypass the recovery reservation. The owner retries the unadmitted ID.
+expect(batched.enqueue(28, id, 48, 40))
+local overlap = { UserId = 28 }
+local paused = coroutine.create(function()
+    expect(batched.recover(28, function(p: any, n: number, tx: string)
+        coroutine.yield()
+        return xp3(p, n, tx)
+    end, gold3))
+end)
+assert(coroutine.resume(paused))
+assert(coroutine.status(paused) == "suspended")
+expect(batched.grantEncounterRewards(overlap, "next", 48, 40), "Conflict")
+assert(disk["profile/28"].encounters.next == nil)
+assert(coroutine.resume(paused))
+assert(coroutine.status(paused) == "dead")
+expect(batched.grantEncounterRewards(overlap, "next", 48, 40))
+check(28, 3, 1, 80)
+-- Simulate a second server committing XP between the combined payout's
+-- transform and commit. The retry must see that receipt and grant Gold only.
+local round = 0
+local rival = { UserId = 29 }
+local racing = Journal.new(function(key: string, transform: (any) -> any)
+    round += 1
+    if round == 2 then
+        race = function()
+            expect(xp3(rival, 48, id))
+        end
+    end
+    return update(key, transform)
+end)
+expect(racing.grantEncounterRewards(rival, id, 48, 40))
+check(29, 2, 8, 40)
+assert(round == 2)
+-- Verify that replay of debt after a full restart is a single settlement.
+expect(batched.enqueue(30, id, 48, 40))
+local priorCommits = commits
+local fresh = Journal.new(countingUpdate)
+expect(fresh.resume(30))
+expect(fresh.resume(30))
+assert(commits == priorCommits + 1)
+check(30, 2, 8, 40)
+-- Single-component and empty payouts never call the other service.
+local single = { UserId = 31 }
+expect(fresh.grantEncounterRewards(single, "one", 48, 0))
+expect(fresh.grantEncounterRewards(single, "two", 0, 40))
+expect(fresh.grantEncounterRewards(single, "none", 0, 0))
+expect(fresh.grantEncounterRewards(single, "none", 0, 0), "Duplicate")
+check(31, 2, 8, 40)
 print("Reward journal checks passed")
