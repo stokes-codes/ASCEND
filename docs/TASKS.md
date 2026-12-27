@@ -112,8 +112,8 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 
 ### Astra C19/C23 follow-up — feature/c23-encounter-integration
 
-- [x] Expose the living encounter owner, stage Enemies before Combat and defer
-  C18 delivery. CLI wiring checks cover routing and stale ownership.
+- [x] Expose the living encounter owner, stage Enemies before Combat and deliver
+  C18 synchronously. CLI wiring checks cover queued hits and stale ownership.
 - [ ] Claude to validate Tower clear and defeat transitions. Keep activation
   gated on Tower, B01 and C22. In Studio verify collision groups, enemy hits,
   last-wave Burn clear, simultaneous defeat, disconnect and respawn.

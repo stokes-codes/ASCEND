@@ -27,14 +27,11 @@ local function create(deps: Dependencies)
             combat.service.ApplyIncomingDamage(player, amount, sourceId)
         end,
         onCleared = function(id)
-            -- Finish the resolving hit before Tower can unbind or clear the arena.
-            local owner = combat.getEncounterPlayer(id)
-            if owner then
-                task.defer(function()
-                    if combat.getEncounterPlayer(id) == owner then
-                        deps.onCleared(id)
-                    end
-                end)
+            -- Tower unbinds now to cancel queued hits. Only rewards wait.
+            if combat.getEncounterPlayer(id) then
+                deps.onCleared(id)
+            else
+                warn("[ASCEND] Ignoring clear without a living owner: " .. id)
             end
         end,
     })

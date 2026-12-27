@@ -166,9 +166,9 @@ After the dependency owners enable full wiring in a test place
 ### Encounter wiring
 
 The boot suite also exercises EncounterWiring with a simulated EnemyRuntime
-and deferred task queue. The separate enemy_service suite tests the enemy
+and a Tower callback that immediately unbinds the owner. The separate enemy_service suite tests the enemy
 rules. In Studio confirm EncounterWiring is a server ModuleScript and the
 current Bootstrap remains inactive. After full integration start two clients
 in separate encounters. Confirm enemies target only the bound player, a final
 Burn kill advances the correct run once, and a disconnect or defeat before
-clear delivery never rewards a stale run. Check collision groups and respawn.
+a clear never rewards a stale run. Check collision groups and respawn.

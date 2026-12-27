@@ -79,7 +79,8 @@ returned order (Enemies, Combat) once. Use the returned combat bridge instead
 of constructing a second one. EnemyRuntime resolves the living owner at hit
 time and queues incoming damage through CombatService.
 
-The C18 callback defers until the resolving hit unwinds and drops a clear if
-the living owner changed or disappeared. Tower still owns unique encounter IDs,
-active-run validation, duplicate suppression and defeat/reward decisions.
-Production Bootstrap does not load this composition.
+C18 calls Tower synchronously while a living owner exists. Otherwise the
+bridge warns with the encounter ID. Tower validates the active run and unbinds
+inside the callback to cancel queued hits. Only reward processing waits for
+Tower's step. Tower owns unique encounter IDs and duplicate suppression.
+Live activation awaits the owner's clear versus defeat decision.

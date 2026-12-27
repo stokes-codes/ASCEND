@@ -148,13 +148,9 @@ assert(input.OnServerEvent.empty() and not bridge.publish(a))
 print("C21/C23 staged combat integration passed")
 
 -- Replace only the enemy world boundary. Capture the hooks passed to it.
-local hooks, deferred
-task.defer = function(fn) assert(not deferred) deferred = fn end
-local function flush()
-    local fn = assert(deferred)
-    deferred = nil
-    fn()
-end
+local hooks
+local warnings = {}
+local function warn(message) table.insert(warnings, message) end
 local enemyWorld = {
     create = function(callbacks)
         hooks = callbacks
@@ -177,14 +173,20 @@ local Encounters = loadEncounters()
 local options = table.clone(deps)
 options.enemies = nil
 local clears = 0
-options.onCleared = function(id) assert(id == "floor1") clears += 1 end
+local encounters
+options.onCleared = function(id)
+    assert(id == "floor1" and hooks.getEncounterPlayer(id) == a)
+    -- Tower ends combat in its callback. Rewards are outside this fixture.
+    assert(encounters.combat.service.UnbindEncounter(a, id).ok)
+    clears += 1
+end
 options.getSpawnPoints = function() return {} end
 assert(not pcall(Encounters.create, options) and not hooks)
 options.onTell = function() end
 players.CharacterAutoLoads = true
 assert(not pcall(Encounters.create, options) and not hooks)
 players.CharacterAutoLoads = false
-local encounters = Encounters.create(options)
+encounters = Encounters.create(options)
 assert(encounters.components[1].name == "Enemies" and encounters.components[2].name == "Combat")
 Lifecycle.boot(encounters.components)
 local combat = encounters.combat.service
@@ -198,18 +200,23 @@ hooks.hitPlayer(a, 5, "stalker")
 now += 0.1
 heartbeat.fire()
 assert(combat.GetCombatState(a).health == health - 5 and combat.GetCombatState(b).health == health)
+-- A lethal hit inside latency grace must be gone when Tower unbinds.
+a.GetNetworkPing = function() return 0.1 end
+hooks.hitPlayer(a, health * 2, "stalker")
 hooks.onCleared("floor1")
-assert(clears == 0)
-flush()
+assert(clears == 1 and not hooks.getEncounterPlayer("floor1"), "Tower must unbind before clear returns")
+now += 1
+heartbeat.fire()
+assert(combat.GetCombatState(a).health == health - 5)
+hooks.onCleared("floor1")
 assert(clears == 1)
+assert(combat.BindEncounter(b, "floor2").ok)
 hooks.onCleared("floor1")
-assert(combat.UnbindEncounter(a, "floor1").ok)
-assert(combat.BindEncounter(b, "floor1").ok)
-flush()
-assert(clears == 1 and hooks.getEncounterPlayer("floor1") == b)
+assert(clears == 1 and hooks.getEncounterPlayer("floor2") == b)
 players.PlayerRemoving.fire(b)
-assert(not hooks.getEncounterPlayer("floor1"))
-hooks.onCleared("floor1")
-assert(not deferred)
+assert(not hooks.getEncounterPlayer("floor2"))
+hooks.onCleared("floor2")
+assert(clears == 1)
+assert(#warnings == 3 and string.find(warnings[3], "floor2"))
 encounters.combat.disconnectNetwork()
 print("C19/C23 encounter integration passed")
