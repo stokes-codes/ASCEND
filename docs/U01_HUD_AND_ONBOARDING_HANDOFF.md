@@ -18,7 +18,7 @@ These names are **not** types on `main`. Do not invent replacements.
 | `RequestRejected` | Approved C12 payload `{ request: "ChoosePower" \| "StartRun", reason }`. **Not** in `Types.luau` or the `API_CONTRACTS.md` interface table. |
 | `RequestSnapshot` | Approved C13 client → server recovery. **Not** in `Types.luau` or the `API_CONTRACTS.md` interface table. |
 | `hasIFrames` | Server-only `CombatState`. **Not** on `StateChanged`. Do not draw an i-frame flag from a guessed field. |
-| Victory deadline / Skip | Approved UX. **Not** on `Types.luau` or the `API_CONTRACTS.md` interface table yet. Astra owns the shared contract. Do not invent a remote or field name. |
+| Victory deadline / Skip | Use `RunChanged.returnsAt` and `SkipReturn:FireServer({runId = currentRunId})`. See [contract](API_CONTRACTS.md#victory-return). |
 
 `EquipItem`, `UnlockSkill`, and `BuyItem` exist on the v0.1 table and stay deferred. Slice 0 HUD has no shop, inventory, or skill-tree chrome.
 

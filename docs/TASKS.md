@@ -131,3 +131,10 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Claude to validate Tower clear and defeat transitions. Keep activation
   gated on Tower, B01 and C22. In Studio verify collision groups, enemy hits,
   last-wave Burn clear, simultaneous defeat, disconnect and respawn.
+
+### Astra C23 victory contract
+
+- [x] Publish RunChanged.returnsAt and SkipReturn with a staged server adapter.
+- [ ] Bind once when G01 supplies skipReturn and the server deadline. Test
+  owner-only Skip versus timeout on two clients. B01 durable recovery,
+  C22, U01 and Studio verification remain activation dependencies.

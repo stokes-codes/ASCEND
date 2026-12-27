@@ -4,6 +4,7 @@
 export type PowerId = "Flame" | "Lightning" | "Frost"
 export type ActionId = "Basic" | "Dodge" | "Parry" | "Block" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
 export type ChoosePower = { powerId: PowerId }
+export type SkipReturn = { runId: string }
 export type StartRun = { modeId: "Solo" }
 -- requestId, when present, must be a string of at most 36 bytes.
 -- C16: the server must reject released on every action except Block, even false.
@@ -67,6 +68,8 @@ export type RunChanged = {
     version: number,
     revision: number,
     runId: string,
+    -- Cleared only. Absolute server seconds, unchanged on snapshot replay.
+    returnsAt: number?,
     floor: number,
     phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,
