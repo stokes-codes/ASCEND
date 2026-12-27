@@ -78,7 +78,8 @@ local function press(gate: Gate, id: string, now: number): (Answer, string?)
     if wait <= 0 then
         gate.queued = nil
         return "Send", nil
-    elseif wait > BUFFER then
+    elseif wait > BUFFER or id == "Parry" then
+        -- A parry is about timing, so it never happens later than the press.
         return "Refused", "Cooldown"
     elseif id ~= "Basic" or not gate.queued then
         -- Quick clicks must not push out a dodge or skill that is already waiting.
@@ -146,7 +147,7 @@ local function refused(gate: Gate, id: string, reason: string, now: number)
     if id == "Dodge" then
         gate.dashEndsAt = -math.huge
     end
-    if reason ~= "Cooldown" and reason ~= "Conflict" then
+    if id == "Parry" or (reason ~= "Cooldown" and reason ~= "Conflict") then
         return
     end
     -- It arrived a moment early, or during the recovery after a missed parry.
