@@ -33,9 +33,23 @@ local function partsNamed(model: any, name: string): { any }
 	return list
 end
 
+local function inVfxPool(instance: any): boolean
+	local current = instance
+	while current do
+		if current.Name == "AscendVfxPool" then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
 local function countClass(model: any, className: string): number
 	local n = 0
 	for _, child in model:GetDescendants() do
+		if inVfxPool(child) then
+			continue
+		end
 		if child.ClassName == className or (className == "BasePart" and child:IsA("BasePart")) then
 			n += 1
 		end
@@ -188,8 +202,8 @@ test("Sanctuary and Floor 1 stay inside mobile budgets", function()
 	if sanctuaryEmitters < 1 or sanctuaryEmitters > Theme.budgets.sanctuary.particleEmitters then
 		error(`Sanctuary emitters {sanctuaryEmitters} outside 1..6`)
 	end
-	if arenaEmitters < 1 or arenaEmitters > Theme.budgets.arena.particleEmitters then
-		error(`Arena emitters {arenaEmitters} outside 1..12`)
+	if arenaEmitters < 1 or arenaEmitters > 4 then
+		error(`Arena room emitters {arenaEmitters} exceed the 4-emitter room cap`)
 	end
 	equal(countClass(sanctuary, "Beam") + countClass(sanctuary, "Trail"), 0)
 	equal(countClass(arena.model, "Beam") + countClass(arena.model, "Trail"), 0)
@@ -224,7 +238,12 @@ test("Stalker look adds a tiny aura, eyes and layered plates", function()
 	root.Parent = model
 	Modules.StalkerLook.apply(model, root, "AscendEnemies")
 	assert(model:FindFirstChild("StalkerAura"), "tiny aura Highlight missing")
+	equal(model:FindFirstChild("StalkerRim"), nil, "only one Stalker Highlight")
 	assert(model:FindFirstChild("StalkerAuraShell"), "aura shell missing")
+	local shellPart = model:FindFirstChild("StalkerAuraShell")
+	if shellPart.Size.X > 1.5 or shellPart.Size.Z > 0.4 then
+		error("aura shell must stay behind the torso and off the arms")
+	end
 	assert(model:FindFirstChild("LookEyeL"), "left eye missing")
 	assert(model:FindFirstChild("LookEyeR"), "right eye missing")
 	assert(model:FindFirstChild("LookPauldronL"), "pauldron missing")
@@ -241,6 +260,40 @@ test("Stalker look adds a tiny aura, eyes and layered plates", function()
 	equal(shell.CanTouch, false)
 	local wisp = shell:FindFirstChild("StalkerAuraWisp")
 	assert(wisp, "aura wisp emitter missing")
+end)
+
+test("arena VFX pools are destroyed with the arena model", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local arenas = {}
+	for index = 1, 3 do
+		arenas[index] = Greybox.createArena(Vector3.new(index * 120, 100, -150), folder)
+	end
+	for _, arena in arenas do
+		arena.model:Destroy()
+	end
+	local leftover = 0
+	for _, child in folder:GetDescendants() do
+		if child.Name == "AscendVfxPool" then
+			leftover += 1
+		end
+	end
+	equal(leftover, 0, "leftover arena VFX pools")
+end)
+
+test("creating or closing arenas does not swap the shared Lighting preset", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local lighting = game:GetService("Lighting")
+	local clock = lighting.ClockTime
+	local first = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	local second = Greybox.createArena(Vector3.new(120, 100, -150), folder)
+	equal(lighting.ClockTime, clock, "arena create lighting")
+	first.model:Destroy()
+	equal(lighting.ClockTime, clock, "arena close lighting")
+	second.model:Destroy()
+	equal(lighting.ClockTime, clock, "second arena close lighting")
 end)
 
 test("hooded Keeper is optional visual dressing around the same marker", function()

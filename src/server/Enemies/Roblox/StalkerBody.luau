@@ -53,6 +53,9 @@ local function poolFor(parent: Instance): VfxPool.Pool
 	end
 	local created = VfxPool.create(parent, Theme.budgets.arena.vfxPool)
 	pools[parent] = created
+	parent.Destroying:Connect(function()
+		pools[parent] = nil
+	end)
 	return created
 end
 
@@ -209,6 +212,8 @@ local function addStrip(body: StalkerBody, shape: TellShape.Strip)
 end
 
 local function showTell(body: StalkerBody, tellId: string)
+    -- Finish spawn fade before a tell so pose and arm glow stay readable.
+    StalkerLook.finishMaterialize(body.model)
     clearMarkings(body)
     for _, shape in TellShape.strips(tellId) do
         addStrip(body, shape)
@@ -221,13 +226,13 @@ local function remove(body: StalkerBody, died: boolean)
         body.model:Destroy()
         return
     end
-    local ember = Color3.fromRGB(Theme.palette.ember.r, Theme.palette.ember.g, Theme.palette.ember.b)
+    local ash = Color3.fromRGB(Theme.palette.slateMid.r, Theme.palette.slateMid.g, Theme.palette.slateMid.b)
     for _, part in body.model:GetChildren() do
         if part:IsA("BasePart") then
             part.Anchored = true
             part.CanCollide = false
             part.CanQuery = false
-            TweenService:Create(part, TweenInfo.new(FADE_SECONDS), { Transparency = 1, Color = ember }):Play()
+            TweenService:Create(part, TweenInfo.new(FADE_SECONDS), { Transparency = 1, Color = ash }):Play()
         end
     end
     local aura = body.model:FindFirstChild("StalkerAura")

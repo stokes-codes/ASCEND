@@ -200,9 +200,8 @@ local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 	addSanctuaryLights(model, origin, keeper)
 	model.Parent = parent
 
-	if parent then
-		sanctuaryPool = VfxPool.create(parent, Theme.budgets.sanctuary.vfxPool)
-	end
+	sanctuaryPool = VfxPool.create(model, Theme.budgets.sanctuary.vfxPool)
+	-- One fixed server preset. Per-player Sanctuary/Floor looks stay staged for U01.
 	pcall(function()
 		LightingPresets.applySanctuary()
 	end)
@@ -283,7 +282,8 @@ local function dressArena(model: Model, origin: Vector3)
 	for index, offset in brazierOffsets do
 		local flame = GothicKit.brazier(model, origin + offset)
 		-- Four braziers carry wisps so Floor 1 stays inside the 12-emitter cap with Stalker auras.
-		if index <= 4 then
+		-- Two braziers carry wisps so Floor 1 can keep 4 room emitters plus Stalker/Burn motes.
+		if index <= 2 then
 			GothicKit.addAshEmitter(flame, 2, ember)
 		end
 	end
@@ -350,15 +350,9 @@ local function createArena(origin: Vector3, parent: Instance): Arena
 	addArenaLights(model, origin)
 	model.Parent = parent
 
-	arenaPools[model] = VfxPool.create(parent, Theme.budgets.arena.vfxPool)
+	arenaPools[model] = VfxPool.create(model, Theme.budgets.arena.vfxPool)
 	model.Destroying:Connect(function()
 		arenaPools[model] = nil
-		pcall(function()
-			LightingPresets.applySanctuary()
-		end)
-	end)
-	pcall(function()
-		LightingPresets.applyArena()
 	end)
 
 	local entrance = origin + Vector3.new(0, Layout.standHeight, 24)

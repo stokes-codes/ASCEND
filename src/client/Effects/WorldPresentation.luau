@@ -1,6 +1,7 @@
 --!strict
 -- Staged client presentation. Not registered in Bootstrap; U01 owns client boot.
--- Applies reduced-effects / mobile-safe lighting locally and keeps a client VFX pool ready.
+-- Per-player lighting and reduced-effects belong here once U01 registers the module.
+-- Theme.reducedEffects on the server is prototype-only shared state, not a shipped toggle.
 
 local function applyLocalOptions(reducedEffects: boolean, mobileSafe: boolean)
 	local lighting = game:GetService("Lighting")
@@ -16,6 +17,18 @@ local function applyLocalOptions(reducedEffects: boolean, mobileSafe: boolean)
 	end
 end
 
+local function applyLocalPreset(preset: "Sanctuary" | "CinderLanding")
+	local lighting = game:GetService("Lighting")
+	if preset == "Sanctuary" then
+		lighting.ClockTime = 17.6
+		lighting.Brightness = 1.55
+	else
+		lighting.ClockTime = 0.15
+		lighting.Brightness = 1.22
+	end
+end
+
 return table.freeze({
 	applyLocalOptions = applyLocalOptions,
+	applyLocalPreset = applyLocalPreset,
 })

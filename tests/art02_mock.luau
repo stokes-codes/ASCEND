@@ -216,6 +216,9 @@ game = {
 		if name == "Lighting" then
 			return lightingService
 		end
+		if name == "TweenService" then
+			return TweenService
+		end
 		error("unexpected service " .. name)
 	end,
 }
@@ -244,11 +247,24 @@ ColorSequence = {
 	end,
 }
 
+TweenInfo = {
+	new = function(...)
+		return { ... }
+	end,
+}
+
+TweenService = {
+	Create = function()
+		return {
+			Play = function() end,
+		}
+	end,
+}
+
 task = {
 	delay = function(_seconds: number, fn: () -> ())
 		fn()
 	end,
 	wait = function() end,
-	-- Idle aura loops must not run forever in the mock.
 	spawn = function(_fn: () -> ()) end,
 }

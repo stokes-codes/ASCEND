@@ -1,8 +1,9 @@
 --!strict
 -- Visual-only HollowStalker dressing. Core limb sizes and pose welds stay on StalkerBody.
 -- Toggle Theme.options.stalkerSilhouette between "chunky" and "lean".
--- Tiny aura glow is Highlight + a dim shell; it must never read as a tell.
+-- Tiny aura glow is one Highlight plus a small rear shell; it must never cover tell cues.
 
+local TweenService = game:GetService("TweenService")
 local Theme = require("./Theme")
 
 local function colorOf(rgb: Theme.Rgb): Color3
@@ -73,21 +74,13 @@ local function applyAura(model: Model, root: BasePart, collisionGroup: string)
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = model
 
-	-- Keep the older rim name so earlier ART-02 checks still find a silhouette edge.
-	local rim = Instance.new("Highlight")
-	rim.Name = "StalkerRim"
-	rim.FillTransparency = 1
-	rim.OutlineColor = colorOf(Theme.palette.violetAccent)
-	rim.OutlineTransparency = if reduced then 0.42 else 0.22
-	rim.DepthMode = Enum.HighlightDepthMode.Occluded
-	rim.Parent = model
-
+	-- Rear shell sits behind the torso so chest and arm tell glows stay readable.
 	local shell = addPlate(
 		model,
 		root,
 		"StalkerAuraShell",
-		Vector3.new(2.35, 2.7, 1.35),
-		CFrame.new(0, 0.15, 0),
+		Vector3.new(1.35, 1.55, 0.28),
+		CFrame.new(0, 0.2, 0.62),
 		collisionGroup,
 		colorOf(Theme.palette.auraAsh),
 		Enum.Material.Neon
@@ -150,21 +143,16 @@ local function startIdle(model: Model)
 	if not shell or not shell:IsA("BasePart") then
 		return
 	end
-	if Theme.getOptions().reducedEffects then
+	local options = Theme.getOptions()
+	if options.reducedEffects or options.mobileSafe then
 		return
 	end
-	task.spawn(function()
-		while model.Parent and shell.Parent do
-			local up = Theme.aura.shellTransparency - 0.06
-			shell.Transparency = up
-			task.wait(0.7)
-			if not shell.Parent then
-				break
-			end
-			shell.Transparency = Theme.aura.shellTransparency
-			task.wait(0.7)
-		end
-	end)
+	local tween = TweenService:Create(
+		shell,
+		TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Transparency = Theme.aura.shellTransparency - 0.06 }
+	)
+	tween:Play()
 end
 
 local function materialize(model: Model)
@@ -177,8 +165,20 @@ local function materialize(model: Model)
 	end
 end
 
+local function finishMaterialize(model: Model)
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
+			local target = child:GetAttribute("AscendFadeTarget")
+			if type(target) == "number" then
+				child.Transparency = target
+			end
+		end
+	end
+end
+
 return table.freeze({
 	apply = apply,
 	startIdle = startIdle,
 	materialize = materialize,
+	finishMaterialize = finishMaterialize,
 })

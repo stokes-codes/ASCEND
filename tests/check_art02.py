@@ -55,6 +55,13 @@ def static_checks() -> None:
     look = (ROOT / "src/server/Art/StalkerLook.luau").read_text(encoding="utf-8")
     if "StalkerAura" not in look or "StalkerAuraWisp" not in look:
         raise SystemExit("StalkerLook must add the tiny aura glow")
+    if 'highlight.Name = "StalkerRim"' in look:
+        raise SystemExit("StalkerLook must use one Highlight")
+    builder = (ROOT / "src/server/Art/WorldBuilder.luau").read_text(encoding="utf-8")
+    if "LightingPresets.applyArena" in builder:
+        raise SystemExit("Arena builders must not swap the shared Lighting preset")
+    if "VfxPool.create(model" not in builder:
+        raise SystemExit("Arena VFX pools must live on the arena model")
     if "HeroTowerGate" not in kit or "HeroCinderCrown" not in kit:
         raise SystemExit("GothicKit must add the room hero landmarks")
     if "ParticleEmitter" not in kit:
