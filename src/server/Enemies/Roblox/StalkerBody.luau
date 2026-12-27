@@ -1,15 +1,21 @@
 --!strict
--- Greybox HollowStalker: a server-owned Humanoid with placeholder parts and floor markings for its tells.
+-- HollowStalker body: server-owned Humanoid, readable tells, and ART-02 visual dressing.
+-- TellShape geometry, pose welds, fade time and combat collision stay on the greybox contract.
 local TweenService = game:GetService("TweenService")
 
+local StalkerLook = require("../../Art/StalkerLook")
+local Theme = require("../../Art/Theme")
+local VfxPool = require("../../Art/VfxPool")
 local StalkerPose = require("../StalkerPose")
 local TellShape = require("../TellShape")
 
 local ROOT_HEIGHT = 3
-local FADE_SECONDS = 0.4
-local CHARCOAL = Color3.fromRGB(45, 43, 48)
-local GOLD = Color3.fromRGB(235, 200, 110)
+local FADE_SECONDS = Theme.deathFadeSeconds
+local CHARCOAL = Color3.fromRGB(Theme.palette.stalkerBody.r, Theme.palette.stalkerBody.g, Theme.palette.stalkerBody.b)
+local GOLD = Color3.fromRGB(Theme.palette.tellGold.r, Theme.palette.tellGold.g, Theme.palette.tellGold.b)
+local OUTLINE = Color3.fromRGB(Theme.palette.tellOutline.r, Theme.palette.tellOutline.g, Theme.palette.tellOutline.b)
 local CHEST_SIZE = Vector3.new(0.7, 0.7, 0.2)
+local pools: { [Instance]: VfxPool.Pool } = {}
 -- Both relative to the root.
 local HIP_HEIGHT = -1
 local SHOULDER = Vector3.new(1.45, 1.1, 0)
@@ -34,9 +40,20 @@ local function addPart(model: Model, name: string, size: Vector3, offset: Vector
     part.TopSurface = Enum.SurfaceType.Smooth
     part.BottomSurface = Enum.SurfaceType.Smooth
     part.CanCollide = false
+    part.Material = Enum.Material.Basalt
     part.CFrame = CFrame.new(offset)
     part.Parent = model
     return part
+end
+
+local function poolFor(parent: Instance): VfxPool.Pool
+	local existing = pools[parent]
+	if existing then
+		return existing
+	end
+	local created = VfxPool.create(parent, Theme.budgets.arena.vfxPool)
+	pools[parent] = created
+	return created
 end
 
 local function create(enemyId: string, archetypeId: string, floorPosition: Vector3, collisionGroup: string, parent: Instance): StalkerBody
@@ -54,7 +71,8 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     addPart(model, "RightArm", Vector3.new(0.7, 3, 0.7), Vector3.new(1.45, -0.4, 0), CHARCOAL)
     addPart(model, "LeftLeg", Vector3.new(0.75, LEG_LENGTH, 0.9), Vector3.new(-LEG_OFFSET, -2, 0), CHARCOAL)
     addPart(model, "RightLeg", Vector3.new(0.75, LEG_LENGTH, 0.9), Vector3.new(LEG_OFFSET, -2, 0), CHARCOAL)
-    addPart(model, "Chest", CHEST_SIZE, Vector3.new(0, 0.5, -0.5), GOLD).Material = Enum.Material.Neon
+    local chest = addPart(model, "Chest", CHEST_SIZE, Vector3.new(0, 0.5, -0.5), GOLD)
+    chest.Material = Enum.Material.Neon
     local limbs: { [string]: Limb } = {}
     for _, part in model:GetChildren() do
         if part:IsA("Part") then
@@ -87,6 +105,8 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     model.PrimaryPart = root
     model:PivotTo(CFrame.new(floorPosition + Vector3.yAxis * ROOT_HEIGHT))
     model.Parent = parent
+    StalkerLook.apply(model, root, collisionGroup)
+    poolFor(parent).playSpawnAsh(floorPosition)
     root:SetNetworkOwner(nil)
     return { model = model, root = root, humanoid = humanoid, limbs = limbs, markings = {} }
 end
@@ -129,7 +149,7 @@ local function pose(body: StalkerBody, poseId: StalkerPose.PoseId)
     for _, name in { "LeftArm", "RightArm" } do
         local arm = body.limbs[name].part
         arm.Color = if target.armsGlow then GOLD else CHARCOAL
-        arm.Material = if target.armsGlow then Enum.Material.Neon else Enum.Material.Plastic
+        arm.Material = if target.armsGlow then Enum.Material.Neon else Enum.Material.Basalt
     end
     TweenService:Create(body.limbs.Chest.part, blend, {
         Color = CHARCOAL:Lerp(GOLD, target.chestGlow),
@@ -145,6 +165,25 @@ local function clearMarkings(body: StalkerBody)
 end
 
 local function addStrip(body: StalkerBody, shape: TellShape.Strip)
+    local cf = body.root.CFrame
+        * CFrame.Angles(0, math.rad(shape.degrees), 0)
+        * CFrame.new(0, 0.1 - ROOT_HEIGHT, -(shape.from + shape.to) / 2)
+    -- Dark outline sits under the gold strip. TellShape width, reach and arc stay unchanged.
+    local outline = Instance.new("Part")
+    outline.Name = "TellOutline"
+    outline.Anchored = true
+    outline.CanCollide = false
+    outline.CanQuery = false
+    outline.CanTouch = false
+    outline.CastShadow = false
+    outline.Material = Enum.Material.SmoothPlastic
+    outline.Color = OUTLINE
+    outline.Transparency = 0.2
+    outline.Size = Vector3.new(shape.width + 0.18, 0.08, shape.to - shape.from + 0.18)
+    outline.CFrame = cf * CFrame.new(0, -0.02, 0)
+    outline.Parent = body.model.Parent
+    table.insert(body.markings, outline)
+
     local strip = Instance.new("Part")
     strip.Name = "Tell"
     strip.Anchored = true
@@ -156,9 +195,7 @@ local function addStrip(body: StalkerBody, shape: TellShape.Strip)
     strip.Color = GOLD
     strip.Transparency = 0.45
     strip.Size = Vector3.new(shape.width, 0.1, shape.to - shape.from)
-    strip.CFrame = body.root.CFrame
-        * CFrame.Angles(0, math.rad(shape.degrees), 0)
-        * CFrame.new(0, 0.1 - ROOT_HEIGHT, -(shape.from + shape.to) / 2)
+    strip.CFrame = cf
     strip.Parent = body.model.Parent
     table.insert(body.markings, strip)
 end
@@ -183,6 +220,10 @@ local function remove(body: StalkerBody, died: boolean)
             part.CanQuery = false
             TweenService:Create(part, TweenInfo.new(FADE_SECONDS), { Transparency = 1 }):Play()
         end
+    end
+    local parent = body.model.Parent
+    if parent then
+        poolFor(parent).playDeathAsh(body.root.Position)
     end
     task.delay(FADE_SECONDS, function()
         body.model:Destroy()

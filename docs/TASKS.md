@@ -13,6 +13,7 @@
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
+| ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
 
 Owner approves each milestone.
 
@@ -221,3 +222,21 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   in-memory Floor 1 settlement and listener cleanup with simulated players.
 - [ ] Test real client arrival, missed initial snapshots (C13 pending), two
   Studio clients, victory timing and input devices. Durability remains a gate.
+
+## ART-02 — Sanctuary and Floor 1 art prototype
+
+Art-only staged prototype. Greybox collision, spawn pad, Keeper marker, Tower Gate,
+Floor 1 pillars, south gate, entrance and five Stalker spawn offsets stay on the
+existing contract. Decorative gothic dressing is non-colliding. Palette, lighting
+and owner look toggles live in `src/server/Art/Theme.luau`. Live Bootstrap stays
+inactive. ART-01 concept images are references only and are not committed.
+
+Static checks: `luau tests/art02.luau`, `python3 tests/check_art02.py`, existing
+Python/Luau suites, `luau-compile`, `rojo build`. Construction counts from the
+mock: Sanctuary 74 BaseParts and 1 shadowed / 2 unshadowed lights; Floor 1 114
+BaseParts and 1 shadowed / 4 unshadowed lights. These are not Studio measurements.
+
+Not run: Roblox Studio playtest, before/after screenshots S1–S8, mobile device
+budget measurement, tell readability with bloom reduced. Open owner picks remain
+`stalkerSilhouette` (`chunky` default, `lean` optional) and `keeperStyle`
+(`marker` default, `hooded` optional).

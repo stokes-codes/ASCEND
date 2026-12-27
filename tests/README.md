@@ -29,7 +29,10 @@ luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Eco
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
-luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau tests/*.luau
+luau tests/art02.luau
+python3 tests/check_art02.py
+luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
+luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau src/server/Art/*.luau src/client/Effects/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -73,6 +76,13 @@ The tower check drives TowerService with recorded calls: starting, clear, reward
 and their retries, defeat, the Sanctuary return and leaving at any point. Its last
 tests join it to the real CombatService and EnemyService. `Tower/Roblox` is only
 type checked. The greybox rooms, teleports and Sanctuary respawn need Studio.
+
+The ART-02 theme check covers palette anchors, tell-gold contrast on `#48454C`,
+layout contracts, mobile budget caps and owner look toggles. `check_art02.py`
+builds Sanctuary and CinderLanding in a Luau mock and checks spawn pad, entrance,
+pillars, five Stalker spawn offsets, non-colliding decor and part/light caps.
+Those counts are construction checks, not Studio measurements. Teleports, lighting
+feel, tell readability and device budgets still need a disposable Studio playtest.
 
 The progression check covers profiles, the C07 level table, XP and Gold grants and the
 C11 floor reward: bad input, repeated transactions, partial failure, leaving and

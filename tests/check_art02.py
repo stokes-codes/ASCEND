@@ -1,0 +1,93 @@
+"""Build ART-02 spaces in a Luau mock and check the greybox contract.
+
+Luau CLI modules cannot see Roblox globals, so this harness loads the art
+sources into one mocked environment. It is a static construction check, not a
+Studio playtest.
+"""
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+LUAU = "luau"
+
+MODULES = [
+    ("Theme", ROOT / "src/server/Art/Theme.luau"),
+    ("Layout", ROOT / "src/server/Art/Layout.luau"),
+    ("GothicKit", ROOT / "src/server/Art/GothicKit.luau"),
+    ("LightingPresets", ROOT / "src/server/Art/LightingPresets.luau"),
+    ("VfxPool", ROOT / "src/server/Art/VfxPool.luau"),
+    ("WorldBuilder", ROOT / "src/server/Art/WorldBuilder.luau"),
+    ("Greybox", ROOT / "src/server/Tower/Roblox/Greybox.luau"),
+]
+
+
+def static_checks() -> None:
+    greybox = (ROOT / "src/server/Tower/Roblox/Greybox.luau").read_text(encoding="utf-8")
+    bootstrap = (ROOT / "src/server/Bootstrap.server.luau").read_text(encoding="utf-8")
+    tell = (ROOT / "src/server/Enemies/TellShape.luau").read_text(encoding="utf-8")
+    pose = (ROOT / "src/server/Enemies/StalkerPose.luau").read_text(encoding="utf-8")
+    kit = (ROOT / "src/server/Art/GothicKit.luau").read_text(encoding="utf-8")
+    builder = (ROOT / "src/server/Art/WorldBuilder.luau").read_text(encoding="utf-8")
+    stalker = (ROOT / "src/server/Enemies/Roblox/StalkerBody.luau").read_text(encoding="utf-8")
+    if "WorldBuilder.createSanctuary" not in greybox or "WorldBuilder.createArena" not in greybox:
+        raise SystemExit("Greybox must keep the createSanctuary/createArena API")
+    if "Lifecycle.boot({})" not in bootstrap:
+        raise SystemExit("ART-02 must not activate live Bootstrap")
+    if "SWIPE_SLICES = 12" not in tell:
+        raise SystemExit("TellShape swipe geometry changed")
+    if "legSpread = 37" not in pose:
+        raise SystemExit("Stagger pose changed")
+    for flag in ("CanCollide = false", "CanQuery = false", "CanTouch = false", "Anchored = true"):
+        if flag not in kit:
+            raise SystemExit(f"GothicKit.decor missing {flag}")
+    for token in ('"Floor"', '"Wall"'):
+        if token not in kit:
+            raise SystemExit(f"GothicKit missing collision proxy {token}")
+    for token in ('"Trim"', '"TowerGate"', '"Keeper"', '"SpawnPad"', '"Pillar"', '"SouthGate"'):
+        if token not in builder:
+            raise SystemExit(f"WorldBuilder missing collision proxy {token}")
+    if "TellShape.strips" not in stalker:
+        raise SystemExit("StalkerBody must keep TellShape markings")
+    if (ROOT / "src/server/Art/Theme.luau").read_text(encoding="utf-8").find("tellGold") < 0:
+        raise SystemExit("Theme is missing tell gold")
+
+
+def rewrite(source: str) -> str:
+    replacements = {
+        'require("./Theme")': 'Modules.Theme',
+        'require("./Layout")': 'Modules.Layout',
+        'require("./GothicKit")': 'Modules.GothicKit',
+        'require("./LightingPresets")': 'Modules.LightingPresets',
+        'require("./VfxPool")': 'Modules.VfxPool',
+        'require("../../Art/WorldBuilder")': 'Modules.WorldBuilder',
+    }
+    for old, new in replacements.items():
+        source = source.replace(old, new)
+    return source
+
+
+def runtime_script() -> str:
+    mock = (ROOT / "tests/art02_mock.luau").read_text(encoding="utf-8")
+    assertions = (ROOT / "tests/art02_world.luau").read_text(encoding="utf-8")
+    chunks = [mock, "local Modules = {}"]
+    for name, path in MODULES:
+        source = rewrite(path.read_text(encoding="utf-8"))
+        chunks.append(f"Modules.{name} = (function()\n{source}\nend)()")
+    chunks.append(assertions)
+    return "\n".join(chunks)
+
+
+def main() -> int:
+    static_checks()
+    script = runtime_script()
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp) / "art02_runtime.luau"
+        path.write_text(script, encoding="utf-8")
+        completed = subprocess.run([LUAU, str(path)], cwd=ROOT)
+        return completed.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

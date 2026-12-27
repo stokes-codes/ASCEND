@@ -1,0 +1,209 @@
+-- ART-02 construction assertions. Loaded by tests/check_art02.py after the mock and art modules.
+local Greybox = Modules.Greybox
+local Theme = Modules.Theme
+local Layout = Modules.Layout
+
+local failures: { string } = {}
+local count = 0
+local function test(name: string, body: () -> ())
+	count += 1
+	local ok, err = pcall(body)
+	if not ok then
+		table.insert(failures, name .. "\n    " .. tostring(err))
+	end
+end
+local function equal(actual: any, expected: any, label: string?)
+	if actual ~= expected then
+		error(`{label or "value"}: expected {expected}, got {actual}`, 2)
+	end
+end
+local function near(actual: number, expected: number, label: string)
+	if math.abs(actual - expected) > 1e-4 then
+		error(`{label}: expected {expected}, got {actual}`, 2)
+	end
+end
+
+local function partsNamed(model: any, name: string): { any }
+	local list = {}
+	for _, child in model:GetDescendants() do
+		if child.Name == name then
+			table.insert(list, child)
+		end
+	end
+	return list
+end
+
+local function countClass(model: any, className: string): number
+	local n = 0
+	for _, child in model:GetDescendants() do
+		if child.ClassName == className or (className == "BasePart" and child:IsA("BasePart")) then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function countLights(model: any): (number, number)
+	local shadowed, unshadowed = 0, 0
+	for _, child in model:GetDescendants() do
+		if child.ClassName == "PointLight" or child.ClassName == "SpotLight" then
+			if child.Shadows then
+				shadowed += 1
+			else
+				unshadowed += 1
+			end
+		end
+	end
+	return shadowed, unshadowed
+end
+
+test("Sanctuary keeps the greybox floor, pad, keeper and gate", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local origin = Vector3.new(0, 100, 0)
+	local pad = Greybox.createSanctuary(origin, folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	assert(sanctuary, "Sanctuary model missing")
+	local floor = partsNamed(sanctuary, "Floor")[1]
+	equal(floor.Size.X, 40, "floor width")
+	equal(floor.Size.Z, 40, "floor depth")
+	near(floor.Position.Y + floor.Size.Y / 2, origin.Y, "floor top")
+	equal(pad.Name, "SpawnPad")
+	equal(pad.ClassName, "SpawnLocation")
+	equal(pad.Size.X, 8)
+	equal(pad.Size.Y, 0.4)
+	equal(pad.Size.Z, 8)
+	near(pad.Position.X, 0, "pad x")
+	near(pad.Position.Y, 100.2, "pad y")
+	near(pad.Position.Z, 10, "pad z")
+	equal(pad.Neutral, true)
+	equal(pad.Duration, 0)
+	local keeper = partsNamed(sanctuary, "Keeper")[1]
+	equal(keeper.Size.Y, 6)
+	near(keeper.Position.X, -9, "keeper x")
+	near(keeper.Position.Y, 103, "keeper y")
+	near(keeper.Position.Z, -8, "keeper z")
+	local gates = partsNamed(sanctuary, "TowerGate")
+	equal(#gates, 3)
+	local posts = 0
+	local lintel = false
+	for _, gate in gates do
+		if gate.Size.Y == 11 then
+			posts += 1
+			equal(math.abs(gate.Position.X), 4)
+			near(gate.Position.Y, 105.5, "gate post y")
+			near(gate.Position.Z, -19, "gate post z")
+		elseif gate.Size.X == 9.5 then
+			lintel = true
+			near(gate.Position.Y, 111.7, "lintel y")
+		end
+	end
+	equal(posts, 2)
+	equal(lintel, true)
+end)
+
+test("Floor 1 keeps pillars, south gate, entrance and five spawns", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local origin = Vector3.new(0, 100, -150)
+	local arena = Greybox.createArena(origin, folder)
+	equal(arena.model.Name, "CinderLanding")
+	local floor = partsNamed(arena.model, "Floor")[1]
+	equal(floor.Size.X, 80)
+	equal(floor.Size.Z, 60)
+	equal(floor.Color.r, 72)
+	equal(floor.Color.g, 69)
+	equal(floor.Color.b, 76)
+	local pillars = partsNamed(arena.model, "Pillar")
+	equal(#pillars, 2)
+	for _, pillar in pillars do
+		equal(pillar.Size.X, 6)
+		equal(pillar.Size.Y, 4.5)
+		equal(pillar.Size.Z, 6)
+		equal(math.abs(pillar.Position.X), 13)
+		near(pillar.Position.Y, 102.25, "pillar y")
+		near(pillar.Position.Z, -150, "pillar z")
+		equal(pillar.CanCollide, true)
+	end
+	local gates = partsNamed(arena.model, "SouthGate")
+	equal(#gates, 2)
+	for _, gate in gates do
+		equal(math.abs(gate.Position.X), 4)
+		near(gate.Position.Z, -150 + 29.7, "south gate z")
+	end
+	near(arena.entrance.Position.X, 0, "entrance x")
+	near(arena.entrance.Position.Y, 103.5, "entrance y")
+	near(arena.entrance.Position.Z, -126, "entrance z")
+	equal(#arena.spawnPoints, 5)
+	local expected = Layout.arena.spawnOffsets
+	for index, offset in expected do
+		near(arena.spawnPoints[index].X, origin.X + offset.x, "spawn x")
+		near(arena.spawnPoints[index].Y, origin.Y + offset.y, "spawn y")
+		near(arena.spawnPoints[index].Z, origin.Z + offset.z, "spawn z")
+	end
+end)
+
+test("decorative parts never collide, query or touch", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local arena = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	for _, modelName in { "Sanctuary", "CinderLanding" } do
+		local model = folder:FindFirstChild(modelName) or arena.model
+		for _, child in model:GetDescendants() do
+			if child:GetAttribute("AscendDecor") then
+				equal(child.Anchored, true, child.Name .. " anchored")
+				equal(child.CanCollide, false, child.Name .. " collide")
+				equal(child.CanQuery, false, child.Name .. " query")
+				equal(child.CanTouch, false, child.Name .. " touch")
+			end
+		end
+	end
+end)
+
+test("Sanctuary and Floor 1 stay inside mobile budgets", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	local arena = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	local sanctuaryParts = countClass(sanctuary, "BasePart")
+	local arenaParts = countClass(arena.model, "BasePart")
+	if sanctuaryParts > Theme.budgets.sanctuary.baseParts then
+		error(`Sanctuary BaseParts {sanctuaryParts} exceed 180`)
+	end
+	if arenaParts > Theme.budgets.arena.baseParts then
+		error(`Arena BaseParts {arenaParts} exceed 280`)
+	end
+	local sShadow, sFree = countLights(sanctuary)
+	local aShadow, aFree = countLights(arena.model)
+	if sShadow > 1 or sFree > 3 then
+		error(`Sanctuary lights shadowed={sShadow} unshadowed={sFree}`)
+	end
+	if aShadow > 1 or aFree > 4 then
+		error(`Arena lights shadowed={aShadow} unshadowed={aFree}`)
+	end
+	equal(countClass(sanctuary, "ParticleEmitter"), 0)
+	equal(countClass(arena.model, "ParticleEmitter"), 0)
+	equal(countClass(sanctuary, "Beam") + countClass(sanctuary, "Trail"), 0)
+	equal(countClass(arena.model, "Beam") + countClass(arena.model, "Trail"), 0)
+	print(`counts sanctuaryParts={sanctuaryParts} arenaParts={arenaParts} sanctuaryLights={sShadow}/{sFree} arenaLights={aShadow}/{aFree}`)
+end)
+
+test("hooded Keeper is optional visual dressing around the same marker", function()
+	Theme.resetOptions()
+	Theme.setOptions({ keeperStyle = "hooded" })
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	local keeper = partsNamed(sanctuary, "Keeper")[1]
+	equal(keeper.Size.X, 2)
+	equal(keeper.Transparency, 1)
+	assert(partsNamed(sanctuary, "KeeperHood")[1], "hooded Keeper figure missing")
+	Theme.resetOptions()
+end)
+
+if #failures > 0 then
+	error(`{count - #failures}/{count} passed\n` .. table.concat(failures, "\n"))
+end
+print(`{count} ART-02 world tests passed`)
