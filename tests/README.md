@@ -26,7 +26,7 @@ luau tests/tower_service.luau
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
-luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau tests/combat_input.luau
+luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
@@ -65,14 +65,18 @@ enemies and a fake world: attack windows, target choice, Burn, latency grace,
 encounter binding, defeat, respawn and server stalls. Request validation and the
 request limit belong to the C23 adapter check.
 The wiring check covers live StateChanged updates during a fight and the server's
-limit on how far a dodge may go. Walk speed, character loading and the frame loop
-need Studio once `Combat/Roblox/CombatRuntime` is registered.
+limit on how far a dodge may go, including a pull-back that stops at a wall on the
+dodge-start side and never past the cap. Walk
+speed, character loading and the frame loop need Studio once
+`Combat/Roblox/CombatRuntime` is registered. `groundDash` stays because EnemyRuntime
+still uses it for Stalker lunges.
 
 The combat input check covers the client half without Studio: when a press is sent,
 queued or refused, what an attack aims at, the path of a dodge along walls, and which
 server updates count as a hit or a parry. It also fails when a timing in
-`src/client/Combat/Timing.luau` differs from the server's Tuning. CombatController,
-CombatEffects, the keys, touch and gamepad need Studio:
+`src/client/Combat/Timing.luau` differs from the server's Tuning. The same file
+covers the pose-joint names, the clone guard and the one-time missing-remote warning.
+CombatController, CombatEffects, the keys, touch and gamepad need Studio:
 
 1. Click quickly near Stalkers beside and behind you. The character turns to one, the
    combo continues, and no "Not ready" message appears.

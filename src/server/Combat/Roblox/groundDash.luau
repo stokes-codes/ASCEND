@@ -1,5 +1,6 @@
 --!strict
 -- Moves a body a fixed distance along the ground without touching its vertical motion. Returns a cancel function.
+-- EnemyRuntime still uses this for Stalker lunges. Player dodges no longer call it.
 local function groundDash(root: BasePart, direction: vector, distance: number, duration: number): () -> ()
     local speed = distance / duration
     local attachment = Instance.new("Attachment")
