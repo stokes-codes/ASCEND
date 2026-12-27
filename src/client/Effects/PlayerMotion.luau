@@ -172,10 +172,16 @@ local function revive(state: State)
 end
 
 -- Sanctuary return sends no RunChanged. A replacement character means the last run is over.
+-- A frozen Floor / Checkpoint cue must not resume on the new body.
 local function leaveRun(state: State)
     state.runId = nil
     state.floor = nil
     state.phase = nil
+    if state.cue ~= "Death" then
+        state.cue = "None"
+        state.cueAge = 0
+        state.cueFloor = 0
+    end
 end
 
 -- Starts the matching floor or checkpoint sequence. Death keeps the body until revive.

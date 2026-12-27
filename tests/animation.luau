@@ -506,6 +506,9 @@ test("a dead Cleared character keeps its run phase across frames", function()
         check(PlayerMotion.cueKind(state) ~= "Death", "reset during Cleared does not start the collapse")
     end
     check(PlayerMotion.watchBody(state, false, false) == "Reset", "no character rebuilds motion")
+    PlayerMotion.revive(state)
+    PlayerMotion.leaveRun(state)
+    check(PlayerMotion.cueKind(state) == "None", "Sanctuary respawn drops a leftover floor cue")
 end)
 
 test("floor, checkpoint and death motion stay smooth from frame to frame", function()
