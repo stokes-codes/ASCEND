@@ -23,6 +23,24 @@ local function near(actual: number, expected: number, label: string)
 	end
 end
 
+local function addLimbs(model: any, root: any)
+	for _, name in { "Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Chest" } do
+		local part = Instance.new("Part")
+		part.Name = name
+		part.CFrame = root.CFrame
+		part.Parent = model
+	end
+end
+
+local function weldParent(part: any): any
+	for _, child in part:GetChildren() do
+		if child.ClassName == "Weld" or child.Name == "LookWeld" then
+			return child.Part0
+		end
+	end
+	return nil
+end
+
 local function partsNamed(model: any, name: string): { any }
 	local list = {}
 	for _, child in model:GetDescendants() do
@@ -236,6 +254,7 @@ test("Stalker look adds a tiny aura, eyes and layered plates", function()
 	root.Name = "HumanoidRootPart"
 	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
 	root.Parent = model
+	addLimbs(model, root)
 	Modules.StalkerLook.apply(model, root, "AscendEnemies")
 	assert(model:FindFirstChild("StalkerAura"), "tiny aura Highlight missing")
 	equal(model:FindFirstChild("StalkerRim"), nil, "only one Stalker Highlight")
@@ -260,6 +279,13 @@ test("Stalker look adds a tiny aura, eyes and layered plates", function()
 	equal(shell.CanTouch, false)
 	local wisp = shell:FindFirstChild("StalkerAuraWisp")
 	assert(wisp, "aura wisp emitter missing")
+	equal(weldParent(model:FindFirstChild("LookEyeL")).Name, "Head", "eye weld")
+	equal(weldParent(model:FindFirstChild("LookCrest")).Name, "Head", "crest weld")
+	equal(weldParent(model:FindFirstChild("LookPauldronL")).Name, "Torso", "pauldron weld")
+	equal(weldParent(shell).Name, "Torso", "aura weld")
+	equal(weldParent(model:FindFirstChild("LookClawL")).Name, "LeftArm", "claw weld")
+	equal(weldParent(model:FindFirstChild("LookKneeL")).Name, "LeftLeg", "knee weld")
+	equal(weldParent(model:FindFirstChild("LookChestRim")).Name, "Chest", "chest weld")
 end)
 
 test("a tell during spawn fade cancels tweens and restores target transparency", function()
@@ -273,7 +299,9 @@ test("a tell during spawn fade cancels tweens and restores target transparency",
 	local torso = Instance.new("Part")
 	torso.Name = "Torso"
 	torso.Transparency = 0
+	torso.CFrame = root.CFrame
 	torso.Parent = model
+	addLimbs(model, root)
 	Modules.StalkerLook.apply(model, root, "AscendEnemies")
 	Modules.StalkerLook.playMaterialize(model)
 	equal(torso.Transparency, 1, "fade starts invisible")
@@ -292,6 +320,7 @@ test("destroying a Stalker clears fade and idle tween tables", function()
 	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
 	root.Parent = model
 	model.Parent = folder
+	addLimbs(model, root)
 	Modules.StalkerLook.apply(model, root, "AscendEnemies")
 	Modules.StalkerLook.playMaterialize(model)
 	Modules.StalkerLook.startIdle(model)
@@ -311,6 +340,7 @@ test("spawn fade delay starts idle only when no tell cancelled it", function()
 	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
 	root.Parent = model
 	model.Parent = folder
+	addLimbs(model, root)
 	Modules.StalkerLook.apply(model, root, "AscendEnemies")
 	Modules.StalkerLook.playMaterialize(model)
 	flushDelayed()

@@ -34,7 +34,7 @@ Vector3 = {
 function cf(position: any, look: any?): any
 	local frame: any = { Position = position, LookVector = look or Vector3.zAxis }
 	function frame:Inverse()
-		return frame
+		return cf(Vector3.new(-(position.X or 0), -(position.Y or 0), -(position.Z or 0)), frame.LookVector)
 	end
 	function frame:Angles()
 		return frame

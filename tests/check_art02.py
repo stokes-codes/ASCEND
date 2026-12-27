@@ -59,6 +59,10 @@ def static_checks() -> None:
         raise SystemExit("StalkerLook must cancel spawn fade tweens before a tell")
     if "model.Destroying:Connect" not in look or "function cleanup" not in look:
         raise SystemExit("StalkerLook must clear tween tables when a model is destroyed")
+    if "weld.Part0 = parent" not in look or 'limb(model, "Head")' not in look:
+        raise SystemExit("StalkerLook decor must weld to animated limbs")
+    if "weld.Part0 = root" in look:
+        raise SystemExit("StalkerLook must not weld decor to the root")
     if 'highlight.Name = "StalkerRim"' in look:
         raise SystemExit("StalkerLook must use one Highlight")
     builder = (ROOT / "src/server/Art/WorldBuilder.luau").read_text(encoding="utf-8")
