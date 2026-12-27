@@ -330,6 +330,12 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         return { ok = true }
     end
 
+    -- In an encounter and alive. Internal, like GetEncounterPlayer.
+    function service.IsFighting(player: Player): boolean
+        local record = records[player]
+        return record ~= nil and record.encounterId ~= nil and not record.state.dead
+    end
+
     -- The living player bound to an encounter. Internal: enemies use it to find and hit their target.
     function service.GetEncounterPlayer(encounterId: string): Player?
         for player, record in records do
