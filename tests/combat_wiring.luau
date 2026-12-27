@@ -340,6 +340,18 @@ for _, p in {alice, bob} do
     assert(stack.combat.service.GetCombatState(p))
     assert(stack.tower.BeginRun(p, "Solo").ok)
 end
+-- Model Reset/fall via the same Humanoid.Died callback as the runtime.
+local function attachDeath(p)
+    local died
+    local humanoid = {
+        IsA = function(_, name) return name == "Humanoid" end,
+        Died = {Once = function(_, fn) died = fn end},
+    }
+    p.Character.WaitForChild = function() return humanoid end
+    p.CharacterAdded.fire(p.Character)
+    return assert(died)
+end
+local resetDuringVictory = attachDeath(alice)
 local firstId, secondId = runs.messages[1].value.encounterId, runs.messages[2].value.encounterId
 assert(firstId ~= secondId and runs.messages[1].owner == alice and runs.messages[2].owner == bob)
 local tell = {sourceId = "enemy1", tellId = "StalkerSwipe", duration = 0.55, startedAt = now, private = true}
@@ -355,6 +367,8 @@ hooks.hitPlayer(alice, 10000, "enemy1")
 hooks.onCleared(firstId)
 assert(not hooks.getEncounterPlayer(firstId) and #grants == 0)
 assert(runs.messages[4].value.phase == "Cleared" and runs.messages[4].owner == alice)
+resetDuringVictory()
+assert(loads[alice] == 1, "Reset during Cleared must wait for Tower")
 hooks.onTell(firstId, tell)
 hooks.hitPlayer(bob, 10000, "enemy2")
 now += 0.5
@@ -364,11 +378,15 @@ assert(grants[1][3] == 48 and grants[1][4] == 40)
 assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
 players.PlayerRemoving.fire(bob)
 hooks.onTell(secondId, tell)
-now += 3
+now += 6
 heartbeat.fire()
 assert(#tells.messages == 2 and #grants == 1 and #states.messages == 1)
 assert(states.messages[1].owner == alice and not stack.publishRun(alice))
 assert(loads[alice] == 2 and loads[bob] == 1)
+alice.Character = player().Character
+local resetInSanctuary = attachDeath(alice)
+resetInSanctuary()
+assert(loads[alice] == 3 and #grants == 1, "Ordinary Sanctuary reset must still load once")
 stack.combat.disconnectNetwork()
 print("C23 staged Tower composition passed")
 

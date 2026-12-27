@@ -119,3 +119,9 @@ change, validate all dependencies before disabling CharacterAutoLoads and
 starting this stack together. Roll back the switch and boot change together
 if the first join fails. A load that fails three times currently logs a warning
 and requires a rejoin. Decide on user-facing recovery before release.
+
+Joshua approved waiting for Tower's Skip or timeout when a player resets or
+falls during Cleared. The server marks the current character when Tower
+publishes Cleared. Its death cannot initiate another load. Replacement
+characters and other players remain independent. Leave clears the reference.
+This rule does not change grant processing or ordinary Sanctuary resets.
