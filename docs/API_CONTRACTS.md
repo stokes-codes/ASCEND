@@ -125,7 +125,7 @@ five seconds in workspace:GetServerTimeNow() time. Replays retain the same
 deadline. Clamp remaining seconds to [0, 5]. Missing deadlines never start
 a local timer. Defeat retains its separate two-second return.
 
-SkipReturn is a RemoteEvent. Send exactly one table containing only runId
+The canonical RemoteEvent path at activation is `ReplicatedStorage.ASCEND.Network.SkipReturn`. Send exactly one table containing only runId
 (the opaque 36-byte run GUID from RunChanged). The server derives the player
 from OnServerEvent. Bind SkipReturnAdapter once to TowerRuntime.skipReturn
 when available. Tower must check that player's current run ID and Cleared

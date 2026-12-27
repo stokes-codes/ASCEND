@@ -100,16 +100,22 @@ local function create(
             loading[player] = ticket
             -- Loading yields, so it must not run on the caller's thread.
             task.spawn(function()
-                for attempt = 1, 3 do
-                    if loading[player] ~= ticket or player.Parent ~= Players then return end
+                -- Keep a single retry worker until success or session cleanup.
+                local delaySeconds = 1
+                local attempt = 0
+                while loading[player] == ticket and player.Parent == Players do
+                    attempt += 1
                     -- Studio types this call as returning nothing, which hides pcall's error message.
                     local ok: boolean, err: any = (pcall :: any)(player.LoadCharacterAsync, player)
                     if loading[player] ~= ticket then return end
                     if ok or player.Parent ~= Players then break end
-                    warn(`[ASCEND] Character load {attempt} failed for {player.UserId}: {err}`)
-                    if attempt < 3 then task.wait(attempt) end
+                    if attempt <= 3 or attempt % 10 == 0 then
+                        warn(`[ASCEND] Character load {attempt} failed for {player.UserId}, retrying in {delaySeconds}s: {err}`)
+                    end
+                    task.wait(delaySeconds)
+                    delaySeconds = math.min(delaySeconds * 2, 30)
                 end
-                loading[player] = nil
+                if loading[player] == ticket then loading[player] = nil end
             end)
         end,
     }, enemies, onPlayerDefeated)
