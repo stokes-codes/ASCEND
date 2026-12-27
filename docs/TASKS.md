@@ -23,6 +23,7 @@ D01 is a docs/design proposal. Joshua approves or overrides before implementatio
 - [Slice 0 vertical slice](SLICE_0_VERTICAL_SLICE.md) — one floor, Flame, HollowStalker, combat, death, Sanctuary respawn
 - [Milestone 1 five-floor specification](MILESTONE_1_FIVE_FLOOR.md) — three powers, three archetypes, HollowSentinel, balance tables
 - [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — recorded decisions C01–C23
+- [Future attack library](FUTURE_ATTACK_LIBRARY.md) — idea backlog for higher floors, kept at Joshua's request; nothing in it is approved for building
 - [GitHub coordination](GITHUB_COORDINATION.md) — task tracking, labels, review routing
 - [Digest and handoff protocol](DIGEST_AND_HANDOFF.md) — proposal only; no scheduled automation
 - Pull request: https://github.com/stokes-codes/ASCEND/pull/6
@@ -289,3 +290,13 @@ unchanged. No Studio playtest is claimed.
 - Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
 - `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.
 
+
+### C13 recovery QA — Original Astra
+
+- [x] Exercise missing join and return snapshots with the real HUD revision
+  gate and server replay. Verify stale delivery, owner isolation, the victory
+  grace period and unchanged rewards in simulated play.
+- [x] Build an isolated [Studio recovery test](../tests/README.md#c13-missed-snapshot-test).
+- [ ] Record both PASS lines and return delay per player in single-client and
+  two-client Studio sessions. Pending victory and explicit return payloads
+  still require owner approval. Keep Bootstrap off.

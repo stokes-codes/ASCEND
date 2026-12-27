@@ -763,11 +763,11 @@ PC playtest is required. Touch and controller smoke pass are required before A02
 **Planned steps**
 
 1. On a phone-sized viewport or device, clear or at least enter Floors 1–5.
-2. Confirm health, mana, cooldowns, enemy health, Chill pips, and tell timer stay on screen.
+2. Confirm health, mana, cooldowns, world enemy health, and Chill pips stay on screen. The text tell timer stays hidden; tells read from pose and floor shape.
 3. Confirm contrast holds on charcoal / purple / gold.
 4. Mute audio. Confirm Lightning, Frost, Flame, Cantor, Warden, and Sentinel tells still read by shape and pose.
 5. Enable reduced effects if the setting exists. Confirm tell shapes and timing stay.
-6. Confirm ActionRejected text does not cover the tell timer.
+6. Confirm ActionRejected text does not cover world tell shapes.
 
 **Pass criteria**
 

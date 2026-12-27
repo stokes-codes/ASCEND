@@ -750,6 +750,18 @@ do
     assert(not pcall(session.create, config))
     local snapshots = net.StateChanged.messages
     assert(#snapshots == 2 and not snapshots[1].value.powerId)
+    -- Lose the initial delivery, then feed the actual replay to the HUD revision gate.
+    local ui = require("../../../client/UI/Slice0UIState")
+    local revisions = {}
+    local lostJoin = snapshots[1]
+    assert(lostJoin.owner == one and ui.canSendSnapshotRequest(3, 0))
+    now += 3
+    net.RequestSnapshot.OnServerEvent.fire(one, {version = 1})
+    assert(#snapshots == 3 and #net.RunChanged.messages == 0)
+    local replay = table.remove(snapshots)
+    assert(replay.owner == one and replay.value.revision > lostJoin.value.revision)
+    assert(ui.isCurrent(revisions, "state", replay.value))
+    assert(not ui.isCurrent(revisions, "state", lostJoin.value), "stale join accepted")
     net.StartRun.OnServerEvent.fire(two, {modeId = "Solo"})
     local refusal = net.RequestRejected.messages[1]
     assert(refusal.owner == two and refusal.value.request == "StartRun" and refusal.value.reason == "Unavailable")
@@ -771,7 +783,7 @@ do
     local runs = net.RunChanged.messages
     local function ask(who)
         local states, sent = #snapshots, #runs
-        now += 2
+        now += ui.snapshotRequestCooldown()
         net.RequestSnapshot.OnServerEvent.fire(who, {version = 1})
         local state = if #snapshots == states + 1 then snapshots[#snapshots] else nil
         local again = if #runs == sent + 1 then runs[#runs] else nil
@@ -784,14 +796,27 @@ do
     assert(state and state.owner == one and state.value.gold == 40 and state.value.revision > result.value.revision, "lost state")
     assert(again and again.owner == one and again.value.phase == "Cleared", "lost victory")
     assert(again.value.runId == cleared.runId and again.value.returnsAt == cleared.returnsAt)
+    local paidReplay = state.value
+    assert(ui.isCurrent(revisions, "state", paidReplay))
+    assert(not ui.victoryRecoveryReturned(true, true, again ~= nil, 2), "active victory dismissed")
     state, again = ask(two)
     assert(state and state.owner == two and state.value.gold == 0 and not again, "another player's run")
     now += 5
     heartbeat.fire()
     -- The return itself was sent too. Forget it, as the client did.
-    table.remove(snapshots)
+    local lostReturn = table.remove(snapshots)
+    assert(lostReturn.owner == one and lostReturn.value.revision > paidReplay.revision)
+    assert(ui.shouldRequestVictorySnapshot(cleared.phase, cleared.returnsAt, now, false, true))
     state, again = ask(one)
     assert(state and state.value.health == state.value.maxHealth and not again, "lost return")
+
+    assert(state.owner == one and ui.isCurrent(revisions, "state", state.value))
+    assert(not ui.isCurrent(revisions, "state", lostReturn.value), "stale return accepted")
+    local recovered = ui.isVictoryRecoveryState(true, paidReplay.revision, state.value.revision)
+    assert(not ui.victoryRecoveryReturned(true, recovered, again ~= nil, 0.99))
+    assert(ui.victoryRecoveryReturned(true, recovered, again ~= nil, 1), "Sanctuary never restored")
+    assert(state.value.gold == 40 and state.value.xp == 8 and state.value.level == 2)
+    print("C13 join and return replay, stale delivery and HUD recovery checks passed")
 
     local latePlayer = player()
     latePlayer.UserId = 303

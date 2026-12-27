@@ -5,33 +5,37 @@
 
 local Theme = {}
 
-export type Rgb = {number}
+export type Rgb = { number }
 
 local PALETTE_RGB = table.freeze({
-	obsidian = table.freeze({12, 10, 14}),
-	charcoal = table.freeze({24, 22, 28}),
-	slate = table.freeze({38, 34, 44}),
-	panel = table.freeze({28, 24, 34}),
-	panelRaised = table.freeze({42, 36, 50}),
-	gold = table.freeze({218, 180, 88}),
-	ember = table.freeze({232, 122, 48}),
-	parchment = table.freeze({238, 232, 220}),
-	ivory = table.freeze({246, 240, 228}),
-	muted = table.freeze({168, 158, 176}),
-	crimson = table.freeze({176, 48, 52}),
-	crimsonDeep = table.freeze({112, 28, 34}),
-	sapphire = table.freeze({62, 112, 186}),
-	sapphireDeep = table.freeze({32, 62, 118}),
-	xp = table.freeze({196, 154, 72}),
-	purple = table.freeze({135, 92, 170}),
-	locked = table.freeze({86, 80, 96}),
-	stroke = table.freeze({196, 158, 78}),
-	shadow = table.freeze({8, 6, 10}),
-	-- The defeat screen.
-	void = table.freeze({12, 6, 20}),
-	violetDeep = table.freeze({38, 15, 68}),
-	violet = table.freeze({168, 112, 232}),
-	lilac = table.freeze({218, 194, 248}),
+	obsidian = table.freeze({ 12, 10, 14 }),
+	charcoal = table.freeze({ 24, 22, 28 }),
+	slate = table.freeze({ 38, 34, 44 }),
+	panel = table.freeze({ 28, 24, 34 }),
+	panelRaised = table.freeze({ 42, 36, 50 }),
+	gold = table.freeze({ 218, 180, 88 }),
+	ember = table.freeze({ 232, 122, 48 }),
+	parchment = table.freeze({ 238, 232, 220 }),
+	ivory = table.freeze({ 246, 240, 228 }),
+	muted = table.freeze({ 168, 158, 176 }),
+	crimson = table.freeze({ 176, 48, 52 }),
+	crimsonDeep = table.freeze({ 112, 28, 34 }),
+	sapphire = table.freeze({ 62, 112, 186 }),
+	sapphireDeep = table.freeze({ 32, 62, 118 }),
+	xp = table.freeze({ 196, 154, 72 }),
+	purple = table.freeze({ 135, 92, 170 }),
+	locked = table.freeze({ 86, 80, 96 }),
+	stroke = table.freeze({ 196, 158, 78 }),
+	shadow = table.freeze({ 8, 6, 10 }),
+	silver = table.freeze({ 186, 190, 198 }),
+	silverDeep = table.freeze({ 92, 96, 108 }),
+	inset = table.freeze({ 16, 14, 20 }),
+	bevel = table.freeze({ 214, 196, 142 }),
+	-- Shared by the defeat screen, the HUD and the shop.
+	void = table.freeze({ 12, 6, 20 }),
+	violetDeep = table.freeze({ 38, 15, 68 }),
+	violet = table.freeze({ 168, 112, 232 }),
+	lilac = table.freeze({ 218, 194, 248 }),
 })
 
 Theme.paletteRgb = PALETTE_RGB
@@ -60,6 +64,13 @@ Theme.copy = table.freeze({
 	frostBody = "A later climb unlocks this path.",
 	enemies = "Foes",
 	skip = "SKIP",
+	shop = "Shop",
+	menu = "Menu",
+	floorPrefix = "FLOOR",
+	coins = "Coins",
+	level = "LEVEL",
+	buyCoinsTitle = "Buy Coins",
+	previewOnly = "Preview only. Purchases stay server-owned and are not wired.",
 })
 
 Theme.keybinds = table.freeze({
@@ -68,7 +79,7 @@ Theme.keybinds = table.freeze({
 	Parry = "F",
 	Block = "Q",
 	Skill1 = "E",
-} :: {[string]: string})
+} :: { [string]: string })
 
 Theme.controllerKeybinds = table.freeze({
 	Basic = "R2",
@@ -76,7 +87,7 @@ Theme.controllerKeybinds = table.freeze({
 	Parry = "X",
 	Block = "L1",
 	Skill1 = "Y",
-} :: {[string]: string})
+} :: { [string]: string })
 
 Theme.actionNames = table.freeze({
 	Basic = "BASIC",
@@ -84,7 +95,7 @@ Theme.actionNames = table.freeze({
 	Parry = "PARRY",
 	Block = "BLOCK",
 	Skill1 = "SWEEP",
-} :: {[string]: string})
+} :: { [string]: string })
 
 Theme.actionGlyphs = table.freeze({
 	Basic = "*",
@@ -92,13 +103,13 @@ Theme.actionGlyphs = table.freeze({
 	Parry = "O",
 	Block = "#",
 	Skill1 = "+",
-} :: {[string]: string})
+} :: { [string]: string })
 
 Theme.powerGlyphs = table.freeze({
 	Flame = "*",
 	Lightning = "/",
 	Frost = "+",
-} :: {[string]: string})
+} :: { [string]: string })
 
 local DEVELOPER_STRINGS = table.freeze({
 	"Enter tower  |  StartRun Solo",
@@ -108,7 +119,7 @@ local DEVELOPER_STRINGS = table.freeze({
 	"No active tell",
 })
 
-function Theme.developerFacingStrings(): {string}
+function Theme.developerFacingStrings(): { string }
 	return DEVELOPER_STRINGS
 end
 
@@ -157,11 +168,11 @@ function Theme.countUpValue(fromValue: number, toValue: number, elapsed: number,
 end
 
 function Theme.vitalsTopOffset(height: number?): number
-	-- Classic Roblox chat occupies the top-left. Keep bars below that band.
+	-- Kept for older layout callers. Combat HP now sits on the bottom-left band.
 	if type(height) == "number" and height == height and height > 0 then
-		return math.max(64, math.floor(height * 0.16))
+		return math.max(8, math.floor(height * 0.02))
 	end
-	return 96
+	return 16
 end
 
 export type LayoutRect = {
@@ -170,6 +181,24 @@ export type LayoutRect = {
 	w: number,
 	h: number,
 }
+
+function Theme.playfieldRect(width: number, height: number): LayoutRect
+	local viewW = if type(width) == "number" and width > 0 then width else 1280
+	local viewH = if type(height) == "number" and height > 0 then height else 720
+	return {
+		x = viewW * 0.15,
+		y = viewH * 0.15,
+		w = viewW * 0.70,
+		h = viewH * 0.70,
+	}
+end
+
+function Theme.floorLabel(floor: number?): string
+	if type(floor) ~= "number" or floor ~= floor then
+		return Theme.copy.sanctuary
+	end
+	return Theme.copy.floorPrefix .. " " .. tostring(math.max(1, math.floor(floor)))
+end
 
 function Theme.rectInside(rect: LayoutRect, width: number, height: number): boolean
 	return rect.x >= 0
@@ -184,40 +213,151 @@ function Theme.rectsOverlap(a: LayoutRect, b: LayoutRect): boolean
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 end
 
-function Theme.hudLayout(width: number, height: number): {[string]: LayoutRect}
+function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect }
 	local viewW = if type(width) == "number" and width > 0 then width else 1280
 	local viewH = if type(height) == "number" and height > 0 then height else 720
 	local margin = math.max(8, math.floor(math.min(viewW, viewH) * 0.02))
-	local vitalsTop = Theme.vitalsTopOffset(viewH)
-	local vitalsW = math.min(260, math.max(168, math.floor(viewW * 0.28)))
-	local vitalsH = math.min(64, math.max(48, math.floor(viewH * 0.12)))
-	local runW = math.min(200, math.floor(viewW * 0.22))
-	local runH = 32
-	local bossW = math.min(360, math.floor(viewW * 0.42))
-	local bossH = 36
-	local actionsW = math.min(math.floor(viewW - margin * 2), 280)
-	local actionsH = 48
+	local compact = viewH < 500 or viewW < 960
+	local topBand = viewH * 0.15
+	local bottomBandTop = viewH * 0.85
+
+	local progressW = math.min(if compact then 196 else 248, math.floor(viewW * 0.34))
+	local progressH = if compact then 50 else 76
+	if margin + progressH > topBand then
+		progressH = math.max(40, math.floor(topBand - margin))
+	end
+	local progressX = viewW - margin - progressW
+	local progressY = margin
+
+	local floorW = math.min(if compact then 128 else 156, math.floor(viewW * 0.22))
+	local floorH = if compact then 22 else 28
+	local floorX = math.floor((viewW - floorW) / 2)
+	local floorY = margin
+
+	local rejectW = math.min(if compact then 200 else 240, math.floor(viewW * 0.28))
+	local rejectH = if compact then 22 else 28
+	local rejectX = math.floor((viewW - rejectW) / 2)
+	local rejectY = floorY + floorH + 4
+	if rejectY + rejectH > topBand then
+		rejectY = math.max(margin, math.floor(topBand - rejectH))
+	end
+
+	local vitalsW = math.min(if compact then 228 else 332, math.floor(viewW * 0.36))
+	local vitalsH = if compact then 48 else 68
+	local menuW = if compact then 96 else 120
+	local menuH = 48
+	local slot = if compact then 48 else 58
+	local gap = if compact then 6 else 8
+	local actionsW = slot * 5 + gap * 4
+	local actionsH = slot
+	local bottomH = math.max(vitalsH, actionsH, menuH)
+	local bottomY = viewH - margin - bottomH
+	if bottomY < bottomBandTop then
+		bottomY = math.floor(bottomBandTop)
+		bottomH = math.max(44, viewH - margin - bottomY)
+		vitalsH = math.min(vitalsH, bottomH)
+		actionsH = math.min(actionsH, bottomH)
+		slot = math.min(slot, actionsH)
+		actionsW = slot * 5 + gap * 4
+	end
+
+	local vitalsX = margin
+	local vitalsY = viewH - margin - vitalsH
+	local actionsX = math.floor((viewW - actionsW) / 2)
 	local actionsY = viewH - margin - actionsH
-	local vitalsBottom = vitalsTop + vitalsH
+	local menuX = viewW - margin - menuW
+	local menuY = viewH - margin - menuH
+	if vitalsY < bottomBandTop then
+		vitalsY = math.ceil(bottomBandTop)
+		vitalsH = math.max(40, viewH - margin - vitalsY)
+	end
+	if actionsY < bottomBandTop then
+		actionsY = math.ceil(bottomBandTop)
+		actionsH = math.max(40, viewH - margin - actionsY)
+	end
+	if menuY < bottomBandTop then
+		menuY = math.ceil(bottomBandTop)
+	end
+
+	if viewH > viewW or viewW < 560 then
+		-- Portrait stacks the ability row above HP and the menu chip so the
+		-- three bottom widgets stay disjoint and inside the lower band.
+		actionsW = math.min(actionsW, viewW - margin * 2)
+		slot = math.max(40, math.floor((actionsW - gap * 4) / 5))
+		actionsW = slot * 5 + gap * 4
+		actionsH = slot
+		actionsX = math.floor((viewW - actionsW) / 2)
+		actionsY = viewH - margin - actionsH
+		vitalsW = math.min(vitalsW, math.floor(viewW * 0.52))
+		vitalsX = margin
+		vitalsY = actionsY - 6 - vitalsH
+		menuX = viewW - margin - menuW
+		menuY = vitalsY + math.max(0, math.floor((vitalsH - menuH) / 2))
+		if vitalsY < bottomBandTop then
+			vitalsY = math.floor(bottomBandTop)
+			menuY = vitalsY
+		end
+	else
+		if vitalsX + vitalsW + 8 > actionsX then
+			vitalsW = math.max(148, actionsX - 8 - vitalsX)
+		end
+		if actionsX + actionsW + 8 > menuX then
+			local available = menuX - 8 - actionsX
+			if available > 0 then
+				actionsW = available
+				slot = math.max(40, math.floor((actionsW - gap * 4) / 5))
+				actionsW = slot * 5 + gap * 4
+				actionsH = slot
+				actionsX = math.floor((viewW - actionsW) / 2)
+				actionsY = viewH - margin - actionsH
+			end
+		end
+	end
+
+	local runW = floorW
+	local runH = floorH
+	local bossW = math.min(if compact then 240 else 360, math.floor(viewW * 0.42))
+	local bossH = if compact then 28 else 36
+	local bossY = floorY + floorH + 4
+	if bossY + bossH > topBand then
+		bossY = math.max(margin, math.floor(topBand - bossH))
+	end
+
+	local topReserve = math.max(progressY + progressH, floorY + floorH, rejectY + rejectH) + margin
+	local bottomReserve = viewH - math.min(vitalsY, actionsY, menuY) + margin
 	local sanctW = math.min(math.floor(viewW * 0.88), 640)
-	local sanctTop = vitalsBottom + margin
-	local sanctBottom = viewH - margin
-	local sanctH = math.max(220, math.min(360, sanctBottom - sanctTop))
-	if sanctTop + sanctH > sanctBottom then
-		sanctH = math.max(180, sanctBottom - sanctTop)
+	local sanctTop = topReserve
+	local sanctBottom = viewH - bottomReserve
+	local availableH = math.max(160, sanctBottom - sanctTop)
+	local sanctH = math.min(if compact then 280 else 360, availableH)
+	sanctH = math.max(math.min(200, availableH), sanctH)
+	if sanctH > availableH then
+		sanctH = availableH
 	end
-	local sanctY = sanctTop + math.max(0, math.floor((sanctBottom - sanctTop - sanctH) / 2))
-	local resultH = math.min(200, math.floor(viewH * 0.40))
-	local resultY = math.max(vitalsBottom + margin, math.floor((viewH - resultH) / 2))
-	if resultY + resultH > viewH - margin then
-		resultY = math.max(margin, viewH - margin - resultH)
+	local sanctY = sanctTop + math.max(0, math.floor((availableH - sanctH) / 2))
+
+	local shopW = math.min(math.floor(viewW * 0.92), if compact then 760 else 820)
+	local shopH = math.min(if compact then 300 else 460, availableH)
+	shopH = math.max(math.min(220, availableH), shopH)
+	local shopY = sanctTop + math.max(0, math.floor((availableH - shopH) / 2))
+
+	local resultH = math.min(if compact then 168 else 200, math.floor(viewH * 0.40))
+	local resultY = math.max(topReserve, math.floor((viewH - resultH) / 2))
+	if resultY + resultH > viewH - bottomReserve then
+		resultY = math.max(margin, viewH - bottomReserve - resultH)
 	end
+
 	return {
-		vitals = { x = margin, y = vitalsTop, w = vitalsW, h = vitalsH },
-		run = { x = math.floor((viewW - runW) / 2), y = margin, w = runW, h = runH },
-		enemies = { x = math.floor((viewW - bossW) / 2), y = margin + runH + 6, w = bossW, h = bossH },
+		progress = { x = progressX, y = progressY, w = progressW, h = progressH },
+		floor = { x = floorX, y = floorY, w = floorW, h = floorH },
+		reject = { x = rejectX, y = rejectY, w = rejectW, h = rejectH },
+		vitals = { x = vitalsX, y = vitalsY, w = vitalsW, h = vitalsH },
+		run = { x = floorX, y = floorY, w = runW, h = runH },
+		enemies = { x = math.floor((viewW - bossW) / 2), y = bossY, w = bossW, h = bossH },
 		sanctuary = { x = math.floor((viewW - sanctW) / 2), y = sanctY, w = sanctW, h = sanctH },
-		actions = { x = math.floor((viewW - actionsW) / 2), y = actionsY, w = actionsW, h = actionsH },
+		shop = { x = math.floor((viewW - shopW) / 2), y = shopY, w = shopW, h = shopH },
+		actions = { x = actionsX, y = actionsY, w = actionsW, h = actionsH },
+		menu = { x = menuX, y = menuY, w = menuW, h = menuH },
 		result = {
 			x = math.floor(viewW * 0.08),
 			y = resultY,
@@ -272,6 +412,27 @@ function Theme.defeatLayout(width: number, height: number): {[string]: LayoutRec
 		rule = { x = (width - ruleW) / 2, y = height * 0.35, w = ruleW, h = 2 },
 		note = { x = width * 0.1, y = height * 0.86, w = width * 0.8, h = 20 },
 	}
+end
+
+function Theme.sanctuaryCardBand(panelH: number): (number, number)
+	local height = if type(panelH) == "number" and panelH > 0 then panelH else 280
+	local compact = height < 240
+	local top = if compact then 86 else 102
+	local bottom = if compact then 56 else 60
+	local band = math.max(64, height - top - bottom)
+	return top, band
+end
+
+function Theme.hudKeepsPlayfieldClear(width: number, height: number): boolean
+	local layout = Theme.hudLayout(width, height)
+	local playfield = Theme.playfieldRect(width, height)
+	for _, name in ipairs({ "progress", "floor", "vitals", "actions", "menu" }) do
+		local rect = layout[name]
+		if rect ~= nil and Theme.rectsOverlap(rect, playfield) then
+			return false
+		end
+	end
+	return true
 end
 
 function Theme.skipMinSize(): (number, number)
@@ -360,7 +521,7 @@ function Theme.color(name: string): Color3?
 	if not Theme.hasRobloxVisuals() then
 		return nil
 	end
-	local entry = (PALETTE_RGB :: {[string]: Rgb})[name]
+	local entry = (PALETTE_RGB :: { [string]: Rgb })[name]
 	if entry == nil then
 		return nil
 	end
@@ -382,8 +543,8 @@ function Theme.getTweenService(): any
 	return nil
 end
 
-local activeTweens: {[any]: any} = {}
-local tweenConnections: {[any]: any} = {}
+local activeTweens: { [any]: any } = {}
+local tweenConnections: { [any]: any } = {}
 
 function Theme.cancelTween(instance: any)
 	if instance == nil then
@@ -405,7 +566,13 @@ function Theme.cancelTween(instance: any)
 	end
 end
 
-function Theme.tween(instance: any, duration: number, props: {[string]: any}, easingStyle: any?, easingDirection: any?): boolean
+function Theme.tween(
+	instance: any,
+	duration: number,
+	props: { [string]: any },
+	easingStyle: any?,
+	easingDirection: any?
+): boolean
 	if instance == nil or type(props) ~= "table" then
 		return false
 	end
@@ -689,26 +856,72 @@ function Theme.styleLabel(label: TextLabel, size: number, colorName: string, tit
 	end
 end
 
+function Theme.panelCornerRadius(): number
+	return 16
+end
+
+function Theme.buttonCornerRadius(): number
+	return 12
+end
+
+function Theme.tabCornerRadius(): number
+	return 18
+end
+
+function Theme.applyBevel(panel: GuiObject)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	Theme.applyStroke(panel, "violet", 1.6)
+	local inner = Instance.new("Frame")
+	inner.Name = "BevelInset"
+	inner.BackgroundTransparency = 1
+	inner.BorderSizePixel = 0
+	inner.Position = UDim2.fromOffset(3, 3)
+	inner.Size = UDim2.new(1, -6, 1, -6)
+	inner.Active = false
+	inner.Parent = panel
+	Theme.applyCorner(inner, 12)
+	Theme.applyStroke(inner, "lilac", 1)
+end
+
 function Theme.stylePanel(panel: Frame)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("panel")
+	local fill = Theme.color("void")
 	if fill ~= nil then
 		panel.BackgroundColor3 = fill
 	end
-	panel.BackgroundTransparency = 0.08
+	panel.BackgroundTransparency = 0.04
 	panel.BorderSizePixel = 0
-	Theme.applyCorner(panel, 10)
-	Theme.applyStroke(panel, "stroke", 1.4)
-	Theme.applyVerticalGradient(panel, "panelRaised", "obsidian")
+	Theme.applyCorner(panel, Theme.panelCornerRadius())
+	Theme.applyBevel(panel)
+	Theme.applyVerticalGradient(panel, "violetDeep", "void")
+end
+
+function Theme.styleOrnateSlot(slot: GuiObject)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local fill = Theme.color("void")
+	if fill ~= nil then
+		slot.BackgroundColor3 = fill
+	end
+	slot.BackgroundTransparency = 0.04
+	slot.BorderSizePixel = 0
+	Theme.applyCorner(slot, 14)
+	Theme.applyBevel(slot)
+	Theme.applyVerticalGradient(slot, "violetDeep", "void")
 end
 
 function Theme.styleButton(button: TextButton, accentName: string?)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color(if accentName == "ember" then "ember" else "slate")
+	local primary = accentName == "violet" or accentName == "ember"
+	local locked = accentName == "locked"
+	local fill = Theme.color(if locked then "locked" elseif primary then "violetDeep" else "void")
 	if fill ~= nil then
 		button.BackgroundColor3 = fill
 	end
@@ -720,8 +933,19 @@ function Theme.styleButton(button: TextButton, accentName: string?)
 	if text ~= nil then
 		button.TextColor3 = text
 	end
-	Theme.applyCorner(button, 8)
-	Theme.applyStroke(button, accentName or "purple", 1.2)
+	Theme.applyCorner(button, Theme.buttonCornerRadius())
+	Theme.applyStroke(button, if locked then "locked" elseif primary then "lilac" else "violet", 1.4)
+end
+
+function Theme.styleTab(button: TextButton)
+	Theme.styleButton(button, "violet")
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local corner = button:FindFirstChildOfClass("UICorner")
+	if corner ~= nil then
+		corner.CornerRadius = UDim.new(0, Theme.tabCornerRadius())
+	end
 end
 
 local function ensureScale(target: GuiObject): UIScale?
@@ -754,13 +978,17 @@ function Theme.bindClickMotion(button: any)
 	local function showHover()
 		hovering = true
 		if not pressed and not Theme.reducedMotionEnabled() then
-			Theme.tween(scale, 0.12, {Scale = Theme.clickHoverScale()})
+			Theme.tween(scale, 0.12, { Scale = Theme.clickHoverScale() })
 		end
 	end
 	local function showRest()
 		hovering = false
 		if not pressed then
-			Theme.tween(scale, 0.12, {Scale = Theme.clickRestScale()})
+			if Theme.reducedMotionEnabled() then
+				scale.Scale = Theme.clickRestScale()
+				return
+			end
+			Theme.tween(scale, 0.12, { Scale = Theme.clickRestScale() })
 		end
 	end
 	local function press()
@@ -769,7 +997,7 @@ function Theme.bindClickMotion(button: any)
 			scale.Scale = Theme.clickPressScale()
 			return
 		end
-		Theme.tween(scale, 0.07, {Scale = Theme.clickPressScale()})
+		Theme.tween(scale, 0.07, { Scale = Theme.clickPressScale() })
 	end
 	local function release()
 		pressed = false
@@ -781,17 +1009,23 @@ function Theme.bindClickMotion(button: any)
 			return Enum.EasingStyle.Back
 		end)
 		if bounceOk then
-			Theme.tween(scale, 0.1, {Scale = Theme.clickBounceScale()}, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			Theme.tween(
+				scale,
+				0.1,
+				{ Scale = Theme.clickBounceScale() },
+				Enum.EasingStyle.Back,
+				Enum.EasingDirection.Out
+			)
 			task.delay(0.1, function()
 				if button.Parent == nil or scale.Parent == nil then
 					return
 				end
 				if not pressed then
-					Theme.tween(scale, 0.1, {Scale = restScale()})
+					Theme.tween(scale, 0.1, { Scale = restScale() })
 				end
 			end)
 		else
-			Theme.tween(scale, 0.12, {Scale = restScale()})
+			Theme.tween(scale, 0.12, { Scale = restScale() })
 		end
 	end
 	button.MouseEnter:Connect(showHover)
@@ -804,25 +1038,28 @@ function Theme.bindClickMotion(button: any)
 		pressed = false
 		showRest()
 	end)
+	local pointerPress = false
 	local function isPressInput(input: InputObject): boolean
 		return input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
 			or input.KeyCode == Enum.KeyCode.ButtonA
 	end
-	button.MouseButton1Down:Connect(press)
-	button.MouseButton1Up:Connect(release)
+	-- MouseButton1Down/Up also fire with InputBegan/Ended, so one click used to
+	-- press and release two or three times. Pointer input owns press/release.
 	button.InputBegan:Connect(function(input: InputObject)
 		if isPressInput(input) then
+			pointerPress = true
 			press()
 		end
 	end)
 	button.InputEnded:Connect(function(input: InputObject)
 		if isPressInput(input) then
+			pointerPress = false
 			release()
 		end
 	end)
 	button.Activated:Connect(function()
-		if pressed then
+		if pressed or pointerPress then
 			return
 		end
 		press()
@@ -847,13 +1084,37 @@ function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restCol
 	end
 	local function showHover()
 		if hover ~= nil then
-			Theme.tween(button, 0.12, {BackgroundColor3 = hover})
+			if Theme.reducedMotionEnabled() then
+				button.BackgroundColor3 = hover
+			else
+				Theme.tween(button, 0.12, { BackgroundColor3 = hover })
+			end
+		end
+		local stroke = button:FindFirstChildOfClass("UIStroke")
+		if stroke ~= nil then
+			if Theme.reducedMotionEnabled() then
+				stroke.Thickness = 2.2
+			else
+				Theme.tween(stroke, 0.12, { Thickness = 2.2 })
+			end
 		end
 	end
 	local function showRest()
 		local rest = restColor()
 		if rest ~= nil then
-			Theme.tween(button, 0.12, {BackgroundColor3 = rest})
+			if Theme.reducedMotionEnabled() then
+				button.BackgroundColor3 = rest
+			else
+				Theme.tween(button, 0.12, { BackgroundColor3 = rest })
+			end
+		end
+		local stroke = button:FindFirstChildOfClass("UIStroke")
+		if stroke ~= nil then
+			if Theme.reducedMotionEnabled() then
+				stroke.Thickness = 1.4
+			else
+				Theme.tween(stroke, 0.12, { Thickness = 1.4 })
+			end
 		end
 	end
 	button.MouseEnter:Connect(showHover)
@@ -870,7 +1131,7 @@ function Theme.setBarFill(fill: Frame, ratio: number, animate: boolean)
 	end
 	local goal = UDim2.new(clamped, 0, 1, 0)
 	if animate then
-		Theme.tween(fill, 0.18, {Size = goal})
+		Theme.tween(fill, 0.18, { Size = goal })
 	else
 		fill.Size = goal
 	end
@@ -883,10 +1144,10 @@ type PanelRuntime = {
 	restTransparency: number,
 	destroyBound: boolean,
 	onClosed: (() -> ())?,
-	suppressed: {GuiButton}?,
+	suppressed: { GuiButton }?,
 }
 
-local panelRuntime: {[any]: PanelRuntime} = {}
+local panelRuntime: { [any]: PanelRuntime } = {}
 
 local function readPanelRuntime(panel: GuiObject): PanelRuntime
 	local existing = panelRuntime[panel]
@@ -921,7 +1182,7 @@ end
 
 local function suppressPanelButtons(panel: GuiObject, runtime: PanelRuntime)
 	restorePanelButtons(runtime)
-	local suppressed: {GuiButton} = {}
+	local suppressed: { GuiButton } = {}
 	pcall(function()
 		for _, descendant in ipairs(panel:GetDescendants()) do
 			if descendant:IsA("GuiButton") and descendant.Active then
@@ -1047,10 +1308,10 @@ function Theme.playPanelOpen(panel: any)
 		scale.Scale = Theme.panelOpenFromScale()
 	end
 	panel.BackgroundTransparency = math.clamp(runtime.restTransparency + 0.28, 0, 1)
-	local faded = Theme.tween(panel, Theme.panelOpenDuration(), {BackgroundTransparency = runtime.restTransparency})
+	local faded = Theme.tween(panel, Theme.panelOpenDuration(), { BackgroundTransparency = runtime.restTransparency })
 	local scaled = false
 	if scale ~= nil then
-		scaled = Theme.tween(scale, Theme.panelOpenDuration(), {Scale = Theme.panelRestScale()})
+		scaled = Theme.tween(scale, Theme.panelOpenDuration(), { Scale = Theme.panelRestScale() })
 	end
 	local function finish()
 		if panelRuntime[panel] ~= runtime or runtime.token ~= token then
@@ -1125,10 +1386,10 @@ function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
 		bindPanelDestroy(panel, runtime)
 		return
 	end
-	local faded = Theme.tween(panel, Theme.panelCloseDuration(), {BackgroundTransparency = 1})
+	local faded = Theme.tween(panel, Theme.panelCloseDuration(), { BackgroundTransparency = 1 })
 	local scaled = false
 	if scale ~= nil then
-		scaled = Theme.tween(scale, Theme.panelCloseDuration(), {Scale = Theme.panelCloseToScale()})
+		scaled = Theme.tween(scale, Theme.panelCloseDuration(), { Scale = Theme.panelCloseToScale() })
 	end
 	local function finish()
 		if panelRuntime[panel] ~= runtime or runtime.token ~= token then
@@ -1152,6 +1413,22 @@ function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
 	bindPanelDestroy(panel, runtime)
 end
 
+function Theme.playTabSwap(panel: any)
+	if panel == nil or not Theme.hasRobloxVisuals() then
+		return
+	end
+	local scale = ensureScale(panel)
+	if scale == nil then
+		return
+	end
+	if Theme.reducedMotionEnabled() then
+		scale.Scale = Theme.panelRestScale()
+		return
+	end
+	scale.Scale = 0.96
+	Theme.tween(scale, 0.14, { Scale = Theme.panelRestScale() })
+end
+
 function Theme.playEntrance(panel: any)
 	Theme.playPanelOpen(panel)
 end
@@ -1165,7 +1442,7 @@ function Theme.playPulse(target: any)
 		return
 	end
 	scale.Scale = Theme.clickBounceScale()
-	Theme.tween(scale, 0.16, {Scale = Theme.panelRestScale()})
+	Theme.tween(scale, 0.16, { Scale = Theme.panelRestScale() })
 end
 
 return table.freeze(Theme)

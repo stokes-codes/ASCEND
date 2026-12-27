@@ -598,7 +598,7 @@ Approved owner decision: reliable reward recovery is required. A 10-second cutof
 
 U01 displays snapshots only. Clients display `StateChanged`, `RunChanged`, `CombatTell`, and `ActionRejected` only. Clients never author health, damage, XP, Gold, tells, or encounter IDs.
 
-Required readable data: health and max health; mana and max mana; Flame selected; cooldowns for Basic, Dodge, Parry, Skill1; `isDodging`, `isParrying`, `isBlocking`, `isStunned`; floor number and run phase; each living enemy’s health / max health; active tell; death and Sanctuary return; local ActionRejected reason.
+Required readable data: health and max health; mana and max mana; Flame selected; cooldowns for Basic, Dodge, Parry, Skill1; `isDodging`, `isParrying`, `isBlocking`, `isStunned`; floor number and run phase; each living enemy’s health / max health; active tell; death and Sanctuary return; local ActionRejected reason. Combat HUD presentation keeps the Foes list, text tell box, flag chips, backup HP rows, and combat Run label hidden. Enemy health reads on world BillboardGui bars. Tells read from pose and the server floor shape. A stun still dims the ability slots.
 
 ### 5.1 StateChanged
 
