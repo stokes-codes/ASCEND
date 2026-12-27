@@ -268,6 +268,75 @@ test("a hit throws the player back for a moment, but not behind a raised guard",
     near(move(guarded, 0.06, {}).Waist.pitch, 0, 1e-6, "no body reaction behind Block")
 end)
 
+-- Ends of a run
+local function after(phase: string, seconds: number, input: any): (any, number)
+    local state = PlayerMotion.new()
+    move(state, 1, input)
+    PlayerMotion.watchRun(state, "run", phase)
+    move(state, seconds - FRAME, input)
+    return PlayerMotion.step(state, {
+        deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false,
+    })
+end
+
+test("a defeated player falls flat, reaches the floor and stays down", function()
+    local early, partly = after("Defeat", 0.2, {})
+    local pose, down = after("Defeat", 1, {})
+    check(partly > 0 and partly < 0.5 and early.Root.pitch < 0, "falls over time and not at once")
+    check(pose.Root.pitch <= -75 and pose.Root.pitch >= -90, `lies at {pose.Root.pitch}`)
+    near(down, 1, 1e-6, "all the way down")
+    -- The server brings a new body after two seconds.
+    local later, still = after("Defeat", 2.5, {})
+    near(later.Root.pitch, pose.Root.pitch, 1e-6, "keeps lying")
+    near(still, 1, 1e-6, "keeps lying low")
+end)
+
+test("a new body stands up, even when the same defeat is reported again", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, "run", "Defeat")
+    move(state, 1, {})
+    PlayerMotion.newBody(state)
+    PlayerMotion.watchRun(state, "run", "Defeat")
+    near(move(state, 1, {}).Root.pitch, 0, 1e-6, "standing")
+    PlayerMotion.watchRun(state, "next run", "Defeat")
+    check(move(state, 1, {}).Root.pitch < -70, "a defeat in the next run counts")
+end)
+
+test("a cleared floor lifts the arms once and then lets the body go", function()
+    local high = after("Cleared", 0.5, {})
+    check(high.LeftShoulder.pitch > 90 and high.RightShoulder.pitch > 90 and high.Neck.pitch > 8, "arms up, looking up")
+    near(high.Root.pitch, 0, 1e-6, "stays on its feet")
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, "run", "Cleared")
+    move(state, 2, {})
+    PlayerMotion.watchRun(state, "run", "Cleared")
+    near(move(state, 0.5, {}).LeftShoulder.pitch, 0, 1e-6, "not a second time")
+end)
+
+test("a fight itself starts no pose", function()
+    for _, phase in { "Combat", "Boss" } do
+        local pose, down = after(phase, 0.5, {})
+        near(pose.Root.pitch, 0, 1e-6, phase)
+        near(pose.LeftShoulder.pitch, 0, 1e-6, phase)
+        near(down, 0, 1e-6, phase)
+    end
+end)
+
+test("a defeat in the middle of a fight does not jump", function()
+    local state = PlayerMotion.new()
+    local last = move(state, 1, { fighting = true, forward = 1 })
+    PlayerMotion.watchRun(state, "run", "Defeat")
+    for frame = 1, 60 do
+        local pose = move(state, FRAME, {})
+        for name, joint in pose do
+            for axis, value in joint do
+                check(math.abs(value - last[name][axis]) <= 14, `{name} {axis} jumped at frame {frame}`)
+            end
+        end
+        last = pose
+    end
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} animation tests failed:\n` .. table.concat(failures, "\n"), 0)
 end
