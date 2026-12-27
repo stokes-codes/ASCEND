@@ -85,6 +85,11 @@ function UIState.isStateSnapshot(snapshot: any): boolean
     if type(snapshot.cooldownEndsAt) ~= "table" then
         return false
     end
+    for actionId, endsAt in pairs(snapshot.cooldownEndsAt) do
+        if type(actionId) ~= "string" or type(endsAt) ~= "number" or not isFinite(endsAt) then
+            return false
+        end
+    end
     for _, field in ipairs({"isDodging", "isParrying", "isBlocking", "isStunned"}) do
         if type(snapshot[field]) ~= "boolean" then
             return false
@@ -93,7 +98,46 @@ function UIState.isStateSnapshot(snapshot: any): boolean
     if type(snapshot.activeStatuses) ~= "table" then
         return false
     end
+    if snapshot.powerId ~= nil
+        and snapshot.powerId ~= "Flame"
+        and snapshot.powerId ~= "Lightning"
+        and snapshot.powerId ~= "Frost"
+    then
+        return false
+    end
     return snapshot.version == 1
+end
+
+function UIState.isRunSnapshot(snapshot: any): boolean
+    if type(snapshot) ~= "table" or snapshot.version ~= 1 then
+        return false
+    end
+    if type(snapshot.floor) ~= "number" or not isFinite(snapshot.floor) then
+        return false
+    end
+    if snapshot.phase ~= "Combat" and snapshot.phase ~= "Boss"
+        and snapshot.phase ~= "Cleared" and snapshot.phase ~= "Defeat" and snapshot.phase ~= "Conquest"
+    then
+        return false
+    end
+    if type(snapshot.enemies) ~= "table" then
+        return false
+    end
+    for _, enemy in ipairs(snapshot.enemies) do
+        if not UIState.isEnemySnapshot(enemy) then
+            return false
+        end
+    end
+    if snapshot.boss ~= nil then
+        local boss = snapshot.boss
+        if type(boss) ~= "table" or type(boss.name) ~= "string"
+            or type(boss.health) ~= "number" or not isFinite(boss.health)
+            or type(boss.maxHealth) ~= "number" or not isFinite(boss.maxHealth)
+        then
+            return false
+        end
+    end
+    return true
 end
 
 function UIState.formatNumber(value: number, fallback: string?): string

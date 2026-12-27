@@ -6,7 +6,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 harness = """
-local function boot(game, print)
+local function boot(game, print, script)
     -- BOOTSTRAP
 end
 
@@ -80,7 +80,7 @@ for _, missing in {"none", "ASCEND", "Config", "Lifecycle", "invalid Config", "i
             end,
         },
     }
-    local ok, err = pcall(boot, game, function(msg) table.insert(logs, msg) end)
+    local ok, err = pcall(boot, game, function(msg) table.insert(logs, msg) end, script)
     if missing == "none" then
         assert(ok, tostring(err))
         local expected = "ASCEND,Config,Lifecycle"
@@ -160,7 +160,7 @@ do
             end,
         },
     }
-    local ok, err = pcall(boot, game, function(msg) table.insert(logs, msg) end)
+    local ok, err = pcall(boot, game, function(msg) table.insert(logs, msg) end, script)
     assert(ok, tostring(err))
     assert(loaded, "client skipped game.Loaded")
     assert(table.concat(waits, ",") == "ASCEND,Config,Lifecycle,Controllers,UI,Slice0UIState,Slice0UI",

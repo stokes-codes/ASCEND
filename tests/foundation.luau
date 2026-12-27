@@ -43,6 +43,30 @@ assert(UIState.isStateSnapshot({
     isStunned = false,
     activeStatuses = {},
 }))
+assert(not UIState.isStateSnapshot({
+    version = 1,
+    level = 1,
+    xp = 0,
+    xpToNextLevel = 40,
+    gold = 0,
+    health = 100,
+    maxHealth = 100,
+    mana = 100,
+    maxMana = 100,
+    cooldownEndsAt = false,
+    isDodging = false,
+    isParrying = false,
+    isBlocking = false,
+    isStunned = false,
+    activeStatuses = {},
+}))
+assert(UIState.isRunSnapshot({
+    version = 1,
+    floor = 1,
+    phase = "Combat",
+    enemies = {},
+}))
+assert(not UIState.isRunSnapshot({version = 1, floor = 1, phase = "Unknown", enemies = {}}))
 
 assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
 assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")

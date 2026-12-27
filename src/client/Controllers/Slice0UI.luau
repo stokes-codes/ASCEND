@@ -62,11 +62,17 @@ local COLORS = table.freeze({
     text = Color3.fromRGB(238, 232, 220),
     muted = Color3.fromRGB(176, 168, 182),
 })
-local TELL_LABELS = table.freeze({
+local TELL_LABELS: {[string]: string} = table.freeze({
     StalkerSwipe = "Stalker Swipe",
     StalkerLunge = "Stalker Lunge",
     StalkerRecover = "Stalker Recover",
 })
+
+local function formatTell(tell: TellChanged, remaining: number): string
+    local label = TELL_LABELS[tell.tellId] or tell.tellId
+    local cue = if tell.tellId == "StalkerRecover" then "[PUNISH WINDOW]" else "[!]"
+    return cue .. " " .. label .. "  " .. string.format("%.1f", math.max(0, remaining)) .. "s"
+end
 
 local function createText(parent: Instance, name: string, text: string, size: number, position: UDim2?, anchor: Vector2?)
     local label = Instance.new("TextLabel")
@@ -376,17 +382,18 @@ function Slice0UI.new(): Controller
         if not UIState.isStateSnapshot(snapshot) then
             return
         end
-        latestState = snapshot
-        powerLabel.Text = "Flame" == snapshot.powerId and "Flame" or "Power --"
-        levelLabel.Text = "Level " .. UIState.formatNumber(snapshot.level)
-        healthLabel.Text = UIState.formatBar("HP", snapshot.health, snapshot.maxHealth)
-        manaLabel.Text = UIState.formatBar("MP", snapshot.mana, snapshot.maxMana)
-        xpLabel.Text = "XP " .. UIState.formatNumber(snapshot.xp) .. "/" .. UIState.formatNumber(snapshot.xpToNextLevel)
-            .. "  Gold " .. UIState.formatNumber(snapshot.gold)
-        waitingLabel.Text = if snapshot.powerId == nil then "Choose Flame" else "Snapshot ready"
+        local state = snapshot :: StateChanged
+        latestState = state
+        powerLabel.Text = "Flame" == state.powerId and "Flame" or "Power --"
+        levelLabel.Text = "Level " .. UIState.formatNumber(state.level)
+        healthLabel.Text = UIState.formatBar("HP", state.health, state.maxHealth)
+        manaLabel.Text = UIState.formatBar("MP", state.mana, state.maxMana)
+        xpLabel.Text = "XP " .. UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
+            .. "  Gold " .. UIState.formatNumber(state.gold)
+        waitingLabel.Text = if state.powerId == nil then "Choose Flame" else "Snapshot ready"
         waitingLabel.TextColor3 = COLORS.gold
 
-        if snapshot.powerId ~= nil then
+        if state.powerId ~= nil then
             sanctuaryTitle.Text = "Flame selected"
             gate.Visible = true
         else
@@ -395,10 +402,10 @@ function Slice0UI.new(): Controller
         end
 
         local flagText: {string} = {}
-        if snapshot.isDodging then table.insert(flagText, "[DODGE]") end
-        if snapshot.isParrying then table.insert(flagText, "[PARRY]") end
-        if snapshot.isBlocking then table.insert(flagText, "[BLOCK]") end
-        if snapshot.isStunned then table.insert(flagText, "[STUN]") end
+        if state.isDodging then table.insert(flagText, "[DODGE]") end
+        if state.isParrying then table.insert(flagText, "[PARRY]") end
+        if state.isBlocking then table.insert(flagText, "[BLOCK]") end
+        if state.isStunned then table.insert(flagText, "[STUN]") end
         flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else "READY"
 
         if latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss") then
@@ -410,31 +417,30 @@ function Slice0UI.new(): Controller
         if not UIState.isCurrent(streamRevisions, "run", snapshot) then
             return
         end
-        if type(snapshot.enemies) ~= "table" then
+        if not UIState.isRunSnapshot(snapshot) then
             return
         end
-        if type(snapshot.floor) ~= "number" or type(snapshot.phase) ~= "string" then
-            return
-        end
-        if type(snapshot.encounterId) == "string" and snapshot.encounterId ~= activeEncounterId then
-            activeEncounterId = snapshot.encounterId
+        local run = snapshot :: RunChanged
+        if run.encounterId ~= nil and run.encounterId ~= activeEncounterId then
+            activeEncounterId = run.encounterId
             latestTell = nil
             tellLabel.Text = "No active tell"
         end
-        latestRun = snapshot
-        runLabel.Text = "F" .. tostring(snapshot.floor) .. "  " .. snapshot.phase
+        latestRun = run
+        runLabel.Text = "F" .. tostring(run.floor) .. "  " .. run.phase
 
-        if snapshot.phase == "Cleared" or snapshot.phase == "Defeat" or snapshot.phase == "Conquest" then
+        if run.phase == "Cleared" or run.phase == "Defeat" or run.phase == "Conquest" then
             latestTell = nil
             tellLabel.Text = "No active tell"
-            resultLabel.Text = snapshot.phase
+            resultLabel.Text = run.phase
             resultPanel.Visible = true
             sanctuary.Visible = false
             actions.Visible = false
             enemyPanel.Visible = false
             flags.Visible = false
             task.delay(2, function()
-                if latestRun ~= nil and latestRun.phase == snapshot.phase then
+                local currentRun = latestRun
+                if currentRun ~= nil and currentRun.phase == run.phase then
                     setSanctuary()
                     resultPanel.Visible = false
                     latestRun = nil
@@ -444,13 +450,9 @@ function Slice0UI.new(): Controller
         end
 
         setCombat()
-        if snapshot.boss ~= nil
-            and type(snapshot.boss.name) == "string"
-            and type(snapshot.boss.health) == "number"
-            and type(snapshot.boss.maxHealth) == "number"
-        then
-            bossLabel.Text = "[BOSS] " .. snapshot.boss.name .. " " .. UIState.formatNumber(snapshot.boss.health)
-                .. "/" .. UIState.formatNumber(snapshot.boss.maxHealth)
+        if run.boss ~= nil then
+            bossLabel.Text = "[BOSS] " .. run.boss.name .. " " .. UIState.formatNumber(run.boss.health)
+                .. "/" .. UIState.formatNumber(run.boss.maxHealth)
             bossLabel.Visible = true
             enemyList.Position = UDim2.new(0, 12, 0, 48)
             enemyList.Size = UDim2.new(1, -24, 1, -78)
@@ -464,10 +466,8 @@ function Slice0UI.new(): Controller
         end
         table.clear(enemyRows)
         local seenEnemyIds: {[string]: boolean} = {}
-        for index, enemy in ipairs(snapshot.enemies) do
-            if not UIState.isEnemySnapshot(enemy) then
-                -- Ignore malformed enemy rows.
-            elseif seenEnemyIds[enemy.enemyId] then
+        for index, enemy in ipairs(run.enemies) do
+            if seenEnemyIds[enemy.enemyId] then
                 -- Ignore duplicate enemy IDs.
             else
                 seenEnemyIds[enemy.enemyId] = true
@@ -478,6 +478,11 @@ function Slice0UI.new(): Controller
                 nameLabel.Position = UDim2.fromOffset(8, 8)
                 nameLabel.Size = UDim2.new(1, -16, 0, 18)
             end
+        end
+        local tell = latestTell
+        if tell ~= nil and not seenEnemyIds[tell.sourceId] and run.boss == nil then
+            latestTell = nil
+            tellLabel.Text = "No active tell"
         end
     end
 
@@ -521,8 +526,7 @@ function Slice0UI.new(): Controller
                         return
                     end
                     latestTell = snapshot
-                    local label = TELL_LABELS[snapshot.tellId] or snapshot.tellId
-                    tellLabel.Text = "[!] " .. label .. "  " .. string.format("%.1f", snapshot.duration) .. "s"
+                    tellLabel.Text = formatTell(snapshot, snapshot.duration)
                 end)
             elseif parent.Name == "ActionRejected" then
                 parent.OnClientEvent:Connect(function(snapshot: any)
@@ -654,8 +658,8 @@ function Slice0UI.new(): Controller
         task.spawn(function()
             while gui.Parent ~= nil do
                 local serverTime = workspace:GetServerTimeNow()
-                if latestState ~= nil then
-                    local state = latestState
+                local state = latestState
+                if state ~= nil then
                     local cooldownEndsAt = state.cooldownEndsAt
                     for actionId, button in pairs(actionButtons) do
                         local remaining = UIState.cooldownRemaining(serverTime, cooldownEndsAt, actionId)
@@ -667,13 +671,11 @@ function Slice0UI.new(): Controller
                         button.AutoButtonColor = remaining <= 0
                     end
                 end
-                if latestTell ~= nil then
-                    local tell = latestTell
+                local tell = latestTell
+                if tell ~= nil then
                     local remaining = tell.duration - (serverTime - tell.startedAt)
                     if remaining > 0 then
-                        local tell = latestTell
-                        local label = TELL_LABELS[tell.tellId] or tell.tellId
-                        tellLabel.Text = "[!] " .. label .. "  " .. string.format("%.1f", remaining) .. "s"
+                        tellLabel.Text = formatTell(tell, remaining)
                     else
                         tellLabel.Text = "No active tell"
                         latestTell = nil
@@ -683,10 +685,11 @@ function Slice0UI.new(): Controller
             end
         end)
 
-        if requestSnapshotRemote ~= nil then
+        local snapshotRemote = requestSnapshotRemote
+        if snapshotRemote ~= nil then
             task.delay(3, function()
                 if latestState == nil then
-                    requestSnapshotRemote:FireServer({version = 1})
+                    snapshotRemote:FireServer({version = 1})
                 end
             end)
         end
