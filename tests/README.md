@@ -23,12 +23,14 @@ luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
 luau tests/animation.luau
+luau tests/audio.luau
 luau tests/tower_service.luau
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
 luau-analyze src/client/Effects/*Motion*.luau tests/animation.luau
+luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
@@ -286,6 +288,10 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
 during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. It does not
 cover joints, welds or how the result looks. Those need Studio.
+
+The audio check covers the client cue table, event-to-cue routing, volume and mute math, rapid-trigger
+suppression, voice caps and teardown. It does not play Sound instances or prove mix, latency or device
+output. Those need Studio. Placeholder asset IDs stay configurable; empty ambience IDs stay silent.
 
 ### C13 missed snapshot test
 
