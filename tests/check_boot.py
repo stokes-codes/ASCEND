@@ -100,6 +100,7 @@ end
 client_late_load = """
 do
     local storage, folder, logs, waits = {}, {}, {}, {}
+    local loaded = false
     local controllers, ui = {}, {}
     controllers.WaitForChild = function(parent, name, timeout)
         assert(timeout == 10, "unexpected timeout")
@@ -131,7 +132,6 @@ do
         end,
     }
     local script = {Parent = clientRoot}
-    local loaded = false
     local function wait(parent, name, timeout)
         assert(loaded, "client waited for a module before game.Loaded")
         assert(timeout == 10, "unexpected timeout")
@@ -183,16 +183,16 @@ with tempfile.TemporaryDirectory() as temp:
         assert(module, "missing module")
         if module == ascend.Config then return Config end
         if module == ascend.Lifecycle then return Lifecycle end
-                if type(module) == "table" and module.Name == "Slice0UI" then
+        if type(module) == "table" and module.Name == "Slice0UI" then
+            return {
+                new = function()
                     return {
-                        new = function()
-                            return {
-                                init = function() end,
-                                start = function() end,
-                            }
-                        end,
+                        init = function() end,
+                        start = function() end,
                     }
-                end
+                end,
+            }
+        end
         error("unexpected module")
     end
 """

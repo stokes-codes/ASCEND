@@ -40,7 +40,9 @@ renamed copies, including a copy replacing shared Types.
 The boot check runs both bootstrap sources with simulated instance
 arrival, timeout and class failures. It checks timeout arguments and log behavior,
 without simulating elapsed time or real replication. The client case also covers
-waiting for `game.Loaded` before those ten-second module waits. Luau tests
+waiting for `game.Loaded` before those ten-second module waits and mocks the
+client bootstrap's local `script.Parent.Controllers` and `script.Parent.UI`
+modules, including the `Slice0UI` require. Luau tests
 cover frozen prototype config, empty boot, malformed lists, registration mutation, two-phase ordering,
 named failure propagation and rejected yielding callbacks. Compilation does not
 check Roblox types or execute scripts.
