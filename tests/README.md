@@ -11,25 +11,48 @@ From the repository root with Rojo, Python 3 and the Luau CLI on PATH, run:
 
 ```sh
 python3 tests/check_place.py
+python3 tests/check_boot.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-compile --null src/*/*.luau tests/*.luau
 ```
 
-The Python check builds a temporary place and verifies paths and classes. Luau tests
+The place check walks the built XML and rejects unexpected scripts anywhere in
+ReplicatedStorage and ServiceTypes outside its server path. It also checks the Rojo
+source map. The boot check runs both bootstrap sources with simulated instance
+arrival, timeout and class failures. It checks timeout arguments and log behavior,
+without simulating elapsed time or real replication. Luau tests
 cover frozen prototype config, empty boot, malformed lists, registration mutation, two-phase ordering and
 failure propagation. Compilation does not check Roblox types or execute scripts.
+
+### Full source type checking
+
+Plain luau-analyze covers only engine-independent code. After generating the
+sourcemap above, run Luau LSP with Roblox definitions (tested with version 1.71.0
+and scripts/globalTypes.d.luau from the same release). Set ROBLOX_TYPES to that
+file's absolute path. Neither tool nor definitions ship with the place.
+
+```sh
+luau-lsp analyze --platform roblox --sourcemap sourcemap.json --definitions "@roblox=$ROBLOX_TYPES" src
+```
 
 ## Studio acceptance
 
 During the smoke test above, check Script Analysis with Roblox types, confirm one
 ready log per side per Play session and five floors in the server log. Verify Config,
 Types and Lifecycle replicate and ServiceTypes remains server-only. In a disposable
-copy with sync disconnected, remove Lifecycle and verify startup fails without a
-ready log. Restore the module and repeat the clean boot.
+copy with sync disconnected, remove one dependency at a time (ASCEND, Config,
+Lifecycle) before Play. Allow more than ten seconds. Expect errors on both sides
+and no ready log. Restore before each case. Also try restoring Lifecycle on the
+server within ten seconds of startup and verify both sides recover. Finally
+restart with everything present and verify one ready line per side.
 
-For A02, reject forged amounts, invalid aim, cooldown spam and stale run actions.
-Retry one encounter completion and verify exactly one XP and Gold grant, then check
-a second player cannot affect the first player's solo run. Verify the test boss ends
-the slice without unlocking a checkpoint. These scenarios require future features.
+## Future acceptance before remote integration
+
+Reject unknown IDs, nonfinite or non-unit aim, forged damage, XP, Gold, run,
+floor, target and transaction fields, cooldown spam and stale actions. Replay a
+completion concurrently and after a partial grant failure. Expect one XP grant,
+one Gold grant and one floor advance in total. Verify a second player cannot
+affect the first player's run and the test boss grants no permanent checkpoint.
+These require future handlers and services.

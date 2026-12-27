@@ -1,5 +1,5 @@
 --!strict
--- Review draft. Server-only interfaces for the solo prototype.
+-- Unapproved proposal. Do not consume until owner approval. Server-only interfaces for the solo prototype.
 export type Result = { ok: true } | { ok: false, reason: "Invalid" | "Unavailable" | "Conflict" | "Duplicate" }
 export type Profile = {
     version: number,
@@ -19,10 +19,12 @@ export type EconomyService = {
 }
 export type TowerService = {
     BeginRun: (player: Player, modeId: "Solo") -> Result,
-    CompleteFloor: (player: Player, runId: string, floor: number) -> Result,
+    -- Resolve the encounter against server state and deduplicate by player, ID and operation.
+    CompleteFloor: (player: Player, transactionId: string) -> Result,
 }
 export type CombatService = {
-    ApplyDamage: (attacker: Model, target: Model, amount: number) -> Result,
+    -- Look up the validated attack, attacker, hit targets and damage on the server.
+    ApplyDamage: (attackId: string) -> Result,
 }
 
 return table.freeze({})

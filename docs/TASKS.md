@@ -1,26 +1,26 @@
 # Task board
 
-| ID | Owner and branch | Status | Acceptance |
+| ID | Owner | Status | Acceptance |
 |---|---|---|---|
-| A01 | Astra · feature/architecture-foundation | Ready for review | Rojo build and lifecycle checks passed. Contract approval and Studio smoke test pending. |
-| D01 | Grok · docs only | Ready | Propose encounter sequence, telegraphs, skill costs, cooldowns, XP and Gold curves and boss phases. |
-| G01 | Claude · feature/gameplay-slice | Blocked by A01 | Server Combat, Tower, Enemies, Bosses and shared Powers. Test combo, dodge/parry, Flame, Lightning, Frost, melee pursuer, ranged caster, heavy guardian and Hollow Sentinel across five floors. |
-| B01 | Codex · feature/progression-slice | Blocked by A01 | Server Data, Progression and Economy. Test in-memory profiles, leveling, Gold, invalid amounts, duplicate and partial grants, player cleanup. |
-| U01 | GitHub Copilot · feature/client-slice | Blocked by A01 | Client Controllers, Input, UI and Effects. Test starter selection, health, mana, XP, cooldowns, floor and boss HUD on keyboard, touch and controller. |
-| A02 | Astra · integration | Blocked by slice branches | Review and wire services, validated remotes and controllers. Play solo through five floors, defeat, restart and victory. |
+| A01 | Astra | In review, owner approval pending | Rojo sync, clean boot, contracts |
+| D01 | Grok | Ready | Design and balance proposal |
+| G01 | Claude | Blocked by A01 | Combat and three powers |
+| B01 | Codex | Blocked by A01 | In-memory XP, Gold and profile |
+| U01 | Copilot | Blocked by A01 | Starter selection and combat HUD |
+| A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 
-## A01 review checklist
+Owner approves each milestone.
 
-- [x] Inspect starter and verify Rojo 7.8.1 build, sourcemap and generated script classes.
-- [x] Compile Luau sources, run foundation tests and analyze engine-independent modules and tests.
-- [x] Reject sparse registration lists, snapshot callbacks before initialization and check server source isolation in the Rojo map.
-- [ ] Review [draft types and open decisions](API_CONTRACTS.md). Owner approves before consumers depend on them.
-- [x] Owner confirmed Explorer structure and repeated Play logs showed both startup messages once per session.
-- [ ] Recheck Script Analysis and Play after switching the client to explicit imports. Studio flagged both helper-based requires despite successful startup.
-- [ ] Verify client isolation and missing-module failure in a disposable copy per [Studio checks](../tests/README.md).
-- [ ] Confirm latest GitHub main before integration and obtain review. Owner gates each milestone.
+## A01 evidence and remaining checks
 
-Astra owns bootstraps, shared Config, types and network integration. Feature owners
-provide constructors, dependencies, tests and Studio evidence in their reviews.
-The test boss grants no permanent floor-five checkpoint. Live persistence, purchases
-and co-op are outside this slice.
+- On 281c494 the owner confirmed the Explorer layout, clean Script Analysis after
+  the client import fix, successful repeated Play sessions and no ServiceTypes
+  in the shared client folder. The disposable missing-Lifecycle place produced
+  errors without either ready message.
+- QA revision on feature/architecture-foundation adds bounded server waits.
+  Local checks cover simulated boot, lifecycle order, built-place isolation,
+  compilation and Roblox-aware analysis. See [test instructions](../tests/README.md).
+- [ ] Repeat Studio analysis, Play and client visibility with the revised server.
+  Check delayed and missing dependencies, then restore and repeat clean boot.
+- [ ] Owner reviews and approves the [proposed interfaces](API_CONTRACTS.md)
+  before any feature depends on them. A01 remains open.

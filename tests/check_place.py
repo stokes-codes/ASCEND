@@ -29,6 +29,23 @@ for module in ("Config", "Lifecycle", "Types"):
 check("ServerScriptService/ASCEND/ServiceTypes", "ModuleScript")
 check("ServerScriptService/ASCEND/Bootstrap", "Script")
 check("StarterPlayer/StarterPlayerScripts/ASCEND/Bootstrap", "LocalScript")
+
+
+def scripts(node, path=()):
+    for child in node.findall("Item"):
+        current = (*path, child.findtext("Properties/string[@name='Name']"))
+        if child.get("class") in {"ModuleScript", "Script", "LocalScript"}:
+            yield current
+        yield from scripts(child, current)
+
+
+# Inspect every descendant, including copies that did not come from src/server.
+allowed = {("ReplicatedStorage", "ASCEND", name) for name in ("Config", "Lifecycle", "Types")}
+for path in scripts(tree):
+    if path[0] == "ReplicatedStorage" and path not in allowed:
+        raise ValueError(f"Unexpected replicated script: {'/'.join(path)}")
+    if path[-1] == "ServiceTypes" and path != ("ServerScriptService", "ASCEND", "ServiceTypes"):
+        raise ValueError(f"Unexpected ServiceTypes copy: {'/'.join(path)}")
 print("Rojo place checks passed")
 
 # A valid server mapping alone does not rule out a second, replicated copy.

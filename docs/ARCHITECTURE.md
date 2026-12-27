@@ -28,8 +28,8 @@ The empty lists are intentional until feature reviews.
   private state in init. Connect listeners and begin processing in start, after every init.
 - Exceptions stop boot and prevent the ready log. There is no rollback or automatic retry.
   Restart the Play session after a failure. Components own player removal and disconnection.
-- Keep shared modules free of server state. The client waits up to ten seconds per required
-  replicated instance and reports missing modules. A local ready log says nothing about
+- Keep shared modules free of server state. Both bootstraps wait up to ten seconds per required
+  replicated instance and report missing modules. A local ready log says nothing about
   whether the server has loaded a player.
 
 ## Integration proposal for review

@@ -38,3 +38,21 @@ skills and shop interfaces remain deferred.
 - Review before wiring: initial snapshot and rejection delivery, starter lifetime and
   rejoin rules, action list and rate limits, health/mana ownership, level thresholds,
   partial reward failure and ledger cleanup. Decide whether block is a separate action.
+
+### Unapproved A01 revision for owner review
+
+All payloads and signatures above and in both type modules remain proposals.
+G01, B01 and U01 must not consume them until the owner records approval here.
+
+- Only the server creates attack IDs after validating an action. ApplyDamage
+  resolves the attack from server state, checks it is still valid and determines
+  attacker, targets and damage. Never forward an ID supplied by a client.
+- CompleteFloor accepts the server-selected player and server-issued encounter
+  transaction ID. Resolve run and floor from the player's active server encounter.
+  Reject expired, foreign, stale or uncleared encounters. A retry for an already
+  completed transaction returns Duplicate without advancing the current floor.
+- Reserve each (player, transaction ID, operation) before any yielding work.
+  XP, Gold and floor advancement are separate operations on the same ID. Advance
+  only after both grants succeed or are known to have succeeded. Concurrent retries
+  must not repeat an in-flight operation. A partial failure retries only missing
+  work. These are acceptance rules for future code, not implemented guarantees.

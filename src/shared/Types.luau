@@ -1,5 +1,5 @@
 --!strict
--- Review draft only. These types describe validated data, never raw remote input.
+-- Unapproved proposal. Do not consume until owner approval. These types describe validated data, never raw remote input.
 export type PowerId = "Flame" | "Lightning" | "Frost"
 export type ActionId = "Basic" | "Dodge" | "Parry" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
 export type ChoosePower = { powerId: PowerId }
