@@ -1,8 +1,16 @@
 --!strict
 local UIState = require("../src/client/UI/Slice0UIState")
 local Theme = require("../src/client/UI/Slice0UITheme")
+local Shop = require("../src/client/UI/Slice0Shop")
 
-local function state(revision: number, health: number, mana: number, xp: number, gold: number, level: number?): UIState.VictoryStateView
+local function state(
+    revision: number,
+    health: number,
+    mana: number,
+    xp: number,
+    gold: number,
+    level: number?
+): UIState.VictoryStateView
     return {
         revision = revision,
         health = health,
@@ -48,9 +56,9 @@ assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 
 assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 16, false))
 
 -- Skip RequestRejected is recognized; other request rejections are not.
-assert(UIState.isSkipRequestRejected({request = "SkipReturn", reason = "WrongPhase"}))
-assert(not UIState.isSkipRequestRejected({request = "StartRun", reason = "WrongPhase"}))
-assert(not UIState.isSkipRequestRejected({reason = "WrongPhase"}))
+assert(UIState.isSkipRequestRejected({ request = "SkipReturn", reason = "WrongPhase" }))
+assert(not UIState.isSkipRequestRejected({ request = "StartRun", reason = "WrongPhase" }))
+assert(not UIState.isSkipRequestRejected({ reason = "WrongPhase" }))
 
 -- Lost post-return recovery may use existing C13 RequestSnapshot only when present.
 assert(UIState.shouldRequestVictorySnapshot("Cleared", 15, 16, false, true))
@@ -110,25 +118,43 @@ assert(Theme.cooldownSweep(2, 1) == 1)
 assert(Theme.cooldownSweep(1, 0) == 0)
 assert(Theme.countUpValue(0, 40, 0.4, 0.8) == 20)
 assert(Theme.countUpValue(0, 40, 1, 0.8) == 40)
-assert(Theme.vitalsTopOffset() >= 80)
-assert(Theme.vitalsTopOffset(390) >= 64)
+assert(Theme.vitalsTopOffset() >= 8)
+assert(Theme.vitalsTopOffset(390) >= 8)
+assert(Theme.floorLabel(1) == "FLOOR 1")
+assert(Theme.floorLabel(nil) == Theme.copy.sanctuary)
 
 local function assertLayoutFits(width: number, height: number)
     local layout = Theme.hudLayout(width, height)
-    for _, name in ipairs({"vitals", "run", "enemies", "sanctuary", "actions", "result"}) do
+    for _, name in ipairs({
+        "progress",
+        "floor",
+        "vitals",
+        "run",
+        "enemies",
+        "sanctuary",
+        "shop",
+        "actions",
+        "menu",
+        "result",
+    }) do
         local rect = layout[name]
         assert(rect ~= nil, name .. " missing")
         assert(Theme.rectInside(rect, width, height), name .. " leaves the viewport")
     end
+    assert(layout.progress.x > width * 0.5, "Coin and level cluster stays on the top-right")
+    assert(layout.vitals.y > height * 0.7, "HP and mana sit on the bottom band")
+    assert(layout.actions.y > height * 0.7, "Ability slots sit on the bottom band")
+    assert(layout.menu.x > width * 0.5, "Menu chip stays on the bottom-right")
     assert(not Theme.rectsOverlap(layout.sanctuary, layout.vitals), "Sanctuary overlaps vitals")
-    assert(not Theme.rectsOverlap(layout.sanctuary, layout.run), "Sanctuary overlaps the run label")
-    assert(layout.sanctuary.y >= layout.vitals.y + layout.vitals.h, "Sanctuary starts above the vitals")
     assert(not Theme.rectsOverlap(layout.actions, layout.vitals), "Actions overlap vitals")
-    assert(layout.actions.y >= layout.vitals.y + layout.vitals.h + 24, "Actions sit too close to vitals")
-    assert(layout.actions.h <= 48, "Ability bar is taller than the compact combat size")
-    assert(layout.actions.w <= 280, "Ability bar is wider than the compact combat size")
+    assert(not Theme.rectsOverlap(layout.actions, layout.menu), "Actions overlap the menu chip")
+    assert(not Theme.rectsOverlap(layout.progress, layout.floor), "Progress overlaps the floor label")
+    assert(layout.actions.h >= 40, "Ability slots stay touch-sized")
     assert(not Theme.rectsOverlap(layout.result, layout.vitals), "Result overlaps vitals")
     assert(layout.sanctuary.h >= 180, "Sanctuary is too short for the close header")
+    assert(Theme.hudKeepsPlayfieldClear(width, height), "Combat HUD enters the middle 70%")
+    local _, cardBand = Theme.sanctuaryCardBand(layout.sanctuary.h)
+    assert(cardBand >= 64, "Power cards stay cramped on a short Sanctuary")
 end
 
 assertLayoutFits(1920, 1080)
@@ -229,5 +255,38 @@ Theme.playPanelClose(nil :: any)
 Theme.hidePanelNow(nil :: any)
 Theme.cancelTween(nil)
 assert(Theme.getTweenService() == nil)
+
+-- Shop mockup stays deterministic, priced in Gold, and non-monetized.
+assert(Shop.isKnownTab("PowerChests"))
+assert(Shop.isKnownTab("Cosmetics"))
+assert(Shop.isKnownTab("Inventory"))
+assert(Shop.isKnownTab("BuyCoins"))
+assert(not Shop.isKnownTab("Robux"))
+local chests = Shop.offersForTab("PowerChests")
+assert(#chests >= 2)
+assert(chests[1].selectable == false)
+assert(#chests[1].contents >= 1)
+assert(chests[2].selectable == true)
+local cosmetics = Shop.offersForTab("Cosmetics")
+assert(#cosmetics >= 2)
+assert(cosmetics[1].cosmetic == true)
+assert(Shop.formatPrice(40) == "40 Gold")
+assert(string.find(Shop.contentsLine(chests[2]), "Choose one:", 1, true) ~= nil)
+assert(string.find(Shop.buyCoinsCopy().body, "Concept mockup", 1, true) ~= nil)
+assert(Shop.buyCoinsCopy().action == "Unavailable")
+assert(string.find(Shop.previewOnlyCopy(), "not open yet", 1, true) ~= nil)
+assert(Shop.canOpenDuringCombat() == false)
+assert(table.isfrozen(chests[1]))
+assert(table.isfrozen(chests[1].contents))
+local frozenOk = pcall(function()
+    chests[1].priceGold = 1
+end)
+assert(not frozenOk, "shop offers must stay frozen")
+
+assert(Theme.paletteRgb.void[1] == 12 and Theme.paletteRgb.violet[2] == 112)
+assert(Theme.paletteRgb.lilac[3] == 248)
+assert(Theme.panelCornerRadius() >= 16)
+assert(Theme.buttonCornerRadius() >= 12)
+assert(Theme.tabCornerRadius() >= 18)
 
 print("Slice 0 UI checks passed")

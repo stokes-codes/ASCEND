@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
+local Shop = require(script.Parent.Parent.UI.Slice0Shop)
 
 export type StateChanged = {
     version: number,
@@ -21,12 +22,12 @@ export type StateChanged = {
     maxHealth: number,
     mana: number,
     maxMana: number,
-    cooldownEndsAt: {[string]: number},
+    cooldownEndsAt: { [string]: number },
     isDodging: boolean,
     isParrying: boolean,
     isBlocking: boolean,
     isStunned: boolean,
-    activeStatuses: {string},
+    activeStatuses: { string },
 }
 
 export type EnemySnapshot = {
@@ -45,11 +46,18 @@ export type RunChanged = {
     floor: number,
     phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,
-    enemies: {EnemySnapshot},
-    boss: {name: string, health: number, maxHealth: number}? ,
+    enemies: { EnemySnapshot },
+    boss: { name: string, health: number, maxHealth: number }?,
 }
 
-local function createText(parent: Instance, name: string, text: string, size: number, position: UDim2?, anchor: Vector2?)
+local function createText(
+    parent: Instance,
+    name: string,
+    text: string,
+    size: number,
+    position: UDim2?,
+    anchor: Vector2?
+)
     local label = Instance.new("TextLabel")
     label.Name = name
     label.BackgroundTransparency = 1
@@ -74,23 +82,30 @@ local function createPanel(parent: Instance, name: string, size: UDim2, position
     return panel
 end
 
-local function createBar(parent: Instance, name: string, fillName: string, yScale: number, fillColor: string, deepColor: string): (Frame, Frame, TextLabel)
+local function createBar(
+    parent: Instance,
+    name: string,
+    fillName: string,
+    yScale: number,
+    fillColor: string,
+    deepColor: string
+): (Frame, Frame, TextLabel)
     local track = Instance.new("Frame")
     track.Name = name
     track.Position = UDim2.new(0.04, 0, yScale, 0)
     track.Size = UDim2.new(0.92, 0, 0.28, 0)
-    track.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
+    track.BackgroundColor3 = Theme.color("void") or Color3.fromRGB(12, 6, 20)
     track.BorderSizePixel = 0
     track.Parent = parent
-    Theme.applyCorner(track, 6)
-    Theme.applyStroke(track, "locked", 1)
+    Theme.applyCorner(track, 8)
+    Theme.applyStroke(track, "violet", 1.2)
     local fill = Instance.new("Frame")
     fill.Name = fillName
     fill.Size = UDim2.fromScale(1, 1)
     fill.BackgroundColor3 = Theme.color(fillColor) or Color3.fromRGB(176, 48, 52)
     fill.BorderSizePixel = 0
     fill.Parent = track
-    Theme.applyCorner(fill, 6)
+    Theme.applyCorner(fill, 8)
     Theme.applyVerticalGradient(fill, fillColor, deepColor)
     local overlay = createText(track, name .. "Value", "", 12)
     overlay.TextXAlignment = Enum.TextXAlignment.Center
@@ -160,16 +175,16 @@ export type CombatInput = {
 function Slice0UI.new(combat: CombatInput?): Controller
     local self: any = {}
     local player = Players.LocalPlayer
-    local streamRevisions: {[string]: number} = {}
+    local streamRevisions: { [string]: number } = {}
     local latestState: StateChanged? = nil
     local latestRun: RunChanged? = nil
-    local enemyBars: {[string]: BillboardGui?} = {}
+    local enemyBars: { [string]: BillboardGui? } = {}
     local flameSelected = false
-    local actionButtons: {[string]: TextButton} = {}
-    local actionKeyLabels: {[string]: TextLabel} = {}
-    local actionSweeps: {[string]: Frame?} = {}
-    local actionCooldownLabels: {[string]: TextLabel?} = {}
-    local cooldownPeaks: {[string]: number?} = {}
+    local actionButtons: { [string]: TextButton } = {}
+    local actionKeyLabels: { [string]: TextLabel } = {}
+    local actionSweeps: { [string]: Frame? } = {}
+    local actionCooldownLabels: { [string]: TextLabel? } = {}
+    local cooldownPeaks: { [string]: number? } = {}
 
     local gui = Instance.new("ScreenGui")
     gui.Name = "ASCENDSlice0"
@@ -177,15 +192,68 @@ function Slice0UI.new(combat: CombatInput?): Controller
     gui.IgnoreGuiInset = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-    local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.14), UDim2.fromScale(0.02, 0.16))
+    local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.12), UDim2.fromScale(0.02, 0.86))
     local vitalsConstraint = Instance.new("UISizeConstraint")
-    vitalsConstraint.MaxSize = Vector2.new(260, 64)
-    vitalsConstraint.MinSize = Vector2.new(160, 44)
+    vitalsConstraint.MaxSize = Vector2.new(340, 72)
+    vitalsConstraint.MinSize = Vector2.new(148, 44)
     vitalsConstraint.Parent = vitals
-    local _, healthFill, healthLabel = createBar(vitals, "HealthBar", "HealthFill", 0.12, "crimson", "crimsonDeep")
-    local _, manaFill, manaLabel = createBar(vitals, "ManaBar", "ManaFill", 0.56, "sapphire", "sapphireDeep")
+    local _, healthFill, healthLabel = createBar(vitals, "HealthBar", "HealthFill", 0.10, "crimson", "crimsonDeep")
+    local _, manaFill, manaLabel = createBar(vitals, "ManaBar", "ManaFill", 0.58, "sapphire", "sapphireDeep")
+    local healthTrack = vitals:FindFirstChild("HealthBar")
+    if healthTrack ~= nil and healthTrack:IsA("Frame") then
+        healthTrack.Size = UDim2.new(0.92, 0, 0.38, 0)
+    end
+    local manaTrack = vitals:FindFirstChild("ManaBar")
+    if manaTrack ~= nil and manaTrack:IsA("Frame") then
+        manaTrack.Size = UDim2.new(0.92, 0, 0.24, 0)
+    end
 
-    local runPanel = createPanel(gui, "Run", UDim2.fromScale(0.22, 0.05), UDim2.fromScale(0.5, 0.02), Vector2.new(0.5, 0))
+    local progress =
+        createPanel(gui, "Progress", UDim2.fromScale(0.22, 0.12), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
+    local progressConstraint = Instance.new("UISizeConstraint")
+    progressConstraint.MaxSize = Vector2.new(260, 80)
+    progressConstraint.MinSize = Vector2.new(132, 44)
+    progressConstraint.Parent = progress
+    local coinIcon = Instance.new("Frame")
+    coinIcon.Name = "CoinIcon"
+    coinIcon.Position = UDim2.fromOffset(8, 8)
+    coinIcon.Size = UDim2.fromOffset(18, 18)
+    coinIcon.BackgroundColor3 = Theme.color("gold") or Color3.fromRGB(218, 180, 88)
+    coinIcon.BorderSizePixel = 0
+    coinIcon.Parent = progress
+    Theme.applyCorner(coinIcon, 9)
+    Theme.applyStroke(coinIcon, "bevel", 1)
+    local goldBadge = createText(progress, "GoldBadge", "0", 16, UDim2.fromOffset(30, 6))
+    goldBadge.Size = UDim2.new(1, -78, 0, 22)
+    Theme.styleLabel(goldBadge, 16, "ivory", true)
+    local shopPlus = Instance.new("TextButton")
+    shopPlus.Name = "ShopPlus"
+    shopPlus.AnchorPoint = Vector2.new(1, 0)
+    shopPlus.Position = UDim2.new(1, -6, 0, 6)
+    shopPlus.Size = UDim2.fromOffset(28, 28)
+    shopPlus.Text = "+"
+    shopPlus.Selectable = true
+    Theme.styleButton(shopPlus, "violet")
+    Theme.bindHoverPress(shopPlus, "violetDeep", "void")
+    shopPlus.Parent = progress
+    local progressLabel = createText(progress, "Progress", "LEVEL --", 14, UDim2.fromOffset(8, 32))
+    progressLabel.Size = UDim2.new(1, -16, 0, 18)
+    Theme.styleLabel(progressLabel, 14, "ivory", true)
+    local xpTrack, xpFill, xpLabel = createBar(progress, "XPBar", "XPFill", 0.72, "xp", "gold")
+    xpTrack.Position = UDim2.new(0.04, 0, 1, -16)
+    xpTrack.Size = UDim2.new(0.92, 0, 0, 8)
+
+    local floorChip =
+        createPanel(gui, "FloorChip", UDim2.fromScale(0.16, 0.04), UDim2.fromScale(0.5, 0.02), Vector2.new(0.5, 0))
+    floorChip.BackgroundTransparency = 0.18
+    local floorLabel = createText(floorChip, "FloorLabel", Theme.copy.sanctuary, 14)
+    floorLabel.Size = UDim2.fromScale(1, 1)
+    floorLabel.TextXAlignment = Enum.TextXAlignment.Center
+    Theme.styleLabel(floorLabel, 14, "lilac", true)
+
+    local runPanel =
+        createPanel(gui, "Run", UDim2.fromScale(0.22, 0.05), UDim2.fromScale(0.5, 0.02), Vector2.new(0.5, 0))
+    runPanel.Visible = false
     local runConstraint = Instance.new("UISizeConstraint")
     runConstraint.MaxSize = Vector2.new(220, 40)
     runConstraint.Parent = runPanel
@@ -193,9 +261,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
     runLabel.Position = UDim2.fromScale(0.06, 0.18)
     runLabel.Size = UDim2.fromScale(0.88, 0.64)
     runLabel.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.styleLabel(runLabel, 16, "gold", true)
+    Theme.styleLabel(runLabel, 16, "lilac", true)
 
-    local enemyPanel = createPanel(gui, "Enemies", UDim2.fromScale(0.26, 0.16), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
+    local enemyPanel =
+        createPanel(gui, "Enemies", UDim2.fromScale(0.26, 0.16), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
     enemyPanel.Visible = false
     local enemyConstraint = Instance.new("UISizeConstraint")
     enemyConstraint.MaxSize = Vector2.new(260, 240)
@@ -214,17 +283,18 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14)
     enemiesTitle.Size = UDim2.new(1, 0, 0, 18)
     enemiesTitle.LayoutOrder = 1
-    Theme.styleLabel(enemiesTitle, 14, "gold", true)
+    Theme.styleLabel(enemiesTitle, 14, "lilac", true)
     enemiesTitle.Visible = false
     local bossLabel = createText(enemyPanel, "Boss", "", 13)
     bossLabel.Size = UDim2.new(1, 0, 0, 16)
     bossLabel.AutomaticSize = Enum.AutomaticSize.Y
     bossLabel.TextWrapped = true
     bossLabel.LayoutOrder = 2
-    Theme.styleLabel(bossLabel, 13, "gold", false)
+    Theme.styleLabel(bossLabel, 13, "lilac", false)
     bossLabel.Visible = false
 
-    local sanctuary = createPanel(gui, "Sanctuary", UDim2.fromScale(0.86, 0.58), UDim2.fromScale(0.5, 0.58), Vector2.new(0.5, 0.5))
+    local sanctuary =
+        createPanel(gui, "Sanctuary", UDim2.fromScale(0.86, 0.58), UDim2.fromScale(0.5, 0.58), Vector2.new(0.5, 0.5))
     sanctuary.Visible = false
     local sanctuaryConstraint = Instance.new("UISizeConstraint")
     sanctuaryConstraint.MaxSize = Vector2.new(640, 380)
@@ -244,28 +314,19 @@ function Slice0UI.new(combat: CombatInput?): Controller
     sanctuaryClose.Visible = false
     sanctuaryClose.Selectable = true
     sanctuaryClose.ZIndex = 5
-    Theme.styleButton(sanctuaryClose, "gold")
-    Theme.bindHoverPress(sanctuaryClose, "panelRaised", "slate")
+    Theme.styleButton(sanctuaryClose, "violet")
+    Theme.bindHoverPress(sanctuaryClose, "violetDeep", "void")
     sanctuaryClose.Parent = sanctuary
     local sanctuaryCloseConstraint = Instance.new("UISizeConstraint")
     sanctuaryCloseConstraint.MinSize = Vector2.new(48, 48)
     sanctuaryCloseConstraint.Parent = sanctuaryClose
     sanctuaryTitle.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.styleLabel(sanctuaryTitle, 22, "gold", true)
-    local progressLabel = createText(sanctuary, "Progress", "Level --", 13, UDim2.new(0.04, 0, 0, Theme.sanctuaryStatsTop()))
-    progressLabel.Size = UDim2.new(0.44, 0, 0, Theme.sanctuaryStatsHeight())
-    local goldBadge = createText(sanctuary, "GoldBadge", "Gold --", 13, UDim2.new(0.52, 0, 0, Theme.sanctuaryStatsTop()))
-    goldBadge.Size = UDim2.new(0.44, 0, 0, Theme.sanctuaryStatsHeight())
-    goldBadge.TextXAlignment = Enum.TextXAlignment.Right
-    Theme.styleLabel(goldBadge, 13, "gold", false)
-    local xpTrack, xpFill, xpLabel = createBar(sanctuary, "XPBar", "XPFill", 0.22, "xp", "gold")
-    xpTrack.Position = UDim2.new(0.04, 0, 0, 80)
-    xpTrack.Size = UDim2.new(0.92, 0, 0, 16)
+    Theme.styleLabel(sanctuaryTitle, 22, "lilac", true)
     local cardRow = Instance.new("Frame")
     cardRow.Name = "PowerCards"
     cardRow.BackgroundTransparency = 1
-    cardRow.Position = UDim2.new(0.04, 0, 0, 102)
-    cardRow.Size = UDim2.new(0.92, 0, 1, -158)
+    cardRow.Position = UDim2.new(0.04, 0, 0, 64)
+    cardRow.Size = UDim2.new(0.92, 0, 1, -124)
     cardRow.Parent = sanctuary
     local cardLayout = Instance.new("UIListLayout")
     cardLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -274,29 +335,36 @@ function Slice0UI.new(combat: CombatInput?): Controller
     cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
     cardLayout.Parent = cardRow
 
-    local function createPowerCard(name: string, title: string, body: string, glyph: string, order: number, locked: boolean): TextButton
+    local function createPowerCard(
+        name: string,
+        title: string,
+        body: string,
+        glyph: string,
+        order: number,
+        locked: boolean
+    ): TextButton
         local card = Instance.new("TextButton")
         card.Name = name
         card.Size = UDim2.new(if locked then 0.26 else 0.40, 0, if locked then 0.86 else 1, 0)
         card.LayoutOrder = order
         card.Text = ""
         card.AutoButtonColor = false
-        Theme.styleButton(card, if locked then "locked" else "gold")
+        Theme.styleButton(card, if locked then "locked" else "violet")
         card.Parent = cardRow
         local emblem = Instance.new("Frame")
         emblem.Name = "Emblem"
-        emblem.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
+        emblem.BackgroundColor3 = Theme.color("void") or Color3.fromRGB(12, 6, 20)
         emblem.BackgroundTransparency = 0.2
         emblem.BorderSizePixel = 0
         emblem.Position = UDim2.fromScale(0.28, 0.06)
         emblem.Size = UDim2.fromScale(0.44, 0.34)
         emblem.Parent = card
-        Theme.applyCorner(emblem, 8)
-        Theme.applyStroke(emblem, if locked then "locked" else "gold", 1.2)
+        Theme.applyCorner(emblem, 14)
+        Theme.applyStroke(emblem, if locked then "locked" else "violet", 1.2)
         local icon = createText(emblem, "Icon", glyph, if locked then 22 else 28)
         icon.Size = UDim2.fromScale(1, 1)
         icon.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(icon, if locked then 22 else 28, if locked then "muted" else "ember", true)
+        Theme.styleLabel(icon, if locked then 22 else 28, if locked then "muted" else "lilac", true)
         local titleLabel = createText(card, "Title", title, 18, UDim2.fromScale(0.06, 0.42))
         titleLabel.Size = UDim2.fromScale(0.88, 0.14)
         titleLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -310,23 +378,31 @@ function Slice0UI.new(combat: CombatInput?): Controller
             local badge = createText(card, "LockedBadge", Theme.copy.locked, 12, UDim2.fromScale(0.08, 0.80))
             badge.Size = UDim2.fromScale(0.84, 0.14)
             badge.TextXAlignment = Enum.TextXAlignment.Center
-            Theme.styleLabel(badge, 12, "gold", false)
+            Theme.styleLabel(badge, 12, "lilac", false)
             card.Active = false
             card.Selectable = false
         else
             local badge = createText(card, "StarterBadge", Theme.copy.starter, 12, UDim2.fromScale(0.08, 0.80))
             badge.Size = UDim2.fromScale(0.84, 0.14)
             badge.TextXAlignment = Enum.TextXAlignment.Center
-            Theme.styleLabel(badge, 12, "gold", false)
-            Theme.bindHoverPress(card, "panelRaised", function()
-                return if flameSelected then "panelRaised" else "slate"
+            Theme.styleLabel(badge, 12, "lilac", false)
+            Theme.bindHoverPress(card, "violetDeep", function()
+                return if flameSelected then "violetDeep" else "void"
             end)
         end
         return card
     end
 
-    local flame = createPowerCard("Flame", Theme.copy.flameTitle, Theme.copy.flameBody, Theme.powerGlyphs.Flame, 1, false)
-    createPowerCard("Lightning", Theme.copy.lightningTitle, Theme.copy.lightningBody, Theme.powerGlyphs.Lightning, 2, true)
+    local flame =
+        createPowerCard("Flame", Theme.copy.flameTitle, Theme.copy.flameBody, Theme.powerGlyphs.Flame, 1, false)
+    createPowerCard(
+        "Lightning",
+        Theme.copy.lightningTitle,
+        Theme.copy.lightningBody,
+        Theme.powerGlyphs.Lightning,
+        2,
+        true
+    )
     createPowerCard("Frost", Theme.copy.frostTitle, Theme.copy.frostBody, Theme.powerGlyphs.Frost, 3, true)
     flame.Selectable = true
 
@@ -336,8 +412,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
     gate.Position = UDim2.new(0.04, 0, 1, -52)
     gate.Text = Theme.copy.enterTower
     gate.Visible = false
-    Theme.styleButton(gate, "ember")
-    Theme.bindHoverPress(gate, "gold", "ember")
+    Theme.styleButton(gate, "violet")
+    Theme.bindHoverPress(gate, "violet", "violetDeep")
     gate.Parent = sanctuary
     local gateConstraint = Instance.new("UISizeConstraint")
     gateConstraint.MinSize = Vector2.new(48, 48)
@@ -345,72 +421,101 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local sanctuaryReopen = Instance.new("TextButton")
     sanctuaryReopen.Name = "SanctuaryReopen"
-    sanctuaryReopen.AnchorPoint = Vector2.new(0.5, 0.5)
-    sanctuaryReopen.Size = UDim2.fromOffset(168, 48)
-    sanctuaryReopen.Text = Theme.copy.sanctuary
+    sanctuaryReopen.AnchorPoint = Vector2.new(1, 1)
+    sanctuaryReopen.Size = UDim2.fromOffset(120, 48)
+    sanctuaryReopen.Text = Theme.copy.menu
     sanctuaryReopen.Visible = false
     sanctuaryReopen.Selectable = true
-    Theme.styleButton(sanctuaryReopen, "ember")
-    Theme.bindHoverPress(sanctuaryReopen, "gold", "ember")
+    Theme.styleButton(sanctuaryReopen, "violet")
+    Theme.bindHoverPress(sanctuaryReopen, "violetDeep", "void")
     sanctuaryReopen.Parent = gui
     local sanctuaryReopenConstraint = Instance.new("UISizeConstraint")
     sanctuaryReopenConstraint.MinSize = Vector2.new(48, 48)
     sanctuaryReopenConstraint.Parent = sanctuaryReopen
 
-    local actions = createPanel(gui, "Actions", UDim2.fromScale(0.28, 0.08), UDim2.fromScale(0.5, 0.98), Vector2.new(0.5, 1))
+    local menuChip = sanctuaryReopen
+
+    local actions =
+        createPanel(gui, "Actions", UDim2.fromScale(0.28, 0.1), UDim2.fromScale(0.5, 0.98), Vector2.new(0.5, 1))
     actions.Visible = false
     actions.BackgroundTransparency = 1
     local actionsStroke = actions:FindFirstChildOfClass("UIStroke")
     if actionsStroke ~= nil then
         actionsStroke.Enabled = false
     end
+    local actionsBevel = actions:FindFirstChild("BevelInset")
+    if actionsBevel ~= nil and actionsBevel:IsA("GuiObject") then
+        actionsBevel.Visible = false
+    end
     local actionsConstraint = Instance.new("UISizeConstraint")
-    actionsConstraint.MaxSize = Vector2.new(280, 48)
-    actionsConstraint.MinSize = Vector2.new(264, 48)
+    actionsConstraint.MaxSize = Vector2.new(340, 64)
+    actionsConstraint.MinSize = Vector2.new(240, 48)
     actionsConstraint.Parent = actions
-    local actionIds = {"Basic", "Dodge", "Parry", "Block", "Skill1"}
-    local actionX = 0.014
-    for _, actionId in ipairs(actionIds) do
+    local actionIds = { "Basic", "Dodge", "Parry", "Block", "Skill1" }
+    local actionLayout = Instance.new("UIListLayout")
+    actionLayout.FillDirection = Enum.FillDirection.Horizontal
+    actionLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    actionLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+    actionLayout.Padding = UDim.new(0, 8)
+    actionLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    actionLayout.Parent = actions
+    for order, actionId in ipairs(actionIds) do
         local button = Instance.new("TextButton")
         button.Name = actionId
-        local buttonW = if actionId == "Basic" then 0.20 else 0.178
-        button.Size = UDim2.fromScale(buttonW, 1)
-        button.Position = UDim2.fromScale(actionX, 0)
-        actionX += buttonW + 0.014
+        button.LayoutOrder = order
+        button.Size = UDim2.fromOffset(58, 58)
         button.Text = ""
-        Theme.styleButton(button, "gold")
+        Theme.styleButton(button, "violet")
+        Theme.styleOrnateSlot(button)
         button.Parent = actions
         local buttonConstraint = Instance.new("UISizeConstraint")
-        buttonConstraint.MinSize = Vector2.new(if actionId == "Basic" then 56 else 48, 48)
+        buttonConstraint.MinSize = Vector2.new(48, 48)
         buttonConstraint.Parent = button
-        local glyph = createText(button, "Icon", Theme.actionGlyphs[actionId], 16, UDim2.fromScale(0, 0.04))
+        local aspect = Instance.new("UIAspectRatioConstraint")
+        aspect.AspectRatio = 1
+        aspect.Parent = button
+        local glyph = createText(button, "Icon", Theme.actionGlyphs[actionId], 18, UDim2.fromScale(0, 0.08))
         glyph.Size = UDim2.fromScale(1, 0.52)
         glyph.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(glyph, 16, "ember", true)
+        Theme.styleLabel(glyph, 18, "lilac", true)
         local nameLabel = createText(button, "ActionName", Theme.actionNames[actionId], 10, UDim2.fromScale(0, 0.54))
         nameLabel.Size = UDim2.fromScale(1, 0.22)
         nameLabel.TextXAlignment = Enum.TextXAlignment.Center
         nameLabel.Visible = false
-        local keyBadge = createText(button, "Keybind", Theme.keybinds[actionId], 10, UDim2.fromScale(0, 0.56))
-        keyBadge.Size = UDim2.fromScale(1, 0.38)
+        local keyBadge = createText(button, "Keybind", Theme.keybinds[actionId], 11, UDim2.fromScale(0, 0.62))
+        keyBadge.Size = UDim2.fromScale(1, 0.30)
         keyBadge.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(keyBadge, 10, "gold", false)
-        local cooldownLabel = createText(button, "Cooldown", "", 10, UDim2.fromScale(0, 0.56))
-        cooldownLabel.Size = UDim2.fromScale(1, 0.38)
+        Theme.styleLabel(keyBadge, 11, "lilac", false)
+        local cooldownLabel = createText(button, "Cooldown", "", 12, UDim2.fromScale(0, 0.34))
+        cooldownLabel.Size = UDim2.fromScale(1, 0.32)
         cooldownLabel.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(cooldownLabel, 10, "ivory", false)
+        Theme.styleLabel(cooldownLabel, 12, "ivory", false)
         local sweep = Instance.new("Frame")
         sweep.Name = "CooldownSweep"
-        sweep.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
-        sweep.BackgroundTransparency = 0.35
+        sweep.BackgroundColor3 = Theme.color("void") or Color3.fromRGB(12, 6, 20)
+        sweep.BackgroundTransparency = 0.28
         sweep.BorderSizePixel = 0
         sweep.Size = UDim2.fromScale(1, 0)
         sweep.Position = UDim2.fromScale(0, 1)
         sweep.AnchorPoint = Vector2.new(0, 1)
         sweep.Visible = false
         sweep.Active = false
+        sweep.ZIndex = 3
         sweep.Parent = button
-        Theme.applyCorner(sweep, 8)
+        Theme.applyCorner(sweep, 12)
+        local radial = Instance.new("Frame")
+        radial.Name = "CooldownRadial"
+        radial.AnchorPoint = Vector2.new(0.5, 0.5)
+        radial.Position = UDim2.fromScale(0.5, 0.5)
+        radial.Size = UDim2.fromScale(0.78, 0.78)
+        radial.BackgroundColor3 = Theme.color("void") or Color3.fromRGB(12, 6, 20)
+        radial.BackgroundTransparency = 0.35
+        radial.BorderSizePixel = 0
+        radial.Visible = false
+        radial.Active = false
+        radial.ZIndex = 2
+        radial.Parent = button
+        Theme.applyCorner(radial, 99)
         Theme.bindClickMotion(button)
         actionButtons[actionId] = button
         actionKeyLabels[actionId] = keyBadge
@@ -425,13 +530,16 @@ function Slice0UI.new(combat: CombatInput?): Controller
     flagsLabel.TextXAlignment = Enum.TextXAlignment.Center
     flagsLabel.Visible = false
 
-    local reject = createPanel(gui, "Reject", UDim2.fromScale(0.24, 0.07), UDim2.fromScale(0.02, 0.98), Vector2.new(0, 1))
+    local reject =
+        createPanel(gui, "Reject", UDim2.fromScale(0.24, 0.05), UDim2.fromScale(0.5, 0.08), Vector2.new(0.5, 0))
     reject.Visible = false
-    local rejectLabel = createText(reject, "RejectLabel", "", 13, UDim2.fromOffset(12, 8))
-    rejectLabel.Size = UDim2.new(1, -24, 0, 28)
-    Theme.styleLabel(rejectLabel, 13, "gold", false)
+    local rejectLabel = createText(reject, "RejectLabel", "", 13, UDim2.fromOffset(12, 4))
+    rejectLabel.Size = UDim2.new(1, -24, 1, -8)
+    rejectLabel.TextXAlignment = Enum.TextXAlignment.Center
+    Theme.styleLabel(rejectLabel, 13, "lilac", false)
 
-    local resultPanel = createPanel(gui, "Result", UDim2.fromScale(0.84, 0.4), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+    local resultPanel =
+        createPanel(gui, "Result", UDim2.fromScale(0.84, 0.4), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
     resultPanel.Visible = false
     local resultConstraint = Instance.new("UISizeConstraint")
     resultConstraint.MaxSize = Vector2.new(460, 220)
@@ -442,7 +550,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     resultLabel.Position = UDim2.new(0, 16, 0, 10)
     resultLabel.Size = UDim2.new(1, -32, 0, 30)
     resultLabel.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.styleLabel(resultLabel, 24, "gold", true)
+    Theme.styleLabel(resultLabel, 24, "lilac", true)
     local rewardXp = createText(resultPanel, "RewardXP", "", 14, UDim2.new(0, 20, 0, 46))
     rewardXp.Size = UDim2.new(1, -40, 0, 18)
     local rewardGold = createText(resultPanel, "RewardGold", "", 14, UDim2.new(0, 20, 0, 66))
@@ -450,25 +558,25 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local levelUpLabel = createText(resultPanel, "LevelUp", "", 16, UDim2.new(0, 20, 0, 86))
     levelUpLabel.Size = UDim2.new(1, -40, 0, 20)
     levelUpLabel.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.styleLabel(levelUpLabel, 16, "ember", true)
+    Theme.styleLabel(levelUpLabel, 16, "lilac", true)
     levelUpLabel.Visible = false
     local countdownTrack = Instance.new("Frame")
     countdownTrack.Name = "VictoryCountdown"
     countdownTrack.Position = UDim2.new(0, 16, 0, 116)
     countdownTrack.Size = UDim2.new(1, -148, 0, 18)
-    countdownTrack.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
+    countdownTrack.BackgroundColor3 = Theme.color("void") or Color3.fromRGB(12, 6, 20)
     countdownTrack.BorderSizePixel = 0
     countdownTrack.Parent = resultPanel
-    Theme.applyCorner(countdownTrack, 6)
-    Theme.applyStroke(countdownTrack, "stroke", 1)
+    Theme.applyCorner(countdownTrack, 8)
+    Theme.applyStroke(countdownTrack, "violet", 1)
     local countdownFill = Instance.new("Frame")
     countdownFill.Name = "Remaining"
     countdownFill.Size = UDim2.fromScale(1, 1)
-    countdownFill.BackgroundColor3 = Theme.color("gold") or Color3.fromRGB(218, 180, 88)
+    countdownFill.BackgroundColor3 = Theme.color("violet") or Color3.fromRGB(168, 112, 232)
     countdownFill.BorderSizePixel = 0
     countdownFill.Parent = countdownTrack
-    Theme.applyCorner(countdownFill, 6)
-    Theme.applyVerticalGradient(countdownFill, "gold", "ember")
+    Theme.applyCorner(countdownFill, 8)
+    Theme.applyVerticalGradient(countdownFill, "lilac", "violet")
     local countdownText = createText(resultPanel, "CountdownText", "", 13, UDim2.new(0, 16, 0, 140))
     countdownText.Size = UDim2.new(1, -148, 0, 20)
     countdownText.TextXAlignment = Enum.TextXAlignment.Center
@@ -481,9 +589,99 @@ function Slice0UI.new(combat: CombatInput?): Controller
     skipConstraint.Parent = skipButton
     skipButton.Text = Theme.copy.skip
     skipButton.Selectable = true
-    Theme.styleButton(skipButton, "ember")
-    Theme.bindHoverPress(skipButton, "panelRaised", "slate")
+    Theme.styleButton(skipButton, "violet")
+    Theme.bindHoverPress(skipButton, "violet", "violetDeep")
     skipButton.Parent = resultPanel
+
+    local shopPanel =
+        createPanel(gui, "Shop", UDim2.fromScale(0.86, 0.62), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+    shopPanel.Visible = false
+    local shopScale = Instance.new("UIScale")
+    shopScale.Parent = shopPanel
+    local shopTitle = createText(shopPanel, "Title", Theme.copy.shop, 22, UDim2.fromOffset(16, 10))
+    shopTitle.Size = UDim2.new(1, -120, 0, 28)
+    Theme.styleLabel(shopTitle, 22, "lilac", true)
+    local shopBalance = createText(shopPanel, "Balance", "0", 14, UDim2.new(1, -168, 0, 14))
+    shopBalance.Size = UDim2.fromOffset(96, 22)
+    shopBalance.TextXAlignment = Enum.TextXAlignment.Right
+    Theme.styleLabel(shopBalance, 14, "ivory", true)
+    local shopClose = Instance.new("TextButton")
+    shopClose.Name = "ShopClose"
+    shopClose.AnchorPoint = Vector2.new(1, 0)
+    shopClose.Position = UDim2.new(1, -8, 0, 8)
+    shopClose.Size = UDim2.fromOffset(48, 48)
+    shopClose.Text = "X"
+    shopClose.Selectable = true
+    Theme.styleButton(shopClose, "violet")
+    Theme.bindHoverPress(shopClose, "violetDeep", "void")
+    shopClose.Parent = shopPanel
+    local shopTabs = Instance.new("Frame")
+    shopTabs.Name = "Tabs"
+    shopTabs.BackgroundTransparency = 1
+    shopTabs.Position = UDim2.fromOffset(12, 60)
+    shopTabs.Size = UDim2.new(1, -24, 0, 36)
+    shopTabs.Parent = shopPanel
+    local shopTabLayout = Instance.new("UIListLayout")
+    shopTabLayout.FillDirection = Enum.FillDirection.Horizontal
+    shopTabLayout.Padding = UDim.new(0, 8)
+    shopTabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    shopTabLayout.Parent = shopTabs
+    local shopTabButtons: { [string]: TextButton } = {}
+    for order, tab in ipairs(Shop.tabs) do
+        local tabButton = Instance.new("TextButton")
+        tabButton.Name = tab.id
+        tabButton.LayoutOrder = order
+        tabButton.Size = UDim2.new(0.24, -6, 1, 0)
+        tabButton.Text = tab.label
+        tabButton.Selectable = true
+        Theme.styleTab(tabButton)
+        Theme.bindHoverPress(tabButton, "violet", "void")
+        tabButton.Parent = shopTabs
+        shopTabButtons[tab.id] = tabButton
+    end
+    local shopBody = Instance.new("Frame")
+    shopBody.Name = "Body"
+    shopBody.BackgroundTransparency = 1
+    shopBody.Position = UDim2.fromOffset(12, 104)
+    shopBody.Size = UDim2.new(1, -24, 1, -116)
+    shopBody.Parent = shopPanel
+    local shopBodyScale = Instance.new("UIScale")
+    shopBodyScale.Parent = shopBody
+    local shopCards = Instance.new("ScrollingFrame")
+    shopCards.Name = "Cards"
+    shopCards.BackgroundTransparency = 1
+    shopCards.BorderSizePixel = 0
+    shopCards.ScrollBarThickness = 4
+    shopCards.CanvasSize = UDim2.new(0, 0, 0, 0)
+    shopCards.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    shopCards.Size = UDim2.new(0.58, -8, 1, 0)
+    shopCards.Parent = shopBody
+    local shopCardLayout = Instance.new("UIListLayout")
+    shopCardLayout.Padding = UDim.new(0, 8)
+    shopCardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    shopCardLayout.Parent = shopCards
+    local shopDetail = createPanel(shopBody, "Detail", UDim2.new(0.42, 0, 1, 0), UDim2.fromScale(0.58, 0))
+    local shopDetailTitle = createText(shopDetail, "DetailTitle", "", 16, UDim2.fromOffset(10, 10))
+    shopDetailTitle.Size = UDim2.new(1, -20, 0, 22)
+    Theme.styleLabel(shopDetailTitle, 16, "ivory", true)
+    local shopDetailBody = createText(shopDetail, "DetailBody", "", 13, UDim2.fromOffset(10, 36))
+    shopDetailBody.Size = UDim2.new(1, -20, 1, -128)
+    shopDetailBody.TextWrapped = true
+    shopDetailBody.TextYAlignment = Enum.TextYAlignment.Top
+    Theme.styleLabel(shopDetailBody, 13, "muted", false)
+    local shopAction = Instance.new("TextButton")
+    shopAction.Name = "ShopAction"
+    shopAction.Position = UDim2.new(0, 10, 1, -92)
+    shopAction.Size = UDim2.new(1, -20, 0, 40)
+    shopAction.Text = "Preview"
+    shopAction.Selectable = true
+    Theme.styleButton(shopAction, "violet")
+    Theme.bindHoverPress(shopAction, "violet", "violetDeep")
+    shopAction.Parent = shopDetail
+    local shopStatus = createText(shopDetail, "Status", "", 12, UDim2.new(0, 10, 1, -40))
+    shopStatus.Size = UDim2.new(1, -20, 0, 28)
+    shopStatus.TextWrapped = true
+    Theme.styleLabel(shopStatus, 12, "lilac", false)
 
     local combatActionRemote: RemoteEvent? = nil
     local choosePowerRemote: RemoteEvent? = nil
@@ -504,6 +702,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local victoryRecoveryRevisionAtAsk: number? = nil
     local starterPowerRejectVisible = false
     local sanctuaryCollapsed = false
+    local closeShop: () -> ()
+    local shopOpen = false
+    local shopTab = "PowerChests"
+    local shopSelectedId: string? = nil
+    local shopOfferCards: { [string]: TextButton } = {}
+    local paintShopDetail: () -> ()
     local victoryBaseline: StateChanged? = nil
     local rewardAnimStartedAt: number? = nil
     local rewardAnimFromXp = 0
@@ -516,7 +720,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local function showReject(message: string, cue: string?)
         local displayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
         rejectLabel.Text = displayText
-        reject.Visible = true
         Theme.playPanelOpen(reject)
         task.delay(2.5, function()
             if rejectLabel.Text == displayText then
@@ -568,9 +771,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         enemiesTitle.Text = Theme.foeTitle(0)
     end
 
-    local function refreshEnemyFallback(_enemies: {EnemySnapshot})
-        local inCombat = latestRun ~= nil
-            and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
+    local function refreshEnemyFallback(_enemies: { EnemySnapshot })
+        local inCombat = latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
         enemyPanel.Visible = inCombat and bossLabel.Visible
         enemiesTitle.Visible = false
     end
@@ -598,19 +800,24 @@ function Slice0UI.new(combat: CombatInput?): Controller
         local track = Instance.new("Frame")
         track.Name = "Track"
         track.Size = UDim2.fromScale(1, 1)
-        track.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
+        track.BackgroundColor3 = Theme.color("void") or Color3.fromRGB(12, 6, 20)
         track.BorderSizePixel = 0
         track.Parent = billboard
-        Theme.applyCorner(track, 4)
-        Theme.applyStroke(track, "stroke", 1)
+        Theme.applyCorner(track, 8)
+        Theme.applyStroke(track, "violet", 1)
         local fill = Instance.new("Frame")
         fill.Name = "Fill"
         fill.Size = UDim2.new(Theme.fillRatio(enemy.health, enemy.maxHealth), 0, 1, 0)
         fill.BackgroundColor3 = Theme.color("crimson") or Color3.fromRGB(176, 48, 52)
         fill.BorderSizePixel = 0
         fill.Parent = track
-        Theme.applyCorner(fill, 4)
-        local value = createText(track, "Value", UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth), 11)
+        Theme.applyCorner(fill, 8)
+        local value = createText(
+            track,
+            "Value",
+            UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth),
+            11
+        )
         value.TextXAlignment = Enum.TextXAlignment.Center
         enemyBars[enemy.enemyId] = billboard
     end
@@ -619,14 +826,14 @@ function Slice0UI.new(combat: CombatInput?): Controller
         flameSelected = selected
         local stroke = flame:FindFirstChildOfClass("UIStroke")
         if stroke ~= nil then
-            local color = Theme.color(if selected then "ember" else "gold")
+            local color = Theme.color(if selected then "lilac" else "violet")
             if color ~= nil then
                 stroke.Color = color
             end
             stroke.Thickness = if selected then 2.2 else 1.2
         end
         if selected then
-            local glow = Theme.color("panelRaised")
+            local glow = Theme.color("violetDeep")
             if glow ~= nil then
                 flame.BackgroundColor3 = glow
             end
@@ -635,17 +842,27 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local function refreshSanctuaryChrome()
         local inSanctuary = latestRun == nil
-            or (latestRun.phase ~= "Combat" and latestRun.phase ~= "Boss"
-                and latestRun.phase ~= "Cleared" and latestRun.phase ~= "Defeat"
-                and latestRun.phase ~= "Conquest")
+            or (
+                latestRun.phase ~= "Combat"
+                and latestRun.phase ~= "Boss"
+                and latestRun.phase ~= "Cleared"
+                and latestRun.phase ~= "Defeat"
+                and latestRun.phase ~= "Conquest"
+            )
         local powerChosen = latestState ~= nil and latestState.powerId ~= nil
         sanctuaryClose.Visible = powerChosen and not sanctuaryCollapsed and inSanctuary
-        if sanctuaryCollapsed and inSanctuary then
+        if shopOpen or not inSanctuary then
+            sanctuaryReopen.Visible = false
+        elseif sanctuaryCollapsed then
             sanctuaryReopen.Visible = true
             sanctuaryReopen.Text = if powerChosen then Theme.copy.sanctuary else Theme.copy.chooseFlame
         else
-            sanctuaryReopen.Visible = false
+            sanctuaryReopen.Visible = true
+            sanctuaryReopen.Text = Theme.copy.menu
         end
+        menuChip.Visible = sanctuaryReopen.Visible
+        shopPlus.Visible = inSanctuary
+        shopPlus.Active = inSanctuary
     end
 
     local function setSanctuary()
@@ -654,7 +871,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
         enemyPanel.Visible = false
         flags.Visible = false
         Theme.hidePanelNow(reject)
-        runPanel.Visible = true
+        runPanel.Visible = false
+        floorChip.Visible = true
+        floorLabel.Text = Theme.copy.sanctuary
+        progress.Visible = true
         vitals.Visible = true
         sanctuaryReopen.Visible = false
         clearEnemyBars()
@@ -688,17 +908,21 @@ function Slice0UI.new(combat: CombatInput?): Controller
         sanctuaryCollapsed = false
         sanctuaryReopen.Visible = false
         sanctuaryClose.Visible = false
+        closeShop()
         Theme.playPanelClose(sanctuary)
         actions.Visible = true
         enemyPanel.Visible = false
         flags.Visible = false
         runPanel.Visible = false
+        floorChip.Visible = true
+        progress.Visible = true
+        vitals.Visible = true
         Theme.playPanelClose(resultPanel)
+        refreshSanctuaryChrome()
     end
 
     local function isActiveCombat(): boolean
-        return latestRun ~= nil
-            and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
+        return latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
     end
 
     local function sendAction(actionId: string, released: boolean?)
@@ -753,16 +977,41 @@ function Slice0UI.new(combat: CombatInput?): Controller
             guiObject.Size = UDim2.fromScale(rect.w / width, rect.h / height)
         end
         place(vitals, layout.vitals)
+        place(progress, layout.progress)
+        if layout.progress.h <= 54 then
+            progressLabel.Position = UDim2.fromOffset(72, 8)
+            progressLabel.Size = UDim2.new(1, -110, 0, 18)
+            xpTrack.Position = UDim2.new(0.04, 0, 1, -12)
+        else
+            progressLabel.Position = UDim2.fromOffset(8, 32)
+            progressLabel.Size = UDim2.new(1, -16, 0, 18)
+            xpTrack.Position = UDim2.new(0.04, 0, 1, -16)
+        end
+        place(floorChip, layout.floor, Vector2.new(0.5, 0))
+        floorChip.AnchorPoint = Vector2.new(0, 0)
+        place(reject, layout.reject, Vector2.new(0.5, 0))
+        reject.AnchorPoint = Vector2.new(0, 0)
         place(runPanel, layout.run, Vector2.new(0, 0))
         runPanel.AnchorPoint = Vector2.new(0, 0)
         enemyPanel.AnchorPoint = Vector2.new(0, 0)
         enemyPanel.Position = UDim2.fromScale(layout.enemies.x / width, layout.enemies.y / height)
         enemyPanel.Size = UDim2.fromScale(layout.enemies.w / width, 0)
         place(sanctuary, layout.sanctuary)
-        sanctuaryReopen.Position = UDim2.fromScale(
-            (layout.sanctuary.x + layout.sanctuary.w / 2) / width,
-            (layout.sanctuary.y + layout.sanctuary.h / 2) / height
-        )
+        local cardTop, cardH = Theme.sanctuaryCardBand(layout.sanctuary.h)
+        cardRow.Position = UDim2.new(0.04, 0, 0, cardTop)
+        cardRow.Size = UDim2.new(0.92, 0, 0, cardH)
+        place(shopPanel, layout.shop)
+        if layout.shop.h < 300 then
+            shopTabs.Position = UDim2.fromOffset(12, 52)
+            shopBody.Position = UDim2.fromOffset(12, 90)
+            shopBody.Size = UDim2.new(1, -24, 1, -100)
+        else
+            shopTabs.Position = UDim2.fromOffset(12, 60)
+            shopBody.Position = UDim2.fromOffset(12, 104)
+            shopBody.Size = UDim2.new(1, -24, 1, -116)
+        end
+        place(sanctuaryReopen, layout.menu)
+        sanctuaryReopen.AnchorPoint = Vector2.new(0, 0)
         place(actions, layout.actions)
         place(resultPanel, layout.result)
     end
@@ -772,10 +1021,172 @@ function Slice0UI.new(combat: CombatInput?): Controller
         manaLabel.Text = UIState.formatBar("MP", state.mana, state.maxMana)
         Theme.setBarFill(healthFill, Theme.fillRatio(state.health, state.maxHealth), animate)
         Theme.setBarFill(manaFill, Theme.fillRatio(state.mana, state.maxMana), animate)
-        progressLabel.Text = "Level " .. UIState.formatNumber(state.level)
-        goldBadge.Text = "Gold " .. UIState.formatNumber(state.gold)
-        xpLabel.Text = "XP " .. UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
+        progressLabel.Text = Theme.copy.level .. " " .. UIState.formatNumber(state.level)
+        goldBadge.Text = UIState.formatNumber(state.gold)
+        shopBalance.Text = UIState.formatNumber(state.gold)
+        xpLabel.Text = UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
         Theme.setBarFill(xpFill, Theme.fillRatio(state.xp, state.xpToNextLevel), animate)
+    end
+
+    local function clearShopCards()
+        table.clear(shopOfferCards)
+        for _, child in ipairs(shopCards:GetChildren()) do
+            if child:IsA("GuiObject") and child.Name ~= "UIListLayout" then
+                child:Destroy()
+            end
+        end
+    end
+
+    local function restyleShopCards()
+        for offerId, card in pairs(shopOfferCards) do
+            local selected = shopSelectedId == offerId
+            local fill = Theme.color(if selected then "violetDeep" else "void")
+            if fill ~= nil then
+                card.BackgroundColor3 = fill
+            end
+            local stroke = card:FindFirstChildOfClass("UIStroke")
+            local strokeColor = Theme.color(if selected then "lilac" else "violet")
+            if stroke ~= nil and strokeColor ~= nil then
+                stroke.Color = strokeColor
+            end
+        end
+    end
+
+    local function selectShopOffer(offerId: string)
+        shopSelectedId = offerId
+        restyleShopCards()
+        paintShopDetail()
+        if currentInputKind() == "gamepad" then
+            local selectedCard = shopOfferCards[offerId]
+            if selectedCard then
+                GuiService.SelectedObject = selectedCard
+            end
+        end
+    end
+
+    paintShopDetail = function()
+        local gold = if latestState ~= nil then latestState.gold else 0
+        shopBalance.Text = UIState.formatNumber(gold)
+        if shopTab == "BuyCoins" then
+            local copy = Shop.buyCoinsCopy()
+            shopDetailTitle.Text = copy.title
+            shopDetailBody.Text = copy.body
+            shopAction.Text = copy.action
+            shopAction.Active = false
+            shopStatus.Text = "Concept mockup. No real-money purchase is available."
+            return
+        end
+        if shopTab == "Inventory" then
+            local powerName = if latestState ~= nil and latestState.powerId ~= nil then latestState.powerId else "None"
+            shopDetailTitle.Text = "Inventory"
+            shopDetailBody.Text = "Bound power: "
+                .. powerName
+                .. "\nGold: "
+                .. UIState.formatNumber(gold)
+                .. "\nOwned gear appears here after a later shop contract."
+            shopAction.Text = "Close"
+            shopAction.Active = true
+            shopStatus.Text = ""
+            return
+        end
+        local offer = if shopSelectedId ~= nil then Shop.offerById(shopSelectedId) else nil
+        if offer == nil then
+            shopDetailTitle.Text = "Select an offer"
+            shopDetailBody.Text = Shop.previewOnlyCopy()
+            shopAction.Text = "Preview"
+            shopAction.Active = false
+            shopStatus.Text = Shop.previewOnlyCopy()
+            return
+        end
+        shopDetailTitle.Text = offer.name
+        shopDetailBody.Text = offer.detail
+            .. "\n"
+            .. Shop.contentsLine(offer)
+            .. "\n"
+            .. Shop.formatPrice(offer.priceGold)
+        shopAction.Text = "Preview"
+        shopAction.Active = true
+        if gold < offer.priceGold then
+            shopStatus.Text = Shop.insufficientCopy()
+        else
+            shopStatus.Text = Shop.previewOnlyCopy()
+        end
+    end
+
+    local function renderShopTab()
+        clearShopCards()
+        for _, button in pairs(shopTabButtons) do
+            local stroke = button:FindFirstChildOfClass("UIStroke")
+            if stroke ~= nil then
+                local selected = button.Name == shopTab
+                local color = Theme.color(if selected then "lilac" else "violet")
+                if color ~= nil then
+                    stroke.Color = color
+                end
+            end
+        end
+        if shopTab == "BuyCoins" or shopTab == "Inventory" then
+            shopSelectedId = nil
+            paintShopDetail()
+            return
+        end
+        local offers = Shop.offersForTab(shopTab)
+        if shopSelectedId == nil and offers[1] ~= nil then
+            shopSelectedId = offers[1].id
+        end
+        for order, offer in ipairs(offers) do
+            local card = Instance.new("TextButton")
+            card.Name = offer.id
+            card.LayoutOrder = order
+            card.Size = UDim2.new(1, 0, 0, 64)
+            card.Text = ""
+            card.AutoButtonColor = false
+            Theme.styleButton(card, if shopSelectedId == offer.id then "violet" else "lilac")
+            Theme.bindHoverPress(card, "violetDeep", function()
+                return if shopSelectedId == offer.id then "violetDeep" else "void"
+            end)
+            card.Parent = shopCards
+            shopOfferCards[offer.id] = card
+            local nameLabel = createText(card, "Name", offer.name, 14, UDim2.fromOffset(10, 6))
+            nameLabel.Size = UDim2.new(1, -20, 0, 18)
+            Theme.styleLabel(nameLabel, 14, "ivory", true)
+            local contents = createText(card, "Contents", Shop.contentsLine(offer), 12, UDim2.fromOffset(10, 26))
+            contents.Size = UDim2.new(1, -20, 0, 16)
+            Theme.styleLabel(contents, 12, "muted", false)
+            local price = createText(card, "Price", Shop.formatPrice(offer.priceGold), 12, UDim2.fromOffset(10, 42))
+            price.Size = UDim2.new(1, -20, 0, 16)
+            Theme.styleLabel(price, 12, "lilac", false)
+            card.Activated:Connect(function()
+                selectShopOffer(offer.id)
+            end)
+        end
+        paintShopDetail()
+    end
+
+    closeShop = function()
+        if not shopOpen then
+            return
+        end
+        shopOpen = false
+        Theme.playPanelClose(shopPanel)
+        refreshSanctuaryChrome()
+    end
+
+    local function openShop()
+        if latestRun ~= nil or isActiveCombat() then
+            return
+        end
+        shopOpen = true
+        shopStatus.Text = ""
+        renderShopTab()
+        Theme.playPanelOpen(shopPanel)
+        refreshSanctuaryChrome()
+        if currentInputKind() == "gamepad" then
+            local firstTab = shopTabButtons[shopTab]
+            if firstTab then
+                GuiService.SelectedObject = firstTab
+            end
+        end
     end
 
     local function updateState(snapshot: any)
@@ -817,7 +1228,17 @@ function Slice0UI.new(combat: CombatInput?): Controller
             if victoryBaseline == nil then
                 victoryBaseline = previousState or state
             end
-            if UIState.isRewardSettlementSnapshot(previousState, state) or (previousState ~= nil and (previousState.xp ~= state.xp or previousState.gold ~= state.gold or previousState.level ~= state.level)) then
+            if
+                UIState.isRewardSettlementSnapshot(previousState, state)
+                or (
+                    previousState ~= nil
+                    and (
+                        previousState.xp ~= state.xp
+                        or previousState.gold ~= state.gold
+                        or previousState.level ~= state.level
+                    )
+                )
+            then
                 local fromState = previousState or victoryBaseline or state
                 rewardAnimFromXp = fromState.xp
                 rewardAnimFromGold = fromState.gold
@@ -826,7 +1247,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 rewardAnimToGold = state.gold
                 rewardAnimToLevel = state.level
                 rewardAnimStartedAt = os.clock()
-                levelUpLabel.Visible = UIState.levelUpBannerVisible(false, fromState.level, state.level, levelUpLabel.Visible)
+                levelUpLabel.Visible =
+                    UIState.levelUpBannerVisible(false, fromState.level, state.level, levelUpLabel.Visible)
                 if levelUpLabel.Visible then
                     levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(state.level)
                 end
@@ -834,15 +1256,16 @@ function Slice0UI.new(combat: CombatInput?): Controller
             if stateRevisionAtClear == nil then
                 stateRevisionAtClear = UIState.adoptVictoryBaseline(nil, previousState, state)
             end
-            if UIState.isVictoryReturnSnapshot(
-                activeRun.phase,
-                activeRun.returnsAt,
-                state,
-                previousState,
-                stateRevisionAtClear,
-                workspace:GetServerTimeNow(),
-                skipPendingRunId == activeRun.runId
-            )
+            if
+                UIState.isVictoryReturnSnapshot(
+                    activeRun.phase,
+                    activeRun.returnsAt,
+                    state,
+                    previousState,
+                    stateRevisionAtClear,
+                    workspace:GetServerTimeNow(),
+                    skipPendingRunId == activeRun.runId
+                )
             then
                 finishVictoryReturn()
             end
@@ -875,8 +1298,14 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 levelUpLabel.Text = ""
                 local rewarded = latestState
                 local fromState = victoryBaseline
-                if rewarded ~= nil and fromState ~= nil
-                    and (rewarded.xp ~= fromState.xp or rewarded.gold ~= fromState.gold or rewarded.level ~= fromState.level)
+                if
+                    rewarded ~= nil
+                    and fromState ~= nil
+                    and (
+                        rewarded.xp ~= fromState.xp
+                        or rewarded.gold ~= fromState.gold
+                        or rewarded.level ~= fromState.level
+                    )
                 then
                     rewardAnimFromXp = fromState.xp
                     rewardAnimFromGold = fromState.gold
@@ -896,6 +1325,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
             skipPendingRunId = nil
         end
         latestRun = run
+        floorLabel.Text = Theme.floorLabel(run.floor)
+        floorChip.Visible = run.phase == "Combat" or run.phase == "Boss"
         if run.phase == "Boss" then
             runLabel.Text = "Floor " .. tostring(run.floor) .. "  ·  Boss"
         elseif run.phase == "Combat" then
@@ -916,7 +1347,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
             else
                 resultLabel.Text = Theme.copy.conquest
             end
-            local enteringResult = previousRun == nil or previousRun.phase ~= run.phase or previousRun.runId ~= run.runId
+            local enteringResult = previousRun == nil
+                or previousRun.phase ~= run.phase
+                or previousRun.runId ~= run.runId
             if enteringResult then
                 Theme.playEntrance(resultPanel)
             else
@@ -952,6 +1385,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
             sanctuaryCollapsed = false
             sanctuaryReopen.Visible = false
             sanctuaryClose.Visible = false
+            closeShop()
             Theme.playPanelClose(sanctuary)
             actions.Visible = false
             enemyPanel.Visible = false
@@ -983,13 +1417,17 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
         setCombat()
         if run.boss ~= nil then
-            bossLabel.Text = "[BOSS] " .. run.boss.name .. " " .. UIState.formatNumber(run.boss.health)
-                .. "/" .. UIState.formatNumber(run.boss.maxHealth)
+            bossLabel.Text = "[BOSS] "
+                .. run.boss.name
+                .. " "
+                .. UIState.formatNumber(run.boss.health)
+                .. "/"
+                .. UIState.formatNumber(run.boss.maxHealth)
             bossLabel.Visible = true
         else
             bossLabel.Visible = false
         end
-        local seenEnemyIds: {[string]: boolean} = {}
+        local seenEnemyIds: { [string]: boolean } = {}
         for _, enemy in ipairs(run.enemies) do
             if seenEnemyIds[enemy.enemyId] then
                 -- Ignore duplicate enemy IDs.
@@ -1007,7 +1445,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             Theme.setBarFill(fill, Theme.fillRatio(enemy.health, enemy.maxHealth), true)
                         end
                         if value ~= nil and value:IsA("TextLabel") then
-                            value.Text = UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth)
+                            value.Text = UIState.formatNumber(enemy.health)
+                                .. "/"
+                                .. UIState.formatNumber(enemy.maxHealth)
                         end
                     end
                 end
@@ -1043,14 +1483,24 @@ function Slice0UI.new(combat: CombatInput?): Controller
         skipReturnRemote = findCanonicalNetworkRemote("SkipReturn")
 
         local network = ascend:FindFirstChild("Network")
-        local receiveConnections: {[string]: boolean} = {}
+        local receiveConnections: { [string]: boolean } = {}
         local function refreshSendRemotes(parent: Instance, fromNetwork: boolean)
             if parent:IsA("RemoteEvent") then
-                if parent.Name == "CombatAction" then combatActionRemote = parent end
-                if parent.Name == "ChoosePower" then choosePowerRemote = parent end
-                if parent.Name == "StartRun" then startRunRemote = parent end
-                if fromNetwork and parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end
-                if fromNetwork and parent.Name == "SkipReturn" then skipReturnRemote = parent end
+                if parent.Name == "CombatAction" then
+                    combatActionRemote = parent
+                end
+                if parent.Name == "ChoosePower" then
+                    choosePowerRemote = parent
+                end
+                if parent.Name == "StartRun" then
+                    startRunRemote = parent
+                end
+                if fromNetwork and parent.Name == "RequestSnapshot" then
+                    requestSnapshotRemote = parent
+                end
+                if fromNetwork and parent.Name == "SkipReturn" then
+                    skipReturnRemote = parent
+                end
             end
         end
         local function connectReceiveRemote(parent: Instance)
@@ -1151,14 +1601,14 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 showReject("Waiting.")
                 return
             end
-            choosePowerRemote:FireServer({powerId = "Flame"})
+            choosePowerRemote:FireServer({ powerId = "Flame" })
         end)
         gate.Activated:Connect(function()
             if startRunRemote == nil then
                 showReject("Waiting.")
                 return
             end
-            startRunRemote:FireServer({modeId = "Solo"})
+            startRunRemote:FireServer({ modeId = "Solo" })
         end)
         sanctuaryClose.Activated:Connect(function()
             local powerChosen = latestState ~= nil and latestState.powerId ~= nil
@@ -1176,17 +1626,46 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 end
             end)
         end)
-        sanctuaryReopen.Activated:Connect(function()
-            if latestRun ~= nil then
+        shopPlus.Activated:Connect(function()
+            openShop()
+        end)
+        shopClose.Activated:Connect(function()
+            closeShop()
+        end)
+        shopAction.Activated:Connect(function()
+            if shopTab == "Inventory" then
+                closeShop()
                 return
             end
-            sanctuaryCollapsed = false
-            sanctuaryReopen.Visible = false
-            Theme.playPanelOpen(sanctuary)
-            refreshSanctuaryChrome()
-            if currentInputKind() == "gamepad" then
-                GuiService.SelectedObject = flame
+            if shopTab == "BuyCoins" then
+                shopStatus.Text = "Concept mockup. No real-money purchase is available."
+                return
             end
+            shopStatus.Text = Shop.previewOnlyCopy()
+        end)
+        for tabId, tabButton in pairs(shopTabButtons) do
+            tabButton.Activated:Connect(function()
+                if Shop.isKnownTab(tabId) then
+                    shopTab = tabId
+                    shopSelectedId = nil
+                    renderShopTab()
+                    Theme.playTabSwap(shopBody)
+                end
+            end)
+        end
+        sanctuaryReopen.Activated:Connect(function()
+            if sanctuaryCollapsed and latestRun == nil then
+                sanctuaryCollapsed = false
+                sanctuaryReopen.Visible = false
+                Theme.playPanelOpen(sanctuary)
+                refreshSanctuaryChrome()
+                if currentInputKind() == "gamepad" then
+                    local powerChosen = latestState ~= nil and latestState.powerId ~= nil
+                    GuiService.SelectedObject = if powerChosen then gate else flame
+                end
+                return
+            end
+            openShop()
         end)
         skipButton.Activated:Connect(function()
             local run = latestRun
@@ -1206,7 +1685,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 return
             end
             lastSkipSentAt = now
-            skipReturnRemote:FireServer({runId = run.runId})
+            skipReturnRemote:FireServer({ runId = run.runId })
             skipPendingRunId = run.runId
             countdownText.Text = Theme.copy.returning
             countdownTrack.Visible = false
@@ -1218,7 +1697,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         for actionId, button in pairs(actionButtons) do
             if actionId == "Block" then
                 button.InputBegan:Connect(function(input: InputObject)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1
+                    if
+                        input.UserInputType == Enum.UserInputType.MouseButton1
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
@@ -1229,12 +1709,17 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     end
                 end)
                 button.InputEnded:Connect(function(input: InputObject)
-                    if input.UserInputType == Enum.UserInputType.MouseButton1
+                    if
+                        input.UserInputType == Enum.UserInputType.MouseButton1
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
                         local heldTouch = blockTouchInput
-                        if input.UserInputType == Enum.UserInputType.Touch and heldTouch ~= nil and input ~= (heldTouch :: InputObject) then
+                        if
+                            input.UserInputType == Enum.UserInputType.Touch
+                            and heldTouch ~= nil
+                            and input ~= (heldTouch :: InputObject)
+                        then
                             return
                         end
                         endBlock()
@@ -1269,7 +1754,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
         UserInputService.LastInputTypeChanged:Connect(function()
             refreshKeybinds()
             if latestRun == nil and currentInputKind() == "gamepad" then
-                GuiService.SelectedObject = if sanctuaryCollapsed then sanctuaryReopen else flame
+                GuiService.SelectedObject = if shopOpen
+                    then shopClose
+                    elseif sanctuaryCollapsed then sanctuaryReopen
+                    else flame
             end
         end)
 
@@ -1300,6 +1788,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
                                 sweep.Visible = true
                                 sweep.Size = UDim2.new(1, 0, Theme.cooldownSweep(remaining, peak), 0)
                             end
+                            local radial = button:FindFirstChild("CooldownRadial")
+                            if radial ~= nil and radial:IsA("Frame") then
+                                radial.Visible = true
+                                local shade = Theme.cooldownSweep(remaining, peak)
+                                radial.BackgroundTransparency = 0.18 + (1 - shade) * 0.5
+                            end
                             button.AutoButtonColor = false
                         else
                             cooldownPeaks[actionId] = nil
@@ -1314,6 +1808,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             if sweep ~= nil then
                                 sweep.Visible = false
                                 sweep.Size = UDim2.fromScale(1, 0)
+                            end
+                            local radial = button:FindFirstChild("CooldownRadial")
+                            if radial ~= nil and radial:IsA("Frame") then
+                                radial.Visible = false
                             end
                             button.AutoButtonColor = false
                         end
@@ -1334,7 +1832,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
                                     Theme.setBarFill(fill, Theme.fillRatio(enemy.health, enemy.maxHealth), true)
                                 end
                                 if value ~= nil and value:IsA("TextLabel") then
-                                    value.Text = UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth)
+                                    value.Text = UIState.formatNumber(enemy.health)
+                                        .. "/"
+                                        .. UIState.formatNumber(enemy.maxHealth)
                                 end
                             end
                         end
@@ -1380,18 +1880,28 @@ function Slice0UI.new(combat: CombatInput?): Controller
                         if rewardAnimToLevel > rewardAnimFromLevel then
                             local xpNow = latestState
                             if xpNow ~= nil then
-                                rewardXp.Text = "XP  " .. UIState.formatNumber(xpNow.xp) .. "/" .. UIState.formatNumber(xpNow.xpToNextLevel)
+                                rewardXp.Text = "XP  "
+                                    .. UIState.formatNumber(xpNow.xp)
+                                    .. "/"
+                                    .. UIState.formatNumber(xpNow.xpToNextLevel)
                             end
                         else
                             local shownXp = Theme.countUpValue(rewardAnimFromXp, rewardAnimToXp, elapsed, 0.8)
                             rewardXp.Text = "XP  " .. UIState.formatNumber(shownXp)
                         end
                         if elapsed >= 0.35 then
-                            levelUpLabel.Visible = UIState.levelUpBannerVisible(false, rewardAnimFromLevel, rewardAnimToLevel, levelUpLabel.Visible)
-                    if levelUpLabel.Visible then
-                        levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(rewardAnimToLevel)
-                        Theme.playPulse(levelUpLabel)
-                    end
+                            levelUpLabel.Visible = UIState.levelUpBannerVisible(
+                                false,
+                                rewardAnimFromLevel,
+                                rewardAnimToLevel,
+                                levelUpLabel.Visible
+                            )
+                            if levelUpLabel.Visible then
+                                levelUpLabel.Text = Theme.copy.levelUp
+                                    .. "  ·  Level "
+                                    .. UIState.formatNumber(rewardAnimToLevel)
+                                Theme.playPulse(levelUpLabel)
+                            end
                         end
                         if elapsed >= 0.8 then
                             rewardAnimStartedAt = nil
@@ -1404,43 +1914,49 @@ function Slice0UI.new(combat: CombatInput?): Controller
                         end
                     end
                     local currentState = latestState
-                    if currentState ~= nil and UIState.isVictoryReturnSnapshot(
-                        run.phase,
-                        run.returnsAt,
-                        currentState,
-                        stateBeforeLatest,
-                        stateRevisionAtClear,
-                        serverTime,
-                        skipPendingRunId == run.runId
-                    )
+                    if
+                        currentState ~= nil
+                        and UIState.isVictoryReturnSnapshot(
+                            run.phase,
+                            run.returnsAt,
+                            currentState,
+                            stateBeforeLatest,
+                            stateRevisionAtClear,
+                            serverTime,
+                            skipPendingRunId == run.runId
+                        )
                     then
                         finishVictoryReturn()
-                    elseif UIState.victoryRecoveryReturned(
-                        victoryRecoveryAsked,
-                        victoryRecoveryGotState,
-                        victoryRecoveryGotRun,
-                        os.clock() - victoryRecoveryStateAt
-                    )
+                    elseif
+                        UIState.victoryRecoveryReturned(
+                            victoryRecoveryAsked,
+                            victoryRecoveryGotState,
+                            victoryRecoveryGotRun,
+                            os.clock() - victoryRecoveryStateAt
+                        )
                     then
                         finishVictoryReturn()
-                    elseif UIState.shouldRequestVictorySnapshot(
-                        run.phase,
-                        run.returnsAt,
-                        serverTime,
-                        skipPendingRunId == run.runId,
-                        requestSnapshotRemote ~= nil
-                    )
+                    elseif
+                        UIState.shouldRequestVictorySnapshot(
+                            run.phase,
+                            run.returnsAt,
+                            serverTime,
+                            skipPendingRunId == run.runId,
+                            requestSnapshotRemote ~= nil
+                        )
                     then
                         local snapshotRemote = requestSnapshotRemote
                         local nowClock = os.clock()
-                        if snapshotRemote ~= nil and UIState.canSendSnapshotRequest(nowClock, lastSnapshotRequestAt) then
+                        if
+                            snapshotRemote ~= nil and UIState.canSendSnapshotRequest(nowClock, lastSnapshotRequestAt)
+                        then
                             lastSnapshotRequestAt = nowClock
                             victoryRecoveryAsked = true
                             victoryRecoveryGotState = false
                             victoryRecoveryGotRun = false
                             local stateAtAsk = latestState
                             victoryRecoveryRevisionAtAsk = if stateAtAsk ~= nil then stateAtAsk.revision else nil
-                            snapshotRemote:FireServer({version = 1})
+                            snapshotRemote:FireServer({ version = 1 })
                         end
                     end
                 end
@@ -1451,9 +1967,13 @@ function Slice0UI.new(combat: CombatInput?): Controller
         task.delay(3, function()
             local snapshotRemote = requestSnapshotRemote
             local nowClock = os.clock()
-            if latestState == nil and snapshotRemote ~= nil and UIState.canSendSnapshotRequest(nowClock, lastSnapshotRequestAt) then
+            if
+                latestState == nil
+                and snapshotRemote ~= nil
+                and UIState.canSendSnapshotRequest(nowClock, lastSnapshotRequestAt)
+            then
                 lastSnapshotRequestAt = nowClock
-                snapshotRemote:FireServer({version = 1})
+                snapshotRemote:FireServer({ version = 1 })
             end
         end)
     end
