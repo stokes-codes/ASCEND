@@ -548,7 +548,7 @@ end)
 
 -- With the real CombatService and EnemyService
 local function game(): any
-    local g: any = { now = 100, bodies = {}, order = {}, sent = {}, grants = {}, spawns = 0, facing = vector.create(0, 0, -1) }
+    local g: any = { now = 100, ping = 0, bodies = {}, order = {}, sent = {}, grants = {}, spawns = 0, facing = vector.create(0, 0, -1) }
     g.player = { name = "Ada" }
     g.position = vector.zero
     local combat: any, towerService: any
@@ -578,7 +578,7 @@ local function game(): any
     combat = CombatService.new({
         now = function() return g.now end,
         getPose = function() return { position = g.position, facing = g.facing } end,
-        getPing = function() return 0 end,
+        getPing = function() return g.ping end,
         dash = function() end,
         setMoveMultiplier = function() end,
         spawnCharacter = function() g.spawns += 1 end,
@@ -639,6 +639,22 @@ test("a real Floor 1 clears once when the last Stalker burns, then the player ca
     accepted(g.tower.BeginRun(g.player, "Solo"))
     equal(last(g).phase, "Combat")
     equal(#last(g).enemies, 2)
+end)
+test("a hit still in its latency grace cannot kill the player after the clear", function()
+    local g = game()
+    g.ping = 0.1
+    accepted(g.tower.BeginRun(g.player, "Solo"))
+    g.play(108.1)
+    equal(#g.order, 4)
+    accepted(g.combat.ApplyIncomingDamage(g.player, 500, g.order[4]))
+    for _, id in g.order do
+        g.enemies.Enemies.damage(id, 60)
+    end
+    equal(last(g).phase, "Cleared")
+    g.play(109)
+    equal(last(g).phase, "Cleared")
+    equal(g.combat.GetCombatState(g.player).health, 100)
+    equal(#g.grants, 1)
 end)
 test("real Stalkers defeat an idle player, who is back at full health 2 seconds later", function()
     local g = game()
