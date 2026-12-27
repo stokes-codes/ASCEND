@@ -143,8 +143,11 @@ local function create(hooks: Hooks): Runtime
             return hooks.getSpawnPoints(encounterId, floor) :: any
         end,
         spawnBody = function(enemyId: string, archetypeId: string, position: vector)
+            local body = StalkerBody.create(enemyId, archetypeId, position :: any, ENEMY_GROUP, folder)
+            -- Only for the client's StalkerAnimator, like Pose below. No rule reads them.
+            body.model:SetAttribute("SpawnedAt", Workspace:GetServerTimeNow())
             actors[enemyId] = {
-                body = StalkerBody.create(enemyId, archetypeId, position :: any, ENEMY_GROUP, folder),
+                body = body,
                 cancelDash = nil,
                 waypoints = {},
                 pathRequestedAt = -math.huge,
@@ -204,6 +207,7 @@ local function create(hooks: Hooks): Runtime
             local actor = actors[enemyId]
             if actor then
                 StalkerBody.pose(actor.body, poseId)
+                actor.body.model:SetAttribute("Pose", poseId)
             end
         end,
     }
