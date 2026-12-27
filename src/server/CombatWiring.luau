@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
 local Services = require(script.Parent.ServiceTypes)
 local Combat = require(script.Parent.Combat.CombatService)
+local StateWatch = require(script.Parent.Combat.StateWatch)
 local Runtime = require(script.Parent.Combat.Roblox.CombatRuntime)
 local Adapter = require(script.Parent.Network.CombatActionAdapter)
 
@@ -53,15 +54,19 @@ local function snapshot(runtime: Runtime.Runtime, deps: Dependencies, player: Pl
 end
 
 local function create(deps: Dependencies)
-    local runtime = Runtime.create(deps.enemies, deps.onPlayerDefeated)
+    local publishChanges: () -> ()
+    local runtime = Runtime.create(deps.enemies, deps.onPlayerDefeated, function()
+        publishChanges()
+    end)
     local revisions: {[Player]: number} = {}
+    local watches: {[Player]: StateWatch.Watch} = {}
     local active = false
     local initialized = false
     local started = false
     local disconnect: (() -> ())? = nil
     local leaving: RBXScriptConnection? = nil
 
-    -- Also used by the join, power, run and state-change publishers. No defaults
+    -- Also used by the join, power and run publishers. No defaults
     -- for players still waiting for their profile or combat record.
     local function publish(player: Player): boolean
         if not active or player.Parent ~= Players then return false end
@@ -71,6 +76,29 @@ local function create(deps: Dependencies)
         revisions[player] = nextRevision
         deps.StateChanged:FireClient(player, message)
         return true
+    end
+
+    -- Keeps the HUD live during a fight, with one last update when it ends. Other publishers own the rest.
+    function publishChanges()
+        for _, player in Players:GetPlayers() do
+            local state = runtime.service.GetCombatState(player)
+            local timers = runtime.getCooldownEndsAt(player)
+            if state and timers and runtime.isFighting(player) then
+                local watch = watches[player] or StateWatch.new()
+                watches[player] = watch
+                local due = StateWatch.step(watch, {
+                    health = state.health, mana = state.mana,
+                    isDodging = state.isDodging, isParrying = state.isParrying,
+                    isBlocking = state.isBlocking, isStunned = state.isStunned,
+                    activeStatuses = state.activeStatuses, cooldownEndsAt = timers,
+                }, Workspace:GetServerTimeNow())
+                -- Forget an update that could not be sent, so the next frame tries again.
+                if due and not publish(player) then watches[player] = nil end
+            elseif watches[player] then
+                watches[player] = nil
+                publish(player)
+            end
+        end
     end
 
     local function init()
@@ -99,6 +127,7 @@ local function create(deps: Dependencies)
         runtime.component.start()
         leaving = Players.PlayerRemoving:Connect(function(player)
             revisions[player] = nil
+            watches[player] = nil
         end)
         disconnect = Adapter.bind(deps.CombatAction, deps.ActionRejected, runtime.service.HandleAction)
         active = true
@@ -109,6 +138,7 @@ local function create(deps: Dependencies)
         if disconnect then disconnect() end
         if leaving then leaving:Disconnect() end
         table.clear(revisions)
+        table.clear(watches)
     end
 
     return {
