@@ -15,7 +15,9 @@
 - [x] Compile Luau sources, run foundation tests and analyze engine-independent modules and tests.
 - [x] Reject sparse registration lists, snapshot callbacks before initialization and check server source isolation in the Rojo map.
 - [ ] Review [draft types and open decisions](API_CONTRACTS.md). Owner approves before consumers depend on them.
-- [ ] Complete [Studio checks](../tests/README.md). Standalone analysis lacks Roblox engine types.
+- [x] Owner confirmed Explorer structure and repeated Play logs showed both startup messages once per session.
+- [ ] Recheck Script Analysis and Play after switching the client to explicit imports. Studio flagged both helper-based requires despite successful startup.
+- [ ] Verify client isolation and missing-module failure in a disposable copy per [Studio checks](../tests/README.md).
 - [ ] Confirm latest GitHub main before integration and obtain review. Owner gates each milestone.
 
 Astra owns bootstraps, shared Config, types and network integration. Feature owners
