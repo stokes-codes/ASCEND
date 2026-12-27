@@ -84,3 +84,17 @@ bridge warns with the encounter ID. Tower validates the active run and unbinds
 inside the callback to cancel queued hits. Only reward processing waits for
 Tower's step. Tower owns unique encounter IDs and duplicate suppression.
 Live activation awaits the owner's clear versus defeat decision.
+
+### Tower handoff (C23)
+
+TowerWiring.create supplies the encounter callbacks through closures that
+resolve Tower after construction. Register its components once in the returned
+order (Enemies, Combat, Tower). This replaces separate registration of the
+nested bridges. Constructors must never call these hooks while composing.
+
+The server routes CombatTell to the connected living encounter owner using
+the original server timestamp. Tower publishes RunChanged to its runner.
+The returned publishRun function resends a current run, and Tower's return
+callback publishes fresh player state. StartRun and RequestSnapshot are not
+bound here. CompleteFloor remains server-only. Bootstrap remains unchanged
+until C22, B01, the client remotes and owner decisions are ready.

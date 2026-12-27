@@ -179,3 +179,19 @@ current Bootstrap remains inactive. After full integration start two clients
 in separate encounters. Confirm enemies target only the bound player, a final
 Burn kill advances the correct run once, and a disconnect or defeat before
 a clear never rewards a stale run. Check collision groups and respawn.
+
+### Staged Tower composition
+
+Run `python3 tests/check_wiring.py` to exercise TowerWiring with the real
+TowerRuntime, TowerService and combat stack. Roblox services, geometry,
+enemy bodies, remotes and the reward adapter are simulated. Check two
+concurrent runs, owner-only tells, synchronous clear, delayed grant,
+defeat, leave and the state snapshot on return.
+
+In Studio check the TowerWiring ModuleScript under ServerScriptService.ASCEND
+and confirm Play still uses the normal baseplate spawn. After live integration,
+start two clients in separate arenas. Verify each sees only its own tell and
+run, a clear grants once, and the other player's defeat grants nothing. Leave
+during the return delay and verify no extra spawn. Verify real arena placement,
+latency, Sanctuary state refresh and final Burn versus a same-frame lethal hit
+against the owner's ruling.

@@ -8,8 +8,7 @@ local Combat = require(script.Parent.Combat.CombatService)
 local Runtime = require(script.Parent.Combat.Roblox.CombatRuntime)
 local Adapter = require(script.Parent.Network.CombatActionAdapter)
 
-export type CommonDependencies = {
-    onPlayerDefeated: (Player, string) -> (),
+export type PlayerDependencies = {
     data: Services.DataService,
     progression: Services.ProgressionService,
     getPower: (Player) -> Types.PowerId?,
@@ -18,6 +17,7 @@ export type CommonDependencies = {
     StateChanged: RemoteEvent,
 }
 
+export type CommonDependencies = PlayerDependencies & { onPlayerDefeated: (Player, string) -> () }
 export type Dependencies = CommonDependencies & { enemies: Combat.Enemies }
 
 local actions: {Types.ActionId} = {

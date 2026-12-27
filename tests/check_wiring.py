@@ -15,6 +15,8 @@ with tempfile.TemporaryDirectory() as temp:
     for key, path in {
         "RUNTIME": "Combat/Roblox/CombatRuntime.luau",
         "ADAPTER": "Network/CombatActionAdapter.luau",
+        "TOWER_RUNTIME": "Tower/Roblox/TowerRuntime.luau",
+        "TOWER_WIRING": "TowerWiring.luau",
         "ENCOUNTERS": "EncounterWiring.luau",
         "WIRING": "CombatWiring.luau",
     }.items():

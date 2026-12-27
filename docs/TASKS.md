@@ -41,7 +41,7 @@ A01 stays in review. A02 still requires all three feature reviews.
 | Claude G01 | `feature/gameplay-slice` | Flame tuning and combat rules, then HollowStalker on one floor. Coordinate the first shared Powers allowlist entry with Astra (C20). |
 | Codex B01 | `feature/progression-slice` | In-memory profiles and idempotent XP and Gold. Test partial retries and duplicate grants. |
 | Copilot U01 | `feature/client-slice` | Starter selection, snapshot HUD and Block press/release fixtures. |
-| Astra A01 | `feature/c23-live-wiring` | C23 combat integration and C21 boot checks. Coordinate activation with C19, C22, B01 and U01. |
+| Astra A01 | `feature/c23-tower-composition` | C23 combat integration and C21 boot checks. Coordinate activation with C19, C22, B01 and U01. |
 
 Use current main as the base. Coordinate C16 consumers before integrating input.
 Keep character auto-loading enabled until the complete [C22 spawn change](A01_CONTRACT_DECISIONS.md#implementation-sequence).
@@ -56,6 +56,8 @@ leaves combat with G01 and input with U01.
 
 - [x] Compose the merged adapter and CombatRuntime with injected remotes and
   owner-only snapshots. Exercise staged startup in the C21 boot harness.
+- [x] Stage Tower after Enemies and Combat. Route CombatTell to the living
+  owner and RunChanged to the runner. Test two simulated runs and return.
 - [ ] Activate from Bootstrap only with real enemies, defeat handling, C22 join
   and respawn, B01 readers, U01 remotes and snapshot triggers. See
   [Studio checks](../tests/README.md#c21-and-c23-integration).
