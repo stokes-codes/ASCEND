@@ -8,9 +8,12 @@ local floors: { [number]: Floor } = {
 
 return table.freeze({
     floors = table.freeze(floors),
-    -- From defeat or clear to the Sanctuary respawn. The Slice 0 doc only gives the defeat time.
-    returnDelay = 2.0,
-    -- How often a failed grant is retried, and when Tower gives up. The Slice 0 doc gives no numbers.
+    -- From defeat to the Sanctuary respawn (C14).
+    defeatDelay = 2.0,
+    -- Owner decision: the countdown after a win. Skip ends it early.
+    victoryDelay = 5.0,
+    -- An unpaid reward is tried again after grantRetry, then after twice as long each time, up to grantRetryMax.
+    -- The docs give no numbers.
     grantRetry = 1.0,
-    grantGiveUp = 10.0,
+    grantRetryMax = 30.0,
 })

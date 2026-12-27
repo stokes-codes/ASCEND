@@ -38,6 +38,8 @@ export type Runtime = {
     getSpawnPoints: (encounterId: string, floor: number) -> { Vector3 },
     -- Resends RunChanged, for RequestSnapshot. False when the player has no run.
     publish: (player: Player) -> boolean,
+    -- For SkipReturnAdapter. Ends the countdown after a win, and ignores a run that is not this player's or is not won.
+    skipReturn: (player: Player, runId: string) -> (),
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
@@ -94,8 +96,8 @@ local function create(hooks: Hooks): Runtime
         grantEncounterRewards = hooks.grantEncounterRewards,
         onRunChanged = hooks.onRunChanged,
         onReturned = hooks.onReturned,
-        onRewardsLost = function(player: Player, transactionId: string, reason: string)
-            warn(`[ASCEND] Floor rewards for {player.UserId} failed ({reason}): {transactionId}`)
+        onGrantFailed = function(player: Player, transactionId: string, reason: string)
+            warn(`[ASCEND] Floor rewards for {player.UserId} are still owed ({reason}): {transactionId}`)
         end,
     })
 
@@ -108,6 +110,9 @@ local function create(hooks: Hooks): Runtime
             return if slot then slot.arena.spawnPoints else {}
         end,
         publish = tower.Publish,
+        skipReturn = function(player: Player, runId: string)
+            tower.SkipReturn(player, runId)
+        end,
         component = {
             name = "Tower",
             init = function()

@@ -48,7 +48,20 @@ export type Dependencies = {
     onRunChanged: (player: Player, snapshot: RunSnapshot) -> (),
     -- The run is over and the player is on the way back to Sanctuary.
     onReturned: (player: Player) -> (),
-    onRewardsLost: (player: Player, transactionId: string, reason: string) -> (),
+    -- For the log, once per reason. The reward is still owed and will be tried again.
+    onGrantFailed: (player: Player, transactionId: string, reason: string) -> (),
+}
+-- Outlives the run, so neither Skip, a new run nor leaving can lose it. Only a server shutdown can.
+type Reward = {
+    player: Player,
+    transactionId: string,
+    xp: number,
+    gold: number,
+    state: "Owed" | "Granting" | "Granted",
+    retryAt: number,
+    retryDelay: number,
+    -- The last reason that was reported.
+    failure: string?,
 }
 type Run = {
     id: string,
@@ -56,11 +69,11 @@ type Run = {
     -- Also the reward transaction ID.
     encounterId: string,
     phase: "Combat" | "Cleared" | "Defeat",
-    endedAt: number,
+    -- Set when the run ends.
+    returnsAt: number,
     enemies: { EnemySnapshot },
-    rewards: "None" | "Granting" | "Granted",
-    nextGrantAt: number,
-    grantFailure: string,
+    -- Set by a win.
+    reward: Reward?,
 }
 
 local function fail(reason: any): Result
@@ -82,6 +95,8 @@ end
 local function new(world: World, deps: Dependencies)
     local runs: { [Player]: Run } = {}
     local revisions: { [Player]: number } = {}
+    -- Rewards that are not granted yet, oldest first.
+    local owed: { Reward } = {}
 
     local function publish(player: Player, run: Run)
         local revision = (revisions[player] or 0) + 1
@@ -95,6 +110,7 @@ local function new(world: World, deps: Dependencies)
             phase = run.phase,
             encounterId = run.encounterId,
             enemies = run.enemies,
+            returnsAt = if run.phase == "Cleared" then run.returnsAt else nil,
         })
     end
 
@@ -105,8 +121,24 @@ local function new(world: World, deps: Dependencies)
     end
 
     local function endCombat(player: Player, run: Run, phase: "Cleared" | "Defeat")
+        local now = world.now()
         run.phase = phase
-        run.endedAt = world.now()
+        run.returnsAt = now + (if phase == "Cleared" then Tuning.victoryDelay else Tuning.defeatDelay)
+        if phase == "Cleared" then
+            local floor = Tuning.floors[run.floor]
+            local reward: Reward = {
+                player = player,
+                transactionId = run.encounterId,
+                xp = floor.xp,
+                gold = floor.gold,
+                state = "Owed",
+                retryAt = now,
+                retryDelay = Tuning.grantRetry,
+                failure = nil,
+            }
+            run.reward = reward
+            table.insert(owed, reward)
+        end
         stopCombat(player, run)
         publish(player, run)
     end
@@ -116,6 +148,36 @@ local function new(world: World, deps: Dependencies)
         deps.combat.SpawnPlayer(player)
         world.closeArena(run.encounterId)
         deps.onReturned(player)
+    end
+
+    -- The only call that may yield. Repeating it never grants twice.
+    local function pay(reward: Reward): Result
+        if reward.state == "Granted" then
+            return fail("Duplicate")
+        elseif reward.state == "Granting" then
+            return fail("Conflict")
+        end
+        reward.state = "Granting"
+        local ok, result =
+            pcall(deps.grantEncounterRewards, reward.player, reward.transactionId, reward.xp, reward.gold)
+        -- An error or a broken answer is a failure like any other.
+        local answer: any = if ok and type(result) == "table" then result else {}
+        -- C08: Duplicate means an earlier try did pay, but its answer was lost.
+        if answer.ok or answer.reason == "Duplicate" then
+            reward.state = "Granted"
+            table.remove(owed, table.find(owed, reward))
+            return { ok = true }
+        end
+        reward.state = "Owed"
+        reward.retryAt = world.now() + reward.retryDelay
+        reward.retryDelay = math.min(reward.retryDelay * 2, Tuning.grantRetryMax)
+        -- Even Invalid is retried: C08 also uses it for a player who left, and they may rejoin.
+        local reason: string = answer.reason or "Unavailable"
+        if reason ~= reward.failure then
+            reward.failure = reason
+            deps.onGrantFailed(reward.player, reward.transactionId, reason)
+        end
+        return fail(reason)
     end
 
     local service = {}
@@ -157,40 +219,39 @@ local function new(world: World, deps: Dependencies)
             floor = floor,
             encounterId = encounterId,
             phase = "Combat",
-            endedAt = 0,
+            returnsAt = 0,
             enemies = {},
-            rewards = "None",
-            nextGrantAt = 0,
-            grantFailure = "Unavailable",
+            reward = nil,
         }
         runs[player] = run
         publish(player, run)
         return { ok = true }
     end
 
-    -- Step calls this after a clear and retries it. Repeating it never grants twice.
+    -- Pays a won floor now instead of waiting for Step. Works after the return too, while the reward is owed.
     function service.CompleteFloor(player: Player, transactionId: string): Result
         local run = runs[player]
-        if not run or run.encounterId ~= transactionId then
+        if run and run.encounterId == transactionId then
+            return if run.reward then pay(run.reward) else fail("WrongPhase")
+        end
+        for _, reward in owed do
+            if reward.player == player and reward.transactionId == transactionId then
+                return pay(reward)
+            end
+        end
+        return fail("Invalid")
+    end
+
+    -- The winner does not want to wait for the countdown. `runId` comes from the client and may be anything.
+    function service.SkipReturn(player: Player, runId: any): Result
+        local run = runs[player]
+        if not run or run.id ~= runId then
             return fail("Invalid")
         elseif run.phase ~= "Cleared" then
             return fail("WrongPhase")
-        elseif run.rewards == "Granted" then
-            return fail("Duplicate")
-        elseif run.rewards == "Granting" then
-            return fail("Conflict")
         end
-        run.rewards = "Granting"
-        run.nextGrantAt = world.now() + Tuning.grantRetry
-        local floor = Tuning.floors[run.floor]
-        local ok, result = pcall(deps.grantEncounterRewards, player, transactionId, floor.xp, floor.gold)
-        if ok and result.ok then
-            run.rewards = "Granted"
-            return { ok = true }
-        end
-        run.rewards = "None"
-        run.grantFailure = if ok then (result :: any).reason else "Unavailable"
-        return fail(run.grantFailure)
+        returnToSanctuary(player, run)
+        return { ok = true }
     end
 
     -- C18. This can arrive from inside a combat step, so the grant waits for Tower's own Step.
@@ -211,7 +272,7 @@ local function new(world: World, deps: Dependencies)
         end
     end
 
-    -- No defeat, no reward and no respawn for a player who left.
+    -- No defeat and no respawn for a player who left. A reward they already won is still owed.
     function service.HandlePlayerLeaving(player: Player)
         local run = runs[player]
         runs[player] = nil
@@ -231,36 +292,23 @@ local function new(world: World, deps: Dependencies)
         return run ~= nil
     end
 
-    local function stepRun(player: Player, run: Run)
-        if run.phase == "Combat" then
-            if not sameEnemies(run.enemies, deps.getSnapshots(run.encounterId)) then
-                publish(player, run)
-            end
-            return
-        end
-        if run.phase == "Cleared" and run.rewards == "None" and world.now() >= run.nextGrantAt then
-            service.CompleteFloor(player, run.encounterId)
-            -- The grant may have yielded, and the player may have left or returned since.
-            if runs[player] ~= run then
-                return
-            end
-        end
-        local waited = world.now() - run.endedAt
-        if waited < Tuning.returnDelay then
-            return
-        elseif run.phase == "Cleared" and run.rewards ~= "Granted" then
-            if waited < Tuning.grantGiveUp then
-                return
-            end
-            deps.onRewardsLost(player, run.encounterId, run.grantFailure)
-        end
-        returnToSanctuary(player, run)
-    end
-
     function service.Step()
         for player, run in table.clone(runs) do
-            if runs[player] == run then
-                stepRun(player, run)
+            -- Returning one player may change another player's run.
+            if runs[player] ~= run then
+                continue
+            elseif run.phase ~= "Combat" then
+                if world.now() >= run.returnsAt then
+                    returnToSanctuary(player, run)
+                end
+            elseif not sameEnemies(run.enemies, deps.getSnapshots(run.encounterId)) then
+                publish(player, run)
+            end
+        end
+        -- After the runs, so a slow grant never holds one up.
+        for _, reward in table.clone(owed) do
+            if world.now() >= reward.retryAt then
+                pay(reward)
             end
         end
     end
