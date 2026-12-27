@@ -13,6 +13,7 @@ From the repository root with Rojo, Python 3 and the Luau CLI on PATH, run:
 python3 tests/check_place.py
 python3 tests/check_isolation.py
 python3 tests/check_boot.py
+python3 tests/check_adapter.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/combat.luau
@@ -67,10 +68,36 @@ and no ready log. Restore before each case. Also try restoring Lifecycle on the
 server within ten seconds of startup and verify both sides recover. Finally
 restart with everything present and verify one ready line per side.
 
+## C23 combat adapter
+
+`check_adapter.py` inserts the unmodified server module into a Luau harness using
+CLI vectors, a controllable clock, mock event senders, and an injected handler.
+It exercises the real BlockRelease predicate. These are local simulations.
+
+For integration call `CombatActionAdapter.bind(input, output, CombatService.HandleAction)`
+once on the server. Supply the CombatAction and ActionRejected RemoteEvents, in
+that order. Keep the returned disconnect function for teardown. The optional
+fourth argument is a monotonic test clock. No remotes are created by this module.
+
+- U01 fixture: send one record `{actionId = "Block", aim = Vector3.xAxis}`,
+  then the same record with `released = true`. A second valid release also
+  reaches G01, which owns the silent no-op. Late release still uses the rate budget.
+- C04 Dodge flattens aim and uses horizontal server root facing for degenerate
+  input. Missing or unusable facing rejects as Invalid. Other actions reject
+  near-zero aim. The service owns state, cooldowns, damage and skill availability.
+- Each player's first eight attempts per rolling second consume slots, including
+  malformed attempts. Up to four replies per rolling second go only to that player.
+  Excess attempts with recognized IDs get RateLimited if reply capacity remains.
+  Non-records and unknown IDs are dropped because ActionRejected requires a known
+  ActionId. No invalid requestId, arbitrary result data or combat state is echoed.
+- In Studio after wiring, use two clients. Exercise Block on all input devices,
+  send malformed flags, verify no cross-player rejection or budget effects, then
+  leave and rejoin. Check service transitions and client feedback independently.
+
 ## C16 integration checks
 
-The field test exercises the standalone server predicate. The future adapter must
-call it before dispatch. It cannot validate action IDs, aim, request IDs or state.
+The field test exercises the standalone predicate. The adapter also validates
+action IDs, aim and request IDs. G01 must validate combat state.
 After wiring, confirm omitted and false Block flags start guarding, true ends it,
 and a second valid release is silent. Try stun, death, zero mana and another
 accepted action followed by release. Check the eight-action cap and malformed
