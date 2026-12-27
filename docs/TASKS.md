@@ -41,21 +41,24 @@ A01 stays in review. A02 still requires all three feature reviews.
 | Claude G01 | `feature/gameplay-slice` | Flame tuning and combat rules, then HollowStalker on one floor. Coordinate the first shared Powers allowlist entry with Astra (C20). |
 | Codex B01 | `feature/progression-slice` | In-memory profiles and idempotent XP and Gold. Test partial retries and duplicate grants. |
 | Copilot U01 | `feature/client-slice` | Starter selection, snapshot HUD and Block press/release fixtures. |
-| Astra A01 | `feature/a01-block-release` | C16 type alignment, then C23 adapter and Slice 0 integration. Update boot tests with new dependencies (C21). |
+| Astra A01 | `feature/c23-live-wiring` | C23 combat integration and C21 boot checks. Coordinate activation with C19, C22, B01 and U01. |
 
 Use current main as the base. Coordinate C16 consumers before integrating input.
 Keep character auto-loading enabled until the complete [C22 spawn change](A01_CONTRACT_DECISIONS.md#implementation-sequence).
 Slice 0 precedes the five-floor milestone. Joshua reviews each merge.
 
-## C23 server adapter — Astra, in review
+## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
 with an injected handler. No live listeners yet. D02–D04 completion covers design
 documents only. The [handoff](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8116259231)
 leaves combat with G01 and input with U01.
 
-- [ ] Agree on remote instances and wire once with CombatService. Update the boot
-  harness in that same change (C21). Do not change automatic character loading here.
+- [x] Compose the merged adapter and CombatRuntime with injected remotes and
+  owner-only snapshots. Exercise staged startup in the C21 boot harness.
+- [ ] Activate from Bootstrap only with real enemies, defeat handling, C22 join
+  and respawn, B01 readers, U01 remotes and snapshot triggers. See
+  [Studio checks](../tests/README.md#c21-and-c23-integration).
 - [ ] Verify real Block input and late release with U01/G01, two-player isolation,
   rejection routing, cleanup and limits in Studio. See [adapter checks](../tests/README.md#c23-combat-adapter).
 - [ ] Coordinate C12/C13 types separately before implementing recovery or request rejections.

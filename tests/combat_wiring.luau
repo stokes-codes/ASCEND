@@ -1,0 +1,148 @@
+-- Tests run through check_wiring.py. No fake services are in the Rojo project.
+local Lifecycle = require("../../../shared/Lifecycle")
+local function signal()
+    local callbacks = {}
+    return {
+        Connect = function(_, fn)
+            callbacks[fn] = true
+            return {Disconnect = function() callbacks[fn] = nil end}
+        end,
+        fire = function(...)
+            for fn in callbacks do fn(...) end
+        end,
+        empty = function() return next(callbacks) == nil end,
+    }
+end
+local function remote(name)
+    local messages = {}
+    return {
+        Name = name, OnServerEvent = signal(), messages = messages,
+        IsA = function(_, class) return class == "RemoteEvent" end,
+        FireClient = function(_, player, payload)
+            table.insert(messages, {owner = player, value = payload})
+        end,
+    }
+end
+local now = 42000
+local players = {PlayerRemoving = signal(), CharacterAutoLoads = true}
+local heartbeat = signal()
+local services = {
+    Players = players, RunService = {Heartbeat = heartbeat},
+    Workspace = {GetServerTimeNow = function() return now end},
+    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types"}},
+}
+local game = {GetService = function(_, name) return assert(services[name], name) end}
+local task = {spawn = function(fn) fn() end}
+local Vector3 = {new = vector.create}
+local function loadRuntime()
+    -- INSERT RUNTIME
+end
+local server = {
+    ServiceTypes = "../../ServiceTypes",
+    Combat = {ActionRequest = "../ActionRequest", CombatService = "../CombatService", Roblox = {}},
+    Network = {},
+}
+local function loadAdapter()
+    local script = {Parent = {Parent = server}}
+    -- INSERT ADAPTER
+end
+server.Combat.Roblox.CombatRuntime = loadRuntime()
+server.Network.CombatActionAdapter = loadAdapter()
+local function loadWiring()
+    local script = {Parent = server}
+    local import = require
+    local function require(module)
+        if type(module) == "table" then return module end
+        return import(module)
+    end
+    -- INSERT WIRING
+end
+local Wiring = loadWiring()
+
+local function player()
+    local root = {Position = vector.zero, CFrame = {LookVector = vector.create(0,0,-1)},
+        IsA = function(_, class) return class == "BasePart" end}
+    return {
+        Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
+        Character = {FindFirstChild = function() return root end, FindFirstChildOfClass = function() return nil end},
+    }
+end
+local a, b = player(), player()
+local profiles = {}
+local input, rejected, state = remote("CombatAction"), remote("ActionRejected"), remote("StateChanged")
+local deps = {
+    enemies = {getTargets = function() return {} end, damage = function() return "Gone" end, stagger = function() end},
+    onPlayerDefeated = function() error("unexpected defeat") end,
+    data = {GetProfile = function(p) return profiles[p] end},
+    progression = {GetXpToNextLevel = function(level) return level * 40 end},
+    getPower = function(p) return if p == a then "Flame" else nil end,
+    CombatAction = input, ActionRejected = rejected, StateChanged = state,
+}
+
+-- A preflight failure must never attach Heartbeat or remote listeners.
+local function blocked(fixture)
+    local ok = pcall(function() Lifecycle.boot({Wiring.create(fixture).component}) end)
+    assert(not ok and heartbeat.empty() and input.OnServerEvent.empty() and players.PlayerRemoving.empty())
+end
+blocked(deps)
+players.CharacterAutoLoads = false
+for _, key in {"enemies","onPlayerDefeated","getPower","data","progression","CombatAction","ActionRejected","StateChanged"} do
+    local incomplete = table.clone(deps)
+    incomplete[key] = nil
+    blocked(incomplete)
+end
+local wrong = table.clone(deps)
+wrong.StateChanged = rejected
+blocked(wrong)
+local pending = Wiring.create(deps)
+pending.component.init()
+players.CharacterAutoLoads = true
+assert(not pcall(pending.component.start) and heartbeat.empty() and input.OnServerEvent.empty())
+players.CharacterAutoLoads = false
+local bridge = Wiring.create(deps)
+assert(not bridge.publish(a) and input.OnServerEvent.empty())
+Lifecycle.boot({bridge.component})
+assert(not pcall(bridge.component.start))
+assert(not bridge.publish(a))
+bridge.service.SpawnPlayer(a)
+assert(not bridge.publish(a))
+profiles[a] = {level = 2, xp = 10, gold = 25, secret = "private"}
+profiles[b] = {level = 1, xp = 0, gold = 0}
+bridge.service.SpawnPlayer(b)
+assert(bridge.publish(a) and bridge.publish(b))
+local first = state.messages[1].value
+assert(first.version == 1 and first.revision == 1 and first.powerId == "Flame")
+assert(first.xp == 10 and first.gold == 25 and first.level == 2 and first.xpToNextLevel == 80)
+assert(first.hasIFrames == nil and first.secret == nil and next(first.cooldownEndsAt) == nil)
+assert(state.messages[2].owner == b and state.messages[2].value.revision == 1 and not state.messages[2].value.powerId)
+local function send(p, id, released)
+    input.OnServerEvent.fire(p, {actionId = id, aim = vector.create(0,0,-1), released = released})
+end
+send(b, "Basic")
+assert(rejected.messages[1].owner == b and rejected.messages[1].value.reason == "WrongPhase")
+assert(bridge.service.BindEncounter(a, "arena").ok)
+send(a, "Block", false)
+assert(bridge.publish(a) and state.messages[3].value.isBlocking)
+send(a, "Block", true)
+send(a, "Block", true)
+assert(bridge.publish(a) and not state.messages[4].value.isBlocking and #rejected.messages == 1)
+send(a, "Skill1", false)
+assert(rejected.messages[2].value.reason == "Invalid")
+send(a, "Skill1")
+assert(bridge.publish(a))
+local skill = state.messages[5].value
+assert(skill.revision == 4 and skill.cooldownEndsAt.Skill1 == now + 5)
+assert(skill.mana == first.mana - 22)
+skill.cooldownEndsAt.Skill1 = 0
+assert(bridge.publish(a) and state.messages[6].value.cooldownEndsAt.Skill1 == now + 5)
+assert(bridge.publish(b) and not state.messages[7].value.cooldownEndsAt.Skill1)
+now += 5
+heartbeat.fire()
+assert(bridge.publish(a) and state.messages[8].value.cooldownEndsAt.Skill1 == nil)
+players.PlayerRemoving.fire(a)
+assert(not bridge.publish(a))
+bridge.service.SpawnPlayer(a)
+assert(bridge.publish(a) and state.messages[9].value.revision == 1)
+bridge.disconnectNetwork()
+assert(input.OnServerEvent.empty() and not bridge.publish(a))
+print("C21/C23 staged combat integration passed")

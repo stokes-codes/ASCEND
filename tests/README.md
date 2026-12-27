@@ -126,3 +126,31 @@ completion concurrently and after a partial grant failure. Expect one XP grant,
 one Gold grant and one floor advance in total. Verify a second player cannot
 affect the first player's run and the test boss grants no permanent checkpoint.
 These require future handlers and services.
+
+## C21 and C23 integration
+
+The boot check also runs `python3 tests/check_wiring.py`. It boots the real
+Lifecycle, adapter, CombatRuntime and CombatService with simulated Roblox
+services, remotes, profile readers and encounter dependencies.
+
+Studio checks pending on this branch
+
+1. Sync the branch to the existing test baseplate. In edit mode confirm
+   ServerScriptService → ASCEND → CombatWiring is a ModuleScript.
+2. Open Script Analysis and Output. Play twice, stopping between runs.
+   Check both ASCEND ready messages once per run, normal spawn and no new
+   diagnostics. Reset the character and verify one automatic respawn.
+   This branch leaves live combat inactive.
+
+After the dependency owners enable full wiring in a test place
+
+1. Start Server & Clients with two players. Verify one spawn per player,
+   including a player present before initialization. Check one initial owner
+   snapshot after profile load and no cross-player state.
+2. Enter an encounter with one player. Press and release Block, repeat release
+   and switch focus while holding. Verify Block clears. Use Skill1 and check
+   mana and a single absolute cooldown that expires on the owning HUD.
+3. Attempt an action outside an encounter on the second client. Check only
+   that client receives WrongPhase. Repeat the adapter limit checks above.
+4. Defeat one player and verify one respawn. Disconnect during a respawn delay,
+   verify no late spawn and rejoin with a fresh revision and no old timers.

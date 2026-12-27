@@ -1,0 +1,121 @@
+--!strict
+-- Server composition for Slice 0. Loading this module never activates combat.
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
+local Services = require(script.Parent.ServiceTypes)
+local Combat = require(script.Parent.Combat.CombatService)
+local Runtime = require(script.Parent.Combat.Roblox.CombatRuntime)
+local Adapter = require(script.Parent.Network.CombatActionAdapter)
+
+export type Dependencies = {
+    enemies: Combat.Enemies,
+    onPlayerDefeated: (Player, string) -> (),
+    data: Services.DataService,
+    progression: Services.ProgressionService,
+    getPower: (Player) -> Types.PowerId?,
+    CombatAction: RemoteEvent,
+    ActionRejected: RemoteEvent,
+    StateChanged: RemoteEvent,
+}
+
+local actions: {Types.ActionId} = {
+    "Basic", "Dodge", "Parry", "Block", "Skill1", "Skill2", "Skill3", "Ultimate",
+}
+
+local function snapshot(runtime: Runtime.Runtime, deps: Dependencies, player: Player, revision: number): Types.StateChanged?
+    local profile = deps.data.GetProfile(player)
+    local state = runtime.service.GetCombatState(player)
+    local timers = runtime.getCooldownEndsAt(player)
+    if not profile or not state or not timers then return nil end
+
+    -- G01 already uses server time. Never convert to durations or expose private keys.
+    local cooldowns: {[Types.ActionId]: number} = {}
+    local now = Workspace:GetServerTimeNow()
+    for _, id in actions do
+        local deadline = timers[id]
+        if deadline and deadline > now and deadline < math.huge then
+            cooldowns[id] = deadline
+        end
+    end
+    return {
+        version = 1, revision = revision, powerId = deps.getPower(player),
+        level = profile.level, xp = profile.xp, gold = profile.gold,
+        xpToNextLevel = deps.progression.GetXpToNextLevel(profile.level),
+        health = state.health, maxHealth = state.maxHealth,
+        mana = state.mana, maxMana = state.maxMana,
+        isDodging = state.isDodging, isParrying = state.isParrying,
+        isBlocking = state.isBlocking, isStunned = state.isStunned,
+        activeStatuses = table.clone(state.activeStatuses),
+        cooldownEndsAt = cooldowns,
+    }
+end
+
+local function create(deps: Dependencies)
+    local runtime = Runtime.create(deps.enemies, deps.onPlayerDefeated)
+    local revisions: {[Player]: number} = {}
+    local active = false
+    local initialized = false
+    local started = false
+    local disconnect: (() -> ())? = nil
+    local leaving: RBXScriptConnection? = nil
+
+    -- Also used by the join, power, run and state-change publishers. No defaults
+    -- for players still waiting for their profile or combat record.
+    local function publish(player: Player): boolean
+        if not active or player.Parent ~= Players then return false end
+        local nextRevision = (revisions[player] or 0) + 1
+        local message = snapshot(runtime, deps, player, nextRevision)
+        if not message or not active or player.Parent ~= Players then return false end
+        revisions[player] = nextRevision
+        deps.StateChanged:FireClient(player, message)
+        return true
+    end
+
+    local function init()
+        assert(not started, "Combat wiring already started")
+        assert(not Players.CharacterAutoLoads, "C22 join and respawn must be installed first")
+        assert(type(deps.enemies.getTargets) == "function" and type(deps.enemies.damage) == "function"
+            and type(deps.enemies.stagger) == "function", "Missing C19 enemy runtime")
+        assert(type(deps.onPlayerDefeated) == "function" and type(deps.getPower) == "function",
+            "Missing defeat or power owner")
+        assert(type(deps.data.GetProfile) == "function" and type(deps.progression.GetXpToNextLevel) == "function",
+            "Missing B01 profile readers")
+        local function checkRemote(name: string, remote: RemoteEvent)
+            assert(remote and remote:IsA("RemoteEvent") and remote.Name == name, "Invalid remote " .. name)
+        end
+        checkRemote("CombatAction", deps.CombatAction)
+        checkRemote("ActionRejected", deps.ActionRejected)
+        checkRemote("StateChanged", deps.StateChanged)
+        runtime.component.init()
+        initialized = true
+    end
+
+    local function start()
+        assert(initialized and not Players.CharacterAutoLoads, "Combat wiring not ready")
+        assert(not started, "Combat wiring already started")
+        started = true
+        runtime.component.start()
+        leaving = Players.PlayerRemoving:Connect(function(player)
+            revisions[player] = nil
+        end)
+        disconnect = Adapter.bind(deps.CombatAction, deps.ActionRejected, runtime.service.HandleAction)
+        active = true
+    end
+
+    local function disconnectNetwork()
+        active = false
+        if disconnect then disconnect() end
+        if leaving then leaving:Disconnect() end
+        table.clear(revisions)
+    end
+
+    return {
+        component = { name = "Combat", init = init, start = start },
+        service = runtime.service,
+        publish = publish,
+        disconnectNetwork = disconnectNetwork,
+    }
+end
+
+return table.freeze({ create = create })

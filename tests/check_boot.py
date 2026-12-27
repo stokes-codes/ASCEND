@@ -1,6 +1,7 @@
 """Exercise the actual boot scripts in Luau with simulated Roblox instance arrival."""
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
@@ -118,3 +119,6 @@ with tempfile.TemporaryDirectory() as temp:
         script.write_text(script_text)
         subprocess.run(["luau", str(script)], check=True)
         print(side, "simulated boot checks passed")
+
+# Exercise the staged server composition separately while live boot is gated.
+subprocess.run([sys.executable, str(root / "tests/check_wiring.py")], check=True)
