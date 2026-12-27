@@ -260,3 +260,12 @@ unchanged. No Studio playtest is claimed.
 - Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
 - `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.
 
+### Floor 1 procedural animations — draft for Claude (G01)
+
+Stokes Grok Bot 2 opened a draft so Claude can review, preview in Studio and edit
+while conserving usage. Server combat timing, tells, `Types`, `ServiceTypes`,
+remotes, `StalkerBody.luau` and live Bootstrap stay unchanged. The client animator
+starts from `CombatController`. `EnemyRuntime` sets one `Pose` presentation
+attribute. CLI animation checks cover the rules; Roblox Studio visual preview is
+left for Claude and Joshua. G01 owner and status stay unchanged.
+

@@ -18,6 +18,7 @@ local RemoteGate = require(script.Parent.Parent.Combat.RemoteGate)
 local Timing = require(script.Parent.Parent.Combat.Timing)
 local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
+local ProceduralAnimator = require(script.Parent.ProceduralAnimator)
 
 local REMOTE_TIMEOUT = 60
 -- Above the default camera and shift lock bindings, so Left Shift always dodges during a fight.
@@ -87,6 +88,7 @@ function CombatController.new(): Controller
     local lastAttackAt = -math.huge
     local onRefused: (string, string) -> () = function() end
     local remoteGate = RemoteGate.new()
+    local animator = ProceduralAnimator.new()
     local poseCache: { character: Model, joints: { Instance } }? = nil
     local wallParams = RaycastParams.new()
     wallParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -344,6 +346,7 @@ function CombatController.new(): Controller
             dash, facing, playing = nil, nil, nil
             poseCache = nil
             stopGuard()
+            animator.step(deltaTime, { action = nil, actionProgress = 0, fighting = fighting })
             return
         end
         local root, humanoid = body.root, body.humanoid
@@ -395,6 +398,12 @@ function CombatController.new(): Controller
                 end
             end
         end
+        local currentAction = playing
+        animator.step(deltaTime, {
+            action = if currentAction then currentAction.name else nil,
+            actionProgress = if currentAction then math.clamp((now - currentAction.startedAt) / currentAction.seconds, 0, 1) else 0,
+            fighting = fighting,
+        })
     end
 
     local function onState(update: any)
@@ -412,6 +421,7 @@ function CombatController.new(): Controller
         local body = getBody()
         if body and fighting then
             if result.damage > 0 then
+                animator.hit()
                 CombatEffects.hurt(body.root, body.humanoid, result.damage)
             elseif result.parried and lastAction == "Parry" then
                 CombatEffects.parried(body.root, body.humanoid)
@@ -483,6 +493,7 @@ function CombatController.new(): Controller
     end
 
     local function start()
+        animator.start()
         withRemote("CombatAction", function(event)
             remote = event
         end)
