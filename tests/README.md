@@ -286,3 +286,27 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
 during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. It does not
 cover joints, welds or how the result looks. Those need Studio.
+
+### C13 missed snapshot test
+
+Run `python3 tests/check_wiring.py` for the simulated owner-only round trip using
+the real server and HUD state helpers. For a disposable Studio test, run
+`python3 tests/c13/build.py` from the repository root. The builder copies the
+project to a temporary folder and writes `ASCEND-C13-QA.rbxlx` locally.
+Keep this file disconnected from Rojo and do not publish it.
+
+1. Open that file in Studio, open Output and select Play. Do not press Skip.
+2. Filter Output for `[C13 QA]`. Expect `Dropped Join` and `PASS join recovery`.
+   The player's HUD must request the missing state on its own.
+3. The test selects Flame and Solo and clears enemies with server-side test
+   damage. Check that the victory panel appears. The observer checks level 2,
+   8/55 XP and 40 Gold before the deadline.
+4. Expect `Dropped Return` and `PASS return recovery`. The final number is
+   seconds after the return deadline. The character must respawn, the victory
+   panel must close and Sanctuary must be visible. A timeout or missing PASS
+   is a failed or incomplete check. Stop Play.
+5. Repeat with Server and Clients set to two. Check both player IDs separately.
+
+The fixture suppresses two outgoing updates per player before delivery. It
+uses in-memory profiles and the real HUD. It does not simulate storage
+failures, general packet loss or manual input.
