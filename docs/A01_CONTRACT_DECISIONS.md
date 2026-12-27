@@ -111,11 +111,11 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Question.** Which actions exist, and how fast may a client send them? `d89cad5` `ActionId` had no `Block` and CombatAction had no `requestId`.
 
-**Current `main`.** Approved actions: `Basic`, `Dodge`, `Parry`, `Block`, `Skill1`, `Skill2`, `Skill3`, `Ultimate`. At most 8 actions per second per player. Aim must be `Vector3`, finite, magnitude ≥ `1e-3`, then server-normalized.
+**Current `main`.** Approved actions: `Basic`, `Dodge`, `Parry`, `Block`, `Skill1`, `Skill2`, `Skill3`, `Ultimate`. At most 8 actions per second per player. Aim must be `Vector3`, finite, magnitude ≥ `1e-3`, then server-normalized. Dodge is the exception: after flattening Y, a magnitude below `1e-3` uses server-side facing instead of `Invalid`.
 
 **Recommendation.** Confirm the list, 8/s cap, and aim rules. Slice 0 may reject `Skill2`, `Skill3`, and `Ultimate` as `Unavailable` until those skills ship. Do not remove them from the type union.
 
-Dodge uses the same `aim` field: the client sends the current move vector, or facing if that vector is near zero. The server flattens Y, rejects NaN or infinite components, falls back to facing below `1e-3`, then normalizes. Dodge distance stays server-fixed. No extra remote field is added.
+Dodge uses the same `aim` field: the client sends the current move vector, or facing if that vector is near zero. The server flattens Y, rejects NaN or infinite components, falls back to the server-side `HumanoidRootPart` look vector below `1e-3`, then normalizes. Dodge distance stays server-fixed. No extra remote field is added. Facing is never taken from a client-supplied look vector.
 
 **Why.** G01 and U01 need a stable action vocabulary. Slice 0 can lock unused skills without a contract edit. The 8/s cap is high enough for combo + dodge and low enough to bound spam.
 
