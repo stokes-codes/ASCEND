@@ -18,6 +18,8 @@
   proposal and any 10 s reward-retry cutoff. Defeat keeps the C14 2.0 s Sanctuary
   respawn. Astra owns the shared run / victory-deadline / Skip contract. This sheet
   does not add that remote. Durable reward recovery is a blocker until it exists.
+- Joshua’s 27 Dec 2026 [starter, reward-limit and saved-victory decisions](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8128510883)
+  are also **Approved owner decisions**. They are recorded under C08, C12 and C18.
 
 The decision index and questions below describe the original D01 review baseline.
 Use the decision line under each item for its disposition.
@@ -215,6 +217,8 @@ On player leave mid-grant: finish or roll back the in-memory reservation; never 
 
 **Superseded in part (27 Dec 2026):** Joshua approved reliable reward recovery. A 10-second cutoff that can lose rewards is not allowed. Do not tie rewards or retries to the victory countdown, Skip, or arena lifetime. Use a stable transaction ID, idempotent application, durable pending/recovery across disconnects and server restarts, and partial-failure handling without double granting. An unfinished encounter still grants nothing. If durable recovery is not ready, mark it as a blocker and do not claim production readiness.
 
+**Approved addition (27 Dec 2026):** One reward pays at most 1,000 XP and 1,000 Gold. The server refuses a larger amount as `Invalid`. The value is `maxGrant` in `src/server/Data/Tuning.luau`.
+
 ---
 
 ## C09 — Regular enemy health, tells, and encounter IDs for U01
@@ -314,6 +318,12 @@ If Joshua prefers zero new remotes for the prototype, U01 may infer failure from
 
 **Decision:** Approved as recommended (reported above).
 
+**Approved additions (27 Dec 2026):**
+
+- The server refuses Lightning and Frost as `Unavailable` until those powers are built. The refusal does not use up the session's choice.
+- `ChoosePower` and `StartRun` each accept at most 2 requests per player per second. Extra requests get `RateLimited`.
+- Pressing Enter tower without a power shows “Choose a starter power first”. The server reason stays `Unavailable`, which it also uses when the character is not ready. The client shows this line only when its latest snapshot has no `powerId`. Not built yet.
+
 ---
 
 ## C13 — Client snapshot recovery
@@ -403,6 +413,8 @@ The later C15 decision controls the A01 handoff.
 **Approved addition (27 Dec 2026):** Victory takes priority if the final enemy and the player are defeated in the same authoritative encounter resolution step. Keep ordinary defeat for earlier player deaths. Award victory only once. Deterministic tests must cover both resolution orders and stale or later damage.
 
 **Approved victory return (27 Dec 2026):** On victory, show a 5-second decreasing/sliding progress bar, the remaining countdown, and Skip. At zero, return to Sanctuary. Skip returns immediately. Server owns victory state, deadline, and transition. Accept Skip only from that run’s owner in the victory phase, idempotently. Ignore stale, duplicate, or cross-player requests. Client displays the server deadline. No victory countdown on defeat. Not a paid feature. Astra owns the shared Skip contract; this sheet does not name the remote.
+
+**Superseded in part (27 Dec 2026):** Victory is confirmed only after the full reward is safely saved, and the 5-second countdown starts at that moment. While saving is slow, show “Victory pending — securing rewards”. That wait has a limit, so a storage outage cannot hold the player in the arena. When the limit is reached, the player returns to Sanctuary and the unpaid reward keeps being retried. The limit never drops a reward. Its length and the pending payload are not decided yet. Not built yet: until then `returnsAt` stays at victory plus five seconds, as in [API_CONTRACTS](API_CONTRACTS.md).
 
 ---
 
