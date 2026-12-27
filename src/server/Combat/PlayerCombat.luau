@@ -125,6 +125,10 @@ local function takeActionSlot(state: State, now: number): boolean
     return true
 end
 
+local function isDashing(state: State, now: number): boolean
+    return now < state.dodgedAt + Tuning.Dodge.duration
+end
+
 local function isRecovering(state: State, now: number): boolean
     return state.parryOpen and now < state.parriedAt + Tuning.Parry.window + Tuning.Parry.failRecovery
 end
@@ -168,7 +172,7 @@ local function kill(state: State)
     state.parryOpen = false
 end
 
--- Offense waits for the current attack to finish. Dodge, Parry and Block cancel it instead.
+-- Offense waits for the current attack or dodge dash to finish. Dodge, Parry and Block cancel an attack instead.
 local function tryAction(state: State, request: ActionRequest.Request, now: number): ActionResult
     advance(state, now)
     now = state.clock
@@ -195,7 +199,10 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     local cost = MANA_COST[id] or 0
     if now < (state.cooldownEndsAt[id] or -math.huge) then
         return { ok = false, reason = "Cooldown" }
-    elseif isRecovering(state, now) or (offense and isAttackLive(state, state.attackSerial, now)) then
+    elseif
+        isRecovering(state, now)
+        or (offense and (isDashing(state, now) or isAttackLive(state, state.attackSerial, now)))
+    then
         return { ok = false, reason = "Conflict" }
     elseif state.mana < cost or (id == "Block" and state.mana <= 0) then
         return { ok = false, reason = "InsufficientMana" }
@@ -253,7 +260,7 @@ local function resolveHit(state: State, hit: Hit, latencyGrace: number): HitResu
         return { outcome = "Ignored", damage = 0, killed = false }
     elseif isInvulnerable(state, hit.hitAt) then
         return { outcome = "Evaded", damage = 0, killed = false }
-    elseif parryCovers(state, hit.hitAt, latencyGrace) then
+    elseif hit.frontal and parryCovers(state, hit.hitAt, latencyGrace) then
         state.parryOpen = false
         state.mana = math.min(Tuning.Player.maxMana, state.mana + Tuning.Parry.manaRestored)
         return { outcome = "Parried", damage = 0, killed = false, stagger = Tuning.Parry.stagger }
@@ -275,7 +282,7 @@ local function flags(state: State, now: number): Flags
     advance(state, now)
     now = state.clock
     return {
-        isDodging = not state.dead and now < state.dodgedAt + Tuning.Dodge.duration,
+        isDodging = not state.dead and isDashing(state, now),
         isParrying = parryCovers(state, now, 0),
         isBlocking = state.blocking,
         hasIFrames = not state.dead and isInvulnerable(state, now),
