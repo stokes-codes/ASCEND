@@ -1,6 +1,7 @@
 --!strict
 -- The owning client moves its own character, so a dodge starts without waiting for the server. This caps how much
--- ground it may cover: the approved distance, normal walking around it and a little room for network delay.
+-- ground it may cover: the approved distance, normal walking once the dodge is over and a little room for network
+-- delay. Only the end point is checked, not the path.
 local Tuning = require("./Tuning")
 
 local SLACK = 4
@@ -9,7 +10,8 @@ local SLACK = 4
 local function clamp(from: vector, to: vector, elapsed: number): vector?
     local offset = vector.create(to.x - from.x, 0, to.z - from.z)
     local travelled = vector.magnitude(offset)
-    local allowed = Tuning.Dodge.distance + Tuning.Player.walkSpeed * elapsed + SLACK
+    local walking = Tuning.Player.walkSpeed * math.max(0, elapsed - Tuning.Dodge.duration)
+    local allowed = Tuning.Dodge.distance + walking + SLACK
     if travelled <= allowed then
         return nil
     end
