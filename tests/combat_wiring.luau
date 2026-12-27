@@ -26,13 +26,29 @@ end
 local now = 42000
 local players = {PlayerRemoving = signal(), CharacterAutoLoads = true}
 local heartbeat = signal()
+local rayHit = nil
 local services = {
     Players = players, RunService = {Heartbeat = heartbeat},
-    Workspace = {GetServerTimeNow = function() return now end},
+    Workspace = {
+        GetServerTimeNow = function() return now end,
+        FindFirstChild = function() return nil end,
+        Raycast = function() return rayHit end,
+    },
     ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
-local task = {spawn = function(fn) fn() end}
+local delayed = {}
+local task = {spawn = function(fn) fn() end, delay = function(_, fn) table.insert(delayed, fn) end}
+local RaycastParams = {new = function()
+    return {FilterType = nil, FilterDescendantsInstances = nil, RespectCanCollide = nil}
+end}
+local Enum = {RaycastFilterType = {Exclude = "Exclude"}}
+local CFrame = {new = function(position)
+    return setmetatable({position = position, LookVector = vector.create(0,0,-1)}, {__mul = function(moved, turn)
+        assert(turn == "turn", "A pulled back player must keep facing the same way")
+        return moved
+    end})
+end}
 local Vector3 = {new = vector.create}
 local loadWarnings = {}
 local function loadRuntime()
@@ -41,7 +57,7 @@ local function loadRuntime()
 end
 local server = {
     ServiceTypes = "../../ServiceTypes",
-    Combat = {ActionRequest = "../ActionRequest", CombatService = "../CombatService", Roblox = {}},
+    Combat = {ActionRequest = "../ActionRequest", CombatService = "../CombatService", StateWatch = "../StateWatch", Roblox = {}},
     Network = {},
 }
 local function loadAdapter()
@@ -62,14 +78,15 @@ end
 local Wiring = loadWiring()
 
 local function player()
-    local root = {Position = vector.zero, CFrame = {LookVector = vector.create(0,0,-1)},
+    local root = {Position = vector.zero, CFrame = {LookVector = vector.create(0,0,-1), Rotation = "turn"},
         IsA = function(_, class) return class == "BasePart" end}
     return {
-        Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
+        GetNetworkPing = function() return 0.05 end, Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
         Character = {FindFirstChild = function() return root end, FindFirstChildOfClass = function() return nil end},
     }
 end
 local a, b = player(), player()
+players.GetPlayers = function() return {a, b} end
 local profiles = {}
 local input, rejected, state = remote("CombatAction"), remote("ActionRejected"), remote("StateChanged")
 local deps = {
@@ -140,11 +157,71 @@ assert(bridge.publish(a) and state.messages[6].value.cooldownEndsAt.Skill1 == no
 assert(bridge.publish(b) and not state.messages[7].value.cooldownEndsAt.Skill1)
 now += 5
 heartbeat.fire()
-assert(bridge.publish(a) and state.messages[8].value.cooldownEndsAt.Skill1 == nil)
+assert(bridge.publish(a) and state.messages[#state.messages].value.cooldownEndsAt.Skill1 == nil)
+
+-- The HUD follows the fight by itself. Nobody calls publish here.
+local function updates(p, fn)
+    local before = #state.messages
+    fn()
+    heartbeat.fire()
+    local mine = {}
+    for index = before + 1, #state.messages do
+        if state.messages[index].owner == p then table.insert(mine, state.messages[index].value) end
+    end
+    return mine
+end
+now += 5
+heartbeat.fire()
+assert(#updates(a, function() now += 1/60 end) == 0, "An idle fighter must not flood the HUD")
+local dodge = updates(a, function() send(a, "Dodge") end)
+assert(#dodge == 1 and dodge[1].isDodging and dodge[1].mana == 90, "Dodge must reach the HUD by itself")
+assert(dodge[1].cooldownEndsAt.Dodge == now + 1.1)
+assert(#updates(a, function() now += 0.3 end) == 1, "The end of a dodge must reach the HUD")
+assert(#updates(b, function() now += 1 end) == 0, "Nobody else hears about this fight")
+-- The owning client moves itself. The server only pulls back a dodge that covered too much ground.
+local root = a.Character.FindFirstChild()
+local pose = root.CFrame
+assert(#delayed == 1, "The server must check a dodge once")
+root.Position = vector.create(19, 0, 0)
+delayed[1]()
+assert(root.CFrame == pose, "A normal dodge and walk must not be touched")
+now += 5
+root.Position = vector.zero
+send(a, "Dodge")
+-- 30 studs along the floor and 40 up. Only the floor distance counts, as in DodgeLimit.
+root.Position = vector.create(30, 40, 0)
+now += 0.53
+delayed[2]()
+assert(root.CFrame ~= pose and root.CFrame.position.x < 26 and root.CFrame.position.y == 40, "Too far must be pulled back")
+local note = loadWarnings[#loadWarnings] or ""
+assert(string.find(note, "Pulled back a dodge", 1, true), "A pulled back dodge must leave a note for playtests")
+for _, part in {"30.0 studs", "limit 20.0", "ping 50 ms"} do
+    assert(string.find(note, part, 1, true), `The pull-back note must say "{part}", got: {note}`)
+end
+-- Same settle check, now with a wall between the dodge start and the allowed point.
+root.CFrame, root.Position = pose, vector.create(40, 7, 0)
+rayHit = {Distance = 8}
+delayed[2]()
+assert(root.CFrame.position.x > 6 and root.CFrame.position.x < 8 and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "A pull-back must stop at a wall inside the cap")
+root.CFrame, root.Position = pose, vector.create(40, 7, 0)
+rayHit = {Distance = 0.4}
+delayed[2]()
+assert(root.CFrame.position.x == 0 and root.CFrame.position.y == 7, "A wall inside the body gap must still pull back")
+rayHit = nil
+root.CFrame, root.Position = pose, vector.zero
+now += 5
+send(a, "Dodge")
+root.Position = vector.create(500, 0, 0)
+assert(#updates(a, function() bridge.service.UnbindEncounter(a, "arena") end) == 1, "The end of a fight must reach the HUD")
+delayed[3]()
+assert(root.CFrame == pose, "Moving to the Sanctuary is not a dodge")
+root.Position = vector.zero
+assert(#updates(a, function() now += 1 end) == 0, "Outside a fight the other publishers own the HUD")
+
 players.PlayerRemoving.fire(a)
 assert(not bridge.publish(a))
 bridge.service.SpawnPlayer(a)
-assert(bridge.publish(a) and state.messages[9].value.revision == 1)
+assert(bridge.publish(a) and state.messages[#state.messages].value.revision == 1)
 bridge.disconnectNetwork()
 assert(input.OnServerEvent.empty() and not bridge.publish(a))
 print("C21/C23 staged combat integration passed")
@@ -644,6 +721,11 @@ do
         -- INSERT SESSION_ADAPTER
     end
     modules.Network.SessionRequestAdapter = loadSessionAdapter()
+    local function loadSnapshotAdapter()
+        local os = {clock = function() return now end}
+        -- INSERT SNAPSHOT_ADAPTER
+    end
+    modules.Network.SnapshotRequestAdapter = loadSnapshotAdapter()
     local function loadSession()
         local script = {Parent = modules}
         local import = require
@@ -684,6 +766,33 @@ do
     assert(result.owner == one and result.value.level == 2 and result.value.xp == 8)
     assert(result.value.xpToNextLevel == 55 and result.value.gold == 40)
     assert(store.service.GetProfile(two).gold == 0 and store.service.GetProfile(two).xp == 0)
+
+    -- C13: a client that lost these updates asks again. Undone afterwards, so the counts below stay the same.
+    local runs = net.RunChanged.messages
+    local function ask(who)
+        local states, sent = #snapshots, #runs
+        now += 2
+        net.RequestSnapshot.OnServerEvent.fire(who, {version = 1})
+        local state = if #snapshots == states + 1 then snapshots[#snapshots] else nil
+        local again = if #runs == sent + 1 then runs[#runs] else nil
+        assert(#snapshots <= states + 1 and #runs <= sent + 1, "too many answers")
+        if state then table.remove(snapshots) end
+        return state, again
+    end
+    local cleared = runs[#runs].value
+    local state, again = ask(one)
+    assert(state and state.owner == one and state.value.gold == 40 and state.value.revision > result.value.revision, "lost state")
+    assert(again and again.owner == one and again.value.phase == "Cleared", "lost victory")
+    assert(again.value.runId == cleared.runId and again.value.returnsAt == cleared.returnsAt)
+    state, again = ask(two)
+    assert(state and state.owner == two and state.value.gold == 0 and not again, "another player's run")
+    now += 5
+    heartbeat.fire()
+    -- The return itself was sent too. Forget it, as the client did.
+    table.remove(snapshots)
+    state, again = ask(one)
+    assert(state and state.value.health == state.value.maxHealth and not again, "lost return")
+
     local latePlayer = player()
     latePlayer.UserId = 303
     players.PlayerAdded.fire(latePlayer)
@@ -700,7 +809,7 @@ do
     serverStack.disconnectNetwork()
     players.PlayerAdded.fire(player())
     assert(#deferred == 2)
-    for _, name in {"ChoosePower", "StartRun", "CombatAction", "SkipReturn"} do
+    for _, name in {"ChoosePower", "StartRun", "CombatAction", "SkipReturn", "RequestSnapshot"} do
         assert(net[name].OnServerEvent.empty())
     end
     print("C23 session requests, owner-only snapshots and real B01 Floor 1 payout passed")

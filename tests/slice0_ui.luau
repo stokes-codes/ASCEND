@@ -1,0 +1,175 @@
+--!strict
+local UIState = require("../src/client/UI/Slice0UIState")
+local Theme = require("../src/client/UI/Slice0UITheme")
+
+local function state(revision: number, health: number, mana: number, xp: number, gold: number, level: number?): UIState.VictoryStateView
+    return {
+        revision = revision,
+        health = health,
+        maxHealth = 100,
+        mana = mana,
+        maxMana = 100,
+        level = level or 1,
+        xp = xp,
+        gold = gold,
+    }
+end
+
+local combatFull = state(5, 100, 100, 0, 0)
+local paidFull = state(6, 100, 100, 8, 40, 2)
+local returnedFull = state(7, 100, 100, 8, 40, 2)
+local combatHurt = state(5, 40, 55, 0, 0)
+local paidHurt = state(6, 40, 55, 8, 40, 2)
+local returnedAfterHurt = state(7, 100, 100, 8, 40, 2)
+
+-- Unrelated full-resource updates during the countdown still do not dismiss.
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, combatFull, nil, 5, 10, false))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 5, 10, false))
+
+-- Payment snapshot with full HP/mana must not dismiss just because Skip is pending.
+assert(UIState.isRewardSettlementSnapshot(combatFull, paidFull))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 5, 10, true))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidHurt, combatHurt, 5, 10, true))
+
+-- After Skip, a restored-resource snapshot is the return. An identical paid snapshot is not.
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 10, true))
+assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedAfterHurt, paidHurt, 5, 10, true))
+
+-- Deadline return still waits for a non-settlement, non-identical snapshot.
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 5, 15, false))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 15, false))
+assert(UIState.isIdenticalHudSnapshot(paidFull, returnedFull))
+assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedAfterHurt, paidHurt, 5, 15, false))
+
+-- Missing baseline: first snapshot after Cleared is adopted, not treated as return.
+assert(UIState.adoptVictoryBaseline(nil, nil, combatFull) == 5)
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, combatFull, nil, 5, 10, true))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 5, 10, true))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 16, false))
+
+-- Skip RequestRejected is recognized; other request rejections are not.
+assert(UIState.isSkipRequestRejected({request = "SkipReturn", reason = "WrongPhase"}))
+assert(not UIState.isSkipRequestRejected({request = "StartRun", reason = "WrongPhase"}))
+assert(not UIState.isSkipRequestRejected({reason = "WrongPhase"}))
+
+-- Lost post-return recovery may use existing C13 RequestSnapshot only when present.
+assert(UIState.shouldRequestVictorySnapshot("Cleared", 15, 16, false, true))
+assert(UIState.shouldRequestVictorySnapshot("Cleared", 15, 10, true, true))
+assert(not UIState.shouldRequestVictorySnapshot("Cleared", 15, 10, false, true))
+assert(not UIState.shouldRequestVictorySnapshot("Cleared", 15, 16, false, false))
+assert(not UIState.shouldRequestVictorySnapshot("Combat", 15, 16, true, true))
+
+-- Client RequestSnapshot cooldown is at least 3 seconds.
+assert(UIState.snapshotRequestCooldown() >= 3)
+assert(not UIState.canSendSnapshotRequest(10, 8))
+assert(UIState.canSendSnapshotRequest(10, 7))
+assert(UIState.canSendSnapshotRequest(13, 10))
+
+-- After a return there is no run, so C13 answers StateChanged only.
+assert(not UIState.victoryRecoveryReturned(true, true, true, 1.5))
+assert(not UIState.victoryRecoveryReturned(true, true, false, 0.4))
+assert(UIState.victoryRecoveryReturned(true, true, false, 1))
+assert(not UIState.victoryRecoveryReturned(true, false, false, 2))
+assert(UIState.isVictoryRecoveryState(true, 6, 7))
+assert(not UIState.isVictoryRecoveryState(true, 6, 6))
+assert(not UIState.isVictoryRecoveryState(true, 6, 5))
+assert(not UIState.isVictoryRecoveryState(false, 6, 7))
+assert(UIState.isVictoryRecoveryState(true, nil, 1))
+
+assert(UIState.canonicalSkipReturnPath() == "ASCEND.Network.SkipReturn")
+assert(UIState.canonicalRequestSnapshotPath() == "ASCEND.Network.RequestSnapshot")
+local minWidth, minHeight = UIState.skipButtonMinSize()
+assert(minWidth >= 48 and minHeight >= 48)
+
+-- StartRun Unavailable is "Choose a starter power first" only when powerId is missing.
+local noPowerCopy = UIState.startRunRejectCopy("Unavailable", nil)
+local notReadyCopy = UIState.startRunRejectCopy("Unavailable", "Flame")
+assert(noPowerCopy == "Choose a starter power first")
+assert(notReadyCopy == "Not available.")
+assert(UIState.chooseFlamePromptVisible(nil, false))
+assert(not UIState.chooseFlamePromptVisible(nil, true))
+assert(not UIState.chooseFlamePromptVisible("Flame", false))
+
+-- A new Cleared run hides a leftover level-up line; a later win must earn it again.
+assert(not UIState.levelUpBannerVisible(true, 1, 2, true))
+assert(UIState.levelUpBannerVisible(false, 1, 2, false))
+assert(not UIState.levelUpBannerVisible(false, 2, 2, false))
+assert(UIState.levelUpBannerVisible(false, 2, 2, true))
+assert(UIState.clearedRewardBaseline(paidFull, combatFull) == combatFull)
+assert(UIState.clearedRewardBaseline(combatFull, nil) == combatFull)
+assert(UIState.clearedRewardBaseline(paidFull, paidFull) == paidFull)
+assert(UIState.clearedRewardBaseline(nil, combatFull) == nil)
+
+-- Theme helpers stay engine-free for CLI tests and keep player-facing copy.
+assert(Theme.fillRatio(50, 100) == 0.5)
+assert(Theme.fillRatio(0, 100) == 0)
+assert(Theme.fillRatio(120, 100) == 1)
+assert(Theme.fillRatio(10, 0) == 0)
+assert(Theme.cooldownSweep(0.5, 1.0) == 0.5)
+assert(Theme.cooldownSweep(2, 1) == 1)
+assert(Theme.cooldownSweep(1, 0) == 0)
+assert(Theme.countUpValue(0, 40, 0.4, 0.8) == 20)
+assert(Theme.countUpValue(0, 40, 1, 0.8) == 40)
+assert(Theme.vitalsTopOffset() >= 80)
+assert(Theme.vitalsTopOffset(390) >= 64)
+
+local function assertLayoutFits(width: number, height: number)
+    local layout = Theme.hudLayout(width, height)
+    for _, name in ipairs({"vitals", "run", "enemies", "sanctuary", "actions", "result"}) do
+        local rect = layout[name]
+        assert(rect ~= nil, name .. " missing")
+        assert(Theme.rectInside(rect, width, height), name .. " leaves the viewport")
+    end
+    assert(not Theme.rectsOverlap(layout.sanctuary, layout.vitals), "Sanctuary overlaps vitals")
+    assert(not Theme.rectsOverlap(layout.sanctuary, layout.run), "Sanctuary overlaps the run label")
+    assert(layout.sanctuary.y >= layout.vitals.y + layout.vitals.h, "Sanctuary starts above the vitals")
+    assert(not Theme.rectsOverlap(layout.actions, layout.vitals), "Actions overlap vitals")
+    assert(layout.actions.y >= layout.vitals.y + layout.vitals.h + 24, "Actions sit too close to vitals")
+    assert(layout.actions.h <= 48, "Ability bar is taller than the compact combat size")
+    assert(layout.actions.w <= 280, "Ability bar is wider than the compact combat size")
+    assert(not Theme.rectsOverlap(layout.result, layout.vitals), "Result overlaps vitals")
+end
+
+assertLayoutFits(1920, 1080)
+assertLayoutFits(1280, 720)
+assertLayoutFits(1024, 768)
+assertLayoutFits(960, 540)
+assertLayoutFits(800, 450)
+assertLayoutFits(844, 390)
+assertLayoutFits(667, 375)
+assertLayoutFits(390, 844)
+local skipWidth, skipHeight = Theme.skipMinSize()
+assert(skipWidth >= 48 and skipHeight >= 48)
+assert(Theme.copy.chooseFlame == "Choose Flame")
+assert(Theme.copy.enterTower == "Enter the tower")
+assert(Theme.copy.sanctuary == "Sanctuary")
+assert(Theme.isDeveloperFacingCopy("Snapshot ready"))
+assert(Theme.isDeveloperFacingCopy("Waiting for snapshot"))
+assert(Theme.isDeveloperFacingCopy("READY"))
+assert(Theme.isDeveloperFacingCopy("No active tell"))
+assert(Theme.isDeveloperFacingCopy("Enter tower  |  StartRun Solo"))
+assert(not Theme.isDeveloperFacingCopy(Theme.copy.chooseFlame))
+assert(not Theme.hasRobloxVisuals())
+assert(Theme.getTweenService() == nil)
+assert(Theme.keybinds.Basic == "LMB")
+assert(Theme.controllerKeybinds.Basic == "R2")
+assert(Theme.actionNames.Skill1 == "SWEEP")
+assert(Theme.foeTitle(2) == "Foes 2")
+assert(Theme.tellCue("StalkerRecover", false) == "[PUNISH WINDOW]")
+assert(Theme.tellCue("StalkerRecover", true) == "[PUNISH]")
+assert(Theme.tellCue("StalkerSwipe", true) == "[!]")
+assert(Theme.inputKind("Gamepad1") == "gamepad")
+assert(Theme.inputKind("Touch") == "touch")
+assert(Theme.inputKind("Keyboard") == "keyboard")
+assert(Theme.keybindLabel("Dodge", "keyboard") == "Shift")
+assert(Theme.keybindLabel("Dodge", "gamepad") == "B")
+assert(Theme.keybindLabel("Dodge", "touch") == "")
+assert(Theme.needsEnemyFallback(2, 2) == false)
+assert(Theme.needsEnemyFallback(2, 1) == true)
+assert(Theme.enemyDisplayName("HollowStalker") == "Hollow Stalker")
+assert(Theme.fallbackEnemyLabel("HollowStalker", 2, "30", "60") == "Hollow Stalker 2  30/60")
+assert(Theme.needsEnemyFallback(0, 0) == false)
+assert(Theme.actionGlyphs.Basic == "*")
+assert(Theme.powerGlyphs.Lightning == "/")
+
+print("Slice 0 UI checks passed")

@@ -219,6 +219,11 @@ On player leave mid-grant: finish or roll back the in-memory reservation; never 
 
 **Approved addition (27 Dec 2026):** One reward pays at most 1,000 XP and 1,000 Gold. The server refuses a larger amount as `Invalid`. The value is `maxGrant` in `src/server/Data/Tuning.luau`.
 
+- The limit applies to new rewards only. Rewards that were saved earlier stay valid if it is lowered later.
+- An amount of 0 has nothing to pay and counts as done.
+- `Invalid` is final. Keep the reward for checking and stop retrying it. Not built yet: Tower still retries it.
+- `Unavailable` is temporary. Keep retrying, with a growing wait between tries.
+
 ---
 
 ## C09 — Regular enemy health, tells, and encounter IDs for U01
@@ -414,7 +419,7 @@ The later C15 decision controls the A01 handoff.
 
 **Approved victory return (27 Dec 2026):** On victory, show a 5-second decreasing/sliding progress bar, the remaining countdown, and Skip. At zero, return to Sanctuary. Skip returns immediately. Server owns victory state, deadline, and transition. Accept Skip only from that run’s owner in the victory phase, idempotently. Ignore stale, duplicate, or cross-player requests. Client displays the server deadline. No victory countdown on defeat. Not a paid feature. Astra owns the shared Skip contract; this sheet does not name the remote.
 
-**Superseded in part (27 Dec 2026):** Victory is confirmed only after the full reward is safely saved, and the 5-second countdown starts at that moment. While saving is slow, show “Victory pending — securing rewards”. That wait has a limit, so a storage outage cannot hold the player in the arena. When the limit is reached, the player returns to Sanctuary and the unpaid reward keeps being retried. The limit never drops a reward. Its length and the pending payload are not decided yet. Not built yet: until then `returnsAt` stays at victory plus five seconds, as in [API_CONTRACTS](API_CONTRACTS.md).
+**Superseded in part (27 Dec 2026):** Victory is confirmed only after the full reward is safely saved, and the 5-second countdown starts at that moment. While saving is slow, show “Victory pending — securing rewards”. That wait lasts at most 10 seconds, so a storage outage cannot hold the player in the arena. After 10 seconds the player returns to Sanctuary and the unpaid reward keeps being retried. The limit never drops a reward. The 10 seconds is a prototype value and belongs in `src/server/Tower/Tuning.luau`. The pending payload is not decided yet. Not built yet: until then `returnsAt` stays at victory plus five seconds, as in [API_CONTRACTS](API_CONTRACTS.md).
 
 ---
 

@@ -72,6 +72,10 @@ function UIState.isRejectSnapshot(snapshot: any): boolean
     return type(snapshot) == "table" and type(snapshot.reason) == "string"
 end
 
+function UIState.isSkipRequestRejected(snapshot: any): boolean
+    return UIState.isRejectSnapshot(snapshot) and snapshot.request == "SkipReturn"
+end
+
 function UIState.isStateSnapshot(snapshot: any): boolean
     if type(snapshot) ~= "table" then
         return false
@@ -148,6 +152,19 @@ function UIState.isRunSnapshot(snapshot: any): boolean
     return true
 end
 
+export type RunPhase = "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest"
+
+export type VictoryStateView = {
+    revision: number,
+    health: number,
+    maxHealth: number,
+    mana: number,
+    maxMana: number,
+    level: number,
+    xp: number,
+    gold: number,
+}
+
 function UIState.victoryCountdownRemaining(returnsAt: number?, serverTime: number): number?
     if returnsAt == nil then
         return nil
@@ -158,20 +175,143 @@ function UIState.victoryCountdownRemaining(returnsAt: number?, serverTime: numbe
     return math.clamp(returnsAt - serverTime, 0, 5)
 end
 
+function UIState.isRewardSettlementSnapshot(previous: VictoryStateView?, state: VictoryStateView): boolean
+    if previous == nil then
+        return false
+    end
+    local sameVitals = previous.health == state.health
+        and previous.maxHealth == state.maxHealth
+        and previous.mana == state.mana
+        and previous.maxMana == state.maxMana
+    local rewardsChanged = previous.level ~= state.level
+        or previous.xp ~= state.xp
+        or previous.gold ~= state.gold
+    return sameVitals and rewardsChanged
+end
+
+function UIState.isIdenticalHudSnapshot(previous: VictoryStateView?, state: VictoryStateView): boolean
+    if previous == nil then
+        return false
+    end
+    return previous.health == state.health
+        and previous.maxHealth == state.maxHealth
+        and previous.mana == state.mana
+        and previous.maxMana == state.maxMana
+        and previous.level == state.level
+        and previous.xp == state.xp
+        and previous.gold == state.gold
+end
+
+function UIState.adoptVictoryBaseline(
+    stateRevisionAtClear: number?,
+    previousState: VictoryStateView?,
+    state: VictoryStateView
+): number?
+    if stateRevisionAtClear ~= nil then
+        return stateRevisionAtClear
+    end
+    if previousState ~= nil then
+        return previousState.revision
+    end
+    -- Cleared arrived before any StateChanged. The first snapshot is the baseline,
+    -- not proof that Tower already returned the player.
+    return state.revision
+end
+
 function UIState.isVictoryReturnSnapshot(
-    run: {phase: string, returnsAt: number?},
-    state: {revision: number, health: number, maxHealth: number, mana: number, maxMana: number},
+    phase: RunPhase,
+    returnsAt: number?,
+    state: VictoryStateView,
+    previousState: VictoryStateView?,
     stateRevisionAtClear: number?,
     serverTime: number,
     skipRequested: boolean
 ): boolean
-    if run.phase ~= "Cleared" or stateRevisionAtClear == nil or state.revision <= stateRevisionAtClear then
+    if phase ~= "Cleared" then
+        return false
+    end
+    local baseline: number? = stateRevisionAtClear
+    if baseline == nil and previousState ~= nil then
+        baseline = previousState.revision
+    end
+    if type(baseline) ~= "number" or state.revision <= baseline then
         return false
     end
     if state.health < state.maxHealth or state.mana < state.maxMana then
         return false
     end
-    return skipRequested or UIState.victoryCountdownRemaining(run.returnsAt, serverTime) == 0
+    -- C23 publishes a paid HUD snapshot while the run is still Cleared. That
+    -- snapshot can already have full HP/mana, so Skip alone must not dismiss.
+    if UIState.isRewardSettlementSnapshot(previousState, state) then
+        return false
+    end
+    -- A duplicate paid snapshot can match the last HUD values except revision.
+    -- That is not proof that Tower already returned the player.
+    if UIState.isIdenticalHudSnapshot(previousState, state) then
+        return false
+    end
+    return skipRequested or UIState.victoryCountdownRemaining(returnsAt, serverTime) == 0
+end
+
+function UIState.snapshotRequestCooldown(): number
+    return 3
+end
+
+function UIState.canSendSnapshotRequest(nowClock: number, lastSentAt: number): boolean
+    if not isFinite(nowClock) or not isFinite(lastSentAt) then
+        return false
+    end
+    return nowClock - lastSentAt >= UIState.snapshotRequestCooldown()
+end
+
+function UIState.shouldRequestVictorySnapshot(
+    phase: RunPhase,
+    returnsAt: number?,
+    serverTime: number,
+    skipRequested: boolean,
+    hasRequestSnapshotRemote: boolean
+): boolean
+    if not hasRequestSnapshotRemote or phase ~= "Cleared" then
+        return false
+    end
+    -- Ask after Skip or after the server deadline, when the return update may be missing.
+    return skipRequested or UIState.victoryCountdownRemaining(returnsAt, serverTime) == 0
+end
+
+function UIState.canonicalRequestSnapshotPath(): string
+    return "ASCEND.Network.RequestSnapshot"
+end
+
+-- C13 answers StateChanged first, then RunChanged only while a run still exists.
+-- After Tower returns, RequestSnapshot yields StateChanged alone.
+function UIState.isVictoryRecoveryState(asked: boolean, revisionAtAsk: number?, stateRevision: number): boolean
+    if not asked or not isFinite(stateRevision) then
+        return false
+    end
+    if revisionAtAsk == nil then
+        return true
+    end
+    return isFinite(revisionAtAsk) and stateRevision > revisionAtAsk
+end
+
+function UIState.victoryRecoveryReturned(
+    asked: boolean,
+    gotState: boolean,
+    gotRun: boolean,
+    elapsedSinceState: number
+): boolean
+    if not asked or not gotState or gotRun then
+        return false
+    end
+    return isFinite(elapsedSinceState) and elapsedSinceState >= 1
+end
+
+function UIState.canonicalSkipReturnPath(): string
+    return "ASCEND.Network.SkipReturn"
+end
+
+function UIState.skipButtonMinSize(): (number, number)
+    return 48, 48
 end
 
 function UIState.formatNumber(value: number, fallback: string?): string
@@ -230,6 +370,50 @@ function UIState.requestRejectCopy(reason: string?): (string, string)
         return "Waiting.", "wait"
     end
     return entry[1], entry[2]
+end
+
+function UIState.startRunRejectCopy(reason: string?, powerId: string?): (string, string)
+    if reason == "Unavailable" and powerId == nil then
+        return "Choose a starter power first", "lock"
+    end
+    return UIState.requestRejectCopy(reason)
+end
+
+function UIState.chooseFlamePromptVisible(powerId: string?, starterPowerRejectVisible: boolean): boolean
+    return powerId == nil and not starterPowerRejectVisible
+end
+
+function UIState.clearedRewardBaseline(
+    latest: VictoryStateView?,
+    before: VictoryStateView?
+): VictoryStateView?
+    if latest == nil then
+        return nil
+    end
+    if before ~= nil
+        and (before.level ~= latest.level or before.xp ~= latest.xp or before.gold ~= latest.gold)
+    then
+        return before
+    end
+    return latest
+end
+
+function UIState.levelUpBannerVisible(
+    isNewClearedRun: boolean,
+    previousLevel: number?,
+    currentLevel: number,
+    currentlyVisible: boolean
+): boolean
+    if isNewClearedRun then
+        return false
+    end
+    if type(currentLevel) ~= "number" then
+        return false
+    end
+    if previousLevel ~= nil and currentLevel > previousLevel then
+        return true
+    end
+    return currentlyVisible
 end
 
 return table.freeze(UIState)

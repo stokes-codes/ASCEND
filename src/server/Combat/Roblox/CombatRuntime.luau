@@ -7,9 +7,12 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatService = require("../CombatService")
+local DodgeLimit = require("../DodgeLimit")
 local Tuning = require("../Tuning")
-local groundDash = require("./groundDash")
 local ServiceTypes = require("../../ServiceTypes")
+
+-- Time for the last positions of a dodge to arrive before it is checked.
+local DODGE_SETTLE = 0.25
 
 export type Runtime = {
     service: ServiceTypes.CombatService,
@@ -17,6 +20,7 @@ export type Runtime = {
     getCooldownEndsAt: (player: Player) -> { [string]: number }?,
     -- The living player bound to an encounter, for EnemyRuntime.
     getEncounterPlayer: (encounterId: string) -> Player?,
+    isFighting: (player: Player) -> boolean,
     holdVictoryCharacter: (player: Player) -> (),
     -- Register with Lifecycle.boot.
     component: { name: string, init: () -> (), start: () -> () },
@@ -29,7 +33,9 @@ end
 
 local function create(
     enemies: CombatService.Enemies,
-    onPlayerDefeated: (player: Player, encounterId: string) -> ()
+    onPlayerDefeated: (player: Player, encounterId: string) -> (),
+    -- Runs once per frame, right after the combat rules.
+    afterStep: () -> ()
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
@@ -37,6 +43,7 @@ local function create(
     local loading: { [Player]: {} } = {}
     local victoryCharacter: { [Player]: Model? } = {}
     local onCharacterLost: (player: Player) -> ()
+    local isFighting: (player: Player) -> boolean
 
     local function applyMoveSpeed(player: Player)
         local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
@@ -77,12 +84,55 @@ local function create(
         getPing = function(player: Player): number
             return player:GetNetworkPing()
         end,
-        -- The owning client simulates its character, so the dash is a replicated constraint, not a position write.
-        dash = function(player: Player, direction: vector, distance: number, duration: number)
+        -- The owning client simulates its character and starts the dash itself, so it answers the key at once.
+        -- The rules above already decided mana, cooldown and i-frames. This only checks the ground it covered.
+        dash = function(player: Player, _direction: vector, _distance: number, duration: number)
             local root = getRoot(player)
-            if root then
-                groundDash(root, direction, distance, duration)
+            if not root then
+                return
             end
+            local from, startedAt = root.Position, Workspace:GetServerTimeNow()
+            task.delay(duration + DODGE_SETTLE, function()
+                -- A new character or the end of the fight moves the player for other reasons.
+                if getRoot(player) ~= root or not isFighting(player) then
+                    return
+                end
+                local elapsed = Workspace:GetServerTimeNow() - startedAt
+                local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
+                if allowed then
+                    -- Stay on the dodge-start side of any wall, and never farther from `from` than `allowed`.
+                    local fromAny: any = from
+                    local allowedAny: any = allowed
+                    local dx, dz = allowedAny.x - fromAny.x, allowedAny.z - fromAny.z
+                    local travel = math.sqrt(dx * dx + dz * dz)
+                    -- Playtests should show whether an honest player ever gets here, and whether lag explains it.
+                    local now: any = root.Position
+                    local covered = math.sqrt((now.x - fromAny.x) ^ 2 + (now.z - fromAny.z) ^ 2)
+                    warn(string.format(
+                        "[ASCEND] Pulled back a dodge that covered %.1f studs (limit %.1f, ping %d ms)",
+                        covered, travel, math.round(player:GetNetworkPing() * 1000)
+                    ))
+                    local destination: any = allowed
+                    if travel > 1e-3 then
+                        local ignored: { Instance } = {}
+                        local character = player.Character
+                        if character then
+                            table.insert(ignored, character)
+                        end
+                        local enemies = Workspace:FindFirstChild("Enemies")
+                        if enemies then
+                            table.insert(ignored, enemies)
+                        end
+                        local params = RaycastParams.new()
+                        params.FilterType = Enum.RaycastFilterType.Exclude
+                        params.FilterDescendantsInstances = ignored
+                        params.RespectCanCollide = true
+                        local hit = Workspace:Raycast(from, Vector3.new(dx, 0, dz), params)
+                        destination = DodgeLimit.stopBeforeWall(fromAny, allowed, if hit then hit.Distance else nil)
+                    end
+                    root.CFrame = CFrame.new(destination) * root.CFrame.Rotation
+                end
+            end)
         end,
         setMoveMultiplier = function(player: Player, multiplier: number)
             moveMultipliers[player] = multiplier
@@ -128,6 +178,7 @@ local function create(
         end,
     }, enemies, onPlayerDefeated)
     onCharacterLost = combat.HandleCharacterLost
+    isFighting = combat.IsFighting
 
     local service: ServiceTypes.CombatService = {
         HandleAction = combat.HandleAction,
@@ -162,6 +213,7 @@ local function create(
         end,
         getCooldownEndsAt = combat.GetCooldownEndsAt,
         getEncounterPlayer = combat.GetEncounterPlayer,
+        isFighting = combat.IsFighting,
         component = {
             name = "Combat",
             init = function() end,
@@ -169,7 +221,10 @@ local function create(
                 Players.PlayerRemoving:Connect(function(player)
                     service.CleanupPlayer(player)
                 end)
-                RunService.Heartbeat:Connect(combat.Step)
+                RunService.Heartbeat:Connect(function()
+                    combat.Step()
+                    afterStep()
+                end)
             end,
         },
     }

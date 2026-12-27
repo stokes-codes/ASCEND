@@ -1,0 +1,171 @@
+--!strict
+-- Puts StalkerMotion on every Stalker, on this screen only. The server moves Weld.C0 for its poses and this moves
+-- Weld.C1, so neither overwrites the other. It never moves the root, which is what hits are measured from.
+local GuiService = game:GetService("GuiService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local StalkerMotion = require(script.Parent.StalkerMotion)
+
+-- Height of the hip above the root, as in StalkerBody.
+local HIP = CFrame.new(0, -1, 0)
+-- The server fades a dead body over this time.
+local FALL_SECONDS = 0.4
+-- Faster than any walk is a teleport.
+local MAX_SPEED = 60
+local LIMBS = { "Torso", "Chest", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+
+type Limb = { part: BasePart, weld: Weld, isLeg: boolean }
+type Fall = { startedAt: number, root: CFrame, parts: { [BasePart]: CFrame } }
+type Actor = {
+    root: BasePart,
+    limbs: { [string]: Limb },
+    state: StalkerMotion.State,
+    position: Vector3,
+    speed: number,
+    fall: Fall?,
+}
+
+local actors: { [Model]: Actor } = {}
+local seeds = 0
+local started = false
+
+-- Nil until every limb has arrived from the server.
+local function newActor(model: Model): Actor?
+    local root = model.PrimaryPart
+    if not root then
+        return nil
+    end
+    local limbs: { [string]: Limb } = {}
+    for _, name in LIMBS do
+        local part = model:FindFirstChild(name)
+        local weld = part and part:FindFirstChildOfClass("Weld")
+        if not part or not part:IsA("BasePart") or not weld then
+            return nil
+        end
+        limbs[name] = { part = part, weld = weld, isLeg = name == "LeftLeg" or name == "RightLeg" }
+    end
+    seeds += 1
+    return {
+        root = root, limbs = limbs, state = StalkerMotion.new(seeds), position = root.Position, speed = 0, fall = nil,
+    }
+end
+
+local function upperBody(motion: StalkerMotion.Motion): CFrame
+    return CFrame.new(0, motion.rise - motion.drop, 0)
+        * HIP
+        * CFrame.Angles(0, math.rad(motion.yaw), 0)
+        * CFrame.Angles(math.rad(motion.pitch), 0, math.rad(motion.roll))
+        * HIP:Inverse()
+end
+
+-- Turns a limb around the end that joins the body.
+local function swing(part: BasePart, degrees: number, fromTop: boolean): CFrame
+    local joint = CFrame.new(0, part.Size.Y / 2 * (if fromTop then 1 else -1), 0)
+    return joint * CFrame.Angles(math.rad(degrees), 0, 0) * joint:Inverse()
+end
+
+local function limbSwing(name: string, part: BasePart, motion: StalkerMotion.Motion): CFrame
+    if name == "Head" then
+        return swing(part, motion.head, false)
+    elseif name == "LeftArm" then
+        return swing(part, motion.leftArm, true)
+    elseif name == "RightArm" then
+        return swing(part, motion.rightArm, true)
+    elseif name == "LeftLeg" then
+        return swing(part, motion.leftLeg, true)
+    elseif name == "RightLeg" then
+        return swing(part, motion.rightLeg, true)
+    end
+    return CFrame.identity
+end
+
+local function show(actor: Actor, motion: StalkerMotion.Motion)
+    local upper, lower = upperBody(motion), CFrame.new(0, motion.rise, 0)
+    for name, limb in actor.limbs do
+        local pose = limb.weld.C0
+        -- Part = Root * C0 * C1:Inverse(), and the part should end up at Root * body * C0 * swing.
+        local offset = pose:Inverse() * (if limb.isLeg then lower else upper) * pose * limbSwing(name, limb.part, motion)
+        limb.weld.C1 = offset:Inverse()
+    end
+    actor.limbs.Chest.part.LocalTransparencyModifier = motion.dim
+end
+
+-- The server anchors a dead body, which switches its welds off. From then on this places the parts itself.
+local function fall(actor: Actor, model: Model, now: number)
+    local current = actor.fall
+    if not current then
+        local parts: { [BasePart]: CFrame } = {}
+        for _, part in model:GetChildren() do
+            if part:IsA("BasePart") and part ~= actor.root then
+                parts[part] = actor.root.CFrame:ToObjectSpace(part.CFrame)
+            end
+        end
+        current = { startedAt = now, root = actor.root.CFrame, parts = parts }
+        actor.fall = current
+    end
+    local falling = current :: Fall
+    local motion = StalkerMotion.collapse((now - falling.startedAt) / FALL_SECONDS)
+    local upper = upperBody(motion)
+    for part, offset in falling.parts do
+        local limb = actor.limbs[part.Name]
+        if not limb or not limb.isLeg then
+            part.CFrame = falling.root * upper * offset * limbSwing(part.Name, part, motion)
+        end
+    end
+end
+
+local function step(deltaTime: number)
+    local folder = Workspace:FindFirstChild("Enemies")
+    local now, serverNow = os.clock(), Workspace:GetServerTimeNow()
+    for model in actors do
+        if model.Parent ~= folder then
+            actors[model] = nil
+        end
+    end
+    for _, model in if folder then folder:GetChildren() else {} do
+        if not model:IsA("Model") then
+            continue
+        end
+        local actor = actors[model] or newActor(model)
+        if not actor then
+            continue
+        end
+        actors[model] = actor
+        if actor.root.Anchored then
+            fall(actor, model, now)
+            continue
+        end
+        local position = actor.root.Position
+        local moved = (position - actor.position) * Vector3.new(1, 0, 1)
+        actor.position = position
+        local speed = moved.Magnitude / math.max(deltaTime, 1e-3)
+        -- The server's updates arrive unevenly, so the speed is averaged over about a tenth of a second.
+        actor.speed += ((if speed > MAX_SPEED then 0 else speed) - actor.speed) * math.min(deltaTime * 10, 1)
+        show(actor, StalkerMotion.step(actor.state, {
+            deltaTime = deltaTime,
+            speed = actor.speed,
+            pose = tostring(model:GetAttribute("Pose") or "Idle"),
+            age = serverNow - (tonumber(model:GetAttribute("SpawnedAt")) or -math.huge),
+            reduced = GuiService.ReducedMotionEnabled,
+        }))
+    end
+end
+
+-- Called only for damage the server reported.
+local function flinch(enemyId: string)
+    for model, actor in actors do
+        if model:GetAttribute("EnemyId") == enemyId then
+            StalkerMotion.flinch(actor.state)
+        end
+    end
+end
+
+local function start()
+    if not started then
+        started = true
+        RunService.PreRender:Connect(step)
+    end
+end
+
+return table.freeze({ start = start, flinch = flinch })

@@ -72,6 +72,46 @@ the return deadline. Python syntax validation passed; the boot harness, Luau tes
 and Rojo checks remain unavailable because Luau/Rojo are not installed. Studio
 validation and live Skip remote wiring must be verified by integration.
 
+### Stokes Grok Bot 2 U01 client follow-up
+
+The victory panel stays up through a paid `StateChanged` snapshot, including
+when HP/mana are already full and Skip is pending. `RequestRejected` for
+`SkipReturn` clears the pending Skip flag and restores the Cleared UI. A missing
+clear baseline adopts the first later snapshot instead of dismissing. If the
+post-return snapshot is lost, the client rechecks on the existing tick and may
+send C13 `RequestSnapshot` only when that remote already exists. After #49,
+the client uses `ASCEND.Network.RequestSnapshot`, waits at least 3 seconds
+between asks, and treats a post-deadline recovery answer with `StateChanged`
+and no `RunChanged` as the Sanctuary return. Identical paid snapshots do not
+dismiss Cleared by themselves. `StartRun` `Unavailable` shows
+`Choose a starter power first` only when the latest snapshot has no `powerId`,
+and that line is not shown together with `Choose Flame`. Skip binds only
+`ReplicatedStorage.ASCEND.Network.SkipReturn` and uses a 48×48 minimum target.
+Studio keyboard/touch/controller checks remain open.
+
+### Stokes Grok Bot 2 U01 visual polish follow-up
+
+Rebased onto `main` after #48, #53, #55 and #54. Combat HUD keeps HP, Mana
+and a compact ability bar. Joshua chose the full declutter on 27 Dec 2026:
+normal Floor 1 fights hide the Foes list, text attack-tell box, flag chips,
+fallback HP rows, and the combat Run label. Stalkers keep world BillboardGui
+HP bars. Floor tells stay on pose and the server floor shape. A Boss phase
+can still show a top-center boss bar. Stunned ability buttons dim. Level, XP
+and Gold sit on the Sanctuary menu and result screens. Sanctuary and HUD panels use Scale layout
+so the power menu stays below the vitals and inside the viewport. Flame is
+the featured starter card; Enter the tower is the ember primary action.
+Studio screenshots were not captured. Live Bootstrap stays inactive.
+
+U01 follow-ups, not built in this change:
+- TODO: once C18 publishes an explicit returned or pending field, switch
+  victory dismissal to that field and drop the current snapshot heuristics.
+- Skip-to-Sanctuary delay after an identical return snapshot still depends on
+  C13 recovery. Record that delay on `VC-SKIP-UX-01` in Studio. A distinct
+  Skip "Returning…" treatment is a proposal awaiting Joshua, not an approved rule.
+- C18 pending victory copy stays blocked until the payload and Joshua's 10 s
+  scope ruling land. Do not show a confirmed reward after a timeout return
+  until that contract exists.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
@@ -241,3 +281,15 @@ Not run: Roblox Studio playtest, before/after screenshots S1–S8, mobile device
 budget measurement, tell readability with bloom reduced. Open owner picks remain
 `stalkerSilhouette` (`chunky` default, `lean` optional) and `keeperStyle`
 (`marker` default, `hooded` optional).
+
+### G01 follow-up after #53
+
+Static follow-up for the six Low notes on merged PR #53. G01 owner and status stay
+unchanged. No Studio playtest is claimed.
+
+- Cached pose joints and dodge `RaycastParams` in `CombatController`.
+- Server dodge pull-back stays on the dodge-start side of a wall and inside the cap.
+- `CombatEffects.prepare` skips parts that cannot be cloned.
+- Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
+- `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.
+
