@@ -174,11 +174,32 @@ function Slice0UI.new(): Controller
     enemyPanel.Visible = false
     local enemiesTitle = createText(enemyPanel, "Title", "Enemies", 14, UDim2.fromOffset(12, 8))
     enemiesTitle.Size = UDim2.new(1, -24, 0, 18)
+    local bossLabel = createText(enemyPanel, "Boss", "", 13, UDim2.new(0, 12, 0, 28))
+    bossLabel.Size = UDim2.new(1, -24, 0, 18)
+    bossLabel.TextColor3 = COLORS.gold
+    bossLabel.Visible = false
+    local enemyList = Instance.new("ScrollingFrame")
+    enemyList.Name = "EnemyList"
+    enemyList.Position = UDim2.new(0, 12, 0, 48)
+    enemyList.Size = UDim2.new(1, -24, 1, -78)
+    enemyList.BackgroundTransparency = 1
+    enemyList.BorderSizePixel = 0
+    enemyList.ScrollBarThickness = 4
+    enemyList.CanvasSize = UDim2.new(0, 0, 0, 0)
+    enemyList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    enemyList.Parent = enemyPanel
+    local enemyLayout = Instance.new("UIListLayout")
+    enemyLayout.Padding = UDim.new(0, 4)
+    enemyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    enemyLayout.Parent = enemyList
     local tellLabel = createText(enemyPanel, "Tell", "No active tell", 13, UDim2.new(0, 12, 1, -30))
     tellLabel.Size = UDim2.new(1, -24, 0, 18)
     tellLabel.TextColor3 = COLORS.gold
 
-    local sanctuary = createPanel(gui, "Sanctuary", UDim2.new(0, 560, 0, 260), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5))
+    local sanctuary = createPanel(gui, "Sanctuary", UDim2.new(0.9, 0, 0, 260), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5))
+    local sanctuaryConstraint = Instance.new("UISizeConstraint")
+    sanctuaryConstraint.MaxSize = Vector2.new(560, 260)
+    sanctuaryConstraint.Parent = sanctuary
     local sanctuaryTitle = createText(sanctuary, "Title", "Choose Flame", 20, UDim2.new(0, 20, 0, 16))
     sanctuaryTitle.Size = UDim2.new(1, -40, 0, 24)
     sanctuaryTitle.TextColor3 = COLORS.gold
@@ -218,8 +239,11 @@ function Slice0UI.new(): Controller
     setButtonStyle(gate)
     gate.Parent = sanctuary
 
-    local actions = createPanel(gui, "Actions", UDim2.new(0, 390, 0, 84), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
+    local actions = createPanel(gui, "Actions", UDim2.new(0.55, 0, 0, 84), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
     actions.Visible = false
+    local actionsConstraint = Instance.new("UISizeConstraint")
+    actionsConstraint.MaxSize = Vector2.new(390, 84)
+    actionsConstraint.Parent = actions
     local actionIds = {"Basic", "Dodge", "Parry", "Block", "Skill1"}
     local actionLabels = {Basic = "BASIC", Dodge = "DODGE", Parry = "PARRY", Block = "BLOCK", Skill1 = "SWEEP"}
     for index, actionId in ipairs(actionIds) do
@@ -256,9 +280,10 @@ function Slice0UI.new(): Controller
     local choosePowerRemote: RemoteEvent? = nil
     local startRunRemote: RemoteEvent? = nil
     local requestSnapshotRemote: RemoteEvent? = nil
+    local isBlockHeld = false
 
-    local function showReject(message: string)
-        rejectLabel.Text = message
+    local function showReject(message: string, cue: string?)
+        rejectLabel.Text = "[" .. string.upper(cue or "WAIT") .. "] " .. message
         reject.Visible = true
         task.delay(2.5, function()
             if rejectLabel.Text == message then
@@ -281,6 +306,26 @@ function Slice0UI.new(): Controller
         enemyPanel.Visible = true
         flags.Visible = true
         resultPanel.Visible = false
+    end
+
+    local function isActiveCombat(): boolean
+        return latestRun ~= nil
+            and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
+            and sanctuary.Visible == false
+    end
+
+    local function beginBlock()
+        if isActiveCombat() and not isBlockHeld then
+            isBlockHeld = true
+            sendAction("Block", false)
+        end
+    end
+
+    local function endBlock()
+        if isBlockHeld then
+            isBlockHeld = false
+            sendAction("Block", true)
+        end
     end
 
     local function sendAction(actionId: string, released: boolean?)
@@ -387,16 +432,34 @@ function Slice0UI.new(): Controller
         end
 
         setCombat()
+        if snapshot.boss ~= nil
+            and type(snapshot.boss.name) == "string"
+            and type(snapshot.boss.health) == "number"
+            and type(snapshot.boss.maxHealth) == "number"
+        then
+            bossLabel.Text = "[BOSS] " .. snapshot.boss.name .. " " .. UIState.formatNumber(snapshot.boss.health)
+                .. "/" .. UIState.formatNumber(snapshot.boss.maxHealth)
+            bossLabel.Visible = true
+            enemyList.Position = UDim2.new(0, 12, 0, 48)
+            enemyList.Size = UDim2.new(1, -24, 1, -78)
+        else
+            bossLabel.Visible = false
+        end
         for _, row in pairs(enemyRows) do
             row:Destroy()
         end
         table.clear(enemyRows)
         for index, enemy in ipairs(snapshot.enemies) do
-            local row = createPanel(enemyPanel, enemy.enemyId, UDim2.new(1, -24, 0, 34), UDim2.new(0, 12, 0, 28 + (index - 1) * 38))
-            enemyRows[enemy.enemyId] = row
-            local nameLabel = createText(row, "Name", enemy.archetypeId .. " " .. UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth), 12)
-            nameLabel.Position = UDim2.fromOffset(8, 8)
-            nameLabel.Size = UDim2.new(1, -16, 0, 18)
+            if not UIState.isEnemySnapshot(enemy) then
+                -- Ignore malformed enemy rows.
+            else
+                local row = createPanel(enemyList, enemy.enemyId, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 0))
+                row.LayoutOrder = index
+                enemyRows[enemy.enemyId] = row
+                local nameLabel = createText(row, "Name", enemy.archetypeId .. " " .. UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth), 12)
+                nameLabel.Position = UDim2.fromOffset(8, 8)
+                nameLabel.Size = UDim2.new(1, -16, 0, 18)
+            end
         end
     end
 
@@ -416,6 +479,18 @@ function Slice0UI.new(): Controller
         requestSnapshotRemote = findAscendRemote("RequestSnapshot")
 
         local network = ascend:FindFirstChild("Network")
+        local function refreshSendRemotes(parent: Instance)
+            if parent:IsA("RemoteEvent") then
+                if parent.Name == "CombatAction" then combatActionRemote = parent end
+                if parent.Name == "ChoosePower" then choosePowerRemote = parent end
+                if parent.Name == "StartRun" then startRunRemote = parent end
+                if parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end
+            end
+        end
+        ascend.ChildAdded:Connect(refreshSendRemotes)
+        if network ~= nil then
+            network.ChildAdded:Connect(refreshSendRemotes)
+        end
 
         local stateRemote = ascend:FindFirstChild("StateChanged")
         if stateRemote == nil and network ~= nil then
@@ -441,7 +516,7 @@ function Slice0UI.new(): Controller
                     return
                 end
                 latestTell = snapshot
-                tellLabel.Text = snapshot.tellId .. "  " .. snapshot.duration
+                tellLabel.Text = "[!] " .. snapshot.tellId .. "  " .. string.format("%.1f", snapshot.duration) .. "s"
             end)
         end
         local rejectRemote = ascend:FindFirstChild("ActionRejected")
@@ -450,8 +525,12 @@ function Slice0UI.new(): Controller
         end
         if rejectRemote ~= nil and rejectRemote:IsA("RemoteEvent") then
             rejectRemote.OnClientEvent:Connect(function(snapshot: any)
-                local copy, _ = UIState.actionRejectCopy(snapshot.reason)
-                showReject(copy)
+                if not UIState.isRejectSnapshot(snapshot) then
+                    showReject("Action failed.", "invalid")
+                    return
+                end
+                local copy, cue = UIState.actionRejectCopy(snapshot.reason)
+                showReject(copy, cue)
             end)
         end
         local requestRejectRemote = ascend:FindFirstChild("RequestRejected")
@@ -460,8 +539,12 @@ function Slice0UI.new(): Controller
         end
         if requestRejectRemote ~= nil and requestRejectRemote:IsA("RemoteEvent") then
             requestRejectRemote.OnClientEvent:Connect(function(snapshot: any)
-                local copy, _ = UIState.requestRejectCopy(snapshot.reason)
-                showReject(copy)
+                if not UIState.isRejectSnapshot(snapshot) then
+                    showReject("Request failed.", "invalid")
+                    return
+                end
+                local copy, cue = UIState.requestRejectCopy(snapshot.reason)
+                showReject(copy, cue)
             end)
         end
 
@@ -486,7 +569,7 @@ function Slice0UI.new(): Controller
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
-                        sendAction("Block", false)
+                        beginBlock()
                     end
                 end)
                 button.InputEnded:Connect(function(input)
@@ -494,18 +577,23 @@ function Slice0UI.new(): Controller
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
-                        sendAction("Block", true)
+                        endBlock()
                     end
                 end)
             else
                 button.Activated:Connect(function()
-                    sendAction(actionId)
+                    if isActiveCombat() then
+                        sendAction(actionId)
+                    end
                 end)
             end
         end
 
         UserInputService.InputBegan:Connect(function(input, processed)
             if processed then
+                return
+            end
+            if not isActiveCombat() then
                 return
             end
             if input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -515,16 +603,19 @@ function Slice0UI.new(): Controller
             elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonX then
                 sendAction("Parry")
             elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then
-                sendAction("Block", false)
+                beginBlock()
             elseif input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonY then
                 sendAction("Skill1")
             end
         end)
         UserInputService.InputEnded:Connect(function(input)
-            if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then
-                sendAction("Block", true)
+            if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1
+                or input.UserInputType == Enum.UserInputType.Touch
+            then
+                endBlock()
             end
         end)
+        UserInputService.WindowFocusReleased:Connect(endBlock)
 
         task.spawn(function()
             while gui.Parent ~= nil do
@@ -543,7 +634,7 @@ function Slice0UI.new(): Controller
                 if latestTell ~= nil then
                     local remaining = latestTell.duration - (serverTime - latestTell.startedAt)
                     if remaining > 0 then
-                        tellLabel.Text = latestTell.tellId .. "  " .. string.format("%.1f", remaining) .. "s"
+                        tellLabel.Text = "[!] " .. latestTell.tellId .. "  " .. string.format("%.1f", remaining) .. "s"
                     else
                         tellLabel.Text = "No active tell"
                         latestTell = nil

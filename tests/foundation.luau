@@ -22,6 +22,10 @@ assert(UIState.isTellSnapshot({
     startedAt = 10,
 }))
 assert(not UIState.isTellSnapshot({sourceId = "Stalker-1", tellId = "StalkerSwipe", duration = -1, startedAt = 10}))
+assert(UIState.isEnemySnapshot({enemyId = "Stalker-1", archetypeId = "HollowStalker", health = 60, maxHealth = 60, isBoss = false}))
+assert(not UIState.isEnemySnapshot({enemyId = "Stalker-1", archetypeId = "HollowStalker", health = "60", maxHealth = 60, isBoss = false}))
+assert(UIState.isRejectSnapshot({reason = "Cooldown"}))
+assert(not UIState.isRejectSnapshot("Cooldown"))
 
 assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
 assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")

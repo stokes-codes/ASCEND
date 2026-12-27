@@ -49,6 +49,29 @@ function UIState.isTellSnapshot(snapshot: any): boolean
     return true
 end
 
+function UIState.isEnemySnapshot(snapshot: any): boolean
+    if type(snapshot) ~= "table" then
+        return false
+    end
+    if type(snapshot.enemyId) ~= "string" or type(snapshot.archetypeId) ~= "string" then
+        return false
+    end
+    if type(snapshot.health) ~= "number" or not isFinite(snapshot.health) then
+        return false
+    end
+    if type(snapshot.maxHealth) ~= "number" or not isFinite(snapshot.maxHealth) then
+        return false
+    end
+    if type(snapshot.isBoss) ~= "boolean" then
+        return false
+    end
+    return true
+end
+
+function UIState.isRejectSnapshot(snapshot: any): boolean
+    return type(snapshot) == "table" and type(snapshot.reason) == "string"
+end
+
 function UIState.formatNumber(value: number, fallback: string?): string
     if type(value) ~= "number" or not isFinite(value) then
         return fallback or "--"
