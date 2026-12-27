@@ -1,5 +1,5 @@
 -- Run through check_adapter.py, which inserts the real adapter. StarterPower and TowerService are the real ones.
--- Expected values come from C01, C03, C12 and API_CONTRACTS.md.
+-- Expected values come from C01, C03, C12, C13 and API_CONTRACTS.md.
 local StarterPower = require("./Powers/StarterPower") :: any
 local TowerService = require("./Tower/TowerService") :: any
 
@@ -44,6 +44,12 @@ local function loadAdapter(): any
     -- INSERT SESSION
 end
 local Adapter = loadAdapter()
+local function loadSnapshotAdapter(): any
+    local game = { GetService = function(_, name) assert(name == "Players") return players end }
+    local function warn() warnings += 1 end
+    -- INSERT SNAPSHOT
+end
+local SnapshotAdapter = loadSnapshotAdapter()
 
 local function remote(name: string): any
     return {
@@ -53,7 +59,8 @@ local function remote(name: string): any
     }
 end
 local function setup(change: any?): any
-    local s: any = { now = 100, runs = 0, published = {}, states = {}, ada = { Parent = players }, bo = { Parent = players } }
+    local s: any = { now = 100, runs = 0, published = {}, states = {}, sent = {} }
+    s.ada, s.bo = { name = "ada", Parent = players }, { name = "bo", Parent = players }
     s.power = StarterPower.new()
     s.tower = TowerService.new({
         now = function() return s.now end,
@@ -74,7 +81,10 @@ local function setup(change: any?): any
         getSnapshots = function() return {} end,
         getPower = s.power.GetPower,
         grantEncounterRewards = function() return { ok = true } end,
-        onRunChanged = function(player, snapshot) s.states[player] = snapshot end,
+        onRunChanged = function(player, snapshot)
+            s.states[player] = snapshot
+            table.insert(s.sent, `run {player.name} {snapshot.phase}`)
+        end,
         onReturned = function() end,
         onGrantFailed = function() end,
     })
@@ -308,6 +318,131 @@ test("a wrong or missing remote is refused before anything is connected", functi
         assert(not pcall(Adapter.bind, s.deps), name .. " missing was accepted")
         assert(s.choose.OnServerEvent.empty() and s.enter.OnServerEvent.empty(), "still listening")
     end
+end)
+
+-- Lost updates (C13)
+local function recovery(publishState: any?): any
+    players.PlayerRemoving = signal()
+    local s = setup()
+    s.ask = remote("RequestSnapshot")
+    s.publishState = publishState or function(player)
+        table.insert(s.sent, `state {player.name}`)
+        return true
+    end
+    s.stop = SnapshotAdapter.bind(s.ask, s.publishState, s.tower.Publish, function() return s.now end)
+    -- What the server sends because of one request, in order.
+    function s.lost(player: any, ...: any): string
+        table.clear(s.sent)
+        s.ask.OnServerEvent.fire(player, ...)
+        return table.concat(s.sent, ", ")
+    end
+    return s
+end
+test("a player without a run gets only their own state again", function()
+    local s = recovery()
+    equal(s.lost(s.ada), "state ada")
+end)
+test("a player in a run gets their state first and then that run", function()
+    local s = recovery()
+    s.send(s.choose, s.ada, FLAME)
+    s.send(s.enter, s.ada, SOLO)
+    equal(s.lost(s.ada), "state ada, run ada Combat")
+    equal(s.lost(s.bo), "state bo")
+end)
+test("a lost victory comes back with the same deadline, and nothing about it after the return", function()
+    local s = recovery()
+    s.send(s.choose, s.ada, FLAME)
+    s.send(s.enter, s.ada, SOLO)
+    s.tower.OnEncounterCleared(s.states[s.ada].encounterId)
+    local deadline = s.states[s.ada].returnsAt
+    s.now += 2
+    equal(s.lost(s.ada), "state ada, run ada Cleared")
+    equal(s.states[s.ada].returnsAt, deadline)
+    s.now += 4
+    s.tower.Step()
+    equal(s.lost(s.ada), "state ada")
+end)
+test("nothing in the request changes the answer", function()
+    local s = recovery()
+    s.send(s.choose, s.ada, FLAME)
+    s.send(s.enter, s.ada, SOLO)
+    for _, payload in { {}, { version = 1 }, { version = 9 }, { health = 999, xp = 50, floor = 5 }, "Solo", 7, false } :: { any } do
+        s.now += 2
+        equal(s.lost(s.ada, payload), "state ada, run ada Combat")
+    end
+    s.now += 2
+    equal(s.lost(s.ada, {}, s.bo), "state ada, run ada Combat")
+end)
+test("each player is answered once per 2 seconds, and asking too soon does not extend the wait", function()
+    local s = recovery()
+    equal(s.lost(s.ada), "state ada")
+    equal(s.lost(s.ada), "")
+    equal(s.lost(s.bo), "state bo", "the other player")
+    s.now = 101.9
+    equal(s.lost(s.ada), "")
+    s.now = 102
+    equal(s.lost(s.ada), "state ada")
+    equal(#s.rejected.sent, 0, "refusals")
+end)
+test("a run is held back until the player's state can be sent with it", function()
+    local ready = false
+    local s
+    s = recovery(function(player)
+        if ready then
+            table.insert(s.sent, `state {player.name}`)
+        end
+        return ready
+    end)
+    s.send(s.choose, s.ada, FLAME)
+    s.send(s.enter, s.ada, SOLO)
+    equal(s.lost(s.ada), "")
+    ready = true
+    s.now += 2
+    equal(s.lost(s.ada), "state ada, run ada Combat")
+end)
+test("an error is logged, and the next request still works", function()
+    local broken = true
+    local s
+    s = recovery(function(player)
+        assert(not broken, "no profile yet")
+        table.insert(s.sent, `state {player.name}`)
+        return true
+    end)
+    local before = warnings
+    equal(s.lost(s.ada), "")
+    equal(warnings, before + 1)
+    broken = false
+    s.now += 2
+    equal(s.lost(s.ada), "state ada")
+end)
+test("a player who left gets nothing, and their wait is forgotten", function()
+    local s = recovery()
+    s.lost(s.ada)
+    players.PlayerRemoving.fire(s.ada)
+    equal(s.lost(s.ada), "state ada")
+    s.now += 2
+    s.ada.Parent = nil
+    equal(s.lost(s.ada), "")
+end)
+test("disconnecting stops the answers and leaves no listeners", function()
+    local s = recovery()
+    s.disconnect()
+    equal(s.lost(s.ada), "state ada")
+    s.stop()
+    s.now += 2
+    equal(s.lost(s.ada), "")
+    assert(s.ask.OnServerEvent.empty() and players.PlayerRemoving.empty(), "still listening")
+end)
+test("a wrong remote or a missing publisher is refused before anything is connected", function()
+    local s = recovery()
+    s.disconnect()
+    s.stop()
+    local publishRun = s.tower.Publish
+    assert(not pcall(SnapshotAdapter.bind, remote("Other"), s.publishState, publishRun), "wrong remote accepted")
+    assert(not pcall(SnapshotAdapter.bind, nil, s.publishState, publishRun), "missing remote accepted")
+    assert(not pcall(SnapshotAdapter.bind, s.ask, nil, publishRun), "missing state accepted")
+    assert(not pcall(SnapshotAdapter.bind, s.ask, s.publishState, nil), "missing run accepted")
+    assert(s.ask.OnServerEvent.empty() and players.PlayerRemoving.empty(), "still listening")
 end)
 
 if #failures > 0 then

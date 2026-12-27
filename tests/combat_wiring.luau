@@ -644,6 +644,11 @@ do
         -- INSERT SESSION_ADAPTER
     end
     modules.Network.SessionRequestAdapter = loadSessionAdapter()
+    local function loadSnapshotAdapter()
+        local os = {clock = function() return now end}
+        -- INSERT SNAPSHOT_ADAPTER
+    end
+    modules.Network.SnapshotRequestAdapter = loadSnapshotAdapter()
     local function loadSession()
         local script = {Parent = modules}
         local import = require
@@ -684,6 +689,33 @@ do
     assert(result.owner == one and result.value.level == 2 and result.value.xp == 8)
     assert(result.value.xpToNextLevel == 55 and result.value.gold == 40)
     assert(store.service.GetProfile(two).gold == 0 and store.service.GetProfile(two).xp == 0)
+
+    -- C13: a client that lost these updates asks again. Undone afterwards, so the counts below stay the same.
+    local runs = net.RunChanged.messages
+    local function ask(who)
+        local states, sent = #snapshots, #runs
+        now += 2
+        net.RequestSnapshot.OnServerEvent.fire(who, {version = 1})
+        local state = if #snapshots == states + 1 then snapshots[#snapshots] else nil
+        local again = if #runs == sent + 1 then runs[#runs] else nil
+        assert(#snapshots <= states + 1 and #runs <= sent + 1, "too many answers")
+        if state then table.remove(snapshots) end
+        return state, again
+    end
+    local cleared = runs[#runs].value
+    local state, again = ask(one)
+    assert(state and state.owner == one and state.value.gold == 40 and state.value.revision > result.value.revision, "lost state")
+    assert(again and again.owner == one and again.value.phase == "Cleared", "lost victory")
+    assert(again.value.runId == cleared.runId and again.value.returnsAt == cleared.returnsAt)
+    state, again = ask(two)
+    assert(state and state.owner == two and state.value.gold == 0 and not again, "another player's run")
+    now += 5
+    heartbeat.fire()
+    -- The return itself was sent too. Forget it, as the client did.
+    table.remove(snapshots)
+    state, again = ask(one)
+    assert(state and state.value.health == state.value.maxHealth and not again, "lost return")
+
     local latePlayer = player()
     latePlayer.UserId = 303
     players.PlayerAdded.fire(latePlayer)
@@ -700,7 +732,7 @@ do
     serverStack.disconnectNetwork()
     players.PlayerAdded.fire(player())
     assert(#deferred == 2)
-    for _, name in {"ChoosePower", "StartRun", "CombatAction", "SkipReturn"} do
+    for _, name in {"ChoosePower", "StartRun", "CombatAction", "SkipReturn", "RequestSnapshot"} do
         assert(net[name].OnServerEvent.empty())
     end
     print("C23 session requests, owner-only snapshots and real B01 Floor 1 payout passed")

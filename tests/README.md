@@ -83,6 +83,9 @@ memory. Saving, server restarts and two servers at once are not covered or built
 SessionRequestAdapter, StarterPower and TowerService with fake players and remotes:
 one choice per session, refusals (C12), malformed payloads, request limits, leaving
 and handler errors. The buttons themselves and two real clients need Studio.
+It covers RequestSnapshot (C13) through SnapshotRequestAdapter as well: a lost state,
+run, victory or return, payloads that are never read, and one answer per 2 seconds.
+`check_wiring.py` repeats a lost victory and a lost return on the staged server.
 
 ### Full source type checking
 

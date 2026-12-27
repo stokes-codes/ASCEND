@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as temp:
         "ENCOUNTERS": "EncounterWiring.luau",
         "SPAWN": "PlayerSpawn.luau",
         "SESSION_ADAPTER": "Network/SessionRequestAdapter.luau",
+        "SNAPSHOT_ADAPTER": "Network/SnapshotRequestAdapter.luau",
         "SESSION_WIRING": "SessionWiring.luau",
         "SKIP": "Network/SkipReturnAdapter.luau",
         "WIRING": "CombatWiring.luau",
