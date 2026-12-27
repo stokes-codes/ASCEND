@@ -31,7 +31,7 @@ jobs:
       - name: Review textual changes using Grok
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY || secrets.ASCEND_AGENT }}
           GROK_MODEL: ${{ vars.GROK_MODEL }}
         run: |
           python3 - <<'PY'
@@ -80,8 +80,7 @@ jobs:
           
           def main():
               if not KEY or not MODEL:
-                  print("Not configured: set the XAI_API_KEY secret and GROK_MODEL variable.")
-                  return
+                  raise RuntimeError("Not configured: set the XAI_API_KEY or ASCEND_AGENT secret and GROK_MODEL variable.")
               event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
               manual = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
               number = int(event["inputs"]["pr_number"] if manual else event["pull_request"]["number"])
