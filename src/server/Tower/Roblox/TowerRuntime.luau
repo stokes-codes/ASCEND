@@ -1,0 +1,132 @@
+--!strict
+-- Connects TowerService to real arenas, characters, the server clock and Heartbeat.
+-- Keep rules out of this file: it needs Studio to test, and TowerService does not.
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Greybox = require("./Greybox")
+local ServiceTypes = require("../../ServiceTypes")
+local TowerService = require("../TowerService")
+
+-- High enough to stay clear of a test place's own baseplate.
+local SANCTUARY = Vector3.new(0, 100, 0)
+local FIRST_ARENA = Vector3.new(0, 100, -150)
+local ARENA_SPACING = 120
+-- The old character still stands in the arena while its replacement loads.
+local ARENA_LINGER = 5
+
+export type Hooks = {
+    combat: ServiceTypes.CombatService,
+    enemies: ServiceTypes.EnemyService,
+    getSnapshots: (encounterId: string) -> { TowerService.EnemySnapshot },
+    -- The session's chosen power. A run cannot start without one.
+    getPower: (player: Player) -> string?,
+    -- C11 adapter around ProgressionService and EconomyService.
+    grantEncounterRewards: (player: Player, transactionId: string, xp: number, gold: number) -> ServiceTypes.Result,
+    -- Payload for the RunChanged remote.
+    onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot) -> (),
+    -- Combat state is fresh again: publish StateChanged.
+    onReturned: (player: Player) -> (),
+}
+export type Runtime = {
+    service: ServiceTypes.TowerService,
+    -- Pass these three to CombatRuntime.create and EnemyRuntime.create.
+    onPlayerDefeated: (player: Player, encounterId: string) -> (),
+    onEncounterCleared: (encounterId: string) -> (),
+    getSpawnPoints: (encounterId: string, floor: number) -> { Vector3 },
+    -- Resends RunChanged, for RequestSnapshot. False when the player has no run.
+    publish: (player: Player) -> boolean,
+    -- Register with Lifecycle.boot, after Combat.
+    component: { name: string, init: () -> (), start: () -> () },
+}
+type Slot = { index: number, arena: Greybox.Arena }
+
+local function create(hooks: Hooks): Runtime
+    local folder = Instance.new("Folder")
+    folder.Name = "Tower"
+    local slots: { [string]: Slot } = {}
+    local taken: { [number]: boolean } = {}
+
+    local tower = TowerService.new({
+        now = function(): number
+            return Workspace:GetServerTimeNow()
+        end,
+        newRunId = function(): string
+            return HttpService:GenerateGUID(false)
+        end,
+        newSeed = function(): number
+            return Random.new():NextInteger(1, 2 ^ 31 - 2)
+        end,
+        -- Every run gets its own arena, so two players never share a fight.
+        openArena = function(encounterId: string, _floor: number)
+            local index = 0
+            while taken[index] do
+                index += 1
+            end
+            taken[index] = true
+            local origin = FIRST_ARENA + Vector3.xAxis * index * ARENA_SPACING
+            slots[encounterId] = { index = index, arena = Greybox.createArena(origin, folder) }
+        end,
+        enterArena = function(player: Player, encounterId: string): boolean
+            local character = player.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if not character or not root or not character:IsDescendantOf(Workspace) then
+                return false
+            end
+            character:PivotTo(slots[encounterId].arena.entrance)
+            return true
+        end,
+        closeArena = function(encounterId: string)
+            local slot = slots[encounterId]
+            slots[encounterId] = nil
+            task.delay(ARENA_LINGER, function()
+                slot.arena.model:Destroy()
+                taken[slot.index] = nil
+            end)
+        end,
+    }, {
+        combat = hooks.combat,
+        enemies = hooks.enemies,
+        getSnapshots = hooks.getSnapshots,
+        getPower = hooks.getPower,
+        grantEncounterRewards = hooks.grantEncounterRewards,
+        onRunChanged = hooks.onRunChanged,
+        onReturned = hooks.onReturned,
+        onRewardsLost = function(player: Player, transactionId: string, reason: string)
+            warn(`[ASCEND] Floor rewards for {player.UserId} failed ({reason}): {transactionId}`)
+        end,
+    })
+
+    return {
+        service = { BeginRun = tower.BeginRun, CompleteFloor = tower.CompleteFloor },
+        onPlayerDefeated = tower.OnPlayerDefeated,
+        onEncounterCleared = tower.OnEncounterCleared,
+        getSpawnPoints = function(encounterId: string, _floor: number): { Vector3 }
+            local slot = slots[encounterId]
+            return if slot then slot.arena.spawnPoints else {}
+        end,
+        publish = tower.Publish,
+        component = {
+            name = "Tower",
+            init = function()
+                folder.Parent = Workspace
+                local pad = Greybox.createSanctuary(SANCTUARY, folder)
+                local function useSanctuary(player: Player)
+                    player.RespawnLocation = pad
+                end
+                Players.PlayerAdded:Connect(useSanctuary)
+                for _, player in Players:GetPlayers() do
+                    useSanctuary(player)
+                end
+            end,
+            start = function()
+                Players.PlayerRemoving:Connect(tower.HandlePlayerLeaving)
+                RunService.Heartbeat:Connect(tower.Step)
+            end,
+        },
+    }
+end
+
+return table.freeze({ create = create })

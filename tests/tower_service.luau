@@ -1,0 +1,664 @@
+--!strict
+-- TowerService with a hand-driven clock and recorded calls. No Roblox instances.
+-- The last section runs it against the real CombatService and EnemyService.
+-- Expected values come from docs/SLICE_0_VERTICAL_SLICE.md and C11/C14/C17/C18, not from Tuning.
+local CombatService = require("../src/server/Combat/CombatService") :: any
+local EnemyService = require("../src/server/Enemies/EnemyService") :: any
+local TowerService = require("../src/server/Tower/TowerService") :: any
+
+local failures: { string } = {}
+local count = 0
+local function test(name: string, body: () -> ())
+    count += 1
+    local ok, err = pcall(body)
+    if not ok then
+        table.insert(failures, name .. "\n    " .. tostring(err))
+    end
+end
+local function equal(actual: any, expected: any, label: string?)
+    if actual ~= expected then
+        error(`{label or "value"}: expected {expected}, got {actual}`, 2)
+    end
+end
+local function accepted(result: any)
+    if not result.ok then
+        error(`expected ok, got {result.reason}`, 2)
+    end
+end
+local function refused(result: any, reason: string)
+    if result.ok or result.reason ~= reason then
+        error(`expected {reason}, got {if result.ok then "ok" else result.reason}`, 2)
+    end
+end
+
+local FRAME = 1 / 60
+
+-- `calls` lists what Tower asked the rest of the server to do, in order.
+local function tower(options: any?): any
+    local t: any = {
+        now = 100, calls = {}, sent = {}, grants = {}, returned = {}, lost = {}, enemies = {}, ids = 0,
+        onGrant = function() end, afterReturn = function() end,
+        power = "Flame", loaded = true, combatReady = true,
+        bindResult = { ok = true }, spawnResult = { ok = true }, grantResult = { ok = true },
+    }
+    for key, value in options or {} :: any do
+        t[key] = value
+    end
+    t.player = { name = "Ada" }
+    local function call(text: string)
+        table.insert(t.calls, text)
+    end
+    t.service = TowerService.new({
+        now = function() return t.now end,
+        newRunId = function()
+            t.ids += 1
+            return "run" .. t.ids
+        end,
+        newSeed = function() return 7 end,
+        openArena = function(encounterId: string, floor: number) call(`open {encounterId} {floor}`) end,
+        enterArena = function(player: any, encounterId: string)
+            call(`enter {player.name} {encounterId}`)
+            return t.loaded
+        end,
+        closeArena = function(encounterId: string) call(`close {encounterId}`) end,
+    }, {
+        combat = {
+            GetCombatState = function(_player: any) return if t.combatReady then { health = 100 } else nil end,
+            BindEncounter = function(player: any, encounterId: string)
+                call(`bind {player.name} {encounterId}`)
+                return t.bindResult
+            end,
+            UnbindEncounter = function(player: any, encounterId: string)
+                call(`unbind {player.name} {encounterId}`)
+                return { ok = true }
+            end,
+            SpawnPlayer = function(player: any) call(`spawn {player.name}`) end,
+        },
+        enemies = {
+            SpawnEncounter = function(encounterId: string, floor: number, seed: number)
+                call(`enemies {encounterId} {floor} {seed}`)
+                return t.spawnResult
+            end,
+            ClearEncounter = function(encounterId: string) call(`clear {encounterId}`) end,
+        },
+        getSnapshots = function(_encounterId: string) return table.clone(t.enemies) end,
+        getPower = function(_player: any) return t.power end,
+        grantEncounterRewards = function(player: any, transactionId: string, xp: number, gold: number)
+            table.insert(t.grants, { player = player, id = transactionId, xp = xp, gold = gold })
+            t.onGrant()
+            return t.grantResult
+        end,
+        onRunChanged = function(player: any, snapshot: any)
+            table.insert(t.sent, snapshot)
+            equal(player == t.player or player == t.other, true, "snapshot owner")
+        end,
+        onReturned = function(player: any)
+            table.insert(t.returned, player)
+            t.afterReturn()
+        end,
+        onRewardsLost = function(_player: any, transactionId: string, reason: string)
+            table.insert(t.lost, `{transactionId} {reason}`)
+        end,
+    })
+    function t.begin(player: any?): string
+        accepted(t.service.BeginRun(player or t.player, "Solo"))
+        return t.sent[#t.sent].encounterId
+    end
+    function t.play(to: number)
+        while t.now < to - 1e-9 do
+            t.now = math.min(to, t.now + FRAME)
+            t.service.Step()
+        end
+    end
+    function t.count(text: string): number
+        local found = 0
+        for _, line in t.calls do
+            if string.find(line, text, 1, true) == 1 then
+                found += 1
+            end
+        end
+        return found
+    end
+    return t
+end
+local function last(t: any): any
+    return t.sent[#t.sent]
+end
+local function enemy(id: string, health: number): any
+    return { enemyId = id, archetypeId = "HollowStalker", health = health, maxHealth = 60, isBoss = false }
+end
+
+-- Starting a run
+test("starting a run enters the arena, binds combat, then spawns the floor's enemies", function()
+    local t = tower()
+    local id = t.begin()
+    equal(table.concat(t.calls, "; "), `open {id} 1; enter Ada {id}; bind Ada {id}; enemies {id} 1 7`)
+end)
+test("the first snapshot shows Floor 1 in combat", function()
+    local t = tower({ enemies = { enemy("a", 60), enemy("b", 60) } })
+    local id = t.begin()
+    local snapshot = last(t)
+    equal(#t.sent, 1)
+    equal(snapshot.version, 1)
+    equal(snapshot.revision, 1)
+    equal(snapshot.runId, "run1")
+    equal(snapshot.floor, 1)
+    equal(snapshot.phase, "Combat")
+    equal(snapshot.encounterId, id)
+    equal(#snapshot.enemies, 2)
+    equal(snapshot.boss, nil)
+end)
+test("only Solo runs start", function()
+    local t = tower()
+    refused(t.service.BeginRun(t.player, "Coop"), "Invalid")
+    refused(t.service.BeginRun(t.player, nil), "Invalid")
+    equal(#t.calls, 0)
+end)
+test("a run needs a chosen power", function()
+    local t = tower()
+    t.power = nil
+    refused(t.service.BeginRun(t.player, "Solo"), "Unavailable")
+    equal(#t.calls, 0)
+end)
+test("a run needs a spawned player", function()
+    local t = tower({ combatReady = false })
+    refused(t.service.BeginRun(t.player, "Solo"), "Unavailable")
+    equal(#t.calls, 0)
+end)
+test("a second start during combat conflicts and changes nothing", function()
+    local t = tower()
+    t.begin()
+    local calls = #t.calls
+    refused(t.service.BeginRun(t.player, "Solo"), "Conflict")
+    equal(#t.calls, calls)
+    equal(#t.sent, 1)
+end)
+test("a character that is still loading leaves no run behind", function()
+    local t = tower({ loaded = false })
+    refused(t.service.BeginRun(t.player, "Solo"), "Unavailable")
+    equal(t.count("bind"), 0)
+    equal(t.count("close"), 1)
+    equal(#t.sent, 0)
+    t.loaded = true
+    t.begin()
+end)
+test("a refused combat bind returns the player to Sanctuary", function()
+    local t = tower({ bindResult = { ok = false, reason = "Dead" } })
+    refused(t.service.BeginRun(t.player, "Solo"), "Dead")
+    equal(t.count("enemies"), 0)
+    equal(t.count("close"), 1)
+    equal(t.count("spawn Ada"), 1)
+    equal(#t.sent, 0)
+end)
+test("a refused enemy spawn releases combat and returns the player to Sanctuary", function()
+    local t = tower({ spawnResult = { ok = false, reason = "Unavailable" } })
+    refused(t.service.BeginRun(t.player, "Solo"), "Unavailable")
+    equal(t.count("unbind"), 1)
+    equal(t.count("close"), 1)
+    equal(t.count("spawn Ada"), 1)
+    t.spawnResult = { ok = true }
+    t.begin()
+end)
+test("two players run separate encounters", function()
+    local t = tower()
+    t.other = { name = "Bo" }
+    local first, second = t.begin(), t.begin(t.other)
+    equal(first ~= second, true)
+    t.service.OnEncounterCleared(second)
+    t.service.Step()
+    equal(#t.grants, 1)
+    equal(t.grants[1].player, t.other)
+    equal(t.count("unbind Ada"), 0)
+end)
+
+-- Snapshots during combat
+test("a snapshot is sent when an enemy changes, and not otherwise", function()
+    local t = tower({ enemies = { enemy("a", 60) } })
+    t.begin()
+    t.play(101)
+    equal(#t.sent, 1)
+    t.enemies = { enemy("a", 48) }
+    t.play(102)
+    equal(#t.sent, 2)
+    equal(last(t).enemies[1].health, 48)
+    equal(last(t).revision, 2)
+    t.enemies = { enemy("a", 48), enemy("b", 60) }
+    t.play(103)
+    equal(#t.sent, 3)
+    t.enemies = { enemy("a", 48), enemy("c", 60) }
+    t.play(104)
+    equal(#t.sent, 4)
+end)
+test("publishing again resends the run with a newer revision", function()
+    local t = tower()
+    equal(t.service.Publish(t.player), false)
+    t.begin()
+    equal(t.service.Publish(t.player), true)
+    equal(#t.sent, 2)
+    equal(last(t).revision, 2)
+    equal(last(t).phase, "Combat")
+end)
+test("revisions keep rising across runs and restart after a rejoin", function()
+    local t = tower()
+    t.service.OnEncounterCleared(t.begin())
+    t.play(103)
+    local before = last(t).revision
+    t.begin()
+    equal(last(t).revision, before + 1)
+    t.service.HandlePlayerLeaving(t.player)
+    t.begin()
+    equal(last(t).revision, 1)
+end)
+
+-- Clearing
+test("a clear ends combat at once and grants 48 XP and 40 Gold once", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    equal(t.count(`unbind Ada {id}`), 1)
+    equal(t.count(`clear {id}`), 1)
+    equal(last(t).phase, "Cleared")
+    -- The grant may wait on other services, so it never runs inside the combat step that got the kill.
+    equal(#t.grants, 0)
+    t.play(110)
+    equal(#t.grants, 1)
+    equal(t.grants[1].player, t.player)
+    equal(t.grants[1].id, id)
+    equal(t.grants[1].xp, 48)
+    equal(t.grants[1].gold, 40)
+end)
+test("a cleared player returns to Sanctuary after 2 seconds", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    t.play(101.9)
+    equal(t.count("spawn"), 0)
+    equal(t.count("close"), 0)
+    t.play(102.1)
+    equal(t.count("spawn Ada"), 1)
+    equal(t.count(`close {id}`), 1)
+    equal(#t.returned, 1)
+    t.play(110)
+    equal(t.count("spawn"), 1)
+end)
+test("repeated, unknown and late clears are ignored", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnEncounterCleared("someone-else")
+    equal(last(t).phase, "Combat")
+    t.service.OnEncounterCleared(id)
+    t.service.OnEncounterCleared(id)
+    t.play(103)
+    t.service.OnEncounterCleared(id)
+    t.play(106)
+    equal(#t.grants, 1)
+    equal(t.count("spawn"), 1)
+    equal(t.count("unbind"), 1)
+end)
+test("starting again waits for the return to Sanctuary", function()
+    local t = tower()
+    t.service.OnEncounterCleared(t.begin())
+    refused(t.service.BeginRun(t.player, "Solo"), "WrongPhase")
+    t.play(102.1)
+    local second = t.begin()
+    t.service.OnEncounterCleared(second)
+    t.play(103)
+    equal(#t.grants, 2)
+    equal(t.grants[2].id, second)
+    equal(t.grants[1].id ~= second, true)
+end)
+
+-- CompleteFloor
+test("a floor cannot be completed before it is cleared, or with someone else's ID", function()
+    local t = tower()
+    refused(t.service.CompleteFloor(t.player, "run1"), "Invalid")
+    local id = t.begin()
+    refused(t.service.CompleteFloor(t.player, id), "WrongPhase")
+    refused(t.service.CompleteFloor(t.player, "stale"), "Invalid")
+    refused(t.service.CompleteFloor({ name = "Bo" }, id), "Invalid")
+    equal(#t.grants, 0)
+end)
+test("completing twice is a Duplicate and grants once", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    accepted(t.service.CompleteFloor(t.player, id))
+    refused(t.service.CompleteFloor(t.player, id), "Duplicate")
+    t.play(101)
+    equal(#t.grants, 1)
+end)
+test("completing while a grant is in flight conflicts", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    local inner: any
+    t.onGrant = function()
+        t.onGrant = function() end
+        inner = t.service.CompleteFloor(t.player, id)
+    end
+    accepted(t.service.CompleteFloor(t.player, id))
+    refused(inner, "Conflict")
+    equal(#t.grants, 1)
+end)
+test("a failed grant is retried each second with the same ID, and the player waits for it", function()
+    local t = tower({ grantResult = { ok = false, reason = "Unavailable" } })
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    refused(t.service.CompleteFloor(t.player, id), "Unavailable")
+    t.play(102.5)
+    equal(#t.grants, 3)
+    equal(t.count("spawn"), 0)
+    t.grantResult = { ok = true }
+    t.play(103.2)
+    equal(#t.grants, 4)
+    equal(t.grants[4].id, id)
+    equal(t.count("spawn"), 1)
+    equal(#t.lost, 0)
+end)
+test("a grant that never works is reported and does not trap the player", function()
+    local t = tower({ grantResult = { ok = false, reason = "Unavailable" } })
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    t.play(109.9)
+    equal(t.count("spawn"), 0)
+    t.play(110.1)
+    equal(t.count("spawn"), 1)
+    equal(#t.lost, 1)
+    equal(t.lost[1], `{id} Unavailable`)
+    local grants = #t.grants
+    t.play(115)
+    equal(#t.grants, grants)
+end)
+test("an error inside the grant counts as a failure, not a stuck floor", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    t.onGrant = function() error("boom") end
+    refused(t.service.CompleteFloor(t.player, id), "Unavailable")
+    t.onGrant = function() end
+    accepted(t.service.CompleteFloor(t.player, id))
+end)
+test("a slow grant does not hold up other players", function()
+    local t = tower()
+    t.other = { name = "Bo" }
+    local first, second = t.begin(), t.begin(t.other)
+    t.service.OnEncounterCleared(first)
+    t.service.OnEncounterCleared(second)
+    local paused: { thread } = {}
+    t.onGrant = function()
+        table.insert(paused, coroutine.running())
+        coroutine.yield()
+    end
+    coroutine.wrap(t.service.Step)()
+    coroutine.wrap(t.service.Step)()
+    equal(#t.grants, 2)
+    for _, thread in paused do
+        coroutine.resume(thread)
+    end
+    t.onGrant = function() end
+    t.play(102.1)
+    equal(#t.grants, 2)
+    equal(#t.returned, 2)
+end)
+
+-- Starts a Step that stops inside its first grant. Returns the player it stopped on and how to go on.
+local function pauseInGrant(t: any): (any, () -> ())
+    local paused: thread
+    t.onGrant = function()
+        t.onGrant = function() end
+        paused = coroutine.running()
+        coroutine.yield()
+    end
+    coroutine.wrap(t.service.Step)()
+    return t.grants[1].player, function() coroutine.resume(paused) end
+end
+test("leaving while a grant is in flight never respawns the player", function()
+    local t = tower()
+    t.service.OnEncounterCleared(t.begin())
+    local _, resume = pauseInGrant(t)
+    t.service.HandlePlayerLeaving(t.player)
+    t.now = 105
+    resume()
+    t.play(110)
+    equal(t.count("spawn"), 0)
+    equal(#t.returned, 0)
+    equal(#t.grants, 1)
+end)
+test("a player who leaves during someone else's grant gets nothing", function()
+    local t = tower()
+    t.other = { name = "Bo" }
+    local first, second = t.begin(), t.begin(t.other)
+    t.service.OnEncounterCleared(first)
+    t.service.OnEncounterCleared(second)
+    local busy, resume = pauseInGrant(t)
+    t.service.HandlePlayerLeaving(if busy == t.player then t.other else t.player)
+    resume()
+    t.play(103)
+    equal(#t.grants, 1)
+    equal(#t.returned, 1)
+    equal(t.returned[1], busy)
+end)
+
+-- Defeat
+test("defeat ends combat, grants nothing and respawns once after 2 seconds", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnPlayerDefeated(t.player, id)
+    equal(last(t).phase, "Defeat")
+    equal(t.count(`unbind Ada {id}`), 1)
+    equal(t.count(`clear {id}`), 1)
+    t.play(101.9)
+    equal(t.count("spawn"), 0)
+    t.play(102.1)
+    equal(t.count("spawn Ada"), 1)
+    equal(t.count(`close {id}`), 1)
+    equal(#t.returned, 1)
+    t.play(110)
+    equal(t.count("spawn"), 1)
+    equal(#t.grants, 0)
+end)
+test("a clear after defeat, or a defeat after a clear, changes nothing", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.OnPlayerDefeated(t.player, id)
+    t.service.OnEncounterCleared(id)
+    equal(last(t).phase, "Defeat")
+    refused(t.service.CompleteFloor(t.player, id), "WrongPhase")
+    t.play(102.1)
+    equal(#t.grants, 0)
+    id = t.begin()
+    t.service.OnEncounterCleared(id)
+    t.service.OnPlayerDefeated(t.player, id)
+    equal(last(t).phase, "Cleared")
+end)
+test("a defeat for another encounter is ignored", function()
+    local t = tower()
+    t.begin()
+    t.service.OnPlayerDefeated(t.player, "old")
+    t.service.OnPlayerDefeated({ name = "Bo" }, "old")
+    equal(last(t).phase, "Combat")
+end)
+test("the player can start again after defeat", function()
+    local t = tower()
+    t.service.OnPlayerDefeated(t.player, t.begin())
+    refused(t.service.BeginRun(t.player, "Solo"), "WrongPhase")
+    t.play(102.1)
+    t.begin()
+    equal(last(t).phase, "Combat")
+end)
+
+-- Leaving
+test("a player who leaves while another returns in the same frame is not respawned", function()
+    local t = tower()
+    t.other = { name = "Bo" }
+    local first, second = t.begin(), t.begin(t.other)
+    t.service.OnPlayerDefeated(t.player, first)
+    t.service.OnPlayerDefeated(t.other, second)
+    t.afterReturn = function()
+        t.service.HandlePlayerLeaving(if t.returned[1] == t.player then t.other else t.player)
+    end
+    t.play(103)
+    equal(t.count("spawn"), 1)
+    equal(t.count("close"), 2)
+end)
+test("leaving during combat removes the encounter with no defeat, grant or respawn", function()
+    local t = tower()
+    local id = t.begin()
+    t.service.HandlePlayerLeaving(t.player)
+    equal(t.count(`unbind Ada {id}`), 1)
+    equal(t.count(`clear {id}`), 1)
+    equal(t.count(`close {id}`), 1)
+    t.service.OnEncounterCleared(id)
+    t.play(110)
+    equal(#t.sent, 1)
+    equal(#t.grants, 0)
+    equal(t.count("spawn"), 0)
+end)
+test("leaving after a defeat or a clear cancels the respawn", function()
+    for _, ending in { "Defeat", "Cleared" } do
+        local t = tower()
+        local id = t.begin()
+        if ending == "Defeat" then
+            t.service.OnPlayerDefeated(t.player, id)
+        else
+            t.service.OnEncounterCleared(id)
+        end
+        t.service.HandlePlayerLeaving(t.player)
+        t.play(110)
+        equal(t.count("spawn"), 0, ending)
+        equal(t.count("close"), 1, ending)
+        equal(#t.grants, 0, ending)
+    end
+end)
+test("leaving while a grant is retried stops the retries", function()
+    local t = tower({ grantResult = { ok = false, reason = "Unavailable" } })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(101.5)
+    local grants = #t.grants
+    t.service.HandlePlayerLeaving(t.player)
+    t.play(120)
+    equal(#t.grants, grants)
+    equal(#t.lost, 0)
+end)
+test("leaving without a run is harmless", function()
+    local t = tower()
+    t.service.HandlePlayerLeaving(t.player)
+    equal(#t.calls, 0)
+end)
+
+-- With the real CombatService and EnemyService
+local function game(): any
+    local g: any = { now = 100, bodies = {}, order = {}, sent = {}, grants = {}, spawns = 0, facing = vector.create(0, 0, -1) }
+    g.player = { name = "Ada" }
+    g.position = vector.zero
+    local combat: any, towerService: any
+    local enemies = EnemyService.new({
+        now = function() return g.now end,
+        getSpawnPoints = function()
+            return { vector.create(-30, 0, -30), vector.create(30, 0, -30), vector.create(0, 0, -40) }
+        end,
+        spawnBody = function(id: string, _archetype: string, position: vector)
+            g.bodies[id] = position
+            table.insert(g.order, id)
+        end,
+        removeBody = function(id: string) g.bodies[id] = nil end,
+        getPose = function(id: string)
+            return if g.bodies[id] then { position = g.bodies[id], facing = g.facing } else nil
+        end,
+        isPathClear = function() return true end,
+        chase = function() end, halt = function() end, face = function() end, lunge = function() end,
+    }, {
+        getTargetPosition = function(id: string) return if combat.GetEncounterPlayer(id) then g.position else nil end,
+        hitTarget = function(id: string, amount: number, source: string)
+            combat.ApplyIncomingDamage(combat.GetEncounterPlayer(id), amount, source)
+        end,
+        onTell = function() end,
+        onCleared = function(id: string) towerService.OnEncounterCleared(id) end,
+    })
+    combat = CombatService.new({
+        now = function() return g.now end,
+        getPose = function() return { position = g.position, facing = g.facing } end,
+        getPing = function() return 0 end,
+        dash = function() end,
+        setMoveMultiplier = function() end,
+        spawnCharacter = function() g.spawns += 1 end,
+    }, enemies.Enemies, function(player: any, id: string) towerService.OnPlayerDefeated(player, id) end)
+    towerService = TowerService.new({
+        now = function() return g.now end,
+        newRunId = function() return "run" .. #g.sent end,
+        newSeed = function() return 3 end,
+        openArena = function() end,
+        enterArena = function() return true end,
+        closeArena = function() end,
+    }, {
+        combat = combat,
+        enemies = enemies,
+        getSnapshots = enemies.GetSnapshots,
+        getPower = function() return "Flame" end,
+        grantEncounterRewards = function(_player: any, id: string)
+            table.insert(g.grants, id)
+            return { ok = true }
+        end,
+        onRunChanged = function(_player: any, snapshot: any) table.insert(g.sent, snapshot) end,
+        onReturned = function() end,
+        onRewardsLost = function() end,
+    })
+    combat.SpawnPlayer(g.player)
+    g.combat, g.tower, g.enemies = combat, towerService, enemies
+    function g.play(to: number)
+        while g.now < to - 1e-9 do
+            g.now = math.min(to, g.now + FRAME)
+            enemies.Step()
+            combat.Step()
+            towerService.Step()
+        end
+    end
+    return g
+end
+test("a real Floor 1 clears once when the last Stalker burns, then the player can fight again", function()
+    local g = game()
+    accepted(g.tower.BeginRun(g.player, "Solo"))
+    equal(#last(g).enemies, 2)
+    g.enemies.Enemies.damage(g.order[1], 60)
+    g.enemies.Enemies.damage(g.order[2], 60)
+    g.play(100.2)
+    equal(last(g).phase, "Combat")
+    equal(#last(g).enemies, 2)
+    g.enemies.Enemies.damage(g.order[3], 60)
+    g.enemies.Enemies.damage(g.order[4], 34)
+    g.bodies[g.order[4]] = vector.create(0, 0, -15)
+    accepted(g.combat.HandleAction(g.player, { actionId = "Skill1", aim = g.facing }))
+    g.play(101)
+    equal(last(g).phase, "Combat")
+    g.play(102)
+    equal(last(g).phase, "Cleared")
+    equal(#g.grants, 1)
+    refused(g.combat.HandleAction(g.player, { actionId = "Basic", aim = g.facing }), "WrongPhase")
+    g.play(104)
+    equal(g.spawns, 2)
+    accepted(g.tower.BeginRun(g.player, "Solo"))
+    equal(last(g).phase, "Combat")
+    equal(#last(g).enemies, 2)
+end)
+test("real Stalkers defeat an idle player, who is back at full health 2 seconds later", function()
+    local g = game()
+    accepted(g.tower.BeginRun(g.player, "Solo"))
+    g.bodies[g.order[1]] = vector.create(0, 0, -5)
+    while last(g).phase == "Combat" and g.now < 160 do
+        g.play(g.now + FRAME)
+    end
+    equal(last(g).phase, "Defeat")
+    equal(g.combat.GetCombatState(g.player).health, 0)
+    g.play(g.now + 1.9)
+    equal(g.spawns, 1)
+    g.play(g.now + 0.2)
+    equal(g.spawns, 2)
+    equal(g.combat.GetCombatState(g.player).health, 100)
+    equal(#g.grants, 0)
+    equal(next(g.bodies), nil)
+end)
+
+if #failures > 0 then
+    error(`{#failures} of {count} tower checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
+end
+print(`Tower checks passed ({count})`)
