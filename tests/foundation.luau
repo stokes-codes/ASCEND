@@ -26,6 +26,23 @@ assert(UIState.isEnemySnapshot({enemyId = "Stalker-1", archetypeId = "HollowStal
 assert(not UIState.isEnemySnapshot({enemyId = "Stalker-1", archetypeId = "HollowStalker", health = "60", maxHealth = 60, isBoss = false}))
 assert(UIState.isRejectSnapshot({reason = "Cooldown"}))
 assert(not UIState.isRejectSnapshot("Cooldown"))
+assert(UIState.isStateSnapshot({
+    version = 1,
+    level = 1,
+    xp = 0,
+    xpToNextLevel = 40,
+    gold = 0,
+    health = 100,
+    maxHealth = 100,
+    mana = 100,
+    maxMana = 100,
+    cooldownEndsAt = {},
+    isDodging = false,
+    isParrying = false,
+    isBlocking = false,
+    isStunned = false,
+    activeStatuses = {},
+}))
 
 assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
 assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")

@@ -72,6 +72,30 @@ function UIState.isRejectSnapshot(snapshot: any): boolean
     return type(snapshot) == "table" and type(snapshot.reason) == "string"
 end
 
+function UIState.isStateSnapshot(snapshot: any): boolean
+    if type(snapshot) ~= "table" then
+        return false
+    end
+    local numberFields = {"level", "xp", "xpToNextLevel", "gold", "health", "maxHealth", "mana", "maxMana"}
+    for _, field in ipairs(numberFields) do
+        if type(snapshot[field]) ~= "number" or not isFinite(snapshot[field]) then
+            return false
+        end
+    end
+    if type(snapshot.cooldownEndsAt) ~= "table" then
+        return false
+    end
+    for _, field in ipairs({"isDodging", "isParrying", "isBlocking", "isStunned"}) do
+        if type(snapshot[field]) ~= "boolean" then
+            return false
+        end
+    end
+    if type(snapshot.activeStatuses) ~= "table" then
+        return false
+    end
+    return snapshot.version == 1
+end
+
 function UIState.formatNumber(value: number, fallback: string?): string
     if type(value) ~= "number" or not isFinite(value) then
         return fallback or "--"

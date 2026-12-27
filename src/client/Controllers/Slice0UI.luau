@@ -62,6 +62,11 @@ local COLORS = table.freeze({
     text = Color3.fromRGB(238, 232, 220),
     muted = Color3.fromRGB(176, 168, 182),
 })
+local TELL_LABELS = table.freeze({
+    StalkerSwipe = "Stalker Swipe",
+    StalkerLunge = "Stalker Lunge",
+    StalkerRecover = "Stalker Recover",
+})
 
 local function createText(parent: Instance, name: string, text: string, size: number, position: UDim2?, anchor: Vector2?)
     local label = Instance.new("TextLabel")
@@ -368,6 +373,9 @@ function Slice0UI.new(): Controller
         if not UIState.isCurrent(streamRevisions, "state", snapshot) then
             return
         end
+        if not UIState.isStateSnapshot(snapshot) then
+            return
+        end
         latestState = snapshot
         powerLabel.Text = "Flame" == snapshot.powerId and "Flame" or "Power --"
         levelLabel.Text = "Level " .. UIState.formatNumber(snapshot.level)
@@ -448,15 +456,21 @@ function Slice0UI.new(): Controller
             enemyList.Size = UDim2.new(1, -24, 1, -78)
         else
             bossLabel.Visible = false
+            enemyList.Position = UDim2.new(0, 12, 0, 48)
+            enemyList.Size = UDim2.new(1, -24, 1, -78)
         end
         for _, row in pairs(enemyRows) do
             row:Destroy()
         end
         table.clear(enemyRows)
+        local seenEnemyIds: {[string]: boolean} = {}
         for index, enemy in ipairs(snapshot.enemies) do
             if not UIState.isEnemySnapshot(enemy) then
                 -- Ignore malformed enemy rows.
+            elseif seenEnemyIds[enemy.enemyId] then
+                -- Ignore duplicate enemy IDs.
             else
+                seenEnemyIds[enemy.enemyId] = true
                 local row = createPanel(enemyList, enemy.enemyId, UDim2.new(1, 0, 0, 34), UDim2.new(0, 0, 0, 0))
                 row.LayoutOrder = index
                 enemyRows[enemy.enemyId] = row
@@ -507,12 +521,7 @@ function Slice0UI.new(): Controller
                         return
                     end
                     latestTell = snapshot
-                    local tellLabels: {[string]: string} = {
-                        StalkerSwipe = "Stalker Swipe",
-                        StalkerLunge = "Stalker Lunge",
-                        StalkerRecover = "Stalker Recover",
-                    }
-                    local label = tellLabels[snapshot.tellId] or snapshot.tellId
+                    local label = TELL_LABELS[snapshot.tellId] or snapshot.tellId
                     tellLabel.Text = "[!] " .. label .. "  " .. string.format("%.1f", snapshot.duration) .. "s"
                 end)
             elseif parent.Name == "ActionRejected" then
@@ -540,8 +549,23 @@ function Slice0UI.new(): Controller
             connectReceiveRemote(parent)
         end
         ascend.ChildAdded:Connect(refreshRemote)
+        local networkConnection: RBXScriptConnection? = nil
+        local function watchNetwork(folder: Instance)
+            if folder.Name ~= "Network" or not folder:IsA("Folder") then
+                return
+            end
+            network = folder
+            if networkConnection ~= nil then
+                networkConnection:Disconnect()
+            end
+            networkConnection = network.ChildAdded:Connect(refreshRemote)
+            for _, child in ipairs(network:GetChildren()) do
+                refreshRemote(child)
+            end
+        end
+        ascend.ChildAdded:Connect(watchNetwork)
         if network ~= nil then
-            network.ChildAdded:Connect(refreshRemote)
+            watchNetwork(network)
         end
         for _, child in ipairs(ascend:GetChildren()) do
             refreshRemote(child)
@@ -631,8 +655,10 @@ function Slice0UI.new(): Controller
             while gui.Parent ~= nil do
                 local serverTime = workspace:GetServerTimeNow()
                 if latestState ~= nil then
+                    local state = latestState
+                    local cooldownEndsAt = state.cooldownEndsAt
                     for actionId, button in pairs(actionButtons) do
-                        local remaining = UIState.cooldownRemaining(serverTime, latestState.cooldownEndsAt, actionId)
+                        local remaining = UIState.cooldownRemaining(serverTime, cooldownEndsAt, actionId)
                         if remaining > 0 then
                             button.Text = actionLabels[actionId] .. "\n" .. string.format("%.1f", remaining)
                         else
@@ -642,14 +668,11 @@ function Slice0UI.new(): Controller
                     end
                 end
                 if latestTell ~= nil then
-                    local remaining = latestTell.duration - (serverTime - latestTell.startedAt)
+                    local tell = latestTell
+                    local remaining = tell.duration - (serverTime - tell.startedAt)
                     if remaining > 0 then
-                        local tellLabels: {[string]: string} = {
-                            StalkerSwipe = "Stalker Swipe",
-                            StalkerLunge = "Stalker Lunge",
-                            StalkerRecover = "Stalker Recover",
-                        }
-                        local label = tellLabels[latestTell.tellId] or latestTell.tellId
+                        local tell = latestTell
+                        local label = TELL_LABELS[tell.tellId] or tell.tellId
                         tellLabel.Text = "[!] " .. label .. "  " .. string.format("%.1f", remaining) .. "s"
                     else
                         tellLabel.Text = "No active tell"
