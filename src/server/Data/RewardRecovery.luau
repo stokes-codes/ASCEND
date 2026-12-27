@@ -20,8 +20,11 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         return seconds * (0.75 + 0.25 * math.clamp(sample, 0, 1))
     end
 
-    -- The injected scheduler must defer, including for a zero-second delay.
-    local function queue(uid: number, job: Job, seconds: number): boolean
+    -- Store ready users once, in timer-ready order. Head/tail indices avoid
+    -- shifting the entire queue when offline discovery supplies a large batch.
+    local waiting: { [number]: number } = {}
+    local head, tail = 1, 0
+    local function queue(uid: number, job: Job, seconds: number, reserved: boolean): boolean
         local scheduling = true
         local inline = false
         local function attempt()
@@ -30,14 +33,31 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
                 return
             end
             if stopped or jobs[uid] ~= job or job.running then return end
-            if active >= MAX_ACTIVE then
-                queue(uid, job, jitter(1))
-                return
+            if not reserved then
+                if active >= MAX_ACTIVE then
+                    tail += 1
+                    waiting[tail] = uid
+                    return
+                end
+                active += 1
             end
-            active += 1
             job.running = true
             local ok, result = pcall(resume, uid)
-            active -= 1
+            -- Transfer this slot before scheduling retries. A newer timer
+            -- cannot take it while the oldest ready callback is deferred.
+            local handedOff = false
+            while not stopped and head <= tail do
+                local nextUid = waiting[head]
+                waiting[head] = nil
+                head += 1
+                local nextJob = jobs[nextUid]
+                if nextJob and queue(nextUid, nextJob, 0, true) then
+                    handedOff = true
+                    break
+                end
+            end
+            if head > tail then head, tail = 1, 0 end
+            if not handedOff then active -= 1 end
             job.running = false
             if stopped then return end
             if ok and type(result) == "table" and result.ok == true then
@@ -46,7 +66,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
                     job.rescan = false
                     job.delaySeconds = 1
                     job.lastReason = nil
-                    queue(uid, job, 0)
+                    queue(uid, job, 0, false)
                 else
                     jobs[uid] = nil
                 end
@@ -64,7 +84,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
             job.rescan = false
             local delaySeconds = job.delaySeconds
             job.delaySeconds = math.min(30, delaySeconds * 2)
-            queue(uid, job, jitter(delaySeconds))
+            queue(uid, job, jitter(delaySeconds), false)
             if job.lastReason ~= reason then
                 job.lastReason = reason
                 pcall(report, uid, reason)
@@ -91,7 +111,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         end
         local job: Job = { delaySeconds = 1, running = false, rescan = false, lastReason = nil }
         jobs[uid] = job
-        return queue(uid, job, 0)
+        return queue(uid, job, 0, false)
     end
 
     return table.freeze({
@@ -99,6 +119,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         stop = function()
             stopped = true
             table.clear(jobs)
+            table.clear(waiting)
         end,
     })
 end

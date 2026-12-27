@@ -120,11 +120,13 @@ end, function(_: number, run: () -> ()) run() end, report)
 assert(not inline.request(8) and inlineCalls == 0)
 assert(reports[#reports] == "ScheduleFailed")
 
--- Four paused scans fill the shared pool. The fifth retains its job without
--- touching storage. A rejoin doesn't reset its timer.
+-- Four paused scans fill the pool. Additional ready jobs wait in order
+-- without polling. A repeated join does not create another queue entry.
 local started = 0
+local order: {number} = {}
 local pool = Recovery.new(function(uid: number): DataService.Result
     started += 1
+    table.insert(order, uid)
     if uid < 15 then coroutine.yield() end
     return {ok = true}
 end, schedule, report, function() return 0 end)
@@ -135,10 +137,59 @@ for uid = 11, 14 do
     table.insert(threads, scan)
     assert(coroutine.resume(scan))
 end
-assert(pool.request(15))
+for uid = 15, 17 do
+    assert(pool.request(uid))
+    tickTimer(0)
+    assert(pool.request(uid))
+    assert(started == 4 and #timers == 0, "waiting scans should not poll")
+end
+assert(coroutine.resume(threads[1]))
+assert(#timers == 1)
+for uid = 15, 17 do
+    tickTimer(0)
+    assert(order[uid - 10] == uid, "waiting scan overtaken")
+end
+assert(started == 7 and #timers == 0)
+for i = 2, 4 do assert(coroutine.resume(threads[i])) end
+assert(#timers == 0)
+
+-- A failed handoff must report the affected job and advance to the next
+-- waiter. Shutdown must suppress a scheduled handoff and all remaining work.
+local failNext = false
+local failedUid = 0
+local runs: {number} = {}
+local guarded = Recovery.new(function(uid: number): DataService.Result
+    table.insert(runs, uid)
+    if uid <= 24 then coroutine.yield() end
+    return {ok = true}
+end, function(seconds: number, run: () -> ())
+    if failNext then
+        failNext = false
+        error("timer unavailable")
+    end
+    schedule(seconds, run)
+end, function(uid: number, reason: string)
+    assert(reason == "ScheduleFailed")
+    failedUid = uid
+end)
+table.clear(threads)
+for uid = 21, 24 do
+    assert(guarded.request(uid))
+    local scan = coroutine.create(function() tickTimer(0) end)
+    table.insert(threads, scan)
+    assert(coroutine.resume(scan))
+end
+for uid = 25, 28 do
+    assert(guarded.request(uid))
+    tickTimer(0)
+end
+failNext = true
+assert(coroutine.resume(threads[1]))
+assert(failedUid == 25 and #timers == 1)
 tickTimer(0)
-assert(started == 4 and pool.request(15) and #timers == 1)
-for _, t in threads do assert(coroutine.resume(t)) end
-tickTimer(0.75)
-assert(started == 5 and #timers == 0)
+assert(runs[5] == 26 and #timers == 1)
+guarded.stop()
+tickTimer(0)
+for i = 2, 4 do assert(coroutine.resume(threads[i])) end
+assert(#runs == 5 and #timers == 0)
 print("Reward recovery scheduler checks passed")
