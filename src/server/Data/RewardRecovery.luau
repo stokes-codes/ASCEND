@@ -25,24 +25,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
     local waiting: { [number]: number } = {}
     local head, tail = 1, 0
     local function queue(uid: number, job: Job, seconds: number, reserved: boolean): boolean
-        local scheduling = true
-        local inline = false
-        local function attempt()
-            if scheduling then
-                inline = true
-                return
-            end
-            if stopped or jobs[uid] ~= job or job.running then return end
-            if not reserved then
-                if active >= MAX_ACTIVE then
-                    tail += 1
-                    waiting[tail] = uid
-                    return
-                end
-                active += 1
-            end
-            job.running = true
-            local ok, result = pcall(resume, uid)
+        local function releaseSlot()
             -- Transfer this slot before scheduling retries. A newer timer
             -- cannot take it while the oldest ready callback is deferred.
             local handedOff = false
@@ -58,6 +41,34 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
             end
             if head > tail then head, tail = 1, 0 end
             if not handedOff then active -= 1 end
+        end
+        local scheduling = true
+        local consumed = false
+        local inline = false
+        local function attempt()
+            if scheduling then
+                inline = true
+                return
+            end
+            -- Only one delivery owns a reservation. A failed schedule already
+            -- returned it to the handing-off worker.
+            if stopped or consumed then return end
+            consumed = true
+            if jobs[uid] ~= job or job.running then
+                if reserved then releaseSlot() end
+                return
+            end
+            if not reserved then
+                if active >= MAX_ACTIVE then
+                    tail += 1
+                    waiting[tail] = uid
+                    return
+                end
+                active += 1
+            end
+            job.running = true
+            local ok, result = pcall(resume, uid)
+            releaseSlot()
             job.running = false
             if stopped then return end
             if ok and type(result) == "table" and result.ok == true then
@@ -93,6 +104,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         local ok = pcall(schedule, seconds, attempt)
         scheduling = false
         if not ok or inline then
+            consumed = true
             jobs[uid] = nil
             pcall(report, uid, "ScheduleFailed")
             return false

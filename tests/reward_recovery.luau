@@ -192,4 +192,47 @@ guarded.stop()
 tickTimer(0)
 for i = 2, 4 do assert(coroutine.resume(threads[i])) end
 assert(#runs == 5 and #timers == 0)
+
+-- A reserved callback delivered twice must not bypass a retry delay or
+-- release another job's slot. Include a subsequent full pool to count slots.
+local retryCalls = 0
+local reservedPool = Recovery.new(function(uid: number): DataService.Result
+    if uid == 35 then
+        retryCalls += 1
+        if retryCalls == 1 then return { ok = false, reason = "Unavailable" } end
+    else
+        coroutine.yield()
+    end
+    return { ok = true }
+end, schedule, report, function() return 1 end)
+table.clear(threads)
+local function suspendScan(uid: number)
+    assert(reservedPool.request(uid))
+    local scan = coroutine.create(function() tickTimer(0) end)
+    assert(coroutine.resume(scan))
+    assert(coroutine.status(scan) == "suspended")
+    table.insert(threads, scan)
+end
+for uid = 31, 34 do suspendScan(uid) end
+assert(reservedPool.request(35))
+tickTimer(0)
+assert(coroutine.resume(threads[1]))
+local delivered = timers[1].run
+tickTimer(0)
+delivered()
+assert(retryCalls == 1 and #timers == 1, "reserved callback ran twice")
+tickTimer(1)
+assert(retryCalls == 2)
+delivered()
+suspendScan(36)
+assert(reservedPool.request(37))
+tickTimer(0)
+assert(#timers == 0)
+assert(coroutine.resume(threads[2]))
+local lastScan = coroutine.create(function() tickTimer(0) end)
+assert(coroutine.resume(lastScan))
+assert(coroutine.status(lastScan) == "suspended")
+assert(coroutine.resume(lastScan))
+for i = 3, 5 do assert(coroutine.resume(threads[i])) end
+assert(#timers == 0)
 print("Reward recovery scheduler checks passed")
