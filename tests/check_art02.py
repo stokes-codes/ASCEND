@@ -63,6 +63,8 @@ def static_checks() -> None:
         raise SystemExit("StalkerLook decor must weld to animated limbs")
     if "weld.Part0 = root" in look:
         raise SystemExit("StalkerLook must not weld decor to the root")
+    if 'SetAttribute("LookLimb"' not in look:
+        raise SystemExit("StalkerLook must tag decor with LookLimb for death motion")
     if 'highlight.Name = "StalkerRim"' in look:
         raise SystemExit("StalkerLook must use one Highlight")
     builder = (ROOT / "src/server/Art/WorldBuilder.luau").read_text(encoding="utf-8")

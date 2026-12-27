@@ -280,7 +280,9 @@ lights, 4 room emitters. These are not Studio measurements.
 Not run: Roblox Studio playtest, before/after screenshots S1–S8, mobile device
 budget measurement, tell readability with bloom reduced. Open owner picks remain
 `stalkerSilhouette` (`chunky` default, `lean` optional) and `keeperStyle`
-(`marker` default, `hooded` optional).
+(`marker` default, `hooded` optional). Stalker look plates are welded to the
+animated limbs and tagged with `LookLimb` so G01 death collapse can follow them.
+`StalkerAnimator.fall()` still needs a G01 change before Slice 0 sign-off.
 
 ### G01 follow-up after #53
 

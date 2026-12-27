@@ -63,6 +63,8 @@ local function addPlate(
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.CFrame = root.CFrame * offset
 	part.Parent = model
+	-- G01 death collapse can move tagged decor with this limb. ART-02 does not edit StalkerAnimator.
+	part:SetAttribute("LookLimb", parent.Name)
 	local weld = Instance.new("Weld")
 	weld.Name = "LookWeld"
 	weld.Part0 = parent

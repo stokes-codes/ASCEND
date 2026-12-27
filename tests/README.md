@@ -105,7 +105,8 @@ The ART-02 theme check covers palette anchors, tell-gold contrast on `#48454C`,
 layout contracts, mobile budget caps and owner look toggles. `check_art02.py`
 builds Sanctuary and CinderLanding in a Luau mock and checks spawn pad, entrance,
 pillars, five Stalker spawn offsets, hero landmarks, tiny Stalker aura glow,
-ash/ember emitter counts, non-colliding decor and part/light caps.
+ash/ember emitter counts, limb welds, `LookLimb` tags, non-colliding decor and
+part/light caps.
 Those counts are construction checks, not Studio measurements. Teleports, lighting
 feel, tell readability and device budgets still need a disposable Studio playtest.
 
