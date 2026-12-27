@@ -23,14 +23,19 @@ of named components in dependency order. No folder scanning or implicit service 
 The empty lists are intentional until feature reviews.
 
 - Supply bound init() and start() callbacks without a self parameter. Each must return
-  promptly. Keep module loading free of side effects.
+  promptly and must not yield. Keep module loading free of side effects. The runner
+  invokes each callback on its own coroutine and rejects a yield so one component
+  cannot stall later callbacks or the ready log. Spawn background work from start
+  after connecting listeners.
 - The runner rejects gaps and duplicate names, then runs a snapshot of validated callbacks. Initialize
   private state in init. Connect listeners and begin processing in start, after every init.
-- Exceptions stop boot and prevent the ready log. There is no rollback or automatic retry.
+- Exceptions stop boot and prevent the ready log. Failures name the component, for
+  example `[ASCEND] init failed: Combat`. There is no rollback or automatic retry.
   Restart the Play session after a failure. Components own player removal and disconnection.
-- Keep shared modules free of server state. Both bootstraps wait up to ten seconds per required
-  replicated instance and report missing modules. A local ready log says nothing about
-  whether the server has loaded a player.
+- Keep shared modules free of server state. The client waits for `game.Loaded` when
+  the DataModel is not loaded yet, then both bootstraps wait up to ten seconds per
+  required replicated instance and report missing modules. A local ready log says
+  nothing about whether the server has loaded a player.
 
 ## Integration proposal for review
 

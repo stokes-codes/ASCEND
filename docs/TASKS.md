@@ -22,6 +22,11 @@ Owner approves each milestone.
   compilation and Roblox-aware analysis. See [test instructions](../tests/README.md).
 - Follow-up to b3248fd added four reproducible isolation regressions and separate
   wrong-class cases for Config and Lifecycle. No runtime code changed in this follow-up.
+- Review follow-up on `cursor/lifecycle-boot-review-4b0c`: Lifecycle now rejects
+  yielding init/start callbacks, names the failing component in errors, the client
+  waits for `game.Loaded` before the existing ten-second module timeouts, and both
+  bootstraps no longer shadow Roblox `shared`. Local checks cover the new yield,
+  named-failure and late-load cases. Studio Play on this revision is still open.
 
 ### Resume A01 on feature/architecture-foundation
 
@@ -33,6 +38,8 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Check Client Explorer for Config, Lifecycle and Types under ReplicatedStorage.ASCEND.
   Search for ServiceTypes on the client (absent) and server (present only under ServerScriptService.ASCEND).
 - [ ] Delay Lifecycle by three seconds. Expect both ready lines after it arrives.
+- [ ] On a slow or delayed client load, confirm the client still reaches the ready
+  line after `game.Loaded` and the replicated modules arrive.
 - [ ] Omit ASCEND, Config and Lifecycle separately. Each case should time out on
   both sides after ten seconds without either ready message.
 - [ ] Return to the complete place and repeat clean Play.
