@@ -284,6 +284,6 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
    player sees and whether controls recover after removing the fault.
 
 The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
-during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. A defeat or a
-cleared floor plays its pose once, and a new body stands up. It does not
+during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. A cleared
+floor plays its pose once. A defeat is shown once: an impact frame, then a limp body thrown away from the attacker. It does not
 cover joints, welds or how the result looks. Those need Studio.

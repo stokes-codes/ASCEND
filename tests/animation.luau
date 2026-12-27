@@ -3,6 +3,8 @@
 -- The server's poses, tells and timing stay in charge: these tests fail when an animation would hide or bend one.
 local PlayerMotion = require("../src/client/Effects/PlayerMotion") :: any
 local StalkerMotion = require("../src/client/Effects/StalkerMotion") :: any
+local DefeatMotion = require("../src/client/Effects/DefeatMotion") :: any
+local TowerTuning = require("../src/server/Tower/Tuning") :: any
 local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
 local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
 local CombatTiming = require("../src/client/Combat/Timing") :: any
@@ -269,41 +271,15 @@ test("a hit throws the player back for a moment, but not behind a raised guard",
 end)
 
 -- Ends of a run
-local function after(phase: string, seconds: number, input: any): (any, number)
+local function after(phase: string, seconds: number): any
     local state = PlayerMotion.new()
-    move(state, 1, input)
+    move(state, 1, {})
     PlayerMotion.watchRun(state, "run", phase)
-    move(state, seconds - FRAME, input)
-    return PlayerMotion.step(state, {
-        deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false,
-    })
+    return move(state, seconds, {})
 end
 
-test("a defeated player falls flat, reaches the floor and stays down", function()
-    local early, partly = after("Defeat", 0.2, {})
-    local pose, down = after("Defeat", 1, {})
-    check(partly > 0 and partly < 0.5 and early.Root.pitch < 0, "falls over time and not at once")
-    check(pose.Root.pitch <= -75 and pose.Root.pitch >= -90, `lies at {pose.Root.pitch}`)
-    near(down, 1, 1e-6, "all the way down")
-    -- The server brings a new body after two seconds.
-    local later, still = after("Defeat", 2.5, {})
-    near(later.Root.pitch, pose.Root.pitch, 1e-6, "keeps lying")
-    near(still, 1, 1e-6, "keeps lying low")
-end)
-
-test("a new body stands up, even when the same defeat is reported again", function()
-    local state = PlayerMotion.new()
-    PlayerMotion.watchRun(state, "run", "Defeat")
-    move(state, 1, {})
-    PlayerMotion.newBody(state)
-    PlayerMotion.watchRun(state, "run", "Defeat")
-    near(move(state, 1, {}).Root.pitch, 0, 1e-6, "standing")
-    PlayerMotion.watchRun(state, "next run", "Defeat")
-    check(move(state, 1, {}).Root.pitch < -70, "a defeat in the next run counts")
-end)
-
 test("a cleared floor lifts the arms once and then lets the body go", function()
-    local high = after("Cleared", 0.5, {})
+    local high = after("Cleared", 0.5)
     check(high.LeftShoulder.pitch > 90 and high.RightShoulder.pitch > 90 and high.Neck.pitch > 8, "arms up, looking up")
     near(high.Root.pitch, 0, 1e-6, "stays on its feet")
     local state = PlayerMotion.new()
@@ -313,27 +289,62 @@ test("a cleared floor lifts the arms once and then lets the body go", function()
     near(move(state, 0.5, {}).LeftShoulder.pitch, 0, 1e-6, "not a second time")
 end)
 
-test("a fight itself starts no pose", function()
-    for _, phase in { "Combat", "Boss" } do
-        local pose, down = after(phase, 0.5, {})
+test("a fight or a defeat starts no pose", function()
+    for _, phase in { "Combat", "Boss", "Defeat" } do
+        local pose = after(phase, 0.5)
         near(pose.Root.pitch, 0, 1e-6, phase)
         near(pose.LeftShoulder.pitch, 0, 1e-6, phase)
-        near(down, 0, 1e-6, phase)
     end
 end)
 
-test("a defeat in the middle of a fight does not jump", function()
+test("each defeat is shown once, also when it is reported again to a new body", function()
     local state = PlayerMotion.new()
-    local last = move(state, 1, { fighting = true, forward = 1 })
-    PlayerMotion.watchRun(state, "run", "Defeat")
-    for frame = 1, 60 do
-        local pose = move(state, FRAME, {})
-        for name, joint in pose do
-            for axis, value in joint do
-                check(math.abs(value - last[name][axis]) <= 14, `{name} {axis} jumped at frame {frame}`)
-            end
+    check(not PlayerMotion.watchRun(state, "run", "Combat"), "a fight is no defeat")
+    check(PlayerMotion.watchRun(state, "run", "Defeat"), "the first report")
+    check(not PlayerMotion.watchRun(state, "run", "Defeat"), "the same report")
+    PlayerMotion.newBody(state)
+    check(not PlayerMotion.watchRun(state, "run", "Defeat"), "the same report to a new body")
+    check(not PlayerMotion.watchRun(state, "run", "Cleared"), "a win is no defeat")
+    check(PlayerMotion.watchRun(state, "next run", "Defeat"), "the next run")
+end)
+
+-- Defeat: an impact frame, then a limp body
+test("the impact frame flashes white and then black before the body goes limp", function()
+    local order, last = {}, nil
+    for frame = 0, 60 do
+        local age = frame * FRAME
+        local stage = DefeatMotion.stage(age, false)
+        if stage ~= last then
+            table.insert(order, stage)
+            last = stage
         end
-        last = pose
+    end
+    check(table.concat(order, " ") == "White Black Limp", table.concat(order, " "))
+    -- Long enough to see at 30 frames a second, short enough to feel like a hit and leave time to fall.
+    check(DefeatMotion.IMPACT >= 4 / 30 and DefeatMotion.IMPACT <= 0.25, `lasts {DefeatMotion.IMPACT}`)
+    check(DefeatMotion.IMPACT < TowerTuning.defeatDelay - 1.5, "over a second and a half left to fall")
+end)
+
+test("reduced motion shows no flash and still holds the hit", function()
+    for frame = 0, 60 do
+        local stage = DefeatMotion.stage(frame * FRAME, true)
+        check(stage == (if frame * FRAME < DefeatMotion.IMPACT then "Hold" else "Limp"), stage)
+    end
+end)
+
+test("the last hit throws the body away from the attacker and a little up", function()
+    local x, y, z = DefeatMotion.push(3, 4, 0, -1)
+    near(math.sqrt(x * x + z * z), DefeatMotion.PUSH, 1e-6, "speed over the floor")
+    near(x / z, 3 / 4, 1e-6, "straight away from the attacker")
+    check(x > 0 and z > 0 and y > 5 and y < DefeatMotion.PUSH, "away, and up less than sideways")
+end)
+
+test("without a known attacker the body falls backwards", function()
+    -- Looking along -Z, so backwards is +Z.
+    for _, unknown in { { 0, 0 }, { 0 / 0, 0 }, { 1e-9, 0 } } do
+        local x, _, z = DefeatMotion.push(unknown[1], unknown[2], 0, -1)
+        near(x, 0, 1e-6, "sideways")
+        near(z, DefeatMotion.PUSH, 1e-6, "backwards")
     end
 end)
 
