@@ -5,7 +5,9 @@ Shared configs and types are safe for replication, never trusted for authoritati
 Server boot initializes explicit services in dependency order. Client boot initializes input and UI. Add module folders as features land; no empty service stubs masquerading as implementations.
 
 Ownership (create folders when needed):
-- Gameplay: server/Combat, Enemies, Tower, Bosses; shared/Powers.
+- Gameplay: server/Combat, Enemies, Tower, Bosses; shared/Powers. CombatService
+  owns runtime health, mana and defensive windows. EnemyService and BossService
+  own encounter spawn and clear.
 - Backend: server/Data, Progression, Economy, Inventory; shared/Types and Config coordinated with architecture.
 - UI: client/Controllers, UI, Effects, Input.
 - Architecture: project JSON, bootstraps, contract changes and integration.

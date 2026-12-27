@@ -2,7 +2,7 @@
 
 | ID | Owner | Status | Acceptance |
 |---|---|---|---|
-| A01 | Astra | In review, owner approval pending | Rojo sync, clean boot, contracts |
+| A01 | Astra | In review, contracts owner-approved; Studio checks remain | Rojo sync, clean boot, contracts |
 | D01 | Grok | Ready | Design and balance proposal |
 | G01 | Claude | Blocked by A01 | Combat and three powers |
 | B01 | Codex | Blocked by A01 | In-memory XP, Gold and profile |
@@ -27,6 +27,11 @@ Owner approves each milestone.
   waits for `game.Loaded` before the existing ten-second module timeouts, and both
   bootstraps no longer shadow Roblox `shared`. Local checks cover the new yield,
   named-failure and late-load cases. Studio Play on this revision is still open.
+- Owner approved the v0.1 contracts in [API_CONTRACTS.md](API_CONTRACTS.md). Shared
+  payloads now include Block, combat HUD flags, enemy snapshots, tells and action
+  rejection. Server-only ServiceTypes add combat, enemy and boss signatures.
+  G01, B01 and U01 stay blocked until A01 Studio verification and merge. Studio
+  checks remain the final human verification step before merging.
 
 ### Resume A01 on feature/architecture-foundation
 
@@ -43,5 +48,5 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Omit ASCEND, Config and Lifecycle separately. Each case should time out on
   both sides after ten seconds without either ready message.
 - [ ] Return to the complete place and repeat clean Play.
-- [ ] Owner reviews and approves the [proposed interfaces](API_CONTRACTS.md)
-  before any feature depends on them. A01 remains open.
+- [ ] Owner-approved [v0.1 contracts](API_CONTRACTS.md) are recorded. Studio
+  checks remain the final human verification step before merging. A01 remains open.

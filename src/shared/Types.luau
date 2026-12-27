@@ -1,10 +1,11 @@
 --!strict
--- Unapproved proposal. Do not consume until owner approval. These types describe validated data, never raw remote input.
+-- Owner-approved v0.1 contracts. These types describe validated data, never raw remote input.
+-- Remotes are not wired yet. Runtime handlers must still validate every payload.
 export type PowerId = "Flame" | "Lightning" | "Frost"
-export type ActionId = "Basic" | "Dodge" | "Parry" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
+export type ActionId = "Basic" | "Dodge" | "Parry" | "Block" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
 export type ChoosePower = { powerId: PowerId }
 export type StartRun = { modeId: "Solo" }
-export type CombatAction = { actionId: ActionId, aim: Vector3 }
+export type CombatAction = { actionId: ActionId, aim: Vector3, requestId: string? }
 
 export type StateChanged = {
     version: number,
@@ -18,7 +19,35 @@ export type StateChanged = {
     maxHealth: number,
     mana: number,
     maxMana: number,
-    cooldownEndsAt: {[string]: number},
+    -- Absolute server timestamps from workspace:GetServerTimeNow().
+    cooldownEndsAt: { [ActionId]: number },
+    isDodging: boolean,
+    isParrying: boolean,
+    isBlocking: boolean,
+    isStunned: boolean,
+    activeStatuses: { string },
+}
+
+export type EnemySnapshot = {
+    enemyId: string,
+    archetypeId: string,
+    health: number,
+    maxHealth: number,
+    isBoss: boolean,
+}
+
+export type CombatTell = {
+    sourceId: string,
+    tellId: string,
+    duration: number,
+    -- Absolute server timestamp from workspace:GetServerTimeNow().
+    startedAt: number,
+}
+
+export type ActionRejected = {
+    actionId: ActionId,
+    reason: string,
+    requestId: string?,
 }
 
 export type RunChanged = {
@@ -27,6 +56,8 @@ export type RunChanged = {
     runId: string,
     floor: number,
     phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
+    encounterId: string?,
+    enemies: { EnemySnapshot },
     boss: { name: string, health: number, maxHealth: number }?,
 }
 
