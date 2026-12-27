@@ -609,3 +609,99 @@ now += 1
 fire(alice, {runId = id})
 assert(attempts == 3)
 print("SkipReturn boundary passed with simulated Tower handler")
+
+-- A new server with two clients, real B01 services and fake Roblox instances.
+do
+    players.PlayerAdded, players.PlayerRemoving = signal(), signal()
+    heartbeat = signal()
+    services.RunService.Heartbeat = heartbeat
+    local one, two = player(), player()
+    one.UserId, two.UserId = 101, 202
+    players.GetPlayers = function() return {one, two} end
+    for _, p in {one, two} do
+        track(p)
+        p.GetNetworkPing = function() return 0 end
+        p.Character.IsDescendantOf = function() return true end
+        p.Character.PivotTo = function() end
+    end
+    local root = services.ReplicatedStorage.ASCEND
+    root.FindFirstChild = function(self, key) return self[key] end
+    local Instance = {new = function(class)
+        local item = if class == "RemoteEvent" then remote("") else {}
+        return setmetatable(item, {__newindex = function(self, key, value)
+            rawset(self, key, value)
+            if key == "Parent" then value[self.Name] = self end
+        end})
+    end}
+    local deferred = {}
+    task.defer = function(fn, p) table.insert(deferred, function() fn(p) end) end
+    local modules = {
+        TowerWiring = TowerWiring, ServiceTypes = server.ServiceTypes,
+        Powers = {StarterPower = "../../Powers/StarterPower"}, Network = {},
+    }
+    local function loadSessionAdapter()
+        local script = {Parent = {Parent = modules}}
+        -- INSERT SESSION_ADAPTER
+    end
+    modules.Network.SessionRequestAdapter = loadSessionAdapter()
+    local function loadSession()
+        local script = {Parent = modules}
+        local import = require
+        local function require(module)
+            if type(module) == "table" then return module end
+            return import(module)
+        end
+        -- INSERT SESSION_WIRING
+    end
+    local store = require("../../Data/DataService").new()
+    local progression = require("../../Progression/ProgressionService").new(store.applyGrant)
+    local economy = require("../../Economy/EconomyService").new(store.applyGrant)
+    local config = {
+        data = store.service, progression = progression,
+        grantEncounterRewards = require("../../Progression/EncounterRewards").new(progression, economy),
+    }
+    local session = loadSession()
+    local serverStack = session.create(config)
+    assert(not root.Network)
+    Lifecycle.boot(serverStack.components)
+    local net = root.Network
+    assert(not pcall(session.create, config))
+    local snapshots = net.StateChanged.messages
+    assert(#snapshots == 2 and not snapshots[1].value.powerId)
+    net.StartRun.OnServerEvent.fire(two, {modeId = "Solo"})
+    local refusal = net.RequestRejected.messages[1]
+    assert(refusal.owner == two and refusal.value.request == "StartRun" and refusal.value.reason == "Unavailable")
+    assert(#net.RunChanged.messages == 0)
+    net.ChoosePower.OnServerEvent.fire(one, {powerId = "Flame"})
+    assert(#snapshots == 3 and snapshots[3].owner == one and snapshots[3].value.powerId == "Flame")
+    net.StartRun.OnServerEvent.fire(one, {modeId = "Solo"})
+    local run = net.RunChanged.messages[1]
+    assert(run.owner == one and run.value.phase == "Combat" and #snapshots == 4)
+    hooks.onCleared(run.value.encounterId)
+    now += 0.5
+    heartbeat.fire()
+    local result = snapshots[5]
+    assert(result.owner == one and result.value.level == 2 and result.value.xp == 8)
+    assert(result.value.xpToNextLevel == 55 and result.value.gold == 40)
+    assert(store.service.GetProfile(two).gold == 0 and store.service.GetProfile(two).xp == 0)
+    local latePlayer = player()
+    latePlayer.UserId = 303
+    players.PlayerAdded.fire(latePlayer)
+    assert(#deferred == 1)
+    deferred[1]()
+    assert(#snapshots == 6 and snapshots[6].owner == latePlayer and snapshots[6].value.gold == 0)
+    local departed = player()
+    departed.UserId = 404
+    players.PlayerAdded.fire(departed)
+    players.PlayerRemoving.fire(departed)
+    departed.Parent = nil
+    deferred[2]()
+    assert(#snapshots == 6)
+    serverStack.disconnectNetwork()
+    players.PlayerAdded.fire(player())
+    assert(#deferred == 2)
+    for _, name in {"ChoosePower", "StartRun", "CombatAction", "SkipReturn"} do
+        assert(net[name].OnServerEvent.empty())
+    end
+    print("C23 session requests, owner-only snapshots and real B01 Floor 1 payout passed")
+end
