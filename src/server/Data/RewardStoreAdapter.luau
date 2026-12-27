@@ -15,7 +15,7 @@ local function new(store: any, create: (string) -> any)
 
     local function update(key: string, transform: (any) -> any): any
         -- Let errors propagate to the journal. An outage is not an absent key.
-        local saved = store:UpdateAsync(key, function(old: any, info: any): (any, {number}?, any)
+        local function candidate(old: any, info: any): (any, {number}?, any)
             local nextValue = transform(old)
             if nextValue == nil then return nil, nil, nil end
             -- The backend can re-run this callback on a newer version. Preserve
@@ -31,7 +31,17 @@ local function new(store: any, create: (string) -> any)
             -- Studio test players have negative ids, not real account links.
             local users: {number} = if uid > 0 then { uid } else {}
             return nextValue, users, {}
+        end
+        -- A canceled transform returns nil normally. Distinguish it from a
+        -- backend returning without invoking or completing the final callback.
+        local completed = false
+        local saved = store:UpdateAsync(key, function(old: any, info: any)
+            completed = false
+            local value, users, metadata = candidate(old, info)
+            completed = true
+            return value, users, metadata
         end)
+        if not completed then error("incomplete reward store update") end
         return saved
     end
 

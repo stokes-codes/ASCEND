@@ -77,4 +77,27 @@ assert(writes == 2 and ids[1] == 17)
 fail = true
 local unavailable, missing = restarted.load(17)
 assert(not unavailable.ok and unavailable.reason == "Unavailable" and missing == nil)
+-- Simulate a backend that masks callback failures as cancellations. Even
+-- after one good candidate, the last invocation must complete successfully.
+local maskedErrors = 0
+local masked = Adapter.new({
+    UpdateAsync = function(_: any, _: string, edit: any)
+        local candidate = edit(nil, nil)
+        if type(candidate) == "table" then
+            candidate.encounters = {} -- competing base still needs this grant
+        end
+        local ok = pcall(edit, candidate, nil) -- existing value without key info
+        if not ok then maskedErrors += 1 end
+        return nil
+    end,
+}, function() return {} end)
+assert(not pcall(masked.update, key, add), "masked callback error looked like a cancel")
+local failedJournal = Journal.new(masked.update, nil, masked.read)
+local failedResult = failedJournal.enqueue(17, "masked", 48, 40)
+assert(not failedResult.ok and failedResult.reason == "Unavailable")
+assert(maskedErrors == 2)
+local neverCalled = Adapter.new({
+    UpdateAsync = function() return nil end,
+}, function() return {} end)
+assert(not pcall(neverCalled.update, key, add), "missing callback looked like a cancel")
 print("Reward store adapter checks passed")
