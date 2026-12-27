@@ -100,10 +100,10 @@ local function create(
                 local elapsed = Workspace:GetServerTimeNow() - startedAt
                 local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
                 if allowed then
-                    -- Pull back toward the allowed point, but stop at a wall so the correction cannot snap inside it.
-                    local current: any = root.Position
+                    -- Stay on the dodge-start side of any wall, and never farther from `from` than `allowed`.
+                    local fromAny: any = from
                     local allowedAny: any = allowed
-                    local dx, dz = allowedAny.x - current.x, allowedAny.z - current.z
+                    local dx, dz = allowedAny.x - fromAny.x, allowedAny.z - fromAny.z
                     local travel = math.sqrt(dx * dx + dz * dz)
                     local destination: any = allowed
                     if travel > 1e-3 then
@@ -120,8 +120,8 @@ local function create(
                         params.FilterType = Enum.RaycastFilterType.Exclude
                         params.FilterDescendantsInstances = ignored
                         params.RespectCanCollide = true
-                        local hit = Workspace:Raycast(root.Position, Vector3.new(dx, 0, dz), params)
-                        destination = DodgeLimit.stopBeforeWall(current, allowed, if hit then hit.Distance else nil)
+                        local hit = Workspace:Raycast(from, Vector3.new(dx, 0, dz), params)
+                        destination = DodgeLimit.stopBeforeWall(fromAny, allowed, if hit then hit.Distance else nil)
                     end
                     root.CFrame = CFrame.new(destination) * root.CFrame.Rotation
                 end

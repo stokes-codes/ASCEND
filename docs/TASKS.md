@@ -255,7 +255,7 @@ Static follow-up for the six Low notes on merged PR #53. G01 owner and status st
 unchanged. No Studio playtest is claimed.
 
 - Cached pose joints and dodge `RaycastParams` in `CombatController`.
-- Server dodge pull-back now stops at a wall instead of snapping through it.
+- Server dodge pull-back stays on the dodge-start side of a wall and inside the cap.
 - `CombatEffects.prepare` skips parts that cannot be cloned.
 - Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
 - `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.

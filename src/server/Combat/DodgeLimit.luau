@@ -19,20 +19,20 @@ local function clamp(from: vector, to: vector, elapsed: number): vector?
     return vector.create(from.x + offset.x * scale, to.y, from.z + offset.z * scale)
 end
 
--- After clamp, keep the pull-back on the current side of a wall. `hitDistance` is how far a ray from `current`
--- toward `allowed` travels before a wall, or nil when the way is clear.
-local function stopBeforeWall(current: vector, allowed: vector, hitDistance: number?): vector
-    local offset = vector.create(allowed.x - current.x, 0, allowed.z - current.z)
+-- After clamp, keep the pull-back on the dodge-start side of a wall. `hitDistance` is how far a ray from `from`
+-- toward `allowed` travels before a wall, or nil when the way is clear. The result never goes past `allowed`.
+local function stopBeforeWall(from: vector, allowed: vector, hitDistance: number?): vector
+    local offset = vector.create(allowed.x - from.x, 0, allowed.z - from.z)
     local travel = vector.magnitude(offset)
     if travel < 1e-4 then
-        return vector.create(current.x, allowed.y, current.z)
+        return vector.create(from.x, allowed.y, from.z)
     end
     local limit = travel
     if type(hitDistance) == "number" then
         limit = math.max(0, math.min(travel, hitDistance - GAP))
     end
     local scale = limit / travel
-    return vector.create(current.x + offset.x * scale, allowed.y, current.z + offset.z * scale)
+    return vector.create(from.x + offset.x * scale, allowed.y, from.z + offset.z * scale)
 end
 
 return table.freeze({ clamp = clamp, stopBeforeWall = stopBeforeWall })

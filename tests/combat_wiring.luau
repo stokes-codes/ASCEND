@@ -192,11 +192,15 @@ root.Position = vector.create(500, 7, 0)
 now += 0.53
 delayed[2]()
 assert(root.CFrame ~= pose and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "Too far must be pulled back")
--- Same settle check, now with a wall between the player and the allowed point.
+-- Same settle check, now with a wall between the dodge start and the allowed point.
 root.CFrame, root.Position = pose, vector.create(40, 7, 0)
 rayHit = {Distance = 8}
 delayed[2]()
-assert(root.CFrame.position.x > 32 and root.CFrame.position.x < 34 and root.CFrame.position.y == 7, "A pull-back must stop at a wall")
+assert(root.CFrame.position.x > 6 and root.CFrame.position.x < 8 and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "A pull-back must stop at a wall inside the cap")
+root.CFrame, root.Position = pose, vector.create(40, 7, 0)
+rayHit = {Distance = 0.4}
+delayed[2]()
+assert(root.CFrame.position.x == 0 and root.CFrame.position.y == 7, "A wall inside the body gap must still pull back")
 rayHit = nil
 root.CFrame, root.Position = pose, vector.zero
 now += 5

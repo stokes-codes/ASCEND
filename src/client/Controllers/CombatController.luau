@@ -174,7 +174,7 @@ function CombatController.new(): Controller
 
     local function poseJoints(character: Model): { Instance }
         local cached = poseCache
-        if cached and cached.character == character then
+        if cached and cached.character == character and #cached.joints >= 3 then
             local stale = false
             for _, joint in cached.joints do
                 if joint.Parent == nil then

@@ -65,7 +65,8 @@ enemies and a fake world: attack windows, target choice, Burn, latency grace,
 encounter binding, defeat, respawn and server stalls. Request validation and the
 request limit belong to the C23 adapter check.
 The wiring check covers live StateChanged updates during a fight and the server's
-limit on how far a dodge may go, including a pull-back that stops at a wall. Walk
+limit on how far a dodge may go, including a pull-back that stops at a wall on the
+dodge-start side and never past the cap. Walk
 speed, character loading and the frame loop need Studio once
 `Combat/Roblox/CombatRuntime` is registered. `groundDash` stays because EnemyRuntime
 still uses it for Stalker lunges.
