@@ -1,0 +1,77 @@
+--!strict
+local Config = require("../src/shared/Config")
+local Lifecycle = require("../src/shared/Lifecycle")
+
+assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
+assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")
+assert(table.isfrozen(Config) and table.isfrozen(Config.StarterPowers))
+
+local events: {string} = {}
+local function component(name: string): Lifecycle.Component
+    return {
+        name = name,
+        init = function() table.insert(events, "init " .. name) end,
+        start = function() table.insert(events, "start " .. name) end,
+    }
+end
+
+local function assertFailed(ok: boolean, err: any, needle: string)
+    assert(not ok, "expected boot to fail")
+    assert(string.find(tostring(err), needle, 1, true), tostring(err))
+end
+
+Lifecycle.boot({})
+local a, b = component("A"), component("B")
+assert(not pcall(Lifecycle.boot, {a, component("A")}))
+assert(not pcall(Lifecycle.boot, {[1] = a, [3] = b}), "sparse list accepted")
+assert(not pcall(Lifecycle.boot, {a, component("")}))
+assert(not pcall(Lifecycle.boot, {a, {name = "B", init = b.init}} :: any))
+assert(#events == 0)
+Lifecycle.boot({a, b})
+assert(table.concat(events, ",") == "init A,init B,start A,start B")
+
+table.clear(events)
+local list = {component("First"), component("Second")}
+list[1].init = function()
+    table.clear(list)
+end
+Lifecycle.boot(list)
+assert(table.concat(events, ",") == "init Second,start First,start Second")
+
+table.clear(events)
+b.init = function(): () error("init failure") end
+local initOk, initErr = pcall(Lifecycle.boot, {a, b})
+assertFailed(initOk, initErr, "[ASCEND] init failed: B")
+assert(string.find(tostring(initErr), "init failure", 1, true), tostring(initErr))
+assert(string.find(tostring(initErr), "foundation.luau", 1, true), tostring(initErr))
+assert(table.concat(events) == "init A")
+
+table.clear(events)
+a.start = function(): () error("start failure") end
+local startOk, startErr = pcall(Lifecycle.boot, {a, component("B")})
+assertFailed(startOk, startErr, "[ASCEND] start failed: A")
+assert(string.find(tostring(startErr), "start failure", 1, true), tostring(startErr))
+assert(table.concat(events, ",") == "init A,init B")
+
+table.clear(events)
+local yieldingInit = component("YieldInit")
+yieldingInit.init = function()
+    table.insert(events, "init YieldInit")
+    coroutine.yield()
+end
+local afterInit = component("AfterInit")
+local yieldInitOk, yieldInitErr = pcall(Lifecycle.boot, {yieldingInit, afterInit})
+assertFailed(yieldInitOk, yieldInitErr, "[ASCEND] init yielded: YieldInit")
+assert(table.concat(events, ",") == "init YieldInit")
+
+table.clear(events)
+local yieldingStart = component("YieldStart")
+yieldingStart.start = function()
+    table.insert(events, "start YieldStart")
+    coroutine.yield()
+end
+local afterStart = component("AfterStart")
+local yieldStartOk, yieldStartErr = pcall(Lifecycle.boot, {yieldingStart, afterStart})
+assertFailed(yieldStartOk, yieldStartErr, "[ASCEND] start yielded: YieldStart")
+assert(table.concat(events, ",") == "init YieldStart,init AfterStart,start YieldStart")
+print("Foundation checks passed")

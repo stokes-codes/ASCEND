@@ -5,7 +5,9 @@ Shared configs and types are safe for replication, never trusted for authoritati
 Server boot initializes explicit services in dependency order. Client boot initializes input and UI. Add module folders as features land; no empty service stubs masquerading as implementations.
 
 Ownership (create folders when needed):
-- Gameplay: server/Combat, Enemies, Tower, Bosses; shared/Powers.
+- Gameplay: server/Combat, Enemies, Tower, Bosses; shared/Powers. CombatService
+  owns runtime health, mana and defensive windows. EnemyService and BossService
+  own encounter spawn and clear.
 - Backend: server/Data, Progression, Economy, Inventory; shared/Types and Config coordinated with architecture.
 - UI: client/Controllers, UI, Effects, Input.
 - Architecture: project JSON, bootstraps, contract changes and integration.
@@ -14,3 +16,38 @@ Ownership (create folders when needed):
 Validate all remotes on the server: types, bounds, ownership, current run, state, cooldowns, rate and feasible action. Server computes rewards and hit results. Use stable IDs, versioned profiles, safe save failure handling and tests for double rewards. No live persistence in initial skeleton. Design co-op run membership explicitly before adding shared combat. Prefer deterministic reproducible encounter seeds.
 
 Studio-built assets remain separate until an agreed source workflow exists; do not sync an existing production place blindly.
+
+## A01 startup
+
+Each Bootstrap is the only registration point on its side. Require concrete modules there,
+pass dependencies to their constructors, then call Lifecycle.boot once with a dense array
+of named components in dependency order. No folder scanning or implicit service registry.
+The empty lists are intentional until feature reviews.
+
+- Supply bound init() and start() callbacks without a self parameter. Each must return
+  promptly and must not yield. Keep module loading free of side effects. The runner
+  invokes each callback on its own coroutine and rejects a yield so one component
+  cannot stall later callbacks or the ready log. Spawn background work from start
+  after connecting listeners.
+- The runner rejects gaps and duplicate names, then runs a snapshot of validated callbacks. Initialize
+  private state in init. Connect listeners and begin processing in start, after every init.
+- Exceptions stop boot and prevent the ready log. Failures name the component, for
+  example `[ASCEND] init failed: Combat`, and include the callback traceback. There is
+  no rollback or automatic retry.
+  Restart the Play session after a failure. Components own player removal and disconnection.
+- Keep shared modules free of server state. The client waits for `game.Loaded` when
+  the DataModel is not loaded yet, then both bootstraps wait up to ten seconds per
+  required replicated instance and report missing modules. A local ready log says
+  nothing about whether the server has loaded a player.
+
+## Integration proposal for review
+
+Astra wires Data before Progression and Economy, then Tower and Combat. Pass a narrow
+reward callback into Tower and an encounter callback into Combat to avoid circular requires.
+Only the server assigns run and encounter IDs. A single server adapter should validate
+requests before dispatch. The client connects snapshot listeners before requesting initial
+state. Decide how that handshake works before adding remotes.
+
+For each feature review, check ownership, dependency order, contract compatibility,
+failure paths, tests and Studio Output. Integrate one branch at a time and rerun the smoke
+test. Keep Studio assets in a disposable test place until a source workflow is agreed.
