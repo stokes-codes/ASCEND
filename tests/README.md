@@ -197,3 +197,15 @@ run, a clear grants once, and the other player's defeat grants nothing. Leave
 during the return delay and verify no extra spawn. Verify real arena placement,
 latency, Sanctuary state refresh and final Burn versus a same-frame lethal hit
 against the owner's ruling.
+
+### C22 character loading
+
+Run `python3 tests/check_wiring.py` for the staged join simulations. In Studio
+check ServerScriptService → ASCEND → PlayerSpawn, then Play twice. Automatic
+spawning should still work with production Bootstrap.
+
+After activation in a test place, use Server & Clients with two players.
+Check one Sanctuary character each, late join, reset outside a run, a defeat
+with exactly one return after two seconds, and leaving while a character loads
+or a return is pending. Rejoin and verify fresh state. Check victory timeout
+versus Skip separately. A stale load or death must never replace a new character.

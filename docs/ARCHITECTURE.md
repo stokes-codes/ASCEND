@@ -105,3 +105,17 @@ Victory countdown, Skip wiring, and durable reward recovery follow the
 [approved Slice 0 owner decisions](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026).
 Astra owns the shared Skip contract. Rewards must not depend on countdown,
 Skip, or arena lifetime.
+
+### C22 staged join lifecycle
+
+TowerWiring registers PlayerSpawn last so Sanctuary assignment and combat
+cleanup are connected before the first spawn. The join listener is connected
+before enumerating current players. A player instance gets one initial spawn.
+CombatRuntime owns character loading, retries and cleanup. Tower alone requests
+run returns. A disconnected session cannot retry a suspended load.
+
+Production Bootstrap still uses automatic loading. In the future activation
+change, validate all dependencies before disabling CharacterAutoLoads and
+starting this stack together. Roll back the switch and boot change together
+if the first join fails. A load that fails three times currently logs a warning
+and requires a rejoin. Decide on user-facing recovery before release.
