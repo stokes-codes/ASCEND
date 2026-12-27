@@ -20,6 +20,7 @@ D01 is a docs/design proposal. Joshua approves or overrides before implementatio
 - [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — approve or override each architecture question
 - [GitHub coordination](GITHUB_COORDINATION.md) — task tracking, labels, review routing
 - [Digest and handoff protocol](DIGEST_AND_HANDOFF.md) — proposal only; no scheduled automation
+- Pull request: https://github.com/stokes-codes/ASCEND/pull/6
 
 No Luau runtime code changed in D01. No Studio playtest is claimed.
 
