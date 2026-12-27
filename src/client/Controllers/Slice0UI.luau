@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
+local DefeatScreen = require(script.Parent.Parent.UI.DefeatScreen)
 local Shop = require(script.Parent.Parent.UI.Slice0Shop)
 
 export type StateChanged = {
@@ -191,6 +192,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     gui.ResetOnSpawn = false
     gui.IgnoreGuiInset = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    local defeatScreen = DefeatScreen.new()
 
     local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.12), UDim2.fromScale(0.02, 0.86))
     local vitalsConstraint = Instance.new("UISizeConstraint")
@@ -866,6 +868,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function setSanctuary()
+        defeatScreen.hide()
         sanctuaryCollapsed = false
         actions.Visible = false
         enemyPanel.Visible = false
@@ -905,6 +908,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function setCombat()
+        defeatScreen.hide()
         sanctuaryCollapsed = false
         sanctuaryReopen.Visible = false
         sanctuaryClose.Visible = false
@@ -1214,7 +1218,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
             setFlameCardSelected(false)
         end
         refreshSanctuaryChrome()
-        vitals.Visible = true
+        vitals.Visible = latestRun == nil or latestRun.phase ~= "Defeat"
 
         flags.Visible = false
 
@@ -1342,15 +1346,22 @@ function Slice0UI.new(combat: CombatInput?): Controller
         if run.phase == "Cleared" or run.phase == "Defeat" or run.phase == "Conquest" then
             if run.phase == "Cleared" then
                 resultLabel.Text = Theme.copy.floorClear
-            elseif run.phase == "Defeat" then
-                resultLabel.Text = Theme.copy.fallen
             else
                 resultLabel.Text = Theme.copy.conquest
             end
             local enteringResult = previousRun == nil
                 or previousRun.phase ~= run.phase
                 or previousRun.runId ~= run.runId
-            if enteringResult then
+            if run.phase == "Defeat" then
+                -- A defeat owns the whole screen and has no panel.
+                Theme.hidePanelNow(resultPanel)
+                vitals.Visible = false
+                progress.Visible = false
+                if enteringResult then
+                    defeatScreen.show()
+                end
+            elseif enteringResult then
+                defeatScreen.hide()
                 Theme.playEntrance(resultPanel)
             else
                 resultPanel.Visible = true
