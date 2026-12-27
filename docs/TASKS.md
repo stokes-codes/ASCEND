@@ -71,6 +71,33 @@ the return deadline. Python syntax validation passed; the boot harness, Luau tes
 and Rojo checks remain unavailable because Luau/Rojo are not installed. Studio
 validation and live Skip remote wiring must be verified by integration.
 
+### Stokes Grok Bot 2 U01 client follow-up
+
+The victory panel stays up through a paid `StateChanged` snapshot, including
+when HP/mana are already full and Skip is pending. `RequestRejected` for
+`SkipReturn` clears the pending Skip flag and restores the Cleared UI. A missing
+clear baseline adopts the first later snapshot instead of dismissing. If the
+post-return snapshot is lost, the client rechecks on the existing tick and may
+send C13 `RequestSnapshot` only when that remote already exists. After #49,
+the client uses `ASCEND.Network.RequestSnapshot`, waits at least 3 seconds
+between asks, and treats a post-deadline recovery answer with `StateChanged`
+and no `RunChanged` as the Sanctuary return. Identical paid snapshots do not
+dismiss Cleared by themselves. `StartRun` `Unavailable` shows
+`Choose a starter power first` only when the latest snapshot has no `powerId`,
+and that line is not shown together with `Choose Flame`. Skip binds only
+`ReplicatedStorage.ASCEND.Network.SkipReturn` and uses a 48×48 minimum target.
+Studio keyboard/touch/controller checks remain open.
+
+U01 follow-ups, not built in this change:
+- TODO: once C18 publishes an explicit returned or pending field, switch
+  victory dismissal to that field and drop the current snapshot heuristics.
+- Skip-to-Sanctuary delay after an identical return snapshot still depends on
+  C13 recovery. Record that delay on `VC-SKIP-UX-01` in Studio. A distinct
+  Skip "Returning…" treatment is a proposal awaiting Joshua, not an approved rule.
+- C18 pending victory copy stays blocked until the payload and Joshua's 10 s
+  scope ruling land. Do not show a confirmed reward after a timeout return
+  until that contract exists.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests

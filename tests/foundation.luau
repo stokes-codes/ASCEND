@@ -97,12 +97,51 @@ assert(UIState.victoryCountdownRemaining(15, 10) == 5)
 assert(UIState.victoryCountdownRemaining(12.25, 10) == 2.25)
 assert(UIState.victoryCountdownRemaining(9, 10) == 0)
 assert(UIState.victoryCountdownRemaining(nil, 10) == nil)
-local clearedRun: {phase: string, returnsAt: number?} = {phase = "Cleared", returnsAt = 15}
-local returnedState = {revision = 6, health = 100, maxHealth = 100, mana = 100, maxMana = 100}
-assert(not UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 10, false))
-assert(UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 10, true))
-assert(UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 15, false))
-assert(not UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 6, 15, false))
+local combatState = {
+    revision = 5,
+    health = 40,
+    maxHealth = 100,
+    mana = 55,
+    maxMana = 100,
+    level = 1,
+    xp = 0,
+    gold = 0,
+}
+local returnedState = {
+    revision = 6,
+    health = 100,
+    maxHealth = 100,
+    mana = 100,
+    maxMana = 100,
+    level = 1,
+    xp = 0,
+    gold = 0,
+}
+local identicalPaid = {
+    revision = 7,
+    health = 100,
+    maxHealth = 100,
+    mana = 100,
+    maxMana = 100,
+    level = 2,
+    xp = 8,
+    gold = 40,
+}
+local identicalPaidAgain = {
+    revision = 8,
+    health = 100,
+    maxHealth = 100,
+    mana = 100,
+    maxMana = 100,
+    level = 2,
+    xp = 8,
+    gold = 40,
+}
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedState, combatState, 5, 10, false))
+assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedState, combatState, 5, 10, true))
+assert(UIState.isVictoryReturnSnapshot("Cleared", 15, returnedState, combatState, 5, 15, false))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedState, combatState, 6, 15, false))
+assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, identicalPaidAgain, identicalPaid, 6, 15, false))
 
 assert(Config.PrototypeFloors == 5 and Config.CheckpointInterval > Config.PrototypeFloors)
 assert(table.concat(Config.StarterPowers, ",") == "Flame,Lightning,Frost")
