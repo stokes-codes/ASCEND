@@ -232,4 +232,35 @@ disk["profile/25"] = {
 }
 expect(limited.resume(25))
 check(25, 2, 8, 40)
+-- An adapter with an authoritative read must not spend update calls on scans.
+assert(not pcall(Journal.new, update, 0))
+local updates = 0
+local reads = 0
+local reader = Journal.new(function(key: string, transform: (any) -> any)
+    updates += 1
+    return update(key, transform)
+end, nil, function(key: string)
+    reads += 1
+    if fault == "read" then error("offline") end
+    return disk[key]
+end)
+expect((reader.load(-1)))
+expect(reader.resume(-1))
+expect(reader.resume(26))
+assert(reads == 3 and updates == 0 and disk["profile/26"] == nil)
+fault = "read"
+expect(reader.resume(26), "Unavailable")
+fault = ""
+expect(reader.enqueue(26, id, 48, 40))
+local incoming = { UserId = 26 }
+-- A live clear during a recovery write conflicts. The caller must retain its ID.
+race = function()
+    expect(reader.grantEncounterRewards(incoming, "next", 48, 40), "Conflict")
+end
+expect(reader.resume(26))
+assert(updates == 3, "conflict should not issue a nested update")
+check(26, 2, 8, 40)
+expect(reader.grantEncounterRewards(incoming, "next", 48, 40))
+expect(reader.grantEncounterRewards(incoming, "next", 48, 40), "Duplicate")
+check(26, 3, 1, 80)
 print("Reward journal checks passed")

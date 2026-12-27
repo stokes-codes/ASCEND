@@ -55,10 +55,12 @@ local function fail(reason: string): Result
     return { ok = false, reason = reason }
 end
 
-local function new(update: Update, admissionLimit: number?)
+-- Optional read must bypass stale caches, return nil only for absence and throw
+-- on failure. All grant decisions still use the atomic transform's latest base.
+local function new(update: Update, admissionLimit: number?, read: ((string) -> any)?)
     -- A caller may tighten admission, never expand it beyond tuning or schema.
     local cap = math.min(admissionLimit or Tuning.maxGrant, Tuning.maxGrant, SCHEMA_1_MAX)
-    assert(integer(cap, SCHEMA_1_MAX), "invalid admission cap")
+    assert(integer(cap, SCHEMA_1_MAX) and cap >= 1, "invalid admission cap")
     local recovering: { [number]: boolean } = {}
     local busy: { [number]: boolean } = {}
 
@@ -100,7 +102,14 @@ local function new(update: Update, admissionLimit: number?)
             assert(validProfile(r.profile), "invalid profile after grant")
             return r
         end
-        local ok, saved = pcall(update, "profile/" .. string.format("%.0f", uid), transform)
+        local key = "profile/" .. string.format("%.0f", uid)
+        local function execute(): Record?
+            if not edit and read then
+                return transform(read(key))
+            end
+            return update(key, transform)
+        end
+        local ok, saved = pcall(execute)
         busy[uid] = nil
         if not ok then return fail("Unavailable"), nil end
         if observed then return result, observed end
