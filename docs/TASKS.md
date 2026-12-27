@@ -9,7 +9,7 @@
 | D04 | Grok | Done | HUD and onboarding handoff ([#12](https://github.com/stokes-codes/ASCEND/pull/12)) |
 | G01 | Claude | Ready | Combat and three powers |
 | B01 | Codex | Ready | In-memory XP, Gold and profile |
-| U01 | Copilot | Ready | Starter selection and combat HUD |
+| U01 | Copilot | In progress | Starter selection and combat HUD |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 

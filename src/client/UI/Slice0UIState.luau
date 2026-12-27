@@ -1,0 +1,94 @@
+--!strict
+
+local UIState = {}
+
+export type SnapshotRevision = {
+    version: number?,
+    revision: number?,
+}
+
+local function isFinite(value: number): boolean
+    return value == value and value ~= math.huge and value ~= -math.huge
+end
+
+function UIState.isCurrent(streamRevisions: {[string]: number}, stream: string, snapshot: SnapshotRevision): boolean
+    if type(snapshot) ~= "table" then
+        return false
+    end
+    local version = snapshot.version
+    if version ~= 1 then
+        return false
+    end
+
+    local revision = snapshot.revision
+    if type(revision) ~= "number" or not isFinite(revision) or revision < 0 then
+        return false
+    end
+
+    local previous = streamRevisions[stream]
+    if previous ~= nil and revision < previous then
+        return false
+    end
+    streamRevisions[stream] = revision
+    return true
+end
+
+function UIState.formatNumber(value: number, fallback: string?): string
+    if type(value) ~= "number" or not isFinite(value) then
+        return fallback or "--"
+    end
+    return tostring(math.max(0, math.floor(value)))
+end
+
+function UIState.formatBar(label: string, current: number, maximum: number): string
+    local currentText = UIState.formatNumber(current)
+    local maximumText = UIState.formatNumber(maximum)
+    return label .. " " .. currentText .. "/" .. maximumText
+end
+
+function UIState.cooldownRemaining(serverTimeNow: number, cooldownEndsAt: {[string]: number}?, actionId: string): number
+    if cooldownEndsAt == nil then
+        return 0
+    end
+    local endTime = cooldownEndsAt[actionId]
+    if type(endTime) ~= "number" or not isFinite(endTime) then
+        return 0
+    end
+    return math.max(0, endTime - serverTimeNow)
+end
+
+function UIState.actionRejectCopy(reason: string?): (string, string)
+    local copy: {[string]: (string, string)} = {
+        Invalid = {"Action failed.", "broken-square"},
+        Unavailable = {"Skill locked.", "lock"},
+        Conflict = {"Busy.", "body-block"},
+        Duplicate = {"Already sent.", "repeat"},
+        Cooldown = {"Not ready.", "pip"},
+        InsufficientMana = {"Not enough mana.", "hatch"},
+        Dead = {"You fell.", "defeat"},
+        WrongPhase = {"Not now.", "phase"},
+        RateLimited = {"Too fast.", "cap"},
+    }
+    local entry = if reason ~= nil then copy[reason] else nil
+    if entry == nil then
+        return "Waiting.", "wait"
+    end
+    return entry[1], entry[2]
+end
+
+function UIState.requestRejectCopy(reason: string?): (string, string)
+    local copy: {[string]: (string, string)} = {
+        Invalid = {"Request failed.", "deny"},
+        Unavailable = {"Not available.", "lock"},
+        Conflict = {"Already done.", "selected"},
+        WrongPhase = {"Not now.", "phase"},
+        RateLimited = {"Wait.", "hourglass"},
+    }
+    local entry = if reason ~= nil then copy[reason] else nil
+    if entry == nil then
+        return "Waiting.", "wait"
+    end
+    return entry[1], entry[2]
+end
+
+return table.freeze(UIState)

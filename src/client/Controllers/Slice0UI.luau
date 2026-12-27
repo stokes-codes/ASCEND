@@ -1,0 +1,565 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local UIState = require(script.Parent.Parent.UI.Slice0UIState)
+
+export type StateChanged = {
+    version: number,
+    revision: number,
+    powerId: ("Flame" | "Lightning" | "Frost")?,
+    level: number,
+    xp: number,
+    xpToNextLevel: number,
+    gold: number,
+    health: number,
+    maxHealth: number,
+    mana: number,
+    maxMana: number,
+    cooldownEndsAt: {[string]: number},
+    isDodging: boolean,
+    isParrying: boolean,
+    isBlocking: boolean,
+    isStunned: boolean,
+    activeStatuses: {string},
+}
+
+export type EnemySnapshot = {
+    enemyId: string,
+    archetypeId: string,
+    health: number,
+    maxHealth: number,
+    isBoss: boolean,
+}
+
+export type RunChanged = {
+    version: number,
+    revision: number,
+    runId: string,
+    floor: number,
+    phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
+    encounterId: string?,
+    enemies: {EnemySnapshot},
+    boss: {name: string, health: number, maxHealth: number}? ,
+}
+
+export type TellChanged = {
+    sourceId: string,
+    tellId: string,
+    duration: number,
+    startedAt: number,
+}
+
+local COLORS = table.freeze({
+    charcoal = Color3.fromRGB(24, 22, 28),
+    panel = Color3.fromRGB(38, 34, 44),
+    purple = Color3.fromRGB(135, 92, 170),
+    gold = Color3.fromRGB(218, 180, 88),
+    health = Color3.fromRGB(176, 62, 62),
+    mana = Color3.fromRGB(74, 118, 178),
+    text = Color3.fromRGB(238, 232, 220),
+    muted = Color3.fromRGB(176, 168, 182),
+})
+
+local function createText(parent: Instance, name: string, text: string, size: number, position: UDim2?, anchor: Vector2?)
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.BackgroundTransparency = 1
+    label.Font = Enum.Font.GothamMedium
+    label.Text = text
+    label.TextColor3 = COLORS.text
+    label.TextSize = size
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Position = position or UDim2.fromScale(0, 0)
+    label.AnchorPoint = anchor or Vector2.new(0, 0)
+    label.Size = UDim2.new(1, 0, 1, 0)
+    label.Parent = parent
+    return label
+end
+
+local function createPanel(parent: Instance, name: string, size: UDim2, position: UDim2, anchor: Vector2?)
+    local panel = Instance.new("Frame")
+    panel.Name = name
+    panel.Size = size
+    panel.Position = position
+    panel.AnchorPoint = anchor or Vector2.new(0, 0)
+    panel.BackgroundColor3 = COLORS.panel
+    panel.BackgroundTransparency = 0.08
+    panel.BorderSizePixel = 0
+    panel.Parent = parent
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = panel
+    return panel
+end
+
+local function setButtonStyle(button: TextButton)
+    button.BackgroundColor3 = COLORS.panel
+    button.BorderSizePixel = 0
+    button.TextColor3 = COLORS.text
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 14
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 8)
+    corner.Parent = button
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = COLORS.purple
+    stroke.Thickness = 1
+    stroke.Parent = button
+end
+
+local function findAscendRemote(name: string): RemoteEvent?
+    local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+    if ascend == nil then
+        return nil
+    end
+    local network = ascend:FindFirstChild("Network")
+    local remote = ascend:FindFirstChild(name)
+    if remote == nil and network ~= nil then
+        remote = network:FindFirstChild(name)
+    end
+    if remote ~= nil and remote:IsA("RemoteEvent") then
+        return remote
+    end
+    return nil
+end
+
+local Slice0UI = {}
+
+export type Controller = {
+    init: () -> (),
+    start: () -> (),
+}
+
+function Slice0UI.new(): Controller
+    local self: any = {}
+    local player = Players.LocalPlayer
+    local streamRevisions: {[string]: number} = {}
+    local latestState: StateChanged? = nil
+    local latestRun: RunChanged? = nil
+    local latestTell: TellChanged? = nil
+    local activeEncounterId: string? = nil
+    local enemyRows: {[string]: Frame} = {}
+    local actionButtons: {[string]: TextButton} = {}
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "ASCENDSlice0"
+    gui.ResetOnSpawn = false
+    gui.IgnoreGuiInset = false
+
+    local vitals = createPanel(gui, "Vitals", UDim2.new(0, 300, 0, 132), UDim2.new(0, 16, 0, 16))
+    local powerLabel = createText(vitals, "Power", "Waiting for snapshot", 14, UDim2.new(0, 12, 0, 10))
+    powerLabel.Size = UDim2.new(1, -24, 0, 18)
+    local levelLabel = createText(vitals, "Level", "Level --", 14, UDim2.new(0, 12, 0, 28))
+    levelLabel.Size = UDim2.new(1, -24, 0, 18)
+    local healthLabel = createText(vitals, "Health", "Health --/--", 13, UDim2.new(0, 12, 0, 48))
+    healthLabel.Size = UDim2.new(1, -24, 0, 16)
+    local manaLabel = createText(vitals, "Mana", "Mana --/--", 13, UDim2.new(0, 12, 0, 68))
+    manaLabel.Size = UDim2.new(1, -24, 0, 16)
+    local xpLabel = createText(vitals, "XP", "XP --/--  Gold --", 13, UDim2.new(0, 12, 0, 88))
+    xpLabel.Size = UDim2.new(1, -24, 0, 16)
+    local waitingLabel = createText(vitals, "Waiting", "Waiting for snapshot", 12, UDim2.new(0, 12, 0, 108))
+    waitingLabel.Size = UDim2.new(1, -24, 0, 16)
+    waitingLabel.TextColor3 = COLORS.gold
+
+    local runPanel = createPanel(gui, "Run", UDim2.new(0, 220, 0, 52), UDim2.new(0.5, 0, 0, 16), Vector2.new(0.5, 0))
+    local runLabel = createText(runPanel, "RunLabel", "Sanctuary", 14)
+    runLabel.Position = UDim2.fromOffset(12, 8)
+    runLabel.Size = UDim2.new(1, -24, 0, 18)
+    runLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+    local enemyPanel = createPanel(gui, "Enemies", UDim2.new(0, 260, 0, 180), UDim2.new(1, -16, 0, 16), Vector2.new(1, 0))
+    enemyPanel.Visible = false
+    local enemiesTitle = createText(enemyPanel, "Title", "Enemies", 14, UDim2.fromOffset(12, 8))
+    enemiesTitle.Size = UDim2.new(1, -24, 0, 18)
+    local tellLabel = createText(enemyPanel, "Tell", "No active tell", 13, UDim2.new(0, 12, 1, -30))
+    tellLabel.Size = UDim2.new(1, -24, 0, 18)
+    tellLabel.TextColor3 = COLORS.gold
+
+    local sanctuary = createPanel(gui, "Sanctuary", UDim2.new(0, 560, 0, 260), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5))
+    local sanctuaryTitle = createText(sanctuary, "Title", "Choose Flame", 20, UDim2.new(0, 20, 0, 16))
+    sanctuaryTitle.Size = UDim2.new(1, -40, 0, 24)
+    sanctuaryTitle.TextColor3 = COLORS.gold
+
+    local flame = Instance.new("TextButton")
+    flame.Name = "Flame"
+    flame.Size = UDim2.new(0, 170, 0, 110)
+    flame.Position = UDim2.new(0, 20, 0, 54)
+    flame.Text = "Flame\nArea damage"
+    setButtonStyle(flame)
+    flame.Parent = sanctuary
+    local lightning = Instance.new("TextButton")
+    lightning.Name = "Lightning"
+    lightning.Size = UDim2.new(0, 170, 0, 110)
+    lightning.Position = UDim2.new(0.5, -85, 0, 54)
+    lightning.Text = "Lightning\nLocked"
+    setButtonStyle(lightning)
+    lightning.AutoButtonColor = false
+    lightning.TextColor3 = COLORS.muted
+    lightning.Parent = sanctuary
+    local frost = Instance.new("TextButton")
+    frost.Name = "Frost"
+    frost.Size = UDim2.new(0, 170, 0, 110)
+    frost.Position = UDim2.new(1, -190, 0, 54)
+    frost.Text = "Frost\nLocked"
+    setButtonStyle(frost)
+    frost.AutoButtonColor = false
+    frost.TextColor3 = COLORS.muted
+    frost.Parent = sanctuary
+
+    local gate = Instance.new("TextButton")
+    gate.Name = "EnterTower"
+    gate.Size = UDim2.new(1, -40, 0, 48)
+    gate.Position = UDim2.new(0, 20, 1, -68)
+    gate.Text = "Enter tower  |  StartRun Solo"
+    gate.Visible = false
+    setButtonStyle(gate)
+    gate.Parent = sanctuary
+
+    local actions = createPanel(gui, "Actions", UDim2.new(0, 390, 0, 84), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
+    actions.Visible = false
+    local actionIds = {"Basic", "Dodge", "Parry", "Block", "Skill1"}
+    local actionLabels = {Basic = "BASIC", Dodge = "DODGE", Parry = "PARRY", Block = "BLOCK", Skill1 = "SWEEP"}
+    for index, actionId in ipairs(actionIds) do
+        local button = Instance.new("TextButton")
+        button.Name = actionId
+        button.Size = UDim2.new(0, 68, 0, 56)
+        button.Position = UDim2.fromOffset(12 + (index - 1) * 74, 14)
+        button.Text = actionLabels[actionId]
+        setButtonStyle(button)
+        button.Parent = actions
+        actionButtons[actionId] = button
+    end
+
+    local flags = createPanel(gui, "Flags", UDim2.new(0, 176, 0, 84), UDim2.new(1, -16, 1, -16), Vector2.new(1, 1))
+    flags.Visible = false
+    local flagsLabel = createText(flags, "FlagsLabel", "READY", 13, UDim2.fromOffset(12, 12))
+    flagsLabel.Size = UDim2.new(1, -24, 0, 50)
+    flagsLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+    local reject = createPanel(gui, "Reject", UDim2.new(0, 260, 0, 44), UDim2.new(0, 16, 1, -16), Vector2.new(0, 1))
+    reject.Visible = false
+    local rejectLabel = createText(reject, "RejectLabel", "", 13, UDim2.fromOffset(12, 8))
+    rejectLabel.Size = UDim2.new(1, -24, 0, 28)
+    rejectLabel.TextColor3 = COLORS.gold
+
+    local resultPanel = createPanel(gui, "Result", UDim2.new(0, 360, 0, 92), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5))
+    resultPanel.Visible = false
+    local resultLabel = createText(resultPanel, "ResultLabel", "", 22)
+    resultLabel.Position = UDim2.fromScale(0, 0)
+    resultLabel.Size = UDim2.fromScale(1, 1)
+    resultLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+    local combatActionRemote: RemoteEvent? = nil
+    local choosePowerRemote: RemoteEvent? = nil
+    local startRunRemote: RemoteEvent? = nil
+    local requestSnapshotRemote: RemoteEvent? = nil
+
+    local function showReject(message: string)
+        rejectLabel.Text = message
+        reject.Visible = true
+        task.delay(2.5, function()
+            if rejectLabel.Text == message then
+                reject.Visible = false
+            end
+        end)
+    end
+
+    local function setSanctuary()
+        sanctuary.Visible = true
+        actions.Visible = false
+        enemyPanel.Visible = false
+        flags.Visible = false
+        reject.Visible = false
+    end
+
+    local function setCombat()
+        sanctuary.Visible = false
+        actions.Visible = true
+        enemyPanel.Visible = true
+        flags.Visible = true
+        resultPanel.Visible = false
+    end
+
+    local function sendAction(actionId: string, released: boolean?)
+        if combatActionRemote == nil then
+            showReject("Waiting.")
+            return
+        end
+        local camera = workspace.CurrentCamera
+        local aim = if camera ~= nil then camera.CFrame.LookVector else Vector3.new(0, 0, -1)
+        if actionId == "Dodge" then
+            local character = player.Character
+            if character ~= nil then
+                local humanoid = character:FindFirstChildOfClass("Humanoid")
+                if humanoid ~= nil then
+                    local moveDirection = humanoid.MoveDirection
+                    moveDirection = Vector3.new(moveDirection.X, 0, moveDirection.Z)
+                    if moveDirection.Magnitude >= 1e-3 then
+                        aim = moveDirection
+                    else
+                        local root = character:FindFirstChild("HumanoidRootPart")
+                        if root ~= nil and root:IsA("BasePart") then
+                            aim = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+                        end
+                    end
+                end
+            end
+        end
+        local payload: {[string]: any} = {actionId = actionId, aim = aim}
+        if actionId == "Block" then
+            payload.released = released
+        end
+        combatActionRemote:FireServer(payload)
+    end
+
+    local function updateState(snapshot: any)
+        if not UIState.isCurrent(streamRevisions, "state", snapshot) then
+            return
+        end
+        latestState = snapshot
+        powerLabel.Text = "Flame" == snapshot.powerId and "Flame" or "Power --"
+        levelLabel.Text = "Level " .. UIState.formatNumber(snapshot.level)
+        healthLabel.Text = UIState.formatBar("HP", snapshot.health, snapshot.maxHealth)
+        manaLabel.Text = UIState.formatBar("MP", snapshot.mana, snapshot.maxMana)
+        xpLabel.Text = "XP " .. UIState.formatNumber(snapshot.xp) .. "/" .. UIState.formatNumber(snapshot.xpToNextLevel)
+            .. "  Gold " .. UIState.formatNumber(snapshot.gold)
+        waitingLabel.Text = if snapshot.powerId == nil then "Choose Flame" else "Snapshot ready"
+        waitingLabel.TextColor3 = COLORS.gold
+
+        if snapshot.powerId ~= nil then
+            sanctuaryTitle.Text = "Flame selected"
+            gate.Visible = true
+        else
+            sanctuaryTitle.Text = "Choose Flame"
+            gate.Visible = false
+        end
+
+        local flagText: {string} = {}
+        if snapshot.isDodging then table.insert(flagText, "[DODGE]") end
+        if snapshot.isParrying then table.insert(flagText, "[PARRY]") end
+        if snapshot.isBlocking then table.insert(flagText, "[BLOCK]") end
+        if snapshot.isStunned then table.insert(flagText, "[STUN]") end
+        flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else "READY"
+
+        if latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss") then
+            setCombat()
+        end
+    end
+
+    local function updateRun(snapshot: any)
+        if not UIState.isCurrent(streamRevisions, "run", snapshot) then
+            return
+        end
+        if type(snapshot.enemies) ~= "table" then
+            return
+        end
+        if type(snapshot.floor) ~= "number" or type(snapshot.phase) ~= "string" then
+            return
+        end
+        if type(snapshot.encounterId) == "string" and snapshot.encounterId ~= activeEncounterId then
+            activeEncounterId = snapshot.encounterId
+            latestTell = nil
+            tellLabel.Text = "No active tell"
+        end
+        latestRun = snapshot
+        runLabel.Text = "F" .. tostring(snapshot.floor) .. "  " .. snapshot.phase
+
+        if snapshot.phase == "Cleared" or snapshot.phase == "Defeat" or snapshot.phase == "Conquest" then
+            latestTell = nil
+            tellLabel.Text = "No active tell"
+            resultLabel.Text = snapshot.phase
+            resultPanel.Visible = true
+            sanctuary.Visible = false
+            actions.Visible = false
+            enemyPanel.Visible = false
+            flags.Visible = false
+            task.delay(2, function()
+                if latestRun ~= nil and latestRun.phase == snapshot.phase then
+                    setSanctuary()
+                    resultPanel.Visible = false
+                    latestRun = nil
+                end
+            end)
+            return
+        end
+
+        setCombat()
+        for _, row in pairs(enemyRows) do
+            row:Destroy()
+        end
+        table.clear(enemyRows)
+        for index, enemy in ipairs(snapshot.enemies) do
+            local row = createPanel(enemyPanel, enemy.enemyId, UDim2.new(1, -24, 0, 34), UDim2.new(0, 12, 0, 28 + (index - 1) * 38))
+            enemyRows[enemy.enemyId] = row
+            local nameLabel = createText(row, "Name", enemy.archetypeId .. " " .. UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth), 12)
+            nameLabel.Position = UDim2.fromOffset(8, 8)
+            nameLabel.Size = UDim2.new(1, -16, 0, 18)
+        end
+    end
+
+    function self.init()
+        gui.Parent = player.PlayerGui
+        setSanctuary()
+    end
+
+    function self.start()
+        local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+        if ascend == nil then
+            return
+        end
+        combatActionRemote = findAscendRemote("CombatAction")
+        choosePowerRemote = findAscendRemote("ChoosePower")
+        startRunRemote = findAscendRemote("StartRun")
+        requestSnapshotRemote = findAscendRemote("RequestSnapshot")
+
+        local network = ascend:FindFirstChild("Network")
+
+        local stateRemote = ascend:FindFirstChild("StateChanged")
+        if stateRemote == nil and network ~= nil then
+            stateRemote = network:FindFirstChild("StateChanged")
+        end
+        if stateRemote ~= nil and stateRemote:IsA("RemoteEvent") then
+            stateRemote.OnClientEvent:Connect(updateState)
+        end
+        local runRemote = ascend:FindFirstChild("RunChanged")
+        if runRemote == nil and network ~= nil then
+            runRemote = network:FindFirstChild("RunChanged")
+        end
+        if runRemote ~= nil and runRemote:IsA("RemoteEvent") then
+            runRemote.OnClientEvent:Connect(updateRun)
+        end
+        local tellRemote = ascend:FindFirstChild("CombatTell")
+        if tellRemote == nil and network ~= nil then
+            tellRemote = network:FindFirstChild("CombatTell")
+        end
+        if tellRemote ~= nil and tellRemote:IsA("RemoteEvent") then
+            tellRemote.OnClientEvent:Connect(function(snapshot: any)
+                latestTell = snapshot
+                tellLabel.Text = snapshot.tellId .. "  " .. snapshot.duration
+            end)
+        end
+        local rejectRemote = ascend:FindFirstChild("ActionRejected")
+        if rejectRemote == nil and network ~= nil then
+            rejectRemote = network:FindFirstChild("ActionRejected")
+        end
+        if rejectRemote ~= nil and rejectRemote:IsA("RemoteEvent") then
+            rejectRemote.OnClientEvent:Connect(function(snapshot: any)
+                local copy, _ = UIState.actionRejectCopy(snapshot.reason)
+                showReject(copy)
+            end)
+        end
+        local requestRejectRemote = ascend:FindFirstChild("RequestRejected")
+        if requestRejectRemote == nil and network ~= nil then
+            requestRejectRemote = network:FindFirstChild("RequestRejected")
+        end
+        if requestRejectRemote ~= nil and requestRejectRemote:IsA("RemoteEvent") then
+            requestRejectRemote.OnClientEvent:Connect(function(snapshot: any)
+                local copy, _ = UIState.requestRejectCopy(snapshot.reason)
+                showReject(copy)
+            end)
+        end
+
+        flame.Activated:Connect(function()
+            if choosePowerRemote == nil then
+                showReject("Waiting.")
+                return
+            end
+            choosePowerRemote:FireServer({powerId = "Flame"})
+        end)
+        gate.Activated:Connect(function()
+            if startRunRemote == nil then
+                showReject("Waiting.")
+                return
+            end
+            startRunRemote:FireServer({modeId = "Solo"})
+        end)
+        for actionId, button in pairs(actionButtons) do
+            if actionId == "Block" then
+                button.InputBegan:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1
+                        or input.UserInputType == Enum.UserInputType.Touch
+                        or input.KeyCode == Enum.KeyCode.ButtonL1
+                    then
+                        sendAction("Block", false)
+                    end
+                end)
+                button.InputEnded:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1
+                        or input.UserInputType == Enum.UserInputType.Touch
+                        or input.KeyCode == Enum.KeyCode.ButtonL1
+                    then
+                        sendAction("Block", true)
+                    end
+                end)
+            else
+                button.Activated:Connect(function()
+                    sendAction(actionId)
+                end)
+            end
+        end
+
+        UserInputService.InputBegan:Connect(function(input, processed)
+            if processed then
+                return
+            end
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                sendAction("Basic")
+            elseif input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.ButtonB then
+                sendAction("Dodge")
+            elseif input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonX then
+                sendAction("Parry")
+            elseif input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then
+                sendAction("Block", false)
+            elseif input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonY then
+                sendAction("Skill1")
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 then
+                sendAction("Block", true)
+            end
+        end)
+
+        task.spawn(function()
+            while gui.Parent ~= nil do
+                local serverTime = workspace:GetServerTimeNow()
+                if latestState ~= nil then
+                    for actionId, button in pairs(actionButtons) do
+                        local remaining = UIState.cooldownRemaining(serverTime, latestState.cooldownEndsAt, actionId)
+                        if remaining > 0 then
+                            button.Text = actionLabels[actionId] .. "\n" .. string.format("%.1f", remaining)
+                        else
+                            button.Text = actionLabels[actionId]
+                        end
+                        button.AutoButtonColor = remaining <= 0
+                    end
+                end
+                if latestTell ~= nil then
+                    local remaining = latestTell.duration - (serverTime - latestTell.startedAt)
+                    if remaining > 0 then
+                        tellLabel.Text = latestTell.tellId .. "  " .. string.format("%.1f", remaining) .. "s"
+                    else
+                        tellLabel.Text = "No active tell"
+                        latestTell = nil
+                    end
+                end
+                task.wait(0.1)
+            end
+        end)
+
+        if requestSnapshotRemote ~= nil then
+            task.delay(3, function()
+                if latestState == nil then
+                    requestSnapshotRemote:FireServer({version = 1})
+                end
+            end)
+        end
+    end
+
+    return table.freeze(self)
+end
+
+return table.freeze(Slice0UI)
