@@ -24,68 +24,75 @@ Shop.tabs = table.freeze({
     { id = "BuyCoins", label = "Buy Coins" },
 })
 
+local function freezeOffer(offer: ShopOffer): ShopOffer
+    table.freeze(offer.contents)
+    table.freeze(offer)
+    return offer
+end
+
 local OFFERS: { ShopOffer } = {
-    {
+    freezeOffer({
         id = "cinder-cache",
         tab = "PowerChests",
         name = "Cinder Cache",
-        detail = "Fixed contents. Choose nothing at random.",
+        detail = "Example fixed contents. Nothing is random.",
         priceGold = 40,
-        contents = { "Ember Draught x1", "Ash Cloth x1" },
+        contents = { "Example draught x1", "Example cloth x1" },
         selectable = false,
         cosmetic = false,
-    },
-    {
+    }),
+    freezeOffer({
         id = "keeper-reliquary",
         tab = "PowerChests",
         name = "Keeper Reliquary",
-        detail = "Pick one listed reward. Contents stay visible.",
+        detail = "Example selectable reward. Contents stay visible.",
         priceGold = 80,
-        contents = { "Flame Sigil", "Iron Charm" },
+        contents = { "Example sigil", "Example charm" },
         selectable = true,
         cosmetic = false,
-    },
-    {
+    }),
+    freezeOffer({
         id = "depths-strongbox",
         tab = "PowerChests",
         name = "Depths Strongbox",
-        detail = "Fixed contents for the next climb.",
+        detail = "Example fixed contents for the next climb.",
         priceGold = 120,
-        contents = { "Tower Ration x2", "Gold-thread Wrap x1" },
+        contents = { "Example ration x2", "Example wrap x1" },
         selectable = false,
         cosmetic = false,
-    },
-    {
+    }),
+    freezeOffer({
         id = "obsidian-cloak",
         tab = "Cosmetics",
         name = "Obsidian Cloak",
-        detail = "Cosmetic only. No combat change.",
+        detail = "Example cosmetic only. No combat change.",
         priceGold = 60,
         contents = { "Cloak appearance" },
         selectable = false,
         cosmetic = true,
-    },
-    {
+    }),
+    freezeOffer({
         id = "brushed-gold-trim",
         tab = "Cosmetics",
         name = "Brushed Gold Trim",
-        detail = "Cosmetic trim for Sanctuary wear.",
+        detail = "Example cosmetic trim for Sanctuary wear.",
         priceGold = 45,
         contents = { "Trim appearance" },
         selectable = false,
         cosmetic = true,
-    },
-    {
+    }),
+    freezeOffer({
         id = "hollow-ember-aura",
         tab = "Cosmetics",
         name = "Hollow Ember Aura",
-        detail = "Cosmetic aura. No damage or defense.",
+        detail = "Example cosmetic aura. No damage or defense.",
         priceGold = 90,
         contents = { "Aura appearance" },
         selectable = false,
         cosmetic = true,
-    },
+    }),
 }
+table.freeze(OFFERS)
 
 function Shop.offersForTab(tab: string): { ShopOffer }
     local list: { ShopOffer } = {}
@@ -124,7 +131,11 @@ function Shop.buyCoinsCopy(): { title: string, body: string, action: string }
 end
 
 function Shop.previewOnlyCopy(): string
-    return "Preview only. Purchases stay server-owned and are not wired."
+    return "Preview only. The shop is not open yet."
+end
+
+function Shop.canOpenDuringCombat(): boolean
+    return false
 end
 
 function Shop.insufficientCopy(): string

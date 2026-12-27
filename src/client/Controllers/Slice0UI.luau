@@ -706,6 +706,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local shopOpen = false
     local shopTab = "PowerChests"
     local shopSelectedId: string? = nil
+    local shopOfferCards: { [string]: TextButton } = {}
+    local paintShopDetail: () -> ()
     local victoryBaseline: StateChanged? = nil
     local rewardAnimStartedAt: number? = nil
     local rewardAnimFromXp = 0
@@ -849,12 +851,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
             )
         local powerChosen = latestState ~= nil and latestState.powerId ~= nil
         sanctuaryClose.Visible = powerChosen and not sanctuaryCollapsed and inSanctuary
-        if
-            shopOpen
-            or not (inSanctuary or (latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss")))
-        then
+        if shopOpen or not inSanctuary then
             sanctuaryReopen.Visible = false
-        elseif sanctuaryCollapsed and inSanctuary then
+        elseif sanctuaryCollapsed then
             sanctuaryReopen.Visible = true
             sanctuaryReopen.Text = if powerChosen then Theme.copy.sanctuary else Theme.copy.chooseFlame
         else
@@ -862,6 +861,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
             sanctuaryReopen.Text = Theme.copy.menu
         end
         menuChip.Visible = sanctuaryReopen.Visible
+        shopPlus.Visible = inSanctuary
+        shopPlus.Active = inSanctuary
     end
 
     local function setSanctuary()
@@ -1028,6 +1029,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function clearShopCards()
+        table.clear(shopOfferCards)
         for _, child in ipairs(shopCards:GetChildren()) do
             if child:IsA("GuiObject") and child.Name ~= "UIListLayout" then
                 child:Destroy()
@@ -1035,7 +1037,34 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
     end
 
-    local function paintShopDetail()
+    local function restyleShopCards()
+        for offerId, card in pairs(shopOfferCards) do
+            local selected = shopSelectedId == offerId
+            local fill = Theme.color(if selected then "violetDeep" else "void")
+            if fill ~= nil then
+                card.BackgroundColor3 = fill
+            end
+            local stroke = card:FindFirstChildOfClass("UIStroke")
+            local strokeColor = Theme.color(if selected then "lilac" else "violet")
+            if stroke ~= nil and strokeColor ~= nil then
+                stroke.Color = strokeColor
+            end
+        end
+    end
+
+    local function selectShopOffer(offerId: string)
+        shopSelectedId = offerId
+        restyleShopCards()
+        paintShopDetail()
+        if currentInputKind() == "gamepad" then
+            local selectedCard = shopOfferCards[offerId]
+            if selectedCard then
+                GuiService.SelectedObject = selectedCard
+            end
+        end
+    end
+
+    paintShopDetail = function()
         local gold = if latestState ~= nil then latestState.gold else 0
         shopBalance.Text = UIState.formatNumber(gold)
         if shopTab == "BuyCoins" then
@@ -1113,8 +1142,11 @@ function Slice0UI.new(combat: CombatInput?): Controller
             card.Text = ""
             card.AutoButtonColor = false
             Theme.styleButton(card, if shopSelectedId == offer.id then "violet" else "lilac")
-            Theme.bindHoverPress(card, "violetDeep", "void")
+            Theme.bindHoverPress(card, "violetDeep", function()
+                return if shopSelectedId == offer.id then "violetDeep" else "void"
+            end)
             card.Parent = shopCards
+            shopOfferCards[offer.id] = card
             local nameLabel = createText(card, "Name", offer.name, 14, UDim2.fromOffset(10, 6))
             nameLabel.Size = UDim2.new(1, -20, 0, 18)
             Theme.styleLabel(nameLabel, 14, "ivory", true)
@@ -1125,8 +1157,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
             price.Size = UDim2.new(1, -20, 0, 16)
             Theme.styleLabel(price, 12, "lilac", false)
             card.Activated:Connect(function()
-                shopSelectedId = offer.id
-                renderShopTab()
+                selectShopOffer(offer.id)
             end)
         end
         paintShopDetail()
@@ -1142,6 +1173,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function openShop()
+        if latestRun ~= nil or isActiveCombat() then
+            return
+        end
         shopOpen = true
         shopStatus.Text = ""
         renderShopTab()

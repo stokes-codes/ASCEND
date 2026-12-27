@@ -97,6 +97,15 @@ assert "MarketplaceService" not in shop
 assert "ProcessReceipt" not in ui
 assert "ProcessReceipt" not in shop
 assert "reject.Visible = true" not in ui
+assert "selectShopOffer" in ui
+assert "restyleShopCards" in ui
+assert "shopOfferCards[offer.id] = card" in ui
+assert "if latestRun ~= nil or isActiveCombat() then" in ui
+assert "function Shop.canOpenDuringCombat" in shop
+assert "shopPlus.Visible = inSanctuary" in ui
+assert "table.freeze(OFFERS)" in shop
+assert "Nothing is random." in shop
+assert "The shop is not open yet." in shop
 assert "MouseButton1Down:Connect" not in theme
 assert "MouseButton1Up:Connect" not in theme
 assert "GuiService.SelectedObject = if powerChosen then gate else flame" in ui

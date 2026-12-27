@@ -937,6 +937,10 @@ function Theme.bindClickMotion(button: any)
 	local function showRest()
 		hovering = false
 		if not pressed then
+			if Theme.reducedMotionEnabled() then
+				scale.Scale = Theme.clickRestScale()
+				return
+			end
 			Theme.tween(scale, 0.12, { Scale = Theme.clickRestScale() })
 		end
 	end
