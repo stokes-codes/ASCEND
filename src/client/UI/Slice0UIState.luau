@@ -72,6 +72,10 @@ function UIState.isRejectSnapshot(snapshot: any): boolean
     return type(snapshot) == "table" and type(snapshot.reason) == "string"
 end
 
+function UIState.isSkipRequestRejected(snapshot: any): boolean
+    return UIState.isRejectSnapshot(snapshot) and snapshot.request == "SkipReturn"
+end
+
 function UIState.isStateSnapshot(snapshot: any): boolean
     if type(snapshot) ~= "table" then
         return false
@@ -148,6 +152,19 @@ function UIState.isRunSnapshot(snapshot: any): boolean
     return true
 end
 
+export type RunPhase = "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest"
+
+export type VictoryStateView = {
+    revision: number,
+    health: number,
+    maxHealth: number,
+    mana: number,
+    maxMana: number,
+    level: number,
+    xp: number,
+    gold: number,
+}
+
 function UIState.victoryCountdownRemaining(returnsAt: number?, serverTime: number): number?
     if returnsAt == nil then
         return nil
@@ -158,20 +175,85 @@ function UIState.victoryCountdownRemaining(returnsAt: number?, serverTime: numbe
     return math.clamp(returnsAt - serverTime, 0, 5)
 end
 
+function UIState.isRewardSettlementSnapshot(previous: VictoryStateView?, state: VictoryStateView): boolean
+    if previous == nil then
+        return false
+    end
+    local sameVitals = previous.health == state.health
+        and previous.maxHealth == state.maxHealth
+        and previous.mana == state.mana
+        and previous.maxMana == state.maxMana
+    local rewardsChanged = previous.level ~= state.level
+        or previous.xp ~= state.xp
+        or previous.gold ~= state.gold
+    return sameVitals and rewardsChanged
+end
+
+function UIState.adoptVictoryBaseline(
+    stateRevisionAtClear: number?,
+    previousState: VictoryStateView?,
+    state: VictoryStateView
+): number?
+    if stateRevisionAtClear ~= nil then
+        return stateRevisionAtClear
+    end
+    if previousState ~= nil then
+        return previousState.revision
+    end
+    -- Cleared arrived before any StateChanged. The first snapshot is the baseline,
+    -- not proof that Tower already returned the player.
+    return state.revision
+end
+
 function UIState.isVictoryReturnSnapshot(
-    run: {phase: string, returnsAt: number?},
-    state: {revision: number, health: number, maxHealth: number, mana: number, maxMana: number},
+    phase: RunPhase,
+    returnsAt: number?,
+    state: VictoryStateView,
+    previousState: VictoryStateView?,
     stateRevisionAtClear: number?,
     serverTime: number,
     skipRequested: boolean
 ): boolean
-    if run.phase ~= "Cleared" or stateRevisionAtClear == nil or state.revision <= stateRevisionAtClear then
+    if phase ~= "Cleared" then
+        return false
+    end
+    local baseline: number? = stateRevisionAtClear
+    if baseline == nil and previousState ~= nil then
+        baseline = previousState.revision
+    end
+    if type(baseline) ~= "number" or state.revision <= baseline then
         return false
     end
     if state.health < state.maxHealth or state.mana < state.maxMana then
         return false
     end
-    return skipRequested or UIState.victoryCountdownRemaining(run.returnsAt, serverTime) == 0
+    -- C23 publishes a paid HUD snapshot while the run is still Cleared. That
+    -- snapshot can already have full HP/mana, so Skip alone must not dismiss.
+    if UIState.isRewardSettlementSnapshot(previousState, state) then
+        return false
+    end
+    return skipRequested or UIState.victoryCountdownRemaining(returnsAt, serverTime) == 0
+end
+
+function UIState.shouldRequestVictorySnapshot(
+    phase: RunPhase,
+    returnsAt: number?,
+    serverTime: number,
+    skipRequested: boolean,
+    hasRequestSnapshotRemote: boolean
+): boolean
+    if not hasRequestSnapshotRemote or phase ~= "Cleared" then
+        return false
+    end
+    return skipRequested or UIState.victoryCountdownRemaining(returnsAt, serverTime) == 0
+end
+
+function UIState.canonicalSkipReturnPath(): string
+    return "ASCEND.Network.SkipReturn"
+end
+
+function UIState.skipButtonMinSize(): (number, number)
+    return 48, 48
 end
 
 function UIState.formatNumber(value: number, fallback: string?): string

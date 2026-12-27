@@ -16,6 +16,8 @@ python3 tests/check_boot.py
 python3 tests/check_adapter.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
+luau tests/slice0_ui.luau
+python3 tests/check_u01.py
 luau tests/combat.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau

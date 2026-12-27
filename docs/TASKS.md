@@ -71,6 +71,18 @@ the return deadline. Python syntax validation passed; the boot harness, Luau tes
 and Rojo checks remain unavailable because Luau/Rojo are not installed. Studio
 validation and live Skip remote wiring must be verified by integration.
 
+### Stokes Grok Bot 2 U01 client follow-up
+
+The victory panel stays up through a paid `StateChanged` snapshot, including
+when HP/mana are already full and Skip is pending. `RequestRejected` for
+`SkipReturn` clears the pending Skip flag and restores the Cleared UI. A missing
+clear baseline adopts the first later snapshot instead of dismissing. If the
+post-return snapshot is lost, the client rechecks on the existing tick and may
+send C13 `RequestSnapshot` only when that remote already exists; C13 itself
+remains with Original Astra. Skip binds only `ReplicatedStorage.ASCEND.Network.SkipReturn`
+and uses a 48×48 minimum target. Studio keyboard/touch/controller checks remain
+open.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests

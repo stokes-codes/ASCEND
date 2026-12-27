@@ -141,6 +141,22 @@ local function findAscendRemote(name: string): RemoteEvent?
     return nil
 end
 
+local function findCanonicalSkipReturn(): RemoteEvent?
+    local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+    if ascend == nil then
+        return nil
+    end
+    local network = ascend:FindFirstChild("Network")
+    if network == nil then
+        return nil
+    end
+    local remote = network:FindFirstChild("SkipReturn")
+    if remote ~= nil and remote:IsA("RemoteEvent") then
+        return remote
+    end
+    return nil
+end
+
 local Slice0UI = {}
 
 export type Controller = {
@@ -308,8 +324,11 @@ function Slice0UI.new(): Controller
     countdownText.TextXAlignment = Enum.TextXAlignment.Center
     local skipButton = Instance.new("TextButton")
     skipButton.Name = "SkipReturn"
-    skipButton.Position = UDim2.new(1, -108, 0, 34)
-    skipButton.Size = UDim2.new(0, 92, 0, 44)
+    skipButton.Position = UDim2.new(1, -108, 0, 32)
+    skipButton.Size = UDim2.new(0, 92, 0, 48)
+    local skipConstraint = Instance.new("UISizeConstraint")
+    skipConstraint.MinSize = Vector2.new(48, 48)
+    skipConstraint.Parent = skipButton
     skipButton.Text = "SKIP"
     skipButton.Selectable = true
     setButtonStyle(skipButton)
@@ -325,17 +344,18 @@ function Slice0UI.new(): Controller
     local skipReturnRemote: RemoteEvent? = nil
     local isBlockHeld = false
     local blockTouchInput: InputObject? = nil
-    local rejectDisplayText: string? = nil
     local lastSkipSentAt = 0
+    local lastVictorySnapshotRequestAt = 0
     local stateRevisionAtClear: number? = nil
     local skipPendingRunId: string? = nil
+    local stateBeforeLatest: StateChanged? = nil
 
     local function showReject(message: string, cue: string?)
-        rejectDisplayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
-        rejectLabel.Text = rejectDisplayText
+        local displayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
+        rejectLabel.Text = displayText
         reject.Visible = true
         task.delay(2.5, function()
-            if rejectLabel.Text == rejectDisplayText then
+            if rejectLabel.Text == displayText then
                 reject.Visible = false
             end
         end)
@@ -418,6 +438,8 @@ function Slice0UI.new(): Controller
             return
         end
         local state = snapshot :: StateChanged
+        local previousState = latestState
+        stateBeforeLatest = previousState
         latestState = state
         powerLabel.Text = "Flame" == state.powerId and "Flame" or "Power --"
         levelLabel.Text = "Level " .. UIState.formatNumber(state.level)
@@ -444,20 +466,27 @@ function Slice0UI.new(): Controller
         flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else "READY"
 
         local activeRun = latestRun
-        if activeRun ~= nil and UIState.isVictoryReturnSnapshot(
-            activeRun,
-            state,
-            stateRevisionAtClear,
-            workspace:GetServerTimeNow(),
-            skipPendingRunId == activeRun.runId
-        )
-        then
-            latestRun = nil
-            stateRevisionAtClear = nil
-            skipPendingRunId = nil
-            setSanctuary()
-            resultPanel.Visible = false
-            GuiService.SelectedObject = nil
+        if activeRun ~= nil and activeRun.phase == "Cleared" then
+            if stateRevisionAtClear == nil then
+                stateRevisionAtClear = UIState.adoptVictoryBaseline(nil, previousState, state)
+            end
+            if UIState.isVictoryReturnSnapshot(
+                activeRun.phase,
+                activeRun.returnsAt,
+                state,
+                previousState,
+                stateRevisionAtClear,
+                workspace:GetServerTimeNow(),
+                skipPendingRunId == activeRun.runId
+            )
+            then
+                latestRun = nil
+                stateRevisionAtClear = nil
+                skipPendingRunId = nil
+                setSanctuary()
+                resultPanel.Visible = false
+                GuiService.SelectedObject = nil
+            end
         end
 
         if latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss") then
@@ -585,17 +614,17 @@ function Slice0UI.new(): Controller
         choosePowerRemote = findAscendRemote("ChoosePower")
         startRunRemote = findAscendRemote("StartRun")
         requestSnapshotRemote = findAscendRemote("RequestSnapshot")
-        skipReturnRemote = findAscendRemote("SkipReturn")
+        skipReturnRemote = findCanonicalSkipReturn()
 
         local network = ascend:FindFirstChild("Network")
         local receiveConnections: {[string]: boolean} = {}
-        local function refreshSendRemotes(parent: Instance)
+        local function refreshSendRemotes(parent: Instance, fromNetwork: boolean)
             if parent:IsA("RemoteEvent") then
                 if parent.Name == "CombatAction" then combatActionRemote = parent end
                 if parent.Name == "ChoosePower" then choosePowerRemote = parent end
                 if parent.Name == "StartRun" then startRunRemote = parent end
                 if parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end
-                if parent.Name == "SkipReturn" then skipReturnRemote = parent end
+                if fromNetwork and parent.Name == "SkipReturn" then skipReturnRemote = parent end
             end
         end
         local function connectReceiveRemote(parent: Instance)
@@ -630,16 +659,21 @@ function Slice0UI.new(): Controller
                         showReject("Request failed.", "invalid")
                         return
                     end
+                    if UIState.isSkipRequestRejected(snapshot) then
+                        skipPendingRunId = nil
+                    end
                     local copy, cue = UIState.requestRejectCopy(snapshot.reason)
                     showReject(copy, cue)
                 end)
             end
         end
-        local function refreshRemote(parent: Instance)
-            refreshSendRemotes(parent)
+        local function refreshRemote(parent: Instance, fromNetwork: boolean)
+            refreshSendRemotes(parent, fromNetwork)
             connectReceiveRemote(parent)
         end
-        ascend.ChildAdded:Connect(refreshRemote)
+        ascend.ChildAdded:Connect(function(child)
+            refreshRemote(child, false)
+        end)
         local networkConnection: RBXScriptConnection? = nil
         local function watchNetwork(folder: Instance)
             if folder.Name ~= "Network" or not folder:IsA("Folder") then
@@ -649,9 +683,11 @@ function Slice0UI.new(): Controller
             if networkConnection ~= nil then
                 networkConnection:Disconnect()
             end
-            networkConnection = network.ChildAdded:Connect(refreshRemote)
+            networkConnection = network.ChildAdded:Connect(function(child)
+                refreshRemote(child, true)
+            end)
             for _, child in ipairs(network:GetChildren()) do
-                refreshRemote(child)
+                refreshRemote(child, true)
             end
         end
         ascend.ChildAdded:Connect(watchNetwork)
@@ -659,11 +695,11 @@ function Slice0UI.new(): Controller
             watchNetwork(network)
         end
         for _, child in ipairs(ascend:GetChildren()) do
-            refreshRemote(child)
+            refreshRemote(child, false)
         end
         if network ~= nil then
             for _, child in ipairs(network:GetChildren()) do
-                refreshRemote(child)
+                refreshRemote(child, true)
             end
         end
 
@@ -710,7 +746,7 @@ function Slice0UI.new(): Controller
         end)
         for actionId, button in pairs(actionButtons) do
             if actionId == "Block" then
-                button.InputBegan:Connect(function(input)
+                button.InputBegan:Connect(function(input: InputObject)
                     if input.UserInputType == Enum.UserInputType.MouseButton1
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
@@ -721,12 +757,13 @@ function Slice0UI.new(): Controller
                         beginBlock()
                     end
                 end)
-                button.InputEnded:Connect(function(input)
+                button.InputEnded:Connect(function(input: InputObject)
                     if input.UserInputType == Enum.UserInputType.MouseButton1
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
-                        if input.UserInputType == Enum.UserInputType.Touch and input ~= blockTouchInput then
+                        local heldTouch = blockTouchInput
+                        if input.UserInputType == Enum.UserInputType.Touch and heldTouch ~= nil and input ~= (heldTouch :: InputObject) then
                             return
                         end
                         endBlock()
@@ -760,10 +797,14 @@ function Slice0UI.new(): Controller
                 sendAction("Skill1")
             end
         end)
-        UserInputService.InputEnded:Connect(function(input)
-            if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1
-                or (input.UserInputType == Enum.UserInputType.Touch and input == blockTouchInput)
-            then
+        UserInputService.InputEnded:Connect(function(input: InputObject)
+            local heldTouch = blockTouchInput
+            local releasedHeldTouch = false
+            if heldTouch ~= nil and input.UserInputType == Enum.UserInputType.Touch then
+                local touch = heldTouch :: InputObject
+                releasedHeldTouch = input == touch
+            end
+            if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 or releasedHeldTouch then
                 endBlock()
             end
         end)
@@ -825,6 +866,38 @@ function Slice0UI.new(): Controller
                         skipButton.Visible = false
                         if GuiService.SelectedObject == skipButton then
                             GuiService.SelectedObject = nil
+                        end
+                    end
+                    local currentState = latestState
+                    if currentState ~= nil and UIState.isVictoryReturnSnapshot(
+                        run.phase,
+                        run.returnsAt,
+                        currentState,
+                        stateBeforeLatest,
+                        stateRevisionAtClear,
+                        serverTime,
+                        skipPendingRunId == run.runId
+                    )
+                    then
+                        latestRun = nil
+                        stateRevisionAtClear = nil
+                        skipPendingRunId = nil
+                        setSanctuary()
+                        resultPanel.Visible = false
+                        GuiService.SelectedObject = nil
+                    elseif UIState.shouldRequestVictorySnapshot(
+                        run.phase,
+                        run.returnsAt,
+                        serverTime,
+                        skipPendingRunId == run.runId,
+                        requestSnapshotRemote ~= nil
+                    )
+                    then
+                        local snapshotRemote = requestSnapshotRemote
+                        local nowClock = os.clock()
+                        if snapshotRemote ~= nil and nowClock - lastVictorySnapshotRequestAt >= 2 then
+                            lastVictorySnapshotRequestAt = nowClock
+                            snapshotRemote:FireServer({version = 1})
                         end
                     end
                 end
