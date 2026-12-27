@@ -1,14 +1,28 @@
 --!strict
 -- B01 storage boundary. No service lookup, store selection or activation here.
--- The server passes a dedicated standard DataStore and Instance.new. Use one
+-- Inject a dedicated standard DataStore, Instance.new and a non-yielding
+-- function(kind) returning DataStoreService:GetRequestBudgetForRequestType(
+-- Enum.DataStoreRequestType[kind]). Do not cache the returned number. Use one
 -- shared Journal.new(adapter.update, nil, adapter.read) per server so live
 -- grants and recovery use the same per-user reservations.
-local function new(store: any, create: (string) -> any)
+type Budget = ("StandardRead" | "StandardWrite") -> number
+local function new(store: any, create: (string) -> any, budget: Budget)
+    assert(type(budget) == "function", "reward store requires a request budget probe")
+    -- A snapshot is advisory, not a reservation. Backend throttles can still
+    -- race us. Denial and probe errors follow the journal's Unavailable path.
+    local function requireBudget(kind: "StandardRead" | "StandardWrite")
+        local available = budget(kind)
+        if not (available >= 1 and available < math.huge) then
+            error("reward store budget unavailable: " .. kind)
+        end
+    end
+
     local options = create("DataStoreGetOptions")
     options.UseCache = false
 
     local function read(key: string): any
         -- GetAsync also returns key info. Keep it out of the journal transform.
+        requireBudget("StandardRead")
         local value = store:GetAsync(key, options)
         return value
     end
@@ -35,6 +49,9 @@ local function new(store: any, create: (string) -> any)
         -- A canceled transform returns nil normally. Distinguish it from a
         -- backend returning without invoking or completing the final callback.
         local completed = false
+        -- One check per request, outside the re-entrant transform.
+        requireBudget("StandardRead")
+        requireBudget("StandardWrite")
         local saved = store:UpdateAsync(key, function(old: any, info: any)
             completed = false
             local value, users, metadata = candidate(old, info)

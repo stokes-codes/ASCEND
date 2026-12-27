@@ -37,10 +37,18 @@ function store:UpdateAsync(_key: string, edit: any)
     writes += 1
     return stored, info
 end
+local readBudget, writeBudget = 10, 10
+local brokenProbe = false
+local function budget(kind: string): number
+    if brokenProbe then error("budget service failed") end
+    if kind == "StandardRead" then return readBudget end
+    assert(kind == "StandardWrite")
+    return writeBudget
+end
 local adapter = Adapter.new(store, function(name)
     assert(name == "DataStoreGetOptions")
     return { UseCache = true }
-end)
+end, budget)
 local key = "profile/17"
 local function add(old: any): number return (old or 0) + 1 end
 assert(adapter.read(key) == nil)
@@ -90,7 +98,7 @@ local masked = Adapter.new({
         if not ok then maskedErrors += 1 end
         return nil
     end,
-}, function() return {} end)
+}, function() return {} end, budget)
 assert(not pcall(masked.update, key, add), "masked callback error looked like a cancel")
 local failedJournal = Journal.new(masked.update, nil, masked.read)
 local failedResult = failedJournal.enqueue(17, "masked", 48, 40)
@@ -98,6 +106,37 @@ assert(not failedResult.ok and failedResult.reason == "Unavailable")
 assert(maskedErrors == 2)
 local neverCalled = Adapter.new({
     UpdateAsync = function() return nil end,
-}, function() return {} end)
+}, function() return {} end, budget)
 assert(not pcall(neverCalled.update, key, add), "missing callback looked like a cancel")
+-- No request should reach the backend on missing budget. Updates need
+-- both pools, whereas a read may run with no remaining write budget.
+fail = false
+local initialReads, initialCalls = reads, calls
+readBudget = 0
+local denied, absent = journal.load(17)
+assert(not denied.ok and denied.reason == "Unavailable" and absent == nil)
+local deniedWrite = journal.enqueue(17, "budget", 48, 40)
+assert(not deniedWrite.ok and deniedWrite.reason == "Unavailable")
+assert(reads == initialReads and calls == initialCalls, "backend touched with no read budget")
+for _, invalid in { -1, math.huge, 0/0 } do
+    readBudget = invalid
+    assert(not journal.load(17).ok and reads == initialReads)
+end
+brokenProbe = true
+assert(not journal.load(17).ok and reads == initialReads)
+brokenProbe = false
+readBudget, writeBudget = 1, 0
+assert(journal.load(17).ok and reads == initialReads + 1)
+assert(not journal.enqueue(17, "budget", 48, 40).ok and calls == initialCalls)
+writeBudget = 1
+assert(journal.enqueue(17, "budget", 48, 40).ok)
+writeBudget = 0
+local delayed = restarted.resume(17)
+assert(not delayed.ok and delayed.reason == "Unavailable")
+assert(calls == initialCalls + 1 and writes == 3)
+writeBudget = 1
+assert(restarted.resume(17).ok and writes == 4)
+assert(restarted.resume(17).ok and writes == 4)
+local final, balance = restarted.load(17)
+assert(final.ok and balance and balance.gold == 80 and balance.level == 3 and balance.xp == 1)
 print("Reward store adapter checks passed")
