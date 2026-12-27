@@ -2,6 +2,8 @@
 
 Status: **D04 handoff for Copilot U01**, updated with Joshua’s 27 Dec 2026 **Approved owner decisions** for victory countdown and Skip. Docs only. Not implemented. No Studio playtest has been run.
 
+**27 Dec 2026 combat HUD ruling (Joshua):** keep the compact ability bar and hide the Foes list, text attack-tell box, flag chips, missed-billboard HP rows, and combat Run label during normal Floor 1 fights. Stalker HP stays on world BillboardGui bars. Attack tells stay on pose and the server floor shape. A Boss phase may still show a top-center boss bar. This ruling overrides the combat tell-timer, flag, enemy-list, and Run-label HUD rows below until a later owner decision restores them.
+
 This file tells U01 how to present Slice 0 (Sanctuary + Floor 1) from contracts that already exist on `main` (`d366633`). It does **not** add remotes, state fields, rejection codes, or gameplay rules. It does **not** edit [API_CONTRACTS.md](API_CONTRACTS.md) or Luau. Astra owns the shared run / victory-deadline / Skip contract. U01 binds to that contract after it exists and must not invent a parallel remote.
 
 Authority order if two files disagree: [API_CONTRACTS.md](API_CONTRACTS.md) and [src/shared/Types.luau](../src/shared/Types.luau), then recorded C01–C23 in [A01_CONTRACT_DECISIONS.md](A01_CONTRACT_DECISIONS.md), then [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md), then D02/D03 presentation briefs. This handoff copies those identifiers. It does not retune them.

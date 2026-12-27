@@ -194,10 +194,6 @@ function Theme.hudLayout(width: number, height: number): {[string]: LayoutRect}
 	local actionsH = 48
 	local actionsY = viewH - margin - actionsH
 	local vitalsBottom = vitalsTop + vitalsH
-	if vitalsBottom + 24 > actionsY then
-		actionsH = math.max(48, actionsY - vitalsBottom - 24)
-		actionsY = viewH - margin - actionsH
-	end
 	local sanctW = math.min(math.floor(viewW * 0.88), 640)
 	local sanctTop = vitalsBottom + margin
 	local sanctBottom = viewH - margin

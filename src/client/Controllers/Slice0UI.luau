@@ -49,26 +49,6 @@ export type RunChanged = {
     boss: {name: string, health: number, maxHealth: number}? ,
 }
 
-export type TellChanged = {
-    sourceId: string,
-    tellId: string,
-    duration: number,
-    startedAt: number,
-}
-
-local function tellLabelText(tellId: string): string
-    if tellId == "StalkerSwipe" then return "Stalker Swipe" end
-    if tellId == "StalkerLunge" then return "Stalker Lunge" end
-    if tellId == "StalkerRecover" then return "Stalker Recover" end
-    return tellId
-end
-
-local function formatTell(tell: TellChanged, remaining: number, narrow: boolean): string
-    local label = tellLabelText(tell.tellId)
-    local cue = Theme.tellCue(tell.tellId, narrow)
-    return cue .. " " .. label .. "  " .. string.format("%.1f", math.max(0, remaining)) .. "s"
-end
-
 local function createText(parent: Instance, name: string, text: string, size: number, position: UDim2?, anchor: Vector2?)
     local label = Instance.new("TextLabel")
     label.Name = name
@@ -183,15 +163,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local streamRevisions: {[string]: number} = {}
     local latestState: StateChanged? = nil
     local latestRun: RunChanged? = nil
-    local latestTell: TellChanged? = nil
-    local activeEncounterId: string? = nil
     local enemyBars: {[string]: BillboardGui?} = {}
     local flameSelected = false
     local actionButtons: {[string]: TextButton} = {}
     local actionKeyLabels: {[string]: TextLabel} = {}
     local actionSweeps: {[string]: Frame?} = {}
     local actionCooldownLabels: {[string]: TextLabel?} = {}
-    local enemyFallbackRows: {[string]: Frame?} = {}
     local cooldownPeaks: {[string]: number?} = {}
 
     local gui = Instance.new("ScreenGui")
@@ -238,6 +215,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     enemiesTitle.Size = UDim2.new(1, 0, 0, 18)
     enemiesTitle.LayoutOrder = 1
     Theme.styleLabel(enemiesTitle, 14, "gold", true)
+    enemiesTitle.Visible = false
     local bossLabel = createText(enemyPanel, "Boss", "", 13)
     bossLabel.Size = UDim2.new(1, 0, 0, 16)
     bossLabel.AutomaticSize = Enum.AutomaticSize.Y
@@ -245,25 +223,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
     bossLabel.LayoutOrder = 2
     Theme.styleLabel(bossLabel, 13, "gold", false)
     bossLabel.Visible = false
-    local enemyFallback = Instance.new("Frame")
-    enemyFallback.Name = "EnemyFallback"
-    enemyFallback.BackgroundTransparency = 1
-    enemyFallback.Size = UDim2.new(1, 0, 0, 0)
-    enemyFallback.AutomaticSize = Enum.AutomaticSize.Y
-    enemyFallback.LayoutOrder = 3
-    enemyFallback.Visible = false
-    enemyFallback.Parent = enemyPanel
-    local enemyFallbackLayout = Instance.new("UIListLayout")
-    enemyFallbackLayout.Padding = UDim.new(0, 4)
-    enemyFallbackLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    enemyFallbackLayout.Parent = enemyFallback
-    local tellLabel = createText(enemyPanel, "Tell", "", 13)
-    tellLabel.Size = UDim2.new(1, 0, 0, 18)
-    tellLabel.AutomaticSize = Enum.AutomaticSize.Y
-    tellLabel.TextWrapped = true
-    tellLabel.LayoutOrder = 4
-    Theme.styleLabel(tellLabel, 13, "ember", false)
-    tellLabel.Visible = false
 
     local sanctuary = createPanel(gui, "Sanctuary", UDim2.fromScale(0.86, 0.58), UDim2.fromScale(0.5, 0.58), Vector2.new(0.5, 0.5))
     local sanctuaryConstraint = Instance.new("UISizeConstraint")
@@ -405,8 +364,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         keyBadge.Size = UDim2.fromScale(1, 0.38)
         keyBadge.TextXAlignment = Enum.TextXAlignment.Center
         Theme.styleLabel(keyBadge, 10, "gold", false)
-        local cooldownLabel = createText(button, "Cooldown", "", 10, UDim2.fromScale(0, 0.04))
-        cooldownLabel.Size = UDim2.fromScale(1, 0.52)
+        local cooldownLabel = createText(button, "Cooldown", "", 10, UDim2.fromScale(0, 0.56))
+        cooldownLabel.Size = UDim2.fromScale(1, 0.38)
         cooldownLabel.TextXAlignment = Enum.TextXAlignment.Center
         Theme.styleLabel(cooldownLabel, 10, "ivory", false)
         local sweep = Instance.new("Frame")
@@ -432,6 +391,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local flagsLabel = createText(flags, "FlagsLabel", "", 13, UDim2.fromOffset(12, 12))
     flagsLabel.Size = UDim2.new(1, -24, 0, 50)
     flagsLabel.TextXAlignment = Enum.TextXAlignment.Center
+    flagsLabel.Visible = false
 
     local reject = createPanel(gui, "Reject", UDim2.fromScale(0.24, 0.07), UDim2.fromScale(0.02, 0.98), Vector2.new(0, 1))
     reject.Visible = false
@@ -545,17 +505,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
     end
 
-    local function clearEnemyFallback()
-        for _, row in pairs(enemyFallbackRows) do
-            if row ~= nil then
-                row:Destroy()
-            end
-        end
-        table.clear(enemyFallbackRows)
-        enemyFallback.Visible = false
-        enemyFallback.Size = UDim2.new(1, 0, 0, 0)
-    end
-
     local function clearEnemyBars()
         for _, billboard in pairs(enemyBars) do
             if billboard ~= nil then
@@ -563,31 +512,15 @@ function Slice0UI.new(combat: CombatInput?): Controller
             end
         end
         table.clear(enemyBars)
-        clearEnemyFallback()
         enemiesTitle.Text = Theme.foeTitle(0)
     end
 
-    local function refreshEnemyFallback(enemies: {EnemySnapshot})
-        local living = 0
-        local seen: {[string]: boolean} = {}
-        for _, enemy in ipairs(enemies) do
-            if not seen[enemy.enemyId] then
-                seen[enemy.enemyId] = true
-                living += 1
-            end
-        end
-        local title = Theme.foeTitle(living)
-        if enemiesTitle.Text ~= title then
-            enemiesTitle.Text = title
-        end
+    local function refreshEnemyFallback(_enemies: {EnemySnapshot})
         local inCombat = latestRun ~= nil
             and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
             and sanctuary.Visible == false
         enemyPanel.Visible = inCombat and bossLabel.Visible
         enemiesTitle.Visible = false
-        tellLabel.Visible = false
-        enemyFallback.Visible = false
-        clearEnemyFallback()
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -795,12 +728,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
         vitals.Visible = true
 
-        local flagText: {string} = {}
-        if state.isDodging then table.insert(flagText, "[DODGE]") end
-        if state.isParrying then table.insert(flagText, "[PARRY]") end
-        if state.isBlocking then table.insert(flagText, "[BLOCK]") end
-        if state.isStunned then table.insert(flagText, "[STUN]") end
-        flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else ""
         flags.Visible = false
 
         if UIState.isVictoryRecoveryState(victoryRecoveryAsked, victoryRecoveryRevisionAtAsk, state.revision) then
@@ -857,12 +784,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
             return
         end
         local run = snapshot :: RunChanged
-        if run.encounterId ~= nil and run.encounterId ~= activeEncounterId then
-            activeEncounterId = run.encounterId
-            latestTell = nil
-            tellLabel.Text = ""
-            tellLabel.Visible = false
-        end
         if victoryRecoveryAsked then
             victoryRecoveryGotRun = true
         end
@@ -911,9 +832,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
 
         if run.phase == "Cleared" or run.phase == "Defeat" or run.phase == "Conquest" then
-            latestTell = nil
-            tellLabel.Text = ""
-            tellLabel.Visible = false
             if run.phase == "Cleared" then
                 resultLabel.Text = Theme.copy.floorClear
             elseif run.phase == "Defeat" then
@@ -1024,12 +942,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
             end
         end
         refreshEnemyFallback(run.enemies)
-        local tell = latestTell
-        if tell ~= nil and not seenEnemyIds[tell.sourceId] and run.boss == nil then
-            latestTell = nil
-            tellLabel.Text = ""
-            tellLabel.Visible = false
-        end
     end
 
     function self.init()
@@ -1070,16 +982,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 parent.OnClientEvent:Connect(updateState)
             elseif parent.Name == "RunChanged" then
                 parent.OnClientEvent:Connect(updateRun)
-            elseif parent.Name == "CombatTell" then
-                parent.OnClientEvent:Connect(function(snapshot: any)
-                    if not UIState.isTellSnapshot(snapshot) then
-                        return
-                    end
-                    latestTell = snapshot
-                    tellLabel.Visible = false
-                    local view = gui.AbsoluteSize
-                    tellLabel.Text = formatTell(snapshot, snapshot.duration, view.X > 1 and view.X < 700)
-                end)
             elseif parent.Name == "ActionRejected" then
                 parent.OnClientEvent:Connect(function(snapshot: any)
                     if not UIState.isRejectSnapshot(snapshot) then
@@ -1281,8 +1183,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             if cooldownLabel ~= nil then
                                 cooldownLabel.Text = string.format("%.1f", remaining)
                             end
+                            local keyBadge = actionKeyLabels[actionId]
+                            keyBadge.Visible = false
                             if glyph ~= nil and glyph:IsA("TextLabel") then
-                                glyph.Visible = false
+                                glyph.Visible = true
                             end
                             if sweep ~= nil then
                                 sweep.Visible = true
@@ -1294,6 +1198,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             if cooldownLabel ~= nil then
                                 cooldownLabel.Text = ""
                             end
+                            local keyBadge = actionKeyLabels[actionId]
+                            keyBadge.Visible = keyBadge.Text ~= ""
                             if glyph ~= nil and glyph:IsA("TextLabel") then
                                 glyph.Visible = true
                             end
@@ -1303,19 +1209,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             end
                             button.AutoButtonColor = false
                         end
-                    end
-                end
-                local tell = latestTell
-                if tell ~= nil then
-                    local remaining = tell.duration - (serverTime - tell.startedAt)
-                    if remaining > 0 then
-                        tellLabel.Visible = false
-                        local view = gui.AbsoluteSize
-                        tellLabel.Text = formatTell(tell, remaining, view.X > 1 and view.X < 700)
-                    else
-                        tellLabel.Text = ""
-                        tellLabel.Visible = false
-                        latestTell = nil
                     end
                 end
                 local run = latestRun

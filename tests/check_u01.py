@@ -65,11 +65,10 @@ assert "StarterBadge" in ui
 assert 'Theme.styleButton(gate, "ember")' in ui
 assert "BillboardGui" in ui
 assert "ASCENDEnemyBar" in ui
-assert "EnemyFallback" in ui
 assert "enemyPanel.AutomaticSize" in ui
-assert "tellLabel.LayoutOrder = 4" in ui
-assert "tellLabel.TextWrapped = true" in ui
-assert "Theme.tellCue" in ui
+assert 'Name = "EnemyFallback"' not in ui
+assert "tellLabel" not in ui
+assert "Theme.tellCue" in theme
 assert "enemyDisplayName" in theme
 assert "card.Selectable = false" in ui
 assert "refreshEnemyFallback" in ui
@@ -78,7 +77,7 @@ assert "actions.BackgroundTransparency = 1" in ui
 assert "actionsConstraint.MaxSize = Vector2.new(280, 48)" in ui
 assert "flags.Visible = false" in ui
 assert "enemyPanel.Visible = inCombat and bossLabel.Visible" in ui
-assert "tellLabel.Visible = true" not in ui
+assert 'parent.Name == "CombatTell"' not in ui
 assert "runPanel.Visible = false" in ui
 assert "LastInputTypeChanged" in ui
 assert "Theme.keybindLabel" in ui
