@@ -99,6 +99,8 @@ Enum = {
 	SurfaceType = { Smooth = "Smooth" },
 	Technology = { Future = "Future", ShadowMap = "ShadowMap" },
 	HighlightDepthMode = { Occluded = "Occluded" },
+	EasingStyle = { Sine = "Sine" },
+	EasingDirection = { InOut = "InOut" },
 }
 
 local function signal()
@@ -270,9 +272,19 @@ TweenService = {
 	end,
 }
 
+local delayed: { () -> () } = {}
+
+function flushDelayed()
+	local pending = delayed
+	delayed = {}
+	for _, fn in pending do
+		fn()
+	end
+end
+
 task = {
-	delay = function(_seconds: number, _fn: () -> ())
-		-- Keep delayed fade completion from racing the tell-cancel test.
+	delay = function(_seconds: number, fn: () -> ())
+		table.insert(delayed, fn)
 	end,
 	wait = function() end,
 	spawn = function(_fn: () -> ()) end,

@@ -57,6 +57,8 @@ def static_checks() -> None:
         raise SystemExit("StalkerLook must add the tiny aura glow")
     if "tween:Cancel()" not in look:
         raise SystemExit("StalkerLook must cancel spawn fade tweens before a tell")
+    if "model.Destroying:Connect" not in look or "function cleanup" not in look:
+        raise SystemExit("StalkerLook must clear tween tables when a model is destroyed")
     if 'highlight.Name = "StalkerRim"' in look:
         raise SystemExit("StalkerLook must use one Highlight")
     builder = (ROOT / "src/server/Art/WorldBuilder.luau").read_text(encoding="utf-8")

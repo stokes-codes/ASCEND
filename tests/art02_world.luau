@@ -283,6 +283,43 @@ test("a tell during spawn fade cancels tweens and restores target transparency",
 	equal(shell.Transparency, Theme.aura.shellTransparency, "tell restores aura shell")
 end)
 
+test("destroying a Stalker clears fade and idle tween tables", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	model.Parent = folder
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	Modules.StalkerLook.playMaterialize(model)
+	Modules.StalkerLook.startIdle(model)
+	if Modules.StalkerLook.trackedCount() < 1 then
+		error("expected tracked fade or idle tweens")
+	end
+	model:Destroy()
+	equal(Modules.StalkerLook.trackedCount(), 0, "tween tables after destroy")
+end)
+
+test("spawn fade delay starts idle only when no tell cancelled it", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	model.Parent = folder
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	Modules.StalkerLook.playMaterialize(model)
+	flushDelayed()
+	local shell = model:FindFirstChild("StalkerAuraShell")
+	equal(shell.Transparency, Theme.aura.shellTransparency, "idle starts from visible shell")
+	model:Destroy()
+	equal(Modules.StalkerLook.trackedCount(), 0, "delay path cleanup")
+end)
+
 test("arena VFX pools are destroyed with the arena model", function()
 	Theme.resetOptions()
 	local folder = Instance.new("Folder")

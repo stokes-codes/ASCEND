@@ -10,6 +10,21 @@ local fadeTweens: { [Model]: { Tween } } = {}
 local idleTweens: { [Model]: Tween } = {}
 local MATERIALIZE_SECONDS = 0.35
 
+local function cleanup(model: Model)
+	local tweens = fadeTweens[model]
+	if tweens then
+		for _, tween in tweens do
+			tween:Cancel()
+		end
+		fadeTweens[model] = nil
+	end
+	local idle = idleTweens[model]
+	if idle then
+		idle:Cancel()
+		idleTweens[model] = nil
+	end
+end
+
 local function colorOf(rgb: Theme.Rgb): Color3
 	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
 end
@@ -140,6 +155,9 @@ local function apply(model: Model, root: BasePart, collisionGroup: string)
 	end
 
 	applyAura(model, root, collisionGroup)
+	model.Destroying:Connect(function()
+		cleanup(model)
+	end)
 end
 
 local function startIdle(model: Model)
@@ -215,11 +233,26 @@ local function playMaterialize(model: Model)
 	end
 	fadeTweens[model] = tweens
 	task.delay(MATERIALIZE_SECONDS, function()
-		if model.Parent and fadeTweens[model] then
-			finishMaterialize(model)
-			startIdle(model)
+		if fadeTweens[model] then
+			if model.Parent then
+				finishMaterialize(model)
+				startIdle(model)
+			else
+				cleanup(model)
+			end
 		end
 	end)
+end
+
+local function trackedCount(): number
+	local count = 0
+	for _ in fadeTweens do
+		count += 1
+	end
+	for _ in idleTweens do
+		count += 1
+	end
+	return count
 end
 
 return table.freeze({
@@ -228,5 +261,7 @@ return table.freeze({
 	materialize = materialize,
 	finishMaterialize = finishMaterialize,
 	playMaterialize = playMaterialize,
+	cleanup = cleanup,
+	trackedCount = trackedCount,
 	materializeSeconds = MATERIALIZE_SECONDS,
 })

@@ -217,6 +217,7 @@ end
 local function remove(body: StalkerBody, died: boolean)
     clearMarkings(body)
     if not died then
+        StalkerLook.cleanup(body.model)
         body.model:Destroy()
         return
     end
