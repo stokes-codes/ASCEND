@@ -1,14 +1,47 @@
 # Slice 0 — first playable vertical slice (proposal)
 
-Status: **D01 proposal**. Not approved. Not implemented. Balance numbers are provisional until a Studio playtest.
+Status: **D01 proposal**, except the three **Approved owner decisions** below. Not implemented. Balance numbers are provisional until a Studio playtest.
 
 This document is the Milestone 0 design for the first playable loop. It sits in front of the five-floor prototype in [MILESTONE_1_FIVE_FLOOR.md](MILESTONE_1_FIVE_FLOOR.md). [GAME_DESIGN.md](GAME_DESIGN.md) remains the long-term design source of truth. [API_CONTRACTS.md](API_CONTRACTS.md) remains the shared interface contract. Nothing here changes those files or the Luau type modules.
+
+## Approved owner decisions (27 Dec 2026)
+
+Source: [Joshua, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8126366571). These three items are **Approved owner decisions**. They are distinct from the remaining D01 proposals in this file. They supersede the earlier 2.0 s victory-return proposal and any 10 s reward-retry cutoff. Defeat still uses the approved 2.0 s Sanctuary respawn.
+
+This record does not add remotes, type fields, or Luau. Astra owns the shared run / victory-deadline / Skip contract. U01 binds to that contract and must not invent a parallel remote. Until durable reward recovery exists, it is a **blocker**. Do not claim production readiness.
+
+### 1. Victory precedence (Approved)
+
+- Victory takes priority if the final enemy and the player are defeated in the same authoritative encounter resolution step.
+- Keep ordinary defeat behavior for earlier player deaths. Award victory only once.
+- Require deterministic tests for both resolution orders (final enemy first, then player; player first, then final enemy) and for stale or later damage after that step.
+
+### 2. Victory countdown and Skip (Approved)
+
+Supersedes the earlier 2-second victory return.
+
+- On victory (`Cleared`), display a 5-second decreasing/sliding progress bar with the remaining countdown and a clear **Skip** button.
+- At zero, automatically return to Sanctuary.
+- Clicking or tapping Skip returns immediately. Keyboard, touch, and controller must all reach Skip.
+- Defeat has no victory countdown. Defeat keeps ordinary defeat/return behavior (2.0 s, then Sanctuary).
+- The server owns the victory state, deadline, and transition. Accept Skip only from that run’s owner in the victory phase, idempotently. Ignore stale, duplicate, or cross-player requests.
+- The client displays the server deadline. The client is not the authority.
+- Skip and the countdown are not paid features.
+
+### 3. Reliable reward recovery (Approved)
+
+Replaces any 10-second cutoff that can lose rewards.
+
+- Reliable reward recovery is required.
+- Do not tie rewards or their retries to the countdown, Skip, or arena lifetime.
+- Require a stable transaction ID, idempotent application, a durable pending/recovery design across disconnects and server restarts, and partial-failure handling without double granting.
+- If durable recovery is not ready, mark it as a blocker and do not claim production readiness.
 
 ## Purpose
 
 Prove that third-person combat in ASCEND is readable, responsive, and worth expanding. Joshua should be able to play one short floor, die, and return to Sanctuary, then say whether the loop feels fun.
 
-Slice 0 is a feel gate. It is not the five-floor prototype, not persistence, and not the shop.
+Slice 0 is a feel gate. It is the first playable loop in front of the five-floor prototype. Shop stays out. Starter choice stays session-scoped. Durable pending reward recovery after a clear is an approved requirement and a blocker until it exists.
 
 ## Scope
 
@@ -26,7 +59,7 @@ Out of scope for Slice 0:
 - Lightning and Frost.
 - AshCantor, VaultWarden, HollowSentinel.
 - Floors 2–5, rest rooms, merchants, relics, skill trees.
-- Live DataStores, purchases, Soul Shards, Ascension Crystals.
+- Live DataStores for full profile persistence, purchases, Soul Shards, Ascension Crystals. Durable pending/recovery for a cleared encounter remains required; until it exists, it is a blocker.
 - Co-op.
 - Permanent checkpoints.
 
@@ -50,8 +83,8 @@ Lightning is the better mobility fantasy and Frost is the better control fantasy
 2. Choose Flame if the session has no starter yet (`ChoosePower`).
 3. Enter the tower (`StartRun` with `modeId = "Solo"`).
 4. Fight Floor 1 until every HollowStalker is dead, or until the player dies.
-5. On floor clear, return to Sanctuary with earned XP and Gold from that encounter. Slice 0 has no Floor 2.
-6. On death, respawn in Sanctuary at full health and mana, same session Flame, no purchase prompt.
+5. On floor clear, phase becomes `Cleared`. Show the 5-second victory countdown and Skip. At zero, or immediately on Skip, the server returns the player to Sanctuary. Earned XP and Gold recover independently of the countdown, Skip, and arena lifetime. Slice 0 has no Floor 2.
+6. On death, respawn in Sanctuary at full health and mana, same session Flame, no purchase prompt. No victory countdown on defeat.
 
 Disconnects must not count as defeat and must not grant rewards.
 
@@ -71,6 +104,7 @@ Placeholder parts are acceptable. Original names and layout only.
 - Player enters at the south gate.
 - Encounter `F1-Stalkers`: four HollowStalkers. Two spawn immediately. Two spawn when the first pair is dead or after 8 seconds, whichever comes first.
 - Floor clears only after the second wave has spawned **and** every HollowStalker is dead, including deaths from Burn after the last `ApplyDamage` return. `GetAliveCount == 0` between waves is not a clear.
+- If the final HollowStalker and the player are defeated in the same authoritative resolution step, victory wins. An earlier player death stays ordinary defeat. Award victory only once. Stale or later damage after that step does not change the result.
 - No boss. No loot chests. No paid prompts.
 
 Lighting must keep enemy tells readable. Reduced-effects mode may simplify particles; tell shapes and timing stay.
@@ -183,9 +217,21 @@ Block is in the approved action list. Slice 0 includes a simple hold Block so U0
 
 Respawn target: under 3 seconds from death to controllable Sanctuary spawn.
 
+## Victory return (Slice 0)
+
+Approved owner decision. Supersedes the earlier 2.0 s victory return.
+
+1. Floor clear sets phase `Cleared`. Combat stops. Victory is awarded once.
+2. Server publishes a 5.0 s victory deadline. The HUD shows a decreasing/sliding progress bar, the remaining countdown, and **Skip**.
+3. At zero, the server returns the player to Sanctuary automatically.
+4. Skip from the run owner in `Cleared` returns immediately. Repeat, stale, or other-player Skip requests are ignored.
+5. The client renders remaining time from the server deadline and `workspace:GetServerTimeNow()`. It does not run its own return timer as authority.
+6. Defeat does not show this countdown or Skip. Defeat keeps the 2.0 s Sanctuary respawn above.
+7. Rewards are not gated on the countdown reaching zero, on Skip, or on the arena still being open.
+
 ## Rewards (Slice 0)
 
-Earned currency only. Deterministic. Server-owned transaction ID per encounter.
+Earned currency only. Deterministic. Server-owned transaction ID per encounter. Reliable recovery is required. A 10-second cutoff that can lose rewards is superseded.
 
 | Event | XP | Gold |
 |---|---|---|
@@ -196,7 +242,9 @@ Earned currency only. Deterministic. Server-owned transaction ID per encounter.
 
 Floor-clear Gold 40 is four basic-enemy equivalents at the [ECONOMY.md](ECONOMY.md) illustrative 10 Gold, paid once on clear so a wipe cannot farm partial kills. XP 48 is four kills × 12.
 
-Grant order on clear: reserve transaction → GrantExperience → GrantGold → mark floor complete. Follow the approved partial-failure rules in [API_CONTRACTS.md](API_CONTRACTS.md).
+Grant order on clear: reserve transaction → GrantExperience → GrantGold → mark floor complete. Follow the approved partial-failure rules in [API_CONTRACTS.md](API_CONTRACTS.md). Retry only missing work with the same transaction ID. Duplicate application must not grant twice.
+
+Do not tie the grant or its retries to the victory countdown, Skip, or arena lifetime. A pending clear grant must survive disconnect and server restart through a durable pending/recovery design. An unfinished encounter still grants nothing. Until that durable recovery exists, treat it as a blocker and do not claim production readiness.
 
 XP and level may increment when the Milestone 1 curve is crossed. Slice 0 combat stats stay fixed. Slice 0 does not require a skill tree.
 
@@ -213,9 +261,10 @@ U01 can ship a debug HUD if art is not ready. Required readable data:
 - Each living enemy’s health / max health
 - Active tell: which enemy, which tell, remaining wind-up
 - Death and Sanctuary return
+- On victory: 5-second decreasing/sliding progress bar, remaining countdown from the server deadline, and a clear Skip button
 - Action rejection reason for the local player (short, non-spammy)
 
-Keyboard, touch, and controller must all be able to Basic, Dodge, Parry, Block, and Skill1. Timing cues cannot rely on color alone.
+Keyboard, touch, and controller must all be able to Basic, Dodge, Parry, Block, Skill1, and Skip. Timing cues cannot rely on color alone. Skip is not a paid control.
 
 ## Acceptance criteria
 
@@ -232,11 +281,16 @@ Slice 0 is acceptable only when all of the following are true on a Studio playte
 - [ ] Enemy tells appear before damage.
 - [ ] Parry success negates the hit and staggers the Stalker.
 - [ ] Dodge i-frames can avoid a telegraphed hit.
-- [ ] Health reaching 0 ends the run and returns the player to Sanctuary at full health and mana.
+- [ ] Health reaching 0 ends the run and returns the player to Sanctuary at full health and mana. Defeat shows no victory countdown.
+- [ ] Same-step final-enemy and player defeat awards victory once. Earlier player death stays ordinary defeat. Deterministic tests cover both orders and stale/later damage.
+- [ ] Victory shows a 5-second decreasing/sliding progress bar, remaining countdown, and Skip. At zero the server returns to Sanctuary. Skip returns immediately on keyboard, touch, and controller.
+- [ ] The client renders the server deadline. Skip is accepted only from that run’s owner in `Cleared`, idempotently. Stale, duplicate, and cross-player Skip requests are ignored.
 - [ ] Death grants no Floor 1 rewards. Clear grants 48 XP and 40 Gold once.
 - [ ] Replaying the clear transaction does not grant twice.
-- [ ] Disconnect during Floor 1 grants nothing and does not count as a recorded defeat reward skip exploit.
-- [ ] No purchase UI appears on death or clear.
+- [ ] Rewards and retries are independent of countdown, Skip, and arena lifetime. Partial failure retries only missing work. Disconnect or restart after a clear must not lose the pending grant once durable recovery exists.
+- [ ] Disconnect during an unfinished Floor 1 grants nothing and does not count as a recorded defeat reward skip exploit.
+- [ ] No purchase UI appears on death, clear, countdown, or Skip.
+- [ ] Durable reward recovery is a blocker until it exists. Do not claim production readiness without it.
 
 ### Feel (Joshua)
 
@@ -249,6 +303,7 @@ Pass the feel gate only if Joshua agrees with all of these:
 - [ ] Flame hits feel connected to the swing or cone, not delayed or random.
 - [ ] Mana and cooldowns stop me from holding one button, without making me wait around.
 - [ ] Death is clear and returning to Sanctuary is quick enough to try again.
+- [ ] Victory countdown and Skip are readable, and Skip is easy to reach on the device I am using.
 - [ ] I want to run Floor 1 again.
 
 If any feel item fails, do not start Milestone 1 content expansion. Tune Slice 0 first.
@@ -266,11 +321,13 @@ Use a disposable Baseplate. Do not publish. Record the commit SHA, device, and r
 7. Clear using at least three successful parries. Confirm stagger.
 8. Hold Block through a swipe. Confirm reduced damage and mana drain.
 9. Spend mana to 0. Confirm Skill1 and Dodge reject with `InsufficientMana` and Block drops.
-10. Die on purpose. Confirm Sanctuary respawn, full resources, Flame still selected, no Gold/XP from the failed run, no purchase prompt.
-11. Clear again. Confirm 48 XP and 40 Gold once. Repeat the completion path if a debug retry exists; totals must not double.
-12. Spam Basic faster than 8/s. Confirm `RateLimited` and no extra hits.
-13. Repeat steps 5 and 10 on a second input device if available.
-14. Stop Play, start Play again. Session Flame resets until persistence exists.
+10. Die on purpose. Confirm Sanctuary respawn after 2.0 s, full resources, Flame still selected, no Gold/XP from the failed run, no purchase prompt, and no victory countdown.
+11. Clear again. Confirm phase `Cleared`, 5-second countdown bar, remaining time, and Skip. Let the countdown reach zero and confirm Sanctuary return. Confirm 48 XP and 40 Gold once. Repeat the completion path if a debug retry exists; totals must not double.
+12. Clear again and Skip. Confirm immediate Sanctuary return. Repeat Skip on a second input device if available. Confirm a second Skip does nothing extra.
+13. Spam Basic faster than 8/s. Confirm `RateLimited` and no extra hits.
+14. Repeat steps 5 and 10 on a second input device if available.
+15. Stop Play, start Play again. Session Flame resets until persistence exists.
+16. If a debug path can defeat the last Stalker and the player in the same resolution step, confirm victory once. Confirm an earlier player death stays Defeat.
 
 ## Exit to Milestone 1
 
@@ -280,5 +337,7 @@ Slice 0 is done when acceptance and feel gates pass and Joshua approves. Then Mi
 
 - No Studio playtest has been run for this proposal.
 - Greybox art and audio are placeholders.
-- Persistence is out of scope; starter choice is session-scoped per approved contracts.
+- Persistence is out of scope for starter choice; starter choice is session-scoped per approved contracts.
+- Durable reward recovery across disconnects and server restarts is approved and still unimplemented. Until it exists, it is a blocker. Do not claim production readiness.
+- Astra still owns the shared Skip / victory-deadline contract. This file does not name a new remote.
 - Numbers will move after Joshua’s feel pass.

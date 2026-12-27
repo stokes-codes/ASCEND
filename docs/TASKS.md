@@ -47,6 +47,18 @@ Use current main as the base. Coordinate C16 consumers before integrating input.
 Keep character auto-loading enabled until the complete [C22 spawn change](A01_CONTRACT_DECISIONS.md#implementation-sequence).
 Slice 0 precedes the five-floor milestone. Joshua reviews each merge.
 
+## Approved Slice 0 owner decisions — 27 Dec 2026
+
+Recorded from [Joshua, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8126366571). Docs only in this change. No Luau, tests, or Bootstrap edits. No Studio playtest.
+
+1. **Victory precedence.** Same-step final-enemy and player defeat awards victory. Earlier player deaths stay ordinary defeat. Award victory only once. Deterministic tests for both orders and stale/later damage.
+2. **Victory countdown and Skip.** Supersedes the earlier 2.0 s victory return. On victory: 5-second decreasing/sliding progress bar, remaining countdown, and Skip. Auto-return at zero. Skip returns immediately on keyboard, touch, and controller. No countdown on defeat. Server owns state, deadline, and transition. Not a paid feature.
+3. **Reliable reward recovery.** Replaces any 10 s cutoff. Rewards and retries are independent of countdown, Skip, and arena lifetime. Stable transaction ID, idempotent grants, durable pending/recovery across disconnects and restarts, partial-failure without double grant. **Blocker** until durable recovery exists. Do not claim production readiness.
+
+Details and U01 acceptance: [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026), [U01_HUD_AND_ONBOARDING_HANDOFF.md](U01_HUD_AND_ONBOARDING_HANDOFF.md), [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md). Astra owns the shared Skip contract. This docs change does not add remotes or change G01 / B01 / U01 / A02 assignments.
+
+Checks for this docs change: `git diff --check`. Not run: Luau tests, Rojo build, Roblox Studio.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
