@@ -17,11 +17,13 @@ rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/combat.luau
 luau tests/combat_service.luau
+luau tests/enemy_service.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
+luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
-luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Network/*.luau tests/*.luau
+luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Network/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -52,6 +54,12 @@ encounter binding, defeat, respawn and server stalls. Request validation and the
 request limit belong to the C23 adapter check.
 `Combat/Roblox/CombatRuntime` is only type checked. Its dash distance, walk speed,
 character loading and frame loop need Studio once it is registered.
+
+The enemy check drives EnemyService and HollowStalker the same way: waves, the C18
+clear signal, tells, swipe and lunge hits, seeded waits, stagger and lost bodies.
+Its last tests join them to the real CombatService. `Enemies/Roblox` is only type
+checked. Bodies, walking, pathfinding, collision groups, lunge distance and floor
+markings need Studio.
 
 ### Full source type checking
 

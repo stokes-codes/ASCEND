@@ -8,12 +8,15 @@ local Workspace = game:GetService("Workspace")
 
 local CombatService = require("../CombatService")
 local Tuning = require("../Tuning")
+local groundDash = require("./groundDash")
 local ServiceTypes = require("../../ServiceTypes")
 
 export type Runtime = {
     service: ServiceTypes.CombatService,
     -- Absolute server times for StateChanged.cooldownEndsAt. CombatState has no field for them.
     getCooldownEndsAt: (player: Player) -> { [string]: number }?,
+    -- The living player bound to an encounter, for EnemyRuntime.
+    getEncounterPlayer: (encounterId: string) -> Player?,
     -- Register with Lifecycle.boot.
     component: { name: string, init: () -> (), start: () -> () },
 }
@@ -21,32 +24,6 @@ export type Runtime = {
 local function getRoot(player: Player): BasePart?
     local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
     return if root and root:IsA("BasePart") then root else nil
-end
-
--- The owning client simulates its character, so the dash is a replicated constraint, not a position write.
-local function dash(player: Player, direction: vector, distance: number, duration: number)
-    local root = getRoot(player)
-    if not root then
-        return
-    end
-    local speed = distance / duration
-    local attachment = Instance.new("Attachment")
-    attachment.Name = "DodgeAttachment"
-    attachment.Parent = root
-    local velocity = Instance.new("LinearVelocity")
-    velocity.Name = "DodgeVelocity"
-    velocity.Attachment0 = attachment
-    velocity.RelativeTo = Enum.ActuatorRelativeTo.World
-    velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-    velocity.PrimaryTangentAxis = Vector3.xAxis
-    velocity.SecondaryTangentAxis = Vector3.zAxis
-    velocity.PlaneVelocity = Vector2.new(direction.x * speed, direction.z * speed)
-    velocity.MaxForce = math.huge
-    velocity.Parent = root
-    task.delay(duration, function()
-        velocity:Destroy()
-        attachment:Destroy()
-    end)
 end
 
 local function create(
@@ -91,7 +68,13 @@ local function create(
         getPing = function(player: Player): number
             return player:GetNetworkPing()
         end,
-        dash = dash,
+        -- The owning client simulates its character, so the dash is a replicated constraint, not a position write.
+        dash = function(player: Player, direction: vector, distance: number, duration: number)
+            local root = getRoot(player)
+            if root then
+                groundDash(root, direction, distance, duration)
+            end
+        end,
         setMoveMultiplier = function(player: Player, multiplier: number)
             moveMultipliers[player] = multiplier
             applyMoveSpeed(player)
@@ -140,6 +123,7 @@ local function create(
     return {
         service = service,
         getCooldownEndsAt = combat.GetCooldownEndsAt,
+        getEncounterPlayer = combat.GetEncounterPlayer,
         component = {
             name = "Combat",
             init = function() end,
