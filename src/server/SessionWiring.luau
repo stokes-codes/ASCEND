@@ -5,6 +5,7 @@ local root = game:GetService("ReplicatedStorage").ASCEND
 local TowerWiring = require(script.Parent.TowerWiring)
 local StarterPower = require(script.Parent.Powers.StarterPower)
 local SessionRequestAdapter = require(script.Parent.Network.SessionRequestAdapter)
+local SnapshotRequestAdapter = require(script.Parent.Network.SnapshotRequestAdapter)
 local Services = require(script.Parent.ServiceTypes)
 
 type Dependencies = {
@@ -37,8 +38,10 @@ local function create(deps: Dependencies)
         RequestRejected = event("RequestRejected"), power = power,
         startRun = stack.tower.BeginRun, publish = stack.combat.publish,
     }
+    local requestSnapshot = event("RequestSnapshot")
 
     local disconnect: (() -> ())? = nil
+    local disconnectSnapshots: (() -> ())? = nil
     local joined: RBXScriptConnection? = nil
     local components = table.clone(stack.components)
     table.insert(components, {
@@ -49,6 +52,7 @@ local function create(deps: Dependencies)
         start = function()
             assert(not disconnect and not root:FindFirstChild("Network"), "Session already bound")
             disconnect = SessionRequestAdapter.bind(requests)
+            disconnectSnapshots = SnapshotRequestAdapter.bind(requestSnapshot, stack.combat.publish, stack.publishRun)
             -- Publish the folder only after all handlers are listening.
             network.Parent = root
             joined = Players.PlayerAdded:Connect(function(player)
@@ -66,6 +70,7 @@ local function create(deps: Dependencies)
         disconnectNetwork = function()
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end
+            if disconnectSnapshots then disconnectSnapshots() end
             stack.disconnectNetwork()
         end,
     }
