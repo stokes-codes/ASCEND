@@ -1,0 +1,102 @@
+--!strict
+-- Passive B01 composition. Construct once per server with its shared journal.
+-- No player bindings, remotes or live storage here. Tower retains the original
+-- entitlement until confirmed, including on pre-admission Conflict.
+local DataService = require("./DataService")
+local Sessions = require("./RewardSessions")
+local Recovery = require("./RewardRecovery")
+type Result = DataService.Result
+type Journal = {
+    resume: (number) -> Result,
+    load: (number) -> (Result, DataService.Profile?),
+    grantEncounterRewards: (any, string, number, number) -> Result,
+}
+type Schedule = (number, () -> ()) -> ()
+
+local function new(journal: Journal, schedule: Schedule, publish: (any) -> boolean?, report: (number, string) -> ())
+    local sessions = Sessions.new(journal.load)
+    local players: {[number]: any} = {}
+    local needsScan: {[number]: boolean} = {}
+    local stopped = false
+
+    local function process(uid: number): Result
+        if needsScan[uid] then
+            -- Clear before yielding so a new request can mark another scan.
+            needsScan[uid] = nil
+            local ok, result = pcall(journal.resume, uid)
+            if stopped then return { ok = true } end
+            if not ok then
+                needsScan[uid] = true
+                return { ok = false, reason = "Unavailable" }
+            end
+            if not result.ok then
+                if result.reason ~= "Invalid" then needsScan[uid] = true end
+                return result
+            end
+            if needsScan[uid] then return { ok = true } end
+        end
+        -- A failed profile read retries only this stage. Never make a HUD
+        -- failure change the returned payment result or repeat a grant.
+        local player = players[uid]
+        if not player then return { ok = true } end
+        local loaded = sessions.refresh(player)
+        if not loaded.ok then return loaded end
+        if not stopped and players[uid] == player and not needsScan[uid] then
+            local sent, accepted = pcall(publish, player)
+            if not sent or accepted == false then pcall(report, uid, "PublishFailed") end
+        end
+        return { ok = true }
+    end
+
+    local worker = Recovery.new(process, schedule, report)
+    local function recover(uid: number): boolean
+        if stopped or type(uid) ~= "number" or uid == 0 or uid % 1 ~= 0 or math.abs(uid) > 9007199254740991 then
+            return false
+        end
+        needsScan[uid] = true
+        sessions.invalidate(uid)
+        return worker.request(uid)
+    end
+
+    local function join(player: any): boolean
+        if stopped or not sessions.join(player) then return false end
+        players[player.UserId] = player
+        return recover(player.UserId)
+    end
+
+    local function leave(player: any)
+        if players[player.UserId] == player then players[player.UserId] = nil end
+        sessions.leave(player)
+    end
+
+    local function grant(player: any, id: string, xp: number, gold: number): Result
+        if stopped then return { ok = false, reason = "Unavailable" } end
+        local result = journal.grantEncounterRewards(player, id, xp, gold)
+        if stopped then return result end
+        if result.ok or result.reason == "Duplicate" then
+            local uid = player.UserId
+            if players[uid] then
+                sessions.invalidate(uid)
+                worker.request(uid)
+            end
+        elseif result.reason == "Unavailable" then
+            -- An acknowledgement may have been lost after a durable write.
+            recover(player.UserId)
+        end
+        return result
+    end
+
+    return table.freeze({
+        join = join, leave = leave, recover = recover, service = sessions.service,
+        grantEncounterRewards = grant,
+        stop = function()
+            stopped = true
+            worker.stop()
+            for _, player in players do sessions.leave(player) end
+            table.clear(players)
+            table.clear(needsScan)
+        end,
+    })
+end
+
+return table.freeze({ new = new })
