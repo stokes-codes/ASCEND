@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
@@ -38,6 +39,7 @@ export type RunChanged = {
     version: number,
     revision: number,
     runId: string,
+    returnsAt: number?,
     floor: number,
     phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,
@@ -62,14 +64,15 @@ local COLORS = table.freeze({
     text = Color3.fromRGB(238, 232, 220),
     muted = Color3.fromRGB(176, 168, 182),
 })
-local TELL_LABELS: {[string]: string} = table.freeze({
-    StalkerSwipe = "Stalker Swipe",
-    StalkerLunge = "Stalker Lunge",
-    StalkerRecover = "Stalker Recover",
-})
+local function tellLabel(tellId: string): string
+    if tellId == "StalkerSwipe" then return "Stalker Swipe" end
+    if tellId == "StalkerLunge" then return "Stalker Lunge" end
+    if tellId == "StalkerRecover" then return "Stalker Recover" end
+    return tellId
+end
 
 local function formatTell(tell: TellChanged, remaining: number): string
-    local label = TELL_LABELS[tell.tellId] or tell.tellId
+    local label = tellLabel(tell.tellId)
     local cue = if tell.tellId == "StalkerRecover" then "[PUNISH WINDOW]" else "[!]"
     return cue .. " " .. label .. "  " .. string.format("%.1f", math.max(0, remaining)) .. "s"
 end
@@ -126,6 +129,7 @@ local function findAscendRemote(name: string): RemoteEvent?
     if ascend == nil then
         return nil
     end
+
     local network = ascend:FindFirstChild("Network")
     local remote = ascend:FindFirstChild(name)
     if remote == nil and network ~= nil then
@@ -280,20 +284,51 @@ function Slice0UI.new(): Controller
     rejectLabel.Size = UDim2.new(1, -24, 0, 28)
     rejectLabel.TextColor3 = COLORS.gold
 
-    local resultPanel = createPanel(gui, "Result", UDim2.new(0, 360, 0, 92), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5))
+    local resultPanel = createPanel(gui, "Result", UDim2.new(0.9, 0, 0, 92), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5))
     resultPanel.Visible = false
     local resultLabel = createText(resultPanel, "ResultLabel", "", 22)
-    resultLabel.Position = UDim2.fromScale(0, 0)
-    resultLabel.Size = UDim2.fromScale(1, 1)
+    resultLabel.Position = UDim2.new(0, 12, 0, 4)
+    resultLabel.Size = UDim2.new(1, -24, 0, 30)
     resultLabel.TextXAlignment = Enum.TextXAlignment.Center
+    local countdownTrack = Instance.new("Frame")
+    countdownTrack.Name = "VictoryCountdown"
+    countdownTrack.Position = UDim2.new(0, 16, 0, 40)
+    countdownTrack.Size = UDim2.new(1, -136, 0, 18)
+    countdownTrack.BackgroundColor3 = COLORS.charcoal
+    countdownTrack.BorderSizePixel = 0
+    countdownTrack.Parent = resultPanel
+    local countdownFill = Instance.new("Frame")
+    countdownFill.Name = "Remaining"
+    countdownFill.Size = UDim2.fromScale(1, 1)
+    countdownFill.BackgroundColor3 = COLORS.gold
+    countdownFill.BorderSizePixel = 0
+    countdownFill.Parent = countdownTrack
+    local countdownText = createText(resultPanel, "CountdownText", "", 13, UDim2.new(0, 16, 0, 62))
+    countdownText.Size = UDim2.new(1, -32, 0, 20)
+    countdownText.TextXAlignment = Enum.TextXAlignment.Center
+    local skipButton = Instance.new("TextButton")
+    skipButton.Name = "SkipReturn"
+    skipButton.Position = UDim2.new(1, -108, 0, 34)
+    skipButton.Size = UDim2.new(0, 92, 0, 44)
+    skipButton.Text = "SKIP"
+    skipButton.Selectable = true
+    setButtonStyle(skipButton)
+    skipButton.Parent = resultPanel
+    local resultConstraint = Instance.new("UISizeConstraint")
+    resultConstraint.MaxSize = Vector2.new(420, 112)
+    resultConstraint.Parent = resultPanel
 
     local combatActionRemote: RemoteEvent? = nil
     local choosePowerRemote: RemoteEvent? = nil
     local startRunRemote: RemoteEvent? = nil
     local requestSnapshotRemote: RemoteEvent? = nil
+    local skipReturnRemote: RemoteEvent? = nil
     local isBlockHeld = false
     local blockTouchInput: InputObject? = nil
     local rejectDisplayText: string? = nil
+    local lastSkipSentAt = 0
+    local stateRevisionAtClear: number? = nil
+    local skipPendingRunId: string? = nil
 
     local function showReject(message: string, cue: string?)
         rejectDisplayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
@@ -408,6 +443,23 @@ function Slice0UI.new(): Controller
         if state.isStunned then table.insert(flagText, "[STUN]") end
         flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else "READY"
 
+        local activeRun = latestRun
+        if activeRun ~= nil and UIState.isVictoryReturnSnapshot(
+            activeRun,
+            state,
+            stateRevisionAtClear,
+            workspace:GetServerTimeNow(),
+            skipPendingRunId == activeRun.runId
+        )
+        then
+            latestRun = nil
+            stateRevisionAtClear = nil
+            skipPendingRunId = nil
+            setSanctuary()
+            resultPanel.Visible = false
+            GuiService.SelectedObject = nil
+        end
+
         if latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss") then
             setCombat()
         end
@@ -426,6 +478,15 @@ function Slice0UI.new(): Controller
             latestTell = nil
             tellLabel.Text = "No active tell"
         end
+        local previousRun = latestRun
+        if run.phase == "Cleared" then
+            if previousRun == nil or previousRun.phase ~= "Cleared" or previousRun.runId ~= run.runId then
+                stateRevisionAtClear = if latestState ~= nil then latestState.revision else nil
+            end
+        else
+            stateRevisionAtClear = nil
+            skipPendingRunId = nil
+        end
         latestRun = run
         runLabel.Text = "F" .. tostring(run.floor) .. "  " .. run.phase
 
@@ -434,19 +495,43 @@ function Slice0UI.new(): Controller
             tellLabel.Text = "No active tell"
             resultLabel.Text = run.phase
             resultPanel.Visible = true
+            local isVictory = run.phase == "Cleared"
+            local hasReturnDeadline = isVictory and run.returnsAt ~= nil
+            countdownTrack.Visible = hasReturnDeadline
+            countdownText.Visible = isVictory
+            skipButton.Visible = hasReturnDeadline
+            skipButton.Active = hasReturnDeadline
+            if isVictory and run.returnsAt == nil then
+                countdownText.Text = "Waiting for server return deadline"
+            elseif not isVictory then
+                countdownText.Text = ""
+            end
             sanctuary.Visible = false
             actions.Visible = false
             enemyPanel.Visible = false
             flags.Visible = false
-            task.delay(2, function()
-                local currentRun = latestRun
-                if currentRun ~= nil and currentRun.phase == run.phase then
-                    setSanctuary()
-                    resultPanel.Visible = false
-                    latestRun = nil
-                end
-            end)
+            if run.phase ~= "Cleared" then
+                task.delay(2, function()
+                    local currentRun = latestRun
+                    if currentRun ~= nil and currentRun.runId == run.runId and currentRun.phase == run.phase then
+                        setSanctuary()
+                        resultPanel.Visible = false
+                        latestRun = nil
+                        GuiService.SelectedObject = nil
+                    end
+                end)
+            elseif hasReturnDeadline and UserInputService.GamepadEnabled then
+                GuiService.SelectedObject = skipButton
+            end
             return
+        end
+
+        countdownTrack.Visible = false
+        countdownText.Visible = false
+        skipButton.Visible = false
+        skipButton.Active = false
+        if GuiService.SelectedObject == skipButton then
+            GuiService.SelectedObject = nil
         end
 
         setCombat()
@@ -500,6 +585,7 @@ function Slice0UI.new(): Controller
         choosePowerRemote = findAscendRemote("ChoosePower")
         startRunRemote = findAscendRemote("StartRun")
         requestSnapshotRemote = findAscendRemote("RequestSnapshot")
+        skipReturnRemote = findAscendRemote("SkipReturn")
 
         local network = ascend:FindFirstChild("Network")
         local receiveConnections: {[string]: boolean} = {}
@@ -509,6 +595,7 @@ function Slice0UI.new(): Controller
                 if parent.Name == "ChoosePower" then choosePowerRemote = parent end
                 if parent.Name == "StartRun" then startRunRemote = parent end
                 if parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end
+                if parent.Name == "SkipReturn" then skipReturnRemote = parent end
             end
         end
         local function connectReceiveRemote(parent: Instance)
@@ -593,6 +680,33 @@ function Slice0UI.new(): Controller
                 return
             end
             startRunRemote:FireServer({modeId = "Solo"})
+        end)
+        skipButton.Activated:Connect(function()
+            local run = latestRun
+            if run == nil or run.phase ~= "Cleared" or run.returnsAt == nil then
+                return
+            end
+            local remaining = UIState.victoryCountdownRemaining(run.returnsAt, workspace:GetServerTimeNow())
+            if remaining == nil or remaining <= 0 then
+                return
+            end
+            if skipReturnRemote == nil then
+                showReject("Waiting for return control.")
+                return
+            end
+            local now = os.clock()
+            if now - lastSkipSentAt < 0.25 then
+                return
+            end
+            lastSkipSentAt = now
+            skipReturnRemote:FireServer({runId = run.runId})
+            skipPendingRunId = run.runId
+            countdownText.Text = "Returning to Sanctuary..."
+            countdownTrack.Visible = false
+            skipButton.Visible = false
+            if GuiService.SelectedObject == skipButton then
+                GuiService.SelectedObject = nil
+            end
         end)
         for actionId, button in pairs(actionButtons) do
             if actionId == "Block" then
@@ -679,6 +793,39 @@ function Slice0UI.new(): Controller
                     else
                         tellLabel.Text = "No active tell"
                         latestTell = nil
+                    end
+                end
+                local run = latestRun
+                if run ~= nil and run.phase == "Cleared" then
+                    local remaining = UIState.victoryCountdownRemaining(run.returnsAt, serverTime)
+                    if skipPendingRunId == run.runId then
+                        countdownTrack.Visible = false
+                        skipButton.Visible = false
+                        countdownText.Visible = true
+                        countdownText.Text = "Returning to Sanctuary..."
+                    elseif remaining == nil then
+                        countdownTrack.Visible = false
+                        skipButton.Visible = false
+                        countdownText.Visible = true
+                        countdownText.Text = "Waiting for server return deadline"
+                        if GuiService.SelectedObject == skipButton then
+                            GuiService.SelectedObject = nil
+                        end
+                    elseif remaining > 0 then
+                        countdownTrack.Visible = true
+                        skipButton.Visible = true
+                        skipButton.Active = true
+                        countdownText.Visible = true
+                        countdownText.Text = "Returning in " .. string.format("%.1f", remaining) .. "s"
+                        countdownFill.Size = UDim2.new(remaining / 5, 0, 1, 0)
+                    else
+                        countdownFill.Size = UDim2.new(0, 0, 1, 0)
+                        countdownText.Text = "Returning to Sanctuary..."
+                        skipButton.Active = false
+                        skipButton.Visible = false
+                        if GuiService.SelectedObject == skipButton then
+                            GuiService.SelectedObject = nil
+                        end
                     end
                 end
                 task.wait(0.1)
