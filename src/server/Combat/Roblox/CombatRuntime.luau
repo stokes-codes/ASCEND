@@ -100,6 +100,9 @@ local function create(
                 local elapsed = Workspace:GetServerTimeNow() - startedAt
                 local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
                 if allowed then
+                    -- Playtests should show whether an honest player ever gets here.
+                    local studs = vector.magnitude((root.Position - from) :: any)
+                    warn(`[ASCEND] Pulled back a dodge that covered {math.round(studs)} studs`)
                     root.CFrame = CFrame.new(allowed :: any) * root.CFrame.Rotation
                 end
             end)
