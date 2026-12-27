@@ -88,6 +88,16 @@ and that line is not shown together with `Choose Flame`. Skip binds only
 `ReplicatedStorage.ASCEND.Network.SkipReturn` and uses a 48×48 minimum target.
 Studio keyboard/touch/controller checks remain open.
 
+U01 follow-ups, not built in this change:
+- TODO: once C18 publishes an explicit returned or pending field, switch
+  victory dismissal to that field and drop the current snapshot heuristics.
+- Skip-to-Sanctuary delay after an identical return snapshot still depends on
+  C13 recovery. Record that delay on `VC-SKIP-UX-01` in Studio. A distinct
+  Skip "Returning…" treatment is a proposal awaiting Joshua, not an approved rule.
+- C18 pending victory copy stays blocked until the payload and Joshua's 10 s
+  scope ruling land. Do not show a confirmed reward after a timeout return
+  until that contract exists.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests

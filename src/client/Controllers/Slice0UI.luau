@@ -353,6 +353,7 @@ function Slice0UI.new(): Controller
     local victoryRecoveryGotState = false
     local victoryRecoveryGotRun = false
     local victoryRecoveryStateAt = 0
+    local victoryRecoveryRevisionAtAsk: number? = nil
     local starterPowerRejectVisible = false
 
     local function showReject(message: string, cue: string?)
@@ -372,6 +373,19 @@ function Slice0UI.new(): Controller
         enemyPanel.Visible = false
         flags.Visible = false
         reject.Visible = false
+    end
+
+    local function finishVictoryReturn()
+        latestRun = nil
+        stateRevisionAtClear = nil
+        skipPendingRunId = nil
+        victoryRecoveryAsked = false
+        victoryRecoveryGotState = false
+        victoryRecoveryGotRun = false
+        victoryRecoveryRevisionAtAsk = nil
+        setSanctuary()
+        resultPanel.Visible = false
+        GuiService.SelectedObject = nil
     end
 
     local function setCombat()
@@ -471,7 +485,7 @@ function Slice0UI.new(): Controller
         if state.isStunned then table.insert(flagText, "[STUN]") end
         flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else "READY"
 
-        if victoryRecoveryAsked then
+        if UIState.isVictoryRecoveryState(victoryRecoveryAsked, victoryRecoveryRevisionAtAsk, state.revision) then
             victoryRecoveryGotState = true
             victoryRecoveryStateAt = os.clock()
         end
@@ -491,15 +505,7 @@ function Slice0UI.new(): Controller
                 skipPendingRunId == activeRun.runId
             )
             then
-                latestRun = nil
-                stateRevisionAtClear = nil
-                skipPendingRunId = nil
-                victoryRecoveryAsked = false
-                victoryRecoveryGotState = false
-                victoryRecoveryGotRun = false
-                setSanctuary()
-                resultPanel.Visible = false
-                GuiService.SelectedObject = nil
+                finishVictoryReturn()
             end
         end
 
@@ -919,15 +925,7 @@ function Slice0UI.new(): Controller
                         skipPendingRunId == run.runId
                     )
                     then
-                        latestRun = nil
-                        stateRevisionAtClear = nil
-                        skipPendingRunId = nil
-                        victoryRecoveryAsked = false
-                        victoryRecoveryGotState = false
-                        victoryRecoveryGotRun = false
-                        setSanctuary()
-                        resultPanel.Visible = false
-                        GuiService.SelectedObject = nil
+                        finishVictoryReturn()
                     elseif UIState.victoryRecoveryReturned(
                         victoryRecoveryAsked,
                         victoryRecoveryGotState,
@@ -935,15 +933,7 @@ function Slice0UI.new(): Controller
                         os.clock() - victoryRecoveryStateAt
                     )
                     then
-                        latestRun = nil
-                        stateRevisionAtClear = nil
-                        skipPendingRunId = nil
-                        victoryRecoveryAsked = false
-                        victoryRecoveryGotState = false
-                        victoryRecoveryGotRun = false
-                        setSanctuary()
-                        resultPanel.Visible = false
-                        GuiService.SelectedObject = nil
+                        finishVictoryReturn()
                     elseif UIState.shouldRequestVictorySnapshot(
                         run.phase,
                         run.returnsAt,
@@ -959,6 +949,8 @@ function Slice0UI.new(): Controller
                             victoryRecoveryAsked = true
                             victoryRecoveryGotState = false
                             victoryRecoveryGotRun = false
+                            local stateAtAsk = latestState
+                            victoryRecoveryRevisionAtAsk = if stateAtAsk ~= nil then stateAtAsk.revision else nil
                             snapshotRemote:FireServer({version = 1})
                         end
                     end

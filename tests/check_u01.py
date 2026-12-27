@@ -22,6 +22,8 @@ assert 'findCanonicalNetworkRemote("SkipReturn")' in ui
 assert 'if fromNetwork and parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end' in ui
 assert "UIState.canSendSnapshotRequest" in ui
 assert "UIState.victoryRecoveryReturned" in ui
+assert "UIState.isVictoryRecoveryState" in ui
+assert "finishVictoryReturn" in ui
 assert "Choose a starter power first" in state
 assert "chooseFlamePromptVisible" in ui
 print("U01 source checks passed")

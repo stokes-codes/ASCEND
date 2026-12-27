@@ -284,6 +284,16 @@ end
 
 -- C13 answers StateChanged first, then RunChanged only while a run still exists.
 -- After Tower returns, RequestSnapshot yields StateChanged alone.
+function UIState.isVictoryRecoveryState(asked: boolean, revisionAtAsk: number?, stateRevision: number): boolean
+    if not asked or not isFinite(stateRevision) then
+        return false
+    end
+    if revisionAtAsk == nil then
+        return true
+    end
+    return isFinite(revisionAtAsk) and stateRevision > revisionAtAsk
+end
+
 function UIState.victoryRecoveryReturned(
     asked: boolean,
     gotState: boolean,
