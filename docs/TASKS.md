@@ -9,7 +9,7 @@
 | D04 | Grok | Done | HUD and onboarding handoff ([#12](https://github.com/stokes-codes/ASCEND/pull/12)) |
 | G01 | Claude | Ready | Combat and three powers |
 | B01 | Codex | Ready | In-memory XP, Gold and profile |
-| U01 | Copilot | Ready | Starter selection and combat HUD |
+| U01 | Copilot | In progress | Starter selection and combat HUD |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 
@@ -46,6 +46,18 @@ A01 stays in review. A02 still requires all three feature reviews.
 Use current main as the base. Coordinate C16 consumers before integrating input.
 Keep character auto-loading enabled until the complete [C22 spawn change](A01_CONTRACT_DECISIONS.md#implementation-sequence).
 Slice 0 precedes the five-floor milestone. Joshua reviews each merge.
+
+## Approved Slice 0 owner decisions — 27 Dec 2026
+
+Recorded from [Joshua, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8126366571). Docs only in this change. No Luau, tests, or Bootstrap edits. No Studio playtest.
+
+1. **Victory precedence.** Same-step final-enemy and player defeat awards victory. Earlier player deaths stay ordinary defeat. Award victory only once. Deterministic tests for both orders and stale/later damage.
+2. **Victory countdown and Skip.** Supersedes the earlier 2.0 s victory return. On victory: 5-second decreasing/sliding progress bar, remaining countdown, and Skip. Auto-return at zero. Skip returns immediately on keyboard, touch, and controller. No countdown on defeat. Server owns state, deadline, and transition. Not a paid feature.
+3. **Reliable reward recovery.** Replaces any 10 s cutoff. Rewards and retries are independent of countdown, Skip, and arena lifetime. Stable transaction ID, idempotent grants, durable pending/recovery across disconnects and restarts, partial-failure without double grant. **Blocker** until durable recovery exists. Do not claim production readiness.
+
+Details and U01 acceptance: [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026), [U01_HUD_AND_ONBOARDING_HANDOFF.md](U01_HUD_AND_ONBOARDING_HANDOFF.md), [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md). Astra owns the shared Skip contract. This docs change does not add remotes or change G01 / B01 / U01 / A02 assignments.
+
+Checks for this docs change: `git diff --check`. Not run: Luau tests, Rojo build, Roblox Studio.
 
 ## C23 server adapter — Astra, staged integration
 
@@ -119,3 +131,10 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Claude to validate Tower clear and defeat transitions. Keep activation
   gated on Tower, B01 and C22. In Studio verify collision groups, enemy hits,
   last-wave Burn clear, simultaneous defeat, disconnect and respawn.
+
+### Astra C23 victory contract
+
+- [x] Publish RunChanged.returnsAt and SkipReturn with a staged server adapter.
+- [ ] Bind once when G01 supplies skipReturn and the server deadline. Test
+  owner-only Skip versus timeout on two clients. B01 durable recovery,
+  C22, U01 and Studio verification remain activation dependencies.

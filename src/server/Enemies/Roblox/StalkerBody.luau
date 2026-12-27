@@ -14,6 +14,8 @@ local CHEST_SIZE = Vector3.new(0.7, 0.7, 0.2)
 local HIP_HEIGHT = -1
 local SHOULDER = Vector3.new(1.45, 1.1, 0)
 local ARM_LENGTH = 3
+local LEG_LENGTH = 2
+local LEG_OFFSET = 0.43
 
 type Limb = { part: Part, weld: Weld }
 export type StalkerBody = {
@@ -50,7 +52,8 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     addPart(model, "Head", Vector3.new(1.1, 1.2, 1.1), Vector3.new(0, 2.1, -0.2), CHARCOAL)
     addPart(model, "LeftArm", Vector3.new(0.7, 3, 0.7), Vector3.new(-1.45, -0.4, 0), CHARCOAL)
     addPart(model, "RightArm", Vector3.new(0.7, 3, 0.7), Vector3.new(1.45, -0.4, 0), CHARCOAL)
-    addPart(model, "Legs", Vector3.new(1.6, 2, 0.9), Vector3.new(0, -2, 0), CHARCOAL)
+    addPart(model, "LeftLeg", Vector3.new(0.75, LEG_LENGTH, 0.9), Vector3.new(-LEG_OFFSET, -2, 0), CHARCOAL)
+    addPart(model, "RightLeg", Vector3.new(0.75, LEG_LENGTH, 0.9), Vector3.new(LEG_OFFSET, -2, 0), CHARCOAL)
     addPart(model, "Chest", CHEST_SIZE, Vector3.new(0, 0.5, -0.5), GOLD).Material = Enum.Material.Neon
     local limbs: { [string]: Limb } = {}
     for _, part in model:GetChildren() do
@@ -88,7 +91,7 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     return { model = model, root = root, humanoid = humanoid, limbs = limbs, markings = {} }
 end
 
--- Where each upper-body part sits relative to the root. The legs never move.
+-- Where each part sits relative to the root.
 local function getOffsets(pose: StalkerPose.Pose): { [string]: CFrame }
     local hip = CFrame.new(0, HIP_HEIGHT, 0)
     local upper = hip * CFrame.new(0, -pose.drop, 0) * CFrame.Angles(math.rad(pose.lean), 0, 0) * hip:Inverse()
@@ -98,12 +101,22 @@ local function getOffsets(pose: StalkerPose.Pose): { [string]: CFrame }
             * CFrame.Angles(math.rad(pose.armRaise), 0, math.rad(pose.armSpread) * side)
             * CFrame.new(0, -ARM_LENGTH / 2, 0)
     end
+    -- A spread leg reaches less far down, so its top sinks until the foot is back on the floor.
+    local spread = math.rad(pose.legSpread)
+    local legTop = HIP_HEIGHT - LEG_LENGTH * (1 - math.cos(spread))
+    local function leg(side: number): CFrame
+        return CFrame.new(LEG_OFFSET * side, legTop, 0)
+            * CFrame.Angles(0, 0, spread * side)
+            * CFrame.new(0, -LEG_LENGTH / 2, 0)
+    end
     return {
         Torso = upper * CFrame.new(0, 0.2, 0),
         Head = upper * CFrame.new(0, 2.1, -0.2),
         Chest = upper * CFrame.new(0, 0.5, -0.5),
         LeftArm = arm(-1),
         RightArm = arm(1),
+        LeftLeg = leg(-1),
+        RightLeg = leg(1),
     }
 end
 

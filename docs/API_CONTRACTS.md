@@ -8,9 +8,10 @@ and merge. Runtime remotes, handlers and services are still unimplemented.
 |---|---|---|---|
 | ChoosePower | client → server | powerId | known starter, not already chosen this session |
 | StartRun | client → server | modeId | eligible checkpoint, no active run |
+| SkipReturn | client → server | only runId | current owner, Cleared, once |
 | CombatAction | client → server | actionId, aim direction, optional requestId, Block-only released | valid action, rate, state and cooldown |
 | StateChanged | server → client | versioned player snapshot | UI only |
-| RunChanged | server → client | run ID, floor, phase, encounter, enemies | UI only |
+| RunChanged | server → client | run ID, floor, phase, encounter, enemies, optional returnsAt | UI only |
 | ActionRejected | server → client | actionId, reason, optional requestId | UI only |
 | CombatTell | server → client | sourceId, tellId, duration, startedAt | UI only |
 | EquipItem | client → server | itemId, slot | ownership and requirements |
@@ -116,3 +117,18 @@ completed transaction returns Duplicate without advancing the current floor.
 
 These rules are approved acceptance criteria for future code. They are not implemented
 guarantees until the matching handlers exist.
+
+## Victory return
+
+Tower sets v1 RunChanged.returnsAt only in Cleared, once at victory plus
+five seconds in workspace:GetServerTimeNow() time. Replays retain the same
+deadline. Clamp remaining seconds to [0, 5]. Missing deadlines never start
+a local timer. Defeat retains its separate two-second return.
+
+SkipReturn is a RemoteEvent. Send exactly one table containing only runId
+(the opaque 36-byte run GUID from RunChanged). The server derives the player
+from OnServerEvent. Bind SkipReturnAdapter once to TowerRuntime.skipReturn
+when available. Tower must check that player's current run ID and Cleared
+phase and consume the return once before any yield. Ignore stale, duplicate,
+cross-player and malformed requests. Skip and timeout use the same transition.
+Neither changes reward recovery. No client deadline, grant or player argument.

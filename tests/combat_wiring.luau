@@ -342,3 +342,38 @@ assert(#tells.messages == 2 and #grants == 1 and #states.messages == 1)
 assert(states.messages[1].owner == alice and not stack.publishRun(alice))
 stack.combat.disconnectNetwork()
 print("C23 staged Tower composition passed")
+
+local function loadSkip()
+    local os = {clock = function() return now end}
+    -- INSERT SKIP
+end
+local skip = remote("SkipReturn")
+local attempts, returns = 0, 0
+local id = string.rep("a",36)
+local function handler(p, runId)
+    attempts += 1
+    if p == alice and runId == id and returns == 0 then returns += 1 end
+end
+local adapter = loadSkip()
+assert(not pcall(adapter.bind, input, handler))
+local disconnect = adapter.bind(skip, handler)
+local fire = skip.OnServerEvent.fire
+fire(alice, nil)
+fire(alice, {runId = false})
+fire(alice, {runId = "short"})
+fire(alice, {runId = id, player = bob})
+fire(alice, {runId = id}, 1)
+assert(attempts == 0)
+fire(bob, {runId = id})
+assert(attempts == 1 and returns == 0)
+fire(alice, {runId = id})
+fire(alice, {runId = id})
+assert(attempts == 2 and returns == 1)
+now += 1
+fire(alice, {runId = id})
+assert(attempts == 3 and returns == 1)
+disconnect()
+now += 1
+fire(alice, {runId = id})
+assert(attempts == 3)
+print("SkipReturn boundary passed with simulated Tower handler")

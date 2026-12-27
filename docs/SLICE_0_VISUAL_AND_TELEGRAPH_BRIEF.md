@@ -1,6 +1,6 @@
 # Slice 0 — visual, lighting, audio, and telegraph brief (D02 proposal)
 
-Status: **D02 proposal**. Not approved. Not implemented. No Studio playtest has been run.
+Status: **D02 proposal**, except the **Approved owner decisions** for victory countdown and Skip in [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026). Not implemented. No Studio playtest has been run.
 
 This brief is the presentation companion to [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md). It tells art, VFX, audio, and HUD work how Slice 0 should look, sound, and read. It does **not** change combat numbers, `tellId` values, rewards, or [API_CONTRACTS.md](API_CONTRACTS.md).
 
@@ -67,7 +67,7 @@ After Flame is chosen, the tower gate becomes the obvious next step (`StartRun` 
 
 ### Respawn framing
 
-On death the run phase becomes `Defeat`. After **2.0 s** the server respawns the player in Sanctuary at full health and mana. Session Flame remains chosen.
+On death the run phase becomes `Defeat`. After **2.0 s** the server respawns the player in Sanctuary at full health and mana. Session Flame remains chosen. Defeat has no victory countdown and no Skip button.
 
 Presentation:
 
@@ -76,6 +76,20 @@ Presentation:
 - Arrival restores health and mana in the HUD from the next `StateChanged`. The player should feel reset, not punished by missing buttons.
 
 Respawn target remains under 3 seconds from death to controllable Sanctuary spawn.
+
+### Victory countdown and Skip
+
+Approved owner decision. Supersedes the earlier 2.0 s victory return.
+
+On a real clear the run phase becomes `Cleared`. Presentation:
+
+- Combat HUD chrome clears. Show a short victory result.
+- A **5-second** decreasing/sliding progress bar, the remaining countdown, and a clear **Skip** button.
+- Remaining time follows the server deadline. The bar slides as that deadline approaches. Color is support; the bar, the number, and the Skip label carry the read.
+- At zero, the server returns the player to Sanctuary automatically.
+- Skip returns immediately. Keyboard, touch, and controller must all reach Skip. Touch target stays large enough for a phone in landscape.
+- No purchase UI, no paid Skip, no “continue for Robux”.
+- Rewards are not shown as lost if the player Skips or the arena closes.
 
 ## Floor 1 Arena — Cinder Landing
 
@@ -105,7 +119,7 @@ Sightlines:
 
 Floor clear happens only after the second wave has spawned **and** every HollowStalker is dead, including Burn deaths after the last `ApplyDamage` return. `GetAliveCount == 0` between waves is not a clear. Presentation must not play a clear banner on that gap.
 
-On a real clear, Floor 1 grants **48 XP** and **40 Gold** once, then returns the player toward Sanctuary. Death grants **0** XP and **0** Gold. No purchase UI on either beat.
+On a real clear, Floor 1 grants **48 XP** and **40 Gold** once. The victory countdown and Skip then return the player toward Sanctuary. Death grants **0** XP and **0** Gold. No purchase UI on either beat. Grant recovery is independent of the countdown, Skip, and arena lifetime.
 
 ### Lighting and combat readability
 

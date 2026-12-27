@@ -20,6 +20,20 @@ waitForModule("Lifecycle")
 local Config = require(ReplicatedStorage.ASCEND.Config)
 local Lifecycle = require(ReplicatedStorage.ASCEND.Lifecycle)
 
--- Register input and UI controllers here when available.
-Lifecycle.boot({})
+local clientRoot = script.Parent
+local controllers = clientRoot:WaitForChild("Controllers", 10)
+assert(controllers and controllers:IsA("Folder"), "Missing ASCEND client Controllers")
+local uiStateFolder = clientRoot:WaitForChild("UI", 10)
+assert(uiStateFolder and uiStateFolder:IsA("Folder"), "Missing ASCEND client UI")
+local uiStateModule = uiStateFolder:WaitForChild("Slice0UIState", 10)
+assert(uiStateModule and uiStateModule:IsA("ModuleScript"), "Missing ASCEND client UI.Slice0UIState")
+local uiModule = controllers:WaitForChild("Slice0UI", 10)
+assert(uiModule and uiModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.Slice0UI")
+
+local Slice0UI = require(script.Parent.Controllers.Slice0UI)
+local ui = Slice0UI.new()
+
+Lifecycle.boot({
+    {name = "Slice0UI", init = ui.init, start = ui.start},
+})
 print(("[ASCEND] Client ready: %s"):format(Config.GameName))
