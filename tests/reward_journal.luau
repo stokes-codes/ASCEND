@@ -340,4 +340,37 @@ expect(fresh.grantEncounterRewards(single, "two", 0, 40))
 expect(fresh.grantEncounterRewards(single, "none", 0, 0))
 expect(fresh.grantEncounterRewards(single, "none", 0, 0), "Duplicate")
 check(31, 2, 8, 40)
+
+-- No GUID tombstone can expire until stale producers are fenced. Fill all
+-- but one slot, then let a competing server win it during admission.
+local receipts: { [string]: any } = {}
+for i = 1, Journal.receiptLimit - 1 do
+    receipts[string.rep("x", 120) .. tostring(i)] = { xp = 1, gold = 1, xpDone = true, goldDone = true }
+end
+disk["profile/32"] = {
+    schema = 1, profile = { version = 1, level = 1, xp = 0, gold = 0 }, encounters = receipts,
+}
+local capacity = Journal.new(update)
+local rivalStore = Journal.new(update)
+local startWrites = writes
+local available, slots = capacity.remainingSlots(32)
+expect(available)
+assert(slots == 1 and writes == startWrites)
+race = function()
+    expect(rivalStore.enqueue(32, "winner", 48, 40))
+end
+expect(capacity.enqueue(32, "loser", 48, 40), "Unavailable")
+assert(writes == startWrites + 1 and disk["profile/32"].encounters.loser == nil)
+local full, free = capacity.remainingSlots(32)
+expect(full)
+assert(free == 0)
+expect(capacity.enqueue(32, "winner", 48, 40))
+expect(capacity.resume(32))
+expect(capacity.enqueue(32, "winner", 48, 40), "Duplicate")
+expect(capacity.enqueue(32, string.rep("x", 120) .. "1", 1, 1), "Duplicate")
+check(32, 2, 8, 40)
+assert(writes == startWrites + 2)
+local badRead, unknown = capacity.remainingSlots(19)
+expect(badRead, "Unavailable")
+assert(unknown == nil)
 print("Reward journal checks passed")

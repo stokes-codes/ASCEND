@@ -19,6 +19,22 @@ local MAX_SAFE = 9007199254740991
 -- Schema 1 was issued with this ceiling. Never reinterpret old debt using live tuning.
 local SCHEMA_1_MAX = 1000
 
+-- Conservative schema 1 admission guard: budget 256 bytes per canonical
+-- receipt (128 ASCII id bytes, four fields and punctuation). Keep a MiB
+-- outside the receipt budget for profile overhead and settlement growth.
+-- Verify actual encoded sizes in Studio before activation. Never age out a
+-- GUID: a delayed server could then replay it as a new payment.
+local RECEIPT_LIMIT = 12288
+
+local function freeSlots(r: Record): number
+    local remaining = RECEIPT_LIMIT
+    for _ in r.encounters do
+        remaining -= 1
+        if remaining == 0 then break end
+    end
+    return remaining
+end
+
 local function validUser(uid: number): boolean
     return type(uid) == "number" and uid ~= 0 and math.abs(uid) <= MAX_SAFE and uid % 1 == 0
 end
@@ -122,6 +138,13 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
         return result, saved
     end
 
+    -- Advisory only. Gate new runs before capacity is exhausted. This read
+    -- cannot reserve a slot, so recheck inside every atomic admission attempt.
+    local function remainingSlots(uid: number): (Result, number?)
+        local result, r = transact(uid, nil)
+        return result, if r then freeSlots(r) else nil
+    end
+
     local function enqueue(uid: number, id: string, xp: number, gold: number): Result
         if not validId(id) or not integer(xp, SCHEMA_1_MAX) or not integer(gold, SCHEMA_1_MAX) then
             return fail("Invalid")
@@ -139,6 +162,9 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
                 return nil
             elseif xp > cap or gold > cap then
                 return fail("Invalid")
+            elseif freeSlots(r) == 0 then
+                -- Do not acknowledge unseen debt. The caller must retain it.
+                return fail("Unavailable")
             else
                 r.encounters[id] = { xp = xp, gold = gold, xpDone = xp == 0, goldDone = gold == 0 }
             end
@@ -261,6 +287,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
     end
 
     return {
+        remainingSlots = remainingSlots,
         enqueue = enqueue, applyGrant = applyGrant, load = load, recover = recover,
         grantEncounterRewards = grantEncounterRewards,
         resume = function(uid: number): Result
@@ -271,4 +298,4 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
     }
 end
 
-return table.freeze({ new = new })
+return table.freeze({ new = new, receiptLimit = RECEIPT_LIMIT })
