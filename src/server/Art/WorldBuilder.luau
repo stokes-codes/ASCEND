@@ -283,7 +283,7 @@ local function dressArena(model: Model, origin: Vector3)
 		local flame = GothicKit.brazier(model, origin + offset)
 		-- Four braziers carry wisps so Floor 1 stays inside the 12-emitter cap with Stalker auras.
 		-- Two braziers carry wisps so Floor 1 can keep 4 room emitters plus Stalker/Burn motes.
-		if index <= 2 then
+		if index <= Theme.budgets.arena.roomEmitters - 2 then
 			GothicKit.addAshEmitter(flame, 2, ember)
 		end
 	end

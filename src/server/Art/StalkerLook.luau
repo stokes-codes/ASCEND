@@ -6,6 +6,10 @@
 local TweenService = game:GetService("TweenService")
 local Theme = require("./Theme")
 
+local fadeTweens: { [Model]: { Tween } } = {}
+local idleTweens: { [Model]: Tween } = {}
+local MATERIALIZE_SECONDS = 0.35
+
 local function colorOf(rgb: Theme.Rgb): Color3
 	return Color3.fromRGB(rgb.r, rgb.g, rgb.b)
 end
@@ -147,11 +151,17 @@ local function startIdle(model: Model)
 	if options.reducedEffects or options.mobileSafe then
 		return
 	end
+	local existing = idleTweens[model]
+	if existing then
+		existing:Cancel()
+	end
+	shell.Transparency = Theme.aura.shellTransparency
 	local tween = TweenService:Create(
 		shell,
 		TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 		{ Transparency = Theme.aura.shellTransparency - 0.06 }
 	)
+	idleTweens[model] = tween
 	tween:Play()
 end
 
@@ -166,6 +176,18 @@ local function materialize(model: Model)
 end
 
 local function finishMaterialize(model: Model)
+	local tweens = fadeTweens[model]
+	if tweens then
+		for _, tween in tweens do
+			tween:Cancel()
+		end
+		fadeTweens[model] = nil
+	end
+	local idle = idleTweens[model]
+	if idle then
+		idle:Cancel()
+		idleTweens[model] = nil
+	end
 	for _, child in model:GetChildren() do
 		if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
 			local target = child:GetAttribute("AscendFadeTarget")
@@ -176,9 +198,35 @@ local function finishMaterialize(model: Model)
 	end
 end
 
+local function playMaterialize(model: Model)
+	materialize(model)
+	local tweens: { Tween } = {}
+	for _, child in model:GetChildren() do
+		if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
+			local target = child:GetAttribute("AscendFadeTarget")
+			local tween = TweenService:Create(
+				child,
+				TweenInfo.new(MATERIALIZE_SECONDS),
+				{ Transparency = if type(target) == "number" then target else 0 }
+			)
+			tween:Play()
+			table.insert(tweens, tween)
+		end
+	end
+	fadeTweens[model] = tweens
+	task.delay(MATERIALIZE_SECONDS, function()
+		if model.Parent and fadeTweens[model] then
+			finishMaterialize(model)
+			startIdle(model)
+		end
+	end)
+end
+
 return table.freeze({
 	apply = apply,
 	startIdle = startIdle,
 	materialize = materialize,
 	finishMaterialize = finishMaterialize,
+	playMaterialize = playMaterialize,
+	materializeSeconds = MATERIALIZE_SECONDS,
 })

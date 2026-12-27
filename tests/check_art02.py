@@ -55,6 +55,8 @@ def static_checks() -> None:
     look = (ROOT / "src/server/Art/StalkerLook.luau").read_text(encoding="utf-8")
     if "StalkerAura" not in look or "StalkerAuraWisp" not in look:
         raise SystemExit("StalkerLook must add the tiny aura glow")
+    if "tween:Cancel()" not in look:
+        raise SystemExit("StalkerLook must cancel spawn fade tweens before a tell")
     if 'highlight.Name = "StalkerRim"' in look:
         raise SystemExit("StalkerLook must use one Highlight")
     builder = (ROOT / "src/server/Art/WorldBuilder.luau").read_text(encoding="utf-8")

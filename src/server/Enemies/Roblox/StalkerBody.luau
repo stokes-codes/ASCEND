@@ -109,14 +109,7 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     model:PivotTo(CFrame.new(floorPosition + Vector3.yAxis * ROOT_HEIGHT))
     model.Parent = parent
     StalkerLook.apply(model, root, collisionGroup)
-    StalkerLook.materialize(model)
-    for _, child in model:GetChildren() do
-        if child:IsA("BasePart") and child.Name ~= "HumanoidRootPart" then
-            local target = child:GetAttribute("AscendFadeTarget")
-            TweenService:Create(child, TweenInfo.new(0.35), { Transparency = if type(target) == "number" then target else 0 }):Play()
-        end
-    end
-    StalkerLook.startIdle(model)
+    StalkerLook.playMaterialize(model)
     poolFor(parent).playSpawnAsh(floorPosition)
     root:SetNetworkOwner(nil)
     return { model = model, root = root, humanoid = humanoid, limbs = limbs, markings = {} }
@@ -212,9 +205,10 @@ local function addStrip(body: StalkerBody, shape: TellShape.Strip)
 end
 
 local function showTell(body: StalkerBody, tellId: string)
-    -- Finish spawn fade before a tell so pose and arm glow stay readable.
-    StalkerLook.finishMaterialize(body.model)
-    clearMarkings(body)
+	-- Cancel spawn fade tweens before a tell so pose and arm glow stay readable.
+	StalkerLook.finishMaterialize(body.model)
+	StalkerLook.startIdle(body.model)
+	clearMarkings(body)
     for _, shape in TellShape.strips(tellId) do
         addStrip(body, shape)
     end
@@ -226,8 +220,9 @@ local function remove(body: StalkerBody, died: boolean)
         body.model:Destroy()
         return
     end
-    local ash = Color3.fromRGB(Theme.palette.slateMid.r, Theme.palette.slateMid.g, Theme.palette.slateMid.b)
-    for _, part in body.model:GetChildren() do
+	local ash = Color3.fromRGB(Theme.palette.slateMid.r, Theme.palette.slateMid.g, Theme.palette.slateMid.b)
+	StalkerLook.finishMaterialize(body.model)
+	for _, part in body.model:GetChildren() do
         if part:IsA("BasePart") then
             part.Anchored = true
             part.CanCollide = false

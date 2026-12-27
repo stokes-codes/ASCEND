@@ -254,16 +254,25 @@ TweenInfo = {
 }
 
 TweenService = {
-	Create = function()
+	Create = function(_self, instance, _info, props)
+		local cancelled = false
 		return {
-			Play = function() end,
+			Play = function()
+				-- Leave the instance at its current value so a live fade can be cancelled.
+			end,
+			Cancel = function()
+				cancelled = true
+			end,
+			IsCancelled = function()
+				return cancelled
+			end,
 		}
 	end,
 }
 
 task = {
-	delay = function(_seconds: number, fn: () -> ())
-		fn()
+	delay = function(_seconds: number, _fn: () -> ())
+		-- Keep delayed fade completion from racing the tell-cancel test.
 	end,
 	wait = function() end,
 	spawn = function(_fn: () -> ()) end,

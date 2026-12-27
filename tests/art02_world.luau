@@ -202,8 +202,8 @@ test("Sanctuary and Floor 1 stay inside mobile budgets", function()
 	if sanctuaryEmitters < 1 or sanctuaryEmitters > Theme.budgets.sanctuary.particleEmitters then
 		error(`Sanctuary emitters {sanctuaryEmitters} outside 1..6`)
 	end
-	if arenaEmitters < 1 or arenaEmitters > 4 then
-		error(`Arena room emitters {arenaEmitters} exceed the 4-emitter room cap`)
+	if arenaEmitters < 1 or arenaEmitters > Theme.budgets.arena.roomEmitters then
+		error(`Arena room emitters {arenaEmitters} exceed {Theme.budgets.arena.roomEmitters}`)
 	end
 	equal(countClass(sanctuary, "Beam") + countClass(sanctuary, "Trail"), 0)
 	equal(countClass(arena.model, "Beam") + countClass(arena.model, "Trail"), 0)
@@ -260,6 +260,27 @@ test("Stalker look adds a tiny aura, eyes and layered plates", function()
 	equal(shell.CanTouch, false)
 	local wisp = shell:FindFirstChild("StalkerAuraWisp")
 	assert(wisp, "aura wisp emitter missing")
+end)
+
+test("a tell during spawn fade cancels tweens and restores target transparency", function()
+	Theme.resetOptions()
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Transparency = 1
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	local torso = Instance.new("Part")
+	torso.Name = "Torso"
+	torso.Transparency = 0
+	torso.Parent = model
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	Modules.StalkerLook.playMaterialize(model)
+	equal(torso.Transparency, 1, "fade starts invisible")
+	Modules.StalkerLook.finishMaterialize(model)
+	equal(torso.Transparency, 0, "tell restores torso opacity")
+	local shell = model:FindFirstChild("StalkerAuraShell")
+	equal(shell.Transparency, Theme.aura.shellTransparency, "tell restores aura shell")
 end)
 
 test("arena VFX pools are destroyed with the arena model", function()

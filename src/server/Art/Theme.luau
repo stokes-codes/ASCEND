@@ -10,6 +10,7 @@ export type Budget = {
 	shadowedLights: number,
 	unshadowedLights: number,
 	particleEmitters: number,
+	roomEmitters: number,
 	beamsOrTrails: number,
 	vfxPool: number,
 }
@@ -64,6 +65,7 @@ local budgets = table.freeze({
 		shadowedLights = 1,
 		unshadowedLights = 3,
 		particleEmitters = 6,
+		roomEmitters = 6,
 		beamsOrTrails = 2,
 		vfxPool = 8,
 	}) :: Budget,
@@ -73,6 +75,7 @@ local budgets = table.freeze({
 		shadowedLights = 1,
 		unshadowedLights = 4,
 		particleEmitters = 12,
+		roomEmitters = 4,
 		beamsOrTrails = 4,
 		vfxPool = 16,
 	}) :: Budget,
