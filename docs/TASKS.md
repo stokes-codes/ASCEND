@@ -2,7 +2,7 @@
 
 | ID | Owner | Status | Acceptance |
 |---|---|---|---|
-| A01 | Astra | In review, owner approval pending | Rojo sync, clean boot, contracts |
+| A01 | Astra | In review, contracts owner-approved; Studio checks remain | Rojo sync, clean boot, contracts |
 | D01 | Grok | Ready | Design and balance proposal |
 | G01 | Claude | Blocked by A01 | Combat and three powers |
 | B01 | Codex | Blocked by A01 | In-memory XP, Gold and profile |
@@ -22,6 +22,20 @@ Owner approves each milestone.
   compilation and Roblox-aware analysis. See [test instructions](../tests/README.md).
 - Follow-up to b3248fd added four reproducible isolation regressions and separate
   wrong-class cases for Config and Lifecycle. No runtime code changed in this follow-up.
+- Review follow-up on `cursor/lifecycle-boot-review-4b0c`: Lifecycle now rejects
+  yielding init/start callbacks, names the failing component in errors, the client
+  waits for `game.Loaded` before the existing ten-second module timeouts, and both
+  bootstraps no longer shadow Roblox `shared`. Local checks cover the new yield,
+  named-failure and late-load cases. Studio Play on this revision is still open.
+- Owner approved the v0.1 contracts in [API_CONTRACTS.md](API_CONTRACTS.md). Shared
+  payloads now include Block, combat HUD flags, enemy snapshots, tells and action
+  rejection. Server-only ServiceTypes add combat, enemy and boss signatures.
+  G01, B01 and U01 stay blocked until A01 Studio verification and merge. Studio
+  checks remain the final human verification step before merging.
+- Follow-up review on PR #5: reject near-zero aim before normalize, cap echoed
+  `requestId` length, keep `ServiceTypes` free of a runtime `Types` require, restore
+  lifecycle failure tracebacks, and close `ActionRejected.reason` over the shared
+  reject-reason union. Server boot still waits only for Config and Lifecycle.
 
 ### Resume A01 on feature/architecture-foundation
 
@@ -33,8 +47,10 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Check Client Explorer for Config, Lifecycle and Types under ReplicatedStorage.ASCEND.
   Search for ServiceTypes on the client (absent) and server (present only under ServerScriptService.ASCEND).
 - [ ] Delay Lifecycle by three seconds. Expect both ready lines after it arrives.
+- [ ] On a slow or delayed client load, confirm the client still reaches the ready
+  line after `game.Loaded` and the replicated modules arrive.
 - [ ] Omit ASCEND, Config and Lifecycle separately. Each case should time out on
   both sides after ten seconds without either ready message.
 - [ ] Return to the complete place and repeat clean Play.
-- [ ] Owner reviews and approves the [proposed interfaces](API_CONTRACTS.md)
-  before any feature depends on them. A01 remains open.
+- [ ] Owner-approved [v0.1 contracts](API_CONTRACTS.md) are recorded. Studio
+  checks remain the final human verification step before merging. A01 remains open.
