@@ -386,13 +386,17 @@ function CombatController.new(): Controller
             dash, facing, playing = nil, nil, nil
             stopGuard()
             local character, _, humanoid = getCharacter()
-            if character and humanoid and humanoid.Health <= 0 then
-                PlayerMotion.watchAlive(motion, false)
-                if PlayerMotion.cueKind(motion) == "Death" then
-                    posedCharacter = character
-                    showDeath(character, deltaTime)
-                    return
-                end
+            local present = character ~= nil and humanoid ~= nil
+            local alive = humanoid ~= nil and humanoid.Health > 0
+            local fallen = PlayerMotion.watchBody(motion, present, alive)
+            if fallen == "Death" and character then
+                posedCharacter = character
+                showDeath(character, deltaTime)
+                return
+            elseif fallen == "Hold" and character then
+                -- Dead during Cleared / Conquest: keep the run phase until a replacement appears.
+                posedCharacter = character
+                return
             end
             poseCache = nil
             posedCharacter = nil

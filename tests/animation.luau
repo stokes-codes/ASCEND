@@ -214,6 +214,14 @@ test("no Stalker motion jumps between two frames", function()
 end)
 
 -- Player
+local function copyPose(pose: any): any
+    local copied = {}
+    for name, joint in pose do
+        copied[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+    end
+    return copied
+end
+
 local function move(state: any, seconds: number, input: any): any
     local result
     for _ = 1, math.round(seconds / FRAME) do
@@ -223,7 +231,7 @@ local function move(state: any, seconds: number, input: any): any
         end
         result = PlayerMotion.step(state, full)
     end
-    return result
+    return copyPose(result)
 end
 
 test("a player who stands outside a fight keeps the normal Roblox animation", function()
@@ -279,9 +287,9 @@ end
 local function playCue(state: any, seconds: number, reduced: boolean?): { any }
     local frames: { any } = {}
     for _ = 1, math.round(seconds / FRAME) do
-        local frame = PlayerMotion.step(state, {
+        local frame = copyPose(PlayerMotion.step(state, {
             deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = reduced == true,
-        })
+        }))
         table.insert(frames, frame)
     end
     return frames
@@ -336,7 +344,9 @@ test("clearing a floor or stepping onto the next one plays the next-floor sequen
     local advanced = PlayerMotion.new()
     PlayerMotion.watchRun(advanced, runSnapshot("run-a", 1, "Combat"))
     PlayerMotion.watchRun(advanced, runSnapshot("run-a", 2, "Combat"))
-    check(PlayerMotion.cueKind(advanced) == "Floor", "a floor number increase starts the next-floor motion")
+    check(PlayerMotion.cueKind(advanced) == "None", "a floor rise into Combat waits so tells stay readable")
+    PlayerMotion.watchRun(advanced, runSnapshot("run-a", 2, "Cleared"))
+    check(PlayerMotion.cueKind(advanced) == "Floor", "clearing the new floor starts the next-floor motion")
 end)
 
 test("every 25-floor checkpoint is distinct, and ordinary floors never use that motion", function()
@@ -374,6 +384,8 @@ test("every 25-floor checkpoint is distinct, and ordinary floors never use that 
             PlayerMotion.watchRun(state, runSnapshot("run-b", 1, "Cleared"))
         else
             PlayerMotion.watchRun(state, runSnapshot("run-b", floor, "Combat"))
+            check(PlayerMotion.cueKind(state) == "None", `{floor} does not gesture during Combat`)
+            PlayerMotion.watchRun(state, runSnapshot("run-b", floor, "Cleared"))
         end
         check(PlayerMotion.cueKind(state) == "Floor", `{floor} must use the ordinary next-floor motion`)
         check(PlayerMotion.cueKind(state) ~= "Checkpoint", `{floor} triggered checkpoint motion`)
@@ -471,15 +483,29 @@ test("death folds from the pose already on the body", function()
     check(math.abs(first.LeftShoulder.pitch - before.LeftShoulder.pitch) < 8, "the guard does not snap off")
 end)
 
-test("arriving at a checkpoint does not replay that pose when the floor is cleared", function()
+test("a checkpoint waits until the floor is cleared, then does not replay", function()
     local state = PlayerMotion.new()
     PlayerMotion.watchRun(state, runSnapshot("run-h", 24, "Combat"))
     PlayerMotion.watchRun(state, runSnapshot("run-h", 25, "Combat"))
-    check(PlayerMotion.cueKind(state) == "Checkpoint", "entering floor 25 plays the checkpoint")
-    move(state, PlayerMotion.CHECKPOINT_SECONDS + FRAME, {})
-    check(PlayerMotion.cueKind(state) == "None", "the arrival pose ends")
+    check(PlayerMotion.cueKind(state) == "None", "entering floor 25 during Combat does not gesture")
     PlayerMotion.watchRun(state, runSnapshot("run-h", 25, "Cleared"))
-    check(PlayerMotion.cueKind(state) == "None", "clearing floor 25 does not replay the checkpoint")
+    check(PlayerMotion.cueKind(state) == "Checkpoint", "clearing floor 25 plays the checkpoint")
+    move(state, PlayerMotion.CHECKPOINT_SECONDS + FRAME, {})
+    check(PlayerMotion.cueKind(state) == "None", "the checkpoint pose ends")
+    PlayerMotion.watchRun(state, runSnapshot("run-h", 25, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "None", "a repeated Cleared snapshot does not replay the checkpoint")
+end)
+
+test("a dead Cleared character keeps its run phase across frames", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 1, "Combat"))
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 1, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "Floor", "the clear still plays the floor cue")
+    for _ = 1, 8 do
+        check(PlayerMotion.watchBody(state, true, false) == "Hold", "Cleared death holds without resetting")
+        check(PlayerMotion.cueKind(state) ~= "Death", "reset during Cleared does not start the collapse")
+    end
+    check(PlayerMotion.watchBody(state, false, false) == "Reset", "no character rebuilds motion")
 end)
 
 test("floor, checkpoint and death motion stay smooth from frame to frame", function()

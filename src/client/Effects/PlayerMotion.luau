@@ -33,7 +33,10 @@ export type State = {
     phase: string?,
     last: { [string]: Joint },
     deathFrom: { [string]: Joint },
+    scratch: { [string]: Joint },
+    cuePose: { [string]: Joint },
 }
+export type BodyCue = "Live" | "Death" | "Hold" | "Reset"
 export type Input = {
     deltaTime: number,
     -- Walking direction seen from the body, from -1 to 1.
@@ -59,12 +62,25 @@ local function joints(): { [string]: Joint }
     }
 end
 
-local function copyJoints(source: { [string]: Joint }): { [string]: Joint }
-    local copied = joints()
+local function writeJoint(target: Joint, pitch: number, yaw: number, roll: number)
+    target.pitch = pitch
+    target.yaw = yaw
+    target.roll = roll
+end
+
+local function copyInto(target: { [string]: Joint }, source: { [string]: Joint })
     for name, joint in source do
-        copied[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+        local slot = target[name]
+        if slot then
+            writeJoint(slot, joint.pitch, joint.yaw, joint.roll)
+        end
     end
-    return copied
+end
+
+local function clearJoints(target: { [string]: Joint })
+    for _, joint in target do
+        writeJoint(joint, 0, 0, 0)
+    end
 end
 
 local function add(into: { [string]: Joint }, extra: { [string]: Joint })
@@ -117,6 +133,8 @@ local function new(): State
         phase = nil,
         last = joints(),
         deathFrom = joints(),
+        scratch = joints(),
+        cuePose = joints(),
     }
 end
 
@@ -132,7 +150,7 @@ local function beginDeath(state: State)
         state.cue = "Death"
         state.cueAge = 0
         state.cueFloor = 0
-        state.deathFrom = copyJoints(state.last)
+        copyInto(state.deathFrom, state.last)
     end
 end
 
@@ -146,8 +164,10 @@ local function revive(state: State)
         state.guard = 0
         state.dive = 0
         state.hurtAge = math.huge
-        state.last = joints()
-        state.deathFrom = joints()
+        clearJoints(state.last)
+        clearJoints(state.deathFrom)
+        clearJoints(state.scratch)
+        clearJoints(state.cuePose)
     end
 end
 
@@ -188,6 +208,18 @@ local function watchAlive(state: State, alive: boolean)
     end
 end
 
+-- What the controller should do when the living body lookup fails.
+-- Hold keeps motion while a Cleared / Conquest character is dead, so the next frame cannot forget the phase.
+local function watchBody(state: State, present: boolean, alive: boolean): BodyCue
+    if not present then
+        return "Reset"
+    elseif alive then
+        return "Live"
+    end
+    watchAlive(state, false)
+    return if state.cue == "Death" then "Death" else "Hold"
+end
+
 -- Reads a RunChanged snapshot. Floor increases, Cleared / Conquest and Defeat start the matching sequence.
 local function watchRun(state: State, update: any)
     if type(update) ~= "table" or type(update.runId) ~= "string" or type(update.floor) ~= "number" then
@@ -204,32 +236,36 @@ local function watchRun(state: State, update: any)
         beginDeath(state)
         return
     end
+    -- A floor rise into Combat / Boss waits: the arrival gesture would sit on top of guard while tells start.
     if previousRun == update.runId and previousFloor ~= nil and update.floor > previousFloor then
-        cueAdvance(state, update.floor)
+        if update.phase ~= "Combat" and update.phase ~= "Boss" then
+            cueAdvance(state, update.floor)
+        end
     elseif (update.phase == "Cleared" or update.phase == "Conquest") and previousPhase ~= update.phase then
         -- Arrival already played this floor's cue. Do not repeat it on the clear.
         if state.cueFloor ~= update.floor then
             cueAdvance(state, update.floor)
         end
     elseif previousRun ~= nil and previousRun ~= update.runId and update.floor > 1 then
-        cueAdvance(state, update.floor)
+        if update.phase ~= "Combat" and update.phase ~= "Boss" then
+            cueAdvance(state, update.floor)
+        end
     end
 end
 
-local function floorPose(age: number, reduced: boolean): { [string]: Joint }
+local function floorPose(pose: { [string]: Joint }, age: number, reduced: boolean)
     local env = riseHoldFall(age, 0.28, 0.42, 0.5)
-    local pose = joints()
+    clearJoints(pose)
     pose.Root.pitch = scale(6, reduced) * env
     pose.Waist.pitch = scale(14, reduced) * env
     pose.Neck.pitch = scale(22, reduced) * env
     pose.LeftShoulder.pitch = scale(48, reduced) * env
     pose.RightShoulder.pitch = scale(48, reduced) * env
-    return pose
 end
 
-local function checkpointPose(floor: number, age: number, reduced: boolean): { [string]: Joint }
+local function checkpointPose(pose: { [string]: Joint }, floor: number, age: number, reduced: boolean)
     local env = riseHoldFall(age, 0.48, 0.62, 0.6)
-    local pose = joints()
+    clearJoints(pose)
     local milestone = math.max(1, math.floor(floor / CHECKPOINT))
     local slot = ((milestone - 1) % 4) + 1
     local extra = math.max(0, milestone - 4)
@@ -270,28 +306,17 @@ local function checkpointPose(floor: number, age: number, reduced: boolean): { [
         pose.RightShoulder.pitch = scale(145, reduced) * env
         pose.RightShoulder.yaw = scale(-20, reduced) * env
     end
-    return pose
 end
 
-local function deathPose(state: State, reduced: boolean): { [string]: Joint }
+local function deathPose(state: State, reduced: boolean)
     local part = MotionMath.smooth(math.clamp(state.cueAge / DEATH_SECONDS, 0, 1))
-    local folded = joints()
-    folded.Root.pitch = scale(-78, reduced)
-    folded.Waist.pitch = scale(-42, reduced)
-    folded.Waist.roll = scale(8, reduced)
-    folded.Neck.pitch = scale(-28, reduced)
-    folded.LeftShoulder.pitch = scale(-24, reduced)
-    folded.RightShoulder.pitch = scale(-24, reduced)
-    local pose = joints()
-    for name, joint in folded do
-        local from = state.deathFrom[name] or zero()
-        pose[name] = {
-            pitch = MotionMath.mix(from.pitch, joint.pitch, part),
-            yaw = MotionMath.mix(from.yaw, joint.yaw, part),
-            roll = MotionMath.mix(from.roll, joint.roll, part),
-        }
-    end
-    return pose
+    local pose = state.cuePose
+    local from = state.deathFrom
+    writeJoint(pose.Root, MotionMath.mix(from.Root.pitch, scale(-78, reduced), part), MotionMath.mix(from.Root.yaw, 0, part), MotionMath.mix(from.Root.roll, 0, part))
+    writeJoint(pose.Waist, MotionMath.mix(from.Waist.pitch, scale(-42, reduced), part), MotionMath.mix(from.Waist.yaw, 0, part), MotionMath.mix(from.Waist.roll, scale(8, reduced), part))
+    writeJoint(pose.Neck, MotionMath.mix(from.Neck.pitch, scale(-28, reduced), part), MotionMath.mix(from.Neck.yaw, 0, part), MotionMath.mix(from.Neck.roll, 0, part))
+    writeJoint(pose.LeftShoulder, MotionMath.mix(from.LeftShoulder.pitch, scale(-24, reduced), part), MotionMath.mix(from.LeftShoulder.yaw, 0, part), MotionMath.mix(from.LeftShoulder.roll, 0, part))
+    writeJoint(pose.RightShoulder, MotionMath.mix(from.RightShoulder.pitch, scale(-24, reduced), part), MotionMath.mix(from.RightShoulder.yaw, 0, part), MotionMath.mix(from.RightShoulder.roll, 0, part))
 end
 
 local function sequence(state: State, reduced: boolean): { [string]: Joint }?
@@ -300,15 +325,18 @@ local function sequence(state: State, reduced: boolean): { [string]: Joint }?
             state.cue = "None"
             return nil
         end
-        return floorPose(state.cueAge, reduced)
+        floorPose(state.cuePose, state.cueAge, reduced)
+        return state.cuePose
     elseif state.cue == "Checkpoint" then
         if state.cueAge >= CHECKPOINT_SECONDS then
             state.cue = "None"
             return nil
         end
-        return checkpointPose(state.cueFloor, state.cueAge, reduced)
+        checkpointPose(state.cuePose, state.cueFloor, state.cueAge, reduced)
+        return state.cuePose
     elseif state.cue == "Death" then
-        return deathPose(state, reduced)
+        deathPose(state, reduced)
+        return state.cuePose
     end
     return nil
 end
@@ -317,9 +345,9 @@ local function step(state: State, input: Input): { [string]: Joint }
     local deltaTime = input.deltaTime
     state.cueAge += deltaTime
     if state.cue == "Death" then
-        local fallen = deathPose(state, input.reduced)
-        state.last = copyJoints(fallen)
-        return fallen
+        deathPose(state, input.reduced)
+        copyInto(state.last, state.cuePose)
+        return state.cuePose
     end
     state.hurtAge += deltaTime
     local lean = -input.forward * (if input.forward > 0 then 7 else 4)
@@ -330,19 +358,18 @@ local function step(state: State, input: Input): { [string]: Joint }
     state.dive = MotionMath.approach(state.dive, dive, DIVE_SPEED * deltaTime)
     local jolt = MotionMath.jolt(state.hurtAge) * HURT * (if input.reduced then 0.5 else 1)
     local guard = MotionMath.smooth(state.guard)
-    local moved = {
-        Root = { pitch = state.dive, yaw = 0, roll = 0 },
-        Waist = { pitch = state.pitch + jolt, yaw = -8 * guard, roll = state.roll },
-        -- The head stays level and keeps looking ahead.
-        Neck = { pitch = -state.pitch * 0.6 - state.dive * 0.7 + jolt * 0.6, yaw = 8 * guard, roll = -state.roll * 0.6 },
-        LeftShoulder = { pitch = 26 * guard, yaw = -8 * guard, roll = 0 },
-        RightShoulder = { pitch = 20 * guard, yaw = 8 * guard, roll = 0 },
-    }
+    local moved = state.scratch
+    writeJoint(moved.Root, state.dive, 0, 0)
+    writeJoint(moved.Waist, state.pitch + jolt, -8 * guard, state.roll)
+    -- The head stays level and keeps looking ahead.
+    writeJoint(moved.Neck, -state.pitch * 0.6 - state.dive * 0.7 + jolt * 0.6, 8 * guard, -state.roll * 0.6)
+    writeJoint(moved.LeftShoulder, 26 * guard, -8 * guard, 0)
+    writeJoint(moved.RightShoulder, 20 * guard, 8 * guard, 0)
     local extra = sequence(state, input.reduced)
     if extra then
         add(moved, extra)
     end
-    state.last = copyJoints(moved)
+    copyInto(state.last, moved)
     return moved
 end
 
@@ -360,6 +387,7 @@ return table.freeze({
     watchRun = watchRun,
     watchHealth = watchHealth,
     watchAlive = watchAlive,
+    watchBody = watchBody,
     leaveRun = leaveRun,
     isCheckpoint = isCheckpoint,
     cueKind = cueKind,
