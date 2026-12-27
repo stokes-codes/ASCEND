@@ -100,14 +100,18 @@ local function create(
                 local elapsed = Workspace:GetServerTimeNow() - startedAt
                 local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
                 if allowed then
-                    -- Playtests should show whether an honest player ever gets here.
-                    local studs = vector.magnitude((root.Position - from) :: any)
-                    warn(`[ASCEND] Pulled back a dodge that covered {math.round(studs)} studs`)
                     -- Stay on the dodge-start side of any wall, and never farther from `from` than `allowed`.
                     local fromAny: any = from
                     local allowedAny: any = allowed
                     local dx, dz = allowedAny.x - fromAny.x, allowedAny.z - fromAny.z
                     local travel = math.sqrt(dx * dx + dz * dz)
+                    -- Playtests should show whether an honest player ever gets here, and whether lag explains it.
+                    local now: any = root.Position
+                    local covered = math.sqrt((now.x - fromAny.x) ^ 2 + (now.z - fromAny.z) ^ 2)
+                    warn(string.format(
+                        "[ASCEND] Pulled back a dodge that covered %.1f studs (limit %.1f, ping %d ms)",
+                        covered, travel, math.round(player:GetNetworkPing() * 1000)
+                    ))
                     local destination: any = allowed
                     if travel > 1e-3 then
                         local ignored: { Instance } = {}
