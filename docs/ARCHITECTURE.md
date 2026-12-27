@@ -70,3 +70,16 @@ means no snapshot was sent. Retry on readiness. The bridge owns session
 revisions and copies public fields and future server deadlines only.
 disconnectNetwork stops input and publishing. CombatRuntime retains its
 server-lifetime heartbeat and player cleanup. Do not restart the bridge.
+
+### C19 encounter composition
+
+EncounterWiring.create takes Tower arena points and clear handling, a tell
+publisher and the common combat dependencies. Register its components in the
+returned order (Enemies, Combat) once. Use the returned combat bridge instead
+of constructing a second one. EnemyRuntime resolves the living owner at hit
+time and queues incoming damage through CombatService.
+
+The C18 callback defers until the resolving hit unwinds and drops a clear if
+the living owner changed or disappeared. Tower still owns unique encounter IDs,
+active-run validation, duplicate suppression and defeat/reward decisions.
+Production Bootstrap does not load this composition.

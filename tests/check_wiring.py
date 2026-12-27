@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory() as temp:
     for key, path in {
         "RUNTIME": "Combat/Roblox/CombatRuntime.luau",
         "ADAPTER": "Network/CombatActionAdapter.luau",
+        "ENCOUNTERS": "EncounterWiring.luau",
         "WIRING": "CombatWiring.luau",
     }.items():
         marker = "-- INSERT " + key

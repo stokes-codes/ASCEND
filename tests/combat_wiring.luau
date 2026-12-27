@@ -146,3 +146,70 @@ assert(bridge.publish(a) and state.messages[9].value.revision == 1)
 bridge.disconnectNetwork()
 assert(input.OnServerEvent.empty() and not bridge.publish(a))
 print("C21/C23 staged combat integration passed")
+
+-- Replace only the enemy world boundary. Capture the hooks passed to it.
+local hooks, deferred
+task.defer = function(fn) assert(not deferred) deferred = fn end
+local function flush()
+    local fn = assert(deferred)
+    deferred = nil
+    fn()
+end
+local enemyWorld = {
+    create = function(callbacks)
+        hooks = callbacks
+        return {
+            enemies = deps.enemies, service = {}, getSnapshots = function() return {} end,
+            component = {name = "Enemies", init = function() end, start = function()
+                assert(input.OnServerEvent.empty())
+            end},
+        }
+    end,
+}
+local function loadEncounters()
+    local script = {Parent = {CombatWiring = Wiring, Enemies = {
+        EnemyService = {}, Roblox = {EnemyRuntime = enemyWorld},
+    }}}
+    local function require(module) return module end
+    -- INSERT ENCOUNTERS
+end
+local Encounters = loadEncounters()
+local options = table.clone(deps)
+options.enemies = nil
+local clears = 0
+options.onCleared = function(id) assert(id == "floor1") clears += 1 end
+options.getSpawnPoints = function() return {} end
+assert(not pcall(Encounters.create, options) and not hooks)
+options.onTell = function() end
+players.CharacterAutoLoads = true
+assert(not pcall(Encounters.create, options) and not hooks)
+players.CharacterAutoLoads = false
+local encounters = Encounters.create(options)
+assert(encounters.components[1].name == "Enemies" and encounters.components[2].name == "Combat")
+Lifecycle.boot(encounters.components)
+local combat = encounters.combat.service
+a.GetNetworkPing = function() return 0 end
+combat.SpawnPlayer(a)
+combat.SpawnPlayer(b)
+assert(not hooks.getEncounterPlayer("floor1"))
+assert(combat.BindEncounter(a, "floor1").ok and hooks.getEncounterPlayer("floor1") == a)
+local health = combat.GetCombatState(a).health
+hooks.hitPlayer(a, 5, "stalker")
+now += 0.1
+heartbeat.fire()
+assert(combat.GetCombatState(a).health == health - 5 and combat.GetCombatState(b).health == health)
+hooks.onCleared("floor1")
+assert(clears == 0)
+flush()
+assert(clears == 1)
+hooks.onCleared("floor1")
+assert(combat.UnbindEncounter(a, "floor1").ok)
+assert(combat.BindEncounter(b, "floor1").ok)
+flush()
+assert(clears == 1 and hooks.getEncounterPlayer("floor1") == b)
+players.PlayerRemoving.fire(b)
+assert(not hooks.getEncounterPlayer("floor1"))
+hooks.onCleared("floor1")
+assert(not deferred)
+encounters.combat.disconnectNetwork()
+print("C19/C23 encounter integration passed")
