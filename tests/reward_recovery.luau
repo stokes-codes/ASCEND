@@ -33,7 +33,7 @@ end
 local original = Journal.new(update)
 assert(original.enqueue(-1, "first", 48, 40).ok)
 local restarted = Journal.new(update)
-local worker = Recovery.new(restarted.resume, schedule, report)
+local worker = Recovery.new(restarted.resume, schedule, report, function() return 1 end)
 assert(not worker.request(0) and not worker.request(0/0))
 offline = true
 for _, seconds in { 0, 1, 2, 4, 8, 16, 30, 30 } do
@@ -74,10 +74,11 @@ local transient = Recovery.new(function(_: number): DataService.Result
     tries += 1
     if tries == 1 then error("backend threw") end
     return { ok = false, reason = "Conflict" }
-end, schedule, report)
+end, schedule, report, function() return 1 end)
 assert(transient.request(3))
 tickTimer(0)
 tickTimer(1)
+assert(reports[#reports] == "Conflict")
 transient.stop()
 tickTimer(2)
 assert(tries == 2 and not transient.request(3) and #timers == 0)
@@ -102,4 +103,42 @@ assert(coroutine.status(inFlight) == "suspended")
 stopping.stop()
 assert(coroutine.resume(inFlight))
 assert(coroutine.status(inFlight) == "dead" and #timers == 0)
+
+-- Bad schema must not consume a request every 30 seconds indefinitely.
+disk["profile/7"] = {schema = 99}
+assert(worker.request(7))
+tickTimer(0)
+assert(#timers == 0 and reports[#reports] == "Invalid", "corrupt record retried")
+assert(disk["profile/7"].schema == 99)
+
+-- Reject inline timers before they can recurse through a failing scan.
+local inlineCalls = 0
+local inline = Recovery.new(function(): DataService.Result
+    inlineCalls += 1
+    return {ok = true}
+end, function(_: number, run: () -> ()) run() end, report)
+assert(not inline.request(8) and inlineCalls == 0)
+assert(reports[#reports] == "ScheduleFailed")
+
+-- Four paused scans fill the shared pool. The fifth retains its job without
+-- touching storage. A rejoin doesn't reset its timer.
+local started = 0
+local pool = Recovery.new(function(uid: number): DataService.Result
+    started += 1
+    if uid < 15 then coroutine.yield() end
+    return {ok = true}
+end, schedule, report, function() return 0 end)
+local threads: {thread} = {}
+for uid = 11, 14 do
+    assert(pool.request(uid))
+    local scan = coroutine.create(function() tickTimer(0) end)
+    table.insert(threads, scan)
+    assert(coroutine.resume(scan))
+end
+assert(pool.request(15))
+tickTimer(0)
+assert(started == 4 and pool.request(15) and #timers == 1)
+for _, t in threads do assert(coroutine.resume(t)) end
+tickTimer(0.75)
+assert(started == 5 and #timers == 0)
 print("Reward recovery scheduler checks passed")

@@ -233,7 +233,7 @@ disk["profile/25"] = {
     schema = 1, profile = { version = 1, level = 1, xp = 0, gold = 40 },
     encounters = { [id] = { xp = 48, gold = 40, xpDone = false, goldDone = true } },
 }
-expect(limited.resume(25), "Unavailable")
+expect(limited.resume(25), "Invalid")
 expect(limited.load(25), "Unavailable")
 assert(disk["profile/25"].profile.xp == 0 and not disk["profile/25"].encounters[id].xpDone)
 -- An adapter with an authoritative read must not spend update calls on scans.

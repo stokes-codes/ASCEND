@@ -85,7 +85,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
 
     -- Serialize this server's writes before yielding. Other servers must compete
     -- on the same key. Never write a cached profile back on leave.
-    local function transact(uid: number, edit: ((Record) -> Result?)?): (Result, Record?)
+    local function transact(uid: number, edit: ((Record) -> Result?)?, recoveryScan: boolean?): (Result, Record?)
         if not validUser(uid) then
             return fail("Invalid"), nil
         end
@@ -105,7 +105,10 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
             elseif valid(old) then
                 r = { schema = 1, profile = table.clone(old.profile), encounters = table.clone(old.encounters) }
             else
-                return nil -- unknown schema or corruption: never reset a profile
+                -- A bad stored record needs intervention, not a timed retry.
+                -- Keep load and live-grant failures closed as Unavailable.
+                if recoveryScan then result = fail("Invalid") end
+                return nil
             end
             -- A read or unchanged pending replay cancels without committing.
             local decision = if edit then edit(r) else nil
@@ -231,7 +234,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
 
     -- One pass on join or worker retry. A failed entry must not starve later ones.
     local function recoverPass(uid: number, experience: Grant?, gold: Grant?): Result
-        local result, r = transact(uid, nil)
+        local result, r = transact(uid, nil, true)
         if not r then return result end
         local player = { UserId = uid }
         local function paid(grant: Grant, amount: number, id: string): boolean
