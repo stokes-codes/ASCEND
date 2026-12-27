@@ -3,6 +3,7 @@
 -- you did. The server alone decides cost, cooldown, invulnerability, hits and damage.
 -- Rules that need no Studio live in ../Combat and are tested by tests/combat_input.luau.
 local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -18,6 +19,8 @@ local RemoteGate = require(script.Parent.Parent.Combat.RemoteGate)
 local Timing = require(script.Parent.Parent.Combat.Timing)
 local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
+local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
+local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 
 local REMOTE_TIMEOUT = 60
 -- Above the default camera and shift lock bindings, so Left Shift always dodges during a fight.
@@ -58,6 +61,10 @@ local function flat(value: Vector3): Vector3
     return Vector3.new(value.X, 0, value.Z)
 end
 
+local function turned(pitch: number, yaw: number, roll: number): CFrame
+    return CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, math.rad(roll))
+end
+
 local function getBody(): Body?
     local character = Players.LocalPlayer.Character
     local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -88,6 +95,9 @@ function CombatController.new(): Controller
     local onRefused: (string, string) -> () = function() end
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance } }? = nil
+    local motion = PlayerMotion.new()
+    -- The normal animation under each joint, and what was written over it.
+    local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
     local wallParams = RaycastParams.new()
     wallParams.FilterType = Enum.RaycastFilterType.Exclude
     wallParams.RespectCanCollide = true
@@ -199,6 +209,7 @@ function CombatController.new(): Controller
             end
         end
         poseCache = { character = character, joints = joints }
+        table.clear(layers)
         return joints
     end
 
@@ -343,6 +354,7 @@ function CombatController.new(): Controller
         if not body then
             dash, facing, playing = nil, nil, nil
             poseCache = nil
+            motion = PlayerMotion.new()
             stopGuard()
             return
         end
@@ -377,6 +389,7 @@ function CombatController.new(): Controller
         end
 
         local action = playing
+        local pose: CombatPose.Pose, weight, dodging = {}, 0, nil :: number?
         if action then
             local progress = (now - action.startedAt) / action.seconds
             if action.holds then
@@ -384,16 +397,32 @@ function CombatController.new(): Controller
             elseif progress >= 1 then
                 playing = nil
             end
-            local pose, weight = CombatPose.sample(action.name, progress)
-            for _, joint in poseJoints(body.character) do
-                local target = pose[joint.Name]
-                -- Runs after the normal animation, so it only replaces the joints it names.
-                if target then
-                    local rotation = CFrame.Angles(0, math.rad(target.yaw), 0) * CFrame.Angles(math.rad(target.pitch), 0, 0)
-                    local motor = joint :: any
-                    motor.Transform = motor.Transform:Lerp(rotation, weight)
-                end
+            pose, weight = CombatPose.sample(action.name, progress)
+            dodging = if action.name == "Dodge" then progress else nil
+        end
+        local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
+        local moved = PlayerMotion.step(motion, {
+            deltaTime = deltaTime,
+            forward = -walk.Z,
+            side = walk.X,
+            fighting = fighting,
+            dodge = dodging,
+            reduced = GuiService.ReducedMotionEnabled,
+        })
+        -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
+        for _, joint in poseJoints(body.character) do
+            local motor = joint :: any
+            local animated: CFrame = motor.Transform
+            local layer = layers[joint]
+            -- A joint that no animation moved this frame still holds what was written last. Adding to that would pile up.
+            local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
+            local added, target = moved[joint.Name], pose[joint.Name]
+            local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
+            if target then
+                result = result:Lerp(turned(target.pitch, target.yaw, 0), weight)
             end
+            motor.Transform = result
+            layers[joint] = { base = base, written = result }
         end
     end
 
@@ -413,6 +442,7 @@ function CombatController.new(): Controller
         if body and fighting then
             if result.damage > 0 then
                 CombatEffects.hurt(body.root, body.humanoid, result.damage)
+                PlayerMotion.hurt(motion, serverBlocking)
             elseif result.parried and lastAction == "Parry" then
                 CombatEffects.parried(body.root, body.humanoid)
             end
@@ -441,6 +471,7 @@ function CombatController.new(): Controller
         local body = getBody()
         local attacked = os.clock() - lastAttackAt < 0.7
         for _, hit in HitFeed.run(feed, update) do
+            StalkerAnimator.flinch(hit.enemyId)
             CombatEffects.hit(findEnemy(hit.enemyId), hit.damage, hit.killed, if body and attacked then body.humanoid else nil)
         end
         fighting = update.phase == "Combat" or update.phase == "Boss"
@@ -520,6 +551,7 @@ function CombatController.new(): Controller
         end)
         UserInputService.WindowFocusReleased:Connect(letGo)
         RunService.PreSimulation:Connect(step)
+        StalkerAnimator.start()
     end
 
     local controller: Controller = {
