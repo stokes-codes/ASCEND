@@ -336,7 +336,7 @@ assert(grants[1][3] == 48 and grants[1][4] == 40)
 assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
 players.PlayerRemoving.fire(bob)
 hooks.onTell(secondId, tell)
-now += 3
+now += 5
 heartbeat.fire()
 assert(#tells.messages == 2 and #grants == 1 and #states.messages == 1)
 assert(states.messages[1].owner == alice and not stack.publishRun(alice))
