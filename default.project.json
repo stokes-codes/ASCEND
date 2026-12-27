@@ -1,0 +1,9 @@
+{
+  "name": "ASCEND",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {"ASCEND": {"$path": "src/shared"}},
+    "ServerScriptService": {"ASCEND": {"$path": "src/server"}},
+    "StarterPlayer": {"StarterPlayerScripts": {"ASCEND": {"$path": "src/client"}}}
+  }
+}
