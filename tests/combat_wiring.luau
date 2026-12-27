@@ -239,7 +239,7 @@ end
 local serial = 0
 services.HttpService = {GenerateGUID = function()
     serial += 1
-    return "run" .. serial
+    return string.format("%036d", serial)
 end}
 local function loadTowerRuntime()
     local Instance = {new = function() return {} end}
@@ -264,8 +264,14 @@ local function loadSpawn()
     local script = {Parent = server}
     -- INSERT SPAWN
 end
+local function loadSkip()
+    local os = {clock = function() return now end}
+    -- INSERT SKIP
+end
+local skipRemote = remote("SkipReturn")
 local function loadTowerWiring()
     local script = {Parent = {
+        Network = {SkipReturnAdapter = loadSkip()},
         PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
         Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
     }}
@@ -292,13 +298,13 @@ local grants = {}
 local config = {
     data = deps.data, progression = deps.progression, getPower = function() return "Flame" end,
     CombatAction = input, ActionRejected = rejected, StateChanged = states,
-    CombatTell = tells, RunChanged = runs,
+    CombatTell = tells, RunChanged = runs, SkipReturn = skipRemote,
     grantEncounterRewards = function(p, id, xp, gold)
         table.insert(grants, {p, id, xp, gold})
         return {ok = true}
     end,
 }
-for _, key in {"CombatTell", "RunChanged", "grantEncounterRewards"} do
+for _, key in {"CombatTell", "RunChanged", "SkipReturn", "grantEncounterRewards"} do
     local bad = table.clone(config)
     bad[key] = nil
     assert(not pcall(TowerWiring.create, bad) and heartbeat.empty())
@@ -311,7 +317,7 @@ assert(not pcall(TowerWiring.create, config))
 players.CharacterAutoLoads = false
 local stack = TowerWiring.create(config)
 assert(heartbeat.empty() and input.OnServerEvent.empty())
-for i, name in {"Enemies", "Combat", "Tower", "PlayerSpawn"} do assert(stack.components[i].name == name) end
+for i, name in {"Enemies", "Combat", "Tower", "SkipReturn", "PlayerSpawn"} do assert(stack.components[i].name == name) end
 local loads = {}
 local function track(p)
     p.LoadCharacterAsync = function()
@@ -323,7 +329,7 @@ track(alice)
 track(bob)
 Lifecycle.boot(stack.components)
 players.PlayerAdded.fire(alice)
-assert(not pcall(stack.components[4].start))
+assert(not pcall(stack.components[4].start) and not pcall(stack.components[5].start))
 assert(loads[alice] == 1 and loads[bob] == 1)
 local late = player()
 track(late)
@@ -367,6 +373,11 @@ hooks.hitPlayer(alice, 10000, "enemy1")
 hooks.onCleared(firstId)
 assert(not hooks.getEncounterPlayer(firstId) and #grants == 0)
 assert(runs.messages[4].value.phase == "Cleared" and runs.messages[4].owner == alice)
+local skipFire = skipRemote.OnServerEvent.fire
+local won = runs.messages[4].value
+assert(won.returnsAt == now + 5)
+skipFire(bob, {runId = won.runId})
+assert(loads[bob] == 1 and loads[alice] == 1 and hooks.getEncounterPlayer(secondId) == bob)
 resetDuringVictory()
 assert(loads[alice] == 1, "Reset during Cleared must wait for Tower")
 hooks.onTell(firstId, tell)
@@ -376,10 +387,15 @@ heartbeat.fire()
 assert(#grants == 1 and grants[1][1] == alice and grants[1][2] == firstId)
 assert(grants[1][3] == 48 and grants[1][4] == 40)
 assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
+local lost = runs.messages[5].value
+assert(not lost.returnsAt)
+skipFire(bob, {runId = lost.runId})
+assert(stack.publishRun(bob) and loads[bob] == 1 and runs.messages[#runs.messages].value.phase == "Defeat")
 players.PlayerRemoving.fire(bob)
 hooks.onTell(secondId, tell)
-now += 6
+now = won.returnsAt
 heartbeat.fire()
+skipFire(alice, {runId = won.runId}) -- timeout won this race
 assert(#tells.messages == 2 and #grants == 1 and #states.messages == 1)
 assert(states.messages[1].owner == alice and not stack.publishRun(alice))
 assert(loads[alice] == 2 and loads[bob] == 1)
@@ -387,7 +403,73 @@ alice.Character = player().Character
 local resetInSanctuary = attachDeath(alice)
 resetInSanctuary()
 assert(loads[alice] == 3 and #grants == 1, "Ordinary Sanctuary reset must still load once")
-stack.combat.disconnectNetwork()
+-- Exercise the opposite order and an early Skip through the real adapter.
+for round = 1, 2 do
+    now += 1
+    alice.Character.IsDescendantOf = function() return true end
+    alice.Character.PivotTo = function() end
+    assert(stack.tower.BeginRun(alice, "Solo").ok)
+    local active = runs.messages[#runs.messages].value
+    skipFire(alice, {runId = active.runId})
+    assert(hooks.getEncounterPlayer(active.encounterId) == alice)
+    hooks.onCleared(active.encounterId)
+    local clear = runs.messages[#runs.messages].value
+    now += 0.2
+    assert(stack.publishRun(alice) and runs.messages[#runs.messages].value.returnsAt == clear.returnsAt)
+    skipFire(alice, {runId = won.runId})
+    assert(loads[alice] == 2 + round)
+    now = if round == 1 then clear.returnsAt else now + 0.2
+    skipFire(alice, {runId = active.runId})
+    assert(loads[alice] == 3 + round and not stack.publishRun(alice))
+    heartbeat.fire()
+    now += 6
+    skipFire(alice, {runId = active.runId})
+    heartbeat.fire()
+    assert(loads[alice] == 3 + round and #grants == 1 + round)
+end
+-- Fail the first load on each return path. The arena character still
+-- exists during backoff, so merely checking Character would skip recovery.
+local originalWait = task.wait
+for _, mode in {"Defeat", "Timeout", "Skip"} do
+    now += 1
+    assert(stack.tower.BeginRun(alice, "Solo").ok)
+    local active = runs.messages[#runs.messages].value
+    local before, paid = loads[alice], #grants
+    local load = alice.LoadCharacterAsync
+    local calls = 0
+    alice.UserId = 101
+    alice.LoadCharacterAsync = function()
+        calls += 1
+        if calls == 1 then error("temporary return outage") end
+        load()
+    end
+    task.wait = function(delay) assert(delay == 1 and calls == 1) end
+    if mode == "Defeat" then
+        hooks.hitPlayer(alice, 10000, "enemy1")
+        now += 0.5
+        heartbeat.fire()
+        assert(runs.messages[#runs.messages].value.phase == "Defeat" and calls == 0)
+        now += 2.1
+    else
+        hooks.onCleared(active.encounterId)
+        if mode == "Skip" then
+            skipFire(alice, {runId = active.runId})
+        else
+            now += 5
+        end
+    end
+    heartbeat.fire()
+    now += 10
+    heartbeat.fire()
+    assert(calls == 2 and loads[alice] == before + 1 and not stack.publishRun(alice))
+    assert(#grants == paid + (if mode == "Defeat" then 0 else 1))
+    alice.LoadCharacterAsync = load
+    task.wait = originalWait
+end
+print("C22 transient defeat, timeout and Skip return outages passed")
+stack.disconnectNetwork()
+assert(skipRemote.OnServerEvent.empty() and input.OnServerEvent.empty())
+print("SkipReturn owner, replay, early Skip and deadline races passed")
 print("C23 staged Tower composition passed")
 
 -- Suspend the real runtime at the platform load boundary and leave mid-load.
@@ -416,20 +498,73 @@ print("C22 existing, late, duplicate, leave-during-load and fresh join checks pa
 local retry = player()
 retry.UserId = 123
 local retryCount = 0
+local warningCount = #loadWarnings
 task.wait = function(delay) assert(delay == retryCount) end
 retry.LoadCharacterAsync = function()
     retryCount += 1
     if retryCount < 3 then error("transient load failure") end
 end
 players.PlayerAdded.fire(retry)
-assert(retryCount == 3 and #loadWarnings == 2)
+task.wait = originalWait
+assert(retryCount == 3 and #loadWarnings == warningCount + 2)
 players.PlayerRemoving.fire(retry)
 print("C22 transient load retries passed")
 
-local function loadSkip()
-    local os = {clock = function() return now end}
-    -- INSERT SKIP
+-- Recovery beyond the first three failures and cancellation during backoff.
+local recovering = player()
+recovering.UserId = 456
+local attemptsBeforeSuccess = 0
+local delays = {1, 2, 4, 8, 16, 30, 30}
+task.wait = function(delay)
+    assert(delay == delays[attemptsBeforeSuccess])
+    players.PlayerAdded.fire(recovering)
 end
+recovering.LoadCharacterAsync = function()
+    attemptsBeforeSuccess += 1
+    if attemptsBeforeSuccess <= #delays then error("temporary outage") end
+end
+players.PlayerAdded.fire(recovering)
+assert(attemptsBeforeSuccess == 8, "Recovery stopped after the initial retries")
+players.PlayerRemoving.fire(recovering)
+task.wait = originalWait
+local leaving = player()
+leaving.UserId = 789
+local failures = 0
+leaving.LoadCharacterAsync = function()
+    failures += 1
+    assert(failures <= 4)
+    error("still unavailable")
+end
+task.wait = function()
+    if failures == 4 then
+        players.PlayerRemoving.fire(leaving)
+        leaving.Parent = nil
+    end
+end
+players.PlayerAdded.fire(leaving)
+task.wait = originalWait
+assert(failures == 4 and not stack.combat.service.GetCombatState(leaving))
+print("C22 extended recovery and backoff cancellation passed")
+
+-- A replacement that finished loading during backoff must survive the retry.
+local replaced = player()
+replaced.UserId = 987
+local replacementAttempts = 0
+replaced.LoadCharacterAsync = function()
+    replacementAttempts += 1
+    if replacementAttempts == 1 then error("late replacement") end
+end
+task.wait = function()
+    local character = player().Character
+    character.Parent = services.Workspace
+    character.FindFirstChildOfClass = function() return {Health = 100} end
+    replaced.Character = character
+end
+players.PlayerAdded.fire(replaced)
+task.wait = originalWait
+assert(replacementAttempts == 1, "retry replaced a healthy new character")
+players.PlayerRemoving.fire(replaced)
+
 local skip = remote("SkipReturn")
 local attempts, returns = 0, 0
 local id = string.rep("a",36)

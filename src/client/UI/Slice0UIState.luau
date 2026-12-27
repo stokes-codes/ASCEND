@@ -112,6 +112,9 @@ function UIState.isRunSnapshot(snapshot: any): boolean
     if type(snapshot) ~= "table" or snapshot.version ~= 1 then
         return false
     end
+    if type(snapshot.runId) ~= "string" then
+        return false
+    end
     if type(snapshot.floor) ~= "number" or not isFinite(snapshot.floor) then
         return false
     end
@@ -121,6 +124,11 @@ function UIState.isRunSnapshot(snapshot: any): boolean
         return false
     end
     if type(snapshot.enemies) ~= "table" then
+        return false
+    end
+    if snapshot.returnsAt ~= nil
+        and (type(snapshot.returnsAt) ~= "number" or not isFinite(snapshot.returnsAt) or snapshot.phase ~= "Cleared")
+    then
         return false
     end
     for _, enemy in ipairs(snapshot.enemies) do
@@ -138,6 +146,32 @@ function UIState.isRunSnapshot(snapshot: any): boolean
         end
     end
     return true
+end
+
+function UIState.victoryCountdownRemaining(returnsAt: number?, serverTime: number): number?
+    if returnsAt == nil then
+        return nil
+    end
+    if not isFinite(returnsAt) or not isFinite(serverTime) then
+        return nil
+    end
+    return math.clamp(returnsAt - serverTime, 0, 5)
+end
+
+function UIState.isVictoryReturnSnapshot(
+    run: {phase: string, returnsAt: number?},
+    state: {revision: number, health: number, maxHealth: number, mana: number, maxMana: number},
+    stateRevisionAtClear: number?,
+    serverTime: number,
+    skipRequested: boolean
+): boolean
+    if run.phase ~= "Cleared" or stateRevisionAtClear == nil or state.revision <= stateRevisionAtClear then
+        return false
+    end
+    if state.health < state.maxHealth or state.mana < state.maxMana then
+        return false
+    end
+    return skipRequested or UIState.victoryCountdownRemaining(run.returnsAt, serverTime) == 0
 end
 
 function UIState.formatNumber(value: number, fallback: string?): string

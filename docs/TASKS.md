@@ -9,7 +9,7 @@
 | D04 | Grok | Done | HUD and onboarding handoff ([#12](https://github.com/stokes-codes/ASCEND/pull/12)) |
 | G01 | Claude | Ready | Combat and three powers |
 | B01 | Codex | Ready | In-memory XP, Gold and profile |
-| U01 | Copilot | In progress | Starter selection and combat HUD |
+| U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 
@@ -58,6 +58,16 @@ Recorded from [Joshua, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7
 Details and U01 acceptance: [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026), [U01_HUD_AND_ONBOARDING_HANDOFF.md](U01_HUD_AND_ONBOARDING_HANDOFF.md), [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md). Astra owns the shared Skip contract. This docs change does not add remotes or change G01 / B01 / U01 / A02 assignments.
 
 Checks for this docs change: `git diff --check`. Not run: Luau tests, Rojo build, Roblox Studio.
+
+### Copilot U01 victory-return UI follow-up
+
+The client displays the server-provided Cleared deadline, sends only `{runId}`
+for Skip, and waits for the server-published post-return state before restoring
+the Sanctuary UI. Focused foundation assertions cover deadline validation,
+countdown math, and rejection of unrelated full-resource state updates before
+the return deadline. Python syntax validation passed; the boot harness, Luau tests
+and Rojo checks remain unavailable because Luau/Rojo are not installed. Studio
+validation and live Skip remote wiring must be verified by integration.
 
 ## C23 server adapter — Astra, staged integration
 
@@ -135,7 +145,7 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 ### Astra C23 victory contract
 
 - [x] Publish RunChanged.returnsAt and SkipReturn with a staged server adapter.
-- [ ] Bind once when G01 supplies skipReturn and the server deadline. Test
+- [ ] Test
   owner-only Skip versus timeout on two clients. B01 durable recovery,
   C22, U01 and Studio verification remain activation dependencies.
 
@@ -154,3 +164,29 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   The Sanctuary replacement still resets normally.
 - [ ] Test reset and falling during victory with Skip and timeout in Studio.
   Verify the CombatWiring ActionId annotation under Studio's new type solver.
+
+### C23 Skip binding — Astra
+
+- [x] Bind the injected SkipReturn remote to TowerRuntime once in staged
+  startup. Check replay, wrong owner, wrong phase and both timeout orders.
+- [ ] During activation supply the real remote alongside the other network
+  instances. Verify the U01 button, real latency and two-client isolation.
+  B01 durable recovery and C22 Studio fault testing remain open.
+
+### Astra C22 recovery and C23 review follow-up
+
+- [x] Replace three-attempt exhaustion with capped backoff while connected.
+  CLI checks cover recovery on attempt eight and leaving during backoff.
+- [x] Verify Defeat rejects Skip with the owner's actual run ID and document
+  the canonical remote path for U01.
+- [ ] Test a transient outage in Studio, verify recovery without a second
+  character, and check disconnect during recovery. Live activation stays gated.
+
+### Astra C22 return outages
+
+- [x] Simulate first-load failure on Defeat, victory timeout and Skip. Check
+  that recovery loads one replacement and grants each victory once.
+- [x] Preserve healthy replacements that arrive during backoff. Restore wait
+  stubs between test cases.
+- [ ] Run the disposable Studio outage checks in tests/README.md. Record
+  actual feedback, real spawn counts and multiplayer timing before activation.

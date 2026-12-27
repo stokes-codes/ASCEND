@@ -222,3 +222,30 @@ deadline. Repeat with a fall and press Skip. Check no early load, exactly
 one Sanctuary spawn and a single reward in each run. Reset again in Sanctuary
 and verify normal spawning. On ordinary defeat without retries, measure under
 three seconds to regain control including the two-second delay.
+
+### SkipReturn binding
+
+The wiring harness runs SkipReturnAdapter against the actual Tower runtime
+with a simulated remote and clock. It covers a second sender, stale run IDs,
+wrong phase, early Skip, timeout first and Skip first at the deadline.
+After activation, start two clients in Studio. Check the other client stays
+in its own run. Replay a previous Skip and press Skip as the countdown ends.
+Expect one Sanctuary return and one reward per victory. Repeat on touch
+and controller and verify a normal defeat has no Skip.
+
+### C22 outage checks in a disposable Studio place
+
+Status **Not run**. Use an isolated integration build with manual loading
+and test rewards. Do not enable live persistence or disrupt Roblox networking.
+In the disposable copy, simulate a failed load by returning false and a test
+error from the protected load call on the selected attempt. Count actual
+CharacterAdded events separately from attempts. Remove the fault after testing.
+
+1. Fail the first attempt on join, after defeat, at victory timeout and on
+   Skip in separate runs. Confirm recovery produces one Sanctuary character,
+   no replay of the timer and one grant per win. Defeat must grant nothing.
+2. During backoff let a healthy replacement finish. Confirm no second load.
+   Repeat with only the original arena character and confirm retry still runs.
+3. Leave while waiting and rejoin. Confirm only the new session loads.
+4. Sustain the fault through the 30-second backoff cap. Record what the
+   player sees and whether controls recover after removing the fault.

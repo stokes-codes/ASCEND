@@ -117,8 +117,10 @@ run returns. A disconnected session cannot retry a suspended load.
 Production Bootstrap still uses automatic loading. In the future activation
 change, validate all dependencies before disabling CharacterAutoLoads and
 starting this stack together. Roll back the switch and boot change together
-if the first join fails. A load that fails three times currently logs a warning
-and requires a rejoin. Decide on user-facing recovery before release.
+if the first join fails. A failed character load retries after 1, 2, 4, 8, 16 and then 30 seconds.
+Only one worker runs per player. Leave invalidates the worker. The server
+logs the first three failures and every tenth failure thereafter. A persistent
+outage can still delay play indefinitely. Verify player-facing feedback before release.
 
 Joshua approved waiting for Tower's Skip or timeout when a player resets or
 falls during Cleared. The server marks the current character when Tower
