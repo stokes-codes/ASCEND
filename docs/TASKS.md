@@ -146,3 +146,11 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Verify actual Studio character loads and the full two-player checklist.
   Bootstrap remains inactive. Resolve repeated-load failure UX, Cleared
   character handling, B01 recovery and U01 integration before live play.
+
+### Astra C22 victory respawn — owner approved 27 Dec 2026
+
+- [x] Suppress the cleared character's death callback until Tower returns the
+  player. A simulated reset before return reproduces the old double load.
+  The Sanctuary replacement still resets normally.
+- [ ] Test reset and falling during victory with Skip and timeout in Studio.
+  Verify the CombatWiring ActionId annotation under Studio's new type solver.

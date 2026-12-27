@@ -51,6 +51,9 @@ local function create(deps: Dependencies)
         grantEncounterRewards = deps.grantEncounterRewards,
         onRunChanged = function(player, snapshot: Types.RunChanged)
             if player.Parent == Players then
+                if snapshot.phase == "Cleared" then
+                    combat.holdVictoryCharacter(player)
+                end
                 deps.RunChanged:FireClient(player, snapshot)
             end
         end,

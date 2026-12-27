@@ -33,7 +33,7 @@ local function snapshot(runtime: Runtime.Runtime, deps: Dependencies, player: Pl
     -- G01 already uses server time. Never convert to durations or expose private keys.
     local cooldowns: {[Types.ActionId]: number} = {}
     local now = Workspace:GetServerTimeNow()
-    for _, id in actions do
+    for _, id: Types.ActionId in actions do
         local deadline = timers[id]
         if deadline and deadline > now and deadline < math.huge then
             cooldowns[id] = deadline
@@ -115,6 +115,7 @@ local function create(deps: Dependencies)
         component = { name = "Combat", init = init, start = start },
         service = runtime.service,
         getEncounterPlayer = runtime.getEncounterPlayer,
+        holdVictoryCharacter = runtime.holdVictoryCharacter,
         publish = publish,
         disconnectNetwork = disconnectNetwork,
     }
