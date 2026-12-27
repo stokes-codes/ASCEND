@@ -57,6 +57,11 @@ assert "HealthBar" in ui and "ManaBar" in ui and "XPBar" in ui
 assert "Theme.vitalsTopOffset()" in ui
 assert "BillboardGui" in ui
 assert "ASCENDEnemyBar" in ui
+assert "EnemyFallback" in ui
+assert "refreshEnemyFallback" in ui
+assert "Theme.foeTitle" in ui
+assert "LastInputTypeChanged" in ui
+assert "Theme.keybindLabel" in ui
 assert "CooldownSweep" in ui
 assert "Keybind" in ui
 assert 'Theme.copy.enterTower' in ui

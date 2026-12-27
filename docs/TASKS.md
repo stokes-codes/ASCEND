@@ -97,8 +97,10 @@ Stalkers, and a Cleared overlay that counts Gold and shows a level-up line
 from snapshots. Developer HUD strings listed in Joshua's Floor 1 playtest
 are replaced or hidden. G01 `CombatController` still owns keys, aim and
 timing; Slice 0 buttons still call `press`/`release`. The level-up line
-resets when a new Cleared run starts. Studio screenshots were not captured.
-Live Bootstrap stays inactive.
+resets when a new Cleared run starts. Living foes always show a `Foes N`
+count; if a Stalker model has no billboard yet, the Foes panel lists that
+enemy's HP. Key badges follow keyboard, gamepad, or touch. Studio
+screenshots were not captured. Live Bootstrap stays inactive.
 
 U01 follow-ups, not built in this change:
 - TODO: once C18 publishes an explicit returned or pending field, switch

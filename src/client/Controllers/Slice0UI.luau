@@ -188,8 +188,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local enemyBars: {[string]: BillboardGui?} = {}
     local flameSelected = false
     local actionButtons: {[string]: TextButton} = {}
+    local actionKeyLabels: {[string]: TextLabel} = {}
     local actionSweeps: {[string]: Frame?} = {}
     local actionCooldownLabels: {[string]: TextLabel?} = {}
+    local enemyFallbackRows: {[string]: Frame?} = {}
     local cooldownPeaks: {[string]: number?} = {}
 
     local gui = Instance.new("ScreenGui")
@@ -225,13 +227,24 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local enemyPanel = createPanel(gui, "Enemies", UDim2.new(0, 260, 0, 86), UDim2.new(1, -16, 0, 16), Vector2.new(1, 0))
     enemyPanel.Visible = false
-    local enemiesTitle = createText(enemyPanel, "Title", Theme.copy.enemies, 14, UDim2.fromOffset(12, 8))
+    local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14, UDim2.fromOffset(12, 8))
     enemiesTitle.Size = UDim2.new(1, -24, 0, 18)
     Theme.styleLabel(enemiesTitle, 14, "gold", true)
     local bossLabel = createText(enemyPanel, "Boss", "", 13, UDim2.new(0, 12, 0, 28))
     bossLabel.Size = UDim2.new(1, -24, 0, 18)
     Theme.styleLabel(bossLabel, 13, "gold", false)
     bossLabel.Visible = false
+    local enemyFallback = Instance.new("Frame")
+    enemyFallback.Name = "EnemyFallback"
+    enemyFallback.BackgroundTransparency = 1
+    enemyFallback.Position = UDim2.new(0, 12, 0, 48)
+    enemyFallback.Size = UDim2.new(1, -24, 0, 0)
+    enemyFallback.Visible = false
+    enemyFallback.Parent = enemyPanel
+    local enemyFallbackLayout = Instance.new("UIListLayout")
+    enemyFallbackLayout.Padding = UDim.new(0, 4)
+    enemyFallbackLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    enemyFallbackLayout.Parent = enemyFallback
     local tellLabel = createText(enemyPanel, "Tell", "", 13, UDim2.new(0, 12, 1, -28))
     tellLabel.Size = UDim2.new(1, -24, 0, 18)
     Theme.styleLabel(tellLabel, 13, "ember", false)
@@ -282,9 +295,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
         return card
     end
 
-    local flame = createPowerCard("Flame", Theme.copy.flameTitle, Theme.copy.flameBody, "▲", 0, 20, false)
-    createPowerCard("Lightning", Theme.copy.lightningTitle, Theme.copy.lightningBody, "ϟ", 0.5, -90, true)
-    createPowerCard("Frost", Theme.copy.frostTitle, Theme.copy.frostBody, "❄", 1, -200, true)
+    local flame = createPowerCard("Flame", Theme.copy.flameTitle, Theme.copy.flameBody, Theme.powerGlyphs.Flame, 0, 20, false)
+    createPowerCard("Lightning", Theme.copy.lightningTitle, Theme.copy.lightningBody, Theme.powerGlyphs.Lightning, 0.5, -90, true)
+    createPowerCard("Frost", Theme.copy.frostTitle, Theme.copy.frostBody, Theme.powerGlyphs.Frost, 1, -200, true)
+    flame.Selectable = true
 
     local gate = Instance.new("TextButton")
     gate.Name = "EnterTower"
@@ -338,6 +352,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         sweep.Parent = button
         Theme.applyCorner(sweep, 8)
         actionButtons[actionId] = button
+        actionKeyLabels[actionId] = keyBadge
         actionSweeps[actionId] = sweep
         actionCooldownLabels[actionId] = cooldownLabel
     end
@@ -446,6 +461,31 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end)
     end
 
+    local function currentInputKind(): string
+        local last = UserInputService:GetLastInputType()
+        return Theme.inputKind(last.Name)
+    end
+
+    local function refreshKeybinds()
+        local kind = currentInputKind()
+        for actionId, label in pairs(actionKeyLabels) do
+            local text = Theme.keybindLabel(actionId, kind)
+            label.Text = text
+            label.Visible = text ~= ""
+        end
+    end
+
+    local function clearEnemyFallback()
+        for _, row in pairs(enemyFallbackRows) do
+            if row ~= nil then
+                row:Destroy()
+            end
+        end
+        table.clear(enemyFallbackRows)
+        enemyFallback.Visible = false
+        enemyFallback.Size = UDim2.new(1, -24, 0, 0)
+    end
+
     local function clearEnemyBars()
         for _, billboard in pairs(enemyBars) do
             if billboard ~= nil then
@@ -453,6 +493,65 @@ function Slice0UI.new(combat: CombatInput?): Controller
             end
         end
         table.clear(enemyBars)
+        clearEnemyFallback()
+        enemiesTitle.Text = Theme.foeTitle(0)
+    end
+
+    local function refreshEnemyFallback(enemies: {EnemySnapshot})
+        local living = 0
+        local billboards = 0
+        local seen: {[string]: boolean} = {}
+        for _, enemy in ipairs(enemies) do
+            if not seen[enemy.enemyId] then
+                seen[enemy.enemyId] = true
+                living += 1
+                if enemyBars[enemy.enemyId] ~= nil then
+                    billboards += 1
+                end
+            end
+        end
+        enemiesTitle.Text = Theme.foeTitle(living)
+        if not Theme.needsEnemyFallback(living, billboards) then
+            clearEnemyFallback()
+            enemyPanel.Size = UDim2.new(0, 260, 0, 86)
+            tellLabel.Position = UDim2.new(0, 12, 1, -28)
+            return
+        end
+        enemyFallback.Visible = true
+        local rows = 0
+        local kept: {[string]: boolean} = {}
+        for index, enemy in ipairs(enemies) do
+            if enemyBars[enemy.enemyId] == nil and not kept[enemy.enemyId] then
+                kept[enemy.enemyId] = true
+                rows += 1
+                local existingRow = enemyFallbackRows[enemy.enemyId]
+                local labelText = enemy.archetypeId .. " " .. UIState.formatNumber(enemy.health) .. "/" .. UIState.formatNumber(enemy.maxHealth)
+                if existingRow == nil then
+                    local row = createPanel(enemyFallback, enemy.enemyId, UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 0))
+                    row.LayoutOrder = index
+                    enemyFallbackRows[enemy.enemyId] = row
+                    local nameLabel = createText(row, "Name", labelText, 12)
+                    nameLabel.Position = UDim2.fromOffset(8, 2)
+                    nameLabel.Size = UDim2.new(1, -16, 0, 18)
+                else
+                    local nameLabel = existingRow:FindFirstChild("Name")
+                    if nameLabel ~= nil and nameLabel:IsA("TextLabel") then
+                        nameLabel.Text = labelText
+                    end
+                end
+            end
+        end
+        for enemyId, row in pairs(enemyFallbackRows) do
+            if not kept[enemyId] then
+                if row ~= nil then
+                    row:Destroy()
+                end
+                enemyFallbackRows[enemyId] = nil
+            end
+        end
+        enemyFallback.Size = UDim2.new(1, -24, 0, math.max(22, rows * 26))
+        enemyPanel.Size = UDim2.new(0, 260, 0, 86 + rows * 26)
+        tellLabel.Position = UDim2.new(0, 12, 1, -28)
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -520,6 +619,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         flags.Visible = false
         reject.Visible = false
         clearEnemyBars()
+        if UserInputService.GamepadEnabled then
+            GuiService.SelectedObject = flame
+        end
     end
 
     local function finishVictoryReturn()
@@ -835,6 +937,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 enemyBars[enemyId] = nil
             end
         end
+        refreshEnemyFallback(run.enemies)
         local tell = latestTell
         if tell ~= nil and not seenEnemyIds[tell.sourceId] and run.boss == nil then
             latestTell = nil
@@ -1067,6 +1170,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
             end
         end)
         UserInputService.WindowFocusReleased:Connect(endBlock)
+        refreshKeybinds()
+        UserInputService.LastInputTypeChanged:Connect(function()
+            refreshKeybinds()
+        end)
 
         task.spawn(function()
             while gui.Parent ~= nil do
@@ -1135,6 +1242,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             end
                         end
                     end
+                    refreshEnemyFallback(run.enemies)
                 end
                 if run ~= nil and run.phase == "Cleared" then
                     local remaining = UIState.victoryCountdownRemaining(run.returnsAt, serverTime)

@@ -64,6 +64,14 @@ Theme.keybinds = table.freeze({
 	Skill1 = "E",
 } :: {[string]: string})
 
+Theme.controllerKeybinds = table.freeze({
+	Basic = "R2",
+	Dodge = "B",
+	Parry = "X",
+	Block = "L1",
+	Skill1 = "Y",
+} :: {[string]: string})
+
 Theme.actionNames = table.freeze({
 	Basic = "BASIC",
 	Dodge = "DODGE",
@@ -73,11 +81,17 @@ Theme.actionNames = table.freeze({
 } :: {[string]: string})
 
 Theme.actionGlyphs = table.freeze({
-	Basic = "✦",
-	Dodge = "»",
-	Parry = "◎",
-	Block = "▣",
-	Skill1 = "◈",
+	Basic = "*",
+	Dodge = ">",
+	Parry = "O",
+	Block = "#",
+	Skill1 = "+",
+} :: {[string]: string})
+
+Theme.powerGlyphs = table.freeze({
+	Flame = "*",
+	Lightning = "/",
+	Frost = "+",
 } :: {[string]: string})
 
 local DEVELOPER_STRINGS = table.freeze({
@@ -143,6 +157,43 @@ end
 
 function Theme.skipMinSize(): (number, number)
 	return 48, 48
+end
+
+function Theme.foeTitle(count: number): string
+	if type(count) ~= "number" or count ~= count then
+		return "Foes 0"
+	end
+	return "Foes " .. tostring(math.max(0, math.floor(count)))
+end
+
+function Theme.inputKind(lastInputName: string): string
+	if type(lastInputName) ~= "string" then
+		return "keyboard"
+	end
+	if string.find(lastInputName, "Gamepad", 1, true) ~= nil then
+		return "gamepad"
+	end
+	if lastInputName == "Touch" then
+		return "touch"
+	end
+	return "keyboard"
+end
+
+function Theme.keybindLabel(actionId: string, kind: string): string
+	if kind == "touch" then
+		return ""
+	end
+	if kind == "gamepad" then
+		return Theme.controllerKeybinds[actionId] or ""
+	end
+	return Theme.keybinds[actionId] or ""
+end
+
+function Theme.needsEnemyFallback(livingCount: number, billboardCount: number): boolean
+	if type(livingCount) ~= "number" or type(billboardCount) ~= "number" then
+		return false
+	end
+	return livingCount > 0 and billboardCount < livingCount
 end
 
 local visualsChecked = false
