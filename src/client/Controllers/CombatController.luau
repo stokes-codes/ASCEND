@@ -33,6 +33,10 @@ local FOLLOW_THROUGH = 0.12
 local BODY = 1
 local WALL_HEIGHTS = { -1, 1 }
 local MAX_DASH_SPEED = 120
+-- A body without every joint, such as an R6 one, is searched again only this often.
+local RESCAN = 0.5
+-- How far the hip sinks when a body lies down, as a share of HipHeight. Measured in Studio.
+local LYING_DROP = 0.7
 
 export type Controller = {
     init: () -> (),
@@ -94,8 +98,9 @@ function CombatController.new(): Controller
     local lastAttackAt = -math.huge
     local onRefused: (string, string) -> () = function() end
     local remoteGate = RemoteGate.new()
-    local poseCache: { character: Model, joints: { Instance } }? = nil
+    local poseCache: { character: Model, joints: { Instance }, scannedAt: number }? = nil
     local motion = PlayerMotion.new()
+    local motionCharacter: Model? = nil
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
     local wallParams = RaycastParams.new()
@@ -190,7 +195,7 @@ function CombatController.new(): Controller
 
     local function poseJoints(character: Model): { Instance }
         local cached = poseCache
-        if cached and cached.character == character and #cached.joints >= 3 then
+        if cached and cached.character == character and (#cached.joints >= PoseJoints.count or os.clock() - cached.scannedAt < RESCAN) then
             local stale = false
             for _, joint in cached.joints do
                 if joint.Parent == nil then
@@ -208,7 +213,7 @@ function CombatController.new(): Controller
                 table.insert(joints, joint)
             end
         end
-        poseCache = { character = character, joints = joints }
+        poseCache = { character = character, joints = joints, scannedAt = os.clock() }
         table.clear(layers)
         return joints
     end
@@ -354,7 +359,6 @@ function CombatController.new(): Controller
         if not body then
             dash, facing, playing = nil, nil, nil
             poseCache = nil
-            motion = PlayerMotion.new()
             stopGuard()
             return
         end
@@ -401,7 +405,11 @@ function CombatController.new(): Controller
             dodging = if action.name == "Dodge" then progress else nil
         end
         local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
-        local moved = PlayerMotion.step(motion, {
+        if motionCharacter ~= body.character then
+            motionCharacter = body.character
+            PlayerMotion.newBody(motion)
+        end
+        local moved, fall = PlayerMotion.step(motion, {
             deltaTime = deltaTime,
             forward = -walk.Z,
             side = walk.X,
@@ -417,8 +425,15 @@ function CombatController.new(): Controller
             -- A joint that no animation moved this frame still holds what was written last. Adding to that would pile up.
             local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
             local added, target = moved[joint.Name], pose[joint.Name]
-            local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
-            if target then
+            local result = if fall > 0 then base:Lerp(CFrame.identity, fall) else base
+            if added then
+                result = turned(added.pitch, added.yaw, added.roll) * result
+            end
+            if fall > 0 and joint.Name == "Root" then
+                -- The joint is at the hip, so turning alone would leave the body floating at that height.
+                result = CFrame.new(0, -LYING_DROP * humanoid.HipHeight * fall, 0) * result
+            end
+            if target and fall == 0 then
                 result = result:Lerp(turned(target.pitch, target.yaw, 0), weight)
             end
             motor.Transform = result
@@ -457,6 +472,9 @@ function CombatController.new(): Controller
     local function onRun(update: any)
         if type(update) ~= "table" or type(update.enemies) ~= "table" then
             return
+        end
+        if type(update.runId) == "string" and type(update.phase) == "string" then
+            PlayerMotion.watchRun(motion, update.runId, update.phase)
         end
         if update.runId ~= runId then
             runId = update.runId
