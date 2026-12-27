@@ -152,13 +152,6 @@ local function nextComboAttack(state: State, now: number): Tuning.Attack
     return combo[state.comboStep]
 end
 
--- Counts a request that never reached tryAction toward the cap, so malformed spam is limited too.
--- Returns false once the player is over the cap.
-local function countRefusal(state: State, now: number): boolean
-    advance(state, now)
-    return takeActionSlot(state, state.clock)
-end
-
 -- Ends Block, Parry and any attack without spending anything. Used when combat stops around the player.
 local function stop(state: State, now: number)
     advance(state, now)
@@ -293,7 +286,6 @@ return table.freeze({
     new = new,
     advance = advance,
     tryAction = tryAction,
-    countRefusal = countRefusal,
     stop = stop,
     kill = kill,
     isAttackLive = isAttackLive,

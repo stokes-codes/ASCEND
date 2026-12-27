@@ -1,6 +1,7 @@
 --!strict
 -- CombatService with a hand-driven clock and an in-memory world. No Roblox instances.
 -- Expected values come from docs/SLICE_0_VERTICAL_SLICE.md and the C01-C23 decisions, not from Tuning.
+local ActionRequest = require("../src/server/Combat/ActionRequest") :: any
 local CombatService = require("../src/server/Combat/CombatService") :: any
 
 local failures: { string } = {}
@@ -90,7 +91,17 @@ local function arena(options: any?): any
         for key, value in extra or {} :: any do
             payload[key] = value
         end
-        return a.service.HandleAction(a.player, payload)
+        -- Same record CombatActionAdapter builds: parsed once, omitted released stays omitted.
+        local parsed = ActionRequest.parse(payload, if a.pose then a.pose.facing else nil)
+        if not parsed.ok then
+            return parsed
+        end
+        return a.service.HandleAction(a.player, {
+            actionId = parsed.request.actionId,
+            aim = parsed.request.aim,
+            requestId = parsed.request.requestId,
+            released = if payload.released == nil then nil else parsed.request.released,
+        })
     end
     function a.state(): any
         return a.service.GetCombatState(a.player)
@@ -506,22 +517,13 @@ end)
 
 ---- Requests
 
-test("malformed payloads are Invalid and use up the 8 per second limit", function()
-    local a = arena()
-    for _ = 1, 8 do
-        refused(a.service.HandleAction(a.player, { actionId = "Basic", aim = FORWARD, damage = 999 }), "Invalid")
-    end
-    refused(a.act("Basic"), "RateLimited")
-    refused(a.service.HandleAction(a.player, "junk"), "RateLimited")
-    a.run(101.01)
-    accepted(a.act("Basic"))
-end)
-test("WrongPhase requests use up the limit too", function()
+test("the adapter owns the request limit, so refusals here are not counted again", function()
     local a = arena({ unbound = true })
-    for _ = 1, 8 do
+    for _ = 1, 9 do
         refused(a.act("Basic"), "WrongPhase")
     end
-    refused(a.act("Basic"), "RateLimited")
+    accepted(a.service.BindEncounter(a.player, "run1"))
+    accepted(a.act("Basic"))
 end)
 test("actions wait until the character exists, but a Block release does not", function()
     local a = arena()

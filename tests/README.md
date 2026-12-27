@@ -49,7 +49,8 @@ characters, movement, animation, enemies or feel. Those need Studio.
 
 The combat service check drives CombatService with a hand-moved clock, in-memory
 enemies and a fake world: attack windows, target choice, Burn, latency grace,
-encounter binding, defeat, respawn, malformed requests and server stalls.
+encounter binding, defeat, respawn and server stalls. Request validation and the
+request limit belong to the C23 adapter check.
 `Combat/Roblox/CombatRuntime` is only type checked. Its dash distance, walk speed,
 character loading and frame loop need Studio once it is registered.
 

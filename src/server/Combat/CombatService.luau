@@ -2,7 +2,6 @@
 -- Owns runtime combat for every player: state, attacks, Burn, incoming hits and defeat.
 -- The world (characters, clock, latency) and enemies are passed in, so this file has no Roblox instances.
 -- Step runs once per server frame. Nothing here yields.
-local ActionRequest = require("./ActionRequest")
 local HitShape = require("./HitShape")
 local PlayerCombat = require("./PlayerCombat")
 local Tuning = require("./Tuning")
@@ -68,11 +67,6 @@ type DamageResult =
 
 local function fail(reason: Reason): { ok: false, reason: Reason }
     return { ok = false, reason = reason }
-end
-
--- Requests refused before tryAction still use up the player's action limit.
-local function refuse(state: PlayerCombat.State, now: number, reason: Reason): { ok: false, reason: Reason }
-    return fail(if PlayerCombat.countRefusal(state, now) then reason else "RateLimited")
 end
 
 local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Player, encounterId: string) -> ())
@@ -211,7 +205,8 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     local service = {}
 
     -- Accepts the raw remote payload. Every refusal, malformed ones included, uses the player's action limit.
-    function service.HandleAction(player: Player, payload: any): Result
+    -- Takes a CombatAction the network adapter already validated and rate limited. Never pass a raw payload here.
+    function service.HandleAction(player: Player, action: any): Result
         local now = world.now()
         if records[player] then
             settle(player, records[player], now)
@@ -221,17 +216,17 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             return fail("Unavailable")
         end
         local state = record.state
-        local pose = world.getPose(player)
-        local parsed = ActionRequest.parse(payload, if pose then pose.facing else nil)
-        if not parsed.ok then
-            return refuse(state, now, parsed.reason)
-        end
-        local request = parsed.request
+        local request = {
+            actionId = action.actionId,
+            aim = action.aim,
+            released = action.released == true,
+            requestId = action.requestId,
+        }
         if not request.released and not state.dead then
             if not record.encounterId then
-                return refuse(state, now, "WrongPhase")
-            elseif not pose then
-                return refuse(state, now, "Unavailable")
+                return fail("WrongPhase")
+            elseif not world.getPose(player) then
+                return fail("Unavailable")
             end
         end
 
