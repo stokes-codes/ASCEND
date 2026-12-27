@@ -289,3 +289,13 @@ unchanged. No Studio playtest is claimed.
 - Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
 - `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.
 
+
+### C13 recovery QA — Original Astra
+
+- [x] Exercise missing join and return snapshots with the real HUD revision
+  gate and server replay. Verify stale delivery, owner isolation, the victory
+  grace period and unchanged rewards in simulated play.
+- [x] Build an isolated [Studio recovery test](../tests/README.md#c13-missed-snapshot-test).
+- [ ] Record both PASS lines and return delay per player in single-client and
+  two-client Studio sessions. Pending victory and explicit return payloads
+  still require owner approval. Keep Bootstrap off.
