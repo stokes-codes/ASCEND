@@ -784,6 +784,16 @@ test("each attack can be told from its silhouette alone, early in its wind-up", 
     between(swipe.blend, 0.05, 0.275, "swipe blend")
     between(lunge.blend, 0.05, 0.40, "lunge blend")
 end)
+test("a parried Stalker cannot be mistaken for one that is recovering", function()
+    local recover, stagger = StalkerPose.StalkerRecover, StalkerPose.Stagger
+    equal(stagger.legSpread >= 25, true, "feet plant wide")
+    -- Leaning tips the arms too, so the sum is how far they point forward of straight down.
+    equal(math.abs(stagger.armRaise + stagger.lean) <= 10, true, "arms drop")
+    equal(recover.armRaise + recover.lean >= 30, true, "recovering arms reach forward")
+    for _, id in { "Idle", "StalkerSwipe", "StalkerLunge", "StalkerRecover" } do
+        equal(StalkerPose[id].legSpread, 0, id .. " feet stay together")
+    end
+end)
 test("a Stalker that is safe to hit bends forward with a dim chest and no arm glow", function()
     for _, id in { "StalkerRecover", "Stagger" } do
         local pose = StalkerPose[id]
