@@ -181,3 +181,12 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   the canonical remote path for U01.
 - [ ] Test a transient outage in Studio, verify recovery without a second
   character, and check disconnect during recovery. Live activation stays gated.
+
+### Astra C22 return outages
+
+- [x] Simulate first-load failure on Defeat, victory timeout and Skip. Check
+  that recovery loads one replacement and grants each victory once.
+- [x] Preserve healthy replacements that arrive during backoff. Restore wait
+  stubs between test cases.
+- [ ] Run the disposable Studio outage checks in tests/README.md. Record
+  actual feedback, real spawn counts and multiplayer timing before activation.
