@@ -497,6 +497,56 @@ test("death reports defeat once with the encounter and stops combat", function()
     refused(a.service.ApplyIncomingDamage(a.player, 5, "e1"), "Dead")
     refused(a.service.BindEncounter(a.player, "run2"), "Dead")
 end)
+-- One Stalker with 4 health left after Cinder Sweep, so its first Burn tick kills it. Like Tower, the test ends
+-- combat as soon as the last enemy dies.
+local function burningLastEnemy(): any
+    local a = arena()
+    local enemy = a.enemy("e1", vector.create(0, 0, -5), 26)
+    a.onDamage = function()
+        if enemy.health <= 0 then
+            accepted(a.service.UnbindEncounter(a.player, "run1"))
+        end
+    end
+    accepted(a.act("Skill1"))
+    a.run(100.5)
+    equal(enemy.health, 4)
+    return a
+end
+test("the last enemy and the player dying in the same step is a win, whichever was due first", function()
+    for _, hitAt in { 100.6, 102 } do
+        local a = burningLastEnemy()
+        a.now = hitAt
+        accepted(a.service.ApplyIncomingDamage(a.player, 500, "e1"))
+        a.now = 102
+        a.service.Step()
+        equal(a.enemies.e1.health, 0, `hit at {hitAt}`)
+        equal(#a.defeats, 0, `hit at {hitAt}`)
+        equal(a.state().health, 100, `hit at {hitAt}`)
+        refused(a.service.ApplyIncomingDamage(a.player, 500, "e1"), "WrongPhase")
+        a.run(104)
+        equal(#a.defeats, 0)
+    end
+end)
+test("a player who dies a step before the last enemy would have is defeated", function()
+    local a = burningLastEnemy()
+    accepted(a.service.ApplyIncomingDamage(a.player, 500, "e1"))
+    a.run(104)
+    equal(#a.defeats, 1)
+    equal(a.enemies.e1.health, 4)
+end)
+test("dying in the same step as an enemy is a defeat while another enemy lives", function()
+    local a = arena()
+    a.enemy("e1", vector.create(0, 0, -5), 26)
+    a.enemy("e2", vector.create(0, 0, 30))
+    accepted(a.act("Skill1"))
+    a.run(100.5)
+    accepted(a.service.ApplyIncomingDamage(a.player, 500, "e1"))
+    a.now = 102
+    a.service.Step()
+    equal(a.enemies.e1.health, 0)
+    equal(#a.defeats, 1)
+    equal(a.state().health, 0)
+end)
 test("Tower may unbind and respawn inside the defeat callback", function()
     local a = arena()
     a.enemy("e1", vector.create(0, 0, -5))

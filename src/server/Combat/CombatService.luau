@@ -181,9 +181,11 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     -- Brings one player up to now. Callbacks may unbind, respawn or remove the player at any point.
     local function settle(player: Player, record: Record, now: number)
         PlayerCombat.advance(record.state, now)
+        -- Owner decision: a win beats a defeat in the same step. So everything that can kill an enemy goes first, and
+        -- a clear drops the hits that are still waiting.
         settleAttack(player, record, now)
-        settleHits(player, record, now)
         settleBurns(record, now)
+        settleHits(player, record, now)
         if records[player] == record then
             syncMovement(player, record)
         end
