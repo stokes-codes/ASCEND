@@ -12,6 +12,7 @@ export type RunSnapshot = {
     version: number,
     revision: number,
     runId: string,
+    returnsAt: number?,
     floor: number,
     phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,

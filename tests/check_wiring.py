@@ -18,6 +18,7 @@ with tempfile.TemporaryDirectory() as temp:
         "TOWER_RUNTIME": "Tower/Roblox/TowerRuntime.luau",
         "TOWER_WIRING": "TowerWiring.luau",
         "ENCOUNTERS": "EncounterWiring.luau",
+        "SKIP": "Network/SkipReturnAdapter.luau",
         "WIRING": "CombatWiring.luau",
     }.items():
         marker = "-- INSERT " + key
