@@ -27,7 +27,7 @@ Shop.tabs = table.freeze({
 local function freezeOffer(offer: ShopOffer): ShopOffer
     table.freeze(offer.contents)
     table.freeze(offer)
-    return offer
+    return offer :: ShopOffer
 end
 
 local OFFERS: { ShopOffer } = {
