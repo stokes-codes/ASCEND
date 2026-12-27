@@ -183,6 +183,7 @@ root.Position = vector.create(500, 7, 0)
 now += 0.53
 delayed[2]()
 assert(root.CFrame ~= pose and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "Too far must be pulled back")
+assert(string.find(loadWarnings[#loadWarnings] or "", "Pulled back a dodge"), "A pulled back dodge must leave a note for playtests")
 root.CFrame, root.Position = pose, vector.zero
 now += 5
 send(a, "Dodge")
