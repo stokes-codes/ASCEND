@@ -96,6 +96,7 @@ local function create(
             end
             -- An in-flight load already targets the same Sanctuary pad.
             if loading[player] then return end
+            local previous = player.Character
             local ticket = {}
             loading[player] = ticket
             -- Loading yields, so it must not run on the caller's thread.
@@ -104,6 +105,13 @@ local function create(
                 local delaySeconds = 1
                 local attempt = 0
                 while loading[player] == ticket and player.Parent == Players do
+                    -- A late replacement can finish during backoff. Never count
+                    -- the existing arena character as the Sanctuary replacement.
+                    local current = player.Character
+                    if attempt > 0 and current and current ~= previous and current.Parent == Workspace then
+                        local humanoid = current:FindFirstChildOfClass("Humanoid")
+                        if humanoid and humanoid.Health > 0 and getRoot(player) then break end
+                    end
                     attempt += 1
                     -- Studio types this call as returning nothing, which hides pcall's error message.
                     local ok: boolean, err: any = (pcall :: any)(player.LoadCharacterAsync, player)
