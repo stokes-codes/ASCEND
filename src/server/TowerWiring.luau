@@ -5,6 +5,7 @@ local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
 local CombatWiring = require(script.Parent.CombatWiring)
 local EncounterWiring = require(script.Parent.EncounterWiring)
 local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
+local SkipReturnAdapter = require(script.Parent.Network.SkipReturnAdapter)
 local PlayerSpawn = require(script.Parent.PlayerSpawn)
 local Services = require(script.Parent.ServiceTypes)
 
@@ -12,6 +13,7 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
     CombatTell: RemoteEvent,
     RunChanged: RemoteEvent,
+    SkipReturn: RemoteEvent,
 }
 
 local function create(deps: Dependencies)
@@ -21,6 +23,7 @@ local function create(deps: Dependencies)
     end
     checkRemote(deps.CombatTell, "CombatTell")
     checkRemote(deps.RunChanged, "RunChanged")
+    checkRemote(deps.SkipReturn, "SkipReturn")
 
     -- Runtime constructors never invoke their hooks before registration.
     local tower: TowerRuntime.Runtime
@@ -61,12 +64,27 @@ local function create(deps: Dependencies)
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
+    local disconnectSkip: (() -> ())? = nil
+    table.insert(components, {
+        name = "SkipReturn",
+        init = function()
+            assert(type(tower.skipReturn) == "function", "Missing Tower skip handler")
+        end,
+        start = function()
+            assert(not disconnectSkip, "SkipReturn already bound")
+            disconnectSkip = SkipReturnAdapter.bind(deps.SkipReturn, tower.skipReturn)
+        end,
+    })
     table.insert(components, PlayerSpawn.create(combat.service))
     return {
         components = components,
         combat = combat,
         tower = tower.service,
         publishRun = tower.publish,
+        disconnectNetwork = function()
+            if disconnectSkip then disconnectSkip() end
+            combat.disconnectNetwork()
+        end,
     }
 end
 

@@ -135,7 +135,7 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 ### Astra C23 victory contract
 
 - [x] Publish RunChanged.returnsAt and SkipReturn with a staged server adapter.
-- [ ] Bind once when G01 supplies skipReturn and the server deadline. Test
+- [ ] Test
   owner-only Skip versus timeout on two clients. B01 durable recovery,
   C22, U01 and Studio verification remain activation dependencies.
 
@@ -154,3 +154,11 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   The Sanctuary replacement still resets normally.
 - [ ] Test reset and falling during victory with Skip and timeout in Studio.
   Verify the CombatWiring ActionId annotation under Studio's new type solver.
+
+### C23 Skip binding — Astra
+
+- [x] Bind the injected SkipReturn remote to TowerRuntime once in staged
+  startup. Check replay, wrong owner, wrong phase and both timeout orders.
+- [ ] During activation supply the real remote alongside the other network
+  instances. Verify the U01 button, real latency and two-client isolation.
+  C22 load exhaustion and B01 durable recovery remain open.

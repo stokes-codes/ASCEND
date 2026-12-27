@@ -215,3 +215,13 @@ deadline. Repeat with a fall and press Skip. Check no early load, exactly
 one Sanctuary spawn and a single reward in each run. Reset again in Sanctuary
 and verify normal spawning. On ordinary defeat without retries, measure under
 three seconds to regain control including the two-second delay.
+
+### SkipReturn binding
+
+The wiring harness runs SkipReturnAdapter against the actual Tower runtime
+with a simulated remote and clock. It covers a second sender, stale run IDs,
+wrong phase, early Skip, timeout first and Skip first at the deadline.
+After activation, start two clients in Studio. Check the other client stays
+in its own run. Replay a previous Skip and press Skip as the countdown ends.
+Expect one Sanctuary return and one reward per victory. Repeat on touch
+and controller and verify a normal defeat has no Skip.
