@@ -29,6 +29,15 @@ local function near(actual: number, expected: number, tolerance: number, label: 
     check(math.abs(actual - expected) <= tolerance, `{label}: expected {expected} within {tolerance}, got {actual}`)
 end
 
+-- StalkerMotion reuses one motion table per actor, so a stored frame must be a copy.
+local function copyMotion(frame: any): any
+    return {
+        pitch = frame.pitch, roll = frame.roll, yaw = frame.yaw, drop = frame.drop, rise = frame.rise,
+        head = frame.head, leftArm = frame.leftArm, rightArm = frame.rightArm,
+        leftLeg = frame.leftLeg, rightLeg = frame.rightLeg, dim = frame.dim,
+    }
+end
+
 -- Plays frames and returns every one of them.
 local function play(state: any, seconds: number, input: any): { any }
     local frames: { any } = {}
@@ -37,8 +46,7 @@ local function play(state: any, seconds: number, input: any): { any }
         for key, value in input do
             (full :: any)[key] = value
         end
-        local frame = StalkerMotion.step(state, full)
-        table.insert(frames, frame)
+        table.insert(frames, copyMotion(StalkerMotion.step(state, full)))
     end
     return frames
 end
@@ -139,19 +147,28 @@ test("a parried Stalker hitches once and then holds a swaying stagger", function
     check(peak(frames, "leftLeg") == 0 and peak(frames, "rightLeg") == 0, "the wide feet stay planted")
 end)
 
-test("a hit jolts the Stalker for a moment and never bends a tell far", function()
-    local state = StalkerMotion.new(1)
-    play(state, 0.4, { pose = "StalkerSwipe" })
-    StalkerMotion.flinch(state)
-    local inTell = play(state, 0.4, { pose = "StalkerSwipe" })
-    check(peak(inTell, "pitch") > 1 and peak(inTell, "pitch") <= 5, `jolt of {peak(inTell, "pitch")} in a tell`)
-    near(inTell[#inTell].pitch, 0, 1e-6, "the tell pose is back")
+test("a hit jolts the Stalker for a moment and never bends a tell", function()
+    for _, tell in { "StalkerSwipe", "StalkerLunge" } do
+        local state = StalkerMotion.new(1)
+        play(state, 0.4, { pose = tell })
+        StalkerMotion.flinch(state)
+        local inTell = play(state, 0.4, { pose = tell })
+        for _, frame in inTell do
+            for _, part in STALKER_PARTS do
+                near(frame[part], 0, 1e-6, `{tell} {part} during a hit`)
+            end
+            near(frame.dim, 0, 1e-6, `{tell} chest light during a hit`)
+        end
+    end
 
     local calm = StalkerMotion.new(1)
     local before = play(calm, 1, {})
     StalkerMotion.flinch(calm)
     local jolt = play(calm, 0.1, {})
     check(peak(jolt, "pitch") > 8 + peak(before, "pitch"), "a clear jolt outside a tell")
+    play(calm, 0.4, {})
+    local after = play(calm, 1, {})
+    check(peak(after, "pitch") < 4, "the jolt ends")
 end)
 
 test("a new Stalker rises out of the floor and is up before it can attack", function()
@@ -192,6 +209,29 @@ test("reduced motion keeps the walk and drops the swaying and shaking", function
     check(peak(play(state, 0.8, { pose = "Stagger", reduced = true }), "roll") == 0, "no hitch")
 end)
 
+test("reduced motion halves a Stalker hit flinch", function()
+    local open, gentle = StalkerMotion.new(1), StalkerMotion.new(1)
+    play(open, 1, {})
+    play(gentle, 1, { reduced = true })
+    StalkerMotion.flinch(open)
+    StalkerMotion.flinch(gentle)
+    local full = peak(play(open, 0.1, {}), "pitch")
+    local half = peak(play(gentle, 0.1, { reduced = true }), "pitch")
+    check(full > 8, `full flinch of {full}`)
+    check(half < full * 0.7 and half > full * 0.3, `reduced flinch of {half} against {full}`)
+end)
+
+test("StalkerMotion reuses one motion table and a new actor starts clean", function()
+    local state = StalkerMotion.new(1)
+    local first = StalkerMotion.step(state, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
+    local second = StalkerMotion.step(state, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
+    check(first == second, "the same table is filled each frame")
+    StalkerMotion.flinch(state)
+    play(state, 0.05, {})
+    local fresh = StalkerMotion.new(2)
+    near(StalkerMotion.step(fresh, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false }).pitch, 0, 2, "no leftover flinch")
+end)
+
 test("no Stalker motion jumps between two frames", function()
     local state = StalkerMotion.new(3)
     local frames: { any } = {}
@@ -213,16 +253,27 @@ test("no Stalker motion jumps between two frames", function()
 end)
 
 -- Player
+local function copyPose(pose: any): any
+    local out = {}
+    for name, joint in pose do
+        out[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+    end
+    return out
+end
+
 local function move(state: any, seconds: number, input: any): any
     local result
     for _ = 1, math.round(seconds / FRAME) do
-        local full = { deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false }
+        local full = {
+            deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false,
+            blocking = false, parrying = false, busy = false,
+        }
         for key, value in input do
             (full :: any)[key] = value
         end
         result = PlayerMotion.step(state, full)
     end
-    return result
+    return copyPose(result)
 end
 
 test("a player who stands outside a fight keeps the normal Roblox animation", function()
@@ -259,13 +310,109 @@ test("a dodge throws the whole body forward and lands upright", function()
     near(last, 0, 2, "upright when the dodge ends")
 end)
 
-test("a hit throws the player back for a moment, but not behind a raised guard", function()
+test("a hit throws the player back for a moment", function()
+    local open = PlayerMotion.new()
+    PlayerMotion.hurt(open, false)
+    local hit = move(open, 0.06, {})
+    check(hit.Waist.pitch > 8, "a clear jolt")
+    check(hit.Neck.pitch > 4, "the neck follows")
+    near(move(open, 0.5, {}).Waist.pitch, 0, 1e-6, "over quickly")
+end)
+
+test("holding Block raises a braced guard above the fight-ready hands", function()
+    local state = PlayerMotion.new()
+    local ready = move(state, 1, { fighting = true })
+    local held = move(state, 0.4, { fighting = true, blocking = true })
+    check(held.LeftShoulder.pitch > ready.LeftShoulder.pitch + 8, "left arm rises into the guard")
+    check(held.RightShoulder.pitch > ready.RightShoulder.pitch + 8, "right arm rises into the guard")
+    check(held.Waist.pitch < ready.Waist.pitch - 4, "the torso braces")
+    local released = move(state, 0.4, { fighting = true, blocking = false })
+    near(released.LeftShoulder.pitch, ready.LeftShoulder.pitch, 2, "the guard eases back to fight-ready")
+end)
+
+test("a blocked hit absorbs in the guard instead of an open flinch", function()
     local open, guarded = PlayerMotion.new(), PlayerMotion.new()
+    move(open, 0.3, { fighting = true })
+    move(guarded, 0.3, { fighting = true, blocking = true })
     PlayerMotion.hurt(open, false)
     PlayerMotion.hurt(guarded, true)
-    check(move(open, 0.06, {}).Waist.pitch > 8, "a clear jolt")
-    near(move(open, 0.5, {}).Waist.pitch, 0, 1e-6, "over quickly")
-    near(move(guarded, 0.06, {}).Waist.pitch, 0, 1e-6, "no body reaction behind Block")
+    local flinch = move(open, 0.06, { fighting = true })
+    local absorb = move(guarded, 0.06, { fighting = true, blocking = true })
+    check(flinch.Waist.pitch > 8, "an open hit still jolts")
+    check(absorb.Neck.pitch > flinch.Neck.pitch - 20, "the head stays with the absorb")
+    check(math.abs(absorb.Waist.pitch) < math.abs(flinch.Waist.pitch) + 12, "absorb stays smaller than an open hit")
+    check(absorb.Root.pitch < -1, "the brace dips on the blocked hit")
+    near(move(guarded, 0.5, { fighting = true, blocking = true }).Root.pitch, -3, 1.5, "absorb ends in the held guard")
+end)
+
+test("a Parry window lifts the guard and a successful Parry flourishes", function()
+    local state = PlayerMotion.new()
+    local ready = move(state, 0.4, { fighting = true })
+    local window = move(state, 0.2, { fighting = true, parrying = true })
+    check(window.LeftShoulder.pitch > ready.LeftShoulder.pitch + 8, "the parry arm comes up")
+    check(window.Waist.yaw < ready.Waist.yaw - 6, "the torso turns into the parry")
+    PlayerMotion.parried(state)
+    local flourish = move(state, 0.06, { fighting = true, parrying = true })
+    check(math.abs(flourish.Waist.yaw - window.Waist.yaw) > 6, "the deflection snaps the torso")
+    near(move(state, 0.5, { fighting = true }).Waist.yaw, ready.Waist.yaw, 2, "the flourish ends")
+end)
+
+test("Block and Parry yield while a dodge or attack is busy", function()
+    local state = PlayerMotion.new()
+    move(state, 0.4, { fighting = true, blocking = true })
+    local busy = move(state, 0.3, { fighting = true, blocking = true, busy = true, dodge = 0.5 })
+    check(busy.Root.pitch < -10, "the dodge dive still owns the root")
+    local attack = PlayerMotion.new()
+    move(attack, 0.4, { fighting = true, blocking = true })
+    local swung = move(attack, 0.3, { fighting = true, blocking = true, busy = true })
+    check(swung.LeftShoulder.pitch < 26 + 8, "block extras fade so the attack pose can read")
+end)
+
+test("reduced motion halves player hit, absorb and parry flourish angles", function()
+    local open, gentle = PlayerMotion.new(), PlayerMotion.new()
+    PlayerMotion.hurt(open, false)
+    PlayerMotion.hurt(gentle, false)
+    local full = move(open, 0.06, {}).Waist.pitch
+    local half = move(gentle, 0.06, { reduced = true }).Waist.pitch
+    check(full > 8, `full jolt of {full}`)
+    check(half < full * 0.7 and half > full * 0.3, `reduced jolt of {half} against {full}`)
+
+    local block, soft = PlayerMotion.new(), PlayerMotion.new()
+    move(block, 0.3, { fighting = true, blocking = true })
+    move(soft, 0.3, { fighting = true, blocking = true, reduced = true })
+    PlayerMotion.hurt(block, true)
+    PlayerMotion.hurt(soft, true)
+    local absorb = move(block, 0.06, { fighting = true, blocking = true }).Root.pitch
+    local mild = move(soft, 0.06, { fighting = true, blocking = true, reduced = true }).Root.pitch
+    check(absorb < -1, "blocked absorb dips")
+    check(mild > absorb, "reduced absorb is gentler")
+
+    local parry, quiet = PlayerMotion.new(), PlayerMotion.new()
+    local window = move(parry, 0.2, { fighting = true, parrying = true }).Waist.yaw
+    local softWindow = move(quiet, 0.2, { fighting = true, parrying = true, reduced = true }).Waist.yaw
+    PlayerMotion.parried(parry)
+    PlayerMotion.parried(quiet)
+    local snap = move(parry, 0.06, { fighting = true, parrying = true }).Waist.yaw
+    local hush = move(quiet, 0.06, { fighting = true, parrying = true, reduced = true }).Waist.yaw
+    check(math.abs(snap - window) > math.abs(hush - softWindow) + 2, "reduced flourish is smaller")
+end)
+
+test("PlayerMotion reuses one pose table and a new body starts clean", function()
+    local state = PlayerMotion.new()
+    local first = PlayerMotion.step(state, {
+        deltaTime = FRAME, forward = 0, side = 0, fighting = true, reduced = false, blocking = true,
+    })
+    local second = PlayerMotion.step(state, {
+        deltaTime = FRAME, forward = 0, side = 0, fighting = true, reduced = false, blocking = true,
+    })
+    check(first == second, "the same pose table is filled each frame")
+    PlayerMotion.hurt(state, false)
+    PlayerMotion.parried(state)
+    move(state, 0.05, { fighting = true, blocking = true, parrying = true })
+    local fresh = move(PlayerMotion.new(), FRAME, {})
+    for name, joint in fresh do
+        check(joint.pitch == 0 and joint.yaw == 0 and joint.roll == 0, name .. " leftover after reset")
+    end
 end)
 
 if #failures > 0 then

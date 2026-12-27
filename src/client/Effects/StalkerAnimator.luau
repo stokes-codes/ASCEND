@@ -29,6 +29,14 @@ type Actor = {
 local actors: { [Model]: Actor } = {}
 local seeds = 0
 local started = false
+-- Reused every PreRender so each Stalker step does not allocate a new input table.
+local motionInput: StalkerMotion.Input = {
+    deltaTime = 0,
+    speed = 0,
+    pose = "Idle",
+    age = 100,
+    reduced = false,
+}
 
 -- Nil until every limb has arrived from the server.
 local function newActor(model: Model): Actor?
@@ -142,13 +150,12 @@ local function step(deltaTime: number)
         local speed = moved.Magnitude / math.max(deltaTime, 1e-3)
         -- The server's updates arrive unevenly, so the speed is averaged over about a tenth of a second.
         actor.speed += ((if speed > MAX_SPEED then 0 else speed) - actor.speed) * math.min(deltaTime * 10, 1)
-        show(actor, StalkerMotion.step(actor.state, {
-            deltaTime = deltaTime,
-            speed = actor.speed,
-            pose = tostring(model:GetAttribute("Pose") or "Idle"),
-            age = serverNow - (tonumber(model:GetAttribute("SpawnedAt")) or -math.huge),
-            reduced = GuiService.ReducedMotionEnabled,
-        }))
+        motionInput.deltaTime = deltaTime
+        motionInput.speed = actor.speed
+        motionInput.pose = tostring(model:GetAttribute("Pose") or "Idle")
+        motionInput.age = serverNow - (tonumber(model:GetAttribute("SpawnedAt")) or -math.huge)
+        motionInput.reduced = GuiService.ReducedMotionEnabled
+        show(actor, StalkerMotion.step(actor.state, motionInput))
     end
 end
 

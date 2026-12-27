@@ -1,7 +1,7 @@
 --!strict
 -- The movement a Stalker shows between and on top of the server's poses: breathing, walking, follow-through, stagger,
 -- hits, rising and falling. Plain numbers, no Roblox instances. StalkerAnimator puts them on the body.
--- A tell belongs to the server: everything here fades to 0 while one is shown, except a small jolt when hit.
+-- A tell belongs to the server: everything here, including a hit flinch, fades to 0 while one is shown.
 local MotionMath = require("./MotionMath")
 
 local TAU = math.pi * 2
@@ -15,7 +15,7 @@ local BREATH_SECONDS = 3.2
 local FADE_OUT, FADE_IN = 0.18, 0.25
 local START_WALKING = 0.2
 local RISE_SECONDS, RISE_DEPTH = 0.6, 3.4
-local FLINCH, FLINCH_IN_POSE = 14, 0.3
+local FLINCH = 16
 
 export type Motion = {
     -- Upper body in degrees. Positive pitch leans back, like `lean` in StalkerPose.
@@ -30,13 +30,22 @@ export type Motion = {
 export type State = {
     time: number, stride: number, walk: number, pose: string, before: string,
     free: number, recover: number, recoverAge: number, stagger: number, staggerAge: number, flinchAge: number,
+    motion: Motion,
 }
 export type Input = { deltaTime: number, speed: number, pose: string, age: number, reduced: boolean }
+
+local function blank(): Motion
+    return {
+        pitch = 0, roll = 0, yaw = 0, drop = 0, rise = 0,
+        head = 0, leftArm = 0, rightArm = 0, leftLeg = 0, rightLeg = 0, dim = 0,
+    }
+end
 
 local function new(seed: number): State
     return {
         time = seed * 1.3, stride = seed * 2.4, walk = 0, pose = "Idle", before = "Idle",
         free = 1, recover = 0, recoverAge = 0, stagger = 0, staggerAge = 0, flinchAge = math.huge,
+        motion = blank(),
     }
 end
 
@@ -77,18 +86,19 @@ local function step(state: State, input: Input): Motion
     local swing = math.sin(state.stride) * walk * free
     local breath = math.sin(state.time / BREATH_SECONDS * TAU)
     local sway = if input.reduced then 0 else 1
-    local motion: Motion = {
-        pitch = free * MotionMath.mix(breath * 1.5, -7 + 2 * math.sin(state.stride * 2), walk),
-        roll = swing * 4 * sway,
-        yaw = swing * 7 * sway,
-        drop = free * walk * 0.12 * (1 - math.cos(state.stride * 2)) / 2,
-        rise = 0,
-        -- Low while it waits, up while it hunts.
-        head = free * MotionMath.mix(-10 + breath * 1.5, 5, walk),
-        leftArm = -swing * LEFT_ARM, rightArm = swing * RIGHT_ARM,
-        leftLeg = swing * LEFT_STEP, rightLeg = -swing * RIGHT_STEP,
-        dim = free * (1 - walk) * 0.15 * (1 + breath),
-    }
+    local motion = state.motion
+    motion.pitch = free * MotionMath.mix(breath * 1.5, -7 + 2 * math.sin(state.stride * 2), walk)
+    motion.roll = swing * 4 * sway
+    motion.yaw = swing * 7 * sway
+    motion.drop = free * walk * 0.12 * (1 - math.cos(state.stride * 2)) / 2
+    motion.rise = 0
+    -- Low while it waits, up while it hunts.
+    motion.head = free * MotionMath.mix(-10 + breath * 1.5, 5, walk)
+    motion.leftArm = -swing * LEFT_ARM
+    motion.rightArm = swing * RIGHT_ARM
+    motion.leftLeg = swing * LEFT_STEP
+    motion.rightLeg = -swing * RIGHT_STEP
+    motion.dim = free * (1 - walk) * 0.15 * (1 + breath)
 
     -- The swing carries the body round. After that it pushes itself up, but stays bent until the opening ends.
     if state.recover > 0 then
@@ -101,7 +111,11 @@ local function step(state: State, input: Input): Motion
         local age = state.staggerAge
         motion.roll += state.stagger * (12 * math.exp(-7 * age) * math.sin(age * TAU * 3.5) + 0.8 * math.sin(age * 5))
     end
-    motion.pitch += FLINCH * MotionMath.mix(FLINCH_IN_POSE, 1, free) * MotionMath.jolt(state.flinchAge)
+    -- Wind-ups stay the server's pose. A hit still reads once the tell has ended.
+    if not isTell then
+        local scale = if input.reduced then 0.5 else 1
+        motion.pitch += FLINCH * MotionMath.mix(0.3, 1, free) * MotionMath.jolt(state.flinchAge) * scale
+    end
     if not isTell and input.age < RISE_SECONDS then
         local left = 1 - MotionMath.smooth(input.age / RISE_SECONDS)
         motion.rise = -RISE_DEPTH * left

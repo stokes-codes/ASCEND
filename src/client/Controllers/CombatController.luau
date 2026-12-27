@@ -96,6 +96,19 @@ function CombatController.new(): Controller
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance } }? = nil
     local motion = PlayerMotion.new()
+    local motionCharacter: Model? = nil
+    -- Reused every pose frame so Block, Parry and hit cues do not allocate a new input table.
+    local motionInput: PlayerMotion.Input = {
+        deltaTime = 0,
+        forward = 0,
+        side = 0,
+        fighting = false,
+        dodge = nil :: number?,
+        reduced = false,
+        blocking = false :: boolean?,
+        parrying = false :: boolean?,
+        busy = false :: boolean?,
+    }
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
     local wallParams = RaycastParams.new()
@@ -355,8 +368,16 @@ function CombatController.new(): Controller
             dash, facing, playing = nil, nil, nil
             poseCache = nil
             motion = PlayerMotion.new()
+            motionCharacter = nil
+            table.clear(layers)
             stopGuard()
             return
+        end
+        if motionCharacter ~= body.character then
+            motion = PlayerMotion.new()
+            motionCharacter = body.character
+            table.clear(layers)
+            poseCache = nil
         end
         local root, humanoid = body.root, body.humanoid
         local current = dash
@@ -401,14 +422,19 @@ function CombatController.new(): Controller
             dodging = if action.name == "Dodge" then progress else nil
         end
         local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
-        local moved = PlayerMotion.step(motion, {
-            deltaTime = deltaTime,
-            forward = -walk.Z,
-            side = walk.X,
-            fighting = fighting,
-            dodge = dodging,
-            reduced = GuiService.ReducedMotionEnabled,
-        })
+        local actionName = if playing then playing.name else ""
+        motionInput.deltaTime = deltaTime
+        motionInput.forward = -walk.Z
+        motionInput.side = walk.X
+        motionInput.fighting = fighting
+        motionInput.dodge = dodging
+        motionInput.reduced = GuiService.ReducedMotionEnabled
+        motionInput.blocking = blockHeld or serverBlocking
+        motionInput.parrying = actionName == "Parry"
+        motionInput.busy = actionName == "Dodge"
+            or actionName == "Skill1"
+            or string.sub(actionName, 1, 5) == "Basic"
+        local moved = PlayerMotion.step(motion, motionInput)
         -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
         for _, joint in poseJoints(body.character) do
             local motor = joint :: any
@@ -442,9 +468,10 @@ function CombatController.new(): Controller
         if body and fighting then
             if result.damage > 0 then
                 CombatEffects.hurt(body.root, body.humanoid, result.damage)
-                PlayerMotion.hurt(motion, serverBlocking)
+                PlayerMotion.hurt(motion, serverBlocking or blockHeld)
             elseif result.parried and lastAction == "Parry" then
                 CombatEffects.parried(body.root, body.humanoid)
+                PlayerMotion.parried(motion)
             end
         end
         -- Block ends by itself when mana runs out.

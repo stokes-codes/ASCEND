@@ -284,7 +284,9 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
    player sees and whether controls recover after removing the fault.
 
 The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
-during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. It does not
+during a tell, including a hit flinch, steps follow the distance covered, reactions are short and nothing jumps
+between frames. Player checks cover the fight-ready guard, a held Block brace, a blocked-hit absorb, a Parry window
+and successful deflection, an open hit flinch, Reduced Motion, pose-table reuse and a clean reset. It does not
 cover joints, welds or how the result looks. Those need Studio.
 
 ### C13 missed snapshot test
