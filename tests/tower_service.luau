@@ -657,6 +657,54 @@ test("a hit still in its latency grace cannot kill the player after the clear", 
     equal(g.combat.GetCombatState(g.player).health, 100)
     equal(#g.grants, 1)
 end)
+-- Plays to the step before Burn kills the last real Stalker.
+local function lastStalkerBurning(): any
+    local function start(): any
+        local g = game()
+        accepted(g.tower.BeginRun(g.player, "Solo"))
+        g.play(108.1)
+        for index = 1, 3 do
+            g.enemies.Enemies.damage(g.order[index], 60)
+        end
+        g.enemies.Enemies.damage(g.order[4], 34)
+        g.bodies[g.order[4]] = vector.create(0, 0, -15)
+        accepted(g.combat.HandleAction(g.player, { actionId = "Skill1", aim = g.facing }))
+        return g
+    end
+    local rehearsal, steps = start(), 0
+    while last(rehearsal).phase == "Combat" do
+        rehearsal.play(rehearsal.now + FRAME)
+        steps += 1
+    end
+    equal(last(rehearsal).phase, "Cleared")
+    local g = start()
+    for _ = 1, steps - 1 do
+        g.play(g.now + FRAME)
+    end
+    equal(last(g).phase, "Combat")
+    return g
+end
+test("a real run is won when the last Stalker and the player die in the same step", function()
+    local g = lastStalkerBurning()
+    accepted(g.combat.ApplyIncomingDamage(g.player, 500, g.order[4]))
+    g.play(g.now + FRAME)
+    equal(last(g).phase, "Cleared")
+    refused(g.combat.ApplyIncomingDamage(g.player, 500, g.order[4]), "WrongPhase")
+    g.tower.OnPlayerDefeated(g.player, last(g).encounterId)
+    g.play(g.now + 1)
+    equal(last(g).phase, "Cleared")
+    equal(#g.grants, 1)
+end)
+test("a real run is lost when the player dies one step before the last Stalker", function()
+    local g = lastStalkerBurning()
+    accepted(g.combat.ApplyIncomingDamage(g.player, 500, g.order[4]))
+    g.combat.Step()
+    equal(last(g).phase, "Defeat")
+    g.tower.OnEncounterCleared(last(g).encounterId)
+    g.play(g.now + 1)
+    equal(last(g).phase, "Defeat")
+    equal(#g.grants, 0)
+end)
 test("real Stalkers defeat an idle player, who is back at full health 2 seconds later", function()
     local g = game()
     accepted(g.tower.BeginRun(g.player, "Solo"))
