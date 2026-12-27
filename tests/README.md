@@ -19,12 +19,14 @@ luau tests/foundation.luau
 luau tests/combat.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
+luau tests/tower_service.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
+luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
-luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Network/*.luau tests/*.luau
+luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -61,6 +63,11 @@ clear signal, tells, swipe and lunge hits, seeded waits, stagger and lost bodies
 Its last tests join them to the real CombatService. `Enemies/Roblox` is only type
 checked. Bodies, walking, pathfinding, collision groups, lunge distance and floor
 markings need Studio.
+
+The tower check drives TowerService with recorded calls: starting, clear, rewards
+and their retries, defeat, the Sanctuary return and leaving at any point. Its last
+tests join it to the real CombatService and EnemyService. `Tower/Roblox` is only
+type checked. The greybox rooms, teleports and Sanctuary respawn need Studio.
 
 ### Full source type checking
 
