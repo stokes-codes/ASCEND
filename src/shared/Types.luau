@@ -6,7 +6,8 @@ export type ActionId = "Basic" | "Dodge" | "Parry" | "Block" | "Skill1" | "Skill
 export type ChoosePower = { powerId: PowerId }
 export type StartRun = { modeId: "Solo" }
 -- requestId, when present, must be a string of at most 36 bytes.
-export type CombatAction = { actionId: ActionId, aim: Vector3, requestId: string? }
+-- C16: the server must reject released on every action except Block, even false.
+export type CombatAction = { actionId: ActionId, aim: Vector3, requestId: string?, released: boolean? }
 
 export type StateChanged = {
     version: number,

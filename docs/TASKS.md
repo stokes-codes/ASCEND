@@ -2,11 +2,11 @@
 
 | ID | Owner | Status | Acceptance |
 |---|---|---|---|
-| A01 | Astra | In review, contracts owner-approved; Studio checks remain | Rojo sync, clean boot, contracts |
+| A01 | Astra | In review | Rojo sync, clean boot, contracts |
 | D01 | Grok | In review | Design and balance proposal; see D01 docs below |
-| G01 | Claude | Blocked by A01 | Combat and three powers |
-| B01 | Codex | Blocked by A01 | In-memory XP, Gold and profile |
-| U01 | Copilot | Blocked by A01 | Starter selection and combat HUD |
+| G01 | Claude | Ready | Combat and three powers |
+| B01 | Codex | Ready | In-memory XP, Gold and profile |
+| U01 | Copilot | Ready | Starter selection and combat HUD |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 
@@ -18,12 +18,31 @@ D01 is a docs/design proposal. Joshua approves or overrides before implementatio
 
 - [Slice 0 vertical slice](SLICE_0_VERTICAL_SLICE.md) — one floor, Flame, HollowStalker, combat, death, Sanctuary respawn
 - [Milestone 1 five-floor specification](MILESTONE_1_FIVE_FLOOR.md) — three powers, three archetypes, HollowSentinel, balance tables
-- [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — approve or override C01–C23
+- [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — recorded decisions C01–C23
 - [GitHub coordination](GITHUB_COORDINATION.md) — task tracking, labels, review routing
 - [Digest and handoff protocol](DIGEST_AND_HANDOFF.md) — proposal only; no scheduled automation
 - Pull request: https://github.com/stokes-codes/ASCEND/pull/6
 
 No Luau runtime code changed in D01. No Studio playtest is claimed.
+
+## Slice 0 handoff
+
+[Joshua’s reported Studio pass](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8115155656)
+and the [supervisor handoff](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8115275397)
+clear C15 for independent work on approved contracts. The pass covers the tested
+foundation. Its exact commit and individual fault cases were not reported.
+A01 stays in review. A02 still requires all three feature reviews.
+
+| Owner | Branch | First handoff |
+|---|---|---|
+| Claude G01 | `feature/gameplay-slice` | Flame tuning and combat rules, then HollowStalker on one floor. Coordinate the first shared Powers allowlist entry with Astra (C20). |
+| Codex B01 | `feature/progression-slice` | In-memory profiles and idempotent XP and Gold. Test partial retries and duplicate grants. |
+| Copilot U01 | `feature/client-slice` | Starter selection, snapshot HUD and Block press/release fixtures. |
+| Astra A01 | `feature/a01-block-release` | C16 type alignment, then C23 adapter and Slice 0 integration. Update boot tests with new dependencies (C21). |
+
+Use current main as the base. Coordinate C16 consumers before integrating input.
+Keep character auto-loading enabled until the complete [C22 spawn change](A01_CONTRACT_DECISIONS.md#implementation-sequence).
+Slice 0 precedes the five-floor milestone. Joshua reviews each merge.
 
 ## A01 evidence and remaining checks
 
@@ -44,14 +63,13 @@ No Luau runtime code changed in D01. No Studio playtest is claimed.
 - Owner approved the v0.1 contracts in [API_CONTRACTS.md](API_CONTRACTS.md). Shared
   payloads now include Block, combat HUD flags, enemy snapshots, tells and action
   rejection. Server-only ServiceTypes add combat, enemy and boss signatures.
-  G01, B01 and U01 stay blocked until A01 Studio verification and merge. Studio
-  checks remain the final human verification step before merging.
+  PR #1 merged. C15 now permits feature work while individual checks remain open.
 - Follow-up review on PR #5: reject near-zero aim before normalize, cap echoed
   `requestId` length, keep `ServiceTypes` free of a runtime `Types` require, restore
   lifecycle failure tracebacks, and close `ActionRejected.reason` over the shared
   reject-reason union. Server boot still waits only for Config and Lifecycle.
 
-### Resume A01 on feature/architecture-foundation
+### Remaining Studio evidence for A01
 
 Record Studio results against the tested PR commit. Earlier Play results predate
 the new server waits. Use disposable places with Rojo disconnected for fault tests.
@@ -66,8 +84,8 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Omit ASCEND, Config and Lifecycle separately. Each case should time out on
   both sides after ten seconds without either ready message.
 - [ ] Return to the complete place and repeat clean Play.
-- [ ] Owner-approved [v0.1 contracts](API_CONTRACTS.md) are recorded. Studio
-  checks remain the final human verification step before merging. A01 remains open.
+- [ ] After C16 wiring, exercise press, release, repeated release, forced exits,
+  invalid flags and rate limits with keyboard, touch and controller.
 
 ## O01 — communication automation proposal
 

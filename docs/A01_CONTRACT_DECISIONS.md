@@ -1,12 +1,21 @@
-# A01 contract decision sheet (D01 proposal)
+# A01 contract decision record
 
-Status: **proposal for Joshua**. This sheet does not change [API_CONTRACTS.md](API_CONTRACTS.md), [Types.luau](../src/shared/Types.luau), or [ServiceTypes.luau](../src/server/ServiceTypes.luau). Astra owns contract edits after Joshua approves or overrides each item.
+## Recorded direction for Slice 0
 
-## How to use this sheet
+- C01–C14 and C16–C22 follow the recommendations below, per the
+  [owner decisions relayed by Claude](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8114992746).
+  This records the reported decisions, not a new owner signature.
+- C15 is **Start on approved contracts**. The
+  [reported Studio pass](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8115155656)
+  and [supervisor direction](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8115275397)
+  supersede the earlier Hold. See [TASKS](TASKS.md) for evidence limits.
+- C23 assigns the remote adapter and Slice 0 integration to Astra by supervisor
+  direction. Joshua retains merge and milestone approval.
+- This change updates the C16 types and adds an isolated server field check. Other decisions remain
+  implementation requirements. No new network or spawn behavior ships here.
 
-For each item: read the question, read the recommendation, then mark **Approve** or **Override**. Overrides should name the replacement rule in one or two sentences.
-
-Goal: unblock A01 follow-through and the G01 / B01 / U01 consumers without silent contract drift.
+The decision index and questions below describe the original D01 review baseline.
+Use the decision line under each item for its disposition.
 
 ## Repository state this sheet used
 
@@ -27,7 +36,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 ## Decision index
 
-| ID | Topic | Current `main` status | D01 recommendation |
+| ID | Topic | Original review status | D01 recommendation |
 |---|---|---|---|
 | C01 | Initial snapshot handshake | Approved on `main` | Confirm; add missed-snapshot recovery |
 | C02 | Action rejection delivery | Approved on `main` | Confirm; set numeric rejection rate limit |
@@ -70,7 +79,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Why.** Push-on-join matches the approved text and keeps the client dumb. Listener-first ordering closes the race Architecture already warned about. Recovery is only for a missed packet, not a second source of truth.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -84,7 +93,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Why.** U01 needs a closed reason set to show cooldown, mana, and death feedback. A separate rejection cap stops a bad client from turning 8 invalid actions into 8 UI interrupts. Dropping extras is safer than delaying combat.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -103,7 +112,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Why.** Slice 0 feel tests need the same power after a death. Mid-session swapping would muddy balance. Persistence is a later owner-approved design, not a prototype shortcut.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -119,7 +128,7 @@ Dodge uses the same `aim` field: the client sends the current move vector, or fa
 
 **Why.** G01 and U01 need a stable action vocabulary. Slice 0 can lock unused skills without a contract edit. The 8/s cap is high enough for combo + dodge and low enough to bound spam.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -138,7 +147,7 @@ Dodge uses the same `aim` field: the client sends the current move vector, or fa
 
 **Why.** One blended “block/parry” button hides timing quality and makes the Slice 0 feel test mushy. Separate actions match the approved types and give U01 two HUD flags. Hold-to-block works on touch and controller.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -157,7 +166,7 @@ Dodge uses the same `aim` field: the client sends the current move vector, or fa
 
 **Why.** Split ownership stops B01 from becoming a second combat kernel and stops G01 from writing Gold. U01 stays a listener.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -173,7 +182,7 @@ Level 1 starts at 0 XP. Level-ups may occur in Slice 0 if the curve is crossed. 
 
 **Why.** B01 cannot implement leveling against an unnamed curve. A first five-floor clear grants 407 XP and reaches level 6 on this table, without purchases.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -197,7 +206,7 @@ On player leave mid-grant: finish or roll back the in-memory reservation; never 
 
 **Why.** B01 needs a closed failure vocabulary. Treating `Duplicate` as “already done” lets the adapter complete a retry without double-paying. Ledger cleanup on leave/run end matches the approved prototype and avoids unbounded memory.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -216,7 +225,7 @@ On player leave mid-grant: finish or roll back the in-memory reservation; never 
 
 **Why.** U01 was blocked in part because the draft HUD could not show regular enemies or tells. The approved types now can. Design IDs keep the HUD and gameplay on one vocabulary.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -238,7 +247,7 @@ On player leave mid-grant: finish or roll back the in-memory reservation; never 
 
 **Why.** The merged signatures already close the `d89cad5` gap. Changing them again before G01 starts would churn consumers. Remaining combat design belongs in config and this decision sheet, not a new type rewrite.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -272,7 +281,7 @@ Rules:
 
 **Why.** This matches the approved “narrow callback” architecture, keeps B01 as the only mutator of XP and Gold, and gives CompleteFloor a single success condition. Putting amounts on the client or inside DataService would break server authority.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -294,7 +303,7 @@ If Joshua prefers zero new remotes for the prototype, U01 may infer failure from
 
 **Why.** Silent failure on starter select will look like a broken button. A dedicated rejection keeps combat reasons honest.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -306,7 +315,7 @@ If Joshua prefers zero new remotes for the prototype, U01 may infer failure from
 
 **Why.** Push remains primary. Recovery prevents a stuck blank HUD after a missed join packet. A tight rate limit stops snapshot spam.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -327,24 +336,24 @@ Disconnect uses CleanupPlayer and UnbindEncounter, with no Defeat rewards path.
 
 **Why.** Death is a run-state change plus a combat-state change. Splitting it this way keeps CombatService as health owner and TowerService as run owner, matching Architecture.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
 ## C15 — A01 Studio gate versus feature start
 
-**Question.** TASKS.md still says G01, B01, and U01 are blocked by A01, and A01 Studio checks remain. PR #1 is merged. D01 must not change other developers’ assignments.
+**Original question.** May feature owners start after PR #1 while individual Studio checks remain open?
 
 **Recommendation.** Joshua records one of:
 
 - **Hold:** G01 / B01 / U01 stay blocked until the A01 Studio checklist on `main` is recorded.
 - **Start on approved contracts:** feature branches may begin against the approved v0.1 contracts while Astra / Joshua finish Studio evidence on `main`.
 
-D01 does not unblock those tasks in TASKS.md.
+The later C15 decision controls the A01 handoff.
 
-**Why.** Assignment changes need owner approval. The board and the merge state currently disagree, and only Joshua can close that.
+**Why.** Merging the foundation alone does not authorize a feature start.
 
-**Joshua:** Hold / Start on approved contracts / Override: _______________
+**Decision:** Start on approved contracts. Keep outstanding Studio cases open.
 
 ---
 
@@ -356,7 +365,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** Without a release signal, hold Block cannot drop. A Block-only field keeps the approved action list closed.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -368,7 +377,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** “Tower listens” is not an interface. A narrow server callback keeps Combat as health owner and Tower as run owner.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -380,7 +389,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** Slice 0 has two waves and delayed Burn deaths. A single server clear event prevents a false clear and a missed clear.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -392,7 +401,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** This unblocks G01 without forcing a ServiceTypes rewrite before the first combat branch. Server authority stays intact.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -404,7 +413,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** The isolation check should stay strict, then expand with the first approved shared gameplay module.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -416,7 +425,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** The current harness matches today’s bootstraps. Feature work must update the harness with the boot change, not before.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -428,7 +437,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** Death, Sanctuary return, and join spawn must be one server path. Automatic respawn would skip Defeat timing and cleanup.
 
-**Joshua:** Approve / Override: _______________
+**Decision:** Approved as recommended (reported above).
 
 ---
 
@@ -440,7 +449,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Why.** Without a named integrator, Slice 0 can stall even after C01–C22 are approved.
 
-**Joshua:** Adapter owner: _______________ Slice 0 integration owner: _______________
+**Assignment:** Astra owns the adapter and Slice 0 integration. G01, B01 and U01 retain their feature boundaries.
 
 ---
 
@@ -453,11 +462,15 @@ These `d89cad5` review items were closed by owner-approved text on `main`. D01 a
 - Unknown fields, invalid IDs, non-finite aim, and client-supplied damage / XP / rewards stay rejected.
 - ServiceTypes remains server-only.
 
-## What this sheet does not do
+## Implementation sequence
 
-- It does not edit Types.luau, ServiceTypes.luau, or API_CONTRACTS.md.
-- It does not approve itself.
-- It does not mark A01, G01, B01, U01, or A02 complete or unblocked.
-- It does not claim Studio tests ran.
-
-After Joshua marks the items, Astra can land any required contract edits on an architecture branch. Design numbers can land in gameplay config after that.
+- U01 sends press and release. Astra validates the payload at the server boundary.
+  G01 handles the guard state and forced exits. Coordinate all three before Play.
+- C20 and C21 land with their triggering modules, keeping isolation and boot
+  checks strict until then. No placeholder modules or broad allowlist entries.
+- C22 stays staged until G01 supplies a functioning SpawnPlayer path. In a single
+  reviewed change, disable automatic loading, connect PlayerAdded, process players
+  already present exactly once and handle leave during loading. Guard against
+  duplicate characters and stale delayed respawns. Verify first join, two clients,
+  defeat, two-second Sanctuary return, leave during delay and rejoin in Studio.
+  Revert the entire spawn change together if first join fails.

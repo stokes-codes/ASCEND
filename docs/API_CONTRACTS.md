@@ -8,7 +8,7 @@ and merge. Runtime remotes, handlers and services are still unimplemented.
 |---|---|---|---|
 | ChoosePower | client → server | powerId | known starter, not already chosen this session |
 | StartRun | client → server | modeId | eligible checkpoint, no active run |
-| CombatAction | client → server | actionId, aim direction, optional requestId | valid action, rate, state and cooldown |
+| CombatAction | client → server | actionId, aim direction, optional requestId, Block-only released | valid action, rate, state and cooldown |
 | StateChanged | server → client | versioned player snapshot | UI only |
 | RunChanged | server → client | run ID, floor, phase, encounter, enemies | UI only |
 | ActionRejected | server → client | actionId, reason, optional requestId | UI only |
@@ -71,6 +71,21 @@ and `Ultimate`. Block is a separate action from Parry. The server accepts at mos
 infinite aim components, and reject an aim whose `Magnitude` is below `1e-3`, before
 normalizing. Then normalize the remaining aim vector on the server. Do not trust a
 client-supplied unit length.
+
+### Block press and release (C16)
+
+U01 sends Block on press (omit `released` or send false) and again on release
+(`released = true`). Both carry aim and count against the eight-action limit.
+The server must reject non-boolean values and reject the field on every other
+action, including `released = false`. Check presence before testing truthiness.
+Use the server-only `Network/BlockRelease.isValid(actionId, released)` check
+alongside action, aim, request ID and state validation. Return `Invalid` through the normal rate-limited rejection path for malformed input.
+
+A valid release ends Block. If Block already ended, accept the release as a
+silent no-op without an ActionRejected event. G01 also ends Block on death,
+stun, depleted mana or another accepted action. A release never starts a new
+block or spends mana. These are handler requirements. Static types alone do
+not validate a remote.
 
 ### Health and mana ownership
 
