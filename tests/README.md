@@ -209,3 +209,9 @@ Check one Sanctuary character each, late join, reset outside a run, a defeat
 with exactly one return after two seconds, and leaving while a character loads
 or a return is pending. Rejoin and verify fresh state. Check victory timeout
 versus Skip separately. A stale load or death must never replace a new character.
+
+After live integration, reset during Cleared and wait for the five-second
+deadline. Repeat with a fall and press Skip. Check no early load, exactly
+one Sanctuary spawn and a single reward in each run. Reset again in Sanctuary
+and verify normal spawning. On ordinary defeat without retries, measure under
+three seconds to regain control including the two-second delay.

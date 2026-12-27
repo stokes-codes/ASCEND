@@ -17,6 +17,7 @@ export type Runtime = {
     getCooldownEndsAt: (player: Player) -> { [string]: number }?,
     -- The living player bound to an encounter, for EnemyRuntime.
     getEncounterPlayer: (encounterId: string) -> Player?,
+    holdVictoryCharacter: (player: Player) -> (),
     -- Register with Lifecycle.boot.
     component: { name: string, init: () -> (), start: () -> () },
 }
@@ -34,6 +35,7 @@ local function create(
     local characterConnections: { [Player]: RBXScriptConnection } = {}
     -- One active load per session. Cleanup invalidates work suspended in Roblox.
     local loading: { [Player]: {} } = {}
+    local victoryCharacter: { [Player]: Model } = {}
     local onCharacterLost: (player: Player) -> ()
 
     local function applyMoveSpeed(player: Player)
@@ -48,8 +50,13 @@ local function create(
         if not humanoid or not humanoid:IsA("Humanoid") or player.Character ~= character or not characterConnections[player] then
             return
         end
+        if victoryCharacter[player] ~= character then
+            victoryCharacter[player] = nil
+        end
         applyMoveSpeed(player)
         humanoid.Died:Once(function()
+            -- Tower alone returns this character on Skip or timeout.
+            if victoryCharacter[player] == character then return end
             -- A replaced character must not defeat the player who already respawned.
             if player.Character == character and characterConnections[player] then
                 onCharacterLost(player)
@@ -87,6 +94,7 @@ local function create(
                     onCharacterAdded(player, character)
                 end)
             end
+            -- An in-flight load already targets the same Sanctuary pad.
             if loading[player] then return end
             local ticket = {}
             loading[player] = ticket
@@ -121,6 +129,7 @@ local function create(
         end,
         CleanupPlayer = function(player: Player)
             combat.CleanupPlayer(player)
+            victoryCharacter[player] = nil
             loading[player] = nil
             moveMultipliers[player] = nil
             local connection = characterConnections[player]
@@ -133,6 +142,9 @@ local function create(
 
     return {
         service = service,
+        holdVictoryCharacter = function(player: Player)
+            victoryCharacter[player] = player.Character
+        end,
         getCooldownEndsAt = combat.GetCooldownEndsAt,
         getEncounterPlayer = combat.GetEncounterPlayer,
         component = {
