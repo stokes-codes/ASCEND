@@ -29,7 +29,7 @@ local PALETTE_RGB = table.freeze({
 	shadow = table.freeze({8, 6, 10}),
 	-- The defeat screen.
 	void = table.freeze({12, 6, 20}),
-	violetDeep = table.freeze({58, 24, 98}),
+	violetDeep = table.freeze({38, 15, 68}),
 	violet = table.freeze({168, 112, 232}),
 	lilac = table.freeze({218, 194, 248}),
 })

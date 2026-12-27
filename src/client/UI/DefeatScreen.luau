@@ -10,7 +10,9 @@ local ASH = 34
 -- The title is drawn at this size and scaled, because Roblox stops at 100.
 local TITLE_SIZE = 50
 -- How much the whole screen darkens while the body is in view.
-local TINT = 0.42
+local TINT = 0.28
+-- Rounded layers behind the title, small to large. Together they fade out like a glow.
+local GLOW_LAYERS = 12
 -- If nothing calls hide, the screen still goes away.
 local LONGEST = 4
 
@@ -75,7 +77,7 @@ local function new(): DefeatScreen
         table.insert(edges, { frame = frame, strength = strength })
     end
     edge("Top", "void", UDim2.fromScale(1, 0.62), UDim2.fromScale(0, 0), 90, 0.96)
-    edge("Bottom", "violetDeep", UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), -90, 0.8)
+    edge("Bottom", "violetDeep", UDim2.fromScale(1, 0.5), UDim2.fromScale(0, 0.5), -90, 0.75)
     edge("Left", "violetDeep", UDim2.fromScale(0.42, 1), UDim2.fromScale(0, 0), 0, 0.85)
     edge("Right", "violetDeep", UDim2.fromScale(0.42, 1), UDim2.fromScale(0.58, 0), 180, 0.85)
 
@@ -92,15 +94,17 @@ local function new(): DefeatScreen
         })
     end
 
-    -- A wide faint copy behind the title reads as a glow.
     local words = string.upper(Theme.copy.fallen)
-    local glow = text(gui, "Glow", words, TITLE_SIZE, "violet", true)
-    glow.ZIndex = 4
-    local halo = Instance.new("UIStroke")
-    halo.Color = paint("violet")
-    halo.Thickness = 7
-    halo.Transparency = 1
-    halo.Parent = glow
+    local glows: { Frame } = {}
+    for _ = 1, GLOW_LAYERS do
+        local glow = box(gui, "Glow", "violet")
+        glow.AnchorPoint = Vector2.new(0.5, 0.5)
+        glow.ZIndex = 4
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(1, 0)
+        corner.Parent = glow
+        table.insert(glows, glow)
+    end
     local title = text(gui, "Title", words, TITLE_SIZE, "lilac", true)
     title.ZIndex = 5
     title.TextColor3 = Color3.new(1, 1, 1)
@@ -108,9 +112,8 @@ local function new(): DefeatScreen
     shine.Rotation = 90
     shine.Color = ColorSequence.new(paint("lilac"), paint("violet"))
     shine.Parent = title
-    local titleScale, glowScale = Instance.new("UIScale"), Instance.new("UIScale")
+    local titleScale = Instance.new("UIScale")
     titleScale.Parent = title
-    glowScale.Parent = glow
 
     local rule = box(gui, "Rule", "violet")
     rule.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -154,15 +157,16 @@ local function new(): DefeatScreen
         end
         -- The words leave with the light.
         local shown = look.title * (1 - look.close) * lift
-        local size = layout.title.h * 0.8 / TITLE_SIZE * look.titleScale
-        for _, label in { title, glow } do
-            label.Position = middle(layout.title)
-            label.Size = UDim2.fromOffset(TITLE_SIZE * 10, TITLE_SIZE * 1.25)
-        end
-        titleScale.Scale, glowScale.Scale = size, size
+        title.Position = middle(layout.title)
+        title.Size = UDim2.fromOffset(TITLE_SIZE * 10, TITLE_SIZE * 1.25)
+        titleScale.Scale = layout.title.h * 0.8 / TITLE_SIZE * look.titleScale
         title.TextTransparency = 1 - shown
-        glow.TextTransparency = 1 - 0.25 * shown
-        halo.Transparency = 1 - 0.16 * shown
+        for index, glow in glows do
+            local spread = index / GLOW_LAYERS
+            glow.Position = middle(layout.title)
+            glow.Size = UDim2.fromOffset(layout.title.h * (1.5 + 4.5 * spread), layout.title.h * (0.1 + 1.6 * spread))
+            glow.BackgroundTransparency = 1 - 0.028 * shown
+        end
         rule.Position = middle(layout.rule)
         rule.Size = UDim2.fromOffset(layout.rule.w * look.rule, layout.rule.h)
         rule.BackgroundTransparency = 1 - shown

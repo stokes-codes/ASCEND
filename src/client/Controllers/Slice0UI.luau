@@ -657,6 +657,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         enemyPanel.Visible = false
         flags.Visible = false
         Theme.hidePanelNow(reject)
+        runLabel.Text = Theme.copy.sanctuary
         runPanel.Visible = true
         vitals.Visible = true
         sanctuaryReopen.Visible = false
