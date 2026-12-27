@@ -2,6 +2,7 @@
 -- HollowStalker behavior: hunt, tell, attack, recover, wait. Decides only; EnemyService owns health and waves.
 -- An attack keeps the direction it had when its tell started, so the fan or line shown to the player stays true.
 local HitShape = require("../Combat/HitShape")
+local StalkerPose = require("./StalkerPose")
 local Tuning = require("./Tuning").HollowStalker
 
 export type Pose = { position: vector, facing: vector }
@@ -14,6 +15,8 @@ export type Body = {
     halt: (enemyId: string) -> (),
     face: (enemyId: string, direction: vector) -> (),
     lunge: (enemyId: string, direction: vector, distance: number, duration: number) -> (),
+    -- Held until the next pose.
+    pose: (enemyId: string, poseId: StalkerPose.PoseId) -> (),
 }
 export type TellId = "StalkerSwipe" | "StalkerLunge" | "StalkerRecover"
 export type Senses = {
@@ -41,6 +44,7 @@ export type Stalker = {
 local function waitBeforeTell(stalker: Stalker, senses: Senses, now: number)
     stalker.phase = "Idle"
     stalker.phaseEndsAt = now + senses.random(Tuning.idle.min, Tuning.idle.max)
+    senses.body.pose(stalker.id, "Idle")
 end
 
 local function new(id: string, senses: Senses, now: number): Stalker
@@ -61,11 +65,13 @@ local function stagger(stalker: Stalker, body: Body, seconds: number, now: numbe
     body.halt(stalker.id)
     stalker.phase = "Staggered"
     stalker.phaseEndsAt = now + seconds
+    body.pose(stalker.id, "Stagger")
 end
 
 local function beginTell(stalker: Stalker, senses: Senses, phase: Phase, tellId: TellId, duration: number, now: number)
     stalker.phase = phase
     stalker.phaseEndsAt = now + duration
+    senses.body.pose(stalker.id, tellId)
     senses.tell(stalker.id, tellId, duration)
 end
 
@@ -113,38 +119,34 @@ local function hunt(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     end
 end
 
--- Checks the whole path since the last step, so a slow frame cannot skip past the player.
-local function sweep(stalker: Stalker, senses: Senses, position: vector)
-    local from, target = stalker.sweepFrom, senses.target
+-- Whether the lunge reached the player since the last step. Checks the whole path, so a slow frame cannot
+-- skip past them, and counts once per lunge.
+local function lungeHits(stalker: Stalker, target: vector?, position: vector): boolean
+    local from = stalker.sweepFrom
     if not from then
-        return
+        return false
     end
     stalker.sweepFrom = position
-    if target then
-        local path = position - from
-        local lengthSquared = vector.dot(path, path)
-        local along = if lengthSquared > 0 then math.clamp(vector.dot(target - from, path) / lengthSquared, 0, 1) else 0
-        if vector.magnitude(target - (from + path * along)) <= Tuning.Lunge.hitRadius then
-            stalker.sweepFrom = nil
-            senses.hit(stalker.id, Tuning.Lunge.damage)
-        end
+    if not target then
+        return false
     end
+    local path = position - from
+    local lengthSquared = vector.dot(path, path)
+    local along = if lengthSquared > 0 then math.clamp(vector.dot(target - from, path) / lengthSquared, 0, 1) else 0
+    if vector.magnitude(target - (from + path * along)) > Tuning.Lunge.hitRadius then
+        return false
+    end
+    stalker.sweepFrom = nil
+    return true
 end
 
--- Moves through at most one phase per step, so a stall can never skip a tell.
-local function step(stalker: Stalker, senses: Senses, pose: Pose, now: number)
-    if stalker.phase == "Lunging" then
-        sweep(stalker, senses, pose.position)
-    end
-    if stalker.phase ~= "Hunting" and now < stalker.phaseEndsAt then
-        return
-    end
+local function swipeHits(stalker: Stalker, target: vector?, position: vector): boolean
+    local swipe = Tuning.Swipe
+    return target ~= nil and HitShape.inArc(position, stalker.aim, target, swipe.reach, swipe.arcDegrees)
+end
 
+local function advance(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     if stalker.phase == "Swipe" then
-        local swipe, target = Tuning.Swipe, senses.target
-        if target and HitShape.inArc(pose.position, stalker.aim, target, swipe.reach, swipe.arcDegrees) then
-            senses.hit(stalker.id, swipe.damage)
-        end
         beginTell(stalker, senses, "Recover", "StalkerRecover", Tuning.recover, now)
     elseif stalker.phase == "Lunge" then
         stalker.phase = "Lunging"
@@ -159,6 +161,25 @@ local function step(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     else
         stalker.phase = "Hunting"
         hunt(stalker, senses, pose, now)
+    end
+end
+
+-- Moves through at most one phase per step, so a stall can never skip a tell.
+local function step(stalker: Stalker, senses: Senses, pose: Pose, now: number)
+    -- Hunting has no end time of its own, so it is due on every step.
+    local isDue = now >= stalker.phaseEndsAt
+    local damage: number? = nil
+    if stalker.phase == "Lunging" and lungeHits(stalker, senses.target, pose.position) then
+        damage = Tuning.Lunge.damage
+    elseif stalker.phase == "Swipe" and isDue and swipeHits(stalker, senses.target, pose.position) then
+        damage = Tuning.Swipe.damage
+    end
+    if isDue then
+        advance(stalker, senses, pose, now)
+    end
+    -- Last, because a hit can end the encounter and remove this Stalker.
+    if damage then
+        senses.hit(stalker.id, damage)
     end
 end
 

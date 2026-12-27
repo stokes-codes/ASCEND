@@ -567,6 +567,7 @@ local function game(): any
         end,
         isPathClear = function() return true end,
         chase = function() end, halt = function() end, face = function() end, lunge = function() end,
+        pose = function() end,
     }, {
         getTargetPosition = function(id: string) return if combat.GetEncounterPlayer(id) then g.position else nil end,
         hitTarget = function(id: string, amount: number, source: string)
