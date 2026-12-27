@@ -14,6 +14,7 @@ export type State = {
     regenAt: number,
     blocking: boolean,
     blockedAt: number,
+    blockEndedAt: number,
     dodgedAt: number,
     parriedAt: number,
     parryOpen: boolean,
@@ -61,6 +62,7 @@ local function new(now: number): State
         regenAt = now,
         blocking = false,
         blockedAt = -math.huge,
+        blockEndedAt = -math.huge,
         dodgedAt = -math.huge,
         parriedAt = -math.huge,
         parryOpen = false,
@@ -78,6 +80,7 @@ end
 local function endBlock(state: State, at: number)
     if state.blocking then
         state.blocking = false
+        state.blockEndedAt = at
         state.regenAt = at + Tuning.Player.manaRegenDelay
     end
 end
@@ -149,6 +152,29 @@ local function nextComboAttack(state: State, now: number): Tuning.Attack
     return combo[state.comboStep]
 end
 
+-- Counts a request that never reached tryAction toward the cap, so malformed spam is limited too.
+-- Returns false once the player is over the cap.
+local function countRefusal(state: State, now: number): boolean
+    advance(state, now)
+    return takeActionSlot(state, state.clock)
+end
+
+-- Ends Block, Parry and any attack without spending anything. Used when combat stops around the player.
+local function stop(state: State, now: number)
+    advance(state, now)
+    endBlock(state, state.clock)
+    state.attackLive = false
+    state.parryOpen = false
+end
+
+local function kill(state: State)
+    state.health = 0
+    state.dead = true
+    state.blocking = false
+    state.attackLive = false
+    state.parryOpen = false
+end
+
 -- Offense waits for the current attack to finish. Dodge, Parry and Block cancel it instead.
 local function tryAction(state: State, request: ActionRequest.Request, now: number): ActionResult
     advance(state, now)
@@ -168,6 +194,8 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
         return { ok = false, reason = "Dead" }
     elseif not SLICE_ACTIONS[id] then
         return { ok = false, reason = "Unavailable" }
+    elseif id == "Block" and state.blocking then
+        return { ok = true, ignored = true }
     end
 
     local offense = id == "Basic" or id == "Skill1"
@@ -238,15 +266,14 @@ local function resolveHit(state: State, hit: Hit, latencyGrace: number): HitResu
         return { outcome = "Parried", damage = 0, killed = false, stagger = Tuning.Parry.stagger }
     end
 
-    local blocked = state.blocking and hit.frontal and hit.hitAt >= state.blockedAt
+    -- Judge Block at the moment of the hit. The caller may resolve it slightly later.
+    local guarding = hit.hitAt >= state.blockedAt and (state.blocking or hit.hitAt < state.blockEndedAt)
+    local blocked = guarding and hit.frontal
     local damage = if blocked then amount * Tuning.Block.damageMultiplier else amount
     state.health = math.max(0, state.health - damage)
     state.invulnerableUntil = hit.hitAt + Tuning.Player.hitInvulnerability
     if state.health == 0 then
-        state.dead = true
-        state.blocking = false
-        state.attackLive = false
-        state.parryOpen = false
+        kill(state)
     end
     return { outcome = if blocked then "Blocked" else "Hit", damage = damage, killed = state.dead }
 end
@@ -266,6 +293,9 @@ return table.freeze({
     new = new,
     advance = advance,
     tryAction = tryAction,
+    countRefusal = countRefusal,
+    stop = stop,
+    kill = kill,
     isAttackLive = isAttackLive,
     resolveHit = resolveHit,
     flags = flags,

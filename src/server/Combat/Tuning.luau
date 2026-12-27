@@ -34,6 +34,7 @@ end
 return table.freeze({
     Player = table.freeze({
         maxHealth = 100,
+        walkSpeed = 16,
         maxMana = 100,
         manaRegenPerSecond = 8,
         manaRegenDelay = 0.60,
@@ -58,5 +59,5 @@ return table.freeze({
         failRecovery = 0.35,
         cooldown = 1.40,
     }),
-    Block = table.freeze({ damageMultiplier = 0.50, moveMultiplier = 0.45, manaPerSecond = 8 }),
+    Block = table.freeze({ damageMultiplier = 0.50, frontalArcDegrees = 180, moveMultiplier = 0.45, manaPerSecond = 8 }),
 })

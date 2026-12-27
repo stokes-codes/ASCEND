@@ -1,0 +1,415 @@
+--!strict
+-- Owns runtime combat for every player: state, attacks, Burn, incoming hits and defeat.
+-- The world (characters, clock, latency) and enemies are passed in, so this file has no Roblox instances.
+-- Step runs once per server frame. Nothing here yields.
+local ActionRequest = require("./ActionRequest")
+local HitShape = require("./HitShape")
+local PlayerCombat = require("./PlayerCombat")
+local Tuning = require("./Tuning")
+
+-- Player instances are only used as keys and handed back to the world.
+type Player = any
+export type Pose = { position: vector, facing: vector }
+export type World = {
+    now: () -> number,
+    -- nil while the character is missing or still loading.
+    getPose: (player: Player) -> Pose?,
+    getPing: (player: Player) -> number,
+    dash: (player: Player, direction: vector, distance: number, duration: number) -> (),
+    setMoveMultiplier: (player: Player, multiplier: number) -> (),
+    -- Must return at once and load the character in the background.
+    spawnCharacter: (player: Player) -> (),
+}
+export type Target = { id: string, position: vector }
+-- C19: internal to the gameplay folders, not a shared contract.
+export type Enemies = {
+    -- Living enemies of one encounter.
+    getTargets: (encounterId: string) -> { Target },
+    damage: (enemyId: string, amount: number) -> "Hit" | "Killed" | "Gone",
+    -- Decides itself whether this enemy can be staggered.
+    stagger: (enemyId: string, seconds: number) -> (),
+}
+type Attack = {
+    id: string,
+    shape: PlayerCombat.LiveAttack,
+    aim: vector,
+    startsAt: number,
+    endsAt: number,
+    struck: boolean,
+    hitIds: { [string]: boolean },
+}
+type Burning = { damage: number, interval: number, ticksLeft: number, nextTickAt: number }
+type PendingHit = { amount: number, sourceId: string, frontal: boolean, hitAt: number, resolveAt: number, grace: number }
+type Record = {
+    state: PlayerCombat.State,
+    encounterId: string?,
+    attack: Attack?,
+    burns: { [string]: Burning },
+    hits: { PendingHit },
+    moveMultiplier: number?,
+}
+type CombatState = {
+    health: number,
+    maxHealth: number,
+    mana: number,
+    maxMana: number,
+    isDodging: boolean,
+    isParrying: boolean,
+    isBlocking: boolean,
+    isStunned: boolean,
+    hasIFrames: boolean,
+    activeStatuses: { string },
+}
+type Reason = PlayerCombat.Reason | "Invalid" | "Duplicate" | "WrongPhase"
+type Result = { ok: true } | { ok: false, reason: Reason }
+type DamageResult =
+    { ok: true, hitEnemyIds: { string }, killedEnemyIds: { string } }
+    | { ok: false, reason: Reason }
+
+local function fail(reason: Reason): { ok: false, reason: Reason }
+    return { ok = false, reason = reason }
+end
+
+-- Requests refused before tryAction still use up the player's action limit.
+local function refuse(state: PlayerCombat.State, now: number, reason: Reason): { ok: false, reason: Reason }
+    return fail(if PlayerCombat.countRefusal(state, now) then reason else "RateLimited")
+end
+
+local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Player, encounterId: string) -> ())
+    local records: { [Player]: Record } = {}
+    local nextAttack = 0
+
+    local function syncMovement(player: Player, record: Record)
+        local state = record.state
+        local multiplier = if state.dead then 0 elseif state.blocking then Tuning.Block.moveMultiplier else 1
+        if record.moveMultiplier ~= multiplier then
+            record.moveMultiplier = multiplier
+            world.setMoveMultiplier(player, multiplier)
+        end
+    end
+
+    local function dropCombat(record: Record)
+        record.attack = nil
+        record.burns = {}
+        record.hits = {}
+    end
+
+    local function defeat(player: Player, record: Record)
+        local encounterId = record.encounterId
+        dropCombat(record)
+        syncMovement(player, record)
+        if encounterId then
+            onPlayerDefeated(player, encounterId)
+        end
+    end
+
+    -- Hits each enemy at most once per attack. Damaging the last enemy may end the encounter from inside
+    -- this loop, so it stops as soon as the attack is no longer the player's current one.
+    local function strike(player: Player, record: Record, attack: Attack, now: number): DamageResult
+        local hitEnemyIds: { string }, killedEnemyIds: { string } = {}, {}
+        local pose, encounterId = world.getPose(player), record.encounterId
+        attack.struck = true
+        if pose and encounterId then
+            local shape = attack.shape
+            for _, target in enemies.getTargets(encounterId) do
+                if record.attack ~= attack then
+                    break
+                end
+                if not attack.hitIds[target.id]
+                    and HitShape.inArc(pose.position, attack.aim, target.position, shape.reach, shape.arcDegrees)
+                then
+                    attack.hitIds[target.id] = true
+                    local outcome = enemies.damage(target.id, shape.damage)
+                    if outcome ~= "Gone" then
+                        table.insert(hitEnemyIds, target.id)
+                    end
+                    if outcome == "Killed" then
+                        table.insert(killedEnemyIds, target.id)
+                    elseif outcome == "Hit" and shape.burn and record.attack == attack then
+                        record.burns[target.id] = {
+                            damage = shape.burn.damagePerTick,
+                            interval = shape.burn.tickInterval,
+                            ticksLeft = shape.burn.ticks,
+                            nextTickAt = now + shape.burn.tickInterval,
+                        }
+                    end
+                end
+            end
+        end
+        return { ok = true, hitEnemyIds = hitEnemyIds, killedEnemyIds = killedEnemyIds }
+    end
+
+    local function settleAttack(player: Player, record: Record, now: number)
+        local attack = record.attack
+        if not attack or now < attack.startsAt then
+            return
+        end
+        -- After a stall the window may already be over. It still lands once.
+        if now < attack.endsAt or not attack.struck then
+            strike(player, record, attack, now)
+        end
+        if now >= attack.endsAt and record.attack == attack then
+            record.attack = nil
+        end
+    end
+
+    local function settleHits(player: Player, record: Record, now: number)
+        while record.hits[1] and record.hits[1].resolveAt <= now do
+            local hit = table.remove(record.hits, 1) :: PendingHit
+            local result = PlayerCombat.resolveHit(record.state, hit, hit.grace)
+            if result.outcome == "Parried" and result.stagger then
+                enemies.stagger(hit.sourceId, result.stagger)
+            elseif result.killed then
+                defeat(player, record)
+            end
+        end
+    end
+
+    local function settleBurns(record: Record, now: number)
+        local burns = record.burns
+        for enemyId, burn in burns do
+            while burn.ticksLeft > 0 and burn.nextTickAt <= now do
+                burn.ticksLeft -= 1
+                burn.nextTickAt += burn.interval
+                if enemies.damage(enemyId, burn.damage) ~= "Hit" then
+                    burn.ticksLeft = 0
+                end
+                if record.burns ~= burns then
+                    return
+                end
+            end
+            if burn.ticksLeft == 0 then
+                burns[enemyId] = nil
+            end
+        end
+    end
+
+    -- Brings one player up to now. Callbacks may unbind, respawn or remove the player at any point.
+    local function settle(player: Player, record: Record, now: number)
+        PlayerCombat.advance(record.state, now)
+        settleAttack(player, record, now)
+        settleHits(player, record, now)
+        settleBurns(record, now)
+        if records[player] == record then
+            syncMovement(player, record)
+        end
+    end
+
+    local function beginAttack(record: Record, shape: PlayerCombat.LiveAttack, aim: vector, now: number)
+        nextAttack += 1
+        record.attack = {
+            id = "attack-" .. nextAttack,
+            shape = shape,
+            aim = aim,
+            startsAt = now + shape.windup,
+            endsAt = now + shape.windup + shape.active,
+            struck = false,
+            hitIds = {},
+        }
+    end
+
+    local service = {}
+
+    -- Accepts the raw remote payload. Every refusal, malformed ones included, uses the player's action limit.
+    function service.HandleAction(player: Player, payload: any): Result
+        local now = world.now()
+        if records[player] then
+            settle(player, records[player], now)
+        end
+        local record = records[player]
+        if not record then
+            return fail("Unavailable")
+        end
+        local state = record.state
+        local pose = world.getPose(player)
+        local parsed = ActionRequest.parse(payload, if pose then pose.facing else nil)
+        if not parsed.ok then
+            return refuse(state, now, parsed.reason)
+        end
+        local request = parsed.request
+        if not request.released and not state.dead then
+            if not record.encounterId then
+                return refuse(state, now, "WrongPhase")
+            elseif not pose then
+                return refuse(state, now, "Unavailable")
+            end
+        end
+
+        local result = PlayerCombat.tryAction(state, request, now)
+        if not result.ok then
+            return fail(result.reason)
+        end
+        if not result.ignored then
+            record.attack = nil
+        end
+        if result.attack then
+            beginAttack(record, result.attack, request.aim, now)
+        elseif result.dash then
+            world.dash(player, result.dash.direction, result.dash.distance, result.dash.duration)
+        end
+        syncMovement(player, record)
+        return { ok = true }
+    end
+
+    -- Step calls the same code during the active window, so callers do not have to.
+    function service.ApplyDamage(attackId: string): DamageResult
+        local now = world.now()
+        for player, record in records do
+            local attack = record.attack
+            if attack and attack.id == attackId then
+                if now < attack.startsAt then
+                    return fail("Unavailable")
+                elseif now >= attack.endsAt and attack.struck then
+                    break
+                end
+                return strike(player, record, attack, now)
+            end
+        end
+        return fail("Invalid")
+    end
+
+    function service.GetCombatState(player: Player): CombatState?
+        local record = records[player]
+        if not record then
+            return nil
+        end
+        local flags = PlayerCombat.flags(record.state, world.now())
+        return {
+            health = record.state.health,
+            maxHealth = Tuning.Player.maxHealth,
+            mana = record.state.mana,
+            maxMana = Tuning.Player.maxMana,
+            isDodging = flags.isDodging,
+            isParrying = flags.isParrying,
+            isBlocking = flags.isBlocking,
+            -- Nothing in Slice 0 stuns a player.
+            isStunned = false,
+            hasIFrames = flags.hasIFrames,
+            activeStatuses = {},
+        }
+    end
+
+    -- StateChanged needs cooldowns, but the approved CombatState has no field for them.
+    function service.GetCooldownEndsAt(player: Player): { [string]: number }?
+        local record = records[player]
+        return if record then table.clone(record.state.cooldownEndsAt) else nil
+    end
+
+    -- Queues the hit for the player's latency grace, so a parry pressed in time still counts.
+    function service.ApplyIncomingDamage(player: Player, amount: number, sourceId: string): Result
+        local record = records[player]
+        if not record then
+            return fail("Unavailable")
+        elseif type(amount) ~= "number" or not (amount >= 0 and amount < math.huge) then
+            return fail("Invalid")
+        elseif type(sourceId) ~= "string" or sourceId == "" then
+            return fail("Invalid")
+        elseif record.state.dead then
+            return fail("Dead")
+        elseif not record.encounterId then
+            return fail("WrongPhase")
+        end
+        local now = world.now()
+        local pose = world.getPose(player)
+        local frontal = false
+        if pose then
+            for _, target in enemies.getTargets(record.encounterId) do
+                if target.id == sourceId then
+                    frontal = HitShape.inArc(
+                        pose.position, pose.facing, target.position, math.huge, Tuning.Block.frontalArcDegrees
+                    )
+                end
+            end
+        end
+        local ping = world.getPing(player)
+        local grace = if ping > 0 then math.min(ping, Tuning.Parry.maxLatencyGrace) else 0
+        table.insert(record.hits, {
+            amount = amount,
+            sourceId = sourceId,
+            frontal = frontal,
+            hitAt = now,
+            resolveAt = now + grace,
+            grace = grace,
+        })
+        return { ok = true }
+    end
+
+    function service.BindEncounter(player: Player, encounterId: string): Result
+        local record = records[player]
+        if not record then
+            return fail("Unavailable")
+        elseif type(encounterId) ~= "string" or encounterId == "" then
+            return fail("Invalid")
+        elseif record.state.dead then
+            return fail("Dead")
+        elseif record.encounterId == encounterId then
+            return fail("Duplicate")
+        elseif record.encounterId then
+            return fail("Conflict")
+        end
+        for _, other in records do
+            if other.encounterId == encounterId then
+                return fail("Conflict")
+            end
+        end
+        record.encounterId = encounterId
+        return { ok = true }
+    end
+
+    function service.UnbindEncounter(player: Player, encounterId: string): Result
+        local record = records[player]
+        if not record or not record.encounterId then
+            return fail("Unavailable")
+        elseif record.encounterId ~= encounterId then
+            return fail("Invalid")
+        end
+        record.encounterId = nil
+        dropCombat(record)
+        PlayerCombat.stop(record.state, world.now())
+        syncMovement(player, record)
+        return { ok = true }
+    end
+
+    function service.CleanupPlayer(player: Player)
+        local record = records[player]
+        if record then
+            dropCombat(record)
+            records[player] = nil
+        end
+    end
+
+    -- Always starts fresh and outside any encounter. Tower binds the next one.
+    function service.SpawnPlayer(player: Player)
+        service.CleanupPlayer(player)
+        local record: Record = { state = PlayerCombat.new(world.now()), burns = {}, hits = {} }
+        records[player] = record
+        world.spawnCharacter(player)
+        syncMovement(player, record)
+    end
+
+    -- The character died outside combat rules, for example by falling out of the world.
+    function service.HandleCharacterLost(player: Player)
+        local record = records[player]
+        if not record or record.state.dead then
+            return
+        elseif record.encounterId then
+            PlayerCombat.kill(record.state)
+            defeat(player, record)
+        else
+            service.SpawnPlayer(player)
+        end
+    end
+
+    function service.Step()
+        local now = world.now()
+        for player, record in table.clone(records) do
+            if records[player] == record then
+                settle(player, record, now)
+            end
+        end
+    end
+
+    return service
+end
+
+return table.freeze({ new = new })

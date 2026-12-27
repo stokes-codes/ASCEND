@@ -17,11 +17,12 @@ python3 tests/check_adapter.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/combat.luau
+luau tests/combat_service.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
-luau-analyze src/server/Combat/*.luau tests/combat.luau
+luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
-luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Network/*.luau tests/*.luau
+luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Network/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -45,6 +46,12 @@ and vectors: action validation, hit shapes, combo, mana, cooldowns, dodge, parry
 Block, damage and the action cap. Expected values are written from
 SLICE_0_VERTICAL_SLICE.md, not read from Tuning. It does not cover remotes,
 characters, movement, animation, enemies or feel. Those need Studio.
+
+The combat service check drives CombatService with a hand-moved clock, in-memory
+enemies and a fake world: attack windows, target choice, Burn, latency grace,
+encounter binding, defeat, respawn, malformed requests and server stalls.
+`Combat/Roblox/CombatRuntime` is only type checked. Its dash distance, walk speed,
+character loading and frame loop need Studio once it is registered.
 
 ### Full source type checking
 
