@@ -202,8 +202,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.14), UDim2.fromScale(0.02, 0.16))
     local vitalsConstraint = Instance.new("UISizeConstraint")
-    vitalsConstraint.MaxSize = Vector2.new(300, 78)
-    vitalsConstraint.MinSize = Vector2.new(180, 56)
+    vitalsConstraint.MaxSize = Vector2.new(260, 64)
+    vitalsConstraint.MinSize = Vector2.new(160, 44)
     vitalsConstraint.Parent = vitals
     local _, healthFill, healthLabel = createBar(vitals, "HealthBar", "HealthFill", 0.12, "crimson", "crimsonDeep")
     local _, manaFill, manaLabel = createBar(vitals, "ManaBar", "ManaFill", 0.56, "sapphire", "sapphireDeep")
@@ -268,7 +268,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local sanctuary = createPanel(gui, "Sanctuary", UDim2.fromScale(0.86, 0.58), UDim2.fromScale(0.5, 0.58), Vector2.new(0.5, 0.5))
     local sanctuaryConstraint = Instance.new("UISizeConstraint")
     sanctuaryConstraint.MaxSize = Vector2.new(640, 380)
-    sanctuaryConstraint.MinSize = Vector2.new(280, 220)
+    sanctuaryConstraint.MinSize = Vector2.new(260, 180)
     sanctuaryConstraint.Parent = sanctuary
     local sanctuaryScale = Instance.new("UIScale")
     sanctuaryScale.Parent = sanctuary
@@ -367,36 +367,48 @@ function Slice0UI.new(combat: CombatInput?): Controller
     gateConstraint.MinSize = Vector2.new(48, 48)
     gateConstraint.Parent = gate
 
-    local actions = createPanel(gui, "Actions", UDim2.fromScale(0.7, 0.16), UDim2.fromScale(0.5, 0.98), Vector2.new(0.5, 1))
+    local actions = createPanel(gui, "Actions", UDim2.fromScale(0.28, 0.08), UDim2.fromScale(0.5, 0.98), Vector2.new(0.5, 1))
     actions.Visible = false
+    actions.BackgroundTransparency = 1
+    local actionsStroke = actions:FindFirstChildOfClass("UIStroke")
+    if actionsStroke ~= nil then
+        actionsStroke.Enabled = false
+    end
     local actionsConstraint = Instance.new("UISizeConstraint")
-    actionsConstraint.MaxSize = Vector2.new(500, 104)
-    actionsConstraint.MinSize = Vector2.new(260, 72)
+    actionsConstraint.MaxSize = Vector2.new(280, 48)
+    actionsConstraint.MinSize = Vector2.new(264, 48)
     actionsConstraint.Parent = actions
     local actionIds = {"Basic", "Dodge", "Parry", "Block", "Skill1"}
-    for index, actionId in ipairs(actionIds) do
+    local actionX = 0.014
+    for _, actionId in ipairs(actionIds) do
         local button = Instance.new("TextButton")
         button.Name = actionId
-        button.Size = UDim2.fromScale(0.18, 0.82)
-        button.Position = UDim2.fromScale(0.02 + (index - 1) * 0.196, 0.09)
+        local buttonW = if actionId == "Basic" then 0.20 else 0.178
+        button.Size = UDim2.fromScale(buttonW, 1)
+        button.Position = UDim2.fromScale(actionX, 0)
+        actionX += buttonW + 0.014
         button.Text = ""
         Theme.styleButton(button, "gold")
         button.Parent = actions
-        local glyph = createText(button, "Icon", Theme.actionGlyphs[actionId], 20, UDim2.new(0, 0, 0, 6))
-        glyph.Size = UDim2.new(1, 0, 0, 24)
+        local buttonConstraint = Instance.new("UISizeConstraint")
+        buttonConstraint.MinSize = Vector2.new(if actionId == "Basic" then 56 else 48, 48)
+        buttonConstraint.Parent = button
+        local glyph = createText(button, "Icon", Theme.actionGlyphs[actionId], 16, UDim2.fromScale(0, 0.04))
+        glyph.Size = UDim2.fromScale(1, 0.52)
         glyph.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(glyph, 20, "ember", true)
-        local nameLabel = createText(button, "ActionName", Theme.actionNames[actionId], 11, UDim2.new(0, 4, 0, 32))
-        nameLabel.Size = UDim2.new(1, -8, 0, 14)
+        Theme.styleLabel(glyph, 16, "ember", true)
+        local nameLabel = createText(button, "ActionName", Theme.actionNames[actionId], 10, UDim2.fromScale(0, 0.54))
+        nameLabel.Size = UDim2.fromScale(1, 0.22)
         nameLabel.TextXAlignment = Enum.TextXAlignment.Center
-        local keyBadge = createText(button, "Keybind", Theme.keybinds[actionId], 11, UDim2.new(0, 4, 0, 48))
-        keyBadge.Size = UDim2.new(1, -8, 0, 14)
+        nameLabel.Visible = false
+        local keyBadge = createText(button, "Keybind", Theme.keybinds[actionId], 10, UDim2.fromScale(0, 0.56))
+        keyBadge.Size = UDim2.fromScale(1, 0.38)
         keyBadge.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(keyBadge, 11, "gold", false)
-        local cooldownLabel = createText(button, "Cooldown", "", 11, UDim2.new(0, 4, 1, -18))
-        cooldownLabel.Size = UDim2.new(1, -8, 0, 14)
+        Theme.styleLabel(keyBadge, 10, "gold", false)
+        local cooldownLabel = createText(button, "Cooldown", "", 10, UDim2.fromScale(0, 0.04))
+        cooldownLabel.Size = UDim2.fromScale(1, 0.52)
         cooldownLabel.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(cooldownLabel, 11, "ivory", false)
+        Theme.styleLabel(cooldownLabel, 10, "ivory", false)
         local sweep = Instance.new("Frame")
         sweep.Name = "CooldownSweep"
         sweep.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
@@ -557,68 +569,25 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local function refreshEnemyFallback(enemies: {EnemySnapshot})
         local living = 0
-        local billboards = 0
         local seen: {[string]: boolean} = {}
         for _, enemy in ipairs(enemies) do
             if not seen[enemy.enemyId] then
                 seen[enemy.enemyId] = true
                 living += 1
-                if enemyBars[enemy.enemyId] ~= nil then
-                    billboards += 1
-                end
             end
         end
         local title = Theme.foeTitle(living)
         if enemiesTitle.Text ~= title then
             enemiesTitle.Text = title
         end
-        local showContext = Theme.needsEnemyFallback(living, billboards) or tellLabel.Visible or bossLabel.Visible
         local inCombat = latestRun ~= nil
             and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
             and sanctuary.Visible == false
-        enemyPanel.Visible = inCombat and showContext
-        if not Theme.needsEnemyFallback(living, billboards) then
-            clearEnemyFallback()
-            return
-        end
-        enemyFallback.Visible = true
-        local rows = 0
-        local kept: {[string]: boolean} = {}
-        for index, enemy in ipairs(enemies) do
-            if enemyBars[enemy.enemyId] == nil and not kept[enemy.enemyId] then
-                kept[enemy.enemyId] = true
-                rows += 1
-                local existingRow = enemyFallbackRows[enemy.enemyId]
-                local labelText = Theme.fallbackEnemyLabel(
-                    enemy.archetypeId,
-                    rows,
-                    UIState.formatNumber(enemy.health),
-                    UIState.formatNumber(enemy.maxHealth)
-                )
-                if existingRow == nil then
-                    local row = createPanel(enemyFallback, enemy.enemyId, UDim2.new(1, 0, 0, 22), UDim2.new(0, 0, 0, 0))
-                    row.LayoutOrder = index
-                    enemyFallbackRows[enemy.enemyId] = row
-                    local nameLabel = createText(row, "Name", labelText, 12)
-                    nameLabel.Position = UDim2.fromOffset(8, 2)
-                    nameLabel.Size = UDim2.new(1, -16, 0, 18)
-                else
-                    local nameLabel = existingRow:FindFirstChild("Name")
-                    if nameLabel ~= nil and nameLabel:IsA("TextLabel") and nameLabel.Text ~= labelText then
-                        nameLabel.Text = labelText
-                    end
-                end
-            end
-        end
-        for enemyId, row in pairs(enemyFallbackRows) do
-            if not kept[enemyId] then
-                if row ~= nil then
-                    row:Destroy()
-                end
-                enemyFallbackRows[enemyId] = nil
-            end
-        end
-        enemyFallback.Size = UDim2.new(1, 0, 0, 0)
+        enemyPanel.Visible = inCombat and bossLabel.Visible
+        enemiesTitle.Visible = false
+        tellLabel.Visible = false
+        enemyFallback.Visible = false
+        clearEnemyFallback()
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -685,6 +654,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         enemyPanel.Visible = false
         flags.Visible = false
         reject.Visible = false
+        runPanel.Visible = true
         vitals.Visible = true
         clearEnemyBars()
         Theme.playEntrance(sanctuary)
@@ -716,7 +686,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         sanctuary.Visible = false
         actions.Visible = true
         enemyPanel.Visible = false
-        flags.Visible = true
+        flags.Visible = false
+        runPanel.Visible = false
         resultPanel.Visible = false
     end
 
@@ -830,7 +801,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         if state.isBlocking then table.insert(flagText, "[BLOCK]") end
         if state.isStunned then table.insert(flagText, "[STUN]") end
         flagsLabel.Text = if #flagText > 0 then table.concat(flagText, " ") else ""
-        flags.Visible = isActiveCombat() and #flagText > 0
+        flags.Visible = false
 
         if UIState.isVictoryRecoveryState(victoryRecoveryAsked, victoryRecoveryRevisionAtAsk, state.revision) then
             victoryRecoveryGotState = true
@@ -1105,7 +1076,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                         return
                     end
                     latestTell = snapshot
-                    tellLabel.Visible = true
+                    tellLabel.Visible = false
                     local view = gui.AbsoluteSize
                     tellLabel.Text = formatTell(snapshot, snapshot.duration, view.X > 1 and view.X < 700)
                 end)
@@ -1302,12 +1273,16 @@ function Slice0UI.new(combat: CombatInput?): Controller
                         local remaining = UIState.cooldownRemaining(serverTime, cooldownEndsAt, actionId)
                         local sweep = actionSweeps[actionId]
                         local cooldownLabel = actionCooldownLabels[actionId]
+                        local glyph = button:FindFirstChild("Icon")
                         if remaining > 0 then
                             local storedPeak = cooldownPeaks[actionId]
                             local peak = if storedPeak == nil or remaining > storedPeak then remaining else storedPeak
                             cooldownPeaks[actionId] = peak
                             if cooldownLabel ~= nil then
                                 cooldownLabel.Text = string.format("%.1f", remaining)
+                            end
+                            if glyph ~= nil and glyph:IsA("TextLabel") then
+                                glyph.Visible = false
                             end
                             if sweep ~= nil then
                                 sweep.Visible = true
@@ -1318,6 +1293,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             cooldownPeaks[actionId] = nil
                             if cooldownLabel ~= nil then
                                 cooldownLabel.Text = ""
+                            end
+                            if glyph ~= nil and glyph:IsA("TextLabel") then
+                                glyph.Visible = true
                             end
                             if sweep ~= nil then
                                 sweep.Visible = false
@@ -1331,7 +1309,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 if tell ~= nil then
                     local remaining = tell.duration - (serverTime - tell.startedAt)
                     if remaining > 0 then
-                        tellLabel.Visible = true
+                        tellLabel.Visible = false
                         local view = gui.AbsoluteSize
                         tellLabel.Text = formatTell(tell, remaining, view.X > 1 and view.X < 700)
                     else

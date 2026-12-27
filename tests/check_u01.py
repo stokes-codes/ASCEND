@@ -74,6 +74,12 @@ assert "enemyDisplayName" in theme
 assert "card.Selectable = false" in ui
 assert "refreshEnemyFallback" in ui
 assert "Theme.foeTitle" in ui
+assert "actions.BackgroundTransparency = 1" in ui
+assert "actionsConstraint.MaxSize = Vector2.new(280, 48)" in ui
+assert "flags.Visible = false" in ui
+assert "enemyPanel.Visible = inCombat and bossLabel.Visible" in ui
+assert "tellLabel.Visible = true" not in ui
+assert "runPanel.Visible = false" in ui
 assert "LastInputTypeChanged" in ui
 assert "Theme.keybindLabel" in ui
 assert "CooldownSweep" in ui

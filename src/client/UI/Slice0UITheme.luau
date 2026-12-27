@@ -184,33 +184,44 @@ function Theme.hudLayout(width: number, height: number): {[string]: LayoutRect}
 	local viewH = if type(height) == "number" and height > 0 then height else 720
 	local margin = math.max(8, math.floor(math.min(viewW, viewH) * 0.02))
 	local vitalsTop = Theme.vitalsTopOffset(viewH)
-	local vitalsW = math.min(300, math.floor(viewW * 0.30))
-	local vitalsH = math.min(72, math.floor(viewH * 0.16))
-	local runW = math.min(220, math.floor(viewW * 0.24))
-	local runH = 36
-	local enemyW = math.min(240, math.floor(viewW * 0.28))
-	local enemyH = math.min(88, math.floor(viewH * 0.18))
-	local actionsW = math.min(math.floor(viewW * 0.74), 500)
-	local actionsH = math.min(100, math.max(72, math.floor(viewH * 0.18)))
+	local vitalsW = math.min(260, math.max(168, math.floor(viewW * 0.28)))
+	local vitalsH = math.min(64, math.max(48, math.floor(viewH * 0.12)))
+	local runW = math.min(200, math.floor(viewW * 0.22))
+	local runH = 32
+	local bossW = math.min(360, math.floor(viewW * 0.42))
+	local bossH = 36
+	local actionsW = math.min(math.floor(viewW - margin * 2), 280)
+	local actionsH = 48
+	local actionsY = viewH - margin - actionsH
+	local vitalsBottom = vitalsTop + vitalsH
+	if vitalsBottom + 24 > actionsY then
+		actionsH = math.max(48, actionsY - vitalsBottom - 24)
+		actionsY = viewH - margin - actionsH
+	end
 	local sanctW = math.min(math.floor(viewW * 0.88), 640)
-	local sanctTop = vitalsTop + vitalsH + margin
+	local sanctTop = vitalsBottom + margin
 	local sanctBottom = viewH - margin
-	local sanctH = math.max(180, math.min(360, sanctBottom - sanctTop))
+	local sanctH = math.max(160, math.min(360, sanctBottom - sanctTop))
 	if sanctTop + sanctH > sanctBottom then
-		sanctH = math.max(160, sanctBottom - sanctTop)
+		sanctH = math.max(140, sanctBottom - sanctTop)
 	end
 	local sanctY = sanctTop + math.max(0, math.floor((sanctBottom - sanctTop - sanctH) / 2))
+	local resultH = math.min(200, math.floor(viewH * 0.40))
+	local resultY = math.max(vitalsBottom + margin, math.floor((viewH - resultH) / 2))
+	if resultY + resultH > viewH - margin then
+		resultY = math.max(margin, viewH - margin - resultH)
+	end
 	return {
 		vitals = { x = margin, y = vitalsTop, w = vitalsW, h = vitalsH },
 		run = { x = math.floor((viewW - runW) / 2), y = margin, w = runW, h = runH },
-		enemies = { x = viewW - margin - enemyW, y = margin, w = enemyW, h = enemyH },
+		enemies = { x = math.floor((viewW - bossW) / 2), y = margin + runH + 6, w = bossW, h = bossH },
 		sanctuary = { x = math.floor((viewW - sanctW) / 2), y = sanctY, w = sanctW, h = sanctH },
-		actions = { x = math.floor((viewW - actionsW) / 2), y = viewH - margin - actionsH, w = actionsW, h = actionsH },
+		actions = { x = math.floor((viewW - actionsW) / 2), y = actionsY, w = actionsW, h = actionsH },
 		result = {
 			x = math.floor(viewW * 0.08),
-			y = math.floor(viewH * 0.28),
+			y = resultY,
 			w = math.floor(viewW * 0.84),
-			h = math.min(220, math.floor(viewH * 0.42)),
+			h = resultH,
 		},
 	}
 end

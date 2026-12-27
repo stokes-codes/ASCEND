@@ -90,11 +90,13 @@ Studio keyboard/touch/controller checks remain open.
 
 ### Stokes Grok Bot 2 U01 visual polish follow-up
 
-Rebased onto `main` after #48, #53, #55 and #54. Combat HUD keeps HP, Mana,
-abilities and contextual foe cues. Level, XP and Gold sit on the Sanctuary
-menu and result screens. Sanctuary and HUD panels use Scale layout so the
-power menu stays below the vitals and inside the viewport. Flame is the
-featured starter card; Enter the tower is the ember primary action.
+Rebased onto `main` after #48, #53, #55 and #54. Combat HUD keeps HP, Mana
+and a compact ability bar. The Foes list and text attack-tell box stay hidden
+in normal Floor 1 fights; Stalkers keep world BillboardGui HP bars. A Boss
+phase can still show a top-center boss bar. Level, XP and Gold sit on the
+Sanctuary menu and result screens. Sanctuary and HUD panels use Scale layout
+so the power menu stays below the vitals and inside the viewport. Flame is
+the featured starter card; Enter the tower is the ember primary action.
 Studio screenshots were not captured. Live Bootstrap stays inactive.
 
 U01 follow-ups, not built in this change:
