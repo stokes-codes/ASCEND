@@ -48,7 +48,7 @@ export type Dependencies = {
     onRunChanged: (player: Player, snapshot: RunSnapshot) -> (),
     -- The run is over and the player is on the way back to Sanctuary.
     onReturned: (player: Player) -> (),
-    -- For the log. The reward is still owed and will be tried again.
+    -- For the log, once per reason. The reward is still owed and will be tried again.
     onGrantFailed: (player: Player, transactionId: string, reason: string) -> (),
 }
 -- Outlives the run, so neither Skip, a new run nor leaving can lose it. Only a server shutdown can.
@@ -60,6 +60,8 @@ type Reward = {
     state: "Owed" | "Granting" | "Granted",
     retryAt: number,
     retryDelay: number,
+    -- The last reason that was reported.
+    failure: string?,
 }
 type Run = {
     id: string,
@@ -132,6 +134,7 @@ local function new(world: World, deps: Dependencies)
                 state = "Owed",
                 retryAt = now,
                 retryDelay = Tuning.grantRetry,
+                failure = nil,
             }
             run.reward = reward
             table.insert(owed, reward)
@@ -157,7 +160,10 @@ local function new(world: World, deps: Dependencies)
         reward.state = "Granting"
         local ok, result =
             pcall(deps.grantEncounterRewards, reward.player, reward.transactionId, reward.xp, reward.gold)
-        if ok and result.ok then
+        -- An error or a broken answer is a failure like any other.
+        local answer: any = if ok and type(result) == "table" then result else {}
+        -- C08: Duplicate means an earlier try did pay, but its answer was lost.
+        if answer.ok or answer.reason == "Duplicate" then
             reward.state = "Granted"
             table.remove(owed, table.find(owed, reward))
             return { ok = true }
@@ -165,8 +171,12 @@ local function new(world: World, deps: Dependencies)
         reward.state = "Owed"
         reward.retryAt = world.now() + reward.retryDelay
         reward.retryDelay = math.min(reward.retryDelay * 2, Tuning.grantRetryMax)
-        local reason = if ok then (result :: any).reason else "Unavailable"
-        deps.onGrantFailed(reward.player, reward.transactionId, reason)
+        -- Even Invalid is retried: C08 also uses it for a player who left, and they may rejoin.
+        local reason: string = answer.reason or "Unavailable"
+        if reason ~= reward.failure then
+            reward.failure = reason
+            deps.onGrantFailed(reward.player, reward.transactionId, reason)
+        end
         return fail(reason)
     end
 

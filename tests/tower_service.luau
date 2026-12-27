@@ -421,9 +421,7 @@ test("a reward that cannot be paid never holds the player, and is retried until 
     t.service.OnEncounterCleared(id)
     t.play(105.1)
     equal(t.count("spawn"), 1)
-    equal(t.failed[1], `{id} Unavailable`)
     t.play(200)
-    equal(#t.failed, #t.grants)
     -- 1 s, then twice as long each time, up to 30 s.
     for index, gap in { 1, 2, 4, 8, 16, 30, 30 } do
         local waited = t.grants[index + 1].at - t.grants[index].at
@@ -434,12 +432,42 @@ test("a reward that cannot be paid never holds the player, and is retried until 
     local paid = #t.grants
     t.play(300)
     equal(#t.grants, paid)
-    equal(#t.failed, paid - 1)
     for _, grant in t.grants do
         equal(grant.id, id)
         equal(grant.xp, 48)
         equal(grant.gold, 40)
     end
+end)
+test("a reward that turns out to be paid already is not tried again", function()
+    local t = tower({ grantResult = { ok = false, reason = "Duplicate" } })
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    accepted(t.service.CompleteFloor(t.player, id))
+    refused(t.service.CompleteFloor(t.player, id), "Duplicate")
+    t.play(200)
+    equal(#t.grants, 1)
+    equal(#t.failed, 0)
+end)
+test("a grant that answers nonsense counts as a failure, not a stuck floor", function()
+    for _, answer in { "yes", 5, false, {} } :: { any } do
+        local t = tower({ grantResult = answer })
+        local id = t.begin()
+        t.service.OnEncounterCleared(id)
+        refused(t.service.CompleteFloor(t.player, id), "Unavailable")
+        t.grantResult = { ok = true }
+        accepted(t.service.CompleteFloor(t.player, id))
+    end
+end)
+test("a failing reward is reported again only when the reason changes", function()
+    local t = tower({ grantResult = { ok = false, reason = "Unavailable" } })
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    t.play(110)
+    equal(#t.grants > 2, true)
+    equal(table.concat(t.failed, ", "), `{id} Unavailable`)
+    t.grantResult = { ok = false, reason = "Invalid" }
+    t.play(200)
+    equal(table.concat(t.failed, ", "), `{id} Unavailable, {id} Invalid`)
 end)
 test("an unpaid reward can still be completed after the return, once", function()
     local t = tower({ grantResult = { ok = false, reason = "Unavailable" } })
@@ -625,9 +653,14 @@ test("leaving does not lose an unpaid reward", function()
     t.service.OnEncounterCleared(id)
     t.play(101.5)
     t.service.HandlePlayerLeaving(t.player)
-    t.grantResult = { ok = true }
+    -- C08: a player the reward service no longer knows is Invalid, until they rejoin.
+    t.grantResult = { ok = false, reason = "Invalid" }
     t.play(140)
-    equal(#t.failed, #t.grants - 1)
+    t.grantResult = { ok = true }
+    t.play(180)
+    local paid = #t.grants
+    t.play(240)
+    equal(#t.grants, paid)
     equal(t.grants[#t.grants].player, t.player)
     equal(t.grants[#t.grants].id, id)
     equal(t.count("spawn"), 0)
