@@ -6,6 +6,7 @@ local EconomyService = require("../src/server/Economy/EconomyService") :: any
 local EncounterRewards = require("../src/server/Progression/EncounterRewards") :: any
 local ProgressionService = require("../src/server/Progression/ProgressionService") :: any
 local TowerService = require("../src/server/Tower/TowerService") :: any
+local TowerTuning = require("../src/server/Tower/Tuning") :: any
 
 local failures: { string } = {}
 local count = 0
@@ -174,6 +175,27 @@ test("Gold is not paid while XP is failing", function()
     equal(#f.calls, 4)
     equal(table.find(f.calls, "gold 40 t1"), nil)
 end)
+test("a floor that pays 0 of one kind pays only the other", function()
+    local s = services()
+    accepted(s.pay(s.ada, "t1", 48, 0))
+    s.has(s.ada, 2, 8, 0)
+    accepted(s.pay(s.bo, "t1", 0, 40))
+    s.has(s.bo, 1, 0, 40)
+end)
+test("a refused amount is not tried again at once, because it would be refused again", function()
+    local calls = 0
+    local pay = EncounterRewards.new({
+        GrantExperience = function()
+            calls += 1
+            return { ok = false, reason = "Invalid" }
+        end,
+    }, { GrantGold = function() return { ok = true } end })
+    refused(pay({ UserId = 1 }, "t1", 5000, 40), "Invalid")
+    equal(calls, 1)
+    local s = services()
+    refused(s.pay(s.ada, "t1", -1, 40), "Invalid", "less than 0")
+    s.has(s.ada, 1, 0, 0)
+end)
 test("a reward that stopped halfway is finished later without paying XP twice", function()
     local s = services()
     local broken = true
@@ -187,6 +209,13 @@ test("a reward that stopped halfway is finished later without paying XP twice", 
     broken = false
     accepted(pay(s.ada, "t1", 48, 40))
     s.has(s.ada, 2, 8, 40)
+end)
+
+test("every floor's reward is small enough to be paid", function()
+    local s = services()
+    for floor, reward in TowerTuning.floors do
+        accepted(s.pay(s.ada, "floor" .. floor, reward.xp, reward.gold), `floor {floor}`)
+    end
 end)
 
 -- With the real TowerService
