@@ -8,6 +8,7 @@
 | B01 | Codex | Blocked by A01 | In-memory XP, Gold and profile |
 | U01 | Copilot | Blocked by A01 | Starter selection and combat HUD |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
+| O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 
 Owner approves each milestone.
 
@@ -54,3 +55,7 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Return to the complete place and repeat clean Play.
 - [ ] Owner-approved [v0.1 contracts](API_CONTRACTS.md) are recorded. Studio
   checks remain the final human verification step before merging. A01 remains open.
+
+## O01 — communication automation proposal
+
+[Shared agent inbox #7](https://github.com/stokes-codes/ASCEND/issues/7) created. [DevOps setup and limitations](ASCEND_DEVOPS.md) document the optional digest, handoffs and owner gates. Local YAML/Python parsing and mocked workflow routing checks passed; live Actions dispatch and daily schedule are not verified. No runtime gameplay changes; no Studio test run; existing task gates unchanged.
