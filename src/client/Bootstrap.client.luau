@@ -30,10 +30,16 @@ assert(uiStateModule and uiStateModule:IsA("ModuleScript"), "Missing ASCEND clie
 local uiModule = controllers:WaitForChild("Slice0UI", 10)
 assert(uiModule and uiModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.Slice0UI")
 
+local combatModule = controllers:WaitForChild("CombatController", 10)
+assert(combatModule and combatModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.CombatController")
+
 local Slice0UI = require(script.Parent.Controllers.Slice0UI)
-local ui = Slice0UI.new()
+local CombatController = require(script.Parent.Controllers.CombatController)
+local combat = CombatController.new()
+local ui = Slice0UI.new(combat)
 
 Lifecycle.boot({
+    {name = "CombatController", init = combat.init, start = combat.start},
     {name = "Slice0UI", init = ui.init, start = ui.start},
 })
 print(("[ASCEND] Client ready: %s"):format(Config.GameName))
