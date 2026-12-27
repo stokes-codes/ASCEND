@@ -11,11 +11,13 @@ end
 
 local players = { PlayerRemoving = signal() }
 local game = { GetService = function(_, name) assert(name == "Players") return players end }
-local script = { Parent = { Parent = {ServiceTypes = "./ServiceTypes"}, BlockRelease = "./BlockRelease" } }
-local Vector3 = { new = vector.create }
-local function typeof(value)
-    return if type(value) == "vector" then "Vector3" else type(value)
-end
+local script = { Parent = { Parent = {
+    ServiceTypes = "./ServiceTypes",
+    Combat = {ActionRequest = "./Combat/ActionRequest"},
+} } }
+local Vector3 = {new = vector.create}
+local warnings = 0
+local function warn() warnings += 1 end
 local function loadAdapter()
     -- INSERT ADAPTER
 end
@@ -51,6 +53,7 @@ for _, id in {"Basic", "Dodge", "Block", "Parry", "Skill1", "Skill2", "Skill3", 
     send(a, raw)
     local routed = calls[#calls]
     assert(#calls == before + 1 and routed.player == a and routed.action ~= raw)
+    assert(routed.action.released == nil)
     assert(routed.action.actionId == id and routed.action.requestId == raw.requestId)
     assert(routed.action.aim == (if id == "Dodge" then v(1,0,0) else v(0.6,0.8,0)))
 end
@@ -105,16 +108,21 @@ send(a, action("Fake"))
 send(a, action({}))
 assert(#calls == n and #replies == r)
 
-invalid({actionId = "Dodge", aim = v(0,1,0)}) -- no character
+local function unavailableDodge()
+    now += 2
+    local before = #calls
+    send(a, {actionId = "Dodge", aim = v(0,1,0)})
+    assert(#calls == before and replies[#replies].message.reason == "Unavailable")
+end
+unavailableDodge() -- no character
 local root = {IsA = function(_, class) return class == "BasePart" end, CFrame = {LookVector = v(0,1,0)}}
 a.Character = {FindFirstChild = function(_, name) assert(name == "HumanoidRootPart") return root end}
-invalid({actionId = "Dodge", aim = v(0,1,0)})
+unavailableDodge()
 root.CFrame.LookVector = v(0,1,-3)
 invalid({actionId = "Dodge", aim = v(0,math.huge,0)})
 send(a, {actionId = "Dodge", aim = v(0,1,0)})
 assert(calls[#calls].action.aim == v(0,0,-1))
-send(a, {actionId = "Basic", aim = v(1e30,0,0)})
-assert(calls[#calls].action.aim == v(1,0,0))
+invalid({actionId = "Basic", aim = v(1e30,0,0)})
 
 for _, reason in {"Invalid","Unavailable","Conflict","Duplicate","Cooldown","InsufficientMana",
     "Dead","WrongPhase","RateLimited","internal-only"} do
@@ -154,3 +162,32 @@ assert(not input.OnServerEvent.callback and not players.PlayerRemoving.callback)
 send(a, action("Basic"))
 assert(#calls == n + 8)
 print("CombatAction adapter checks passed")
+
+
+-- Use real G01 rules for a burst of valid late releases. Each accepted action
+-- must reach tryAction once. A malformed attempt consumes only transport budget.
+local PlayerCombat = require("./Combat/PlayerCombat")
+local state = PlayerCombat.new(now)
+local routed = 0
+local function gameplay(player, request)
+    assert(player == a)
+    routed += 1
+    if routed == 9 then error("internal handler details") end
+    local answer = PlayerCombat.tryAction(state, request, now)
+    assert(answer.ok and answer.ignored)
+    return answer
+end
+disconnect = adapter.bind(input, output, gameplay, function() return now end)
+send = input.OnServerEvent.callback
+r = #replies
+for _ = 1, 8 do send(a, action("Block", true)) end
+assert(routed == 8 and warnings == 0 and #replies == r)
+send(a, action("Block", true))
+assert(routed == 8 and replies[#replies].message.reason == "RateLimited")
+now += 2
+send(a, action("Block", true))
+assert(warnings == 1 and replies[#replies].message.reason == "Unavailable")
+send(a, action("Block", true))
+assert(routed == 10 and warnings == 1)
+disconnect()
+print("G01 parser, guard release burst and handler failure checks passed")
