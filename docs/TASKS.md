@@ -300,3 +300,6 @@ unchanged. No Studio playtest is claimed.
 - [ ] Record both PASS lines and return delay per player in single-client and
   two-client Studio sessions. Pending victory and explicit return payloads
   still require owner approval. Keep Bootstrap off.
+- [x] Align the C13 observer with the #66 Progress panel and check displayed
+  level, coins and XP after return. Use bounded waits for session remotes.
+  Mock HUD checks passed. Studio timing evidence remains open.
