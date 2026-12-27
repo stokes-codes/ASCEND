@@ -44,6 +44,14 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 | C13 | Client snapshot recovery | Needs decision | Server re-push on request; no client-authored state |
 | C14 | Death and respawn authority | Needs decision | CombatService + TowerService, Sanctuary return |
 | C15 | A01 Studio gate vs feature start | Process, not a type change | Joshua decides whether G01/B01/U01 may start |
+| C16 | Block release | Needs decision | Add `released` on Block only |
+| C17 | Defeat signal to Tower | Needs decision | Boot-wired `OnPlayerDefeated` |
+| C18 | Floor-clear signal | Needs decision | Enemy side fires `OnEncounterCleared` once after the last wave |
+| C19 | Combat access to enemies | Needs decision | Keep target/damage/stagger APIs internal to server gameplay folders for Slice 0 |
+| C20 | Place check vs `shared/Powers` | Needs decision | Astra updates the allowlist when Powers land |
+| C21 | Boot check vs new modules | Needs decision | Astra updates boot tests when boot waits on more modules |
+| C22 | Server-owned character spawn | Needs decision | Disable automatic respawn; server loads characters |
+| C23 | Slice 0 integration owner | Needs decision | Joshua names adapter and Slice 0 integration owner |
 
 ---
 
@@ -121,7 +129,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Recommendation.** Confirm they stay separate. Adopt these prototype rules:
 
-- **Parry:** tap, 0.18 s window, success negates that hit, stagger eligible non-Wardens, +8 mana, 1.40 s cooldown.
+- **Parry:** tap, 0.18 s server window plus configurable latency grace capped at 0.10 s, success negates that hit, stagger eligible non-Wardens, +8 mana, 1.40 s cooldown.
 - **Block:** hold, frontal damage ×0.50, move ×0.45, 8 mana/s drain, breaks at 0 mana.
 - Parry is the skill check. Block is the safer, costlier fallback.
 - Neither action is client-authoritative.
@@ -223,9 +231,8 @@ On player leave mid-grant: finish or roll back the in-memory reservation; never 
 - `ApplyIncomingDamage` amount and `sourceId` are server-chosen.
 - `SpawnPlayer` places or restores the character; it does not grant rewards.
 - `CleanupPlayer` runs on leave.
-- Death uses C14; no extra public method is required if `ApplyIncomingDamage` can drive health to 0 and Tower listens.
-
-Optional later, not required to start G01: a types-only comment that `DamageResult` killed IDs are how Tower detects a regular floor clear.
+- Death uses C14 and C17. `ApplyIncomingDamage` can drive health to 0; Tower still needs an explicit defeat signal.
+- `DamageResult.killedEnemyIds` is not enough to clear a floor. Burn can kill after `ApplyDamage` returns, and alive count can be 0 between waves. Use C18.
 
 **Why.** The merged signatures already close the `d89cad5` gap. Changing them again before G01 starts would churn consumers. Remaining combat design belongs in config and this decision sheet, not a new type rewrite.
 
@@ -336,6 +343,102 @@ D01 does not unblock those tasks in TASKS.md.
 **Why.** Assignment changes need owner approval. The board and the merge state currently disagree, and only Joshua can close that.
 
 **Joshua:** Hold / Start on approved contracts / Override: _______________
+
+---
+
+## C16 — Block release
+
+**Question.** Slice 0 Block is a hold, but `CombatAction` only carries `actionId`, `aim`, and `requestId`. How does the server learn the button was released?
+
+**Recommendation.** Add optional `released: boolean?` to `CombatAction`, valid only when `actionId` is `Block`. `released = true` ends Block. Any other action that sends `released` is `Invalid`. The server also ends Block on death, stun, 0 mana, or another accepted action. U01 sends press and release. The 8/s cap still applies.
+
+**Why.** Without a release signal, hold Block cannot drop. A Block-only field keeps the approved action list closed.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C17 — Defeat signal to Tower
+
+**Question.** C14 needs Tower to set `Defeat`, but no contract event tells Tower that Combat marked the player dead.
+
+**Recommendation.** Boot wires `OnPlayerDefeated(player, encounterId) -> ()` from Combat into Tower, beside C11’s `OnEncounterCleared`. Combat calls it once when health reaches 0. Tower then runs the C14 Defeat sequence. No client remote is added.
+
+**Why.** “Tower listens” is not an interface. A narrow server callback keeps Combat as health owner and Tower as run owner.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C18 — Floor-clear signal
+
+**Question.** Can Tower clear a floor from `killedEnemyIds` or a momentary `GetAliveCount == 0`?
+
+**Recommendation.** No. After the last authored wave has spawned, EnemyService or BossService fires `OnEncounterCleared(player, encounterId)` once when no encounter enemies remain, including Burn kills. Tower ignores earlier zero counts. Duplicate clears are ignored.
+
+**Why.** Slice 0 has two waves and delayed Burn deaths. A single server clear event prevents a false clear and a missed clear.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C19 — Combat access to enemies
+
+**Question.** `EnemyService` only spawns, clears, and counts. Combat must find targets, apply damage, and stagger a parried attacker.
+
+**Recommendation.** For Slice 0 and Milestone 1, G01 may keep those query, damage, and stagger methods internal to server gameplay folders. They are not remotes and not shared Types. Astra may later add them to `ServiceTypes` if integration needs a public server API. Clients still never choose targets or damage.
+
+**Why.** This unblocks G01 without forcing a ServiceTypes rewrite before the first combat branch. Server authority stays intact.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C20 — Place check versus `shared/Powers`
+
+**Question.** Architecture assigns `shared/Powers` to gameplay. `tests/check_place.py` currently allows only `Config`, `Lifecycle`, and `Types` under `ReplicatedStorage.ASCEND`. A future `Powers/Flame` module would fail that check.
+
+**Recommendation.** Astra updates the place-check allowlist in the same change that adds the first shared Powers module. Until then, the current check is correct for `main`. D01 does not edit the test.
+
+**Why.** The isolation check should stay strict, then expand with the first approved shared gameplay module.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C21 — Boot check versus new modules
+
+**Question.** `tests/check_boot.py` expects waits for only `ASCEND`, `Config`, and `Lifecycle`, and its mock `require` accepts only Config and Lifecycle. The first bootstrap that waits on `Types` or requires another module will fail that test.
+
+**Recommendation.** Astra updates the boot harness in the same change that adds the first extra wait or require. Registering a Lifecycle service that does not change bootstrap waits does not by itself fail the current test. D01 does not edit the test.
+
+**Why.** The current harness matches today’s bootstraps. Feature work must update the harness with the boot change, not before.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C22 — Server-owned character spawn
+
+**Question.** C14 uses a 2.0 s Sanctuary respawn. Roblox automatic character loading can respawn the player immediately and fight that sequence.
+
+**Recommendation.** Set `Players.CharacterAutoLoads = false`. The server loads every character, including on join, through `CombatService.SpawnPlayer`. Astra owns the `default.project.json` or startup change after approval. D01 does not edit project JSON.
+
+**Why.** Death, Sanctuary return, and join spawn must be one server path. Automatic respawn would skip Defeat timing and cleanup.
+
+**Joshua:** Approve / Override: _______________
+
+---
+
+## C23 — Slice 0 integration owner
+
+**Question.** Slice 0 acceptance needs B01 grants, U01 input and HUD, and a remote adapter. A02 is the five-floor integration playtest. Who owns Slice 0 integration and the adapter?
+
+**Recommendation.** Joshua names the owners. D01 suggests Astra owns the remote adapter and Slice 0 integration, because Architecture already assigns integration to Astra, while G01, B01, and U01 keep their current feature ownership. This sheet does not change TASKS.md assignments.
+
+**Why.** Without a named integrator, Slice 0 can stall even after C01–C22 are approved.
+
+**Joshua:** Adapter owner: _______________ Slice 0 integration owner: _______________
 
 ---
 

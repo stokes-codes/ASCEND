@@ -17,7 +17,7 @@ D01 is a docs/design proposal. Joshua approves or overrides before implementatio
 
 - [Slice 0 vertical slice](SLICE_0_VERTICAL_SLICE.md) — one floor, Flame, HollowStalker, combat, death, Sanctuary respawn
 - [Milestone 1 five-floor specification](MILESTONE_1_FIVE_FLOOR.md) — three powers, three archetypes, HollowSentinel, balance tables
-- [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — approve or override each architecture question
+- [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — approve or override C01–C23
 - [GitHub coordination](GITHUB_COORDINATION.md) — task tracking, labels, review routing
 - [Digest and handoff protocol](DIGEST_AND_HANDOFF.md) — proposal only; no scheduled automation
 - Pull request: https://github.com/stokes-codes/ASCEND/pull/6

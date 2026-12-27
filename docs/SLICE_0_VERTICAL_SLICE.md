@@ -70,7 +70,7 @@ Placeholder parts are acceptable. Original names and layout only.
 - Rectangular arena, about 80×60 studs, two low pillars for line-of-sight breaks, no pits.
 - Player enters at the south gate.
 - Encounter `F1-Stalkers`: four HollowStalkers. Two spawn immediately. Two spawn when the first pair is dead or after 8 seconds, whichever comes first.
-- Floor clears when `EnemyService.GetAliveCount` is 0 after the second wave has spawned.
+- Floor clears only after the second wave has spawned **and** every HollowStalker is dead, including deaths from Burn after the last `ApplyDamage` return. `GetAliveCount == 0` between waves is not a clear.
 - No boss. No loot chests. No paid prompts.
 
 Lighting must keep enemy tells readable. Reduced-effects mode may simplify particles; tell shapes and timing stay.
@@ -82,21 +82,24 @@ Slice 0 ships Flame’s identity, not the full Milestone 1 kit. Skill2, Skill3, 
 | Action | Slice 0 behavior | Mana | Cooldown |
 |---|---|---|---|
 | Basic | Three-hit combo. Hits 1–2 are short forward swipes. Hit 3 is a wider Flame burst. Combo resets after 0.70 s without a Basic. | 0 | 0.28 s between hits |
-| Dodge | 12-stud dash along aim or move direction. I-frames for 0.22 s starting 0.04 s after accept. | 10 | 1.10 s |
-| Parry | 0.18 s timed window. Success: negate the triggering hit, stagger the attacker 0.80 s, restore 8 mana. Fail: recover 0.35 s, no i-frames. | 0 | 1.40 s |
-| Block | Hold. Incoming frontal damage ×0.50. Move speed ×0.45. Drain 8 mana per second while held. Breaks if mana hits 0. | drain | none while held |
-| Skill1 **Cinder Sweep** | 70° cone, 16 studs, one pulse. Applies **Burn** 4 damage/s for 3 s. | 22 | 5.0 s |
+| Dodge | 12-stud dash over 0.28 s. Direction is the client’s current move vector, or facing if the move vector is near zero. I-frames for 0.22 s starting 0.04 s after accept. | 10 | 1.10 s |
+| Parry | 0.18 s timed window on the server, plus a configurable latency grace capped at 0.10 s. Success: negate the triggering hit, stagger the attacker 0.80 s, restore 8 mana. Fail: recover 0.35 s, no i-frames. | 0 | 1.40 s |
+| Block | Hold. Incoming frontal damage ×0.50. Move speed ×0.45. Drain 8 mana per second while held. Ends on release, death, stun, 0 mana, or another accepted action. | drain | none while held |
+| Skill1 **Cinder Sweep** | 70° cone, 16 studs, one pulse. Direct hit 22. Applies **Burn** 4 damage/s for 3 s, ticking once per second. | 22 | 5.0 s |
 | Skill2 | Locked in Slice 0 | — | — |
 | Skill3 | Locked in Slice 0 | — | — |
 | Ultimate | Locked in Slice 0 | — | — |
 
-Basic damage (before floor scaling; Floor 1 scale is 1.00):
+Basic and Cinder Sweep timings:
 
-| Hit | Damage | Reach | Arc |
-|---|---|---|---|
-| Basic 1 | 10 | 8 studs | 50° |
-| Basic 2 | 12 | 8 studs | 50° |
-| Basic 3 | 18 | 10 studs | 80° |
+| Action | Wind-up | Active hit window | Damage | Reach | Arc |
+|---|---|---|---|---|---|
+| Basic 1 | 0.08 s | 0.12 s | 10 | 8 studs | 50° |
+| Basic 2 | 0.08 s | 0.12 s | 12 | 8 studs | 50° |
+| Basic 3 | 0.12 s | 0.16 s | 18 | 10 studs | 80° |
+| Cinder Sweep | 0.18 s | 0.10 s | 22 | 16 studs | 70° |
+
+The 0.28 s Basic chain spacing is the earliest next Basic, measured from accept. Hit detection uses the active window only.
 
 The server selects targets inside the shape. The client never sends damage, hit lists, or target IDs.
 
@@ -113,8 +116,11 @@ The server selects targets inside the shape. The client never sends damage, hit 
 | Health regen in Sanctuary | full restore on arrival |
 | I-frames after taking a hit | 0.35 s |
 | Stun | cannot act; dodge does not cancel stun |
+| Slice 0 combat stats | fixed at the values above |
 
 Death occurs when health reaches 0. Dead players cannot act (`Dead` rejection). Respawn is server-owned.
+
+A Floor 1 clear grants 48 XP, which crosses the 40 XP needed for level 2. Slice 0 still keeps health, mana, and damage at the level-1 values so the feel test is not mixed with scaling. Level and XP may still increment on the profile and HUD. Milestone 1 scaling starts only after Slice 0 is approved.
 
 ## HollowStalker
 
@@ -137,7 +143,7 @@ Every attack publishes `CombatTell` with `sourceId`, `tellId`, `duration`, and `
 | tellId | Wind-up | Attack | Damage | Counterplay |
 |---|---|---|---|---|
 | `StalkerSwipe` | 0.55 s. Arms glow gold, torso leans back. | 90° swipe, 7 studs | 12 | Dodge sideways or Parry |
-| `StalkerLunge` | 0.80 s. Crouch, then a straight gold line on the floor. | 14-stud lunge | 18 | Dodge laterally; Parry if facing |
+| `StalkerLunge` | 0.80 s. Crouch, then a straight gold line on the floor. Used when the target is 8–14 studs away. | 14-stud lunge over 0.28 s | 18 | Dodge laterally; Parry if facing |
 | `StalkerRecover` | 0.45 s after either attack. No damage. | none | 0 | Punish with Basic or Cinder Sweep |
 
 Rules:
@@ -192,7 +198,7 @@ Floor-clear Gold 40 is four basic-enemy equivalents at the [ECONOMY.md](ECONOMY.
 
 Grant order on clear: reserve transaction → GrantExperience → GrantGold → mark floor complete. Follow the approved partial-failure rules in [API_CONTRACTS.md](API_CONTRACTS.md).
 
-Level-up is allowed if XP crosses the Milestone 1 curve. Slice 0 does not require a skill tree.
+XP and level may increment when the Milestone 1 curve is crossed. Slice 0 combat stats stay fixed. Slice 0 does not require a skill tree.
 
 ## HUD minimum for Slice 0
 

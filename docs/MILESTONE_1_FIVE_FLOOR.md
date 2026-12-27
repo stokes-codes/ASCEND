@@ -21,7 +21,7 @@ Shared defensive actions (all powers):
 | Action | Mana | Cooldown | Notes |
 |---|---|---|---|
 | Dodge | 10 | 1.10 s | 12-stud dash, 0.22 s i-frames after 0.04 s |
-| Parry | 0 | 1.40 s | 0.18 s window; success negates hit, 0.80 s stagger, +8 mana |
+| Parry | 0 | 1.40 s | 0.18 s server window plus latency grace capped at 0.10 s; success negates hit, 0.80 s stagger, +8 mana |
 | Block | 8 / s drain | none | Frontal damage ×0.50, move ×0.45, breaks at 0 mana |
 
 Power identity must show up in Basic and skills, not in stronger dodge or parry.
