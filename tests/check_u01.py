@@ -63,7 +63,12 @@ assert 'run.phase == "Boss"' in ui
 assert "progressLabel" in ui
 assert "Emblem" in ui
 assert "StarterBadge" in ui
-assert 'Theme.styleButton(gate, "ember")' in ui
+assert 'Theme.styleButton(gate, "violet")' in ui
+assert "void" in theme and "violetDeep" in theme and "lilac" in theme
+assert "function Theme.playTabSwap" in theme
+assert "function Theme.styleTab" in theme
+assert 'Theme.styleButton(shopAction, "violet")' in ui
+assert 'Theme.styleButton(shopAction, "ember")' not in ui
 assert "BillboardGui" in ui
 assert "ASCENDEnemyBar" in ui
 assert "enemyPanel.AutomaticSize" in ui

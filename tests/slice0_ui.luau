@@ -276,4 +276,10 @@ assert(string.find(Shop.buyCoinsCopy().body, "Concept mockup", 1, true) ~= nil)
 assert(Shop.buyCoinsCopy().action == "Unavailable")
 assert(string.find(Shop.previewOnlyCopy(), "not wired", 1, true) ~= nil)
 
+assert(Theme.paletteRgb.void[1] == 12 and Theme.paletteRgb.violet[2] == 112)
+assert(Theme.paletteRgb.lilac[3] == 248)
+assert(Theme.panelCornerRadius() >= 16)
+assert(Theme.buttonCornerRadius() >= 12)
+assert(Theme.tabCornerRadius() >= 18)
+
 print("Slice 0 UI checks passed")

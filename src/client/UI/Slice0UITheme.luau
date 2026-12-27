@@ -31,6 +31,11 @@ local PALETTE_RGB = table.freeze({
 	silverDeep = table.freeze({ 92, 96, 108 }),
 	inset = table.freeze({ 16, 14, 20 }),
 	bevel = table.freeze({ 214, 196, 142 }),
+	-- Same defeat-screen violets Claude added on feature/defeat-screen.
+	void = table.freeze({ 12, 6, 20 }),
+	violetDeep = table.freeze({ 38, 15, 68 }),
+	violet = table.freeze({ 168, 112, 232 }),
+	lilac = table.freeze({ 218, 194, 248 }),
 })
 
 Theme.paletteRgb = PALETTE_RGB
@@ -804,11 +809,23 @@ function Theme.styleLabel(label: TextLabel, size: number, colorName: string, tit
 	end
 end
 
+function Theme.panelCornerRadius(): number
+	return 16
+end
+
+function Theme.buttonCornerRadius(): number
+	return 12
+end
+
+function Theme.tabCornerRadius(): number
+	return 18
+end
+
 function Theme.applyBevel(panel: GuiObject)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	Theme.applyStroke(panel, "silver", 1.6)
+	Theme.applyStroke(panel, "violet", 1.6)
 	local inner = Instance.new("Frame")
 	inner.Name = "BevelInset"
 	inner.BackgroundTransparency = 1
@@ -817,45 +834,47 @@ function Theme.applyBevel(panel: GuiObject)
 	inner.Size = UDim2.new(1, -6, 1, -6)
 	inner.Active = false
 	inner.Parent = panel
-	Theme.applyCorner(inner, 6)
-	Theme.applyStroke(inner, "gold", 1)
+	Theme.applyCorner(inner, 12)
+	Theme.applyStroke(inner, "lilac", 1)
 end
 
 function Theme.stylePanel(panel: Frame)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("inset")
+	local fill = Theme.color("void")
 	if fill ~= nil then
 		panel.BackgroundColor3 = fill
 	end
-	panel.BackgroundTransparency = 0.06
+	panel.BackgroundTransparency = 0.04
 	panel.BorderSizePixel = 0
-	Theme.applyCorner(panel, 8)
+	Theme.applyCorner(panel, Theme.panelCornerRadius())
 	Theme.applyBevel(panel)
-	Theme.applyVerticalGradient(panel, "panelRaised", "obsidian")
+	Theme.applyVerticalGradient(panel, "violetDeep", "void")
 end
 
 function Theme.styleOrnateSlot(slot: GuiObject)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("obsidian")
+	local fill = Theme.color("void")
 	if fill ~= nil then
 		slot.BackgroundColor3 = fill
 	end
 	slot.BackgroundTransparency = 0.04
 	slot.BorderSizePixel = 0
-	Theme.applyCorner(slot, 6)
+	Theme.applyCorner(slot, 14)
 	Theme.applyBevel(slot)
-	Theme.applyVerticalGradient(slot, "slate", "obsidian")
+	Theme.applyVerticalGradient(slot, "violetDeep", "void")
 end
 
 function Theme.styleButton(button: TextButton, accentName: string?)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color(if accentName == "ember" then "ember" else "slate")
+	local primary = accentName == "violet" or accentName == "ember"
+	local locked = accentName == "locked"
+	local fill = Theme.color(if locked then "locked" elseif primary then "violetDeep" else "void")
 	if fill ~= nil then
 		button.BackgroundColor3 = fill
 	end
@@ -867,8 +886,19 @@ function Theme.styleButton(button: TextButton, accentName: string?)
 	if text ~= nil then
 		button.TextColor3 = text
 	end
-	Theme.applyCorner(button, 6)
-	Theme.applyStroke(button, accentName or "silver", 1.3)
+	Theme.applyCorner(button, Theme.buttonCornerRadius())
+	Theme.applyStroke(button, if locked then "locked" elseif primary then "lilac" else "violet", 1.4)
+end
+
+function Theme.styleTab(button: TextButton)
+	Theme.styleButton(button, "violet")
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local corner = button:FindFirstChildOfClass("UICorner")
+	if corner ~= nil then
+		corner.CornerRadius = UDim.new(0, Theme.tabCornerRadius())
+	end
 end
 
 local function ensureScale(target: GuiObject): UIScale?
@@ -1003,13 +1033,37 @@ function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restCol
 	end
 	local function showHover()
 		if hover ~= nil then
-			Theme.tween(button, 0.12, { BackgroundColor3 = hover })
+			if Theme.reducedMotionEnabled() then
+				button.BackgroundColor3 = hover
+			else
+				Theme.tween(button, 0.12, { BackgroundColor3 = hover })
+			end
+		end
+		local stroke = button:FindFirstChildOfClass("UIStroke")
+		if stroke ~= nil then
+			if Theme.reducedMotionEnabled() then
+				stroke.Thickness = 2.2
+			else
+				Theme.tween(stroke, 0.12, { Thickness = 2.2 })
+			end
 		end
 	end
 	local function showRest()
 		local rest = restColor()
 		if rest ~= nil then
-			Theme.tween(button, 0.12, { BackgroundColor3 = rest })
+			if Theme.reducedMotionEnabled() then
+				button.BackgroundColor3 = rest
+			else
+				Theme.tween(button, 0.12, { BackgroundColor3 = rest })
+			end
+		end
+		local stroke = button:FindFirstChildOfClass("UIStroke")
+		if stroke ~= nil then
+			if Theme.reducedMotionEnabled() then
+				stroke.Thickness = 1.4
+			else
+				Theme.tween(stroke, 0.12, { Thickness = 1.4 })
+			end
 		end
 	end
 	button.MouseEnter:Connect(showHover)
@@ -1306,6 +1360,22 @@ function Theme.playPanelClose(panel: any, onClosed: (() -> ())?)
 	end
 	task.delay(Theme.panelCloseDuration(), finish)
 	bindPanelDestroy(panel, runtime)
+end
+
+function Theme.playTabSwap(panel: any)
+	if panel == nil or not Theme.hasRobloxVisuals() then
+		return
+	end
+	local scale = ensureScale(panel)
+	if scale == nil then
+		return
+	end
+	if Theme.reducedMotionEnabled() then
+		scale.Scale = Theme.panelRestScale()
+		return
+	end
+	scale.Scale = 0.96
+	Theme.tween(scale, 0.14, { Scale = Theme.panelRestScale() })
 end
 
 function Theme.playEntrance(panel: any)
