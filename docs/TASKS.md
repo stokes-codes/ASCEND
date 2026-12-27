@@ -171,4 +171,13 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   startup. Check replay, wrong owner, wrong phase and both timeout orders.
 - [ ] During activation supply the real remote alongside the other network
   instances. Verify the U01 button, real latency and two-client isolation.
-  C22 load exhaustion and B01 durable recovery remain open.
+  B01 durable recovery and C22 Studio fault testing remain open.
+
+### Astra C22 recovery and C23 review follow-up
+
+- [x] Replace three-attempt exhaustion with capped backoff while connected.
+  CLI checks cover recovery on attempt eight and leaving during backoff.
+- [x] Verify Defeat rejects Skip with the owner's actual run ID and document
+  the canonical remote path for U01.
+- [ ] Test a transient outage in Studio, verify recovery without a second
+  character, and check disconnect during recovery. Live activation stays gated.

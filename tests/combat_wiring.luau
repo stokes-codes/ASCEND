@@ -387,6 +387,10 @@ heartbeat.fire()
 assert(#grants == 1 and grants[1][1] == alice and grants[1][2] == firstId)
 assert(grants[1][3] == 48 and grants[1][4] == 40)
 assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
+local lost = runs.messages[5].value
+assert(not lost.returnsAt)
+skipFire(bob, {runId = lost.runId})
+assert(stack.publishRun(bob) and loads[bob] == 1 and runs.messages[#runs.messages].value.phase == "Defeat")
 players.PlayerRemoving.fire(bob)
 hooks.onTell(secondId, tell)
 now = won.returnsAt
@@ -463,6 +467,40 @@ players.PlayerAdded.fire(retry)
 assert(retryCount == 3 and #loadWarnings == 2)
 players.PlayerRemoving.fire(retry)
 print("C22 transient load retries passed")
+
+-- Recovery beyond the first three failures and cancellation during backoff.
+local recovering = player()
+recovering.UserId = 456
+local attemptsBeforeSuccess = 0
+local delays = {1, 2, 4, 8, 16, 30, 30}
+task.wait = function(delay)
+    assert(delay == delays[attemptsBeforeSuccess])
+    players.PlayerAdded.fire(recovering)
+end
+recovering.LoadCharacterAsync = function()
+    attemptsBeforeSuccess += 1
+    if attemptsBeforeSuccess <= #delays then error("temporary outage") end
+end
+players.PlayerAdded.fire(recovering)
+assert(attemptsBeforeSuccess == 8, "Recovery stopped after the initial retries")
+players.PlayerRemoving.fire(recovering)
+local leaving = player()
+leaving.UserId = 789
+local failures = 0
+leaving.LoadCharacterAsync = function()
+    failures += 1
+    assert(failures <= 4)
+    error("still unavailable")
+end
+task.wait = function()
+    if failures == 4 then
+        players.PlayerRemoving.fire(leaving)
+        leaving.Parent = nil
+    end
+end
+players.PlayerAdded.fire(leaving)
+assert(failures == 4 and not stack.combat.service.GetCombatState(leaving))
+print("C22 extended recovery and backoff cancellation passed")
 
 local skip = remote("SkipReturn")
 local attempts, returns = 0, 0
