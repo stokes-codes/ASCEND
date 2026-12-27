@@ -26,7 +26,7 @@ jobs:
       !github.event.pull_request.draft &&
       contains(github.event.pull_request.labels.*.name, 'grok-review')))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Review textual changes using Grok
         env:
@@ -51,16 +51,19 @@ jobs:
                      "X-GitHub-Api-Version": "2022-11-28"}
           MODEL = os.environ.get("GROK_MODEL", "").strip()
           KEY = os.environ.get("XAI_API_KEY", "").strip()
-          MAX_CHARS = 60000
+          MAX_CHARS = 35000
           
-          def request(url, headers, body=None):
+          def request(url, headers, body=None, timeout=30):
               data = None if body is None else json.dumps(body).encode()
               req = urllib.request.Request(url, data=data, headers={**headers, "Content-Type": "application/json"})
               try:
-                  with urllib.request.urlopen(req, timeout=100) as res:
+                  with urllib.request.urlopen(req, timeout=timeout) as res:
                       return json.load(res)
               except urllib.error.HTTPError as e:
                   raise RuntimeError(f"API request failed (HTTP {e.code}); check permissions, model and billing.") from None
+              except TimeoutError:
+                  service = "Grok" if url.startswith("https://api.grok.com/") else "GitHub"
+                  raise RuntimeError(f"{service} request timed out after {timeout}s; no automatic retry.") from None
               except urllib.error.URLError:
                   raise RuntimeError("API connection failed.") from None
           
@@ -98,7 +101,7 @@ jobs:
                            "docs/GAME_DESIGN.md", "docs/TASKS.md"):
                   try:
                       obj = gh(f"/contents/{path}?ref={base}")
-                      context.append(path + "\n" + base64.b64decode(obj["content"]).decode("utf-8")[:12000])
+                      context.append(path + "\n" + base64.b64decode(obj["content"]).decode("utf-8")[:6000])
                   except (RuntimeError, KeyError, UnicodeError, ValueError):
                       context.append(path + ": unavailable")
               patches, omitted, used = [], [], 0
@@ -115,7 +118,7 @@ jobs:
               if not patches:
                   print("No eligible textual changes; manual review needed.")
                   return
-              data = {"trusted_base_docs": redact("\n\n".join(context))[:40000],
+              data = {"trusted_base_docs": redact("\n\n".join(context))[:20000],
                       "pr_head_sha": head, "patches": redact("\n\n".join(patches))[:MAX_CHARS],
                       "omitted_files": omitted[:100]}
               system = """You are ASCEND's independent QA reviewer. Review the supplied code diffs
@@ -132,7 +135,8 @@ jobs:
                                  {"Authorization": "Bearer " + KEY},
                                  {"model": MODEL, "input": [{"role": "system", "content": system},
                                   {"role": "user", "content": json.dumps(data)}],
-                                  "max_output_tokens": 3000, "store": False})
+                                  "max_output_tokens": 3000, "store": False,
+                                  "reasoning": {"effort": "low"}}, timeout=240)
               if response.get("status") not in (None, "completed"):
                   raise RuntimeError("Grok response was incomplete; human review required.")
               result = "\n".join(c["text"] for item in response.get("output", [])
