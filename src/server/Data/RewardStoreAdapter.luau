@@ -1,0 +1,41 @@
+--!strict
+-- B01 storage boundary. No service lookup, store selection or activation here.
+-- The server passes a dedicated standard DataStore and Instance.new. Use one
+-- shared Journal.new(adapter.update, nil, adapter.read) per server so live
+-- grants and recovery use the same per-user reservations.
+local function new(store: any, create: (string) -> any)
+    local options = create("DataStoreGetOptions")
+    options.UseCache = false
+
+    local function read(key: string): any
+        -- GetAsync also returns key info. Keep it out of the journal transform.
+        local value = store:GetAsync(key, options)
+        return value
+    end
+
+    local function update(key: string, transform: (any) -> any): any
+        -- Let errors propagate to the journal. An outage is not an absent key.
+        local saved = store:UpdateAsync(key, function(old: any, info: any): (any, {number}?, any)
+            local nextValue = transform(old)
+            if nextValue == nil then return nil, nil, nil end
+            -- The backend can re-run this callback on a newer version. Preserve
+            -- that version's associations and metadata, never an earlier copy.
+            if info then
+                return nextValue, info:GetUserIds(), info:GetMetadata()
+            end
+            if old ~= nil then error("existing reward profile lacks key info") end
+            local uid = tonumber(string.match(key, "^profile/(%-?%d+)$") or "")
+            if not uid or uid == 0 or math.abs(uid) > 9007199254740991 then
+                error("invalid reward profile key")
+            end
+            -- Studio test players have negative ids, not real account links.
+            local users: {number} = if uid > 0 then { uid } else {}
+            return nextValue, users, {}
+        end)
+        return saved
+    end
+
+    return table.freeze({ read = read, update = update })
+end
+
+return table.freeze({ new = new })
