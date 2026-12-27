@@ -162,3 +162,13 @@ After the dependency owners enable full wiring in a test place
    that client receives WrongPhase. Repeat the adapter limit checks above.
 4. Defeat one player and verify one respawn. Disconnect during a respawn delay,
    verify no late spawn and rejoin with a fresh revision and no old timers.
+
+### Encounter wiring
+
+The boot suite also exercises EncounterWiring with a simulated EnemyRuntime
+and a Tower callback that immediately unbinds the owner. The separate enemy_service suite tests the enemy
+rules. In Studio confirm EncounterWiring is a server ModuleScript and the
+current Bootstrap remains inactive. After full integration start two clients
+in separate encounters. Confirm enemies target only the bound player, a final
+Burn kill advances the correct run once, and a disconnect or defeat before
+a clear never rewards a stale run. Check collision groups and respawn.

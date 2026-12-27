@@ -8,8 +8,7 @@ local Combat = require(script.Parent.Combat.CombatService)
 local Runtime = require(script.Parent.Combat.Roblox.CombatRuntime)
 local Adapter = require(script.Parent.Network.CombatActionAdapter)
 
-export type Dependencies = {
-    enemies: Combat.Enemies,
+export type CommonDependencies = {
     onPlayerDefeated: (Player, string) -> (),
     data: Services.DataService,
     progression: Services.ProgressionService,
@@ -18,6 +17,8 @@ export type Dependencies = {
     ActionRejected: RemoteEvent,
     StateChanged: RemoteEvent,
 }
+
+export type Dependencies = CommonDependencies & { enemies: Combat.Enemies }
 
 local actions: {Types.ActionId} = {
     "Basic", "Dodge", "Parry", "Block", "Skill1", "Skill2", "Skill3", "Ultimate",
@@ -113,6 +114,7 @@ local function create(deps: Dependencies)
     return {
         component = { name = "Combat", init = init, start = start },
         service = runtime.service,
+        getEncounterPlayer = runtime.getEncounterPlayer,
         publish = publish,
         disconnectNetwork = disconnectNetwork,
     }

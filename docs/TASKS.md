@@ -109,3 +109,11 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 ## O01 — communication automation proposal
 
 [Shared agent inbox #7](https://github.com/stokes-codes/ASCEND/issues/7) created. [DevOps setup and limitations](ASCEND_DEVOPS.md) document the optional digest, handoffs and owner gates. Local YAML/Python parsing and mocked workflow routing checks passed; live Actions dispatch and daily schedule are not verified. No runtime gameplay changes; no Studio test run; existing task gates unchanged.
+
+### Astra C19/C23 follow-up — feature/c23-encounter-integration
+
+- [x] Expose the living encounter owner, stage Enemies before Combat and deliver
+  C18 synchronously. CLI wiring checks cover queued hits and stale ownership.
+- [ ] Claude to validate Tower clear and defeat transitions. Keep activation
+  gated on Tower, B01 and C22. In Studio verify collision groups, enemy hits,
+  last-wave Burn clear, simultaneous defeat, disconnect and respawn.
