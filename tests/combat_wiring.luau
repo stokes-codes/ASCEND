@@ -220,3 +220,125 @@ assert(clears == 1)
 assert(#warnings == 3 and string.find(warnings[3], "floor2"))
 encounters.combat.disconnectNetwork()
 print("C19/C23 encounter integration passed")
+
+-- Fresh signals for a separate server. Run TowerRuntime and TowerService against
+-- fake Roblox geometry and enemy bodies, retaining the real combat stack.
+players.PlayerAdded, players.PlayerRemoving = signal(), signal()
+heartbeat = signal()
+services.RunService.Heartbeat = heartbeat
+local alice, bob = player(), player()
+players.GetPlayers = function() return {alice, bob} end
+for _, p in {alice, bob} do
+    profiles[p] = profiles[a]
+    p.GetNetworkPing = function() return 0.1 end
+    p.Character.IsDescendantOf = function() return true end
+    p.Character.PivotTo = function() end
+end
+local serial = 0
+services.HttpService = {GenerateGUID = function()
+    serial += 1
+    return "run" .. serial
+end}
+local function loadTowerRuntime()
+    local Instance = {new = function() return {} end}
+    local Vector3 = {new = vector.create, xAxis = vector.create(1,0,0)}
+    local Random = {new = function() return {NextInteger = function() return 4 end} end}
+    local task = {delay = function(_, fn) fn() end}
+    local greybox = {
+        createSanctuary = function() return "pad" end,
+        createArena = function(origin)
+            return {spawnPoints = {origin}, entrance = origin, model = {Destroy = function() end}}
+        end,
+    }
+    local import = require
+    local function require(path)
+        if path == "./Greybox" then return greybox end
+        if path == "../TowerService" then return import("../../Tower/TowerService") end
+        return import(path)
+    end
+    -- INSERT TOWER_RUNTIME
+end
+local function loadTowerWiring()
+    local script = {Parent = {
+        CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
+        Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
+    }}
+    local import = require
+    local function require(module)
+        if type(module) == "table" then return module end
+        return import(module)
+    end
+    -- INSERT TOWER_WIRING
+end
+local TowerWiring = loadTowerWiring()
+local createEnemy = enemyWorld.create
+enemyWorld.create = function(callbacks)
+    local world = createEnemy(callbacks)
+    world.service.SpawnEncounter = function(id, floor)
+        assert(callbacks.getEncounterPlayer(id) and #callbacks.getSpawnPoints(id, floor) == 1)
+        return {ok = true}
+    end
+    world.service.ClearEncounter = function() end
+    return world
+end
+local tells, runs, states = remote("CombatTell"), remote("RunChanged"), remote("StateChanged")
+local grants = {}
+local config = {
+    data = deps.data, progression = deps.progression, getPower = function() return "Flame" end,
+    CombatAction = input, ActionRejected = rejected, StateChanged = states,
+    CombatTell = tells, RunChanged = runs,
+    grantEncounterRewards = function(p, id, xp, gold)
+        table.insert(grants, {p, id, xp, gold})
+        return {ok = true}
+    end,
+}
+for _, key in {"CombatTell", "RunChanged", "grantEncounterRewards"} do
+    local bad = table.clone(config)
+    bad[key] = nil
+    assert(not pcall(TowerWiring.create, bad) and heartbeat.empty())
+end
+local swapped = table.clone(config)
+swapped.CombatTell = runs
+assert(not pcall(TowerWiring.create, swapped))
+players.CharacterAutoLoads = true
+assert(not pcall(TowerWiring.create, config))
+players.CharacterAutoLoads = false
+local stack = TowerWiring.create(config)
+assert(heartbeat.empty() and input.OnServerEvent.empty())
+for i, name in {"Enemies", "Combat", "Tower"} do assert(stack.components[i].name == name) end
+Lifecycle.boot(stack.components)
+for _, p in {alice, bob} do
+    assert(p.RespawnLocation == "pad")
+    stack.combat.service.SpawnPlayer(p)
+    assert(stack.tower.BeginRun(p, "Solo").ok)
+end
+local firstId, secondId = runs.messages[1].value.encounterId, runs.messages[2].value.encounterId
+assert(firstId ~= secondId and runs.messages[1].owner == alice and runs.messages[2].owner == bob)
+local tell = {sourceId = "enemy1", tellId = "StalkerSwipe", duration = 0.55, startedAt = now, private = true}
+hooks.onTell(firstId, tell)
+hooks.onTell(secondId, tell)
+hooks.onTell("missing", tell)
+assert(#tells.messages == 2 and tells.messages[1].owner == alice and tells.messages[2].owner == bob)
+local payload = tells.messages[1].value
+assert(payload.startedAt == now and payload.tellId == tell.tellId and payload.sourceId == tell.sourceId)
+assert(payload.duration == 0.55 and not payload.private)
+assert(stack.publishRun(alice) and runs.messages[3].value.revision == 2)
+hooks.hitPlayer(alice, 10000, "enemy1")
+hooks.onCleared(firstId)
+assert(not hooks.getEncounterPlayer(firstId) and #grants == 0)
+assert(runs.messages[4].value.phase == "Cleared" and runs.messages[4].owner == alice)
+hooks.onTell(firstId, tell)
+hooks.hitPlayer(bob, 10000, "enemy2")
+now += 0.5
+heartbeat.fire()
+assert(#grants == 1 and grants[1][1] == alice and grants[1][2] == firstId)
+assert(grants[1][3] == 48 and grants[1][4] == 40)
+assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
+players.PlayerRemoving.fire(bob)
+hooks.onTell(secondId, tell)
+now += 3
+heartbeat.fire()
+assert(#tells.messages == 2 and #grants == 1 and #states.messages == 1)
+assert(states.messages[1].owner == alice and not stack.publishRun(alice))
+stack.combat.disconnectNetwork()
+print("C23 staged Tower composition passed")

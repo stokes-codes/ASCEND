@@ -29,6 +29,7 @@ for module in ("Config", "Lifecycle", "Types"):
 check("ServerScriptService/ASCEND/ServiceTypes", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/BlockRelease", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/CombatActionAdapter", "ModuleScript")
+check("ServerScriptService/ASCEND/TowerWiring", "ModuleScript")
 check("ServerScriptService/ASCEND/EncounterWiring", "ModuleScript")
 check("ServerScriptService/ASCEND/CombatWiring", "ModuleScript")
 check("ServerScriptService/ASCEND/Bootstrap", "Script")
