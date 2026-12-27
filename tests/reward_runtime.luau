@@ -1,4 +1,5 @@
 --!strict
+local DataService = require("../src/server/Data/DataService")
 local Runtime = require("../src/server/Data/RewardRuntime")
 local Journal = require("../src/server/Data/RewardJournal")
 local disk: {[string]: any} = {}
@@ -79,4 +80,77 @@ assert(runtime.recover(1))
 runtime.stop()
 tick()
 assert(get(b) == nil and not runtime.join(b) and #timers == 0)
+
+-- Delay a completed read after the journal releases its per-user lock.
+-- Another settlement can then invalidate the snapshot before it is cached.
+local delayRead = true
+local forceConflict = false
+local lastDelay = -1
+local beforeReports = #reports
+local delayed = Runtime.new({
+    load = function(uid: number): (DataService.Result, DataService.Profile?)
+        if forceConflict then return {ok = false, reason = "Conflict"}, nil end
+        local answer, snapshot = journal.load(uid)
+        if delayRead then coroutine.yield() end
+        return answer, snapshot
+    end,
+    resume = journal.resume,
+    grantEncounterRewards = journal.grantEncounterRewards,
+}, function(seconds: number, run: () -> ())
+    lastDelay = seconds
+    table.insert(timers, run)
+end, function(player: any)
+    table.insert(published, player)
+    return true
+end, function(_: number, reason: string) table.insert(reports, reason) end)
+local function pauseRead(): thread
+    delayRead = true
+    local taskThread = coroutine.create(tick)
+    assert(coroutine.resume(taskThread))
+    assert(coroutine.status(taskThread) == "suspended")
+    delayRead = false
+    return taskThread
+end
+local function finishRead(t: thread)
+    assert(coroutine.resume(t))
+    assert(coroutine.status(t) == "dead")
+end
+local old, new = {UserId = 3}, {UserId = 3}
+assert(delayed.join(old))
+local firstRead = pauseRead()
+assert(delayed.grantEncounterRewards(old, "a", 48, 40).ok)
+finishRead(firstRead)
+assert(#published == 3 and delayed.service.GetProfile(old) == nil)
+assert(#timers == 1 and lastDelay == 0, "stale refresh delayed a queued rescan")
+tick()
+local fresh = delayed.service.GetProfile(old)
+assert(fresh and fresh.gold == 40 and published[4] == old)
+
+assert(delayed.grantEncounterRewards(old, "b", 48, 40).ok)
+local secondRead = pauseRead()
+delayed.leave(old)
+assert(delayed.join(new))
+finishRead(secondRead)
+assert(#published == 4 and #timers == 1 and lastDelay == 0)
+tick()
+local nextProfile = delayed.service.GetProfile(new)
+assert(nextProfile and nextProfile.gold == 80 and published[5] == new)
+
+assert(delayed.grantEncounterRewards(new, "c", 48, 40).ok)
+local thirdRead = pauseRead()
+delayed.leave(new)
+finishRead(thirdRead)
+assert(#timers == 0 and #published == 5 and #reports == beforeReports)
+assert(delayed.service.GetProfile(new) == nil and writes == 12)
+-- Genuine contention without a newer request must retain normal backoff.
+forceConflict = true
+assert(delayed.join(new))
+tick()
+assert(#timers == 1 and lastDelay >= 0.75 and lastDelay <= 1)
+assert(reports[#reports] == "Conflict" and #published == 5)
+forceConflict = false
+tick()
+assert(#timers == 0 and published[6] == new and writes == 12)
+delayed.leave(nil)
+delayed.stop()
 print("Reward runtime checks passed")

@@ -2,6 +2,8 @@
 -- Passive B01 composition. Construct once per server with its shared journal.
 -- No player bindings, remotes or live storage here. Tower retains the original
 -- entitlement until confirmed, including on pre-admission Conflict.
+-- Only trusted Tower calls grant. A departed Player can identify previously
+-- earned debt by UserId. Only the current session receives the refreshed view.
 local DataService = require("./DataService")
 local Sessions = require("./RewardSessions")
 local Recovery = require("./RewardRecovery")
@@ -17,7 +19,13 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local sessions = Sessions.new(journal.load)
     local players: {[number]: any} = {}
     local needsScan: {[number]: boolean} = {}
+    local reading: {[number]: boolean} = {}
     local stopped = false
+
+    local function invalidate(uid: number)
+        reading[uid] = nil
+        sessions.invalidate(uid)
+    end
 
     local function process(uid: number): Result
         if needsScan[uid] then
@@ -39,7 +47,14 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         -- failure change the returned payment result or repeat a grant.
         local player = players[uid]
         if not player then return { ok = true } end
+        -- One worker serializes reads per user. Invalidation while yielding
+        -- already requested a fresh pass, or the player left. Finish this
+        -- obsolete attempt quietly so the queued pass runs without backoff.
+        reading[uid] = true
         local loaded = sessions.refresh(player)
+        local superseded = not reading[uid]
+        reading[uid] = nil
+        if superseded then return { ok = true } end
         if not loaded.ok then return loaded end
         if not stopped and players[uid] == player and not needsScan[uid] then
             local sent, accepted = pcall(publish, player)
@@ -54,7 +69,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
             return false
         end
         needsScan[uid] = true
-        sessions.invalidate(uid)
+        invalidate(uid)
         return worker.request(uid)
     end
 
@@ -65,7 +80,11 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     end
 
     local function leave(player: any)
-        if players[player.UserId] == player then players[player.UserId] = nil end
+        if not player then return end
+        if players[player.UserId] == player then
+            players[player.UserId] = nil
+            reading[player.UserId] = nil
+        end
         sessions.leave(player)
     end
 
@@ -76,7 +95,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         if result.ok or result.reason == "Duplicate" then
             local uid = player.UserId
             if players[uid] then
-                sessions.invalidate(uid)
+                invalidate(uid)
                 worker.request(uid)
             end
         elseif result.reason == "Unavailable" then
@@ -93,6 +112,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
             stopped = true
             worker.stop()
             for _, player in players do sessions.leave(player) end
+            table.clear(reading)
             table.clear(players)
             table.clear(needsScan)
         end,
