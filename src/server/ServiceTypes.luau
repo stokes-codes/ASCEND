@@ -5,7 +5,8 @@
 -- This types-only module does not require Types at runtime.
 
 export type ActionId = "Basic" | "Dodge" | "Parry" | "Block" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
-export type CombatAction = { actionId: ActionId, aim: Vector3, requestId: string? }
+-- C16: the server must reject released on every action except Block, even false.
+export type CombatAction = { actionId: ActionId, aim: Vector3, requestId: string?, released: boolean? }
 export type FailureReason =
     "Invalid"
     | "Unavailable"

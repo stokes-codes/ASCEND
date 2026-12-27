@@ -16,7 +16,9 @@ python3 tests/check_boot.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
-luau-compile --null src/*/*.luau tests/*.luau
+luau tests/block_release.luau
+luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
+luau-compile --null src/*/*.luau src/server/Network/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -56,6 +58,16 @@ Lifecycle) before Play. Allow more than ten seconds. Expect errors on both sides
 and no ready log. Restore before each case. Also try restoring Lifecycle on the
 server within ten seconds of startup and verify both sides recover. Finally
 restart with everything present and verify one ready line per side.
+
+## C16 integration checks
+
+The field test exercises the standalone server predicate. The future adapter must
+call it before dispatch. It cannot validate action IDs, aim, request IDs or state.
+After wiring, confirm omitted and false Block flags start guarding, true ends it,
+and a second valid release is silent. Try stun, death, zero mana and another
+accepted action followed by release. Check the eight-action cap and malformed
+flags on both Block and other actions. In Client Explorer confirm Network and
+ServiceTypes are absent from the ASCEND shared folder.
 
 ## Future acceptance before remote integration
 
