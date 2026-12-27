@@ -34,7 +34,9 @@ local services = {
 local game = {GetService = function(_, name) return assert(services[name], name) end}
 local task = {spawn = function(fn) fn() end}
 local Vector3 = {new = vector.create}
+local loadWarnings = {}
 local function loadRuntime()
+    local function warn(message) table.insert(loadWarnings, message) end
     -- INSERT RUNTIME
 end
 local server = {
@@ -258,9 +260,13 @@ local function loadTowerRuntime()
     end
     -- INSERT TOWER_RUNTIME
 end
+local function loadSpawn()
+    local script = {Parent = server}
+    -- INSERT SPAWN
+end
 local function loadTowerWiring()
     local script = {Parent = {
-        CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
+        PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
         Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
     }}
     local import = require
@@ -305,13 +311,47 @@ assert(not pcall(TowerWiring.create, config))
 players.CharacterAutoLoads = false
 local stack = TowerWiring.create(config)
 assert(heartbeat.empty() and input.OnServerEvent.empty())
-for i, name in {"Enemies", "Combat", "Tower"} do assert(stack.components[i].name == name) end
+for i, name in {"Enemies", "Combat", "Tower", "PlayerSpawn"} do assert(stack.components[i].name == name) end
+local loads = {}
+local function track(p)
+    p.LoadCharacterAsync = function()
+        assert(p.RespawnLocation == "pad")
+        loads[p] = (loads[p] or 0) + 1
+    end
+end
+track(alice)
+track(bob)
 Lifecycle.boot(stack.components)
+players.PlayerAdded.fire(alice)
+assert(not pcall(stack.components[4].start))
+assert(loads[alice] == 1 and loads[bob] == 1)
+local late = player()
+track(late)
+late.RespawnLocation = "pad"
+players.PlayerAdded.fire(late)
+players.PlayerAdded.fire(late)
+assert(loads[late] == 1)
+players.PlayerRemoving.fire(late)
+late.Parent = nil
+players.PlayerAdded.fire(late)
+assert(loads[late] == 1 and not stack.combat.service.GetCombatState(late))
 for _, p in {alice, bob} do
     assert(p.RespawnLocation == "pad")
-    stack.combat.service.SpawnPlayer(p)
+    assert(stack.combat.service.GetCombatState(p))
     assert(stack.tower.BeginRun(p, "Solo").ok)
 end
+-- Model Reset/fall via the same Humanoid.Died callback as the runtime.
+local function attachDeath(p)
+    local died
+    local humanoid = {
+        IsA = function(_, name) return name == "Humanoid" end,
+        Died = {Once = function(_, fn) died = fn end},
+    }
+    p.Character.WaitForChild = function() return humanoid end
+    p.CharacterAdded.fire(p.Character)
+    return assert(died)
+end
+local resetDuringVictory = attachDeath(alice)
 local firstId, secondId = runs.messages[1].value.encounterId, runs.messages[2].value.encounterId
 assert(firstId ~= secondId and runs.messages[1].owner == alice and runs.messages[2].owner == bob)
 local tell = {sourceId = "enemy1", tellId = "StalkerSwipe", duration = 0.55, startedAt = now, private = true}
@@ -327,6 +367,8 @@ hooks.hitPlayer(alice, 10000, "enemy1")
 hooks.onCleared(firstId)
 assert(not hooks.getEncounterPlayer(firstId) and #grants == 0)
 assert(runs.messages[4].value.phase == "Cleared" and runs.messages[4].owner == alice)
+resetDuringVictory()
+assert(loads[alice] == 1, "Reset during Cleared must wait for Tower")
 hooks.onTell(firstId, tell)
 hooks.hitPlayer(bob, 10000, "enemy2")
 now += 0.5
@@ -336,12 +378,53 @@ assert(grants[1][3] == 48 and grants[1][4] == 40)
 assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
 players.PlayerRemoving.fire(bob)
 hooks.onTell(secondId, tell)
-now += 5
+now += 6
 heartbeat.fire()
 assert(#tells.messages == 2 and #grants == 1 and #states.messages == 1)
 assert(states.messages[1].owner == alice and not stack.publishRun(alice))
+assert(loads[alice] == 2 and loads[bob] == 1)
+alice.Character = player().Character
+local resetInSanctuary = attachDeath(alice)
+resetInSanctuary()
+assert(loads[alice] == 3 and #grants == 1, "Ordinary Sanctuary reset must still load once")
 stack.combat.disconnectNetwork()
 print("C23 staged Tower composition passed")
+
+-- Suspend the real runtime at the platform load boundary and leave mid-load.
+local pending = player()
+local calls = 0
+pending.LoadCharacterAsync = function()
+    calls += 1
+    coroutine.yield()
+    error("left during load")
+end
+local loadThread = coroutine.create(function() players.PlayerAdded.fire(pending) end)
+assert(coroutine.resume(loadThread) and coroutine.status(loadThread) == "suspended")
+players.PlayerAdded.fire(pending)
+assert(calls == 1)
+players.PlayerRemoving.fire(pending)
+pending.Parent = nil
+assert(coroutine.resume(loadThread) and coroutine.status(loadThread) == "dead")
+assert(calls == 1 and not stack.combat.service.GetCombatState(pending))
+local rejoined = player()
+rejoined.RespawnLocation = "pad"
+track(rejoined)
+players.PlayerAdded.fire(rejoined)
+assert(loads[rejoined] == 1 and stack.combat.service.GetCombatState(rejoined))
+print("C22 existing, late, duplicate, leave-during-load and fresh join checks passed")
+
+local retry = player()
+retry.UserId = 123
+local retryCount = 0
+task.wait = function(delay) assert(delay == retryCount) end
+retry.LoadCharacterAsync = function()
+    retryCount += 1
+    if retryCount < 3 then error("transient load failure") end
+end
+players.PlayerAdded.fire(retry)
+assert(retryCount == 3 and #loadWarnings == 2)
+players.PlayerRemoving.fire(retry)
+print("C22 transient load retries passed")
 
 local function loadSkip()
     local os = {clock = function() return now end}

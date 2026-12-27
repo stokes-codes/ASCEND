@@ -138,3 +138,19 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Bind once when G01 supplies skipReturn and the server deadline. Test
   owner-only Skip versus timeout on two clients. B01 durable recovery,
   C22, U01 and Studio verification remain activation dependencies.
+
+### Astra C22 — feature/c22-player-spawn
+
+- [x] Stage existing and arriving players after Tower. Exercise duplicate
+  events, departure during a load, retry, fresh join and delayed return.
+- [ ] Verify actual Studio character loads and the full two-player checklist.
+  Bootstrap remains inactive. Resolve repeated-load failure UX, Cleared
+  character handling, B01 recovery and U01 integration before live play.
+
+### Astra C22 victory respawn — owner approved 27 Dec 2026
+
+- [x] Suppress the cleared character's death callback until Tower returns the
+  player. A simulated reset before return reproduces the old double load.
+  The Sanctuary replacement still resets normally.
+- [ ] Test reset and falling during victory with Skip and timeout in Studio.
+  Verify the CombatWiring ActionId annotation under Studio's new type solver.

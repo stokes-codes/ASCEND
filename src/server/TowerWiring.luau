@@ -5,6 +5,7 @@ local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
 local CombatWiring = require(script.Parent.CombatWiring)
 local EncounterWiring = require(script.Parent.EncounterWiring)
 local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
+local PlayerSpawn = require(script.Parent.PlayerSpawn)
 local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
@@ -50,6 +51,9 @@ local function create(deps: Dependencies)
         grantEncounterRewards = deps.grantEncounterRewards,
         onRunChanged = function(player, snapshot: Types.RunChanged)
             if player.Parent == Players then
+                if snapshot.phase == "Cleared" then
+                    combat.holdVictoryCharacter(player)
+                end
                 deps.RunChanged:FireClient(player, snapshot)
             end
         end,
@@ -57,6 +61,7 @@ local function create(deps: Dependencies)
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
+    table.insert(components, PlayerSpawn.create(combat.service))
     return {
         components = components,
         combat = combat,
