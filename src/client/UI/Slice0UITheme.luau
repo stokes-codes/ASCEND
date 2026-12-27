@@ -36,6 +36,7 @@ Theme.copy = table.freeze({
 	chooseFlame = "Choose Flame",
 	chooseStarter = "Choose a starter power",
 	flameSelected = "Flame bound",
+	starter = "Starter",
 	enterTower = "Enter the tower",
 	sanctuary = "Sanctuary",
 	floorClear = "Floor Cleared",
@@ -150,9 +151,68 @@ function Theme.countUpValue(fromValue: number, toValue: number, elapsed: number,
 	return Theme.lerpNumber(fromValue, toValue, elapsed / duration)
 end
 
-function Theme.vitalsTopOffset(): number
+function Theme.vitalsTopOffset(height: number?): number
 	-- Classic Roblox chat occupies the top-left. Keep bars below that band.
+	if type(height) == "number" and height == height and height > 0 then
+		return math.max(64, math.floor(height * 0.16))
+	end
 	return 96
+end
+
+export type LayoutRect = {
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+}
+
+function Theme.rectInside(rect: LayoutRect, width: number, height: number): boolean
+	return rect.x >= 0
+		and rect.y >= 0
+		and rect.w > 0
+		and rect.h > 0
+		and rect.x + rect.w <= width + 0.5
+		and rect.y + rect.h <= height + 0.5
+end
+
+function Theme.rectsOverlap(a: LayoutRect, b: LayoutRect): boolean
+	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
+end
+
+function Theme.hudLayout(width: number, height: number): {[string]: LayoutRect}
+	local viewW = if type(width) == "number" and width > 0 then width else 1280
+	local viewH = if type(height) == "number" and height > 0 then height else 720
+	local margin = math.max(8, math.floor(math.min(viewW, viewH) * 0.02))
+	local vitalsTop = Theme.vitalsTopOffset(viewH)
+	local vitalsW = math.min(300, math.floor(viewW * 0.30))
+	local vitalsH = math.min(72, math.floor(viewH * 0.16))
+	local runW = math.min(220, math.floor(viewW * 0.24))
+	local runH = 36
+	local enemyW = math.min(240, math.floor(viewW * 0.28))
+	local enemyH = math.min(88, math.floor(viewH * 0.18))
+	local actionsW = math.min(math.floor(viewW * 0.74), 500)
+	local actionsH = math.min(100, math.max(72, math.floor(viewH * 0.18)))
+	local sanctW = math.min(math.floor(viewW * 0.88), 640)
+	local sanctTop = vitalsTop + vitalsH + margin
+	local sanctBottom = viewH - margin
+	local sanctH = math.max(180, math.min(360, sanctBottom - sanctTop))
+	if sanctTop + sanctH > sanctBottom then
+		sanctH = math.max(160, sanctBottom - sanctTop)
+	end
+	local sanctY = sanctTop + math.max(0, math.floor((sanctBottom - sanctTop - sanctH) / 2))
+	return {
+		vitals = { x = margin, y = vitalsTop, w = vitalsW, h = vitalsH },
+		run = { x = math.floor((viewW - runW) / 2), y = margin, w = runW, h = runH },
+		enemies = { x = viewW - margin - enemyW, y = margin, w = enemyW, h = enemyH },
+		sanctuary = { x = math.floor((viewW - sanctW) / 2), y = sanctY, w = sanctW, h = sanctH },
+		actions = { x = math.floor((viewW - actionsW) / 2), y = viewH - margin - actionsH, w = actionsW, h = actionsH },
+		result = {
+			x = math.floor(viewW * 0.08),
+			y = math.floor(viewH * 0.28),
+			w = math.floor(viewW * 0.84),
+			h = math.min(220, math.floor(viewH * 0.42)),
+		},
+	}
 end
 
 function Theme.skipMinSize(): (number, number)
@@ -376,7 +436,7 @@ function Theme.styleButton(button: TextButton, accentName: string?)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("slate")
+	local fill = Theme.color(if accentName == "ember" then "ember" else "slate")
 	if fill ~= nil then
 		button.BackgroundColor3 = fill
 	end
@@ -416,11 +476,21 @@ function Theme.bindHoverPress(button: GuiButton, hoverColorName: string, restCol
 	button.MouseLeave:Connect(showRest)
 	button.SelectionGained:Connect(showHover)
 	button.SelectionLost:Connect(showRest)
+	local existing = button:FindFirstChildOfClass("UIScale")
+	local scale: UIScale
+	if existing ~= nil then
+		scale = existing
+	else
+		scale = Instance.new("UIScale")
+		scale.Parent = button
+	end
 	button.MouseButton1Down:Connect(function()
-		Theme.tween(button, 0.08, {BackgroundTransparency = 0.18})
+		Theme.tween(button, 0.08, {BackgroundTransparency = 0.12})
+		Theme.tween(scale, 0.08, {Scale = 0.96})
 	end)
 	button.MouseButton1Up:Connect(function()
 		Theme.tween(button, 0.08, {BackgroundTransparency = 0})
+		Theme.tween(scale, 0.1, {Scale = 1})
 	end)
 end
 
@@ -454,7 +524,23 @@ function Theme.playEntrance(panel: GuiObject)
 		scale.Parent = panel
 	end
 	scale.Scale = 0.94
-	Theme.tween(scale, 0.22, {Scale = 1})
+	Theme.tween(scale, 0.18, {Scale = 1})
+end
+
+function Theme.playPulse(target: GuiObject)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local existing = target:FindFirstChildOfClass("UIScale")
+	local scale: UIScale
+	if existing ~= nil then
+		scale = existing
+	else
+		scale = Instance.new("UIScale")
+		scale.Parent = target
+	end
+	scale.Scale = 1.06
+	Theme.tween(scale, 0.16, {Scale = 1})
 end
 
 return table.freeze(Theme)

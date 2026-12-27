@@ -111,6 +111,27 @@ assert(Theme.cooldownSweep(1, 0) == 0)
 assert(Theme.countUpValue(0, 40, 0.4, 0.8) == 20)
 assert(Theme.countUpValue(0, 40, 1, 0.8) == 40)
 assert(Theme.vitalsTopOffset() >= 80)
+assert(Theme.vitalsTopOffset(390) >= 64)
+
+local function assertLayoutFits(width: number, height: number)
+    local layout = Theme.hudLayout(width, height)
+    for _, name in ipairs({"vitals", "run", "enemies", "sanctuary", "actions", "result"}) do
+        local rect = layout[name]
+        assert(rect ~= nil, name .. " missing")
+        assert(Theme.rectInside(rect, width, height), name .. " leaves the viewport")
+    end
+    assert(not Theme.rectsOverlap(layout.sanctuary, layout.vitals), "Sanctuary overlaps vitals")
+    assert(not Theme.rectsOverlap(layout.sanctuary, layout.run), "Sanctuary overlaps the run label")
+    assert(layout.sanctuary.y >= layout.vitals.y + layout.vitals.h, "Sanctuary starts above the vitals")
+    assert(not Theme.rectsOverlap(layout.actions, layout.vitals), "Actions overlap vitals")
+end
+
+assertLayoutFits(1920, 1080)
+assertLayoutFits(1280, 720)
+assertLayoutFits(1024, 768)
+assertLayoutFits(844, 390)
+assertLayoutFits(667, 375)
+assertLayoutFits(390, 844)
 local skipWidth, skipHeight = Theme.skipMinSize()
 assert(skipWidth >= 48 and skipHeight >= 48)
 assert(Theme.copy.chooseFlame == "Choose Flame")

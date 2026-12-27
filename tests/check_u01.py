@@ -54,7 +54,13 @@ for banned in (
     assert banned not in ui, f"Developer-facing copy remains: {banned}"
 
 assert "HealthBar" in ui and "ManaBar" in ui and "XPBar" in ui
-assert "Theme.vitalsTopOffset()" in ui
+assert "Theme.hudLayout" in ui
+assert "UDim2.fromScale" in ui
+assert "applyHudLayout" in ui
+assert "progressLabel" in ui
+assert "Emblem" in ui
+assert "StarterBadge" in ui
+assert 'Theme.styleButton(gate, "ember")' in ui
 assert "BillboardGui" in ui
 assert "ASCENDEnemyBar" in ui
 assert "EnemyFallback" in ui
@@ -83,6 +89,9 @@ assert "function Theme.cooldownSweep" in theme
 assert "function Theme.hasRobloxVisuals" in theme
 assert "function Theme.getTweenService" in theme
 assert "vitalsTopOffset" in theme
+assert "function Theme.hudLayout" in theme
+assert "function Theme.rectsOverlap" in theme
+assert "function Theme.rectInside" in theme
 assert "Choose Flame" in theme
 assert "Enter the tower" in theme
 print("U01 source checks passed")

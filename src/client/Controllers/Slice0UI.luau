@@ -94,11 +94,11 @@ local function createPanel(parent: Instance, name: string, size: UDim2, position
     return panel
 end
 
-local function createBar(parent: Instance, name: string, fillName: string, y: number, fillColor: string, deepColor: string): (Frame, Frame, TextLabel)
+local function createBar(parent: Instance, name: string, fillName: string, yScale: number, fillColor: string, deepColor: string): (Frame, Frame, TextLabel)
     local track = Instance.new("Frame")
     track.Name = name
-    track.Position = UDim2.new(0, 12, 0, y)
-    track.Size = UDim2.new(1, -24, 0, 16)
+    track.Position = UDim2.new(0.04, 0, yScale, 0)
+    track.Size = UDim2.new(0.92, 0, 0.28, 0)
     track.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
     track.BorderSizePixel = 0
     track.Parent = parent
@@ -200,70 +200,82 @@ function Slice0UI.new(combat: CombatInput?): Controller
     gui.IgnoreGuiInset = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-    local vitalsTop = Theme.vitalsTopOffset()
-    local vitals = createPanel(gui, "Vitals", UDim2.new(0, 312, 0, 148), UDim2.new(0, 16, 0, vitalsTop))
-    local powerLabel = createText(vitals, "Power", Theme.copy.awakening, 14, UDim2.new(0, 12, 0, 8))
-    powerLabel.Size = UDim2.new(1, -24, 0, 18)
-    Theme.styleLabel(powerLabel, 15, "gold", true)
-    local levelLabel = createText(vitals, "Level", "Level --", 13, UDim2.new(0, 12, 0, 28))
-    levelLabel.Size = UDim2.new(0.5, -16, 0, 16)
-    local goldBadge = createText(vitals, "GoldBadge", "Gold --", 13, UDim2.new(0.5, 0, 0, 28))
-    goldBadge.Size = UDim2.new(0.5, -12, 0, 16)
-    goldBadge.TextXAlignment = Enum.TextXAlignment.Right
-    Theme.styleLabel(goldBadge, 13, "gold", false)
-    local _, healthFill, healthLabel = createBar(vitals, "HealthBar", "HealthFill", 50, "crimson", "crimsonDeep")
-    local _, manaFill, manaLabel = createBar(vitals, "ManaBar", "ManaFill", 72, "sapphire", "sapphireDeep")
-    local _, xpFill, xpLabel = createBar(vitals, "XPBar", "XPFill", 94, "xp", "gold")
-    local waitingLabel = createText(vitals, "Waiting", Theme.copy.chooseFlame, 12, UDim2.new(0, 12, 0, 118))
-    waitingLabel.Size = UDim2.new(1, -24, 0, 18)
-    Theme.styleLabel(waitingLabel, 13, "gold", true)
+    local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.14), UDim2.fromScale(0.02, 0.16))
+    local vitalsConstraint = Instance.new("UISizeConstraint")
+    vitalsConstraint.MaxSize = Vector2.new(300, 78)
+    vitalsConstraint.MinSize = Vector2.new(180, 56)
+    vitalsConstraint.Parent = vitals
+    local _, healthFill, healthLabel = createBar(vitals, "HealthBar", "HealthFill", 0.12, "crimson", "crimsonDeep")
+    local _, manaFill, manaLabel = createBar(vitals, "ManaBar", "ManaFill", 0.56, "sapphire", "sapphireDeep")
 
-    local runPanel = createPanel(gui, "Run", UDim2.new(0, 240, 0, 44), UDim2.new(0.5, 0, 0, 16), Vector2.new(0.5, 0))
+    local runPanel = createPanel(gui, "Run", UDim2.fromScale(0.22, 0.05), UDim2.fromScale(0.5, 0.02), Vector2.new(0.5, 0))
+    local runConstraint = Instance.new("UISizeConstraint")
+    runConstraint.MaxSize = Vector2.new(220, 40)
+    runConstraint.Parent = runPanel
     local runLabel = createText(runPanel, "RunLabel", Theme.copy.sanctuary, 16)
-    runLabel.Position = UDim2.fromOffset(12, 10)
-    runLabel.Size = UDim2.new(1, -24, 0, 22)
+    runLabel.Position = UDim2.fromScale(0.06, 0.18)
+    runLabel.Size = UDim2.fromScale(0.88, 0.64)
     runLabel.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(runLabel, 16, "gold", true)
 
-    local enemyPanel = createPanel(gui, "Enemies", UDim2.new(0, 260, 0, 86), UDim2.new(1, -16, 0, 16), Vector2.new(1, 0))
+    local enemyPanel = createPanel(gui, "Enemies", UDim2.fromScale(0.26, 0.16), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
     enemyPanel.Visible = false
-    local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14, UDim2.fromOffset(12, 8))
-    enemiesTitle.Size = UDim2.new(1, -24, 0, 18)
+    local enemyConstraint = Instance.new("UISizeConstraint")
+    enemyConstraint.MaxSize = Vector2.new(260, 160)
+    enemyConstraint.Parent = enemyPanel
+    local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14, UDim2.fromScale(0.05, 0.06))
+    enemiesTitle.Size = UDim2.fromScale(0.9, 0.22)
     Theme.styleLabel(enemiesTitle, 14, "gold", true)
-    local bossLabel = createText(enemyPanel, "Boss", "", 13, UDim2.new(0, 12, 0, 28))
-    bossLabel.Size = UDim2.new(1, -24, 0, 18)
+    local bossLabel = createText(enemyPanel, "Boss", "", 13, UDim2.fromScale(0.05, 0.28))
+    bossLabel.Size = UDim2.fromScale(0.9, 0.18)
     Theme.styleLabel(bossLabel, 13, "gold", false)
     bossLabel.Visible = false
     local enemyFallback = Instance.new("Frame")
     enemyFallback.Name = "EnemyFallback"
     enemyFallback.BackgroundTransparency = 1
-    enemyFallback.Position = UDim2.new(0, 12, 0, 48)
-    enemyFallback.Size = UDim2.new(1, -24, 0, 0)
+    enemyFallback.Position = UDim2.fromScale(0.05, 0.46)
+    enemyFallback.Size = UDim2.fromScale(0.9, 0.28)
     enemyFallback.Visible = false
     enemyFallback.Parent = enemyPanel
     local enemyFallbackLayout = Instance.new("UIListLayout")
     enemyFallbackLayout.Padding = UDim.new(0, 4)
     enemyFallbackLayout.SortOrder = Enum.SortOrder.LayoutOrder
     enemyFallbackLayout.Parent = enemyFallback
-    local tellLabel = createText(enemyPanel, "Tell", "", 13, UDim2.new(0, 12, 1, -28))
-    tellLabel.Size = UDim2.new(1, -24, 0, 18)
+    local tellLabel = createText(enemyPanel, "Tell", "", 13, UDim2.fromScale(0.05, 0.74))
+    tellLabel.Size = UDim2.fromScale(0.9, 0.2)
     Theme.styleLabel(tellLabel, 13, "ember", false)
     tellLabel.Visible = false
 
-    local sanctuary = createPanel(gui, "Sanctuary", UDim2.new(0.92, 0, 0, 332), UDim2.new(0.5, 0, 0.62, 0), Vector2.new(0.5, 0.5))
+    local sanctuary = createPanel(gui, "Sanctuary", UDim2.fromScale(0.86, 0.58), UDim2.fromScale(0.5, 0.58), Vector2.new(0.5, 0.5))
     local sanctuaryConstraint = Instance.new("UISizeConstraint")
-    sanctuaryConstraint.MaxSize = Vector2.new(640, 332)
+    sanctuaryConstraint.MaxSize = Vector2.new(640, 380)
+    sanctuaryConstraint.MinSize = Vector2.new(280, 220)
     sanctuaryConstraint.Parent = sanctuary
-    local sanctuaryTitle = createText(sanctuary, "Title", Theme.copy.chooseFlame, 22, UDim2.new(0, 20, 0, 14))
-    sanctuaryTitle.Size = UDim2.new(1, -40, 0, 28)
+    local sanctuaryScale = Instance.new("UIScale")
+    sanctuaryScale.Parent = sanctuary
+    local sanctuaryTitle = createText(sanctuary, "Title", Theme.copy.chooseFlame, 22, UDim2.fromScale(0.04, 0.04))
+    sanctuaryTitle.Size = UDim2.fromScale(0.92, 0.1)
     sanctuaryTitle.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(sanctuaryTitle, 22, "gold", true)
+    local progressLabel = createText(sanctuary, "Progress", "Level --", 13, UDim2.fromScale(0.04, 0.14))
+    progressLabel.Size = UDim2.fromScale(0.44, 0.07)
+    local goldBadge = createText(sanctuary, "GoldBadge", "Gold --", 13, UDim2.fromScale(0.52, 0.14))
+    goldBadge.Size = UDim2.fromScale(0.44, 0.07)
+    goldBadge.TextXAlignment = Enum.TextXAlignment.Right
+    Theme.styleLabel(goldBadge, 13, "gold", false)
+    local xpTrack, xpFill, xpLabel = createBar(sanctuary, "XPBar", "XPFill", 0.22, "xp", "gold")
+    xpTrack.Position = UDim2.fromScale(0.04, 0.22)
+    xpTrack.Size = UDim2.fromScale(0.92, 0.06)
+    local waitingLabel = createText(sanctuary, "Waiting", Theme.copy.chooseFlame, 12, UDim2.fromScale(0.04, 0.29))
+    waitingLabel.Size = UDim2.fromScale(0.92, 0.06)
+    waitingLabel.TextXAlignment = Enum.TextXAlignment.Center
+    Theme.styleLabel(waitingLabel, 13, "gold", true)
 
     local cardRow = Instance.new("Frame")
     cardRow.Name = "PowerCards"
     cardRow.BackgroundTransparency = 1
-    cardRow.Position = UDim2.new(0, 16, 0, 50)
-    cardRow.Size = UDim2.new(1, -32, 0, 168)
+    cardRow.Position = UDim2.fromScale(0.04, 0.36)
+    cardRow.Size = UDim2.fromScale(0.92, 0.42)
     cardRow.Parent = sanctuary
     local cardLayout = Instance.new("UIListLayout")
     cardLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -275,34 +287,48 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local function createPowerCard(name: string, title: string, body: string, glyph: string, order: number, locked: boolean): TextButton
         local card = Instance.new("TextButton")
         card.Name = name
-        card.Size = UDim2.new(0.31, 0, 1, 0)
+        card.Size = UDim2.new(if locked then 0.26 else 0.40, 0, if locked then 0.86 else 1, 0)
         card.LayoutOrder = order
         card.Text = ""
         card.AutoButtonColor = false
-        Theme.styleButton(card, if locked then "locked" else "ember")
+        Theme.styleButton(card, if locked then "locked" else "gold")
         card.Parent = cardRow
-        local icon = createText(card, "Icon", glyph, 28, UDim2.new(0, 0, 0, 12))
-        icon.Size = UDim2.new(1, 0, 0, 36)
+        local emblem = Instance.new("Frame")
+        emblem.Name = "Emblem"
+        emblem.BackgroundColor3 = Theme.color("obsidian") or Color3.fromRGB(12, 10, 14)
+        emblem.BackgroundTransparency = 0.2
+        emblem.BorderSizePixel = 0
+        emblem.Position = UDim2.fromScale(0.28, 0.06)
+        emblem.Size = UDim2.fromScale(0.44, 0.34)
+        emblem.Parent = card
+        Theme.applyCorner(emblem, 8)
+        Theme.applyStroke(emblem, if locked then "locked" else "gold", 1.2)
+        local icon = createText(emblem, "Icon", glyph, if locked then 22 else 28)
+        icon.Size = UDim2.fromScale(1, 1)
         icon.TextXAlignment = Enum.TextXAlignment.Center
-        Theme.styleLabel(icon, 28, if locked then "muted" else "ember", true)
-        local titleLabel = createText(card, "Title", title, 18, UDim2.new(0, 10, 0, 52))
-        titleLabel.Size = UDim2.new(1, -20, 0, 22)
+        Theme.styleLabel(icon, if locked then 22 else 28, if locked then "muted" else "ember", true)
+        local titleLabel = createText(card, "Title", title, 18, UDim2.fromScale(0.06, 0.42))
+        titleLabel.Size = UDim2.fromScale(0.88, 0.14)
         titleLabel.TextXAlignment = Enum.TextXAlignment.Center
         Theme.styleLabel(titleLabel, 18, if locked then "muted" else "ivory", true)
-        local bodyLabel = createText(card, "Body", body, 13, UDim2.new(0, 12, 0, 80))
-        bodyLabel.Size = UDim2.new(1, -24, 0, 48)
+        local bodyLabel = createText(card, "Body", body, 13, UDim2.fromScale(0.08, 0.56))
+        bodyLabel.Size = UDim2.fromScale(0.84, 0.22)
         bodyLabel.TextWrapped = true
         bodyLabel.TextXAlignment = Enum.TextXAlignment.Center
         Theme.styleLabel(bodyLabel, 13, "muted", false)
         if locked then
-            local badge = createText(card, "LockedBadge", Theme.copy.locked, 12, UDim2.new(0, 10, 1, -28))
-            badge.Size = UDim2.new(1, -20, 0, 18)
+            local badge = createText(card, "LockedBadge", Theme.copy.locked, 12, UDim2.fromScale(0.08, 0.80))
+            badge.Size = UDim2.fromScale(0.84, 0.14)
             badge.TextXAlignment = Enum.TextXAlignment.Center
             Theme.styleLabel(badge, 12, "gold", false)
             card.Active = false
             card.Selectable = false
         else
-            Theme.bindHoverPress(card, "ember", function()
+            local badge = createText(card, "StarterBadge", Theme.copy.starter, 12, UDim2.fromScale(0.08, 0.80))
+            badge.Size = UDim2.fromScale(0.84, 0.14)
+            badge.TextXAlignment = Enum.TextXAlignment.Center
+            Theme.styleLabel(badge, 12, "gold", false)
+            Theme.bindHoverPress(card, "panelRaised", function()
                 return if flameSelected then "panelRaised" else "slate"
             end)
         end
@@ -316,25 +342,29 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local gate = Instance.new("TextButton")
     gate.Name = "EnterTower"
-    gate.Size = UDim2.new(1, -40, 0, 48)
-    gate.Position = UDim2.new(0, 20, 1, -64)
+    gate.Size = UDim2.fromScale(0.92, 0.14)
+    gate.Position = UDim2.fromScale(0.04, 0.82)
     gate.Text = Theme.copy.enterTower
     gate.Visible = false
-    Theme.styleButton(gate, "gold")
-    Theme.bindHoverPress(gate, "panelRaised", "slate")
+    Theme.styleButton(gate, "ember")
+    Theme.bindHoverPress(gate, "gold", "ember")
     gate.Parent = sanctuary
+    local gateConstraint = Instance.new("UISizeConstraint")
+    gateConstraint.MinSize = Vector2.new(48, 48)
+    gateConstraint.Parent = gate
 
-    local actions = createPanel(gui, "Actions", UDim2.new(0.62, 0, 0, 108), UDim2.new(0.5, 0, 1, -16), Vector2.new(0.5, 1))
+    local actions = createPanel(gui, "Actions", UDim2.fromScale(0.7, 0.16), UDim2.fromScale(0.5, 0.98), Vector2.new(0.5, 1))
     actions.Visible = false
     local actionsConstraint = Instance.new("UISizeConstraint")
-    actionsConstraint.MaxSize = Vector2.new(460, 108)
+    actionsConstraint.MaxSize = Vector2.new(500, 104)
+    actionsConstraint.MinSize = Vector2.new(260, 72)
     actionsConstraint.Parent = actions
     local actionIds = {"Basic", "Dodge", "Parry", "Block", "Skill1"}
     for index, actionId in ipairs(actionIds) do
         local button = Instance.new("TextButton")
         button.Name = actionId
-        button.Size = UDim2.new(0, 80, 0, 84)
-        button.Position = UDim2.fromOffset(12 + (index - 1) * 88, 12)
+        button.Size = UDim2.fromScale(0.18, 0.82)
+        button.Position = UDim2.fromScale(0.02 + (index - 1) * 0.196, 0.09)
         button.Text = ""
         Theme.styleButton(button, "gold")
         button.Parent = actions
@@ -371,19 +401,19 @@ function Slice0UI.new(combat: CombatInput?): Controller
         actionCooldownLabels[actionId] = cooldownLabel
     end
 
-    local flags = createPanel(gui, "Flags", UDim2.new(0, 176, 0, 84), UDim2.new(1, -16, 1, -16), Vector2.new(1, 1))
+    local flags = createPanel(gui, "Flags", UDim2.fromScale(0.16, 0.1), UDim2.fromScale(0.98, 0.98), Vector2.new(1, 1))
     flags.Visible = false
     local flagsLabel = createText(flags, "FlagsLabel", "", 13, UDim2.fromOffset(12, 12))
     flagsLabel.Size = UDim2.new(1, -24, 0, 50)
     flagsLabel.TextXAlignment = Enum.TextXAlignment.Center
 
-    local reject = createPanel(gui, "Reject", UDim2.new(0, 280, 0, 44), UDim2.new(0, 16, 1, -16), Vector2.new(0, 1))
+    local reject = createPanel(gui, "Reject", UDim2.fromScale(0.24, 0.07), UDim2.fromScale(0.02, 0.98), Vector2.new(0, 1))
     reject.Visible = false
     local rejectLabel = createText(reject, "RejectLabel", "", 13, UDim2.fromOffset(12, 8))
     rejectLabel.Size = UDim2.new(1, -24, 0, 28)
     Theme.styleLabel(rejectLabel, 13, "gold", false)
 
-    local resultPanel = createPanel(gui, "Result", UDim2.new(0.9, 0, 0, 196), UDim2.new(0.5, 0, 0.5, 0), Vector2.new(0.5, 0.5))
+    local resultPanel = createPanel(gui, "Result", UDim2.fromScale(0.84, 0.4), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
     resultPanel.Visible = false
     local resultConstraint = Instance.new("UISizeConstraint")
     resultConstraint.MaxSize = Vector2.new(460, 220)
@@ -528,10 +558,13 @@ function Slice0UI.new(combat: CombatInput?): Controller
         if enemiesTitle.Text ~= title then
             enemiesTitle.Text = title
         end
+        local showContext = Theme.needsEnemyFallback(living, billboards) or tellLabel.Visible or bossLabel.Visible
+        local inCombat = latestRun ~= nil
+            and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
+            and sanctuary.Visible == false
+        enemyPanel.Visible = inCombat and (showContext or living > 0)
         if not Theme.needsEnemyFallback(living, billboards) then
             clearEnemyFallback()
-            enemyPanel.Size = UDim2.new(0, 260, 0, 86)
-            tellLabel.Position = UDim2.new(0, 12, 1, -28)
             return
         end
         enemyFallback.Visible = true
@@ -571,9 +604,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 enemyFallbackRows[enemyId] = nil
             end
         end
-        enemyFallback.Size = UDim2.new(1, -24, 0, math.max(22, rows * 26))
-        enemyPanel.Size = UDim2.new(0, 260, 0, 86 + rows * 26)
-        tellLabel.Position = UDim2.new(0, 12, 1, -28)
+        enemyFallback.Size = UDim2.fromScale(0.9, math.min(0.4, 0.12 * rows))
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -640,7 +671,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         enemyPanel.Visible = false
         flags.Visible = false
         reject.Visible = false
+        vitals.Visible = true
         clearEnemyBars()
+        Theme.playEntrance(sanctuary)
         if currentInputKind() == "gamepad" then
             GuiService.SelectedObject = flame
         end
@@ -660,7 +693,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         levelUpLabel.Text = ""
         setSanctuary()
         resultPanel.Visible = false
-        GuiService.SelectedObject = nil
+        if currentInputKind() ~= "gamepad" then
+            GuiService.SelectedObject = nil
+        end
     end
 
     local function setCombat()
@@ -714,18 +749,32 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
     end
 
-    local function paintVitals(state: StateChanged, animate: boolean)
-        powerLabel.Text = if state.powerId == "Flame" then "Flame" else Theme.copy.awakening
-        if state.powerId ~= nil then
-            powerLabel.Text = state.powerId
+    local function applyHudLayout()
+        local camera = Workspace.CurrentCamera
+        local view = if camera ~= nil then camera.ViewportSize else Vector2.new(1280, 720)
+        local layout = Theme.hudLayout(view.X, view.Y)
+        local function place(guiObject: GuiObject, rect: Theme.LayoutRect, anchor: Vector2?)
+            guiObject.AnchorPoint = anchor or Vector2.new(0, 0)
+            guiObject.Position = UDim2.fromScale(rect.x / view.X, rect.y / view.Y)
+            guiObject.Size = UDim2.fromScale(rect.w / view.X, rect.h / view.Y)
         end
-        levelLabel.Text = "Level " .. UIState.formatNumber(state.level)
-        goldBadge.Text = "Gold " .. UIState.formatNumber(state.gold)
+        place(vitals, layout.vitals)
+        place(runPanel, layout.run, Vector2.new(0, 0))
+        runPanel.AnchorPoint = Vector2.new(0, 0)
+        place(enemyPanel, layout.enemies)
+        place(sanctuary, layout.sanctuary)
+        place(actions, layout.actions)
+        place(resultPanel, layout.result)
+    end
+
+    local function paintVitals(state: StateChanged, animate: boolean)
         healthLabel.Text = UIState.formatBar("HP", state.health, state.maxHealth)
         manaLabel.Text = UIState.formatBar("MP", state.mana, state.maxMana)
-        xpLabel.Text = "XP " .. UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
         Theme.setBarFill(healthFill, Theme.fillRatio(state.health, state.maxHealth), animate)
         Theme.setBarFill(manaFill, Theme.fillRatio(state.mana, state.maxMana), animate)
+        progressLabel.Text = "Level " .. UIState.formatNumber(state.level)
+        goldBadge.Text = "Gold " .. UIState.formatNumber(state.gold)
+        xpLabel.Text = "XP " .. UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
         Theme.setBarFill(xpFill, Theme.fillRatio(state.xp, state.xpToNextLevel), animate)
     end
 
@@ -742,9 +791,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         latestState = state
         paintVitals(state, previousState ~= nil)
         local showChooseFlame = UIState.chooseFlamePromptVisible(state.powerId, starterPowerRejectVisible)
-        waitingLabel.Visible = showChooseFlame
-        waitingLabel.Text = if showChooseFlame then Theme.copy.chooseFlame else ""
-        waitingLabel.TextColor3 = Theme.color("gold") or Color3.fromRGB(218, 180, 88)
+        waitingLabel.Visible = false
+        waitingLabel.Text = ""
 
         if state.powerId ~= nil then
             sanctuaryTitle.Text = Theme.copy.flameSelected
@@ -755,6 +803,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
             gate.Visible = false
             setFlameCardSelected(false)
         end
+        vitals.Visible = true
 
         local flagText: {string} = {}
         if state.isDodging then table.insert(flagText, "[DODGE]") end
@@ -860,7 +909,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
         latestRun = run
         if run.phase == "Combat" or run.phase == "Boss" then
-            runLabel.Text = "Floor " .. tostring(run.floor) .. "  ·  " .. run.phase
+            runLabel.Text = "Floor " .. tostring(run.floor)
         elseif run.phase == "Cleared" then
             runLabel.Text = Theme.copy.floorClear
         elseif run.phase == "Defeat" then
@@ -993,6 +1042,11 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     function self.init()
         gui.Parent = player.PlayerGui
+        applyHudLayout()
+        local camera = Workspace.CurrentCamera
+        if camera ~= nil then
+            camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyHudLayout)
+        end
         setSanctuary()
     end
 
@@ -1077,8 +1131,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
                                 starterPowerRejectVisible = false
                                 local powerId = if latestState ~= nil then latestState.powerId else nil
                                 if UIState.chooseFlamePromptVisible(powerId, false) then
-                                    waitingLabel.Visible = true
-                                    waitingLabel.Text = Theme.copy.chooseFlame
+                                    waitingLabel.Visible = false
+                                    waitingLabel.Text = ""
                                     sanctuaryTitle.Text = Theme.copy.chooseFlame
                                 end
                             end
@@ -1339,9 +1393,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
                         end
                         if elapsed >= 0.35 then
                             levelUpLabel.Visible = UIState.levelUpBannerVisible(false, rewardAnimFromLevel, rewardAnimToLevel, levelUpLabel.Visible)
-                            if levelUpLabel.Visible then
-                                levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(rewardAnimToLevel)
-                            end
+                    if levelUpLabel.Visible then
+                        levelUpLabel.Text = Theme.copy.levelUp .. "  ·  Level " .. UIState.formatNumber(rewardAnimToLevel)
+                        Theme.playPulse(levelUpLabel)
+                    end
                         end
                         if elapsed >= 0.8 then
                             rewardAnimStartedAt = nil
