@@ -1,0 +1,654 @@
+--!strict
+-- EnemyService and HollowStalker with a hand-driven clock and in-memory bodies. No Roblox instances.
+-- The last section runs them against the real CombatService.
+-- Expected values come from docs/SLICE_0_VERTICAL_SLICE.md and C18/C19, not from Tuning.
+local CombatService = require("../src/server/Combat/CombatService") :: any
+local EnemyService = require("../src/server/Enemies/EnemyService") :: any
+
+local failures: { string } = {}
+local count = 0
+local function test(name: string, body: () -> ())
+    count += 1
+    local ok, err = pcall(body)
+    if not ok then
+        table.insert(failures, name .. "\n    " .. tostring(err))
+    end
+end
+local function equal(actual: any, expected: any, label: string?)
+    if actual ~= expected then
+        error(`{label or "value"}: expected {expected}, got {actual}`, 2)
+    end
+end
+local function between(actual: any, low: number, high: number, label: string?)
+    if type(actual) ~= "number" or actual < low or actual > high then
+        error(`{label or "value"}: expected {low} to {high}, got {actual}`, 2)
+    end
+end
+
+local FRAME = 1 / 60
+local FORWARD = vector.create(0, 0, -1)
+local FAR = { vector.create(-60, 0, -60), vector.create(60, 0, -60), vector.create(-60, 0, 60), vector.create(60, 0, 60) }
+
+-- Bodies move the way the Roblox layer should: chase walks, lunge dashes, halt stops both.
+local function arena(options: any?): any
+    local a: any = {
+        now = 100, target = vector.zero, points = FAR, pathClear = true, bodies = {}, ids = {}, removed = {},
+        tells = {}, hits = {}, clears = {}, onCleared = function() end,
+    }
+    for key, value in options or {} :: any do
+        a[key] = value
+    end
+    local world = {
+        now = function() return a.now end,
+        getSpawnPoints = function(_encounterId: string, _floor: number) return a.points end,
+        spawnBody = function(enemyId: string, archetypeId: string, position: vector)
+            a.bodies[enemyId] = { archetypeId = archetypeId, position = position, spawnedAt = position, facing = FORWARD, speed = 0 }
+            table.insert(a.ids, enemyId)
+        end,
+        removeBody = function(enemyId: string, died: boolean)
+            a.bodies[enemyId] = nil
+            table.insert(a.removed, { id = enemyId, died = died })
+        end,
+        getPose = function(enemyId: string)
+            local body = a.bodies[enemyId]
+            return if body then { position = body.position, facing = body.facing } else nil
+        end,
+        isPathClear = function(_from: vector, _to: vector) return a.pathClear end,
+        chase = function(enemyId: string, position: vector, speed: number)
+            a.bodies[enemyId].goal, a.bodies[enemyId].speed = position, speed
+        end,
+        halt = function(enemyId: string)
+            local body = a.bodies[enemyId]
+            body.goal, body.speed, body.dash = nil, 0, nil
+        end,
+        face = function(enemyId: string, direction: vector) a.bodies[enemyId].facing = direction end,
+        lunge = function(enemyId: string, direction: vector, distance: number, duration: number)
+            a.bodies[enemyId].dash = { velocity = direction * (distance / duration), endsAt = a.now + duration }
+        end,
+    }
+    a.combat = {
+        getTargetPosition = function(_encounterId: string) return a.target end,
+        hitTarget = function(encounterId: string, amount: number, sourceId: string)
+            table.insert(a.hits, { encounterId = encounterId, amount = amount, sourceId = sourceId, at = a.now })
+        end,
+    }
+    a.service = EnemyService.new(world, {
+        getTargetPosition = function(encounterId: string) return a.combat.getTargetPosition(encounterId) end,
+        hitTarget = function(encounterId: string, amount: number, sourceId: string)
+            a.combat.hitTarget(encounterId, amount, sourceId)
+        end,
+        onTell = function(encounterId: string, tell: any)
+            table.insert(a.tells, { encounterId = encounterId, id = tell.tellId, source = tell.sourceId, duration = tell.duration, at = tell.startedAt })
+        end,
+        onCleared = function(encounterId: string)
+            table.insert(a.clears, encounterId)
+            a.onCleared(encounterId)
+        end,
+    })
+    function a.jump(to: number)
+        local dt = to - a.now
+        for _, body in a.bodies do
+            if body.dash then
+                body.position += body.dash.velocity * math.clamp(body.dash.endsAt - a.now, 0, dt)
+            elseif body.goal and body.speed > 0 then
+                local offset = body.goal - body.position
+                local distance = vector.magnitude(offset)
+                if distance > 1e-6 then
+                    body.position += offset * (math.min(body.speed * dt, distance) / distance)
+                end
+            end
+        end
+        a.now = to
+        a.service.Step()
+    end
+    function a.run(to: number)
+        while a.now < to - 1e-9 do
+            a.jump(math.min(to, a.now + FRAME))
+        end
+    end
+    function a.spawn(seed: number?)
+        local result = a.service.SpawnEncounter("run1", 1, seed or 7)
+        equal(result.ok, true, "spawned")
+    end
+    -- One Stalker at `position`. The rest stay outside the 40 stud aggro range.
+    function a.solo(position: vector, seed: number?): any
+        a.spawn(seed)
+        a.bodies[a.ids[1]].position = position
+        return a.bodies[a.ids[1]]
+    end
+    -- Runs until the nth tell with this ID and returns it.
+    function a.untilTell(id: string, nth: number?, limit: number?): any
+        local deadline = a.now + (limit or 10)
+        while true do
+            local seen = 0
+            for _, tell in a.tells do
+                if tell.id == id then
+                    seen += 1
+                    if seen == (nth or 1) then
+                        return tell
+                    end
+                end
+            end
+            if a.now >= deadline then
+                error(`no {id} tell within {limit or 10} s`, 2)
+            end
+            a.jump(a.now + FRAME)
+        end
+    end
+    function a.kill(id: string): string
+        return a.service.Enemies.damage(id, 1000)
+    end
+    return a
+end
+
+---- Encounters
+
+test("Floor 1 is two Stalkers, then two more once the first pair is dead", function()
+    local a = arena()
+    a.spawn()
+    equal(a.service.GetAliveCount("run1"), 2)
+    a.run(101)
+    equal(a.service.GetAliveCount("run1"), 2)
+    a.kill(a.ids[1])
+    a.run(102)
+    equal(a.service.GetAliveCount("run1"), 1)
+    a.kill(a.ids[2])
+    a.run(102.1)
+    equal(a.service.GetAliveCount("run1"), 2)
+    a.run(130)
+    equal(#a.ids, 4)
+end)
+test("the second pair arrives after 8 s even if the first is alive", function()
+    local a = arena()
+    a.spawn()
+    a.run(107.9)
+    equal(a.service.GetAliveCount("run1"), 2)
+    a.run(108.05)
+    equal(a.service.GetAliveCount("run1"), 4)
+end)
+test("the encounter clears once, only after the last wave is dead", function()
+    local a = arena()
+    a.spawn()
+    a.kill(a.ids[1])
+    a.kill(a.ids[2])
+    equal(a.service.GetAliveCount("run1"), 0)
+    equal(#a.clears, 0)
+    a.run(100.1)
+    a.kill(a.ids[3])
+    equal(#a.clears, 0)
+    a.kill(a.ids[4])
+    equal(#a.clears, 1)
+    equal(a.clears[1], "run1")
+    equal(a.kill(a.ids[4]), "Gone")
+    a.run(110)
+    equal(#a.clears, 1)
+    equal(#a.ids, 4)
+end)
+test("ClearEncounter removes everything without reporting a clear", function()
+    local a = arena()
+    a.spawn()
+    a.service.ClearEncounter("run1")
+    equal(a.service.GetAliveCount("run1"), 0)
+    equal(next(a.bodies), nil)
+    equal(a.removed[1].died, false)
+    a.run(110)
+    equal(#a.ids, 2)
+    equal(#a.clears, 0)
+    equal(a.kill(a.ids[1]), "Gone")
+    a.service.ClearEncounter("run1")
+    a.service.ClearEncounter("unknown")
+    equal(a.service.GetAliveCount("unknown"), 0)
+    a.spawn()
+    equal(a.service.GetAliveCount("run1"), 2)
+end)
+test("the clear callback may clear or restart the encounter", function()
+    local a = arena()
+    a.onCleared = function(id: string)
+        a.service.ClearEncounter(id)
+        equal(a.service.SpawnEncounter("run2", 1, 3).ok, true)
+    end
+    a.spawn()
+    a.kill(a.ids[1])
+    a.kill(a.ids[2])
+    a.run(100.1)
+    a.kill(a.ids[3])
+    a.kill(a.ids[4])
+    a.run(101)
+    equal(a.service.GetAliveCount("run2"), 2)
+    equal(#a.clears, 1)
+end)
+test("a hit may end encounters while they are being stepped", function()
+    for seed = 1, 20 do
+        local a = arena()
+        a.spawn(seed)
+        a.service.SpawnEncounter("run2", 1, seed + 50)
+        for index, id in a.ids do
+            a.bodies[id].position = vector.create(index - 2.5, 0, -5)
+        end
+        a.combat.hitTarget = function()
+            a.service.ClearEncounter("run1")
+            a.service.ClearEncounter("run2")
+        end
+        a.run(103)
+        equal(#a.ids, 4, "spawned")
+        equal(#a.removed, 4, "removed")
+        for _, removed in a.removed do
+            equal(removed.died, false)
+        end
+        equal(#a.clears, 0)
+    end
+end)
+test("SpawnEncounter rejects bad input, unknown floors, repeats and missing spawn points", function()
+    local a = arena()
+    local function reason(...: any): any
+        local result = a.service.SpawnEncounter(...)
+        equal(result.ok, false)
+        return result.reason
+    end
+    equal(reason("", 1, 7), "Invalid")
+    equal(reason(nil, 1, 7), "Invalid")
+    equal(reason("run1", "1", 7), "Invalid")
+    equal(reason("run1", 1, 0 / 0), "Invalid")
+    equal(reason("run1", 1, math.huge), "Invalid")
+    equal(reason("run1", 2, 7), "Unavailable")
+    a.spawn()
+    equal(reason("run1", 1, 7), "Duplicate")
+    a.points = { vector.zero }
+    equal(reason("run2", 1, 7), "Unavailable")
+    equal(#a.ids, 2)
+end)
+test("two encounters stay separate", function()
+    local a = arena()
+    a.spawn()
+    equal(a.service.SpawnEncounter("run2", 1, 7).ok, true)
+    equal(#a.service.Enemies.getTargets("run1"), 2)
+    a.kill(a.ids[3])
+    equal(a.service.GetAliveCount("run1"), 2)
+    equal(a.service.GetAliveCount("run2"), 1)
+    equal(#a.service.Enemies.getTargets("unknown"), 0)
+end)
+test("Stalkers spawn at different points, never within 16 studs of the player when avoidable", function()
+    for seed = 1, 40 do
+        local a = arena({
+            points = { vector.create(0, 0, 5), vector.create(3, 0, 0), vector.create(20, 0, 0), vector.create(0, 0, -20) },
+        })
+        a.spawn(seed)
+        local first, second = a.bodies[a.ids[1]].spawnedAt, a.bodies[a.ids[2]].spawnedAt
+        equal(first ~= second, true, "different points")
+        equal(vector.magnitude(first) >= 16 and vector.magnitude(second) >= 16, true, "far enough")
+    end
+end)
+test("a body destroyed by the world counts as dead instead of blocking the clear", function()
+    local a = arena()
+    a.spawn()
+    a.kill(a.ids[1])
+    a.kill(a.ids[2])
+    a.run(100.1)
+    a.bodies[a.ids[3]] = nil
+    a.kill(a.ids[4])
+    a.run(100.2)
+    equal(#a.clears, 1)
+end)
+
+---- Health and combat access
+
+test("snapshots show 60 health Stalkers and drop dead ones", function()
+    local a = arena()
+    a.spawn()
+    local snapshots = a.service.GetSnapshots("run1")
+    equal(#snapshots, 2)
+    equal(snapshots[1].enemyId, a.ids[1])
+    equal(snapshots[1].archetypeId, "HollowStalker")
+    equal(snapshots[1].health, 60)
+    equal(snapshots[1].maxHealth, 60)
+    equal(snapshots[1].isBoss, false)
+    equal(a.service.Enemies.damage(a.ids[1], 22), "Hit")
+    equal(a.service.GetSnapshots("run1")[1].health, 38)
+    equal(a.service.Enemies.damage(a.ids[1], 38), "Killed")
+    equal(a.service.Enemies.damage(a.ids[1], 1), "Gone")
+    equal(a.service.Enemies.damage("nobody", 1), "Gone")
+    equal(#a.service.GetSnapshots("run1"), 1)
+    equal(#a.service.Enemies.getTargets("run1"), 1)
+    equal(a.service.Enemies.getTargets("run1")[1].id, a.ids[2])
+    equal(a.removed[1].died, true)
+    equal(#a.service.GetSnapshots("unknown"), 0)
+end)
+
+---- Movement
+
+test("a Stalker ignores a player beyond 40 studs, then hunts at speed 14 and does not give up", function()
+    local a = arena()
+    local body = a.solo(vector.create(0, 0, -41))
+    a.run(102)
+    equal(body.position, vector.create(0, 0, -41))
+    a.target = vector.create(0, 0, -2)
+    a.run(102.1)
+    equal(body.speed, 14)
+    a.target = vector.create(0, 0, 60)
+    a.run(103)
+    equal(body.speed, 14)
+    equal(#a.tells, 0)
+end)
+test("between 7 and 8 studs it closes in instead of attacking", function()
+    local a = arena()
+    local body = a.solo(vector.create(0, 0, -7.6))
+    while body.speed == 0 do
+        a.jump(a.now + FRAME)
+    end
+    equal(#a.tells, 0)
+    equal(a.untilTell("StalkerSwipe").source, a.ids[1])
+    equal(body.speed, 0)
+end)
+test("without a living player it stands still and starts nothing", function()
+    local a = arena()
+    local body = a.solo(vector.create(0, 0, -5))
+    a.target = nil
+    a.run(104)
+    equal(#a.tells, 0)
+    equal(body.speed, 0)
+end)
+
+---- Swipe
+
+test("a swipe is told for 0.55 s, then hits once for 12 within 7 studs", function()
+    local a = arena()
+    local body = a.solo(vector.create(0, 0, -6.5))
+    local tell = a.untilTell("StalkerSwipe")
+    equal(tell.source, a.ids[1])
+    equal(tell.encounterId, "run1")
+    equal(tell.duration, 0.55)
+    equal(tell.at, a.now)
+    equal(body.speed, 0)
+    equal(body.facing, vector.create(0, 0, 1))
+    a.run(tell.at + 0.54)
+    equal(#a.hits, 0)
+    a.run(tell.at + 0.6)
+    equal(#a.hits, 1)
+    equal(a.hits[1].amount, 12)
+    equal(a.hits[1].sourceId, a.ids[1])
+    equal(a.hits[1].encounterId, "run1")
+end)
+test("after an attack it recovers 0.45 s, then waits 0.70 to 1.10 s before the next tell", function()
+    local waits: { number } = {}
+    for seed = 1, 30 do
+        local a = arena()
+        a.solo(vector.create(0, 0, -5), seed)
+        local first = a.untilTell("StalkerSwipe")
+        local recover = a.untilTell("StalkerRecover")
+        between(recover.at - first.at, 0.55, 0.55 + 2 * FRAME, "swipe")
+        equal(recover.duration, 0.45)
+        local wait = a.untilTell("StalkerSwipe", 2).at - recover.at - 0.45
+        between(wait, 0.7, 1.1 + 3 * FRAME, "wait")
+        table.insert(waits, wait)
+    end
+    table.sort(waits)
+    equal(waits[#waits] - waits[1] > 0.15, true, "waits vary")
+end)
+test("a swipe keeps the direction it was told in, so stepping aside or back avoids it", function()
+    local cases = {
+        { vector.create(0, 0, 0.5), 1 }, { vector.create(5, 0, -5), 0 }, { vector.create(0, 0, -10), 0 },
+        { vector.create(0, 0, 2.5), 0 }, { vector.create(4, 0, 0), 1 }, { vector.create(-4.6, 0, -0.8), 0 },
+    }
+    for index, case in cases do
+        local a = arena()
+        a.solo(vector.create(0, 0, -5))
+        local tell = a.untilTell("StalkerSwipe")
+        a.target = case[1]
+        a.run(tell.at + 0.6)
+        equal(#a.hits, case[2], `case {index}`)
+    end
+end)
+
+---- Lunge
+
+test("a lunge is told for 0.80 s, crosses 14 studs in 0.28 s and hits once for 18", function()
+    for _, distance in { 8.5, 11, 13.9 } do
+        local a = arena()
+        local body = a.solo(vector.create(0, 0, -distance))
+        local tell = a.untilTell("StalkerLunge")
+        equal(tell.duration, 0.8)
+        equal(body.speed, 0)
+        local from = body.position
+        a.run(tell.at + 0.79)
+        equal(body.position, from)
+        equal(#a.hits, 0)
+        a.run(tell.at + 0.8 + 0.28 + 3 * FRAME)
+        equal(#a.hits, 1, `hits at {distance}`)
+        equal(a.hits[1].amount, 18)
+        between(vector.magnitude(body.position - from), 13.99, 14.01, "travel")
+        equal(body.dash, nil)
+        equal(a.untilTell("StalkerRecover").duration, 0.45)
+    end
+end)
+test("moving out of the lunge line avoids it", function()
+    for _, side in { -4, 4 } do
+        local a = arena()
+        a.solo(vector.create(0, 0, -11))
+        a.untilTell("StalkerLunge")
+        a.target = vector.create(side, 0, 0)
+        a.untilTell("StalkerRecover")
+        equal(#a.hits, 0)
+    end
+end)
+test("one long frame during a lunge still hits a player it passed", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -9))
+    local tell = a.untilTell("StalkerLunge")
+    a.run(tell.at + 0.82)
+    a.jump(tell.at + 1.3)
+    equal(#a.hits, 1)
+end)
+test("a Stalker lunges at most once every 6 s", function()
+    local a = arena()
+    local body = a.solo(vector.create(0, 0, -11))
+    local first = a.untilTell("StalkerLunge")
+    while a.now < first.at + 13 do
+        a.jump(a.now + FRAME)
+        if not body.dash then
+            body.position = vector.create(0, 0, -11)
+        end
+    end
+    local lunges = 0
+    local last: number = -math.huge
+    for _, tell in a.tells do
+        if tell.id == "StalkerLunge" and tell.source == a.ids[1] then
+            lunges += 1
+            equal(tell.at - last >= 6, true, "gap")
+            last = tell.at
+        end
+    end
+    equal(lunges, 3)
+end)
+test("it does not lunge through cover", function()
+    local a = arena({ pathClear = false })
+    local body = a.solo(vector.create(0, 0, -11))
+    while body.speed == 0 do
+        a.jump(a.now + FRAME)
+    end
+    equal(a.untilTell("StalkerSwipe").source, a.ids[1])
+    equal(a.tells[1].id, "StalkerSwipe")
+end)
+
+---- Fairness
+
+test("Stalkers never start the same tell within 0.20 s of each other", function()
+    for seed = 1, 60 do
+        local a = arena()
+        a.spawn(seed)
+        a.bodies[a.ids[1]].position = vector.create(-2, 0, -5)
+        a.bodies[a.ids[2]].position = vector.create(2, 0, -5)
+        a.run(107)
+        local lastAt: { [string]: number } = {}
+        for _, tell in a.tells do
+            if tell.id ~= "StalkerRecover" then
+                equal(tell.at - (lastAt[tell.id] or -math.huge) >= 0.2, true, `seed {seed} {tell.id}`)
+                lastAt[tell.id] = tell.at
+            end
+        end
+        equal(#a.tells > 6, true)
+    end
+end)
+test("one Stalker never has two tells at once", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -11))
+    a.run(107)
+    local endsAt = 0
+    for _, tell in a.tells do
+        equal(tell.at >= endsAt - 1e-9, true)
+        endsAt = tell.at + tell.duration
+    end
+end)
+test("the same seed replays the same fight, another seed differs", function()
+    local function times(seed: number): string
+        local a = arena()
+        a.solo(vector.create(0, 0, -5), seed)
+        a.run(107)
+        local list = {}
+        for _, tell in a.tells do
+            table.insert(list, `{tell.id}@{tell.at}`)
+        end
+        return table.concat(list, " ")
+    end
+    equal(times(7), times(7))
+    equal(times(7) ~= times(8), true)
+end)
+test("a long stall never skips a tell or stacks hits", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -5))
+    a.jump(107)
+    equal(#a.hits, 0)
+    a.untilTell("StalkerSwipe")
+    a.jump(a.now + 5)
+    equal(#a.hits, 1)
+end)
+
+---- Stagger and death
+
+test("stagger cancels the attack and holds the Stalker for 0.80 s", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -5))
+    local tell = a.untilTell("StalkerSwipe")
+    a.run(tell.at + 0.3)
+    a.service.Enemies.stagger(a.ids[1], 0.8)
+    a.run(tell.at + 0.3 + 0.8 + 0.69)
+    equal(#a.hits, 0)
+    equal(#a.tells, 1)
+    a.untilTell("StalkerSwipe", 2, 1)
+    a.service.Enemies.stagger("nobody", 0.8)
+end)
+test("stagger stops a lunge in progress", function()
+    local a = arena()
+    local body = a.solo(vector.create(0, 0, -11))
+    local tell = a.untilTell("StalkerLunge")
+    a.run(tell.at + 0.85)
+    a.service.Enemies.stagger(a.ids[1], 0.8)
+    local stoppedAt = body.position
+    a.run(tell.at + 1.4)
+    equal(body.position, stoppedAt)
+    equal(#a.hits, 0)
+end)
+test("a Stalker killed during its wind-up does not hit", function()
+    local a = arena()
+    a.solo(vector.create(0, 0, -5))
+    local tell = a.untilTell("StalkerSwipe")
+    a.run(tell.at + 0.3)
+    a.kill(a.ids[1])
+    a.run(tell.at + 0.7)
+    equal(#a.hits, 0)
+end)
+
+---- With the real CombatService
+
+local function fight(): any
+    local a = arena()
+    a.player = { name = "Ada" }
+    a.facing = FORWARD
+    a.defeats = {}
+    local combat = CombatService.new({
+        now = function() return a.now end,
+        getPose = function(_player: any) return { position = a.target, facing = a.facing } end,
+        getPing = function(_player: any) return 0 end,
+        dash = function() end,
+        setMoveMultiplier = function() end,
+        spawnCharacter = function() end,
+    }, a.service.Enemies, function(_player: any, encounterId: string) table.insert(a.defeats, encounterId) end)
+    a.combat = {
+        getTargetPosition = function(encounterId: string)
+            return if combat.GetEncounterPlayer(encounterId) then a.target else nil
+        end,
+        hitTarget = function(encounterId: string, amount: number, sourceId: string)
+            combat.ApplyIncomingDamage(combat.GetEncounterPlayer(encounterId), amount, sourceId)
+        end,
+    }
+    combat.SpawnPlayer(a.player)
+    equal(combat.GetEncounterPlayer("run1"), nil)
+    combat.BindEncounter(a.player, "run1")
+    equal(combat.GetEncounterPlayer("run1"), a.player)
+    a.real = combat
+    function a.play(to: number)
+        while a.now < to - 1e-9 do
+            a.jump(math.min(to, a.now + FRAME))
+            combat.Step()
+        end
+    end
+    function a.act(actionId: string): any
+        return combat.HandleAction(a.player, { actionId = actionId, aim = a.facing })
+    end
+    return a
+end
+test("a parried swipe costs nothing and staggers the Stalker", function()
+    local a = fight()
+    a.solo(vector.create(0, 0, -5))
+    while #a.tells == 0 do
+        a.play(a.now + FRAME)
+    end
+    a.play(a.tells[1].at + 0.45)
+    equal(a.act("Parry").ok, true)
+    a.play(a.tells[1].at + 0.55 + 0.8 + 0.6)
+    equal(a.real.GetCombatState(a.player).health, 100)
+    for _, tell in a.tells do
+        equal(tell.source ~= a.ids[1] or tell.at < a.tells[1].at + 0.6, true, "no new tell while staggered")
+    end
+end)
+test("an unanswered swipe costs 12 health", function()
+    local a = fight()
+    a.solo(vector.create(0, 0, -5))
+    while #a.tells == 0 do
+        a.play(a.now + FRAME)
+    end
+    a.play(a.tells[1].at + 0.6)
+    equal(a.real.GetCombatState(a.player).health, 88)
+end)
+test("the last Stalker dying to Burn clears the encounter once", function()
+    local a = fight()
+    a.spawn()
+    a.kill(a.ids[1])
+    a.kill(a.ids[2])
+    a.play(100.1)
+    a.kill(a.ids[3])
+    a.bodies[a.ids[4]].position = vector.create(0, 0, -15)
+    equal(a.service.Enemies.damage(a.ids[4], 34), "Hit")
+    equal(a.act("Skill1").ok, true)
+    a.play(100.6)
+    equal(a.service.GetSnapshots("run1")[1].health, 4)
+    equal(#a.clears, 0)
+    a.play(101.5)
+    equal(#a.clears, 1)
+end)
+test("Stalkers stop once the player is dead", function()
+    local a = fight()
+    a.spawn()
+    a.bodies[a.ids[1]].position = vector.create(-2, 0, -5)
+    a.bodies[a.ids[2]].position = vector.create(2, 0, -5)
+    a.play(125)
+    equal(#a.defeats, 1)
+    equal(a.real.GetEncounterPlayer("run1"), nil)
+    local tells = #a.tells
+    a.play(130)
+    equal(#a.tells, tells)
+end)
+
+if #failures > 0 then
+    error(`{#failures} of {count} enemy checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
+end
+print(`Enemy checks passed ({count})`)

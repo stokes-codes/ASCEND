@@ -60,7 +60,7 @@ type CombatState = {
     activeStatuses: { string },
 }
 type Reason = PlayerCombat.Reason | "Invalid" | "Duplicate" | "WrongPhase"
-type Result = { ok: true } | { ok: false, reason: Reason }
+export type Result = { ok: true } | { ok: false, reason: Reason }
 type DamageResult =
     { ok: true, hitEnemyIds: { string }, killedEnemyIds: { string } }
     | { ok: false, reason: Reason }
@@ -326,6 +326,16 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             grace = grace,
         })
         return { ok = true }
+    end
+
+    -- The living player bound to an encounter. Internal: enemies use it to find and hit their target.
+    function service.GetEncounterPlayer(encounterId: string): Player?
+        for player, record in records do
+            if record.encounterId == encounterId and not record.state.dead then
+                return player
+            end
+        end
+        return nil
     end
 
     function service.BindEncounter(player: Player, encounterId: string): Result
