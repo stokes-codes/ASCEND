@@ -203,3 +203,12 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
   The fixtures counted reward requests and sent Skip directly.
 - [ ] Verify two concurrent players, disconnect during retry, outage feedback
   and actual Skip controls on keyboard, touch and controller before activation.
+
+### C23 reward snapshot follow-up
+
+- [x] Publish the owner's HUD snapshot after settlement, including a Duplicate
+  acknowledgement. Simulate early and late payments and an exception during
+  delivery. Keep the return snapshot and avoid retrying successful payments.
+- [ ] After B01 review, verify a fresh Floor 1 win in Studio with the real
+  callback. Expect level 2, 8/55 XP and 40 Gold. Check a second client,
+  late payment and victory UI timing. Live activation remains gated.

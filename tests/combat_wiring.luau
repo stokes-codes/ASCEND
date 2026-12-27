@@ -296,11 +296,14 @@ end
 local tells, runs, states = remote("CombatTell"), remote("RunChanged"), remote("StateChanged")
 local grants = {}
 local config = {
-    data = deps.data, progression = deps.progression, getPower = function() return "Flame" end,
+    data = deps.data, progression = {GetXpToNextLevel = function() return 55 end},
+    getPower = function() return "Flame" end,
     CombatAction = input, ActionRejected = rejected, StateChanged = states,
     CombatTell = tells, RunChanged = runs, SkipReturn = skipRemote,
     grantEncounterRewards = function(p, id, xp, gold)
         table.insert(grants, {p, id, xp, gold})
+        profiles[p] = {level = 2, xp = 8, gold = 40}
+        if #grants == 3 then return {ok = false, reason = "Duplicate"} end
         return {ok = true}
     end,
 }
@@ -386,6 +389,9 @@ now += 0.5
 heartbeat.fire()
 assert(#grants == 1 and grants[1][1] == alice and grants[1][2] == firstId)
 assert(grants[1][3] == 48 and grants[1][4] == 40)
+assert(#states.messages == 1 and states.messages[1].owner == alice, "Missing paid snapshot before return")
+local paid = states.messages[1].value
+assert(paid.level == 2 and paid.xp == 8 and paid.xpToNextLevel == 55 and paid.gold == 40)
 assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
 local lost = runs.messages[5].value
 assert(not lost.returnsAt)
@@ -396,8 +402,8 @@ hooks.onTell(secondId, tell)
 now = won.returnsAt
 heartbeat.fire()
 skipFire(alice, {runId = won.runId}) -- timeout won this race
-assert(#tells.messages == 2 and #grants == 1 and #states.messages == 1)
-assert(states.messages[1].owner == alice and not stack.publishRun(alice))
+assert(#tells.messages == 2 and #grants == 1 and #states.messages == 2)
+assert(states.messages[2].owner == alice and states.messages[2].value.revision > paid.revision and not stack.publishRun(alice))
 assert(loads[alice] == 2 and loads[bob] == 1)
 alice.Character = player().Character
 local resetInSanctuary = attachDeath(alice)
@@ -421,8 +427,16 @@ for round = 1, 2 do
     now = if round == 1 then clear.returnsAt else now + 0.2
     skipFire(alice, {runId = active.runId})
     assert(loads[alice] == 3 + round and not stack.publishRun(alice))
+    -- A failed late HUD send must never turn a successful grant into a retry.
+    local send = states.FireClient
+    local attempted = false
+    if round == 1 then states.FireClient = function() attempted = true error("HUD unavailable") end end
+    local beforePayment = #states.messages
     heartbeat.fire()
+    states.FireClient = send
+    if round == 1 then assert(attempted) else assert(#states.messages == beforePayment + 1) end
     now += 6
+    heartbeat.fire()
     skipFire(alice, {runId = active.runId})
     heartbeat.fire()
     assert(loads[alice] == 3 + round and #grants == 1 + round)
