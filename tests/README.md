@@ -15,8 +15,10 @@ python3 tests/check_isolation.py
 python3 tests/check_boot.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
+luau tests/combat.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
-luau-compile --null src/*/*.luau tests/*.luau
+luau-analyze src/server/Combat/*.luau tests/combat.luau
+luau-compile --null src/*/*.luau src/server/Combat/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -34,6 +36,12 @@ waiting for `game.Loaded` before those ten-second module waits. Luau tests
 cover frozen prototype config, empty boot, malformed lists, registration mutation, two-phase ordering,
 named failure propagation and rejected yielding callbacks. Compilation does not
 check Roblox types or execute scripts.
+
+The combat check covers the Slice 0 rules in `src/server/Combat` with plain numbers
+and vectors: action validation, hit shapes, combo, mana, cooldowns, dodge, parry,
+Block, damage and the action cap. Expected values are written from
+SLICE_0_VERTICAL_SLICE.md, not read from Tuning. It does not cover remotes,
+characters, movement, animation, enemies or feel. Those need Studio.
 
 ### Full source type checking
 
