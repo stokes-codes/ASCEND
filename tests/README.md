@@ -26,9 +26,10 @@ luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.lua
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
+luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
-luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/*.luau
+luau-compile --null src/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -77,6 +78,11 @@ The progression check covers profiles, the C07 level table, XP and Gold grants a
 C11 floor reward: bad input, repeated transactions, partial failure, leaving and
 rejoining. Its last tests join them to the real TowerService. Everything is held in
 memory. Saving, server restarts and two servers at once are not covered or built.
+
+`check_adapter.py` also runs ChoosePower and StartRun through the real
+SessionRequestAdapter, StarterPower and TowerService with fake players and remotes:
+one choice per session, refusals (C12), malformed payloads, request limits, leaving
+and handler errors. The buttons themselves and two real clients need Studio.
 
 ### Full source type checking
 
