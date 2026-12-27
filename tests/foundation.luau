@@ -97,7 +97,7 @@ assert(UIState.victoryCountdownRemaining(15, 10) == 5)
 assert(UIState.victoryCountdownRemaining(12.25, 10) == 2.25)
 assert(UIState.victoryCountdownRemaining(9, 10) == 0)
 assert(UIState.victoryCountdownRemaining(nil, 10) == nil)
-local clearedRun = {phase = "Cleared", returnsAt = 15}
+local clearedRun: {phase: string, returnsAt: number?} = {phase = "Cleared", returnsAt = 15}
 local returnedState = {revision = 6, health = 100, maxHealth = 100, mana = 100, maxMana = 100}
 assert(not UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 10, false))
 assert(UIState.isVictoryReturnSnapshot(clearedRun, returnedState, 5, 10, true))
