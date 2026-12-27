@@ -12,7 +12,10 @@ local function flatUnit(value: vector): vector?
     return if vector.magnitude(flat) >= MIN_FLAT then vector.normalize(flat) else nil
 end
 
-local function pick(origin: vector, desired: vector, targets: { vector }, reach: number, fallback: vector?): vector
+-- `onlyPointed` keeps a carefully aimed skill from turning to a Stalker that is merely close.
+local function pick(
+    origin: vector, desired: vector, targets: { vector }, reach: number, fallback: vector?, onlyPointed: boolean?
+): vector
     local wanted = flatUnit(desired) or (if fallback then flatUnit(fallback) else nil) or vector.create(0, 0, -1)
     local best: vector? = nil
     local bestScore = math.huge
@@ -22,7 +25,7 @@ local function pick(origin: vector, desired: vector, targets: { vector }, reach:
         if direction and distance <= reach + APPROACH then
             local angle = math.deg(math.acos(math.clamp(vector.dot(wanted, direction), -1, 1)))
             local pointed = angle <= CONE_DEGREES
-            if pointed or distance <= reach then
+            if pointed or (distance <= reach and not onlyPointed) then
                 -- Anyone near the pointer comes before anyone who is only close.
                 local score = angle / 180 + distance / (reach + APPROACH) * 0.5 + (if pointed then 0 else 10)
                 if score < bestScore then

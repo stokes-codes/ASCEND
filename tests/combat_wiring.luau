@@ -81,7 +81,7 @@ local function player()
     local root = {Position = vector.zero, CFrame = {LookVector = vector.create(0,0,-1), Rotation = "turn"},
         IsA = function(_, class) return class == "BasePart" end}
     return {
-        Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
+        GetNetworkPing = function() return 0.05 end, Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
         Character = {FindFirstChild = function() return root end, FindFirstChildOfClass = function() return nil end},
     }
 end
@@ -188,10 +188,16 @@ assert(root.CFrame == pose, "A normal dodge and walk must not be touched")
 now += 5
 root.Position = vector.zero
 send(a, "Dodge")
-root.Position = vector.create(500, 7, 0)
+-- 30 studs along the floor and 40 up. Only the floor distance counts, as in DodgeLimit.
+root.Position = vector.create(30, 40, 0)
 now += 0.53
 delayed[2]()
-assert(root.CFrame ~= pose and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "Too far must be pulled back")
+assert(root.CFrame ~= pose and root.CFrame.position.x < 26 and root.CFrame.position.y == 40, "Too far must be pulled back")
+local note = loadWarnings[#loadWarnings] or ""
+assert(string.find(note, "Pulled back a dodge", 1, true), "A pulled back dodge must leave a note for playtests")
+for _, part in {"30.0 studs", "limit 20.0", "ping 50 ms"} do
+    assert(string.find(note, part, 1, true), `The pull-back note must say "{part}", got: {note}`)
+end
 -- Same settle check, now with a wall between the dodge start and the allowed point.
 root.CFrame, root.Position = pose, vector.create(40, 7, 0)
 rayHit = {Distance = 8}

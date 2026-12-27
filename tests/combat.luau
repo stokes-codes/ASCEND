@@ -610,15 +610,24 @@ end)
 
 test("a dodge with walking around it is left alone", function()
     equal(DodgeLimit.clamp(vector.zero, vector.create(12, 0, 0), 0.53), nil)
-    equal(DodgeLimit.clamp(vector.zero, vector.create(20, 0, 0), 0.53), nil, "12 studs and half a second of walking")
+    equal(DodgeLimit.clamp(vector.zero, vector.create(16, 0, 0), 0.53), nil, "12 studs and a quarter second of walking")
+    equal(DodgeLimit.clamp(vector.zero, vector.create(19, 0, 0), 0.53), nil, "and some network delay")
     equal(DodgeLimit.clamp(vector.zero, vector.create(5, -60, 0), 0.53), nil, "falling is not dodging")
+end)
+
+test("walking adds nothing to a dodge that is still going", function()
+    for _, case in { { 17, 0.2 }, { 21, 0.53 } } do
+        if not DodgeLimit.clamp(vector.zero, vector.create(case[1], 0, 0), case[2]) then
+            error(`{case[1]} studs in {case[2]} s was allowed`)
+        end
+    end
 end)
 
 test("a dodge that covers too much ground is pulled back along its own path", function()
     local back = DodgeLimit.clamp(vector.create(0, 3, 0), vector.create(60, 5, 80), 0.53)
     equal(back.y, 5)
     local flat = vector.magnitude(vector.create(back.x, 0, back.z))
-    if flat < 12 or flat > 26 then
+    if flat < 12 or flat > 20.01 then
         error(`allowed {flat} studs`)
     end
     near(back.z / back.x, 80 / 60)

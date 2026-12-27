@@ -105,6 +105,13 @@ local function create(
                     local allowedAny: any = allowed
                     local dx, dz = allowedAny.x - fromAny.x, allowedAny.z - fromAny.z
                     local travel = math.sqrt(dx * dx + dz * dz)
+                    -- Playtests should show whether an honest player ever gets here, and whether lag explains it.
+                    local now: any = root.Position
+                    local covered = math.sqrt((now.x - fromAny.x) ^ 2 + (now.z - fromAny.z) ^ 2)
+                    warn(string.format(
+                        "[ASCEND] Pulled back a dodge that covered %.1f studs (limit %.1f, ping %d ms)",
+                        covered, travel, math.round(player:GetNetworkPing() * 1000)
+                    ))
                     local destination: any = allowed
                     if travel > 1e-3 then
                         local ignored: { Instance } = {}

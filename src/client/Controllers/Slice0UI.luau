@@ -826,11 +826,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
 
         onPressRefused(function(reason: string)
-            -- The ability buttons already show cooldowns.
-            if reason ~= "Cooldown" then
-                local copy, cue = UIState.actionRejectCopy(reason)
-                showReject(copy, cue)
-            end
+            local copy, cue = UIState.actionRejectCopy(reason)
+            showReject(copy, cue)
         end)
         UserInputService.InputEnded:Connect(function(input: InputObject)
             local heldTouch = blockTouchInput

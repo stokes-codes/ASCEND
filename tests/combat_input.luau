@@ -229,6 +229,18 @@ test("an attack right after a parry is tried now, and again when a missed parry 
     end
 end)
 
+test("a parry happens when you press it or not at all", function()
+    local gate = ActionGate.new()
+    press(gate, "Parry", 100)
+    local answer, reason = ActionGate.press(gate, "Parry", 101.3)
+    equal(answer, "Refused", "a tenth of a second too early")
+    equal(reason, "Cooldown")
+    equal(#run(gate, 101.3, 103), 0, "sent later by itself")
+    press(gate, "Parry", 103)
+    ActionGate.refused(gate, "Parry", "Cooldown", 103.05)
+    equal(#run(gate, 103.05, 105), 0, "tried again by itself")
+end)
+
 test("a refused dodge can be pressed again unless the server says it is cooling down", function()
     local gate = ActionGate.new()
     press(gate, "Dodge", 100)
@@ -268,6 +280,13 @@ test("an attack turns to a Stalker beside or behind you when nobody is near the 
         local target = at(degrees, 6)
         aimedAt(degreesTo(AimAssist.pick(ORIGIN, NORTH, { target }, 8), target), 0, `{degrees} degrees`)
     end
+end)
+
+test("an aimed skill never turns away from the pointer", function()
+    local behind = at(170, 5)
+    aimedAt(degreesTo(AimAssist.pick(ORIGIN, NORTH, { behind }, 16, nil, true), at(0, 5)), 0, "Stalker behind you")
+    local near = at(40, 5)
+    aimedAt(degreesTo(AimAssist.pick(ORIGIN, NORTH, { behind, near }, 16, nil, true), near), 0, "Stalker near the pointer")
 end)
 
 test("the pointer chooses between two Stalkers", function()

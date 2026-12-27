@@ -340,7 +340,7 @@ local function hit(model: Model?, damage: number, killed: boolean, humanoid: Hum
     if killed then
         ring(root.Position, EMBER, 2, 11, 0.35)
     end
-    float(root.Position + Vector3.yAxis * 3.4, tostring(math.max(1, math.round(damage))), if killed then GOLD else HOT, if killed then 34 else 25)
+    float(root.Position + Vector3.yAxis * 3.4, tostring(math.max(1, math.round(damage))), HOT, if killed then 34 else 25)
     shake(humanoid, if killed then 0.7 else 0.3)
 end
 
