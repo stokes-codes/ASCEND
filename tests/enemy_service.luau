@@ -4,6 +4,7 @@
 -- Expected values come from docs/SLICE_0_VERTICAL_SLICE.md and C18/C19, not from Tuning.
 local CombatService = require("../src/server/Combat/CombatService") :: any
 local EnemyService = require("../src/server/Enemies/EnemyService") :: any
+local TellShape = require("../src/server/Enemies/TellShape") :: any
 
 local failures: { string } = {}
 local count = 0
@@ -646,6 +647,54 @@ test("Stalkers stop once the player is dead", function()
     local tells = #a.tells
     a.play(130)
     equal(#a.tells, tells)
+end)
+
+-- Compares the floor marking with the area that hits, on a 0.25 stud grid around a Stalker facing -Z.
+-- `distanceToHit` is 0 inside the hit area, otherwise how far outside it the point is.
+local function checkMarking(tellId: string, margin: number, distanceToHit: (x: number, ahead: number) -> number)
+    local strips = TellShape.strips(tellId)
+    local hits = 0
+    for gridX = -40, 40 do
+        for gridAhead = -40, 80 do
+            local x, ahead = gridX / 4, gridAhead / 4
+            local marked = false
+            for _, strip in strips do
+                local turn = math.rad(strip.degrees)
+                local along = ahead * math.cos(turn) - x * math.sin(turn)
+                local across = x * math.cos(turn) + ahead * math.sin(turn)
+                if along >= strip.from - 1e-6 and along <= strip.to + 1e-6 and math.abs(across) <= strip.width / 2 + 1e-6 then
+                    marked = true
+                    break
+                end
+            end
+            local outside = distanceToHit(x, ahead)
+            if outside == 0 then
+                hits += 1
+                equal(marked, true, `hit area marked at {x}, {ahead}`)
+            elseif marked then
+                between(outside, 0, margin, `marking past the hit area at {x}, {ahead}`)
+            end
+        end
+    end
+    equal(hits > 100, true, "grid covers the hit area")
+end
+test("the swipe marking covers its whole 7 stud, 90 degree hit area and little more", function()
+    checkMarking("StalkerSwipe", 0.75, function(x, ahead)
+        local reach = math.sqrt(x * x + ahead * ahead)
+        if reach <= 7 and ahead >= math.abs(x) then
+            return 0
+        end
+        return math.max(reach - 7, (math.abs(x) - ahead) / math.sqrt(2), 0.001)
+    end)
+end)
+test("the lunge marking covers everything within 3 studs of its 14 stud path and little more", function()
+    checkMarking("StalkerLunge", 1.25, function(x, ahead)
+        local past = ahead - math.clamp(ahead, 0, 14)
+        return math.max(math.sqrt(x * x + past * past) - 3, 0)
+    end)
+end)
+test("recovering marks no floor", function()
+    equal(#TellShape.strips("StalkerRecover"), 0)
 end)
 
 if #failures > 0 then

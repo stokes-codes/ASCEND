@@ -2,7 +2,7 @@
 -- Greybox HollowStalker: a server-owned Humanoid with placeholder parts and floor markings for its tells.
 local TweenService = game:GetService("TweenService")
 
-local Tuning = require("../Tuning").HollowStalker
+local TellShape = require("../TellShape")
 
 local ROOT_HEIGHT = 3
 local FADE_SECONDS = 0.4
@@ -79,8 +79,7 @@ local function clearMarkings(body: StalkerBody)
     table.clear(body.markings)
 end
 
--- A flat strip starting under the Stalker and pointing `degrees` away from where it faces.
-local function addStrip(body: StalkerBody, degrees: number, length: number, width: number)
+local function addStrip(body: StalkerBody, shape: TellShape.Strip)
     local strip = Instance.new("Part")
     strip.Name = "Tell"
     strip.Anchored = true
@@ -91,24 +90,18 @@ local function addStrip(body: StalkerBody, degrees: number, length: number, widt
     strip.Material = Enum.Material.Neon
     strip.Color = GOLD
     strip.Transparency = 0.45
-    strip.Size = Vector3.new(width, 0.1, length)
+    strip.Size = Vector3.new(shape.width, 0.1, shape.to - shape.from)
     strip.CFrame = body.root.CFrame
-        * CFrame.Angles(0, math.rad(degrees), 0)
-        * CFrame.new(0, 0.1 - ROOT_HEIGHT, -length / 2)
+        * CFrame.Angles(0, math.rad(shape.degrees), 0)
+        * CFrame.new(0, 0.1 - ROOT_HEIGHT, -(shape.from + shape.to) / 2)
     strip.Parent = body.model.Parent
     table.insert(body.markings, strip)
 end
 
--- The shapes match the real hit areas, so what the player sees is what hits.
 local function showTell(body: StalkerBody, tellId: string)
     clearMarkings(body)
-    if tellId == "StalkerSwipe" then
-        local swipe = Tuning.Swipe
-        for _, side in { -0.5, -0.25, 0, 0.25, 0.5 } do
-            addStrip(body, side * swipe.arcDegrees, swipe.reach, 0.5)
-        end
-    elseif tellId == "StalkerLunge" then
-        addStrip(body, 0, Tuning.Lunge.distance, Tuning.Lunge.hitRadius * 2)
+    for _, shape in TellShape.strips(tellId) do
+        addStrip(body, shape)
     end
 end
 
