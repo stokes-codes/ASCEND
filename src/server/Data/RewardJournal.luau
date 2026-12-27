@@ -1,0 +1,191 @@
+--!strict
+-- Staged B01 storage boundary. Only trusted server clears may call enqueue.
+-- Inject a per-key atomic update: retry the transform on contention, cancel on nil,
+-- return the committed value, throw on failure. No service or live store is opened here.
+local Progression = require("../Progression/ProgressionService")
+local Economy = require("../Economy/EconomyService")
+local Rewards = require("../Progression/EncounterRewards")
+local Tuning = require("./Tuning")
+local DataService = require("./DataService")
+
+type Profile = DataService.Profile
+type Result = DataService.Result
+type Entry = { xp: number, gold: number, xpDone: boolean, goldDone: boolean }
+type Record = { schema: number, profile: Profile, encounters: { [string]: Entry } }
+type Update = (key: string, transform: (any) -> Record?) -> Record?
+type Grant = (player: any, amount: number, transactionId: string) -> Result
+local MAX_SAFE = 9007199254740991
+
+local function integer(n: any, limit: number): boolean
+    return type(n) == "number" and n >= 0 and n <= limit and n % 1 == 0
+end
+
+local function validId(id: any): boolean
+    return type(id) == "string" and #id > 0 and #id <= 128 and string.match(id, "^[%w_:%-]+$") ~= nil
+end
+
+local function validProfile(p: any): boolean
+    return type(p) == "table" and p.version == 1 and integer(p.level, MAX_SAFE) and p.level >= 1
+        and integer(p.xp, MAX_SAFE) and integer(p.gold, MAX_SAFE)
+end
+
+local function valid(r: any): boolean
+    if type(r) ~= "table" or r.schema ~= 1 or not validProfile(r.profile) or type(r.encounters) ~= "table" then
+        return false
+    end
+    for id, e in r.encounters do
+        if not validId(id) or type(e) ~= "table" or not integer(e.xp, Tuning.maxGrant)
+            or not integer(e.gold, Tuning.maxGrant) or type(e.xpDone) ~= "boolean"
+            or type(e.goldDone) ~= "boolean" or (e.xp == 0 and not e.xpDone)
+            or (e.gold == 0 and not e.goldDone) or (e.gold > 0 and e.goldDone and not e.xpDone) then
+            return false
+        end
+    end
+    return true
+end
+
+local function fail(reason: string): Result
+    return { ok = false, reason = reason }
+end
+
+local function new(update: Update)
+    local busy: { [number]: boolean } = {}
+
+    -- Serialize this server's writes before yielding. Other servers must compete
+    -- on the same key. Never write a cached profile back on leave.
+    local function transact(uid: number, edit: (Record) -> Result): (Result, Record?)
+        if not integer(uid, MAX_SAFE) or uid == 0 then
+            return fail("Invalid"), nil
+        end
+        if busy[uid] then
+            return fail("Conflict"), nil
+        end
+        busy[uid] = true
+        local result: Result = fail("Unavailable")
+        local function transform(old: any): Record?
+            -- This callback may run multiple times. Use only the latest base.
+            result = fail("Unavailable")
+            local r: Record
+            if old == nil then
+                r = { schema = 1, profile = { version = 1, level = Tuning.startLevel, xp = 0, gold = 0 }, encounters = {} }
+            elseif valid(old) then
+                r = { schema = 1, profile = table.clone(old.profile), encounters = table.clone(old.encounters) }
+            else
+                return nil -- unknown schema or corruption: never reset a profile
+            end
+            result = edit(r)
+            if not result.ok then
+                return nil
+            end
+            assert(validProfile(r.profile), "invalid profile after grant")
+            return r
+        end
+        local ok, saved = pcall(update, "profile/" .. string.format("%.0f", uid), transform)
+        busy[uid] = nil
+        if not ok or (result.ok and saved == nil) then
+            return fail("Unavailable"), nil
+        end
+        return result, saved
+    end
+
+    local function enqueue(uid: number, id: string, xp: number, gold: number): Result
+        if not validId(id) or not integer(xp, Tuning.maxGrant) or not integer(gold, Tuning.maxGrant) then
+            return fail("Invalid")
+        end
+        local result = transact(uid, function(r): Result
+            local e = r.encounters[id]
+            if e then
+                if e.xp ~= xp or e.gold ~= gold then
+                    return fail("Invalid")
+                end
+                -- Duplicate means fully settled to Tower. A pending replay must continue.
+                if e.xpDone and e.goldDone then
+                    return fail("Duplicate")
+                end
+            else
+                r.encounters[id] = { xp = xp, gold = gold, xpDone = xp == 0, goldDone = gold == 0 }
+            end
+            return { ok = true }
+        end)
+        return result
+    end
+
+    -- Inject into Claude's existing services. change must be pure, non-yielding
+    -- and confined to the candidate profile. Never publish from a transform.
+    local applyGrant: DataService.ApplyGrant = function(player, kind, amount, id, change)
+        if not player or not validId(id) or (kind ~= "Experience" and kind ~= "Gold")
+            or not integer(amount, Tuning.maxGrant) or amount == 0 then
+            return fail("Invalid")
+        end
+        local result = transact(player.UserId, function(r): Result
+            local prior = r.encounters[id]
+            if not prior or amount ~= (if kind == "Experience" then prior.xp else prior.gold) then
+                return fail("Invalid")
+            end
+            local e = table.clone(prior)
+            if kind == "Experience" then
+                if e.xpDone then return fail("Duplicate") end
+                e.xpDone = true
+            else
+                if e.goldDone then return fail("Duplicate") end
+                if not e.xpDone then return fail("Conflict") end
+                e.goldDone = true
+            end
+            change(r.profile)
+            r.encounters[id] = e
+            return { ok = true }
+        end)
+        return result
+    end
+
+    -- Bind to a dedicated key namespace. Preserve user IDs and metadata in
+    -- the caller's storage adapter if that backend stores either separately.
+    local function load(uid: number): (Result, Profile?)
+        local result, r = transact(uid, function(_): Result return { ok = true } end)
+        return result, if r then table.clone(r.profile) else nil
+    end
+
+    -- One pass on join or worker retry. A failed entry must not starve later ones.
+    local function recover(uid: number, experience: Grant, gold: Grant): Result
+        local result, r = transact(uid, function(_): Result return { ok = true } end)
+        if not r then return result end
+        local player = { UserId = uid }
+        local function paid(grant: Grant, amount: number, id: string): boolean
+            local ok, answer = pcall(grant, player, amount, id)
+            if not ok or type(answer) ~= "table" then
+                result = fail("Unavailable")
+                return false
+            end
+            if answer.ok == true or (answer.ok == false and answer.reason == "Duplicate") then return true end
+            result = if answer.ok == false and answer.reason then answer else fail("Unavailable")
+            return false
+        end
+        for id, e in r.encounters do
+            if (e.xpDone or paid(experience, e.xp, id)) and not e.goldDone then
+                paid(gold, e.gold, id)
+            end
+        end
+        return result
+    end
+
+    local progression = Progression.new(applyGrant)
+    local economy = Economy.new(applyGrant)
+    local pay = Rewards.new(progression, economy)
+    local function grantEncounterRewards(player: any, id: string, xp: number, gold: number): Result
+        if not player then return fail("Invalid") end
+        local uid = player.UserId
+        local saved = enqueue(uid, id, xp, gold)
+        if not saved.ok then return saved end
+        return pay({ UserId = uid }, id, xp, gold)
+    end
+
+    return {
+        enqueue = enqueue, applyGrant = applyGrant, load = load, recover = recover,
+        grantEncounterRewards = grantEncounterRewards,
+        resume = function(uid: number): Result
+            return recover(uid, progression.GrantExperience, economy.GrantGold)
+        end,
+    }
+end
+
+return table.freeze({ new = new })
