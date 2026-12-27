@@ -97,7 +97,7 @@ function UIState.cooldownRemaining(serverTimeNow: number, cooldownEndsAt: {[stri
 end
 
 function UIState.actionRejectCopy(reason: string?): (string, string)
-    local copy: {[string]: (string, string)} = {
+    local copy: {[string]: {string}} = {
         Invalid = {"Action failed.", "broken-square"},
         Unavailable = {"Skill locked.", "lock"},
         Conflict = {"Busy.", "body-block"},
@@ -116,7 +116,7 @@ function UIState.actionRejectCopy(reason: string?): (string, string)
 end
 
 function UIState.requestRejectCopy(reason: string?): (string, string)
-    local copy: {[string]: (string, string)} = {
+    local copy: {[string]: {string}} = {
         Invalid = {"Request failed.", "deny"},
         Unavailable = {"Not available.", "lock"},
         Conflict = {"Already done.", "selected"},

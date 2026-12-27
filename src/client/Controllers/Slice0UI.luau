@@ -281,12 +281,15 @@ function Slice0UI.new(): Controller
     local startRunRemote: RemoteEvent? = nil
     local requestSnapshotRemote: RemoteEvent? = nil
     local isBlockHeld = false
+    local blockTouchInput: InputObject? = nil
+    local rejectDisplayText: string? = nil
 
     local function showReject(message: string, cue: string?)
-        rejectLabel.Text = "[" .. string.upper(cue or "WAIT") .. "] " .. message
+        rejectDisplayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
+        rejectLabel.Text = rejectDisplayText
         reject.Visible = true
         task.delay(2.5, function()
-            if rejectLabel.Text == message then
+            if rejectLabel.Text == rejectDisplayText then
                 reject.Visible = false
             end
         end)
@@ -312,20 +315,6 @@ function Slice0UI.new(): Controller
         return latestRun ~= nil
             and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
             and sanctuary.Visible == false
-    end
-
-    local function beginBlock()
-        if isActiveCombat() and not isBlockHeld then
-            isBlockHeld = true
-            sendAction("Block", false)
-        end
-    end
-
-    local function endBlock()
-        if isBlockHeld then
-            isBlockHeld = false
-            sendAction("Block", true)
-        end
     end
 
     local function sendAction(actionId: string, released: boolean?)
@@ -358,6 +347,21 @@ function Slice0UI.new(): Controller
             payload.released = released
         end
         combatActionRemote:FireServer(payload)
+    end
+
+    local function beginBlock()
+        if isActiveCombat() and not isBlockHeld then
+            isBlockHeld = true
+            sendAction("Block", false)
+        end
+    end
+
+    local function endBlock()
+        if isBlockHeld then
+            isBlockHeld = false
+            blockTouchInput = nil
+            sendAction("Block", true)
+        end
     end
 
     local function updateState(snapshot: any)
@@ -479,6 +483,7 @@ function Slice0UI.new(): Controller
         requestSnapshotRemote = findAscendRemote("RequestSnapshot")
 
         local network = ascend:FindFirstChild("Network")
+        local receiveConnections: {[string]: boolean} = {}
         local function refreshSendRemotes(parent: Instance)
             if parent:IsA("RemoteEvent") then
                 if parent.Name == "CombatAction" then combatActionRemote = parent end
@@ -487,65 +492,64 @@ function Slice0UI.new(): Controller
                 if parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end
             end
         end
-        ascend.ChildAdded:Connect(refreshSendRemotes)
+        local function connectReceiveRemote(parent: Instance)
+            if not parent:IsA("RemoteEvent") or receiveConnections[parent.Name] then
+                return
+            end
+            receiveConnections[parent.Name] = true
+            if parent.Name == "StateChanged" then
+                parent.OnClientEvent:Connect(updateState)
+            elseif parent.Name == "RunChanged" then
+                parent.OnClientEvent:Connect(updateRun)
+            elseif parent.Name == "CombatTell" then
+                parent.OnClientEvent:Connect(function(snapshot: any)
+                    if not UIState.isTellSnapshot(snapshot) then
+                        return
+                    end
+                    latestTell = snapshot
+                    local tellLabels: {[string]: string} = {
+                        StalkerSwipe = "Stalker Swipe",
+                        StalkerLunge = "Stalker Lunge",
+                        StalkerRecover = "Stalker Recover",
+                    }
+                    local label = tellLabels[snapshot.tellId] or snapshot.tellId
+                    tellLabel.Text = "[!] " .. label .. "  " .. string.format("%.1f", snapshot.duration) .. "s"
+                end)
+            elseif parent.Name == "ActionRejected" then
+                parent.OnClientEvent:Connect(function(snapshot: any)
+                    if not UIState.isRejectSnapshot(snapshot) then
+                        showReject("Action failed.", "invalid")
+                        return
+                    end
+                    local copy, cue = UIState.actionRejectCopy(snapshot.reason)
+                    showReject(copy, cue)
+                end)
+            elseif parent.Name == "RequestRejected" then
+                parent.OnClientEvent:Connect(function(snapshot: any)
+                    if not UIState.isRejectSnapshot(snapshot) then
+                        showReject("Request failed.", "invalid")
+                        return
+                    end
+                    local copy, cue = UIState.requestRejectCopy(snapshot.reason)
+                    showReject(copy, cue)
+                end)
+            end
+        end
+        local function refreshRemote(parent: Instance)
+            refreshSendRemotes(parent)
+            connectReceiveRemote(parent)
+        end
+        ascend.ChildAdded:Connect(refreshRemote)
         if network ~= nil then
-            network.ChildAdded:Connect(refreshSendRemotes)
+            network.ChildAdded:Connect(refreshRemote)
         end
-
-        local stateRemote = ascend:FindFirstChild("StateChanged")
-        if stateRemote == nil and network ~= nil then
-            stateRemote = network:FindFirstChild("StateChanged")
+        for _, child in ipairs(ascend:GetChildren()) do
+            refreshRemote(child)
         end
-        if stateRemote ~= nil and stateRemote:IsA("RemoteEvent") then
-            stateRemote.OnClientEvent:Connect(updateState)
-        end
-        local runRemote = ascend:FindFirstChild("RunChanged")
-        if runRemote == nil and network ~= nil then
-            runRemote = network:FindFirstChild("RunChanged")
-        end
-        if runRemote ~= nil and runRemote:IsA("RemoteEvent") then
-            runRemote.OnClientEvent:Connect(updateRun)
-        end
-        local tellRemote = ascend:FindFirstChild("CombatTell")
-        if tellRemote == nil and network ~= nil then
-            tellRemote = network:FindFirstChild("CombatTell")
-        end
-        if tellRemote ~= nil and tellRemote:IsA("RemoteEvent") then
-            tellRemote.OnClientEvent:Connect(function(snapshot: any)
-                if not UIState.isTellSnapshot(snapshot) then
-                    return
-                end
-                latestTell = snapshot
-                tellLabel.Text = "[!] " .. snapshot.tellId .. "  " .. string.format("%.1f", snapshot.duration) .. "s"
-            end)
-        end
-        local rejectRemote = ascend:FindFirstChild("ActionRejected")
-        if rejectRemote == nil and network ~= nil then
-            rejectRemote = network:FindFirstChild("ActionRejected")
-        end
-        if rejectRemote ~= nil and rejectRemote:IsA("RemoteEvent") then
-            rejectRemote.OnClientEvent:Connect(function(snapshot: any)
-                if not UIState.isRejectSnapshot(snapshot) then
-                    showReject("Action failed.", "invalid")
-                    return
-                end
-                local copy, cue = UIState.actionRejectCopy(snapshot.reason)
-                showReject(copy, cue)
-            end)
-        end
-        local requestRejectRemote = ascend:FindFirstChild("RequestRejected")
-        if requestRejectRemote == nil and network ~= nil then
-            requestRejectRemote = network:FindFirstChild("RequestRejected")
-        end
-        if requestRejectRemote ~= nil and requestRejectRemote:IsA("RemoteEvent") then
-            requestRejectRemote.OnClientEvent:Connect(function(snapshot: any)
-                if not UIState.isRejectSnapshot(snapshot) then
-                    showReject("Request failed.", "invalid")
-                    return
-                end
-                local copy, cue = UIState.requestRejectCopy(snapshot.reason)
-                showReject(copy, cue)
-            end)
+        if network ~= nil then
+            for _, child in ipairs(network:GetChildren()) do
+                refreshRemote(child)
+            end
         end
 
         flame.Activated:Connect(function()
@@ -569,6 +573,9 @@ function Slice0UI.new(): Controller
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
+                        if input.UserInputType == Enum.UserInputType.Touch then
+                            blockTouchInput = input
+                        end
                         beginBlock()
                     end
                 end)
@@ -577,6 +584,9 @@ function Slice0UI.new(): Controller
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
+                        if input.UserInputType == Enum.UserInputType.Touch and input ~= blockTouchInput then
+                            return
+                        end
                         endBlock()
                     end
                 end)
@@ -610,7 +620,7 @@ function Slice0UI.new(): Controller
         end)
         UserInputService.InputEnded:Connect(function(input)
             if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1
-                or input.UserInputType == Enum.UserInputType.Touch
+                or (input.UserInputType == Enum.UserInputType.Touch and input == blockTouchInput)
             then
                 endBlock()
             end
@@ -634,7 +644,13 @@ function Slice0UI.new(): Controller
                 if latestTell ~= nil then
                     local remaining = latestTell.duration - (serverTime - latestTell.startedAt)
                     if remaining > 0 then
-                        tellLabel.Text = "[!] " .. latestTell.tellId .. "  " .. string.format("%.1f", remaining) .. "s"
+                        local tellLabels: {[string]: string} = {
+                            StalkerSwipe = "Stalker Swipe",
+                            StalkerLunge = "Stalker Lunge",
+                            StalkerRecover = "Stalker Recover",
+                        }
+                        local label = tellLabels[latestTell.tellId] or latestTell.tellId
+                        tellLabel.Text = "[!] " .. label .. "  " .. string.format("%.1f", remaining) .. "s"
                     else
                         tellLabel.Text = "No active tell"
                         latestTell = nil
