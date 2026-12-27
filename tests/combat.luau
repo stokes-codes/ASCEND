@@ -3,6 +3,8 @@
 local ActionRequest = require("../src/server/Combat/ActionRequest") :: any
 local HitShape = require("../src/server/Combat/HitShape")
 local PlayerCombat = require("../src/server/Combat/PlayerCombat")
+local DodgeLimit = require("../src/server/Combat/DodgeLimit") :: any
+local StateWatch = require("../src/server/Combat/StateWatch") :: any
 
 local failures: { string } = {}
 local count = 0
@@ -548,6 +550,78 @@ test("snapshot flags follow the dodge, parry, block and hit windows", function()
     state.health = 1
     hit(state, 12, 103)
     check(state, 103.1, "")
+end)
+
+---- StateWatch
+
+local function view(changes: { [string]: any }?): any
+    local base: { [string]: any } = {
+        health = 100, mana = 100, isDodging = false, isParrying = false, isBlocking = false, isStunned = false,
+        activeStatuses = {}, cooldownEndsAt = {},
+    }
+    for key, value in changes or {} do
+        base[key] = value
+    end
+    return base
+end
+
+test("the HUD gets a first update and then nothing while nothing changes", function()
+    local watch = StateWatch.new()
+    equal(StateWatch.step(watch, view(), 10), true)
+    for frame = 1, 60 do
+        equal(StateWatch.step(watch, view(), 10 + frame / 60), false)
+    end
+end)
+
+test("health, flags, statuses and cooldowns reach the HUD on the next frame", function()
+    for key, value in {
+        health = 88, isDodging = true, isParrying = true, isBlocking = true, isStunned = true,
+        activeStatuses = { "Slow" }, cooldownEndsAt = { Dodge = 11.1 },
+    } :: { [string]: any } do
+        local watch = StateWatch.new()
+        StateWatch.step(watch, view(), 10)
+        equal(StateWatch.step(watch, view({ [key] = value }), 10.001), true, key)
+        equal(StateWatch.step(watch, view({ [key] = value }), 10.002), false, key .. " again")
+        equal(StateWatch.step(watch, view(), 10.003), true, key .. " back")
+    end
+end)
+
+test("mana that drains or refills is sent at most ten times a second", function()
+    local watch = StateWatch.new()
+    local sent = 0
+    for frame = 0, 119 do
+        if StateWatch.step(watch, view({ mana = 20 + frame * 0.5 }), 10 + frame / 60) then
+            sent += 1
+        end
+    end
+    if sent < 15 or sent > 21 then
+        error(`{sent} updates in 2 seconds`)
+    end
+end)
+
+test("a change smaller than one point of mana is not worth a message", function()
+    local watch = StateWatch.new()
+    StateWatch.step(watch, view({ mana = 50.1 }), 10)
+    equal(StateWatch.step(watch, view({ mana = 50.9 }), 11), false)
+    equal(StateWatch.step(watch, view({ mana = 51 }), 12), true)
+end)
+
+---- DodgeLimit
+
+test("a dodge with walking around it is left alone", function()
+    equal(DodgeLimit.clamp(vector.zero, vector.create(12, 0, 0), 0.53), nil)
+    equal(DodgeLimit.clamp(vector.zero, vector.create(20, 0, 0), 0.53), nil, "12 studs and half a second of walking")
+    equal(DodgeLimit.clamp(vector.zero, vector.create(5, -60, 0), 0.53), nil, "falling is not dodging")
+end)
+
+test("a dodge that covers too much ground is pulled back along its own path", function()
+    local back = DodgeLimit.clamp(vector.create(0, 3, 0), vector.create(60, 5, 80), 0.53)
+    equal(back.y, 5)
+    local flat = vector.magnitude(vector.create(back.x, 0, back.z))
+    if flat < 12 or flat > 26 then
+        error(`allowed {flat} studs`)
+    end
+    near(back.z / back.x, 80 / 60)
 end)
 
 if #failures > 0 then
