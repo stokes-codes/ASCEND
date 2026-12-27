@@ -51,3 +51,22 @@ state. Decide how that handshake works before adding remotes.
 For each feature review, check ownership, dependency order, contract compatibility,
 failure paths, tests and Studio Output. Integrate one branch at a time and rerun the smoke
 test. Keep Studio assets in a disposable test place until a source workflow is agreed.
+
+## Staged combat wiring (C21/C23)
+
+Server Bootstrap still leaves automatic spawning enabled. Requiring CombatWiring
+does not create remotes or attach listeners. Before activating it, supply the
+real C19 enemies, defeat callback, B01 profile and progression readers, power
+lookup and three existing RemoteEvents from the agreed namespace. Install C22
+join and respawn handling before turning off automatic loading. The flag check
+alone cannot verify that C22 works.
+
+Create one bridge per server. Register its component once in Lifecycle. Route
+spawn and encounter changes through its service. After startup, process existing
+and arriving players exactly once. The state owner must call publish(player)
+after profile and combat readiness, on power and run changes and on combat
+updates including expiry. Use non-yielding in-memory readers. A false return
+means no snapshot was sent. Retry on readiness. The bridge owns session
+revisions and copies public fields and future server deadlines only.
+disconnectNetwork stops input and publishing. CombatRuntime retains its
+server-lifetime heartbeat and player cleanup. Do not restart the bridge.

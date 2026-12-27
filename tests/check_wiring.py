@@ -1,0 +1,24 @@
+"""C21 integration simulation. Only the temporary CLI place has fake engine services."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+server = root / "src/server"
+with tempfile.TemporaryDirectory() as temp:
+    project = Path(temp) / "src"
+    shutil.copytree(root / "src", project)
+    # Run beside CombatRuntime to keep its relative imports unchanged.
+    case = project / "server/Combat/Roblox/check.luau"
+    harness = (root / "tests/combat_wiring.luau").read_text()
+    for key, path in {
+        "RUNTIME": "Combat/Roblox/CombatRuntime.luau",
+        "ADAPTER": "Network/CombatActionAdapter.luau",
+        "WIRING": "CombatWiring.luau",
+    }.items():
+        marker = "-- INSERT " + key
+        assert harness.count(marker) == 1
+        harness = harness.replace(marker, (server / path).read_text())
+    case.write_text(harness)
+    subprocess.run(["luau", str(case)], check=True, timeout=30)
