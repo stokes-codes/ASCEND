@@ -2,7 +2,7 @@
 
 | ID | Owner and branch | Status | Acceptance |
 |---|---|---|---|
-| A01 | Astra · feature/architecture-foundation | In review locally | Rojo build and lifecycle checks passed. Contract approval and Studio smoke test pending. |
+| A01 | Astra · feature/architecture-foundation | Ready for review | Rojo build and lifecycle checks passed. Contract approval and Studio smoke test pending. |
 | D01 | Grok · docs only | Ready | Propose encounter sequence, telegraphs, skill costs, cooldowns, XP and Gold curves and boss phases. |
 | G01 | Claude · feature/gameplay-slice | Blocked by A01 | Server Combat, Tower, Enemies, Bosses and shared Powers. Test combo, dodge/parry, Flame, Lightning, Frost, melee pursuer, ranged caster, heavy guardian and Hollow Sentinel across five floors. |
 | B01 | Codex · feature/progression-slice | Blocked by A01 | Server Data, Progression and Economy. Test in-memory profiles, leveling, Gold, invalid amounts, duplicate and partial grants, player cleanup. |
@@ -13,6 +13,7 @@
 
 - [x] Inspect starter and verify Rojo 7.8.1 build, sourcemap and generated script classes.
 - [x] Compile Luau sources, run foundation tests and analyze engine-independent modules and tests.
+- [x] Reject sparse registration lists, snapshot callbacks before initialization and check server source isolation in the Rojo map.
 - [ ] Review [draft types and open decisions](API_CONTRACTS.md). Owner approves before consumers depend on them.
 - [ ] Complete [Studio checks](../tests/README.md). Standalone analysis lacks Roblox engine types.
 - [ ] Confirm latest GitHub main before integration and obtain review. Owner gates each milestone.

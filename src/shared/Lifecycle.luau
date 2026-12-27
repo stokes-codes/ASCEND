@@ -7,20 +7,31 @@ export type Component = {
 }
 
 local function boot(components: {Component})
+    -- ipairs alone silently truncates a list at the first missing registration.
+    local count = 0
+    for _ in pairs(components) do
+        count += 1
+    end
+
+    local initializers: {() -> ()} = {}
+    local starters: {() -> ()} = {}
     local seen: {[string]: boolean} = {}
-    for _, component in ipairs(components) do
+    for index = 1, count do
+        local component = assert(components[index], "Expected a dense component list at index " .. index)
         local name = component.name
-        assert(name ~= "" and not seen[name], "Invalid or duplicate component: " .. name)
+        assert(type(name) == "string" and name ~= "" and not seen[name], "Invalid or duplicate component: " .. tostring(name))
         assert(type(component.init) == "function" and type(component.start) == "function",
             "Missing lifecycle callback: " .. name)
         seen[name] = true
+        initializers[index] = component.init
+        starters[index] = component.start
     end
 
-    for _, component in ipairs(components) do
-        component.init()
+    for _, init in ipairs(initializers) do
+        init()
     end
-    for _, component in ipairs(components) do
-        component.start()
+    for _, start in ipairs(starters) do
+        start()
     end
 end
 

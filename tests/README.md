@@ -18,7 +18,7 @@ luau-compile --null src/*/*.luau tests/*.luau
 ```
 
 The Python check builds a temporary place and verifies paths and classes. Luau tests
-cover frozen prototype config, empty boot, duplicate names, two-phase ordering and
+cover frozen prototype config, empty boot, malformed lists, registration mutation, two-phase ordering and
 failure propagation. Compilation does not check Roblox types or execute scripts.
 
 ## Studio acceptance

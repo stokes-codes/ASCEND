@@ -18,9 +18,20 @@ end
 Lifecycle.boot({})
 local a, b = component("A"), component("B")
 assert(not pcall(Lifecycle.boot, {a, component("A")}))
+assert(not pcall(Lifecycle.boot, {[1] = a, [3] = b}), "sparse list accepted")
+assert(not pcall(Lifecycle.boot, {a, component("")}))
+assert(not pcall(Lifecycle.boot, {a, {name = "B", init = b.init}} :: any))
 assert(#events == 0)
 Lifecycle.boot({a, b})
 assert(table.concat(events, ",") == "init A,init B,start A,start B")
+
+table.clear(events)
+local list = {component("First"), component("Second")}
+list[1].init = function()
+    table.clear(list)
+end
+Lifecycle.boot(list)
+assert(table.concat(events, ",") == "init Second,start First,start Second")
 
 table.clear(events)
 b.init = function(): () error("init failure") end

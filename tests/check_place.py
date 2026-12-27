@@ -1,4 +1,5 @@
 """Check the actual Rojo artifact without launching Studio."""
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -29,3 +30,19 @@ check("ServerScriptService/ASCEND/ServiceTypes", "ModuleScript")
 check("ServerScriptService/ASCEND/Bootstrap", "Script")
 check("StarterPlayer/StarterPlayerScripts/ASCEND/Bootstrap", "LocalScript")
 print("Rojo place checks passed")
+
+# A valid server mapping alone does not rule out a second, replicated copy.
+mapping = json.loads(subprocess.check_output(["rojo", "sourcemap"], cwd=root))
+
+
+def check_boundary(node, path=()):
+    path = (*path, node["name"])
+    for source in node.get("filePaths", []):
+        if Path(source).parts[:2] == ("src", "server") and path[1:3] != ("ServerScriptService", "ASCEND"):
+            raise ValueError(f"Server source {source} mapped to {'/'.join(path)}")
+    for child in node.get("children", []):
+        check_boundary(child, path)
+
+
+check_boundary(mapping)
+print("Server source boundary passed")
