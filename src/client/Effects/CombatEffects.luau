@@ -7,6 +7,8 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local CloneGuard = require(script.Parent.CloneGuard)
+
 local HOT = Color3.fromRGB(255, 196, 140)
 local EMBER = Color3.fromRGB(255, 104, 36)
 local ASH = Color3.fromRGB(96, 34, 22)
@@ -203,7 +205,15 @@ local function prepare(character: Model)
         local set: { Ghost } = {}
         for _, item in character:GetDescendants() do
             if item:IsA("BasePart") and item.Transparency < 1 then
-                local part = item:Clone()
+                if not item.Archivable then
+                    continue
+                end
+                -- Clone is typed as BasePart, but it returns nil when the source cannot be copied.
+                local cloned: any = item:Clone()
+                if not CloneGuard.usable(item.Archivable, cloned) then
+                    continue
+                end
+                local part = cloned :: BasePart
                 part:ClearAllChildren()
                 part.Anchored = true
                 part.CanCollide = false

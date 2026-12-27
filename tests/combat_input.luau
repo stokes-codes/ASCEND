@@ -3,9 +3,12 @@
 -- Every rule still lives on the server. These tests also fail when the client's copy of a timing differs from it.
 local ActionGate = require("../src/client/Combat/ActionGate") :: any
 local AimAssist = require("../src/client/Combat/AimAssist") :: any
+local CloneGuard = require("../src/client/Effects/CloneGuard") :: any
 local CombatPose = require("../src/client/Effects/CombatPose") :: any
 local DashCurve = require("../src/client/Combat/DashCurve") :: any
 local HitFeed = require("../src/client/Combat/HitFeed") :: any
+local PoseJoints = require("../src/client/Combat/PoseJoints") :: any
+local RemoteGate = require("../src/client/Combat/RemoteGate") :: any
 local ServerTuning = require("../src/server/Combat/Tuning") :: any
 local Timing = require("../src/client/Combat/Timing") :: any
 local ActionRequest = require("../src/server/Combat/ActionRequest") :: any
@@ -442,6 +445,35 @@ test("every action moves the body and hands it back at the end", function()
     end
     equal(CombatPose.sample("Basic1", 0.1).RightShoulder.yaw < CombatPose.sample("Basic1", 0.9).RightShoulder.yaw, true)
     equal(CombatPose.sample("Basic2", 0.1).LeftShoulder.yaw > CombatPose.sample("Basic2", 0.9).LeftShoulder.yaw, true)
+end)
+
+test("combat poses only name the cached shoulder and waist joints", function()
+    equal(PoseJoints.usable("RightShoulder", "Motor6D", true), true)
+    equal(PoseJoints.usable("LeftShoulder", "AnimationConstraint", false), true)
+    equal(PoseJoints.usable("Waist", "Motor6D", true), true)
+    equal(PoseJoints.usable("Root", "Motor6D", true), false)
+    equal(PoseJoints.usable("RightShoulder", "Part", false), false)
+    for _, name in { "Basic1", "Basic2", "Basic3", "Skill1", "Dodge", "Parry", "Block" } do
+        local pose = CombatPose.sample(name, 0.5)
+        for joint in pose do
+            equal(PoseJoints.wanted(joint), true, `{name} {joint}`)
+        end
+    end
+end)
+
+test("a ghost copy skips a part that cannot be cloned", function()
+    equal(CloneGuard.usable(true, {}), true)
+    equal(CloneGuard.usable(false, {}), false)
+    equal(CloneGuard.usable(true, nil), false)
+end)
+
+test("a missing combat remote warns once and then stays quiet", function()
+    local gate = RemoteGate.new()
+    equal(RemoteGate.missing(gate), true)
+    equal(RemoteGate.missing(gate), false)
+    equal(RemoteGate.loadFailed(gate, "CombatAction"), true)
+    equal(RemoteGate.loadFailed(gate, "CombatAction"), false)
+    equal(RemoteGate.loadFailed(gate, "StateChanged"), true)
 end)
 
 if #failures > 0 then

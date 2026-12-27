@@ -26,14 +26,23 @@ end
 local now = 42000
 local players = {PlayerRemoving = signal(), CharacterAutoLoads = true}
 local heartbeat = signal()
+local rayHit = nil
 local services = {
     Players = players, RunService = {Heartbeat = heartbeat},
-    Workspace = {GetServerTimeNow = function() return now end},
+    Workspace = {
+        GetServerTimeNow = function() return now end,
+        FindFirstChild = function() return nil end,
+        Raycast = function() return rayHit end,
+    },
     ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
 local delayed = {}
 local task = {spawn = function(fn) fn() end, delay = function(_, fn) table.insert(delayed, fn) end}
+local RaycastParams = {new = function()
+    return {FilterType = nil, FilterDescendantsInstances = nil, RespectCanCollide = nil}
+end}
+local Enum = {RaycastFilterType = {Exclude = "Exclude"}}
 local CFrame = {new = function(position)
     return setmetatable({position = position, LookVector = vector.create(0,0,-1)}, {__mul = function(moved, turn)
         assert(turn == "turn", "A pulled back player must keep facing the same way")
@@ -183,6 +192,16 @@ root.Position = vector.create(500, 7, 0)
 now += 0.53
 delayed[2]()
 assert(root.CFrame ~= pose and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "Too far must be pulled back")
+-- Same settle check, now with a wall between the dodge start and the allowed point.
+root.CFrame, root.Position = pose, vector.create(40, 7, 0)
+rayHit = {Distance = 8}
+delayed[2]()
+assert(root.CFrame.position.x > 6 and root.CFrame.position.x < 8 and root.CFrame.position.x < 26 and root.CFrame.position.y == 7, "A pull-back must stop at a wall inside the cap")
+root.CFrame, root.Position = pose, vector.create(40, 7, 0)
+rayHit = {Distance = 0.4}
+delayed[2]()
+assert(root.CFrame.position.x == 0 and root.CFrame.position.y == 7, "A wall inside the body gap must still pull back")
+rayHit = nil
 root.CFrame, root.Position = pose, vector.zero
 now += 5
 send(a, "Dodge")

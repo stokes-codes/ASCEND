@@ -100,7 +100,30 @@ local function create(
                 local elapsed = Workspace:GetServerTimeNow() - startedAt
                 local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
                 if allowed then
-                    root.CFrame = CFrame.new(allowed :: any) * root.CFrame.Rotation
+                    -- Stay on the dodge-start side of any wall, and never farther from `from` than `allowed`.
+                    local fromAny: any = from
+                    local allowedAny: any = allowed
+                    local dx, dz = allowedAny.x - fromAny.x, allowedAny.z - fromAny.z
+                    local travel = math.sqrt(dx * dx + dz * dz)
+                    local destination: any = allowed
+                    if travel > 1e-3 then
+                        local ignored: { Instance } = {}
+                        local character = player.Character
+                        if character then
+                            table.insert(ignored, character)
+                        end
+                        local enemies = Workspace:FindFirstChild("Enemies")
+                        if enemies then
+                            table.insert(ignored, enemies)
+                        end
+                        local params = RaycastParams.new()
+                        params.FilterType = Enum.RaycastFilterType.Exclude
+                        params.FilterDescendantsInstances = ignored
+                        params.RespectCanCollide = true
+                        local hit = Workspace:Raycast(from, Vector3.new(dx, 0, dz), params)
+                        destination = DodgeLimit.stopBeforeWall(fromAny, allowed, if hit then hit.Distance else nil)
+                    end
+                    root.CFrame = CFrame.new(destination) * root.CFrame.Rotation
                 end
             end)
         end,
