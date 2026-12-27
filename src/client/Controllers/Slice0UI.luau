@@ -63,9 +63,9 @@ local function tellLabelText(tellId: string): string
     return tellId
 end
 
-local function formatTell(tell: TellChanged, remaining: number): string
+local function formatTell(tell: TellChanged, remaining: number, narrow: boolean): string
     local label = tellLabelText(tell.tellId)
-    local cue = if tell.tellId == "StalkerRecover" then "[PUNISH WINDOW]" else "[!]"
+    local cue = Theme.tellCue(tell.tellId, narrow)
     return cue .. " " .. label .. "  " .. string.format("%.1f", math.max(0, remaining)) .. "s"
 end
 
@@ -240,6 +240,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
     Theme.styleLabel(enemiesTitle, 14, "gold", true)
     local bossLabel = createText(enemyPanel, "Boss", "", 13)
     bossLabel.Size = UDim2.new(1, 0, 0, 16)
+    bossLabel.AutomaticSize = Enum.AutomaticSize.Y
+    bossLabel.TextWrapped = true
     bossLabel.LayoutOrder = 2
     Theme.styleLabel(bossLabel, 13, "gold", false)
     bossLabel.Visible = false
@@ -257,6 +259,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
     enemyFallbackLayout.Parent = enemyFallback
     local tellLabel = createText(enemyPanel, "Tell", "", 13)
     tellLabel.Size = UDim2.new(1, 0, 0, 18)
+    tellLabel.AutomaticSize = Enum.AutomaticSize.Y
+    tellLabel.TextWrapped = true
     tellLabel.LayoutOrder = 4
     Theme.styleLabel(tellLabel, 13, "ember", false)
     tellLabel.Visible = false
@@ -1102,7 +1106,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     end
                     latestTell = snapshot
                     tellLabel.Visible = true
-                    tellLabel.Text = formatTell(snapshot, snapshot.duration)
+                    local view = gui.AbsoluteSize
+                    tellLabel.Text = formatTell(snapshot, snapshot.duration, view.X > 1 and view.X < 700)
                 end)
             elseif parent.Name == "ActionRejected" then
                 parent.OnClientEvent:Connect(function(snapshot: any)
@@ -1327,7 +1332,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     local remaining = tell.duration - (serverTime - tell.startedAt)
                     if remaining > 0 then
                         tellLabel.Visible = true
-                        tellLabel.Text = formatTell(tell, remaining)
+                        local view = gui.AbsoluteSize
+                        tellLabel.Text = formatTell(tell, remaining, view.X > 1 and view.X < 700)
                     else
                         tellLabel.Text = ""
                         tellLabel.Visible = false

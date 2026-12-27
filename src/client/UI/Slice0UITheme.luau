@@ -219,6 +219,13 @@ function Theme.skipMinSize(): (number, number)
 	return 48, 48
 end
 
+function Theme.tellCue(tellId: string, narrow: boolean): string
+	if tellId == "StalkerRecover" then
+		return if narrow then "[PUNISH]" else "[PUNISH WINDOW]"
+	end
+	return "[!]"
+end
+
 function Theme.foeTitle(count: number): string
 	if type(count) ~= "number" or count ~= count then
 		return "Foes 0"
