@@ -317,6 +317,30 @@ test("a failed parry recovers for 0.35 s and a successful one does not", functio
     accept(success, "Parry", 101.41)
 end)
 
+test("parry misses a hit from behind", function()
+    local state = PlayerCombat.new(100)
+    accept(state, "Parry", 100)
+    local behind = hit(state, 12, 100.05, false)
+    equal(behind.outcome, "Hit")
+    equal(behind.damage, 12)
+    equal(behind.stagger, nil)
+    equal(state.mana, 100)
+    refuse(state, "Basic", 100.5, "Conflict")
+end)
+test("attacks wait until the 0.28 s dodge dash ends, defense does not", function()
+    for _, id in { "Basic", "Skill1" } do
+        local state = PlayerCombat.new(100)
+        accept(state, "Dodge", 100)
+        refuse(state, id, 100.27, "Conflict")
+        equal(state.cooldownEndsAt[id], nil)
+        accept(state, id, 100.29)
+    end
+    for _, id in { "Parry", "Block" } do
+        local state = PlayerCombat.new(100)
+        accept(state, "Dodge", 100)
+        accept(state, id, 100.1)
+    end
+end)
 test("Block halves frontal damage only", function()
     local state = PlayerCombat.new(100)
     accept(state, "Block", 100)

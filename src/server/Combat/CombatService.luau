@@ -204,7 +204,6 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
 
     local service = {}
 
-    -- Accepts the raw remote payload. Every refusal, malformed ones included, uses the player's action limit.
     -- Takes a CombatAction the network adapter already validated and rate limited. Never pass a raw payload here.
     function service.HandleAction(player: Player, action: any): Result
         local now = world.now()
@@ -311,7 +310,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             for _, target in enemies.getTargets(record.encounterId) do
                 if target.id == sourceId then
                     frontal = HitShape.inArc(
-                        pose.position, pose.facing, target.position, math.huge, Tuning.Block.frontalArcDegrees
+                        pose.position, pose.facing, target.position, math.huge, Tuning.Player.guardArcDegrees
                     )
                 end
             end

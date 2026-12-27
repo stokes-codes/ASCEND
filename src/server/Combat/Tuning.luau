@@ -39,6 +39,8 @@ return table.freeze({
         manaRegenPerSecond = 8,
         manaRegenDelay = 0.60,
         hitInvulnerability = 0.35,
+        -- Block and Parry only stop hits from this arc in front of the player.
+        guardArcDegrees = 180,
         actionsPerSecond = 8,
     }),
     Basic = table.freeze({ combo = table.freeze(combo), cooldown = 0.28, comboReset = 0.70 }),
@@ -59,5 +61,5 @@ return table.freeze({
         failRecovery = 0.35,
         cooldown = 1.40,
     }),
-    Block = table.freeze({ damageMultiplier = 0.50, frontalArcDegrees = 180, moveMultiplier = 0.45, manaPerSecond = 8 }),
+    Block = table.freeze({ damageMultiplier = 0.50, moveMultiplier = 0.45, manaPerSecond = 8 }),
 })
