@@ -1,6 +1,7 @@
 --!strict
 local UIState = require("../src/client/UI/Slice0UIState")
 local Theme = require("../src/client/UI/Slice0UITheme")
+local TowerTuning = require("../src/server/Tower/Tuning") :: any
 
 local function state(revision: number, health: number, mana: number, xp: number, gold: number, level: number?): UIState.VictoryStateView
     return {
@@ -229,5 +230,73 @@ Theme.playPanelClose(nil :: any)
 Theme.hidePanelNow(nil :: any)
 Theme.cancelTween(nil)
 assert(Theme.getTweenService() == nil)
+
+-- Defeat screen: starts from nothing, shows the title, and is dark before the new body arrives.
+local function defeatLook(age: number, reduced: boolean?): any
+    return Theme.defeatLook(age, reduced == true)
+end
+do
+    local start = defeatLook(0)
+    assert(start.shade == 0 and start.title == 0 and start.rule == 0 and start.close == 0, "nothing at the first moment")
+    for step = 0, 40 do
+        local age = step / 40 * TowerTuning.defeatDelay
+        local look = defeatLook(age)
+        for _, name in ipairs({"shade", "title", "rule", "close"}) do
+            local value = (look :: any)[name]
+            assert(value >= 0 and value <= 1, name .. " leaves 0 to 1")
+        end
+        -- The body has to stay in view while it falls and lies still.
+        assert(age > 1.5 or look.close == 0, "closes too early at " .. age)
+        assert(age < 0.8 or look.title == 1, "title late at " .. age)
+    end
+    assert(defeatLook(TowerTuning.defeatDelay).close == 1, "dark when the new body arrives")
+    assert(defeatLook(0.3).titleScale > 1 and math.abs(defeatLook(1.5).titleScale - 1) < 0.01, "the title settles")
+    assert(defeatLook(0.6).ash == true)
+end
+
+-- Reduced motion keeps the fades and drops everything that moves.
+for step = 0, 40 do
+    local look = defeatLook(step / 20, true)
+    assert(look.titleScale == 1 and look.ash == false, "moves with reduced motion")
+    assert(look.title == 0 or look.rule == 1, "the line does not grow")
+end
+assert(defeatLook(1, true).title == 1 and defeatLook(2, true).close == 1)
+
+-- The way out starts dark and ends clear.
+assert(Theme.defeatLift(0) == 1 and Theme.defeatLift(10) == 0)
+assert(Theme.defeatLift(0.1) > Theme.defeatLift(0.2))
+
+-- The middle of the screen belongs to the body, on phones and on desktops.
+for _, size in ipairs({{375, 667}, {667, 375}, {812, 375}, {1009, 418}, {1280, 720}, {1920, 1080}, {3440, 1440}}) do
+    local width, height = size[1], size[2]
+    local layout = Theme.defeatLayout(width, height)
+    for _, name in ipairs({"title", "rule", "note"}) do
+        local rect = layout[name]
+        assert(Theme.rectInside(rect, width, height), name .. " outside at " .. width)
+        assert(rect.y + rect.h <= height * 0.4 or rect.y >= height * 0.8, name .. " covers the body at " .. width)
+    end
+    assert(not Theme.rectsOverlap(layout.title, layout.rule), "the line crosses the title at " .. width)
+    -- About 0.72 of the height per capital letter in this font.
+    assert(layout.title.h * 0.8 * 0.72 * #Theme.copy.fallen <= layout.title.w, "the title does not fit at " .. width)
+end
+
+-- Dark and purple, and still easy to read.
+local function brightness(rgb: any): number
+    local function channel(value: number): number
+        local c = value / 255
+        return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+    end
+    return 0.2126 * channel(rgb[1]) + 0.7152 * channel(rgb[2]) + 0.0722 * channel(rgb[3])
+end
+do
+    local void, violet, lilac = Theme.paletteRgb.void, Theme.paletteRgb.violet, Theme.paletteRgb.lilac
+    assert(brightness(void) < 0.01, "the shade is not dark")
+    for _, rgb in ipairs({void, violet, lilac}) do
+        assert(rgb[3] > rgb[1] and rgb[1] > rgb[2], "not purple")
+    end
+    for _, rgb in ipairs({violet, lilac}) do
+        assert((brightness(rgb) + 0.05) / (brightness(void) + 0.05) >= 4.5, "hard to read")
+    end
+end
 
 print("Slice 0 UI checks passed")
