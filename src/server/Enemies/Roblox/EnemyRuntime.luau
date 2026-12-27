@@ -12,6 +12,7 @@ local EnemyService = require("../EnemyService")
 local ServiceTypes = require("../../ServiceTypes")
 local StalkerBody = require("./StalkerBody")
 local StalkerPose = require("../StalkerPose")
+local StalkerPresentation = require("../StalkerPresentation")
 local groundDash = require("../../Combat/Roblox/groundDash")
 
 local ENEMY_GROUP = "AscendEnemies"
@@ -135,6 +136,13 @@ local function create(hooks: Hooks): Runtime
         end
     end
 
+    -- One presentation attribute for the client animator. Combat poses still go through StalkerBody.
+    local function markPose(actor: Actor?, pose: StalkerPresentation.Pose)
+        if actor then
+            actor.body.model:SetAttribute("Pose", pose)
+        end
+    end
+
     local world: EnemyService.World = {
         now = function(): number
             return Workspace:GetServerTimeNow()
@@ -149,12 +157,16 @@ local function create(hooks: Hooks): Runtime
                 waypoints = {},
                 pathRequestedAt = -math.huge,
             }
+            markPose(actors[enemyId], StalkerPresentation.fromEvent("spawn"))
         end,
         removeBody = function(enemyId: string, died: boolean)
             local actor = actors[enemyId]
             if actor then
                 actors[enemyId] = nil
                 stopDash(actor)
+                if died then
+                    markPose(actor, StalkerPresentation.fromEvent("death"))
+                end
                 StalkerBody.remove(actor.body, died)
             end
         end,
@@ -175,6 +187,7 @@ local function create(hooks: Hooks): Runtime
                 actor.body.humanoid.WalkSpeed = speed
                 actor.body.humanoid.AutoRotate = true
                 actor.body.humanoid:MoveTo(nextStep(enemyId, actor, position :: any))
+                markPose(actor, StalkerPresentation.fromEvent("chase"))
             end
         end,
         halt = function(enemyId: string)
@@ -184,6 +197,7 @@ local function create(hooks: Hooks): Runtime
                 StalkerBody.clearMarkings(actor.body)
                 actor.body.humanoid.WalkSpeed = 0
                 actor.body.humanoid.AutoRotate = false
+                markPose(actor, StalkerPresentation.fromEvent("halt"))
             end
         end,
         face = function(enemyId: string, direction: vector)
@@ -198,12 +212,14 @@ local function create(hooks: Hooks): Runtime
             if actor then
                 stopDash(actor)
                 actor.cancelDash = groundDash(actor.body.root, direction, distance, duration)
+                markPose(actor, StalkerPresentation.fromEvent("lunge"))
             end
         end,
         pose = function(enemyId: string, poseId: StalkerPose.PoseId)
             local actor = actors[enemyId]
             if actor then
                 StalkerBody.pose(actor.body, poseId)
+                markPose(actor, StalkerPresentation.fromPoseId(poseId))
             end
         end,
     }
