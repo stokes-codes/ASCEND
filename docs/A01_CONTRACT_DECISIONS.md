@@ -46,7 +46,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 | C15 | A01 Studio gate vs feature start | Process, not a type change | Joshua decides whether G01/B01/U01 may start |
 | C16 | Block release | Needs decision | Add `released` on Block only |
 | C17 | Defeat signal to Tower | Needs decision | Boot-wired `OnPlayerDefeated` |
-| C18 | Floor-clear signal | Needs decision | Enemy side fires `OnEncounterCleared` once after the last wave |
+| C18 | Floor-clear signal | Needs decision | Enemy/Boss fires `OnEncounterCleared(encounterId)`; Tower maps the player |
 | C19 | Combat access to enemies | Needs decision | Keep target/damage/stagger APIs internal to server gameplay folders for Slice 0 |
 | C20 | Place check vs `shared/Powers` | Needs decision | Astra updates the allowlist when Powers land |
 | C21 | Boot check vs new modules | Needs decision | Astra updates boot tests when boot waits on more modules |
@@ -115,6 +115,8 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Recommendation.** Confirm the list, 8/s cap, and aim rules. Slice 0 may reject `Skill2`, `Skill3`, and `Ultimate` as `Unavailable` until those skills ship. Do not remove them from the type union.
 
+Dodge uses the same `aim` field: the client sends the current move vector, or facing if that vector is near zero. The server flattens Y, rejects NaN or infinite components, falls back to facing below `1e-3`, then normalizes. Dodge distance stays server-fixed. No extra remote field is added.
+
 **Why.** G01 and U01 need a stable action vocabulary. Slice 0 can lock unused skills without a contract edit. The 8/s cap is high enough for combo + dodge and low enough to bound spam.
 
 **Joshua:** Approve / Override: _______________
@@ -129,7 +131,7 @@ Approved rules stay unimplemented until handlers exist. Approval is not a claim 
 
 **Recommendation.** Confirm they stay separate. Adopt these prototype rules:
 
-- **Parry:** tap, 0.18 s server window plus configurable latency grace capped at 0.10 s, success negates that hit, stagger eligible non-Wardens, +8 mana, 1.40 s cooldown.
+- **Parry:** tap, 0.18 s server window plus configurable latency grace capped at 0.10 s, success negates that hit, stagger eligible non-Wardens, +8 mana, 1.40 s cooldown. Grace is computed only from server-side data, for example a clamped `Player:GetNetworkPing()`. `CombatAction` gains no client timestamp.
 - **Block:** hold, frontal damage ×0.50, move ×0.45, 8 mana/s drain, breaks at 0 mana.
 - Parry is the skill check. Block is the safer, costlier fallback.
 - Neither action is client-authoritative.
@@ -264,7 +266,7 @@ Rules:
 3. If Gold fails after XP succeeds, adapter returns the Gold failure. Tower does **not** advance. The adapter retries only the missing operation immediately, up to 3 times, with no extra client request. If those retries still fail, `CompleteFloor` returns the failure. A later `CompleteFloor` for the same `transactionId` retries only missing work and skips completed operations.
 4. Adapter returns `ok = true` only when both grants are done or already done (`Duplicate` counts as done).
 5. Tower then records floor completion. A second CompleteFloor for that ID returns `Duplicate`.
-6. Combat’s encounter callback is similarly narrow: `OnEncounterCleared(player, encounterId) -> ()`. Combat does not grant rewards.
+6. Encounter clear is **not** a Combat callback. C18 is the only clear signal: EnemyService or BossService raises `OnEncounterCleared(encounterId)`, and Tower looks up the bound player before granting. Combat does not grant rewards and does not fire `OnEncounterCleared`.
 7. Defeat does not start a grant. If a reservation exists for an uncleared encounter, release it and grant nothing for that encounter.
 8. Player leave cancels further retries. Clean up the in-memory ledger on leave, per the approved contract. Do not grant an unfinished encounter after leave.
 
@@ -350,7 +352,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Question.** Slice 0 Block is a hold, but `CombatAction` only carries `actionId`, `aim`, and `requestId`. How does the server learn the button was released?
 
-**Recommendation.** Add optional `released: boolean?` to `CombatAction`, valid only when `actionId` is `Block`. `released = true` ends Block. Any other action that sends `released` is `Invalid`. The server also ends Block on death, stun, 0 mana, or another accepted action. U01 sends press and release. The 8/s cap still applies.
+**Recommendation.** Add optional `released: boolean?` to `CombatAction`, valid only when `actionId` is `Block`. If `released` is present it must be `typeof == "boolean"`; any other type is `Invalid`. `released = true` ends Block. Any other action that sends `released` is `Invalid`. A release while the player is not blocking is a silent no-op, not `ActionRejected`, so a late release after a 0-mana break does not interrupt the HUD. The server also ends Block on death, stun, 0 mana, or another accepted action. U01 sends press and release. The 8/s cap still applies.
 
 **Why.** Without a release signal, hold Block cannot drop. A Block-only field keeps the approved action list closed.
 
@@ -362,7 +364,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Question.** C14 needs Tower to set `Defeat`, but no contract event tells Tower that Combat marked the player dead.
 
-**Recommendation.** Boot wires `OnPlayerDefeated(player, encounterId) -> ()` from Combat into Tower, beside C11’s `OnEncounterCleared`. Combat calls it once when health reaches 0. Tower then runs the C14 Defeat sequence. No client remote is added.
+**Recommendation.** Boot wires `OnPlayerDefeated(player, encounterId) -> ()` from Combat into Tower. This is separate from C18’s clear signal. Combat calls it once when health reaches 0. Tower then runs the C14 Defeat sequence. No client remote is added. Combat does not fire `OnEncounterCleared`.
 
 **Why.** “Tower listens” is not an interface. A narrow server callback keeps Combat as health owner and Tower as run owner.
 
@@ -374,7 +376,7 @@ D01 does not unblock those tasks in TASKS.md.
 
 **Question.** Can Tower clear a floor from `killedEnemyIds` or a momentary `GetAliveCount == 0`?
 
-**Recommendation.** No. After the last authored wave has spawned, EnemyService or BossService fires `OnEncounterCleared(player, encounterId)` once when no encounter enemies remain, including Burn kills. Tower ignores earlier zero counts. Duplicate clears are ignored.
+**Recommendation.** No. After the last authored wave has spawned, EnemyService or BossService fires `OnEncounterCleared(encounterId)` once when no encounter enemies remain, including Burn kills. The signal is keyed by `encounterId` only, because `SpawnEncounter` has no player argument. Tower owns the run and `BindEncounter` state, looks up the bound player, then runs the C11 grant. Tower ignores earlier zero counts. Duplicate clears are ignored. Combat does not relay or fire this signal.
 
 **Why.** Slice 0 has two waves and delayed Burn deaths. A single server clear event prevents a false clear and a missed clear.
 

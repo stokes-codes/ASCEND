@@ -82,8 +82,8 @@ Slice 0 ships Flame’s identity, not the full Milestone 1 kit. Skill2, Skill3, 
 | Action | Slice 0 behavior | Mana | Cooldown |
 |---|---|---|---|
 | Basic | Three-hit combo. Hits 1–2 are short forward swipes. Hit 3 is a wider Flame burst. Combo resets after 0.70 s without a Basic. | 0 | 0.28 s between hits |
-| Dodge | 12-stud dash over 0.28 s. Direction is the client’s current move vector, or facing if the move vector is near zero. I-frames for 0.22 s starting 0.04 s after accept. | 10 | 1.10 s |
-| Parry | 0.18 s timed window on the server, plus a configurable latency grace capped at 0.10 s. Success: negate the triggering hit, stagger the attacker 0.80 s, restore 8 mana. Fail: recover 0.35 s, no i-frames. | 0 | 1.40 s |
+| Dodge | 12-stud dash over 0.28 s. Client sends the current move vector in `aim`, or facing if the move vector is near zero. Server flattens Y, rejects NaN/infinite values, normalizes, falls back to facing below `1e-3`, and keeps the 12-stud distance server-fixed. I-frames for 0.22 s starting 0.04 s after accept. | 10 | 1.10 s |
+| Parry | 0.18 s timed window on the server, plus a configurable latency grace capped at 0.10 s. Grace uses server-side data only, such as clamped `Player:GetNetworkPing()`. No client timestamp is sent. Success: negate the triggering hit, stagger the attacker 0.80 s, restore 8 mana. Fail: recover 0.35 s, no i-frames. | 0 | 1.40 s |
 | Block | Hold. Incoming frontal damage ×0.50. Move speed ×0.45. Drain 8 mana per second while held. Ends on release, death, stun, 0 mana, or another accepted action. | drain | none while held |
 | Skill1 **Cinder Sweep** | 70° cone, 16 studs, one pulse. Direct hit 22. Applies **Burn** 4 damage/s for 3 s, ticking once per second. | 22 | 5.0 s |
 | Skill2 | Locked in Slice 0 | — | — |
@@ -160,8 +160,8 @@ Placeholder look: tall charcoal humanoid, hollow chest glow, no copied silhouett
 
 Matches approved v0.1 contracts:
 
-- Client sends `CombatAction` with `actionId`, `aim`, optional `requestId`.
-- Server validates type, rate (8 actions/s), state, cooldown, mana, phase, and aim (`Vector3`, finite, magnitude ≥ `1e-3`, then normalize).
+- Client sends `CombatAction` with `actionId`, `aim`, optional `requestId`. Dodge puts the move vector, or facing, in `aim`.
+- Server validates type, rate (8 actions/s), state, cooldown, mana, phase, and aim (`Vector3`, finite, magnitude ≥ `1e-3`, then normalize). Dodge aim is flattened on Y before that check.
 - Server creates attack IDs. `CombatService.ApplyDamage` resolves hits.
 - Rejected combat actions send rate-limited `ActionRejected`.
 - `CombatService` owns health, mana, dodge/parry/block windows, and i-frames.
