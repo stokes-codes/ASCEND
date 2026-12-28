@@ -20,7 +20,11 @@ end
 export type Cast = (from: vector, move: vector) -> (number?, vector?)
 
 -- The ground a dodge covers this frame. It stops in front of a wall it meets and slides along a slanted one.
-local function step(position: vector, direction: vector, elapsed: number, deltaTime: number, cast: Cast): vector
+-- `height` is where the body is now, not where the dodge began: a ramp it already climbed is no wall.
+local function step(
+    position: vector, height: number, direction: vector, elapsed: number, deltaTime: number, cast: Cast
+): vector
+    local from = vector.create(position.x, height, position.z)
     local moved = vector.zero
     local remaining = direction * advance(elapsed, deltaTime)
     -- Twice is enough for a corner: the second wall ends the move.
@@ -30,7 +34,7 @@ local function step(position: vector, direction: vector, elapsed: number, deltaT
             break
         end
         local forward = remaining / length
-        local free, normal = cast(position + moved, remaining)
+        local free, normal = cast(from + moved, remaining)
         if not free or not normal then
             return moved + remaining
         end
