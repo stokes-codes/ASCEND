@@ -86,3 +86,9 @@ Claude confirmed whole-part tinting. Require separate LeftForearm and
 RightForearm parts under their corresponding source arms for this draft.
 Other naming needs explicit mapping review. A material slot alone cannot
 isolate a warning color. Verify tint, casting hand and facing in Studio.
+
+C26 proposes twelve solid rail proxies, 4 studs high and 1 stud thick,
+along the outside of the Floor 3 cross. The test samples both axes, exposed
+edges, bridge mouths and 10-stud outward retreats from ±22. These are proposed
+dimensions only. Claude and ART-02 should verify server ray height, query
+filters, corner clearance, camera and traversal in Studio.

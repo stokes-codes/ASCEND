@@ -101,3 +101,36 @@ end
 b.exit()
 assert(not next(b.live))
 print("C25 offline Floors 3-5 passed")
+
+-- Proposed collision rails on the exposed edges of the cross, never across
+-- a bridge mouth. Each row is a center and full size, in studs.
+local rails: {{vector}} = {}
+for _, sign in {-1, 1} do
+    for _, side in {-1, 1} do
+        table.insert(rails, {v(24*sign,2,12.5*side), v(24,4,1)})
+        table.insert(rails, {v(12.5*side,2,24*sign), v(1,4,24)})
+    end
+    table.insert(rails, {v(36.5*sign,2,0), v(1,4,24)})
+    table.insert(rails, {v(0,2,36.5*sign), v(24,4,1)})
+end
+local function blocked(p: vector): boolean
+    for _, rail in rails do
+        local d, half = p - rail[1], rail[2] * 0.5
+        if math.abs(d.x) <= half.x and math.abs(d.y) <= half.y and math.abs(d.z) <= half.z then
+            return true
+        end
+    end
+    return false
+end
+for _, sign in {-1, 1} do
+    for offset = -35, 35 do
+        assert(not blocked(v(offset,2,0)) and not blocked(v(0,2,offset)))
+        local edge = if math.abs(offset) <= 12 then 36.5 else 12.5
+        for _, y in {0,2,4} do
+            assert(blocked(v(offset,y,sign*edge)) and blocked(v(sign*edge,y,offset)))
+        end
+    end
+    local retreat = v(sign*32,0,0)
+    assert(fits(3, retreat) and not blocked(retreat))
+end
+print("C26 proposed Floor 3 rail checks passed")
