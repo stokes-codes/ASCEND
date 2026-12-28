@@ -116,9 +116,16 @@ local function new()
     -- The room the player stands in, once the server has moved them and it has arrived here.
     local function hasArrived(root: BasePart): boolean
         for _, folder in Workspace:GetChildren() do
-            local room = if folder:IsA("Folder") then folder:FindFirstChild("CinderLanding") else nil
-            if room and room:IsA("Model") and (room:GetPivot().Position - root.Position).Magnitude < ARRIVE_DISTANCE then
-                return true
+            if not folder:IsA("Folder") then
+                continue
+            end
+            -- Every player in the tower has a room of this name.
+            for _, room in folder:GetChildren() do
+                -- The middle of the model will not do: effect parts parked at the world origin pull it away.
+                local floor = if room.Name == "CinderLanding" then room:FindFirstChild("Floor") else nil
+                if floor and floor:IsA("BasePart") and (floor.Position - root.Position).Magnitude < ARRIVE_DISTANCE then
+                    return true
+                end
             end
         end
         return false
