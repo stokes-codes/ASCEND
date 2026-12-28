@@ -441,7 +441,9 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
         _add_box(bm, (dx, 0.0, -3.0), (2.2, 24.0, 3.2), mat_idx=1)
     for dy in (-8.0, 8.0):
         _add_box(bm, (0.0, dy, -4.4), (22.0, 2.0, 2.6), mat_idx=1)
-    _add_box(bm, (0.0, 0.0, 0.012), (0.32, 20.0, 0.02), mat_idx=2)  # Thin matte center line
+    # Subtle matte-gold side border inlays along bridge edges (avoiding center road-stripe look).
+    for dx in (-10.6, 10.6):
+        _add_box(bm, (dx, 0.0, 0.012), (0.24, 22.8, 0.024), mat_idx=2)
     meshes["span_bridge_segment"] = _finalize_mesh("span_bridge_segment", bm, [mats["floor"], mats["basalt"], mats["gold"]])
 
     # 3. Simple flat dark visual shaft surface (Z=-6.0; visual depth only, zero pit geometry).
@@ -585,11 +587,15 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         bpy.ops.object.mode_set(mode="OBJECT")
 
     # Separate simple greybox CollisionProxies (floor cross, 4.5-stud edge walls, posts, outer walls).
+    # Hidden in renders and viewports so Proxy_Floor_NS/EW never Z-fight or darken bridge floors!
+    cols["CollisionProxies"].hide_render = True
     for pname, center, size in COLLISION_PROXIES:
         bm = bmesh.new()
         _add_box(bm, center, size)
         pmesh = _finalize_mesh(pname, bm, [])
         pobj = bpy.data.objects.new(pname, pmesh)
+        pobj.hide_render = True
+        pobj.hide_viewport = True
         cols["CollisionProxies"].objects.link(pobj)
 
     if total_tris > BUDGET["maxEnvironmentTriangles"]:
