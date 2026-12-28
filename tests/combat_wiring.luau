@@ -1,14 +1,20 @@
 -- Tests run through check_wiring.py. No fake services are in the Rojo project.
 local Lifecycle = require("../../../shared/Lifecycle")
 local function signal()
-    local callbacks = {}
+    -- C22 registers Sanctuary before PlayerSpawn. Hash iteration scrambled that order.
+    local callbacks, order = {}, {}
     return {
         Connect = function(_, fn)
-            callbacks[fn] = true
-            return {Disconnect = function() callbacks[fn] = nil end}
+            local connection = {}
+            table.insert(order, connection)
+            callbacks[connection] = fn
+            return {Disconnect = function() callbacks[connection] = nil end}
         end,
         fire = function(...)
-            for fn in callbacks do fn(...) end
+            for i = 1, #order do
+                local fn = callbacks[order[i]]
+                if fn then fn(...) end
+            end
         end,
         empty = function() return next(callbacks) == nil end,
     }

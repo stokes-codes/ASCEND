@@ -322,7 +322,8 @@ unchanged. No Studio playtest is claimed.
   gate and server replay. Verify stale delivery, owner isolation, the victory
   grace period and unchanged rewards in simulated play.
 - [x] Build an isolated [Studio recovery test](../tests/README.md#c13-missed-snapshot-test).
-- [ ] Record both PASS lines and return delay per player in single-client and
+- [x] Solo on 6e9a045 passed all four checks (+0.440 s). See [evidence](../tests/README.md#studio-evidence-2026-12-28-utc).
+- [ ] Resolve join timeout and late reward observation, then repeat in
   two-client Studio sessions. Pending victory and explicit return payloads
   still require owner approval. Keep Bootstrap off.
 - [x] Align the C13 observer with the #66 Progress panel and check displayed
