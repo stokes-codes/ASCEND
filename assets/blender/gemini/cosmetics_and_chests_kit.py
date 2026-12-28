@@ -501,9 +501,8 @@ def _add_arc_wedge(
     for i in range(4):
         j = (i + 1) % 4
         faces.append(bm.faces.new([bot[i], bot[j], top[j], top[i]]))
-    mid_a = 0.5 * (a0 + a1)
-    mid_r = 0.5 * (inner_r + outer_r)
-    center = (mid_r * math.cos(mid_a), mid_r * math.sin(mid_a), 0.0)
+    all_verts = bot + top
+    center = tuple(sum(v.co[c] for v in all_verts) / len(all_verts) for c in range(3))
     for f in faces:
         f.material_index = mat_idx
         f.smooth = False
@@ -565,14 +564,16 @@ def _build_pilgrim_stitch(col: Any) -> tuple[list[Any], int]:
 
 def _build_single_cuff(name: str, col: Any, mats: Sequence[Any]) -> tuple[Any, int]:
     bm = bmesh.new()
-    # 6 overlapping annular wedges around Z: outer R=0.45 -> diameter 0.90 exact, height 0.35 exact
+    # 6 overlapping annular wedges around Z: outer R=0.45 -> diameter 0.90 exact, height 0.35 exact.
+    # Stagger alternate wedge heights by 0.008 so overlapping tops/bottoms never Z-fight.
     for i in range(6):
         a0 = i * 60.0 - 2.0
         a1 = (i + 1) * 60.0 + 2.0
-        _add_arc_wedge(bm, 0.36, 0.45, 0.35, a0, a1, mat_idx=0)
-    # 2 vertical muted stitch strips overlapping cuff front/back within R<=0.45
-    _add_box(bm, (0.0, -0.415, 0.0), (0.06, 0.06, 0.33), mat_idx=2)
-    _add_box(bm, (0.0, 0.415, 0.0), (0.06, 0.06, 0.33), mat_idx=1)
+        h = 0.35 if i % 2 == 0 else 0.334
+        _add_arc_wedge(bm, 0.36, 0.45, h, a0, a1, mat_idx=0)
+    # 2 vertical muted stitch strips inset vertically by 0.02 from cuff top/bottom (zero coplanar Z-fight).
+    _add_box(bm, (0.0, -0.412, 0.0), (0.06, 0.064, 0.30), mat_idx=2)
+    _add_box(bm, (0.0, 0.412, 0.0), (0.06, 0.064, 0.30), mat_idx=1)
     return _finalize_obj(name, bm, mats, col)
 
 
@@ -682,63 +683,63 @@ def _build_earned_reward_chest(col_visual: Any, col_proxy: Any, chest_state: str
 
     measured: dict[str, int] = {}
 
-    # 1. ChestBase (pivot 0, 0, 0; flush at Z=0.0; hollow top recess Z=0.88..1.05)
+    # 1. ChestBase (pivot 0, 0, 0; flush at Z=0.0; hollow top recess Z=0.88..1.05; >=0.02 offsets on overlaps)
     bm_base = bmesh.new()
-    # Solid lower core (Z in [0.0, 0.88])
-    _add_box(bm_base, (0.0, 0.0, 0.44), (2.24, 1.38, 0.88), mat_idx=0)
+    # Solid lower core (Z in [0.02, 0.88]; plinth carries exact floor seat Z=0.0)
+    _add_box(bm_base, (0.0, 0.0, 0.45), (2.20, 1.34, 0.86), mat_idx=0)
     # Plinth skirt flush at Z=0.0 (Z in [0.0, 0.14])
-    _add_box(bm_base, (0.0, 0.0, 0.07), (2.38, 1.48, 0.14), mat_idx=1)
-    # 4 overlapping upper perimeter walls forming interior recess (Z in [0.84, 1.05])
-    _add_box(bm_base, (-1.03, 0.0, 0.945), (0.18, 1.38, 0.21), mat_idx=0)
-    _add_box(bm_base, (1.03, 0.0, 0.945), (0.18, 1.38, 0.21), mat_idx=0)
-    _add_box(bm_base, (0.0, -0.61, 0.945), (2.24, 0.16, 0.21), mat_idx=0)
-    _add_box(bm_base, (0.0, 0.61, 0.945), (2.24, 0.16, 0.21), mat_idx=0)
-    # 4 gothic iron corner straps (full height 0.0..1.05, inside +/-1.20 x +/-0.75)
-    for sx in (-1.06, 1.06):
-        for sy in (-0.64, 0.64):
-            _add_box(bm_base, (sx, sy, 0.525), (0.28, 0.22, 1.05), mat_idx=1)
-    # 2 side carry-ring brackets (each: plate + top bar + bottom bar + pull handle)
+    _add_box(bm_base, (0.0, 0.0, 0.07), (2.34, 1.44, 0.14), mat_idx=1)
+    # 4 overlapping upper perimeter walls (staggered depths & heights so zero coplanar faces)
+    _add_box(bm_base, (-1.01, 0.0, 0.945), (0.18, 1.30, 0.21), mat_idx=0)
+    _add_box(bm_base, (1.01, 0.0, 0.945), (0.18, 1.30, 0.21), mat_idx=0)
+    _add_box(bm_base, (0.0, -0.59, 0.935), (2.16, 0.16, 0.19), mat_idx=0)
+    _add_box(bm_base, (0.0, 0.59, 0.935), (2.16, 0.16, 0.19), mat_idx=0)
+    # 4 gothic iron corner straps (bottom Z=0.02, top Z=1.07 -> 0.02 proud of wall top, zero Z-fight w/ plinth)
+    for sx in (-1.05, 1.05):
+        for sy in (-0.63, 0.63):
+            _add_box(bm_base, (sx, sy, 0.545), (0.28, 0.22, 1.05), mat_idx=1)
+    # 2 side carry-ring brackets (each: plate + top bar + bottom bar + pull handle, staggered X/Y)
     for side in (-1.0, 1.0):
-        px = side * 1.13
+        px = side * 1.12
         hx = side * 1.175
         _add_box(bm_base, (px, 0.0, 0.62), (0.08, 0.34, 0.28), mat_idx=2)
         _add_box(bm_base, (hx, -0.11, 0.54), (0.05, 0.05, 0.20), mat_idx=2)
         _add_box(bm_base, (hx, 0.11, 0.54), (0.05, 0.05, 0.20), mat_idx=2)
-        _add_box(bm_base, (hx, 0.0, 0.45), (0.05, 0.26, 0.05), mat_idx=2)
-    # Front escutcheon lock plate (overlaps front wall at Y=-0.69, outer face at Y=-0.74)
-    _add_box(bm_base, (0.0, -0.71, 0.86), (0.46, 0.06, 0.36), mat_idx=2)
-    # Rear hinge barrels (overlap rear wall top at Y=+0.69..0.75, Z=1.03)
+        _add_box(bm_base, (hx + side * 0.006, 0.0, 0.43), (0.05, 0.26, 0.05), mat_idx=2)
+    # Front escutcheon lock plate (overlaps front wall, proud at Y=-0.745)
+    _add_box(bm_base, (0.0, -0.71, 0.86), (0.46, 0.07, 0.36), mat_idx=2)
+    # Rear hinge barrels (overlap rear wall top at Y=+0.67..0.75, Z=1.03)
     for hx in (-0.62, 0.62):
         _add_box(bm_base, (hx, 0.71, 1.02), (0.28, 0.08, 0.08), mat_idx=1)
     base_obj, measured["ChestBase"] = _finalize_obj("ChestBase", bm_base, [ironwood, slate, bronze], col_visual, (0.0, 0.0, 0.0))
 
     # 2. ChestLid (local space relative to rear hinge CHEST_HINGE_BLENDER = (0.0, 0.72, 1.05))
     bm_lid = bmesh.new()
-    # Lower lid rim slab (Z_local 0.0..0.14, Y_local -1.45..0.01)
-    _add_box(bm_lid, (0.0, -0.72, 0.07), (2.36, 1.46, 0.14), mat_idx=0)
-    # Stepped gothic barrel arch vault (Z_local up to 0.55)
-    _add_box(bm_lid, (0.0, -0.72, 0.22), (2.26, 1.24, 0.20), mat_idx=0)
-    _add_box(bm_lid, (0.0, -0.72, 0.37), (2.24, 0.86, 0.18), mat_idx=0)
-    _add_box(bm_lid, (0.0, -0.72, 0.49), (2.22, 0.46, 0.12), mat_idx=0)
-    # Left & right bevel slope shoulders overlapping core
-    _add_box(bm_lid, (0.0, -1.16, 0.31), (2.22, 0.44, 0.16), (0.48, 0.0, 0.0), mat_idx=0)
-    _add_box(bm_lid, (0.0, -0.28, 0.31), (2.22, 0.44, 0.16), (-0.48, 0.0, 0.0), mat_idx=0)
-    # 3 arched iron bands across lid
-    for bx in (-0.96, 0.0, 0.96):
-        _add_box(bm_lid, (bx, -1.33, 0.16), (0.16, 0.26, 0.32), mat_idx=1)
-        _add_box(bm_lid, (bx, -0.72, 0.44), (0.16, 0.98, 0.22), mat_idx=1)
-        _add_box(bm_lid, (bx, -0.11, 0.16), (0.16, 0.26, 0.32), mat_idx=1)
-    # Front latch lip overlapping lid front
-    _add_box(bm_lid, (0.0, -1.43, 0.04), (0.34, 0.08, 0.20), mat_idx=2)
+    # Lower lid rim slab (Z_local 0.02..0.16, Y_local -1.45..0.01)
+    _add_box(bm_lid, (0.0, -0.72, 0.09), (2.36, 1.46, 0.14), mat_idx=0)
+    # Stepped gothic barrel arch vault (staggered X widths by 0.04 to eliminate coplanar sides)
+    _add_box(bm_lid, (0.0, -0.72, 0.23), (2.28, 1.24, 0.20), mat_idx=0)
+    _add_box(bm_lid, (0.0, -0.72, 0.38), (2.22, 0.86, 0.18), mat_idx=0)
+    _add_box(bm_lid, (0.0, -0.72, 0.50), (2.16, 0.46, 0.12), mat_idx=0)
+    # Left & right bevel slope shoulders (tucked 0.04 inside vault X)
+    _add_box(bm_lid, (0.0, -1.16, 0.32), (2.12, 0.44, 0.16), (0.48, 0.0, 0.0), mat_idx=0)
+    _add_box(bm_lid, (0.0, -0.28, 0.32), (2.12, 0.44, 0.16), (-0.48, 0.0, 0.0), mat_idx=0)
+    # 3 arched iron bands across lid (proud of vault by >= 0.02 in Y and Z)
+    for bx in (-0.94, 0.0, 0.94):
+        _add_box(bm_lid, (bx, -1.35, 0.17), (0.16, 0.26, 0.32), mat_idx=1)
+        _add_box(bm_lid, (bx, -0.72, 0.46), (0.18, 1.02, 0.22), mat_idx=1)
+        _add_box(bm_lid, (bx, -0.09, 0.17), (0.16, 0.26, 0.32), mat_idx=1)
+    # Front latch lip proud of front iron band
+    _add_box(bm_lid, (0.0, -1.45, 0.05), (0.34, 0.09, 0.20), mat_idx=2)
     lid_obj, measured["ChestLid"] = _finalize_obj("ChestLid", bm_lid, [ironwood, slate, bronze], col_visual, CHEST_HINGE_BLENDER)
     if chest_state == "open":
         lid_obj.rotation_euler = (math.radians(CHEST_OPEN_ANGLE_DEG), 0.0, 0.0)
 
-    # 3. ChestLockSigil (PURE WHITE untextured; proud of front escutcheon; visible 0 & +-40 deg)
+    # 3. ChestLockSigil (PURE WHITE untextured; proud of front escutcheon; staggered Y faces)
     bm_sigil = bmesh.new()
-    _add_box(bm_sigil, (0.0, 0.01, 0.0), (0.20, 0.09, 0.28), mat_idx=0)
-    _add_box(bm_sigil, (0.0, -0.01, 0.0), (0.22, 0.07, 0.22), (0.0, math.radians(45.0), 0.0), mat_idx=0)
-    _add_box(bm_sigil, (0.0, -0.02, 0.0), (0.08, 0.06, 0.32), mat_idx=0)
+    _add_box(bm_sigil, (0.0, 0.02, 0.0), (0.20, 0.08, 0.28), mat_idx=0)
+    _add_box(bm_sigil, (0.0, -0.015, 0.0), (0.22, 0.07, 0.22), (0.0, math.radians(45.0), 0.0), mat_idx=0)
+    _add_box(bm_sigil, (0.0, -0.045, 0.0), (0.08, 0.06, 0.32), mat_idx=0)
     sigil_obj, measured["ChestLockSigil"] = _finalize_obj("ChestLockSigil", bm_sigil, [white_tint], col_visual, (0.0, -0.78, 1.02))
 
     # 4. ChestInteriorGlow (PURE WHITE untextured; recessed inside hollow base walls)

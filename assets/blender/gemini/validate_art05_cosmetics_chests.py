@@ -103,6 +103,8 @@ def check_ast() -> None:
     assert "recalc_face_normals" not in code_attrs, "Forbidden global recalc_face_normals call"
     assert "_enforce_outward_normals" in func_defs, "Missing _enforce_outward_normals helper"
     assert has_hide_render and has_hide_viewport, "CollisionProxies must set both hide_render and hide_viewport"
+    arc_src = ast.get_source_segment(source, func_defs["_add_arc_wedge"]) or ""
+    assert "all_verts" in arc_src and "mid_r" not in arc_src, "_add_arc_wedge must use true vertex centroid (not mid_r approx)"
 
     for builder_name in ("_add_box", "_add_prism", "_add_frustum", "_add_triangular_patch", "_add_arc_wedge"):
         fn = func_defs.get(builder_name)
