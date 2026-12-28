@@ -323,3 +323,12 @@ unchanged. No Studio playtest is claimed.
   wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
 - [ ] Capture solo and two-client Studio evidence, device measurements and
   durable admission coverage. Keep live activation off.
+
+### Floor 1 Stalker attack motion — draft
+
+Client-only `Weld.C1` follow-through for HollowStalker swipe and lunge. Player
+attack swings, `PlayerMotion.luau`, server tell timing, `StalkerPose` shapes,
+`StalkerBody.luau`, Bootstrap and Slice0UI stay unchanged. Headless
+`tests/animation.luau` covers tell cleanliness, distinct recover arcs, reduced
+motion, interrupt continuity and table reuse. Studio visual preview and
+playtest remain open. Live Bootstrap stays inactive.
