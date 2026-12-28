@@ -357,7 +357,7 @@ assert(inlineCalls == 1 and #timers == 0 and reports[#reports] == "PublishSchedu
 inlineRuntime.stop()
 -- A failed join timer or failed retry timer must not turn the next
 -- successful grant into a refresh-only pass while older debt is pending.
-for uid = 95, 96 do
+for uid = 95, 97 do
     local joining = {UserId = uid}
     assert(journal.enqueue(uid, "prior", 48, 40).ok)
     local failSchedule = uid == 95
@@ -380,9 +380,19 @@ for uid = 95, 96 do
         offline = false
     end
     assert(failures == 1 and #timers == 0 and sent == 0)
-    failSchedule = false
+    failSchedule = uid == 97
     local baseline = writes
     assert(interrupted.grantEncounterRewards(joining, "next", 48, 40).ok)
+    if uid == 97 then
+        -- Registration fails again after the new payment commits. Even a
+        -- duplicate grant must re-arm the missed scan without paying twice.
+        assert(failures == 2 and sent == 0 and #timers == 0)
+        assert(writes == baseline + 2 and disk["profile/97"].profile.gold == 40)
+        failSchedule = false
+        local duplicate = interrupted.grantEncounterRewards(joining, "next", 48, 40)
+        assert(not duplicate.ok and duplicate.reason == "Duplicate")
+        assert(writes == baseline + 2 and #timers == 1)
+    end
     tick()
     local settled = interrupted.service.GetProfile(joining)
     assert(settled and settled.gold == 80 and settled.level == 3 and settled.xp == 1)
