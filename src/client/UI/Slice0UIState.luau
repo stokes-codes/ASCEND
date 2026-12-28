@@ -264,6 +264,62 @@ function UIState.canSendSnapshotRequest(nowClock: number, lastSentAt: number): b
     return nowClock - lastSentAt >= UIState.snapshotRequestCooldown()
 end
 
+function UIState.initialSnapshotDelay(): number
+    return 3
+end
+
+function UIState.initialSnapshotRetryLimit(): number
+    return 6
+end
+
+function UIState.initialSnapshotRetryDeadline(): number
+    return UIState.initialSnapshotDelay() + UIState.snapshotRequestCooldown() * UIState.initialSnapshotRetryLimit()
+end
+
+function UIState.shouldKeepInitialSnapshotRetry(
+    hasState: boolean,
+    guiAlive: boolean,
+    elapsedSinceListen: number,
+    attempts: number
+): boolean
+    if hasState or not guiAlive then
+        return false
+    end
+    if type(elapsedSinceListen) ~= "number" or not isFinite(elapsedSinceListen) then
+        return false
+    end
+    if type(attempts) ~= "number" or not isFinite(attempts) then
+        return false
+    end
+    if attempts >= UIState.initialSnapshotRetryLimit() then
+        return false
+    end
+    return elapsedSinceListen < UIState.initialSnapshotRetryDeadline()
+end
+
+function UIState.shouldRequestInitialSnapshot(
+    hasState: boolean,
+    elapsedSinceListen: number,
+    nowClock: number,
+    lastSentAt: number,
+    hasRemote: boolean,
+    attempts: number
+): boolean
+    if hasState or not hasRemote then
+        return false
+    end
+    if type(elapsedSinceListen) ~= "number" or not isFinite(elapsedSinceListen) then
+        return false
+    end
+    if type(attempts) ~= "number" or attempts >= UIState.initialSnapshotRetryLimit() then
+        return false
+    end
+    if elapsedSinceListen < UIState.initialSnapshotDelay() then
+        return false
+    end
+    return UIState.canSendSnapshotRequest(nowClock, lastSentAt)
+end
+
 function UIState.shouldRequestVictorySnapshot(
     phase: RunPhase,
     returnsAt: number?,

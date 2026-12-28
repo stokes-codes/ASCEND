@@ -141,6 +141,18 @@ inactive. Studio playtest remains unrun.
 Follow-up: ability slots use drawn sword, dash, shield, diamond, and cross
 icons, and the compact Shop tab strip sits below the 48×48 close button.
 
+### U01 Floor 1 HUD polish follow-up
+
+Client UI only. Ability slots now map `Parry` (`F`) to a ring and `Block`
+(`Q`) to the gothic shield, matching the D04 frontal-ring and shield glyphs.
+Missed join snapshots retry the existing C13 `RequestSnapshot` after the
+3-second wait, on the client cooldown, until the first state arrives, the
+retry bound is reached, or the HUD tears down. The Result panel keeps the
+victory countdown and Skip inside its bounds on desktop and mobile. Icon
+fade descendant lists are cached per slot, and the enemy health track keeps
+one stroke. C13 node names stay compatible. Live Bootstrap stays inactive.
+Studio playtest remains unrun.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests

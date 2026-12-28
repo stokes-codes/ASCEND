@@ -117,8 +117,8 @@ Theme.actionGlyphs = table.freeze({
 Theme.actionIconKinds = table.freeze({
 	Basic = "sword",
 	Dodge = "dash",
-	Parry = "shield",
-	Block = "diamond",
+	Parry = "ring",
+	Block = "shield",
 	Skill1 = "cross",
 } :: { [string]: string })
 
@@ -380,10 +380,17 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 	shopH = math.max(math.min(220, availableH), shopH)
 	local shopY = sanctTop + math.max(0, math.floor((availableH - shopH) / 2))
 
-	local resultH = math.min(if compact then 168 else 200, math.floor(viewH * 0.40))
+	local resultMinH = Theme.resultPanelMinHeight()
+	local resultH = math.max(resultMinH, math.min(if compact then 188 else 200, math.floor(viewH * 0.40)))
+	if resultH > viewH - margin * 2 then
+		resultH = math.max(resultMinH, viewH - margin * 2)
+	end
 	local resultY = math.max(topReserve, math.floor((viewH - resultH) / 2))
 	if resultY + resultH > viewH - bottomReserve then
 		resultY = math.max(margin, viewH - bottomReserve - resultH)
+	end
+	if resultY + resultH > viewH - margin then
+		resultY = math.max(margin, viewH - margin - resultH)
 	end
 
 	return {
@@ -476,6 +483,52 @@ end
 
 function Theme.skipMinSize(): (number, number)
 	return 48, 48
+end
+
+function Theme.resultPanelMinHeight(): number
+	return 176
+end
+
+function Theme.resultPanelMaxSize(): (number, number)
+	return 460, 220
+end
+
+export type ResultChrome = {
+	countdown: LayoutRect,
+	countdownText: LayoutRect,
+	skip: LayoutRect,
+}
+
+function Theme.resultChromeLayout(panelW: number, panelH: number): ResultChrome
+	local width = if type(panelW) == "number" and panelW > 0 then panelW else 460
+	local height = if type(panelH) == "number" and panelH > 0 then panelH else Theme.resultPanelMinHeight()
+	local pad = 12
+	local skipW = 108
+	local skipH = 52
+	local skipX = math.max(pad, width - pad - skipW)
+	local skipY = math.max(pad, height - pad - skipH)
+	local countdownW = math.max(48, skipX - pad - 8)
+	local countdownY = skipY + 4
+	local textY = countdownY + 24
+	if textY + 20 > height - 8 then
+		textY = math.max(pad, height - 8 - 20)
+	end
+	return {
+		countdown = { x = pad, y = countdownY, w = countdownW, h = 18 },
+		countdownText = { x = pad, y = textY, w = countdownW, h = 20 },
+		skip = { x = skipX, y = skipY, w = skipW, h = skipH },
+	}
+end
+
+function Theme.resultChromeFits(panelW: number, panelH: number): boolean
+	local chrome = Theme.resultChromeLayout(panelW, panelH)
+	local width = if type(panelW) == "number" and panelW > 0 then panelW else 460
+	local height = if type(panelH) == "number" and panelH > 0 then panelH else Theme.resultPanelMinHeight()
+	return Theme.rectInside(chrome.countdown, width, height)
+		and Theme.rectInside(chrome.countdownText, width, height)
+		and Theme.rectInside(chrome.skip, width, height)
+		and chrome.skip.h >= 48
+		and chrome.skip.w >= 48
 end
 
 function Theme.tellCue(tellId: string, narrow: boolean): string
@@ -1059,12 +1112,34 @@ local function paintIconPart(
 	return part
 end
 
+local actionIconFadeTargets: { [any]: { any } } = {}
+
+function Theme.forgetActionIconFadeTargets(icon: any)
+	if icon ~= nil then
+		actionIconFadeTargets[icon] = nil
+	end
+end
+
+function Theme.rememberActionIconFadeTargets(icon: any)
+	if icon == nil then
+		return
+	end
+	local targets = {}
+	if Theme.hasRobloxVisuals() then
+		for _, child in ipairs(icon:GetDescendants()) do
+			table.insert(targets, child)
+		end
+	end
+	actionIconFadeTargets[icon] = targets
+end
+
 function Theme.paintActionIcon(parent: any, actionId: string)
 	if not Theme.hasRobloxVisuals() or parent == nil then
 		return
 	end
 	local existing = parent:FindFirstChild("Icon")
 	if existing ~= nil then
+		Theme.forgetActionIconFadeTargets(existing)
 		existing:Destroy()
 	end
 	local icon = Instance.new("Frame")
@@ -1098,18 +1173,21 @@ function Theme.paintActionIcon(parent: any, actionId: string)
 		paintIconPart(icon, "Point", UDim2.fromScale(0.34, 0.34), UDim2.fromScale(0.50, 0.72), 45, "ivory", 2)
 		paintIconPart(icon, "Boss", UDim2.fromScale(0.18, 0.18), UDim2.fromScale(0.50, 0.44), 0, "obsidian", 99)
 		paintIconPart(icon, "Ridge", UDim2.fromScale(0.08, 0.42), UDim2.fromScale(0.50, 0.46), 0, "silverDeep", 2)
-	elseif kind == "diamond" then
-		paintIconPart(icon, "Outer", UDim2.fromScale(0.46, 0.46), UDim2.fromScale(0.50, 0.50), 45, "ivory", 3)
-		paintIconPart(icon, "Inner", UDim2.fromScale(0.24, 0.24), UDim2.fromScale(0.50, 0.50), 45, "obsidian", 2)
-		paintIconPart(icon, "Core", UDim2.fromScale(0.12, 0.12), UDim2.fromScale(0.50, 0.50), 45, "pearl", 2)
-		paintIconPart(icon, "North", UDim2.fromScale(0.08, 0.16), UDim2.fromScale(0.50, 0.16), 0, "silver", 2)
-		paintIconPart(icon, "South", UDim2.fromScale(0.08, 0.16), UDim2.fromScale(0.50, 0.84), 0, "silver", 2)
+	elseif kind == "ring" then
+		local ring =
+			paintIconPart(icon, "Ring", UDim2.fromScale(0.70, 0.70), UDim2.fromScale(0.50, 0.50), 0, "ivory", 99)
+		if ring ~= nil then
+			Theme.applyStroke(ring, "pearl", 1.4)
+		end
+		paintIconPart(icon, "Hole", UDim2.fromScale(0.42, 0.42), UDim2.fromScale(0.50, 0.50), 0, "obsidian", 99)
+		paintIconPart(icon, "Inner", UDim2.fromScale(0.18, 0.18), UDim2.fromScale(0.50, 0.50), 0, "pearl", 99)
 	else
 		paintIconPart(icon, "Vertical", UDim2.fromScale(0.12, 0.72), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
 		paintIconPart(icon, "Horizontal", UDim2.fromScale(0.72, 0.12), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
 		paintIconPart(icon, "Core", UDim2.fromScale(0.20, 0.20), UDim2.fromScale(0.50, 0.50), 45, "pearl", 2)
 		paintIconPart(icon, "Spark", UDim2.fromScale(0.10, 0.10), UDim2.fromScale(0.74, 0.26), 45, "silver", 2)
 	end
+	Theme.rememberActionIconFadeTargets(icon)
 end
 
 function Theme.setActionIconFade(icon: any, fade: number)
@@ -1120,7 +1198,15 @@ function Theme.setActionIconFade(icon: any, fade: number)
 	if icon:IsA("TextLabel") then
 		icon.TextTransparency = clamped
 	end
-	for _, child in ipairs(icon:GetDescendants()) do
+	local children = actionIconFadeTargets[icon]
+	if children == nil then
+		Theme.rememberActionIconFadeTargets(icon)
+		children = actionIconFadeTargets[icon]
+	end
+	if children == nil then
+		return
+	end
+	for _, child in ipairs(children) do
 		local node = child :: any
 		if node:IsA("GuiObject") then
 			node.BackgroundTransparency = clamped

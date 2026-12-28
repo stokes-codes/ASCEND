@@ -570,7 +570,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         createPanel(gui, "Result", UDim2.fromScale(0.84, 0.4), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
     resultPanel.Visible = false
     local resultConstraint = Instance.new("UISizeConstraint")
-    resultConstraint.MaxSize = Vector2.new(460, 220)
+    local resultMaxW, resultMaxH = Theme.resultPanelMaxSize()
+    resultConstraint.MaxSize = Vector2.new(resultMaxW, resultMaxH)
+    resultConstraint.MinSize = Vector2.new(240, Theme.resultPanelMinHeight())
     resultConstraint.Parent = resultPanel
     local resultScale = Instance.new("UIScale")
     resultScale.Parent = resultPanel
@@ -846,7 +848,14 @@ function Slice0UI.new(combat: CombatInput?): Controller
         track.ClipsDescendants = true
         track.Parent = billboard
         Theme.styleBarHousing(track)
-        Theme.applyStroke(track, "silverDeep", 1)
+        local trackStroke = track:FindFirstChildOfClass("UIStroke")
+        if trackStroke ~= nil then
+            local silver = Theme.color("silverDeep")
+            if silver ~= nil then
+                trackStroke.Color = silver
+            end
+            trackStroke.Thickness = 1
+        end
         local fill = Instance.new("Frame")
         fill.Name = "Fill"
         fill.Size = UDim2.new(Theme.fillRatio(enemy.health, enemy.maxHealth), 0, 1, 0)
@@ -1057,6 +1066,16 @@ function Slice0UI.new(combat: CombatInput?): Controller
         sanctuaryReopen.AnchorPoint = Vector2.new(0, 0)
         place(actions, layout.actions)
         place(resultPanel, layout.result)
+        local resultMaxWidth, resultMaxHeight = Theme.resultPanelMaxSize()
+        local resultW = math.min(layout.result.w, resultMaxWidth)
+        local resultH = math.min(math.max(layout.result.h, Theme.resultPanelMinHeight()), resultMaxHeight)
+        local chrome = Theme.resultChromeLayout(resultW, resultH)
+        countdownTrack.Position = UDim2.fromOffset(chrome.countdown.x, chrome.countdown.y)
+        countdownTrack.Size = UDim2.fromOffset(chrome.countdown.w, chrome.countdown.h)
+        countdownText.Position = UDim2.fromOffset(chrome.countdownText.x, chrome.countdownText.y)
+        countdownText.Size = UDim2.fromOffset(chrome.countdownText.w, chrome.countdownText.h)
+        skipButton.Position = UDim2.fromOffset(chrome.skip.x, chrome.skip.y)
+        skipButton.Size = UDim2.fromOffset(chrome.skip.w, chrome.skip.h)
     end
 
     local function paintVitals(state: StateChanged, animate: boolean)
@@ -2025,16 +2044,40 @@ function Slice0UI.new(combat: CombatInput?): Controller
             end
         end)
 
-        task.delay(3, function()
-            local snapshotRemote = requestSnapshotRemote
-            local nowClock = os.clock()
-            if
-                latestState == nil
-                and snapshotRemote ~= nil
-                and UIState.canSendSnapshotRequest(nowClock, lastSnapshotRequestAt)
-            then
-                lastSnapshotRequestAt = nowClock
-                snapshotRemote:FireServer({ version = 1 })
+        task.spawn(function()
+            local startedAt = os.clock()
+            local attempts = 0
+            while
+                UIState.shouldKeepInitialSnapshotRetry(
+                    latestState ~= nil,
+                    gui.Parent ~= nil,
+                    os.clock() - startedAt,
+                    attempts
+                )
+            do
+                local elapsed = os.clock() - startedAt
+                if elapsed < UIState.initialSnapshotDelay() then
+                    task.wait(UIState.initialSnapshotDelay() - elapsed)
+                else
+                    local snapshotRemote = requestSnapshotRemote
+                    local nowClock = os.clock()
+                    if
+                        snapshotRemote ~= nil
+                        and UIState.shouldRequestInitialSnapshot(
+                            latestState ~= nil,
+                            elapsed,
+                            nowClock,
+                            lastSnapshotRequestAt,
+                            true,
+                            attempts
+                        )
+                    then
+                        lastSnapshotRequestAt = nowClock
+                        attempts += 1
+                        snapshotRemote:FireServer({ version = 1 })
+                    end
+                    task.wait(0.25)
+                end
             end
         end)
     end
