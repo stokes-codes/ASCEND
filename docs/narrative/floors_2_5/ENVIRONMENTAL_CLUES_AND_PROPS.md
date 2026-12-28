@@ -43,9 +43,9 @@ Safe gold versus tell gold:
 
 ## Floor 2 — Muted Nave
 
-**Encounters (unchanged):** 3 `HollowStalker` + 1 `AshCantor`.  
-**Teaching job:** Close the caster; do not tunnel the pursuers.  
-**Space:** long nave about **96×52** studs, south entry, long axis north, far dais.  
+**Encounters (unchanged):** 3 `HollowStalker` + 1 `AshCantor`.
+**Teaching job:** Close the caster; do not tunnel the pursuers.
+**Space:** long nave about **96×52** studs, south entry, long axis north, far dais.
 **Clear:** 57 XP, 55 Gold.
 
 Wave grouping in D02 is a presentation proposal: Wave A two Stalkers in the near aisle; Wave B one Stalker + one Cantor on the dais when both Wave A Stalkers are dead **or** after 8 seconds. Enemy counts stay 3 + 1.
@@ -89,9 +89,9 @@ Do not place a summit window, a false-sky mural, or a "top of the tower" inscrip
 
 ## Floor 3 — Reliquary Span
 
-**Encounters (unchanged):** 2 `AshCantor` + 1 `VaultWarden`.  
-**Teaching job:** Guard windows, delayed hymns, spacing.  
-**Space:** **72×72** stud cross of bridges and a central dais over a dark reliquary shaft.  
+**Encounters (unchanged):** 2 `AshCantor` + 1 `VaultWarden`.
+**Teaching job:** Guard windows, delayed hymns, spacing.
+**Space:** **72×72** stud cross of bridges and a central dais over a dark reliquary shaft.
 **Clear:** 72 XP, 75 Gold.
 
 Both Cantors start on opposite bridge ends. The Warden starts on the center dais. No second wave required.
@@ -134,9 +134,9 @@ Do not put a Cinderlock seal, a realm-boss lock, or a checkpoint plaque on the d
 
 ## Floor 4 — Hollow Choir
 
-**Encounters (unchanged):** 2 `HollowStalker` + 2 `AshCantor` + 1 `VaultWarden`.  
-**Teaching job:** Mixed pressure, target priority.  
-**Space:** circular choir well about **84** studs across, sunken center, two raised side galleries.  
+**Encounters (unchanged):** 2 `HollowStalker` + 2 `AshCantor` + 1 `VaultWarden`.
+**Teaching job:** Mixed pressure, target priority.
+**Space:** circular choir well about **84** studs across, sunken center, two raised side galleries.
 **Clear:** 110 XP, 95 Gold.
 
 D02 wave proposal: Wave A two Stalkers in the well; Wave B two Cantors on opposite galleries + one Warden in the well, when both Wave A Stalkers are dead **or** after 8 seconds.
@@ -182,9 +182,9 @@ A wipe on Floor 4 still leaves Floor 1–3 earnings. Room dressing must not incl
 
 ## Floor 5 — Sentinel Well
 
-**Encounters (unchanged):** `HollowSentinel` alone.  
-**Teaching job:** Phase reads, no checkpoint.  
-**Space:** square well **90×90** studs, four pillars. South entry after the Floor 4 banner.  
+**Encounters (unchanged):** `HollowSentinel` alone.
+**Teaching job:** Phase reads, no checkpoint.
+**Space:** square well **90×90** studs, four pillars. South entry after the Floor 4 banner.
 **Clear:** authored 120 XP, 100 Gold. **No permanent checkpoint.**
 
 **Canon:** `HollowSentinel` is a temporary development encounter until the full Floor 1–5 storyline is developed. Not the permanent Floor 5 story boss. Not Cinderlock. No adds. No merchant. No checkpoint shrine.
