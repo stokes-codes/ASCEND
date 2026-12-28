@@ -400,6 +400,10 @@ unchanged. No Studio playtest is claimed.
   level, coins and XP after return. Use bounded waits for session remotes.
   Mock HUD checks passed. Studio timing evidence remains open.
 
+### C27 staging — Original Astra
+
+[Isolated five-floor rehearsal](../tests/c27/README.md) in draft. CLI trace, fake confirmations and Rojo isolation checked. Studio traversal, two clients, assets and production approvals pending. QA-03 owns general audits.
+
 ### A02 integration — Original Astra
 
 - [x] Stage offline solo Floors 1–5 catalog, progression trace validator
