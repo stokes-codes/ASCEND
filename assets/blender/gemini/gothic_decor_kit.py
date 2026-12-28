@@ -430,20 +430,20 @@ def _finalize_obj(name: str, bm: Any, mats: Sequence[Any], collection: Any) -> t
 
 def _build_gothic_door(col: Any, mats: dict[str, Any]) -> tuple[list[Any], int]:
     bm = bmesh.new()
-    # Frame jambs, lintel, pointed arch apex (^), top cornice
-    _add_box(bm, (-4.4, 0.0, 5.5), (1.2, 1.8, 11.0), mat_idx=0)
-    _add_box(bm, (4.4, 0.0, 5.5), (1.2, 1.8, 11.0), mat_idx=0)
-    _add_box(bm, (0.0, 0.0, 11.2), (10.0, 1.8, 1.6), mat_idx=0)
-    _add_box(bm, (-2.2, -0.1, 10.6), (4.8, 1.5, 0.9), (0.0, -0.35, 0.0), mat_idx=1)
-    _add_box(bm, (2.2, -0.1, 10.6), (4.8, 1.5, 0.9), (0.0, 0.35, 0.0), mat_idx=1)
-    _add_box(bm, (0.0, -0.1, 11.75), (10.0, 1.7, 0.5), mat_idx=1)
+    # Frame jambs, lintel, pointed arch apex (^), top cornice (staggered Y/X/Z by >= 0.04 to eliminate Z-fighting)
+    _add_box(bm, (-4.4, 0.0, 5.5), (1.2, 1.72, 11.0), mat_idx=0)
+    _add_box(bm, (4.4, 0.0, 5.5), (1.2, 1.72, 11.0), mat_idx=0)
+    _add_box(bm, (0.0, 0.0, 11.2), (10.08, 1.80, 1.52), mat_idx=0)
+    _add_box(bm, (-2.2, -0.14, 10.6), (4.8, 1.44, 0.9), (0.0, -0.35, 0.0), mat_idx=1)
+    _add_box(bm, (2.2, -0.14, 10.6), (4.8, 1.44, 0.9), (0.0, 0.35, 0.0), mat_idx=1)
+    _add_box(bm, (0.0, -0.10, 11.82), (10.24, 1.76, 0.50), mat_idx=1)
     # Recessed ironwood double door slab + 3 iron bands + center astragal + 2 carved panels
-    _add_box(bm, (0.0, 0.0, 5.2), (7.8, 0.8, 10.4), mat_idx=2)
+    _add_box(bm, (0.0, 0.0, 5.2), (7.8, 0.80, 10.4), mat_idx=2)
     for hz in (1.6, 5.2, 8.6):
-        _add_box(bm, (0.0, 0.0, hz), (7.9, 1.0, 0.5), mat_idx=3)
-    _add_box(bm, (0.0, 0.0, 5.2), (0.45, 1.05, 10.4), mat_idx=3)
-    _add_box(bm, (-2.0, 0.0, 6.9), (2.2, 0.95, 2.4), mat_idx=4)
-    _add_box(bm, (2.0, 0.0, 6.9), (2.2, 0.95, 2.4), mat_idx=4)
+        _add_box(bm, (0.0, 0.0, hz), (7.92, 0.96, 0.5), mat_idx=3)
+    _add_box(bm, (0.0, 0.0, 5.2), (0.45, 1.06, 10.34), mat_idx=3)
+    _add_box(bm, (-2.0, 0.0, 6.9), (2.2, 0.90, 2.4), mat_idx=4)
+    _add_box(bm, (2.0, 0.0, 6.9), (2.2, 0.90, 2.4), mat_idx=4)
     obj, tris = _finalize_obj(
         "GothicDoor", bm,
         [mats["stone_main"], mats["stone_edge"], mats["stone_dark"], mats["iron"], mats["trim_metal"]], col,
@@ -493,10 +493,11 @@ def _build_gothic_banner(col: Any, mats: dict[str, Any]) -> tuple[list[Any], int
     _add_box(bm, (-1.52, -0.02, 8.6), (0.28, 0.30, 0.30), mat_idx=1)
     _add_box(bm, (1.52, -0.02, 8.6), (0.28, 0.30, 0.30), mat_idx=1)
     _add_box(bm, (0.0, -0.05, 5.5), (2.5, 0.12, 6.2), mat_idx=2)
-    _add_box(bm, (-0.82, -0.05, 1.65), (0.76, 0.12, 1.7), mat_idx=2)
-    _add_box(bm, (0.0, -0.05, 1.25), (0.78, 0.12, 2.5), mat_idx=2)
-    _add_box(bm, (0.82, -0.05, 1.90), (0.76, 0.12, 1.2), mat_idx=2)
-    _add_box(bm, (0.0, -0.08, 5.4), (0.34, 0.12, 5.6), mat_idx=3)
+    # Stagger tail Y by 0.02 inside main panel seam so cloth strips never Z-fight
+    _add_box(bm, (-0.82, -0.04, 1.65), (0.76, 0.10, 1.7), mat_idx=2)
+    _add_box(bm, (0.0, -0.06, 1.25), (0.78, 0.10, 2.5), mat_idx=2)
+    _add_box(bm, (0.82, -0.04, 1.90), (0.76, 0.10, 1.2), mat_idx=2)
+    _add_box(bm, (0.0, -0.09, 5.4), (0.34, 0.12, 5.6), mat_idx=3)
     obj, tris = _finalize_obj("GothicBanner", bm, [mats["iron"], mats["trim_metal"], mats["cloth"], mats["cloth_accent"]], col)
     return [obj], tris
 
@@ -522,23 +523,26 @@ def _build_gothic_floor_trim(col: Any, mats: dict[str, Any]) -> tuple[list[Any],
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, 0.05), (12.0, 1.0, 0.10), mat_idx=0)
     _add_box(bm, (0.0, 0.0, 0.12), (11.6, 0.56, 0.08), mat_idx=1)
-    _add_box(bm, (-5.85, 0.0, 0.08), (0.30, 0.96, 0.16), mat_idx=2)
-    _add_box(bm, (5.85, 0.0, 0.08), (0.30, 0.96, 0.16), mat_idx=2)
+    # End-cap stops raised by 0.02 at base/top to prevent Z-fighting with base slab
+    _add_box(bm, (-5.88, 0.0, 0.09), (0.32, 0.94, 0.14), mat_idx=2)
+    _add_box(bm, (5.88, 0.0, 0.09), (0.32, 0.94, 0.14), mat_idx=2)
     obj, tris = _finalize_obj("GothicFloorTrim", bm, [mats["stone_dark"], mats["stone_edge"], mats["trim_metal"]], col)
     return [obj], tris
 
 
 def _build_gothic_modular_stairs(col: Any, mats: dict[str, Any]) -> tuple[list[Any], int]:
     bm = bmesh.new()
-    # 4 rising steps toward +Y (total 8.0 x 8.0 x 4.0)
+    # 4 rising steps toward +Y (bottoms staggered slightly above floor inside stringers; exact Z=0 on bottom step)
     for i in range(4):
         step_h = float(i + 1)
         cy = -3.0 + i * 2.0
-        _add_box(bm, (0.0, cy, step_h * 0.5), (7.2, 2.04, step_h), mat_idx=0)
-    # 2 solid side stringer curbs + top landing trim lip
+        z_bot = 0.0 if i == 0 else 0.04 * i
+        h = step_h - z_bot
+        _add_box(bm, (0.0, cy, z_bot + h * 0.5), (7.2, 2.04, h), mat_idx=0)
+    # 2 solid side stringer curbs (full 0..4 height, proud of steps) + top landing trim lip
     _add_box(bm, (-3.75, 0.0, 2.0), (0.5, 8.0, 4.0), mat_idx=1)
     _add_box(bm, (3.75, 0.0, 2.0), (0.5, 8.0, 4.0), mat_idx=1)
-    _add_box(bm, (0.0, 3.88, 3.96), (7.4, 0.28, 0.12), mat_idx=2)
+    _add_box(bm, (0.0, 3.88, 3.98), (7.1, 0.28, 0.12), mat_idx=2)
     obj, tris = _finalize_obj("GothicModularStairs", bm, [mats["stone_main"], mats["stone_dark"], mats["stone_edge"]], col)
     return [obj], tris
 
