@@ -464,3 +464,10 @@ the locked actions as `Unavailable`; no new combat keys were bound. Headless
 `tests/animation.luau` covers every new clip, flourish, reduced motion, table
 reuse, and regression of the unlocked poses. Studio visual preview and
 playtest remain open. Live Bootstrap stays inactive.
+
+### C26 lifecycle QA — Original Astra
+
+[Offline rehearsal](../tests/c26_lifecycle/README.md) passed all five
+defeat/retry pairs, ten disconnect cases and stale callback checks. Both
+analyzers and compilation passed. Studio reconnect and #45 durability remain
+unverified. No production grants or storage changes.
