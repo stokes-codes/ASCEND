@@ -472,8 +472,8 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.0, 0.5, 12.0), (24.0, 1.4, 24.0), mat_idx=0)
     for dx in (-10.5, 10.5):
         _add_box(bm, (dx, -0.4, 11.0), (2.2, 1.2, 22.0), mat_idx=1)
-    _add_box(bm, (-4.5, -0.4, 20.6), (9.8, 1.2, 1.4), (0.0, 0.36, 0.0), mat_idx=1)
-    _add_box(bm, (4.5, -0.4, 20.6), (9.8, 1.2, 1.4), (0.0, -0.36, 0.0), mat_idx=1)
+    _add_box(bm, (-4.5, -0.4, 20.6), (9.8, 1.2, 1.4), (0.0, -0.36, 0.0), mat_idx=1)
+    _add_box(bm, (4.5, -0.4, 20.6), (9.8, 1.2, 1.4), (0.0, 0.36, 0.0), mat_idx=1)
     _add_box(bm, (0.0, -0.4, 23.2), (24.0, 1.4, 1.6), mat_idx=2)
     meshes["span_end_arch_wall"] = _finalize_mesh("span_end_arch_wall", bm, [mats["basalt"], mats["niche"], mats["edge"]])
 
