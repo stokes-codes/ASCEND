@@ -1,67 +1,57 @@
-# ART-04 (Wave 2B) — Floor 3: Reliquary Span Modular Gothic Kit & Room Assembly
+# ART-04 (Wave 2B) — Floor 3: Reliquary Span Modular Gothic Kit & Look-Dev Pass (v2)
 
-> **STATUS: EXECUTABLE BLENDER 4.x PYTHON SCRIPT — UNTESTED IN BLENDER.**
-> Blender is not installed on the authoring Mac (`blender` CLI and `/Applications/Blender.app` absent).
-> No `.blend`, `.glb`, `.fbx`, or PNG renders have been generated or claimed.
-> Provisional layout only until Blender 4.x execution, Astra C25/Claude/ART-02 review, and owner approval.
+> **STATUS: EXECUTABLE BLENDER 4.x/5.x PYTHON SCRIPT — NOT YET BUILT/RENDERED IN BLENDER.**
+> Blender is not installed on this Mac. Pure-Python AST, Floor 1 budget, PNG-texture, tell-gold
+> contrast, lights-before-save, and exact 22-proxy checks pass locally. No `.blend`, `.glb`, `.fbx`,
+> or PNG renders have been generated or claimed here — ready for Claude's Blender build on PR `#106`.
 
 - **Owner:** ASCEND Gemini (`ART-04`)
-- **Branch:** `feature/gemini-blender-art04-reliquary-span` (based on `main` @ `71ddd7d`)
-- **Isolated paths:** `assets/blender/gemini/reliquary_span_kit.py`, `assets/blender/gemini/validate_reliquary_span.py`, `docs/art/gemini/RELIQUARY_SPAN_ART04.md` (zero overlap with PR #102, PR #103, PR #105, PR #85, PR #100, PR #101, PR #104, or VFX PRs).
-- **Aligned with:** `docs/MILESTONE_1_FLOOR_VARIATIONS.md`, PR #94 `FLOORS_2_5_ENVIRONMENT.md`, PR #92 `ENVIRONMENTAL_CLUES_AND_PROPS.md`, Claude's Floor 3 `CantorRetreat` edge-wall requirement (`8142026400`), and Astra's C24/C25 raw glTF orientation (`Roblox = (X, Z, -Y)` with North = `-Z`, South = `+Z`, zero room yaw).
+- **Branch:** `feature/gemini-blender-art04-reliquary-span` (PR `#106`, draft)
+- **Isolated paths:** `assets/blender/gemini/reliquary_span_kit.py`, `assets/blender/gemini/validate_reliquary_span.py`, `docs/art/gemini/RELIQUARY_SPAN_ART04.md`
+- **Untouched:** ALL 22 `COLLISION_PROXIES` (incl. 8 × `24.0`-stud `Proxy_BridgeEdge_*` walls, verified `0/51` Studio escapes), `PROVISIONAL_MARKERS`, `ROOM_BOUNDS`, and `src/server/Art/LightingPresets.luau`.
 
 ---
 
-## 1. Room Dimensions, Containment & Budget Proof
+## 1. Distinctive Floor 3 Look-Dev (Matched to Approved Floor 2 Bar)
 
-| Constraint | Target (D02 / PR #94 / Claude `8142026400`) | Reliquary Span Kit Value | Status |
+1. **Surfaces (`10/12` packed 256×256 original PBR PNGs, zero downloads):**
+   - `bridge_paver_slate` (elongated `6×3` running-bond dressed pavers, wide dark mortar, diagonal hairline cracks, bevel highlights & edge soot; `uv_scale = 5.5`, matte roughness `0.78–0.98`)
+   - `chasm_basalt_masonry` (dark indigo-basalt viaduct stone w/ damp lower mist staining)
+   - `ossuary_violet_stone` (fluted weathered `#5C4A6E` limestone trim)
+   - `forged_iron_reliquary` (hammered iron, `metallic = 0.84`)
+   - `tarnished_bronze_trim` (aged bronze-gold `#9E7B42`, `metallic = 0.72`)
+2. **Bespoke vs reused modules (`12/12` cap, zero floating/inside-out pieces):**
+   - **New bespoke #11 (`span_north_shrine_focal`):** replaces generic `NorthEndArch` with stepped buttress towers, iron portcullis grille, recessed dimmed `#B8491C` ember crack segments (`emission = 1.6`, NO glowing "T"), low `#4B7AA8` cold chasm vent, bronze apex finial, and wall-anchored indigo bannerettes.
+   - **New bespoke #12 (`span_hanging_ossuary_brazier`):** 8 grounded curb stanchions reaching **outward** over the chasm with diagonal braces, overlapping iron chain links (`0.12`-stud overlap), and ribbed `#C85620` censer cages.
+   - **Upgraded 10 core modules:** piers & girders extend cleanly down to `Z = -6.0`, cold `#4B7AA8` under-lip glow strips, tarnished-bronze dais crossing medallion, iron-banded biers/posts/gates, double-tier molded `RoofVisual` cross vaults (`Z = 24..28`).
+3. **Brighter Floor 1 Lighting Saved in `.blend` (`1/1` shadowed + `4/4` unshadowed):**
+   - **World bg:** `#141928` at strength **`1.9`** (matching Joshua's brighter Floor 2 choice).
+   - **Hero shadowed `SpotLight` (`NorthShrineKey`, `#DFA064`, `32,000`, mobile shadows OFF):** warm focal key illuminating the north reliquary shrine portal.
+   - **4 unshadowed `PointLight`s:** `ChasmUnderglow_North` (`#5A8EC4`, `11,000`), `ChasmUnderglow_South` (`#5A8EC4`, `9,500`), `CentralDaisFill` (`#8E98BC`, `13,500`), `NorthShrineBraziers` (`#C86228`, `9,000`).
+4. **Air & soft glow:** `8/12` lightweight emitter specs (4 cold chasm mist plumes + 4 north brazier embers, halved on mobile) + guarded `FOG_GLOW` compositor bloom. All emissives maintain `>= 120` RGB distance from `tellGold` `#F5C542` (`#4B7AA8 = 211.9`, `#C85620 = 124.5`, `#B8491C = 140.4`).
+
+---
+
+## 2. Floor 1 Budget Summary
+
+| Budget Item | Floor 1 Limit | Reliquary Span v2 | Status |
 |---|---|---|---|
-| Overall cross footprint | `72 × 72` studs | `72.0 × 72.0` studs (`X, Z ∈ [-36, +36]`) | Matches |
-| Bridge arm width | `>= 16` studs (proposed `24`) | `24.0` studs wide (fits Warden 10-stud slam circle) | Exceeds min |
-| Central dais | Continuous level crossing | `24.0 × 24.0` studs at `Z = 0.0`, zero cliffs / zero fall hazards | Matches |
-| Visual dark reliquary shaft | Simple flat `#14131A` plane | Flat dark plane at `Z = -6.0` (visual depth only, no pit) | Matches |
-| Visual bridge rails | `<= 1.5` studs matte `#C4963E` | `1.4` studs high (`span_bridge_rail`) | Passes |
-| Solid collision edge walls | `>= 4.0` studs (`CantorRetreat` ray) | 8 invisible `Proxy_BridgeEdge_*` walls at `4.5` studs high | Solves Claude note |
-| Dais corner cover posts | 4 low posts `<= 2.5` studs | 4 `#5C4A6E` posts at `(±10.2, ±10.2)`, `2.2` studs tall | Passes |
-| Perimeter lore dressing | Empty stone biers (NOT chests) | 4 `span_reliquary_niche_bier` props in `LoreProps` | Matches PR #92 |
-| Overhead clearance & roof | `>= 24` studs; isolated `RoofVisual` | `24.0` clear; `reliquary_span_v1_roof.glb` isolated at `Z = 24..28` | Matches `#85` |
-| Unique modular MeshParts | `<= 12` | `10` reusable modular pieces | Under cap |
-| Total environment triangles | `<= 18,000` | `~6,664` planned tris across `39` placed instances | Well under cap |
-| Combat floor color | `#48454C` matte Slate | `#48454C` (`5.84:1` tell-gold contrast preserved) | Matches |
+| Unique modular MeshParts | `<= 12` | `12` | At cap |
+| Placed instances (est. material-split parts) | `~280` | `47` (`~137` split est.) | Well under cap |
+| Total room triangles | `<= 18,000` | `5,736` exact computed | Well under cap |
+| Shadowed / unshadowed lights | `1` / `4` | `1` / `4` | At cap |
+| Particle emitters / textures | `<= 12` / `<= 12` | `8` / `10` | Under cap |
+| Collision proxies | Exact Studio `0/51` set | `22` untouched (8 × `24`-stud rails) | Identical |
 
 ---
 
-## 2. Headless Blender 4.x Commands (Low-Memory Sequence for 8 GB Mac)
+## 3. Verification Commands
 
-### Offline validation (plain Python 3 — no Blender needed)
 ```sh
 python3 assets/blender/gemini/validate_reliquary_span.py
 python3 assets/blender/gemini/reliquary_span_kit.py --print-layout-json
-```
 
-### Pass 1: Geometry-only `.blend` + `.glb` + `roof.glb` + `kit/` + manifest (minimal RAM)
-```sh
 blender --background --factory-startup --python-exit-code 1 \
   --python assets/blender/gemini/reliquary_span_kit.py -- \
-  --out-dir /tmp/ascend-test/reliquary_span_v1 \
-  --seed 2026
+  --out-dir /tmp/ascend-test/reliquary_span_v2 --seed 2026 --render --export-fbx
 ```
-
-### Pass 2 (optional, after Pass 1 passes): Preview renders + FBX
-```sh
-blender --background --factory-startup --python-exit-code 1 \
-  --python assets/blender/gemini/reliquary_span_kit.py -- \
-  --out-dir /tmp/ascend-test/reliquary_span_v1 \
-  --seed 2026 \
-  --render \
-  --export-fbx
-```
-
----
-
-## 3. Isolated Roblox Studio Import Checklist (Close Blender Before Opening Studio)
-
-1. Verify `PROPOSED_ROOM_MANIFEST.json` shows `measuredTotalTriangles <= 18,000`, `10 <= 12` modular pieces, and `RoofVisual` isolated at `Z >= 24`.
-2. Import `exports/reliquary_span_v1.glb` (room + lore) and `exports/reliquary_span_v1_roof.glb` (`RoofVisual` fade group) separately with `CanCollide = false`, `CanQuery = false`, `CanTouch = false`.
-3. Keep all walkable bridge surfaces, the **8 × `4.5`-stud `Proxy_BridgeEdge_*` containment barriers**, the 4 corner reliquary posts, and outer perimeter walls on server-owned greybox collision parts so `CantorRetreat` body-height rays stop cleanly at bridge edges while visual rails stay sleek at `1.4` studs.
-4. No Roblox Creator Hub uploads or live wiring without owner (`@stokes-codes`) approval.
