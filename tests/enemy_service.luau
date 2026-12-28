@@ -74,12 +74,16 @@ local function arena(options: any?): any
     }
     a.combat = {
         getTargetPosition = function(_encounterId: string) return a.target end,
+        hasTargetActed = function(_encounterId: string) return false end,
         hitTarget = function(encounterId: string, amount: number, sourceId: string)
             table.insert(a.hits, { encounterId = encounterId, amount = amount, sourceId = sourceId, at = a.now })
         end,
     }
     a.service = EnemyService.new(world, {
         getTargetPosition = function(encounterId: string) return a.combat.getTargetPosition(encounterId) end,
+        hasTargetActed = function(encounterId: string)
+            return a.combat.hasTargetActed(encounterId)
+        end,
         hitTarget = function(encounterId: string, amount: number, sourceId: string)
             a.combat.hitTarget(encounterId, amount, sourceId)
         end,
@@ -354,6 +358,71 @@ test("a Stalker ignores a player beyond 40 studs, then hunts at speed 14 and doe
     equal(body.speed, 14)
     equal(#a.tells, 0)
 end)
+-- How many living Stalkers are walking at the player.
+local function chasing(a: any): number
+    local total = 0
+    for _, body in a.bodies do
+        total += if body.speed > 0 then 1 else 0
+    end
+    return total
+end
+test("every Stalker hunts from any distance once the player walks", function()
+    local a = arena()
+    a.spawn()
+    a.run(102)
+    equal(chasing(a), 0, "player stood still")
+    for step = 1, 20 do
+        a.target = vector.create(0, 0, step * 0.25)
+        a.jump(a.now + FRAME)
+    end
+    equal(chasing(a), 2, "player walked 5 studs")
+end)
+test("settling in place or falling to the floor wakes nobody", function()
+    local a = arena({ target = vector.create(0, 6, 0) })
+    a.spawn()
+    for step = 1, 60 do
+        a.target = vector.create(0.4 * math.sin(step), math.max(0, 6 - step * 0.2), 0)
+        a.jump(a.now + FRAME)
+    end
+    a.run(103)
+    equal(chasing(a), 0)
+end)
+test("being placed in the arena is not walking", function()
+    local a = arena({ target = vector.create(0, 0, 300) })
+    a.spawn()
+    a.jump(a.now + FRAME)
+    a.target = vector.zero
+    a.run(103)
+    equal(chasing(a), 0, "placed")
+    a.target = vector.create(2, 0, 0)
+    a.run(103.1)
+    equal(chasing(a), 2, "then walked")
+end)
+test("Stalkers that arrive after the player acted hunt too", function()
+    local a = arena()
+    a.spawn()
+    a.jump(a.now + FRAME)
+    a.target = vector.create(2, 0, 0)
+    a.run(101)
+    for _, id in table.clone(a.ids) do
+        a.service.Enemies.damage(id, 60)
+    end
+    a.jump(a.now + FRAME)
+    equal(#a.ids, 4, "second pair")
+    a.run(103)
+    equal(chasing(a), 2)
+end)
+test("a new encounter starts calm", function()
+    local a = arena()
+    a.spawn()
+    a.jump(a.now + FRAME)
+    a.target = vector.create(2, 0, 0)
+    a.run(103)
+    a.service.ClearEncounter("run1")
+    a.spawn()
+    a.run(106)
+    equal(chasing(a), 0)
+end)
 test("between 7 and 8 studs it closes in instead of attacking", function()
     local a = arena()
     local body = a.solo(vector.create(0, 0, -7.6))
@@ -614,6 +683,7 @@ local function fight(): any
         hitTarget = function(encounterId: string, amount: number, sourceId: string)
             combat.ApplyIncomingDamage(combat.GetEncounterPlayer(encounterId), amount, sourceId)
         end,
+        hasTargetActed = combat.HasActed,
     }
     combat.SpawnPlayer(a.player)
     equal(combat.GetEncounterPlayer("run1"), nil)
@@ -631,6 +701,34 @@ local function fight(): any
     end
     return a
 end
+for _, actionId in { "Basic", "Dodge", "Parry", "Block", "Skill1" } do
+    test(actionId .. " wakes distant Stalkers even when the player stays in place", function()
+        local a = fight()
+        a.spawn()
+        a.play(102)
+        equal(chasing(a), 0, "before")
+        equal(a.act(actionId).ok, true, "accepted")
+        a.play(102.1)
+        equal(chasing(a), 2, "after")
+    end)
+end
+test("a refused action or a released block wakes nobody", function()
+    local a = fight()
+    a.spawn()
+    equal(a.act("Nonsense").ok, false)
+    a.real.HandleAction(a.player, { actionId = "Block", aim = a.facing, released = true })
+    a.play(102)
+    equal(chasing(a), 0)
+end)
+test("acting in one encounter does not count for the next", function()
+    local a = fight()
+    equal(a.act("Parry").ok, true)
+    equal(a.real.HasActed("run1"), true)
+    a.real.UnbindEncounter(a.player, "run1")
+    equal(a.real.HasActed("run1"), false)
+    a.real.BindEncounter(a.player, "run2")
+    equal(a.real.HasActed("run2"), false)
+end)
 test("a parried swipe costs nothing and staggers the Stalker", function()
     local a = fight()
     a.solo(vector.create(0, 0, -5))

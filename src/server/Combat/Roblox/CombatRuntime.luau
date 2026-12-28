@@ -20,6 +20,7 @@ export type Runtime = {
     getCooldownEndsAt: (player: Player) -> { [string]: number }?,
     -- The living player bound to an encounter, for EnemyRuntime.
     getEncounterPlayer: (encounterId: string) -> Player?,
+    hasActed: (encounterId: string) -> boolean,
     isFighting: (player: Player) -> boolean,
     holdVictoryCharacter: (player: Player) -> (),
     -- Register with Lifecycle.boot.
@@ -213,6 +214,7 @@ local function create(
         end,
         getCooldownEndsAt = combat.GetCooldownEndsAt,
         getEncounterPlayer = combat.GetEncounterPlayer,
+        hasActed = combat.HasActed,
         isFighting = combat.IsFighting,
         component = {
             name = "Combat",

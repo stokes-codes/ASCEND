@@ -42,6 +42,8 @@ type PendingHit = { amount: number, sourceId: string, frontal: boolean, hitAt: n
 type Record = {
     state: PlayerCombat.State,
     encounterId: string?,
+    -- Whether an action was accepted since the encounter was bound.
+    hasActed: boolean?,
     attack: Attack?,
     burns: { [string]: Burning },
     hits: { PendingHit },
@@ -238,6 +240,9 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         if not result.ignored then
             record.attack = nil
         end
+        if not request.released and record.encounterId then
+            record.hasActed = true
+        end
         if result.attack then
             beginAttack(record, result.attack, request.aim, now)
         elseif result.dash then
@@ -346,6 +351,13 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         return nil
     end
 
+    -- Whether the living player bound to an encounter has attacked, dodged, parried or blocked in it.
+    -- Internal: enemies wake up on it.
+    function service.HasActed(encounterId: string): boolean
+        local player = service.GetEncounterPlayer(encounterId)
+        return player ~= nil and records[player].hasActed == true
+    end
+
     function service.BindEncounter(player: Player, encounterId: string): Result
         local record = records[player]
         if not record then
@@ -365,6 +377,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             end
         end
         record.encounterId = encounterId
+        record.hasActed = nil
         return { ok = true }
     end
 

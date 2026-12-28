@@ -145,6 +145,7 @@ local function create(deps: Dependencies)
         component = { name = "Combat", init = init, start = start },
         service = runtime.service,
         getEncounterPlayer = runtime.getEncounterPlayer,
+        hasActed = runtime.hasActed,
         holdVictoryCharacter = runtime.holdVictoryCharacter,
         publish = publish,
         disconnectNetwork = disconnectNetwork,

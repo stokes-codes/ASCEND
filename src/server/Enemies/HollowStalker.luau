@@ -23,6 +23,8 @@ export type Senses = {
     body: Body,
     -- nil when the encounter has no living player.
     target: vector?,
+    -- The player walked or acted in this encounter, so distance no longer matters.
+    awake: boolean,
     random: (min: number, max: number) -> number,
     -- False while another enemy started the same tell too recently.
     canTell: (tellId: TellId) -> boolean,
@@ -98,7 +100,7 @@ end
 local function hunt(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     local target = senses.target
     local distance = if target then vector.magnitude(target - pose.position) else math.huge
-    stalker.hunting = target ~= nil and (stalker.hunting or distance <= Tuning.aggroRange)
+    stalker.hunting = target ~= nil and (stalker.hunting or senses.awake or distance <= Tuning.aggroRange)
     if not target or not stalker.hunting then
         senses.body.halt(stalker.id)
         return

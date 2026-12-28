@@ -19,6 +19,10 @@ return table.freeze({
     -- Two enemies of one encounter never start the same tell closer together than this.
     tellSpacing = 0.20,
     tellSpacingJitter = 0.10,
+    -- Every enemy of an encounter hunts, from any distance, once the player walked this far or used an action.
+    wakeDistance = 1,
+    -- A longer jump between two steps is the player being placed, not walking.
+    placedDistance = 8,
     HollowStalker = table.freeze({
         maxHealth = 60,
         moveSpeed = 14,
