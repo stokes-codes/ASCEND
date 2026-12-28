@@ -2,6 +2,7 @@
 
 | ID | Owner | Status | Acceptance |
 |---|---|---|---|
+| C18 victory integration | Original Astra 6.3 | Draft | Gate victory on confirmed settlement. Review Securing and Returned with UI and B01. Studio with fake storage must verify delayed success, blocked Skip, five-second countdown, ten-second timeout, retry after rejoin and no stale victory on a new run. Bootstrap stays off. |
 | A01 | Astra | In review | Rojo sync, clean boot, contracts |
 | D01 | Grok | In review | Design and balance proposal; see D01 docs below |
 | D02 | Grok | Done | Slice 0 visual brief, planned playtest matrix and floor variations ([#9](https://github.com/stokes-codes/ASCEND/pull/9)) |

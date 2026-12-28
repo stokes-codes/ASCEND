@@ -14,7 +14,7 @@ export type RunSnapshot = {
     runId: string,
     returnsAt: number?,
     floor: number,
-    phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
+    phase: "Combat" | "Boss" | "Securing" | "Returned" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,
     enemies: { EnemySnapshot },
     boss: { name: string, health: number, maxHealth: number }?,
@@ -68,7 +68,7 @@ type Run = {
     floor: number,
     -- Also the reward transaction ID.
     encounterId: string,
-    phase: "Combat" | "Cleared" | "Defeat",
+    phase: "Combat" | "Securing" | "Returned" | "Cleared" | "Defeat",
     -- Set when the run ends.
     returnsAt: number,
     enemies: { EnemySnapshot },
@@ -122,8 +122,8 @@ local function new(world: World, deps: Dependencies)
 
     local function endCombat(player: Player, run: Run, phase: "Cleared" | "Defeat")
         local now = world.now()
-        run.phase = phase
-        run.returnsAt = now + (if phase == "Cleared" then Tuning.victoryDelay else Tuning.defeatDelay)
+        run.phase = if phase == "Cleared" then "Securing" else "Defeat"
+        run.returnsAt = now + (if phase == "Cleared" then Tuning.saveWait else Tuning.defeatDelay)
         if phase == "Cleared" then
             local floor = Tuning.floors[run.floor]
             local reward: Reward = {
@@ -145,6 +145,10 @@ local function new(world: World, deps: Dependencies)
 
     local function returnToSanctuary(player: Player, run: Run)
         runs[player] = nil
+        if run.phase == "Securing" then
+            run.phase = "Returned"
+            publish(player, run)
+        end
         deps.combat.SpawnPlayer(player)
         world.closeArena(run.encounterId)
         deps.onReturned(player)
@@ -163,9 +167,21 @@ local function new(world: World, deps: Dependencies)
         -- An error or a broken answer is a failure like any other.
         local answer: any = if ok and type(result) == "table" then result else {}
         -- C08: Duplicate means an earlier try did pay, but its answer was lost.
-        if answer.ok or answer.reason == "Duplicate" then
+        if answer.ok == true or (answer.ok == false and answer.reason == "Duplicate") then
             reward.state = "Granted"
             table.remove(owed, table.find(owed, reward))
+            -- A yielded commit can outlive a timeout, disconnect or replacement run.
+            local run = runs[reward.player]
+            if run and run.reward == reward and run.phase == "Securing" then
+                local now = world.now()
+                if now >= run.returnsAt then
+                    returnToSanctuary(reward.player, run)
+                else
+                    run.phase = "Cleared"
+                    run.returnsAt = now + Tuning.victoryDelay
+                    publish(reward.player, run)
+                end
+            end
             return { ok = true }
         end
         reward.state = "Owed"

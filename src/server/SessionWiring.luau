@@ -11,7 +11,9 @@ local Services = require(script.Parent.ServiceTypes)
 type Dependencies = {
     data: Services.DataService,
     progression: Services.ProgressionService,
-    grantEncounterRewards: (Player, string, number, number) -> Services.Result,
+    -- Only the durable B01 adapter may occupy the commit slot. Memory fixtures are Studio-only.
+    commitEncounterRewards: ((Player, string, number, number) -> Services.Result)?,
+    grantEncounterRewards: ((Player, string, number, number) -> Services.Result)?,
 }
 
 local function create(deps: Dependencies)
@@ -28,6 +30,7 @@ local function create(deps: Dependencies)
     local power = StarterPower.new()
     local stack = TowerWiring.create({
         data = deps.data, progression = deps.progression, getPower = power.GetPower,
+        commitEncounterRewards = deps.commitEncounterRewards,
         grantEncounterRewards = deps.grantEncounterRewards,
         CombatAction = event("CombatAction"), CombatTell = event("CombatTell"),
         StateChanged = event("StateChanged"), ActionRejected = event("ActionRejected"),
