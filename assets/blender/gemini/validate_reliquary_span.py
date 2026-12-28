@@ -76,9 +76,12 @@ def main() -> None:
     kit_path = SCRIPT_DIR / "reliquary_span_kit.py"
     src = kit_path.read_text(encoding="utf-8")
     tree = ast.parse(src, filename=str(kit_path))
+    defs = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr == "use_auto_smooth":
             fail("reliquary_span_kit.py accesses removed Blender 4.1+ attribute use_auto_smooth")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id.startswith("_") and node.func.id not in defs:
+            fail(f"reliquary_span_kit.py calls undefined helper {node.func.id}()")
 
     summary = rsk.layout_summary()
     bounds = summary["roomBounds"]

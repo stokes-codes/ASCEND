@@ -869,10 +869,10 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.0, 0.0, -4.50), (16.8, 16.8, 3.0), mat_idx=1)  # Reaches cleanly to Z=-6.0
     for dx in (-11.55, 11.55):
         _add_box(bm, (dx, 0.0, 0.015), (0.28, 22.8, 0.03), mat_idx=2)
-        _add_box(bm, (dx * 0.99, 0.0, -1.65), (0.22, 18.0, 0.14), mat_idx=3)
+        _add_box(bm, (dx * 0.99, 0.0, -1.54), (0.22, 18.0, 0.14), mat_idx=3)
     for dy in (-11.55, 11.55):
         _add_box(bm, (0.0, dy, 0.015), (22.8, 0.28, 0.03), mat_idx=2)
-        _add_box(bm, (0.0, dy * 0.99, -1.65), (18.0, 0.22, 0.14), mat_idx=3)
+        _add_box(bm, (0.0, dy * 0.99, -1.54), (18.0, 0.22, 0.14), mat_idx=3)
     # Recessed bronze crossing medallion ring (visual center orientation for VaultWarden).
     for cx, cy, sx, sy in ((0.0, 6.2, 12.6, 0.22), (0.0, -6.2, 12.6, 0.22), (6.2, 0.0, 0.22, 12.2), (-6.2, 0.0, 0.22, 12.2)):
         _add_box(bm, (cx, cy, 0.014), (sx, sy, 0.028), mat_idx=2)
@@ -888,7 +888,7 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     for dx in (-10.6, 10.6):
         _add_box(bm, (dx, 0.0, 0.014), (0.24, 22.8, 0.028), mat_idx=2)
     for dx in (-11.72, 11.72):
-        _add_box(bm, (dx, 0.0, -1.65), (0.20, 21.0, 0.14), mat_idx=3)
+        _add_box(bm, (dx, 0.0, -1.54), (0.20, 21.0, 0.14), mat_idx=3)
     meshes["span_bridge_segment"] = _finalize_mesh("span_bridge_segment", bm, [mats["floor"], mats["basalt"], mats["bronze"], mats["cold_glow"]])
 
     # 3. Dark shaft floor at Z=-6.0 w/ 4 subtle cold-mist grates centered under corner voids.
@@ -993,8 +993,8 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (3.0, -0.52, 16.4), (6.4, 1.22, 1.22), (0.0, 0.44, 0.0), mat_idx=1)
     _add_box(bm, (0.0, -0.62, 18.1), (1.6, 1.38, 1.8), mat_idx=1)
     _add_box(bm, (0.0, -0.64, 19.6), (0.55, 0.55, 1.5), mat_idx=3)  # Tarnished bronze apex finial
-    # Low cold chasm vent strip at plinth base (Z=0.35, dimmed #4B7AA8).
-    _add_box(bm, (0.0, -0.10, 0.35), (10.2, 0.36, 0.44), mat_idx=4)
+    # Subtle softened cold chasm vent strip recessed at plinth base (Z=0.22).
+    _add_box(bm, (0.0, -0.02, 0.22), (8.4, 0.24, 0.22), mat_idx=4)
     # Dark iron portcullis grille spanning X in [-5.2, +5.2], Z in [0.5, 14.8] (touching jambs/lintel).
     for px in (-4.4, -2.9, -1.45, 0.0, 1.45, 2.9, 4.4):
         _add_box(bm, (px, -0.42, 7.65), (0.20, 0.22, 14.3), mat_idx=2)
@@ -1124,7 +1124,7 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         "bronze": _make_textured_mat("SpanTarnishedBronze", tex_paths["tarnished_bronze_trim_albedo"], tex_paths["tarnished_bronze_trim_roughness"], metallic=0.72, uv_scale=1.6),
         "shaft": _make_solid_mat("SpanShaftDark", PALETTE["shaft_dark"], roughness=0.96, metallic=0.0),
         "banner": _make_solid_mat("SpanBannerSlate", PALETTE["banner_slate"], roughness=0.94, metallic=0.0),
-        "cold_glow": _make_solid_mat("SpanColdMistGlow", PALETTE["cold_mist_glow"], roughness=0.60, metallic=0.0, emission_hex=PALETTE["cold_mist_glow"], emission_strength=1.55),
+        "cold_glow": _make_solid_mat("SpanColdMistGlow", PALETTE["cold_mist_glow"], roughness=0.60, metallic=0.0, emission_hex=PALETTE["cold_mist_glow"], emission_strength=0.80),
         "ember": _make_solid_mat("SpanEmberGlow", PALETTE["ember_glow"], roughness=0.45, metallic=0.0, emission_hex=PALETTE["ember_glow"], emission_strength=4.2),
         "crack_ember": _make_solid_mat("SpanReliquaryCrack", PALETTE["reliquary_crack"], roughness=0.45, metallic=0.0, emission_hex=PALETTE["reliquary_crack"], emission_strength=1.6),
     }
