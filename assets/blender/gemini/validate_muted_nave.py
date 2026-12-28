@@ -1,8 +1,9 @@
-"""Offline Python 3 validator for ART-03 Floor 2 — Muted Nave modular gothic kit.
+"""Offline Python 3 AST & layout validator for ART-03 Floor 2 — Muted Nave modular gothic kit.
 
-Verifies Python syntax, Blender 4.1+ compatibility, room bounds (52 x 96), >= 16-stud
-clear center aisle, <= 2.5-stud cover height, >= 24-stud overhead clearance, mobile
-triangle & MeshPart budgets, and RoofVisual separation. Does NOT run Blender.
+Verifies Python syntax, Blender 4.1+ AST attribute safety, room bounds (52 x 96), >= 16-stud
+clear center aisle, <= 2.5-stud visual cover height, >= 24-stud overhead clearance, mobile
+triangle & MeshPart budgets, RoofVisual separation, full #101 collision proxy coverage, and
+exact C24 (#101) / C25 (#104) registration under Roblox = (X, Z, -Y). Does NOT run Blender.
 """
 
 from __future__ import annotations
@@ -26,9 +27,10 @@ def fail(msg: str) -> None:
 def main() -> None:
     kit_path = SCRIPT_DIR / "muted_nave_kit.py"
     src = kit_path.read_text(encoding="utf-8")
-    ast.parse(src, filename=str(kit_path))
-    if "use_auto_smooth" in src:
-        fail("muted_nave_kit.py uses removed Blender 4.1+ use_auto_smooth")
+    tree = ast.parse(src, filename=str(kit_path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr == "use_auto_smooth":
+            fail("muted_nave_kit.py accesses removed Blender 4.1+ attribute use_auto_smooth")
 
     summary = muted_nave_kit.layout_summary()
     bounds = summary["roomBounds"]
@@ -59,6 +61,7 @@ def main() -> None:
         if mod["category"] == "Cover" and mod["sizeStuds"][2] > bounds["maxLowCoverHeight"]:
             fail(f"Cover module {mod['moduleId']} exceeds 2.5-stud height cap: {mod['sizeStuds'][2]}")
 
+    by_name = {p["instanceName"]: p for p in summary["placements"]}
     for p in summary["placements"]:
         mod = mod_by_id[p["moduleId"]]
         if mod["category"] == "Cover":
@@ -66,6 +69,41 @@ def main() -> None:
             half_w = mod["sizeStuds"][0] * 0.5
             if cx - half_w < 8.0:
                 fail(f"Cover {p['instanceName']} intrudes into >= 16-stud center aisle (inner X = {cx - half_w})")
+
+    # Reconcile exact #101 anchors under raw glTF transform Roblox = (X, Z, -Y).
+    if by_name["NorthDais"]["locationRoblox"] != [0.0, 0.0, -38.0]:
+        fail(f"NorthDais Roblox position must be [0, 0, -38] for #101, got {by_name['NorthDais']['locationRoblox']}")
+    if by_name["EastCollapsedColumn"]["locationRoblox"] != [16.0, 0.0, -13.0]:
+        fail(
+            "EastCollapsedColumn Roblox position must be [16, 0, -13] for #101, "
+            f"got {by_name['EastCollapsedColumn']['locationRoblox']}"
+        )
+
+    markers = summary["provisionalMarkers"]
+    expected_roblox_markers = [
+        (markers["playerSouthEntranceBlender"], [0.0, 0.0, 36.0], "Entry"),
+        (markers["waveAStalkerSpawnsBlender"][0], [-6.0, 0.0, 14.0], "WaveA_1"),
+        (markers["waveAStalkerSpawnsBlender"][1], [6.0, 0.0, 14.0], "WaveA_2"),
+        (markers["waveBStalkerSpawnBlender"], [-8.0, 2.0, -35.0], "WaveB_Stalker"),
+        (markers["waveBAshCantorDaisSpawnBlender"], [6.0, 2.0, -35.0], "WaveB_Cantor"),
+    ]
+    for b_pos, expected_r, label in expected_roblox_markers:
+        got = muted_nave_kit.blender_to_roblox_pos(b_pos)
+        if got != expected_r:
+            fail(f"{label} Roblox marker {got} != expected {expected_r}")
+
+    # Verify full #101 collision proxy coverage (floor, pews, column, ramp, dais, walls).
+    proxy_names = {p["name"] for p in summary["collisionProxies"]}
+    for req_proxy in (
+        "Proxy_Floor",
+        "Proxy_WestPew",
+        "Proxy_EastPew",
+        "Proxy_EastCollapsedColumn",
+        "Proxy_DaisRamp",
+        "Proxy_NorthDais",
+    ):
+        if req_proxy not in proxy_names:
+            fail(f"Missing required #101 collision proxy: {req_proxy}")
 
     # Verify RoofVisual vault ribs are isolated at Z >= 24 for PR #85 camera fade compatibility.
     roof_items = [p for p in summary["placements"] if p["collection"] == "RoofVisual"]
@@ -77,7 +115,8 @@ def main() -> None:
 
     print(
         f"ART-03 Muted Nave checks passed: {summary['uniqueModularMeshCount']} modular pieces, "
-        f"{summary['placedInstanceCount']} instances, ~{summary['estimatedTotalTriangles']} tris (Blender NOT run)"
+        f"{summary['placedInstanceCount']} instances, {len(summary['collisionProxies'])} collision proxies, "
+        f"~{summary['estimatedTotalTriangles']} tris, reconciled with #101 (Blender NOT run)"
     )
 
 

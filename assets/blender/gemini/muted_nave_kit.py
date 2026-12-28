@@ -48,7 +48,11 @@ ASSET_ID = "muted_nave_v1"
 DISPLAY_NAME = "Floor 2 — Muted Nave Modular Gothic Kit v1 (ART-03 Proposed)"
 
 # Approved provisional room dimensions (1 Blender unit = 1 Roblox stud, Z up).
-# South entrance sits at +Y = +48, North dais sits toward -Y = -48, X in [-26, +26].
+# Room orientation aligned with Astra C24 (#101) under raw glTF transform Roblox = (X, Z, -Y):
+# - North dais sits at Blender +Y = +38 -> Roblox Z = -38 (North = -Z in Roblox)
+# - South entrance sits at Blender -Y = -36 (gate at -46.8) -> Roblox Z = +36 / +46.8 (South = +Z)
+# - East collapsed column sits at Blender (+16, +13, 0) -> Roblox (+16, 0, -13)
+# Zero 180-degree room yaw required; room coordinates reconcile independently of enemy yaw.
 ROOM_BOUNDS = {
     "width": 52.0,
     "length": 96.0,
@@ -80,13 +84,29 @@ PALETTE = {
     "lectern_stone": "#524B5E",
 }
 
-# Provisional spawn/entrance markers (visual/manifest reference only; gameplay owns real spawns).
+# Provisional spawn/entrance markers reconciled with Astra C24 PR #101 (tests/c24/Nave.luau)
+# under Roblox = (X, Z, -Y): Entry (0,0,36), A1 (-6,0,14), A2 (6,0,14), B1 (-8,2,-35), B2 (6,2,-35).
 PROVISIONAL_MARKERS = {
-    "playerSouthEntranceBlender": [0.0, 42.0, 0.0],
-    "waveAStalkerSpawnsBlender": [[-10.0, 8.0, 0.0], [10.0, 8.0, 0.0]],
-    "waveBStalkerSpawnBlender": [-12.0, -18.0, 0.0],
-    "waveBAshCantorDaisSpawnBlender": [0.0, -36.0, 2.0],
+    "playerSouthEntranceBlender": [0.0, -36.0, 0.0],
+    "northExitBlender": [0.0, 43.0, 2.0],
+    "waveAStalkerSpawnsBlender": [[-6.0, -14.0, 0.0], [6.0, -14.0, 0.0]],
+    "waveBStalkerSpawnBlender": [-8.0, 35.0, 2.0],
+    "waveBAshCantorDaisSpawnBlender": [6.0, 35.0, 2.0],
 }
+
+# Authoritative server-owned collision proxy volumes aligned with #101 solids + perimeter walls.
+COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float]], ...] = (
+    ("Proxy_Floor", (0.0, 0.0, -1.0), (52.0, 96.0, 2.0)),
+    ("Proxy_WestPew", (-16.0, 0.0, 1.0), (12.0, 4.0, 2.0)),
+    ("Proxy_EastPew", (16.0, 0.0, 1.0), (12.0, 4.0, 2.0)),
+    ("Proxy_EastCollapsedColumn", (16.0, 13.0, 2.0), (8.0, 10.0, 4.0)),
+    ("Proxy_DaisRamp", (0.0, 24.0, 1.0), (24.0, 8.0, 2.0)),
+    ("Proxy_NorthDais", (0.0, 38.0, 1.0), (52.0, 20.0, 2.0)),
+    ("Proxy_WestWall", (-27.0, 0.0, 12.0), (2.0, 96.0, 24.0)),
+    ("Proxy_EastWall", (27.0, 0.0, 12.0), (2.0, 96.0, 24.0)),
+    ("Proxy_NorthWall", (0.0, 49.0, 12.0), (56.0, 2.0, 24.0)),
+    ("Proxy_SouthWall", (0.0, -49.0, 12.0), (56.0, 2.0, 24.0)),
+)
 
 
 @dataclass(frozen=True)
@@ -144,26 +164,26 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
     ModuleDef(
         module_id="nave_broken_pew",
         category="Cover",
-        size_studs=(10.0, 2.2, 2.2),
+        size_studs=(12.0, 4.0, 2.0),
         collidable_proxy=True,
         planned_tris=160,
-        note="Waist-high broken stone pew (2.2 studs <= 2.5 max); breaks CantorBolt without hiding tells or hymn rings.",
+        note="Waist-high broken stone pew (2.0 studs <= 2.5 max) matching #101 12x4x2 pew footprint; keeps 20-stud center aisle clear.",
     ),
     ModuleDef(
         module_id="nave_collapsed_column",
         category="Cover",
-        size_studs=(3.4, 11.0, 2.4),
+        size_studs=(8.0, 10.0, 2.4),
         collidable_proxy=True,
         planned_tris=220,
-        note="East-aisle fallen column slab (2.4 studs <= 2.5 max); wider LOS break while Cantor pose stays visible above.",
+        note="East-aisle fallen column cluster (2.4 studs <= 2.5 visual height cap) aligned with #101 (16, 0, -13) 8x10 cover footprint.",
     ),
     ModuleDef(
         module_id="nave_dais_platform",
         category="Room",
-        size_studs=(32.0, 18.0, 2.0),
+        size_studs=(52.0, 28.0, 2.0),
         collidable_proxy=True,
-        planned_tris=180,
-        note="North Cantor dais rising 2.0 studs with wide walkable south ramp; no cliff, no fall damage.",
+        planned_tris=200,
+        note="North Cantor dais (52x20x2 at Z=-38 Roblox) + walkable 24x8 south ramp at Z=-24 climbing toward -Z; no cliff, no fall damage.",
     ),
     ModuleDef(
         module_id="nave_south_gate",
@@ -185,13 +205,13 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
 
 
 def build_room_placements() -> list[Placement]:
-    """Build deterministic placements for the 52 x 96 Muted Nave room."""
+    """Build deterministic placements for the 52 x 96 Muted Nave room aligned with #101."""
     placements: list[Placement] = [
         Placement("NaveFloor", "nave_floor_slab", (0.0, 0.0, 0.0), 0.0, "VisualRoom"),
-        Placement("NorthDais", "nave_dais_platform", (0.0, -39.0, 0.0), 0.0, "VisualRoom"),
-        Placement("SouthGate", "nave_south_gate", (0.0, 46.8, 0.0), 0.0, "VisualRoom"),
-        Placement("EastCollapsedColumn", "nave_collapsed_column", (16.5, 4.0, 0.0), 8.0, "VisualRoom"),
-        Placement("DaisLectern", "nave_empty_lectern", (0.0, -31.5, 2.0), 0.0, "LoreProps"),
+        Placement("NorthDais", "nave_dais_platform", (0.0, 38.0, 0.0), 0.0, "VisualRoom"),
+        Placement("SouthGate", "nave_south_gate", (0.0, -46.8, 0.0), 0.0, "VisualRoom"),
+        Placement("EastCollapsedColumn", "nave_collapsed_column", (16.0, 13.0, 0.0), 0.0, "VisualRoom"),
+        Placement("DaisLectern", "nave_empty_lectern", (0.0, 31.0, 2.0), 180.0, "LoreProps"),
     ]
 
     # 8 pointed arch bays along West (X = -24.8) and East (X = +24.8) walls spanning Y = -48..+48.
@@ -208,14 +228,14 @@ def build_room_placements() -> list[Placement]:
         if 1 <= idx <= 7:
             placements.append(Placement(f"VaultRib_{idx}", "nave_vault_rib", (0.0, y_pier, 24.0), 0.0, "RoofVisual"))
 
-    # Two rows of low broken stone pews flanking the 20-stud-wide center aisle (X in [-10, +10] stays clear!).
-    # Pew centers at X = +/-16.5 with width 10 -> inner edge at X = +/-11.5 (leaves 23-stud clear central corridor!).
-    west_pew_ys = (-14.0, 0.0, 14.0, 26.0)
-    east_pew_ys = (-14.0, 16.0, 26.0)  # Gap at Y=0..10 on east aisle makes room for EastCollapsedColumn.
+    # Primary cover pews at X = +/-16, Y = 0 (exact #101 coordinates; inner edge |X| = 10 -> 20-stud clear aisle).
+    # Secondary flanking pews at Y = -18 (both sides) and West Y = +13 (East Y = +13 holds EastCollapsedColumn).
+    west_pew_ys = (0.0, -18.0, 13.0)
+    east_pew_ys = (0.0, -18.0)
     for i, y in enumerate(west_pew_ys, start=1):
-        placements.append(Placement(f"WestPew_{i}", "nave_broken_pew", (-16.5, y, 0.0), 0.0, "VisualRoom"))
+        placements.append(Placement(f"WestPew_{i}", "nave_broken_pew", (-16.0, y, 0.0), 0.0, "VisualRoom"))
     for i, y in enumerate(east_pew_ys, start=1):
-        placements.append(Placement(f"EastPew_{i}", "nave_broken_pew", (16.5, y, 0.0), 180.0, "VisualRoom"))
+        placements.append(Placement(f"EastPew_{i}", "nave_broken_pew", (16.0, y, 0.0), 180.0, "VisualRoom"))
 
     return placements
 
@@ -241,6 +261,16 @@ def layout_summary() -> dict[str, Any]:
         "estimatedTotalTriangles": estimated_total_tris,
         "palette": PALETTE,
         "provisionalMarkers": PROVISIONAL_MARKERS,
+        "collisionProxies": [
+            {
+                "name": name,
+                "centerBlender": list(center),
+                "sizeBlender": list(size),
+                "centerRoblox": blender_to_roblox_pos(center),
+                "sizeRoblox": [size[0], size[2], size[1]],
+            }
+            for name, center, size in COLLISION_PROXIES
+        ],
         "modules": [
             {
                 "moduleId": m.module_id,
@@ -350,31 +380,33 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.0, 0.0, 3.6), (3.2, 2.2, 1.4), mat_idx=1)  # Boss keystone
     meshes["nave_vault_rib"] = _finalize_mesh("nave_vault_rib", bm, [mats["wall"], mats["edge"]])
 
-    # 5. Broken waist-high stone pew (10.0 x 2.2 x 2.2 — strictly <= 2.5 studs!).
+    # 5. Broken waist-high stone pew (12.0 x 4.0 x 2.0 — matches #101 pew footprint, <= 2.5 max!).
     bm = bmesh.new()
-    _add_box(bm, (-3.6, 0.0, 0.65), (1.0, 2.0, 1.3), mat_idx=1)
-    _add_box(bm, (3.4, 0.0, 0.65), (1.0, 2.0, 1.3), mat_idx=1)
-    _add_box(bm, (-0.2, 0.0, 1.15), (9.6, 1.7, 0.45), mat_idx=0)
+    _add_box(bm, (-4.4, 0.0, 0.60), (1.2, 3.2, 1.2), mat_idx=1)
+    _add_box(bm, (4.4, 0.0, 0.60), (1.2, 3.2, 1.2), mat_idx=1)
+    _add_box(bm, (0.0, -0.2, 1.05), (11.6, 3.0, 0.45), mat_idx=0)
     # Broken back slab split asymmetrically so it reads as damaged choir seating.
-    _add_box(bm, (-2.3, 0.65, 1.65), (4.6, 0.45, 1.1), mat_idx=0)
-    _add_box(bm, (2.6, 0.65, 1.55), (3.4, 0.45, 0.9), (0.0, 0.08, 0.0), mat_idx=0)
+    _add_box(bm, (-2.6, 1.15, 1.50), (5.4, 0.65, 1.0), mat_idx=0)
+    _add_box(bm, (3.0, 1.15, 1.42), (4.2, 0.65, 0.84), (0.0, 0.06, 0.0), mat_idx=0)
     meshes["nave_broken_pew"] = _finalize_mesh("nave_broken_pew", bm, [mats["pew"], mats["edge"]])
 
-    # 6. Collapsed east-aisle column (3.4 x 11.0 x 2.4 — strictly <= 2.5 studs!).
+    # 6. Collapsed east-aisle column cluster (8.0 x 10.0 x 2.4 — matches #101 (16, 0, -13) footprint, <= 2.5 visual height!).
     bm = bmesh.new()
-    _add_box(bm, (0.0, -2.6, 1.15), (2.9, 5.4, 2.3), (0.0, 0.06, 0.05), mat_idx=0)
-    _add_box(bm, (0.2, 3.1, 1.05), (2.7, 4.6, 2.1), (0.04, -0.05, -0.10), mat_idx=0)
-    _add_box(bm, (-1.1, 0.3, 0.55), (1.4, 2.6, 1.1), (0.0, 0.0, 0.3), mat_idx=1)
+    _add_box(bm, (-0.8, -2.0, 1.18), (3.4, 5.4, 2.36), (0.0, 0.05, 0.08), mat_idx=0)
+    _add_box(bm, (1.2, 2.4, 1.08), (3.2, 4.8, 2.16), (0.04, -0.05, -0.10), mat_idx=0)
+    _add_box(bm, (-2.0, 1.8, 0.70), (2.4, 3.4, 1.40), (0.0, 0.0, 0.28), mat_idx=1)
+    _add_box(bm, (2.2, -2.4, 0.65), (2.2, 3.2, 1.30), (0.0, 0.0, -0.22), mat_idx=1)
     meshes["nave_collapsed_column"] = _finalize_mesh("nave_collapsed_column", bm, [mats["column"], mats["edge"]])
 
-    # 7. North Cantor dais platform (32 x 18 x 2.0 rise + wide walkable south ramp).
+    # 7. North Cantor dais platform (52 x 20 x 2.0 centered at placement Y=+38 -> Y in [28, 48]
+    #    plus broad 24 x 8 south ramp centered at Y=+24 -> local Y in [-18, -10] climbing toward +Y / Roblox -Z).
     bm = bmesh.new()
-    _add_box(bm, (0.0, -1.5, 1.0), (32.0, 15.0, 2.0), mat_idx=0)
-    # Broad walkable south ramp (Y = +6..+10 rising smoothly from Z=0 to Z=2.0).
+    _add_box(bm, (0.0, 0.0, 1.0), (52.0, 20.0, 2.0), mat_idx=0)
+    # Broad walkable south ramp (local Y = -18..-10 rising smoothly from Z=0 to Z=2.0).
     for step in range(4):
         frac = (step + 1) / 4.0
-        _add_box(bm, (0.0, 9.5 - step * 1.0, frac), (18.0, 1.1, frac * 2.0), mat_idx=1)
-    _add_box(bm, (0.0, 5.9, 2.01), (31.6, 0.28, 0.04), mat_idx=2)  # Thin matte dais rim inlay
+        _add_box(bm, (0.0, -17.0 + step * 2.0, frac), (24.0, 2.0, frac * 2.0), mat_idx=1)
+    _add_box(bm, (0.0, -9.85, 2.01), (51.6, 0.30, 0.04), mat_idx=2)  # Thin matte dais rim inlay
     meshes["nave_dais_platform"] = _finalize_mesh("nave_dais_platform", bm, [mats["floor"], mats["edge"], mats["gold"]])
 
     # 8. South entrance gothic gate (14 x 2.4 x 16, clear 10 x 12 opening).
@@ -457,15 +489,8 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.02)
         bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Separate simple greybox collision proxy volumes (floor + outer walls + dais).
-    proxy_specs = [
-        ("Proxy_Floor", (0.0, 0.0, -1.0), (52.0, 96.0, 2.0)),
-        ("Proxy_WestWall", (-27.0, 0.0, 12.0), (2.0, 96.0, 24.0)),
-        ("Proxy_EastWall", (27.0, 0.0, 12.0), (2.0, 96.0, 24.0)),
-        ("Proxy_NorthWall", (0.0, -49.0, 12.0), (56.0, 2.0, 24.0)),
-        ("Proxy_SouthWall", (0.0, 49.0, 12.0), (56.0, 2.0, 24.0)),
-    ]
-    for pname, center, size in proxy_specs:
+    # Separate simple greybox collision proxy volumes (all #101 solids + perimeter walls).
+    for pname, center, size in COLLISION_PROXIES:
         bm = bmesh.new()
         _add_box(bm, center, size)
         pmesh = _finalize_mesh(pname, bm, [])
@@ -483,14 +508,33 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
     blend_path = exports_dir / f"{ASSET_ID}.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
-    # Export assembled visual room GLB (excluding CollisionProxies).
+    # Export assembled visual room GLB strictly excluding CollisionProxies AND RoofVisual
+    # so ART-02 camera-fade & CombatController dash-cast exclusion keep roof vaults isolated.
+    room_only_objects = [o for o in visual_objects if o.name not in {r.name for r in cols["RoofVisual"].objects}]
+    roof_objects = list(cols["RoofVisual"].objects)
+
     bpy.ops.object.select_all(action="DESELECT")
-    for obj in visual_objects:
+    for obj in room_only_objects:
         obj.select_set(True)
-    bpy.context.view_layer.objects.active = visual_objects[0]
+    bpy.context.view_layer.objects.active = room_only_objects[0]
     room_glb = exports_dir / f"{ASSET_ID}.glb"
     bpy.ops.export_scene.gltf(
         filepath=str(room_glb),
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+        export_materials="EXPORT",
+    )
+
+    # Export RoofVisual vault ribs into their own isolated GLB for PR #85 camera-fade wiring.
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in roof_objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = roof_objects[0]
+    roof_glb = exports_dir / f"{ASSET_ID}_roof.glb"
+    bpy.ops.export_scene.gltf(
+        filepath=str(roof_glb),
         export_format="GLB",
         use_selection=True,
         export_yup=True,
@@ -537,10 +581,10 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
             bg.inputs["Strength"].default_value = 0.85
         scene.world = world
 
-        # Dais highlight + cool nave fill (matching PR #94 lighting mood).
+        # Dais highlight (+Y north) + cool nave fill (matching PR #94 lighting mood).
         for lname, loc, energy, col_hex in (
-            ("NaveFill", (0.0, 10.0, 21.0), 1800.0, "#A99CD0"),
-            ("DaisKey", (0.0, -34.0, 18.0), 2200.0, "#EFE4D4"),
+            ("NaveFill", (0.0, -10.0, 21.0), 1800.0, "#A99CD0"),
+            ("DaisKey", (0.0, 36.0, 18.0), 2200.0, "#EFE4D4"),
         ):
             ld = bpy.data.lights.new(lname, type="AREA")
             ld.energy = energy
@@ -557,11 +601,11 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         scene.render.resolution_x = 1280
         scene.render.resolution_y = 720
 
-        # 1. Perspective from south entrance looking north toward the Cantor dais.
+        # 1. Perspective from south entrance (-Y) looking north (+Y / Roblox -Z) toward Cantor dais.
         cam_data.type = "PERSP"
         cam_data.lens = 28.0
-        cam_obj.location = (0.0, 42.0, 8.5)
-        cam_obj.rotation_euler = (Vector((0.0, -32.0, 3.0)) - Vector((0.0, 42.0, 8.5))).to_track_quat("-Z", "Y").to_euler()
+        cam_obj.location = (0.0, -38.0, 8.5)
+        cam_obj.rotation_euler = (Vector((0.0, 34.0, 3.0)) - Vector((0.0, -38.0, 8.5))).to_track_quat("-Z", "Y").to_euler()
         persp_path = renders_dir / f"{ASSET_ID}_south_entry_perspective.png"
         scene.render.filepath = str(persp_path)
         bpy.ops.render.render(write_still=True)
@@ -582,7 +626,13 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
     manifest = layout_summary()
     manifest["status"] = "PROPOSED_GENERATED_ROOM"
     manifest["measuredTotalTriangles"] = total_tris
-    manifest["files"] = {"blend": str(blend_path), "roomGlb": str(room_glb), "kit": kit_files, "renders": renders}
+    manifest["files"] = {
+        "blend": str(blend_path),
+        "roomGlb": str(room_glb),
+        "roofGlb": str(roof_glb),
+        "kit": kit_files,
+        "renders": renders,
+    }
     (out_dir / "PROPOSED_ROOM_MANIFEST.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
 
