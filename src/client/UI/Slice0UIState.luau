@@ -175,6 +175,14 @@ function UIState.victoryCountdownRemaining(returnsAt: number?, serverTime: numbe
     return math.clamp(returnsAt - serverTime, 0, 5)
 end
 
+-- A win without a time of return either goes up by itself after 4 seconds or waits at a gate. This is just past that
+-- moment, so only a waiting gate is ever uncovered by it.
+local GATE_SCREEN_SECONDS = 4.5
+
+function UIState.victoryScreenLapsed(returnsAt: number?, secondsSinceClear: number): boolean
+    return returnsAt == nil and secondsSinceClear >= GATE_SCREEN_SECONDS
+end
+
 function UIState.isRewardSettlementSnapshot(previous: VictoryStateView?, state: VictoryStateView): boolean
     if previous == nil then
         return false

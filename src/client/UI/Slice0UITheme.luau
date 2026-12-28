@@ -62,6 +62,7 @@ Theme.copy = table.freeze({
 	conquest = "Conquest",
 	returning = "Returning to Sanctuary...",
 	waitingDeadline = "The tower opens the way",
+	gateOpen = "The way up is open",
 	rewardsSettling = "Spoils settling...",
 	levelUp = "Level up",
 	locked = "Locked",

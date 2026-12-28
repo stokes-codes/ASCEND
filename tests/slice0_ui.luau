@@ -405,4 +405,11 @@ assert(Theme.panelCornerRadius() >= 16)
 assert(Theme.buttonCornerRadius() >= 12)
 assert(Theme.tabCornerRadius() >= 18)
 
+-- A win without a time of return clears its own screen, so the gate behind it can be seen.
+assert(not UIState.victoryScreenLapsed(nil, 0))
+assert(not UIState.victoryScreenLapsed(nil, 4.2))
+assert(UIState.victoryScreenLapsed(nil, 4.5))
+assert(not UIState.victoryScreenLapsed(105, 60), "a counted return keeps its screen")
+assert(Theme.copy.gateOpen == "The way up is open")
+
 print("Slice 0 UI checks passed")

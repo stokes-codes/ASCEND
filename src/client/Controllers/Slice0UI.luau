@@ -733,6 +733,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local lastSkipSentAt = 0
     local lastSnapshotRequestAt = 0
     local stateRevisionAtClear: number? = nil
+    local clearedAt = 0
+    -- The win screen has made way for the gate, and stays away until the next win.
+    local victoryLapsed = false
     local skipPendingRunId: string? = nil
     local stateBeforeLatest: StateChanged? = nil
     local victoryRecoveryAsked = false
@@ -1009,6 +1012,16 @@ function Slice0UI.new(combat: CombatInput?): Controller
             victoryScreen.hide()
         end
         restResultChrome()
+    end
+
+    local function uncoverGate()
+        victoryLapsed = true
+        hideVictoryCinematic()
+        Theme.playPanelClose(resultPanel)
+        vitals.Visible = true
+        progress.Visible = true
+        floorChip.Visible = true
+        showReject(Theme.copy.gateOpen, "GATE")
     end
 
     local function setSanctuary()
@@ -1530,10 +1543,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
             elseif run.phase == "Cleared" then
                 defeatScreen.hide()
                 if enteringResult then
+                    clearedAt = os.clock()
+                    victoryLapsed = false
                     showVictoryCinematic(run.floor)
                     resultPanel.Visible = true
                     resultScale.Scale = Theme.panelRestScale()
-                else
+                elseif not victoryLapsed then
                     if not victoryScreen.isVisible() then
                         showVictoryCinematic(run.floor)
                     else
@@ -2117,6 +2132,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             rewardXp.Text = "XP  " .. UIState.formatNumber(settled.xp)
                             rewardGold.Text = "Gold  " .. UIState.formatNumber(settled.gold)
                         end
+                    end
+                    if
+                        not victoryLapsed
+                        and UIState.victoryScreenLapsed(run.returnsAt, os.clock() - clearedAt)
+                    then
+                        uncoverGate()
                     end
                     local currentState = latestState
                     if

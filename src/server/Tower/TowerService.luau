@@ -28,6 +28,9 @@ export type World = {
     -- False while the character is missing or still loading.
     enterArena: (player: Player, encounterId: string) -> boolean,
     closeArena: (encounterId: string) -> (),
+    openGate: (encounterId: string, floor: number) -> (),
+    -- "Gone" when the character died or is missing.
+    checkGate: (player: Player, encounterId: string) -> "Waiting" | "Through" | "Gone",
 }
 export type Dependencies = {
     combat: {
@@ -73,6 +76,8 @@ type Run = {
     leavesAt: number,
     -- The next stop is the Sanctuary, not another floor.
     goesHome: boolean,
+    -- The way up waits for the player to walk through it.
+    gateOpen: boolean,
     enemies: { EnemySnapshot },
     -- Set by a win.
     reward: Reward?,
@@ -98,6 +103,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
     local top = lastFloor or Tuning.lastFloor
     local runs: { [Player]: Run } = {}
     local revisions: { [Player]: number } = {}
+    -- Floors whose gate a player has been through, until they leave the server. The timer takes them up from there.
+    local climbed: { [Player]: { [number]: boolean } } = {}
     -- Rewards that are not granted yet, oldest first.
     local owed: { Reward } = {}
 
@@ -126,6 +133,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
     local function endCombat(player: Player, run: Run, phase: "Cleared" | "Defeat")
         local now = world.now()
         run.phase = phase
+        run.gateOpen = false
         run.goesHome = phase == "Defeat" or run.floor >= top
         run.leavesAt = now
             + (if phase == "Defeat" then Tuning.defeatDelay
@@ -175,23 +183,46 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         return result, true
     end
 
-    local function goUp(player: Player, run: Run)
-        local floor, left = run.floor + 1, run.encounterId
-        local reward = run.reward
-        if reward and reward.state == "Granted" then
-            local encounterId = `{run.id}:{Tuning.floors[floor].encounter}`
-            if enterFloor(player, encounterId, floor).ok then
-                world.closeArena(left)
-                run.floor, run.encounterId, run.phase, run.reward = floor, encounterId, "Combat", nil
-                publish(player, run)
-                return
-            end
-            world.closeArena(encounterId)
-        end
-        -- The HUD keeps a win on screen until it has a time of return.
+    -- The HUD keeps a win on screen until it has a time of return.
+    local function endRun(player: Player, run: Run)
         run.goesHome = true
+        run.leavesAt = world.now()
         publish(player, run)
         returnToSanctuary(player, run)
+    end
+
+    local function goUp(player: Player, run: Run)
+        local floor, left = run.floor + 1, run.encounterId
+        local encounterId = `{run.id}:{Tuning.floors[floor].encounter}`
+        if enterFloor(player, encounterId, floor).ok then
+            world.closeArena(left)
+            local known = climbed[player] or {}
+            known[run.floor] = true
+            climbed[player] = known
+            run.floor, run.encounterId, run.phase, run.reward = floor, encounterId, "Combat", nil
+            publish(player, run)
+            return
+        end
+        world.closeArena(encounterId)
+        endRun(player, run)
+    end
+
+    -- The first time up a floor waits at a gate. After that the timer is enough.
+    local function leaveFloor(player: Player, run: Run)
+        local reward = run.reward
+        if not reward or reward.state ~= "Granted" then
+            endRun(player, run)
+            return
+        elseif not run.gateOpen and not (climbed[player] and climbed[player][run.floor]) then
+            run.gateOpen = true
+            world.openGate(run.encounterId, run.floor)
+        end
+        local gate = if run.gateOpen then world.checkGate(player, run.encounterId) else "Through"
+        if gate == "Through" then
+            goUp(player, run)
+        elseif gate == "Gone" then
+            endRun(player, run)
+        end
     end
 
     -- The only call that may yield. Repeating it never grants twice.
@@ -255,6 +286,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             phase = "Combat",
             leavesAt = 0,
             goesHome = false,
+            gateOpen = false,
             enemies = {},
             reward = nil,
         }
@@ -312,6 +344,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         local run = runs[player]
         runs[player] = nil
         revisions[player] = nil
+        climbed[player] = nil
         if run then
             stopCombat(player, run)
             world.closeArena(run.encounterId)
@@ -338,7 +371,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
                 elseif run.goesHome then
                     returnToSanctuary(player, run)
                 else
-                    goUp(player, run)
+                    leaveFloor(player, run)
                 end
             elseif not sameEnemies(run.enemies, deps.getSnapshots(run.encounterId)) then
                 publish(player, run)

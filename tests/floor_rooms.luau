@@ -2,6 +2,7 @@
 -- The uploaded rooms have to be complete and have solid ground, or a player would see holes or fall.
 local Layout = require("../src/client/Art/FloorLayout") :: any
 local Plans = require("../src/server/Tower/FloorPlans") :: any
+local Gates = require("../src/server/Tower/Gates") :: any
 local Enemies = require("../src/server/Enemies/Tuning") :: any
 
 local titles = { [2] = "Muted Nave", [3] = "Reliquary Span", [4] = "Hollow Choir", [5] = "Sentinel Well" }
@@ -73,6 +74,16 @@ for number, title in titles do
         assert(free >= 3, `{label} is {free} studs from a block`)
         local away = math.sqrt((spawn[1] - plan.entry[1]) ^ 2 + (spawn[3] - plan.entry[3]) ^ 2)
         assert(away >= Enemies.minSpawnDistance, `{label} is {away} studs from the entrance`)
+    end
+    -- The way up stands on the ground, free of blocks, and nobody arrives in it. Nothing is above Floor 5.
+    local gate = Gates[number]
+    assert((gate ~= nil) == (number < 5), `floor {number} has the wrong gate`)
+    if gate then
+        local under, free = look(gate)
+        assert(under and math.abs(under - gate[2]) < 0.001, `the gate of floor {number} is not on the ground`)
+        assert(free >= 3, `the gate of floor {number} is {free} studs from a block`)
+        local away = math.sqrt((gate[1] - plan.entry[1]) ^ 2 + (gate[3] - plan.entry[3]) ^ 2)
+        assert(away >= 30, `the gate of floor {number} is {away} studs from the entrance`)
     end
     assert(#floor.lamps == 5, `floor {number} has {#floor.lamps} lamps`)
 end

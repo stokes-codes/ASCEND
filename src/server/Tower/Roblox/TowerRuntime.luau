@@ -6,6 +6,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local GateBuilder = require("./GateBuilder")
+local Gates = require("../Gates")
 local Greybox = require("./Greybox")
 local FloorPlans = require("../FloorPlans")
 local RoomBuilder = require("./RoomBuilder")
@@ -46,7 +48,18 @@ export type Runtime = {
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
-type Slot = { index: number, arena: Greybox.Arena }
+type Slot = { index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3? }
+
+local function getLiving(player: Player): (Model?, BasePart?)
+    local character = player.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if character and root and root:IsA("BasePart") and humanoid and humanoid.Health > 0
+        and character:IsDescendantOf(Workspace) then
+        return character, root
+    end
+    return nil, nil
+end
 
 local function create(hooks: Hooks): Runtime
     local folder = Instance.new("Folder")
@@ -79,19 +92,32 @@ local function create(hooks: Hooks): Runtime
                 else Greybox.createArena(origin, folder)
             -- The client finds its own room by this.
             arena.model:SetAttribute("EncounterId", encounterId)
-            slots[encounterId] = { index = index, arena = arena }
+            slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil }
         end,
         enterArena = function(player: Player, encounterId: string): boolean
-            local character = player.Character
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local character = getLiving(player)
             -- A dead character would never respawn: only the Sanctuary replaces it.
-            if not character or not root or not humanoid or humanoid.Health <= 0
-                or not character:IsDescendantOf(Workspace) then
+            if not character then
                 return false
             end
             character:PivotTo(slots[encounterId].arena.entrance)
             return true
+        end,
+        openGate = function(encounterId: string, floor: number)
+            local slot, at = slots[encounterId], Gates[floor]
+            local ground = slot.origin + Vector3.new(at[1], at[2], at[3])
+            slot.gate = ground
+            GateBuilder.create(ground, floor + 1, slot.arena.model)
+        end,
+        checkGate = function(player: Player, encounterId: string): "Waiting" | "Through" | "Gone"
+            local character, root = getLiving(player)
+            local gate = slots[encounterId].gate
+            if not character or not root then
+                return "Gone"
+            end
+            local offset = if gate then root.Position - gate else nil
+            local near = offset and Vector3.new(offset.X, 0, offset.Z).Magnitude <= GateBuilder.reach
+            return if near then "Through" else "Waiting"
         end,
         closeArena = function(encounterId: string)
             local slot = slots[encounterId]

@@ -40,7 +40,7 @@ local function tower(options: any?): any
         onGrant = function() end, afterReturn = function() end,
         power = "Flame", loaded = true, combatReady = true,
         -- Slice 0 ends after Floor 1.
-        lastFloor = 1,
+        lastFloor = 1, gate = "Waiting",
         bindResult = { ok = true }, spawnResult = { ok = true }, grantResult = { ok = true },
     }
     for key, value in options or {} :: any do
@@ -63,6 +63,11 @@ local function tower(options: any?): any
             return t.loaded
         end,
         closeArena = function(encounterId: string) call(`close {encounterId}`) end,
+        openGate = function(encounterId: string, floor: number) call(`gate {encounterId} {floor}`) end,
+        checkGate = function(player: any, encounterId: string)
+            call(`check {player.name} {encounterId}`)
+            return t.gate
+        end,
     }, {
         combat = {
             GetCombatState = function(_player: any) return if t.combatReady then { health = 100 } else nil end,
@@ -675,7 +680,7 @@ end)
 
 -- Going up (docs/MILESTONE_1_FIVE_FLOOR.md, provisional)
 test("a win below the last floor leads to the next one after 4 seconds, in the same run", function()
-    local t = tower({ lastFloor = 5 })
+    local t = tower({ lastFloor = 5, gate = "Through" })
     local first = t.begin()
     t.service.OnEncounterCleared(first)
     equal(last(t).phase, "Cleared")
@@ -688,7 +693,7 @@ test("a win below the last floor leads to the next one after 4 seconds, in the s
     t.play(104.1)
     local second = last(t).encounterId
     equal(table.concat(t.calls, "; "),
-        `open {second} 2; enter Ada {second}; bind Ada {second}; enemies {second} 2 7; close {first}`)
+        `gate {first} 1; check Ada {first}; open {second} 2; enter Ada {second}; bind Ada {second}; enemies {second} 2 7; close {first}`)
     equal(last(t).phase, "Combat")
     equal(last(t).floor, 2)
     equal(last(t).runId, "run1")
@@ -696,7 +701,7 @@ test("a win below the last floor leads to the next one after 4 seconds, in the s
     equal(#t.returned, 0)
 end)
 test("each floor pays its own reward once, and the last one goes home", function()
-    local t = tower({ lastFloor = 5 })
+    local t = tower({ lastFloor = 5, gate = "Through" })
     t.begin()
     local xp, gold = { 48, 57, 72, 110, 120 }, { 40, 55, 75, 95, 100 }
     for floor = 1, 5 do
@@ -715,7 +720,7 @@ test("each floor pays its own reward once, and the last one goes home", function
     equal(#t.returned, 1)
 end)
 test("Skip is refused between floors", function()
-    local t = tower({ lastFloor = 5 })
+    local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
     refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
     t.play(104.1)
@@ -723,7 +728,7 @@ test("Skip is refused between floors", function()
     equal(t.count("spawn"), 0)
 end)
 test("a defeat on a later floor ends the run, keeps earlier rewards and starts over at Floor 1", function()
-    local t = tower({ lastFloor = 5 })
+    local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
     t.play(104.1)
     t.service.OnPlayerDefeated(t.player, last(t).encounterId)
@@ -748,7 +753,7 @@ local function goesHome(t: any)
     equal(last(t).floor, 1)
 end
 test("an unpaid win does not lead further up, and the reward stays owed", function()
-    local t = tower({ lastFloor = 5, grantResult = { ok = false, reason = "Unavailable" } })
+    local t = tower({ lastFloor = 5, gate = "Through", grantResult = { ok = false, reason = "Unavailable" } })
     local id = t.begin()
     t.service.OnEncounterCleared(id)
     t.play(104.1)
@@ -759,7 +764,7 @@ test("an unpaid win does not lead further up, and the reward stays owed", functi
     equal(t.grants[#t.grants].id, id)
 end)
 test("a player whose character is gone between floors goes home", function()
-    local t = tower({ lastFloor = 5 })
+    local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
     t.play(103)
     t.loaded = false
@@ -770,7 +775,7 @@ test("a player whose character is gone between floors goes home", function()
 end)
 test("a next floor that cannot start sends the player home", function()
     for _, broken in { "bindResult", "spawnResult" } do
-        local t = tower({ lastFloor = 5 })
+        local t = tower({ lastFloor = 5, gate = "Through" })
         t.service.OnEncounterCleared(t.begin())
         t.play(103)
         t[broken] = { ok = false, reason = "Unavailable" }
@@ -782,7 +787,7 @@ test("a next floor that cannot start sends the player home", function()
 end)
 test("leaving between floors or on a later one closes every arena", function()
     for _, at in { 102, 104.1 } do
-        local t = tower({ lastFloor = 5 })
+        local t = tower({ lastFloor = 5, gate = "Through" })
         t.service.OnEncounterCleared(t.begin())
         t.play(at)
         t.service.HandlePlayerLeaving(t.player)
@@ -791,6 +796,97 @@ test("leaving between floors or on a later one closes every arena", function()
         equal(t.count("spawn"), 0)
         equal(#t.grants, 1)
     end
+end)
+
+-- The first time up (Joshua, 2026-12-28): a gate on every new floor, the timer once the player has been through it
+test("the first win on a floor opens a gate and waits for the player", function()
+    local t = tower({ lastFloor = 5 })
+    local first = t.begin()
+    t.service.OnEncounterCleared(first)
+    t.play(103.9)
+    equal(t.count("gate"), 0)
+    t.play(104.1)
+    equal(t.count(`gate {first} 1`), 1)
+    equal(last(t).phase, "Cleared")
+    equal(last(t).returnsAt, nil)
+    t.play(400)
+    equal(t.count("gate"), 1)
+    equal(t.count("open"), 1)
+    refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
+    t.gate = "Through"
+    t.play(400.1)
+    equal(last(t).phase, "Combat")
+    equal(last(t).floor, 2)
+    equal(t.count("open"), 2)
+    equal(t.count(`close {first}`), 1)
+    equal(#t.grants, 1)
+end)
+test("a floor whose gate was used goes up by the timer, also in a later run", function()
+    local t = tower({ lastFloor = 5, gate = "Through" })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(104.1)
+    equal(last(t).floor, 2)
+    t.service.OnPlayerDefeated(t.player, last(t).encounterId)
+    t.play(107)
+    t.gate = "Waiting"
+    t.service.OnEncounterCleared(t.begin())
+    t.play(111.1)
+    equal(last(t).floor, 2)
+    equal(t.count("gate"), 1)
+    -- Floor 2 is still new.
+    t.service.OnEncounterCleared(last(t).encounterId)
+    t.play(116)
+    equal(last(t).floor, 2)
+    equal(t.count("gate"), 2)
+end)
+test("a gate that was never used stays new, and every player has their own", function()
+    local t = tower({ lastFloor = 5 })
+    t.other = { name = "Bo" }
+    t.service.OnEncounterCleared(t.begin())
+    t.play(104.1)
+    t.gate = "Gone"
+    t.play(104.2)
+    goesHome(t)
+    t.gate = "Through"
+    t.service.OnEncounterCleared(last(t).encounterId)
+    t.play(108.3)
+    equal(last(t).floor, 2)
+    t.gate = "Waiting"
+    t.service.OnEncounterCleared(t.begin(t.other))
+    t.play(120)
+    equal(last(t).floor, 1)
+    equal(t.count("gate"), 3)
+end)
+test("dying at the gate ends the run and keeps the reward", function()
+    local t = tower({ lastFloor = 5 })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(110)
+    t.gate = "Gone"
+    t.play(110.1)
+    equal(#t.grants, 1)
+    goesHome(t)
+end)
+test("an unpaid win opens no gate", function()
+    local t = tower({ lastFloor = 5, grantResult = { ok = false, reason = "Unavailable" } })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(104.1)
+    equal(t.count("gate"), 0)
+    goesHome(t)
+end)
+test("leaving at the gate closes the arena, and a rejoined player starts new", function()
+    local t = tower({ lastFloor = 5, gate = "Through" })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(104.1)
+    t.service.HandlePlayerLeaving(t.player)
+    equal(t.count("open"), t.count("close"))
+    t.gate = "Waiting"
+    t.service.OnEncounterCleared(t.begin())
+    t.play(110)
+    equal(last(t).floor, 1)
+    equal(t.count("gate"), 2)
+    t.service.HandlePlayerLeaving(t.player)
+    t.play(120)
+    equal(t.count("open"), t.count("close"))
 end)
 
 -- With the real CombatService and EnemyService
