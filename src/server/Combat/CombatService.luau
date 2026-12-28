@@ -24,7 +24,8 @@ export type Target = { id: string, position: vector }
 export type Enemies = {
     -- Living enemies of one encounter.
     getTargets: (encounterId: string) -> { Target },
-    damage: (enemyId: string, amount: number) -> "Hit" | "Killed" | "Gone",
+    -- `from` is where the attacker stood. Burn has none.
+    damage: (enemyId: string, amount: number, from: vector?) -> "Hit" | "Killed" | "Gone",
     -- Decides itself whether this enemy can be staggered.
     stagger: (enemyId: string, seconds: number) -> (),
 }
@@ -38,7 +39,9 @@ type Attack = {
     hitIds: { [string]: boolean },
 }
 type Burning = { damage: number, interval: number, ticksLeft: number, nextTickAt: number }
-type PendingHit = { amount: number, sourceId: string, frontal: boolean, hitAt: number, resolveAt: number, grace: number }
+type PendingHit = {
+    amount: number, sourceId: string, frontal: boolean, canParry: boolean?, hitAt: number, resolveAt: number, grace: number,
+}
 type Record = {
     state: PlayerCombat.State,
     encounterId: string?,
@@ -115,7 +118,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
                     and HitShape.inArc(pose.position, attack.aim, target.position, shape.reach, shape.arcDegrees)
                 then
                     attack.hitIds[target.id] = true
-                    local outcome = enemies.damage(target.id, shape.damage)
+                    local outcome = enemies.damage(target.id, shape.damage, pose.position)
                     if outcome ~= "Gone" then
                         table.insert(hitEnemyIds, target.id)
                     end
@@ -297,7 +300,8 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     end
 
     -- Queues the hit for the player's latency grace, so a parry pressed in time still counts.
-    function service.ApplyIncomingDamage(player: Player, amount: number, sourceId: string): Result
+    -- canParry is internal, like GetEncounterPlayer: the approved contract has the first three only.
+    function service.ApplyIncomingDamage(player: Player, amount: number, sourceId: string, canParry: boolean?): Result
         local record = records[player]
         if not record then
             return fail("Unavailable")
@@ -328,6 +332,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             amount = amount,
             sourceId = sourceId,
             frontal = frontal,
+            canParry = canParry ~= false,
             hitAt = now,
             resolveAt = now + grace,
             grace = grace,

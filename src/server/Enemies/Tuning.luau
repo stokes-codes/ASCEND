@@ -1,7 +1,10 @@
 --!strict
--- Slice 0 enemy values from docs/SLICE_0_VERTICAL_SLICE.md. Server only.
+-- Slice 0 enemy values from docs/SLICE_0_VERTICAL_SLICE.md, and the waves of Floors 2 to 5. Server only.
 -- Times are seconds, distances are studs, arcs are full angles in degrees.
-export type Wave = { count: number, spawnAfter: number }
+-- places are the spawn points of the room this enemy may take, by number. Without them it takes any.
+export type Slot = { kind: string, places: { number }? }
+-- Without slots a wave is Hollow Stalkers.
+export type Wave = { count: number, spawnAfter: number, slots: { Slot }? }
 export type Encounter = { waves: { Wave } }
 
 -- A wave arrives spawnAfter seconds into the encounter, or as soon as every earlier enemy is dead.
@@ -11,20 +14,31 @@ local floorOne: Encounter = {
         table.freeze({ count = 2, spawnAfter = 8 }),
     }) :: any,
 }
--- Stand-ins until AshCantor, VaultWarden and HollowSentinel can fight.
-local function stalkers(...: number): Encounter
+local function slot(kind: string, ...: number): Slot
+    return table.freeze({ kind = kind, places = table.freeze({ ... }) }) :: any
+end
+-- The enemies come from docs/MILESTONE_1_FIVE_FLOOR.md, their split into waves from tests/solo/Catalog.
+local function mixed(...: { Slot }): Encounter
     local waves: { Wave } = {}
-    for index, count in { ... } do
-        table.insert(waves, table.freeze({ count = count, spawnAfter = 8 * (index - 1) }) :: any)
+    for index, slots in { ... } do
+        table.insert(waves, table.freeze({ count = #slots, spawnAfter = 8 * (index - 1), slots = table.freeze(slots) }) :: any)
     end
     return table.freeze({ waves = table.freeze(waves) }) :: any
 end
 local encounters: { [number]: Encounter } = {
     [1] = table.freeze(floorOne) :: any,
-    [2] = stalkers(2, 2),
-    [3] = stalkers(3),
-    [4] = stalkers(3, 2),
-    [5] = stalkers(3, 3),
+    [2] = mixed(
+        { slot("HollowStalker", 2, 3, 4, 5), slot("HollowStalker", 2, 3, 4, 5) },
+        { slot("HollowStalker", 2, 3, 4, 5), slot("AshCantor", 1) }
+    ),
+    -- The Cantors stand on the side arms and shoot across the gaps.
+    [3] = mixed({ slot("AshCantor", 4), slot("AshCantor", 5), slot("VaultWarden", 1) }),
+    -- The Cantors stand on the galleries.
+    [4] = mixed(
+        { slot("HollowStalker", 1, 2, 3, 4, 5), slot("HollowStalker", 1, 2, 3, 4, 5) },
+        { slot("AshCantor", 6), slot("AshCantor", 7), slot("VaultWarden", 1, 2, 3) }
+    ),
+    [5] = mixed({ slot("HollowSentinel", 1) }),
 }
 
 return table.freeze({

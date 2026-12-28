@@ -1,0 +1,103 @@
+--!strict
+-- One way to talk to every enemy's rules, so EnemyService never asks which enemy it has.
+local AshCantor = require("./AshCantor")
+local FloorScaling = require("./FloorScaling")
+local HollowSentinel = require("./HollowSentinel")
+local HollowStalker = require("./HollowStalker")
+local VaultWarden = require("./VaultWarden")
+
+export type Pose = HollowStalker.Pose
+-- Each kind has its own state, and only its own functions look inside.
+export type Brain = any
+export type Kind = {
+    isBoss: boolean,
+    maxHealth: (floor: number) -> number,
+    -- `senses` and `body` are those of EnemyService. They offer more than any one kind uses.
+    new: (id: string, senses: any, now: number, floor: number) -> Brain,
+    step: (brain: Brain, senses: any, pose: Pose, now: number) -> (),
+    stagger: (brain: Brain, body: any, seconds: number, now: number) -> (),
+    -- The share of a hit that gets through. `from` is where the attacker stood, and nil for Burn.
+    damageTaken: (brain: Brain, position: vector, from: vector?) -> number,
+    -- Called after a hit that it survived.
+    damaged: (brain: Brain, health: number) -> (),
+}
+
+local function always(): number
+    return 1
+end
+local function ignore() end
+
+-- The Slice 0 numbers are those of Floor 1, where every multiplier is 1.
+local stalker: Kind = {
+    isBoss = false,
+    maxHealth = function(floor: number): number
+        return FloorScaling.health(HollowStalker.maxHealth, floor)
+    end,
+    new = function(id: string, senses: any, now: number, floor: number): Brain
+        local scaled = setmetatable({
+            hit = function(enemyId: string, amount: number)
+                senses.hit(enemyId, FloorScaling.damage(amount, floor), true)
+            end,
+        }, { __index = senses }) :: any
+        return { stalker = HollowStalker.new(id, scaled, now), senses = scaled }
+    end,
+    step = function(brain: Brain, _senses: any, pose: Pose, now: number)
+        HollowStalker.step(brain.stalker, brain.senses, pose, now)
+    end,
+    stagger = function(brain: Brain, body: any, seconds: number, now: number)
+        HollowStalker.stagger(brain.stalker, body, seconds, now)
+    end,
+    damageTaken = always,
+    damaged = ignore,
+}
+
+-- A Cantor shoots over gaps, so what stops its sight is not what stops a walk.
+local cantor: Kind = {
+    isBoss = false,
+    maxHealth = AshCantor.maxHealth,
+    new = function(id: string, senses: any, now: number, floor: number): Brain
+        local body = setmetatable({ isPathClear = senses.body.isSightClear }, { __index = senses.body })
+        local own = setmetatable({ body = body }, { __index = senses }) :: any
+        return { cantor = AshCantor.new(id, own, now, floor), senses = own }
+    end,
+    step = function(brain: Brain, _senses: any, pose: Pose, now: number)
+        AshCantor.step(brain.cantor, brain.senses, pose, now)
+    end,
+    stagger = function(brain: Brain, body: any, seconds: number, now: number)
+        AshCantor.stagger(brain.cantor, body, seconds, now)
+    end,
+    damageTaken = always,
+    damaged = ignore,
+}
+
+local warden: Kind = {
+    isBoss = false,
+    maxHealth = VaultWarden.maxHealth,
+    new = VaultWarden.new,
+    step = VaultWarden.step,
+    stagger = ignore,
+    damageTaken = function(brain: Brain, position: vector, from: vector?): number
+        return if from then VaultWarden.damageTaken(brain, position, from) else 1
+    end,
+    damaged = VaultWarden.struck,
+}
+
+local sentinel: Kind = {
+    isBoss = true,
+    maxHealth = function(): number
+        return HollowSentinel.maxHealth
+    end,
+    new = HollowSentinel.new,
+    step = HollowSentinel.step,
+    stagger = ignore,
+    damageTaken = HollowSentinel.damageTaken,
+    damaged = HollowSentinel.setHealth,
+}
+
+local kinds: { [string]: Kind } = {
+    HollowStalker = table.freeze(stalker) :: any,
+    AshCantor = table.freeze(cantor) :: any,
+    VaultWarden = table.freeze(warden) :: any,
+    HollowSentinel = table.freeze(sentinel) :: any,
+}
+return table.freeze(kinds)

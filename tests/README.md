@@ -25,6 +25,9 @@ luau tests/combat.luau
 luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
+luau tests/future_enemies.luau
+luau tests/mixed_enemies.luau
+luau tests/enemy_bodies.luau
 luau tests/animation.luau
 luau tests/skill_look.luau
 luau tests/hero_models.luau
@@ -48,7 +51,7 @@ luau-analyze src/server/Tower/GateLayout.luau tests/gate_layout.luau
 luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
-luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
+luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/enemy_bodies.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
@@ -448,7 +451,7 @@ spawns, display order, input, and return still need an integrated Studio run.
 `src/server/Tower/Tuning.luau` has `lastFloor`. At 1 the game is Slice 0: a win on Floor 1 returns to the Sanctuary.
 At 5 a win leads to the next floor. The first time, a gate opens after `nextFloorDelay` and waits until the player walks
 through it. Once they have been through a floor's gate, the timer alone takes them up, until they leave the server. Only
-Floor 5 has the countdown and Skip. Hollow Stalkers stand in for the other enemies.
+Floor 5 has the countdown and Skip.
 
 In Studio, on a copy with `lastFloor = 5`, check that:
 
