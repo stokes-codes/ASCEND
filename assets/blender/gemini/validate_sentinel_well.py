@@ -53,9 +53,13 @@ def _decode_png_rgb(data: bytes) -> tuple[int, int, list[tuple[int, int, int]]]:
 
 def main() -> None:
     src = (HERE / "sentinel_well_kit.py").read_text(encoding="utf-8")
-    for node in ast.walk(ast.parse(src)):
+    tree = ast.parse(src)
+    defs = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr in ("use_auto_smooth", "recalc_face_normals"):
             fail(f"forbidden Blender attr/call: {node.attr}")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id.startswith("_") and node.func.id not in defs:
+            fail(f"calls undefined helper {node.func.id}()")
     s = swk.layout_summary()
     b, bud = s["roomBounds"], s["budget"]
     if b["width"] != 90.0 or b["length"] != 90.0 or b["clearHeight"] < 28.0:

@@ -25,7 +25,7 @@
 |---|---|---|
 | Unique modules | `<= 12` | `11` |
 | Instances (est. split parts) | `~280` | `44` (`~129` split est.) |
-| Total tris | `<= 20,000` | `6,612` exact computed |
+| Total tris | `<= 20,000` | `6,660` exact computed |
 | Lights / emitters / textures | `1+4` / `<=12` / `<=12` | `1+4` / `8` / `10` |
 
 ```sh

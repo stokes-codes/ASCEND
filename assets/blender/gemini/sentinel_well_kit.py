@@ -268,7 +268,7 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
     ModuleDef("well_vault_rib", "RoofVisual", (90.0, 2.0, 4.0), 36, 3, "Double-tier molded cross rib at Z=28..32 w/ bronze lower chord, separate RoofVisual."),
     ModuleDef("well_central_oculus_seal", "Room", (36.4, 36.4, 0.04), 948, 4, "NEW bespoke Floor 5 centerpiece: flush r=18 sealed bronze/iron well rim, 8 radial grate bars, solid hub & dimmed #B8491C seam (non-glyph-like)."),
     ModuleDef("well_north_sentinel_apse", "Room", (30.0, 2.6, 28.0), 540, 6, "NEW bespoke Floor 5 spire-arch apse echoing HollowSentinel's helm w/ lancet iron grille, dimmed vertical #B8491C slits & wall-bolted crimson banners."),
-    ModuleDef("well_hanging_crown_brazier", "RoofVisual", (3.6, 3.6, 9.5), 348, 2, "NEW bespoke Floor 5 hanging octagonal fire-crown w/ ceiling mount & 6 overlapping iron chain links (Z=28 -> 18.5)."),
+    ModuleDef("well_hanging_crown_brazier", "RoofVisual", (3.6, 3.6, 9.5), 360, 2, "NEW bespoke Floor 5 hanging octagonal fire-crown w/ ceiling mount, junction hub & 6 overlapping iron chain links (Z=28 -> 18.5)."),
     ModuleDef("well_wall_spire_sconce", "LightingProp", (1.6, 0.9, 3.8), 84, 2, "NEW bespoke Floor 5 twin-prong spire wall torch mounted high (Z=9.5) on outer bays."),
     ModuleDef("well_perimeter_rubble_chains", "WallDressing", (1.4, 6.0, 14.0), 144, 2, "NEW bespoke Floor 5 perimeter-only grounded rubble pairs + wall-anchored overlapping iron chains."),
 )
@@ -636,13 +636,13 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     # 2. Fluted silver-ash granite 6x6x24 pillar w/ gothic ribs, iron armor collar straps & spire capital.
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, 0.65), (6.0, 6.0, 1.30), mat_idx=1)
-    _add_box(bm, (0.0, 0.0, 12.0), (4.76, 4.76, 21.4), mat_idx=0)
+    _add_box(bm, (0.0, 0.0, 12.0), (4.76, 4.76, 21.8), mat_idx=0)
     for sx, sy in ((2.5, 0.0), (-2.5, 0.0), (0.0, 2.5), (0.0, -2.5)):
-        _add_box(bm, (sx, sy, 12.0), (0.52 if sx else 3.1, 0.52 if sy else 3.1, 20.0), mat_idx=1)
+        _add_box(bm, (sx, sy, 12.0), (0.52 if sx else 3.1, 0.52 if sy else 3.1, 21.8), mat_idx=1)
     for cz in (5.5, 12.0, 18.5):
         _add_box(bm, (0.0, 0.0, cz), (5.36, 5.36, 0.42), mat_idx=2)
-    _add_box(bm, (0.0, 0.0, 22.8), (5.6, 5.6, 0.90), mat_idx=3)
-    _add_box(bm, (0.0, 0.0, 23.6), (6.1, 6.1, 0.85), mat_idx=1)
+    _add_box(bm, (0.0, 0.0, 22.7), (5.6, 5.6, 1.0), mat_idx=3)
+    _add_box(bm, (0.0, 0.0, 23.5), (6.1, 6.1, 1.0), mat_idx=1)
     out["well_pillar"] = _finalize("well_pillar", bm, [mats["pillar"], mats["wall"], mats["iron"], mats["bronze"]])
 
     # 3. Monumental basalt wall bay w/ joined pointed arch, iron tie-bars & bronze well-rim.
@@ -696,8 +696,8 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
         seg_len = 2.0 * math.pi * r_mid / segs + 0.12
         cx, cy = r_mid * math.cos(a0), r_mid * math.sin(a0)
         _add_box(bm, (cx, cy, 0.016), (0.85, seg_len, 0.032), (0.0, 0.0, a0), mat_idx=0)
-        _add_box(bm, (16.95 * math.cos(a0), 16.95 * math.sin(a0), 0.010), (0.36, seg_len * 0.96, 0.020), (0.0, 0.0, a0), mat_idx=2)
-        _add_box(bm, (18.45 * math.cos(a0), 18.45 * math.sin(a0), 0.012), (0.32, seg_len * 1.04, 0.024), (0.0, 0.0, a0), mat_idx=1)
+        _add_box(bm, (17.24 * math.cos(a0), 17.24 * math.sin(a0), 0.010), (0.36, seg_len * 0.96, 0.020), (0.0, 0.0, a0), mat_idx=2)
+        _add_box(bm, (18.30 * math.cos(a0), 18.30 * math.sin(a0), 0.012), (0.32, seg_len * 1.04, 0.024), (0.0, 0.0, a0), mat_idx=1)
     # 8 radial structural iron grate bars meeting a solid central hub (non-glyph architectural crosswork).
     for i in range(4):
         ang = i * (math.pi / 4.0)
@@ -705,7 +705,7 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.0, 0.0, 0.018), (4.4, 4.4, 0.036), (0.0, 0.0, math.radians(45.0)), mat_idx=1)
     _add_box(bm, (0.0, 0.0, 0.022), (3.0, 3.0, 0.044), mat_idx=0)
     _add_box(bm, (0.0, 0.0, 0.010), (14.0, 14.0, 0.020), (0.0, 0.0, math.radians(45.0)), mat_idx=3)
-    out["well_central_oculus_seal"] = _finalize("well_central_oculus_seal", bm, [mats["bronze"], mats["iron"], mats["well_ember"], mats["wall"]])
+    out["well_central_oculus_seal"] = _finalize("well_central_oculus_seal", bm, [mats["bronze"], mats["iron"], mats["well_seam"], mats["wall"]])
 
     # 8. NEW bespoke Floor 5 monumental north spire-arch apse (echoes HollowSentinel's mitred helm).
     bm = bmesh.new()
@@ -752,10 +752,11 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
         lz = -0.75 - li * 0.88
         ry = 0.0 if (li % 2 == 0) else 0.78
         _add_box(bm, (0.0, 0.0, lz), (0.18, 0.36, 1.04), (0.0, 0.0, ry), mat_idx=0)
-    # 4 support struts fanning out from chain hook (-5.6) to octagonal iron fire-crown (-7.8..-8.9).
+    # Central junction hub welds bottom chain link (-5.67) solidly to all 4 diagonal struts.
+    _add_box(bm, (0.0, 0.0, -5.65), (0.58, 0.58, 0.52), mat_idx=0)
     for i in range(4):
         ang = math.radians(45.0 + i * 90.0)
-        _add_box(bm, (0.78 * math.cos(ang), 0.78 * math.sin(ang), -6.85), (0.14, 0.14, 2.75), (0.48 * math.sin(ang), -0.48 * math.cos(ang), ang), mat_idx=0)
+        _add_box(bm, (0.775 * math.cos(ang), 0.775 * math.sin(ang), -6.825), (0.14, 0.14, 3.15), (0.0, 0.583, ang), mat_idx=0)
     for i in range(8):
         ang = i * (math.pi / 4.0)
         cx, cy = 1.55 * math.cos(ang), 1.55 * math.sin(ang)
@@ -765,15 +766,15 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.0, 0.0, -8.20), (1.85, 1.85, 0.72), (0.0, 0.0, math.radians(45.0)), mat_idx=1)  # Warm coals
     out["well_hanging_crown_brazier"] = _finalize("well_hanging_crown_brazier", bm, [mats["iron"], mats["crown_fire"]])
 
-    # 10. NEW bespoke Floor 5 twin-prong spire wall torch (local +X extends inward).
+    # 10. NEW bespoke Floor 5 twin-prong spire wall torch (local +X extends inward, zero gaps).
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, 0.0), (0.22, 0.72, 2.2), mat_idx=0)
-    _add_box(bm, (0.50, 0.0, 0.18), (0.96, 0.20, 0.20), (0.0, -0.34, 0.0), mat_idx=0)
-    _add_box(bm, (0.90, 0.0, 0.85), (0.76, 0.76, 0.18), mat_idx=0)
+    _add_box(bm, (0.45, 0.0, 0.42), (1.10, 0.20, 0.22), (0.0, -0.52, 0.0), mat_idx=0)
+    _add_box(bm, (0.90, 0.0, 0.72), (0.76, 0.76, 0.22), mat_idx=0)
     for py in (-0.34, 0.34):
-        _add_box(bm, (0.90, py, 1.55), (0.12, 0.12, 1.45), mat_idx=0)
-    _add_box(bm, (0.90, 0.0, 1.25), (0.44, 0.44, 0.64), (0.0, 0.0, 0.78), mat_idx=1)
-    _add_box(bm, (0.90, 0.0, 1.72), (0.24, 0.24, 0.44), (0.0, 0.0, 0.32), mat_idx=1)
+        _add_box(bm, (0.90, py, 1.40), (0.12, 0.12, 1.45), mat_idx=0)
+    _add_box(bm, (0.90, 0.0, 1.10), (0.44, 0.44, 0.64), (0.0, 0.0, 0.78), mat_idx=1)
+    _add_box(bm, (0.90, 0.0, 1.56), (0.24, 0.24, 0.44), (0.0, 0.0, 0.32), mat_idx=1)
     out["well_wall_spire_sconce"] = _finalize("well_wall_spire_sconce", bm, [mats["iron"], mats["crown_fire"]])
 
     # 11. NEW bespoke Floor 5 perimeter-only grounded rubble & wall-anchored iron chain.
@@ -853,7 +854,8 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         "iron": _make_textured_mat("WellForgedIron", tex_paths["sentinel_forged_iron_albedo"], tex_paths["sentinel_forged_iron_roughness"], metallic=0.85, uv_scale=1.8),
         "bronze": _make_textured_mat("WellBurnishedBronze", tex_paths["sentinel_burnished_bronze_albedo"], tex_paths["sentinel_burnished_bronze_roughness"], metallic=0.74, uv_scale=1.6),
         "banner": _make_solid_mat("WellBannerCrimson", PALETTE["banner_crimson"], roughness=0.94, metallic=0.0),
-        "well_ember": _make_solid_mat("WellEmberSeam", PALETTE["well_ember"], roughness=0.45, metallic=0.0, emission_hex=PALETTE["well_ember"], emission_strength=1.50),
+        "well_ember": _make_solid_mat("WellEmberSeam", PALETTE["well_ember"], roughness=0.45, metallic=0.0, emission_hex=PALETTE["well_ember"], emission_strength=1.45),
+        "well_seam": _make_solid_mat("WellFloorSubtleSeam", "#4A2A1E", roughness=0.72, metallic=0.15, emission_hex="#4A2A1E", emission_strength=0.25),
         "crown_fire": _make_solid_mat("WellCrownFire", PALETTE["crown_fire"], roughness=0.42, metallic=0.0, emission_hex=PALETTE["crown_fire"], emission_strength=4.5),
     }
 
@@ -937,8 +939,8 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
 
     roof = list(cols["RoofVisual"].objects)
-    _gltf(ex / f"{ASSET_ID}.glb", [o for o in objs if o not in roof])
-    _gltf(ex / f"{ASSET_ID}_roof.glb", roof)
+    _safe_gltf(ex / f"{ASSET_ID}.glb", [o for o in objs if o not in roof])
+    _safe_gltf(ex / f"{ASSET_ID}_roof.glb", roof)
 
     kit_files: dict[str, str] = {}
     for mod in MODULAR_CATALOG:
