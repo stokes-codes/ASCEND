@@ -184,31 +184,61 @@ CORE_WARDEN_PARTS: tuple[PartSpec, ...] = (
     ),
 )
 
-VAULT_SHIELD_SPEC = PartSpec(
-    name="VaultShield",
-    parent_limb="LeftArm",
-    pivot=(-1.62, 0.0, 5.20),
-    pivot_note="welds to LeftArm shoulder/forearm; clears torso chest plate during WardenGuard",
-    expected_min=(-2.80, -1.16, 0.88),
-    expected_max=(-2.04, 0.60, 4.78),
-    target_tris=240,
-    textured=True,
-    emissive=False,
-    glow_slot="ShieldGlow",
-)
+def make_equipment_specs(handedness: str = "game-accurate") -> tuple[PartSpec, PartSpec]:
+    """Return (VaultShield, VaultMaul) specs for the chosen handedness convention.
 
-VAULT_MAUL_SPEC = PartSpec(
-    name="VaultMaul",
-    parent_limb="RightArm",
-    pivot=(1.62, 0.0, 5.20),
-    pivot_note="welds to RightArm; low resting head clears Z=0 for Slam/Sweep anticipation",
-    expected_min=(1.56, -0.76, 0.08),
-    expected_max=(2.80, 0.62, 4.58),
-    target_tris=220,
-    textured=True,
-    emissive=False,
-    glow_slot="WeaponGlow",
-)
+    Per ModelLayout.luau, enemies face Blender -Y and are turned 180 deg around Y in Roblox
+    (-X, Z, Y) to face -Z, which swaps Blender LeftArm <-> game RightArm.
+    - 'game-accurate' (default): mounts VaultShield on Blender RightArm (+X -> game LeftArm)
+      and VaultMaul on Blender LeftArm (-X -> game RightArm), matching PR #94 in-game.
+    - 'blender-raw': mounts VaultShield on Blender LeftArm (-X) and VaultMaul on Blender RightArm (+X).
+    """
+    if handedness == "game-accurate":
+        s_sign, m_sign = 1.0, -1.0
+        s_parent, m_parent = "RightArm", "LeftArm"
+    elif handedness == "blender-raw":
+        s_sign, m_sign = -1.0, 1.0
+        s_parent, m_parent = "LeftArm", "RightArm"
+    else:
+        raise ValueError(f"Unsupported handedness: {handedness!r}")
+
+    s_min_x, s_max_x = sorted((s_sign * 2.04, s_sign * 2.80))
+    m_min_x, m_max_x = sorted((m_sign * 1.56, m_sign * 2.80))
+
+    shield_spec = PartSpec(
+        name="VaultShield",
+        parent_limb=s_parent,
+        pivot=(s_sign * 1.62, 0.0, 5.20),
+        pivot_note=(
+            f"welds to Blender {s_parent} ({'game LeftArm after 180 deg Y yaw' if handedness == 'game-accurate' else 'raw Blender LeftArm'}); "
+            "clears torso chest plate during WardenGuard"
+        ),
+        expected_min=(s_min_x, -1.16, 0.88),
+        expected_max=(s_max_x, 0.60, 4.78),
+        target_tris=240,
+        textured=True,
+        emissive=False,
+        glow_slot="ShieldGlow",
+    )
+    maul_spec = PartSpec(
+        name="VaultMaul",
+        parent_limb=m_parent,
+        pivot=(m_sign * 1.62, 0.0, 5.20),
+        pivot_note=(
+            f"welds to Blender {m_parent} ({'game RightArm after 180 deg Y yaw' if handedness == 'game-accurate' else 'raw Blender RightArm'}); "
+            "low resting head clears Z=0 for Slam/Sweep anticipation"
+        ),
+        expected_min=(m_min_x, -0.76, 0.08),
+        expected_max=(m_max_x, 0.62, 4.58),
+        target_tris=220,
+        textured=True,
+        emissive=False,
+        glow_slot="WeaponGlow",
+    )
+    return shield_spec, maul_spec
+
+
+VAULT_SHIELD_SPEC, VAULT_MAUL_SPEC = make_equipment_specs("game-accurate")
 
 
 def hex_to_linear_rgba(hex_code: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
@@ -255,12 +285,13 @@ def bbox_summary(mn: Sequence[float], mx: Sequence[float]) -> dict[str, list[flo
     }
 
 
-def active_part_specs(merge_equipment: bool = False) -> list[PartSpec]:
+def active_part_specs(merge_equipment: bool = False, handedness: str = "game-accurate") -> list[PartSpec]:
+    shield_spec, maul_spec = make_equipment_specs(handedness)
     if not merge_equipment:
-        return list(CORE_WARDEN_PARTS) + [VAULT_SHIELD_SPEC, VAULT_MAUL_SPEC]
+        return list(CORE_WARDEN_PARTS) + [shield_spec, maul_spec]
     merged: list[PartSpec] = []
     for spec in CORE_WARDEN_PARTS:
-        if spec.name == "LeftArm":
+        if spec.name == shield_spec.parent_limb:
             merged.append(
                 PartSpec(
                     name=spec.name,
@@ -268,22 +299,22 @@ def active_part_specs(merge_equipment: bool = False) -> list[PartSpec]:
                     pivot=spec.pivot,
                     pivot_note=spec.pivot_note + " (with merged VaultShield)",
                     expected_min=(
-                        min(spec.expected_min[0], VAULT_SHIELD_SPEC.expected_min[0]),
-                        min(spec.expected_min[1], VAULT_SHIELD_SPEC.expected_min[1]),
-                        min(spec.expected_min[2], VAULT_SHIELD_SPEC.expected_min[2]),
+                        min(spec.expected_min[0], shield_spec.expected_min[0]),
+                        min(spec.expected_min[1], shield_spec.expected_min[1]),
+                        min(spec.expected_min[2], shield_spec.expected_min[2]),
                     ),
                     expected_max=(
-                        max(spec.expected_max[0], VAULT_SHIELD_SPEC.expected_max[0]),
-                        max(spec.expected_max[1], VAULT_SHIELD_SPEC.expected_max[1]),
-                        max(spec.expected_max[2], VAULT_SHIELD_SPEC.expected_max[2]),
+                        max(spec.expected_max[0], shield_spec.expected_max[0]),
+                        max(spec.expected_max[1], shield_spec.expected_max[1]),
+                        max(spec.expected_max[2], shield_spec.expected_max[2]),
                     ),
-                    target_tris=spec.target_tris + VAULT_SHIELD_SPEC.target_tris,
+                    target_tris=spec.target_tris + shield_spec.target_tris,
                     textured=True,
                     emissive=False,
                     glow_slot="ShieldGlow",
                 )
             )
-        elif spec.name == "RightArm":
+        elif spec.name == maul_spec.parent_limb:
             merged.append(
                 PartSpec(
                     name=spec.name,
@@ -291,16 +322,16 @@ def active_part_specs(merge_equipment: bool = False) -> list[PartSpec]:
                     pivot=spec.pivot,
                     pivot_note=spec.pivot_note + " (with merged VaultMaul)",
                     expected_min=(
-                        min(spec.expected_min[0], VAULT_MAUL_SPEC.expected_min[0]),
-                        min(spec.expected_min[1], VAULT_MAUL_SPEC.expected_min[1]),
-                        min(spec.expected_min[2], VAULT_MAUL_SPEC.expected_min[2]),
+                        min(spec.expected_min[0], maul_spec.expected_min[0]),
+                        min(spec.expected_min[1], maul_spec.expected_min[1]),
+                        min(spec.expected_min[2], maul_spec.expected_min[2]),
                     ),
                     expected_max=(
-                        max(spec.expected_max[0], VAULT_MAUL_SPEC.expected_max[0]),
-                        max(spec.expected_max[1], VAULT_MAUL_SPEC.expected_max[1]),
-                        max(spec.expected_max[2], VAULT_MAUL_SPEC.expected_max[2]),
+                        max(spec.expected_max[0], maul_spec.expected_max[0]),
+                        max(spec.expected_max[1], maul_spec.expected_max[1]),
+                        max(spec.expected_max[2], maul_spec.expected_max[2]),
                     ),
-                    target_tris=spec.target_tris + VAULT_MAUL_SPEC.target_tris,
+                    target_tris=spec.target_tris + maul_spec.target_tris,
                     textured=True,
                     emissive=False,
                     glow_slot="WeaponGlow",
@@ -311,9 +342,12 @@ def active_part_specs(merge_equipment: bool = False) -> list[PartSpec]:
     return merged
 
 
-def build_offline_blockout_spec(merge_equipment: bool = False) -> dict[str, Any]:
+def build_offline_blockout_spec(
+    merge_equipment: bool = False,
+    handedness: str = "game-accurate",
+) -> dict[str, Any]:
     """Build deterministic planned manifest without Blender for CI / G01 / Astra review."""
-    specs = active_part_specs(merge_equipment=merge_equipment)
+    specs = active_part_specs(merge_equipment=merge_equipment, handedness=handedness)
     all_min = [min(s.expected_min[i] for s in specs) for i in range(3)]
     all_max = [max(s.expected_max[i] for s in specs) for i in range(3)]
     planned_tris = sum(s.target_tris for s in specs)
@@ -341,6 +375,13 @@ def build_offline_blockout_spec(merge_equipment: bool = False) -> dict[str, Any]
         "assetId": ASSET_ID,
         "displayName": DISPLAY_NAME,
         "status": "PROVISIONAL_PLANNED_BLOCKOUT_UNVERIFIED_IN_BLENDER",
+        "facingBlender": "-Y",
+        "handedness": handedness,
+        "handednessNote": (
+            "Matches HollowStalker in ModelLayout.luau: Blender -Y is turned 180 deg around Y in-game "
+            "(-X, Z, Y) to face -Z, swapping Blender LeftArm/RightArm. In default game-accurate mode, "
+            "VaultShield mounts to Blender RightArm (= game LeftArm) and VaultMaul to Blender LeftArm (= game RightArm)."
+        ),
         "units": "1 Blender unit = 1 Roblox stud (Z-up, facing -Y, feet at Z=0)",
         "robloxAxisConversion": "Roblox(X, Y, Z) = Blender(X, Z, -Y)",
         "equipmentMode": "merged_7_parts" if merge_equipment else "split_9_parts",
@@ -883,62 +924,67 @@ def build_chest_slit(mats: dict[str, Any], col: Any) -> Any:
     return _finalize_mesh_object("Chest", bm, (0.0, -0.78, 4.35), [mats["Chest"]], col)
 
 
-def build_vault_shield(mats: dict[str, Any], col: Any, rng: random.Random) -> Any:
-    """Rectangular gothic slab shield mounted on LeftArm (outer face at X = -2.80)."""
+def build_vault_shield(
+    mats: dict[str, Any],
+    col: Any,
+    rng: random.Random,
+    *,
+    side: float = 1.0,
+    pivot: tuple[float, float, float] | None = None,
+) -> Any:
+    """Rectangular gothic slab shield mounted on chosen arm side (outer face at |X| = 2.80)."""
     bm = bmesh.new()
     # Material slots: 0=ShieldFace, 1=ShieldRim, 2=PlateDark, 3=ShieldGlow
     part_mats = [mats["ShieldFace"], mats["ShieldRim"], mats["PlateDark"], mats["ShieldGlow"]]
 
-    # Main heavy rectangular stone/iron slab facing outward (-X) in neutral pose
-    _add_box(bm, (-2.42, -0.28, 2.83), (0.34, 1.62, 3.68), mat_idx=0, bevel=0.04)
+    _add_box(bm, (side * 2.42, -0.28, 2.83), (0.34, 1.62, 3.68), mat_idx=0, bevel=0.04)
 
-    # Lighter #8A8178 metal perimeter frame for unmistakable mobile readability
-    _add_box(bm, (-2.56, -0.28, 4.66), (0.34, 1.76, 0.24), mat_idx=1, bevel=0.03)  # Top rim
-    _add_box(bm, (-2.56, -0.28, 1.00), (0.34, 1.76, 0.24), mat_idx=1, bevel=0.03)  # Bottom rim
-    _add_box(bm, (-2.56, -1.04, 2.83), (0.34, 0.24, 3.86), mat_idx=1, bevel=0.03)  # Front rim
-    _add_box(bm, (-2.56, 0.48, 2.83), (0.34, 0.24, 3.86), mat_idx=1, bevel=0.03)   # Back rim
+    _add_box(bm, (side * 2.56, -0.28, 4.66), (0.34, 1.76, 0.24), mat_idx=1, bevel=0.03)
+    _add_box(bm, (side * 2.56, -0.28, 1.00), (0.34, 1.76, 0.24), mat_idx=1, bevel=0.03)
+    _add_box(bm, (side * 2.56, -1.04, 2.83), (0.34, 0.24, 3.86), mat_idx=1, bevel=0.03)
+    _add_box(bm, (side * 2.56, 0.48, 2.83), (0.34, 0.24, 3.86), mat_idx=1, bevel=0.03)
 
-    # Vertical center vault-rib + horizontal locking bar across the outer face
-    _add_box(bm, (-2.68, -0.28, 2.83), (0.22, 0.28, 3.44), mat_idx=2, bevel=0.03)
-    _add_box(bm, (-2.68, -0.28, 2.95), (0.22, 1.48, 0.30), mat_idx=2, bevel=0.03)
+    _add_box(bm, (side * 2.68, -0.28, 2.83), (0.22, 0.28, 3.44), mat_idx=2, bevel=0.03)
+    _add_box(bm, (side * 2.68, -0.28, 2.95), (0.22, 1.48, 0.30), mat_idx=2, bevel=0.03)
 
-    # Subtle untextured ShieldGlow seam inlay along upper/lower boss for WardenGuard cue
-    _add_box(bm, (-2.76, -0.28, 3.72), (0.06, 0.64, 0.09), mat_idx=3, bevel=0.01)
-    _add_box(bm, (-2.76, -0.28, 2.18), (0.06, 0.64, 0.09), mat_idx=3, bevel=0.01)
+    _add_box(bm, (side * 2.76, -0.28, 3.72), (0.06, 0.64, 0.09), mat_idx=3, bevel=0.01)
+    _add_box(bm, (side * 2.76, -0.28, 2.18), (0.06, 0.64, 0.09), mat_idx=3, bevel=0.01)
 
-    # Inner forearm strap mount connecting to LeftArm vambrace
-    _add_box(bm, (-2.14, -0.14, 2.52), (0.24, 0.68, 0.36), mat_idx=2, bevel=0.02)
-    _add_box(bm, (-2.14, -0.14, 1.84), (0.24, 0.56, 0.26), mat_idx=2, bevel=0.02)
+    _add_box(bm, (side * 2.14, -0.14, 2.52), (0.24, 0.68, 0.36), mat_idx=2, bevel=0.02)
+    _add_box(bm, (side * 2.14, -0.14, 1.84), (0.24, 0.56, 0.26), mat_idx=2, bevel=0.02)
 
     _apply_subtle_wear(bm, rng, amplitude=0.008)
-    return _finalize_mesh_object("VaultShield", bm, VAULT_SHIELD_SPEC.pivot, part_mats, col)
+    piv = pivot if pivot is not None else (side * 1.62, 0.0, 5.20)
+    return _finalize_mesh_object("VaultShield", bm, piv, part_mats, col)
 
 
-def build_vault_maul(mats: dict[str, Any], col: Any, rng: random.Random) -> Any:
-    """Blunt gothic vault-maul held low in RightArm gauntlet (outer edge at X = +2.80)."""
+def build_vault_maul(
+    mats: dict[str, Any],
+    col: Any,
+    rng: random.Random,
+    *,
+    side: float = -1.0,
+    pivot: tuple[float, float, float] | None = None,
+) -> Any:
+    """Blunt gothic vault-maul held low in chosen gauntlet (outer edge at |X| = 2.80)."""
     bm = bmesh.new()
     # Material slots: 0=PlateDark, 1=Plate, 2=ShieldRim, 3=WeaponGlow
     part_mats = [mats["PlateDark"], mats["Plate"], mats["ShieldRim"], mats["WeaponGlow"]]
 
-    # Iron-bound octagonal haft held in right gauntlet (Z = 1.15..4.40)
-    _add_prism(bm, (2.12, -0.06, 2.75), 0.13, 0.14, 3.20, segments=8, mat_idx=0)
-    # Heavy spiked/blunt counter-pommel at top of haft
-    _add_box(bm, (2.12, -0.06, 4.44), (0.34, 0.34, 0.28), mat_idx=2, bevel=0.03)
-    # Grip collar bands around gauntlet hold
-    _add_box(bm, (2.12, -0.06, 2.08), (0.32, 0.32, 0.16), mat_idx=2, bevel=0.02)
-    _add_box(bm, (2.12, -0.06, 1.48), (0.32, 0.32, 0.16), mat_idx=2, bevel=0.02)
+    _add_prism(bm, (side * 2.12, -0.06, 2.75), 0.13, 0.14, 3.20, segments=8, mat_idx=0)
+    _add_box(bm, (side * 2.12, -0.06, 4.44), (0.34, 0.34, 0.28), mat_idx=2, bevel=0.03)
+    _add_box(bm, (side * 2.12, -0.06, 2.08), (0.32, 0.32, 0.16), mat_idx=2, bevel=0.02)
+    _add_box(bm, (side * 2.12, -0.06, 1.48), (0.32, 0.32, 0.16), mat_idx=2, bevel=0.02)
 
-    # Heavy blunt gothic vault-maul head resting low near Z = 0.08..1.38
-    _add_box(bm, (2.18, -0.06, 0.72), (1.18, 1.16, 1.18), mat_idx=1, bevel=0.08)
-    # Lighter #8A8178 rim flanges on striking faces for mobile readability
-    _add_box(bm, (2.18, -0.66, 0.72), (0.94, 0.18, 0.94), mat_idx=2, bevel=0.03)
-    _add_box(bm, (2.18, 0.52, 0.72), (0.94, 0.18, 0.94), mat_idx=2, bevel=0.03)
-    _add_box(bm, (2.18, -0.06, 0.14), (0.98, 0.98, 0.14), mat_idx=2, bevel=0.02)
-    # Untextured WeaponGlow bands around maul head collar for Slam/Sweep warning pulse
-    _add_box(bm, (2.18, -0.06, 1.34), (0.86, 0.86, 0.09), mat_idx=3, bevel=0.01)
+    _add_box(bm, (side * 2.18, -0.06, 0.72), (1.18, 1.16, 1.18), mat_idx=1, bevel=0.08)
+    _add_box(bm, (side * 2.18, -0.66, 0.72), (0.94, 0.18, 0.94), mat_idx=2, bevel=0.03)
+    _add_box(bm, (side * 2.18, 0.52, 0.72), (0.94, 0.18, 0.94), mat_idx=2, bevel=0.03)
+    _add_box(bm, (side * 2.18, -0.06, 0.14), (0.98, 0.98, 0.14), mat_idx=2, bevel=0.02)
+    _add_box(bm, (side * 2.18, -0.06, 1.34), (0.86, 0.86, 0.09), mat_idx=3, bevel=0.01)
 
     _apply_subtle_wear(bm, rng, amplitude=0.008)
-    return _finalize_mesh_object("VaultMaul", bm, VAULT_MAUL_SPEC.pivot, part_mats, col)
+    piv = pivot if pivot is not None else (side * 1.62, 0.0, 5.20)
+    return _finalize_mesh_object("VaultMaul", bm, piv, part_mats, col)
 
 
 def merge_object_into(target_obj: Any, source_obj: Any) -> None:
@@ -1197,6 +1243,10 @@ def generate_in_blender(args: argparse.Namespace) -> dict[str, Any]:
     col = ensure_collection("VaultWarden_Visual")
     mats = build_materials()
 
+    shield_spec, maul_spec = make_equipment_specs(args.handedness)
+    s_side = 1.0 if shield_spec.parent_limb == "RightArm" else -1.0
+    m_side = 1.0 if maul_spec.parent_limb == "RightArm" else -1.0
+
     torso = build_torso(mats, col, rng)
     head = build_head(mats, col, rng)
     left_arm = build_arm("LeftArm", -1.0, mats, col, rng)
@@ -1204,19 +1254,20 @@ def generate_in_blender(args: argparse.Namespace) -> dict[str, Any]:
     left_leg = build_leg("LeftLeg", -1.0, mats, col, rng)
     right_leg = build_leg("RightLeg", 1.0, mats, col, rng)
     chest = build_chest_slit(mats, col)
-    shield = build_vault_shield(mats, col, rng)
-    maul = build_vault_maul(mats, col, rng)
+    shield = build_vault_shield(mats, col, rng, side=s_side, pivot=shield_spec.pivot)
+    maul = build_vault_maul(mats, col, rng, side=m_side, pivot=maul_spec.pivot)
 
+    arm_objs = {"LeftArm": left_arm, "RightArm": right_arm}
     if args.merge_equipment:
-        merge_object_into(left_arm, shield)
-        merge_object_into(right_arm, maul)
+        merge_object_into(arm_objs[shield_spec.parent_limb], shield)
+        merge_object_into(arm_objs[maul_spec.parent_limb], maul)
         all_objs = [torso, head, left_arm, right_arm, left_leg, right_leg, chest]
         parent_map = {name: name for name in REQUIRED_ENEMY_PARTS}
     else:
         all_objs = [torso, head, left_arm, right_arm, left_leg, right_leg, chest, shield, maul]
         parent_map = {name: name for name in REQUIRED_ENEMY_PARTS}
-        parent_map["VaultShield"] = "LeftArm"
-        parent_map["VaultMaul"] = "RightArm"
+        parent_map["VaultShield"] = shield_spec.parent_limb
+        parent_map["VaultMaul"] = maul_spec.parent_limb
 
     textured_objs = [o for o in all_objs if o.name != "Chest"]
     unwrap_shared_atlas(textured_objs)
@@ -1267,6 +1318,8 @@ def generate_in_blender(args: argparse.Namespace) -> dict[str, Any]:
         "assetId": ASSET_ID,
         "displayName": DISPLAY_NAME,
         "status": "MEASURED_IN_BLENDER_PROVISIONAL_IMPORT_CANDIDATE",
+        "facingBlender": "-Y",
+        "handedness": args.handedness,
         "blenderVersion": ".".join(str(v) for v in bpy.app.version),
         "seed": args.seed,
         "equipmentMode": "merged_7_parts" if args.merge_equipment else "split_9_parts",
@@ -1309,9 +1362,18 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--render", action="store_true", help="Render 4-angle + scale comparison PNGs")
     parser.add_argument("--export-fbx", action="store_true", help="Also export FBX alongside GLB")
     parser.add_argument(
+        "--handedness",
+        choices=("game-accurate", "blender-raw"),
+        default="game-accurate",
+        help=(
+            "Equipment handedness: 'game-accurate' (default) mounts Shield on Blender RightArm -> game LeftArm "
+            "and Maul on Blender LeftArm -> game RightArm after ModelLayout.luau's 180-deg Y yaw"
+        ),
+    )
+    parser.add_argument(
         "--merge-equipment",
         action="store_true",
-        help="Merge VaultShield into LeftArm and VaultMaul into RightArm for strict 7-part export",
+        help="Merge VaultShield and VaultMaul into their parent arms for strict 7-part export",
     )
     parser.add_argument(
         "--print-blockout-json",
@@ -1324,7 +1386,15 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(sys.argv[1:] if argv is None else argv)
     if args.print_blockout_json:
-        print(json.dumps(build_offline_blockout_spec(merge_equipment=args.merge_equipment), indent=2))
+        print(
+            json.dumps(
+                build_offline_blockout_spec(
+                    merge_equipment=args.merge_equipment,
+                    handedness=args.handedness,
+                ),
+                indent=2,
+            )
+        )
         return 0
     generate_in_blender(args)
     return 0

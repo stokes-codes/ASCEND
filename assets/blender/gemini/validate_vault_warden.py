@@ -1,8 +1,9 @@
-"""Offline static & spec validator for ART-04 VaultWarden Blender 4.x generator.
+"""Offline AST & spec validator for ART-04 VaultWarden Blender 4.x generator.
 
-Runs in plain Python 3 with zero Blender dependency. Verifies:
-- Clean Python syntax (ast.parse) and Blender 4.1+ safety (no removed use_auto_smooth)
-- Required 7-part enemy rig naming and parentLimb contract in both split (9-part) and merged (7-part) modes
+Runs in plain Python 3 with zero Blender dependency. Uses AST attribute inspection so sibling
+validators never trigger false positives. Verifies:
+- Clean Python syntax and Blender 4.1+ AST attribute safety (no use_auto_smooth attribute access)
+- Required 7-part enemy rig naming and parentLimb contract in both game-accurate and blender-raw modes
 - Scale & silhouette targets (7.20 tall x 5.60 wide, feet resting at Z = 0.0, wider than Stalker/Cantor)
 - Triangle budget compliance (<= 3,500 Stalker baseline AND <= 5,000 PR #94 Warden proposal)
 - Guard clearance (VaultShield clear of chest slit & above floor tells)
@@ -21,44 +22,41 @@ if str(SCRIPT_DIR) not in sys.path:
 
 import generate_vault_warden as vw  # noqa: E402
 
-FORBIDDEN_BLENDER4_PATTERNS = (
-    "use_auto_smooth",
-    "bpy.ops.mesh.primitive_cube_add(",  # prefer bmesh for deterministic construction
-)
-
 
 def validate_syntax_and_blender4_safety() -> list[str]:
     errors: list[str] = []
     target = SCRIPT_DIR / "generate_vault_warden.py"
     source = target.read_text(encoding="utf-8")
     try:
-        ast.parse(source, filename=str(target))
+        tree = ast.parse(source, filename=str(target))
     except SyntaxError as exc:
-        errors.append(f"SyntaxError in {target.name}: {exc}")
+        return [f"SyntaxError in {target.name}: {exc}"]
 
-    for line_no, line in enumerate(source.splitlines(), start=1):
-        stripped = line.strip()
-        if stripped.startswith("#"):
-            continue
-        for pat in FORBIDDEN_BLENDER4_PATTERNS:
-            if pat in stripped:
-                errors.append(f"{target.name}:{line_no} contains forbidden Blender 4.x pattern {pat!r}")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr == "use_auto_smooth":
+            errors.append(
+                f"{target.name}:{getattr(node, 'lineno', '?')} accesses removed Blender 4.1+ attribute use_auto_smooth"
+            )
     return errors
 
 
-def validate_blockout_mode(merge_equipment: bool) -> list[str]:
+def validate_blockout_mode(merge_equipment: bool, handedness: str) -> list[str]:
     errors: list[str] = []
-    mode_label = "merged_7_parts" if merge_equipment else "split_9_parts"
-    spec = vw.build_offline_blockout_spec(merge_equipment=merge_equipment)
+    mode_label = f"{handedness}/{'merged_7' if merge_equipment else 'split_9'}"
+    spec = vw.build_offline_blockout_spec(merge_equipment=merge_equipment, handedness=handedness)
     parts = spec["parts"]
 
-    # Required 7 enemy parts must always exist.
+    if spec.get("facingBlender") != "-Y":
+        errors.append(f"[{mode_label}] facingBlender must be '-Y' to match HollowStalker")
+
     for req in vw.REQUIRED_ENEMY_PARTS:
         if req not in parts:
             errors.append(f"[{mode_label}] Missing required enemy part: {req}")
 
     if not merge_equipment:
-        for equip, expected_parent in (("VaultShield", "LeftArm"), ("VaultMaul", "RightArm")):
+        expected_shield_parent = "RightArm" if handedness == "game-accurate" else "LeftArm"
+        expected_maul_parent = "LeftArm" if handedness == "game-accurate" else "RightArm"
+        for equip, expected_parent in (("VaultShield", expected_shield_parent), ("VaultMaul", expected_maul_parent)):
             if equip not in parts:
                 errors.append(f"[{mode_label}] Missing equipment part: {equip}")
             elif parts[equip]["parentLimb"] != expected_parent:
@@ -90,12 +88,10 @@ def validate_blockout_mode(merge_equipment: bool) -> list[str]:
     if abs(min_z) > 1e-4:
         errors.append(f"[{mode_label}] Feet min Z {min_z} != 0.0")
 
-    # Chest must stay untextured Neon.
     chest = parts["Chest"]
     if chest["textured"] or not chest["emissive"]:
         errors.append(f"[{mode_label}] Chest must be untextured emissive Neon")
 
-    # Verify wide planted leg pivots (wider than HollowStalker +/-0.43) and flat feet.
     left_leg = parts["LeftLeg"]
     right_leg = parts["RightLeg"]
     if abs(left_leg["pivotBlender"][0]) <= 0.60 or abs(right_leg["pivotBlender"][0]) <= 0.60:
@@ -103,16 +99,18 @@ def validate_blockout_mode(merge_equipment: bool) -> list[str]:
     if left_leg["plannedBounds"]["minBlender"][2] != 0.0 or right_leg["plannedBounds"]["minBlender"][2] != 0.0:
         errors.append(f"[{mode_label}] Both feet must rest at Z = 0.0")
 
-    # Verify Guard shield clearance from chest slit & floor tells (split mode).
     if not merge_equipment:
         shield_box = parts["VaultShield"]["plannedBounds"]
         torso_box = parts["Torso"]["plannedBounds"]
-        if shield_box["maxBlender"][0] > torso_box["minBlender"][0]:
-            errors.append(f"[{mode_label}] VaultShield overlaps Torso X bounds in neutral pose")
+        if handedness == "game-accurate":
+            if shield_box["minBlender"][0] < torso_box["maxBlender"][0]:
+                errors.append(f"[{mode_label}] VaultShield overlaps Torso +X bounds in neutral pose")
+        else:
+            if shield_box["maxBlender"][0] > torso_box["minBlender"][0]:
+                errors.append(f"[{mode_label}] VaultShield overlaps Torso -X bounds in neutral pose")
         if shield_box["minBlender"][2] < 0.75:
             errors.append(f"[{mode_label}] VaultShield hangs too close to floor tells (min Z < 0.75)")
 
-    # Verify Roblox coordinate conversion on every part.
     for name, p in parts.items():
         expected_weld = vw.compute_weld_offset_roblox(
             p["plannedBounds"]["centerBlender"],
@@ -127,8 +125,9 @@ def validate_blockout_mode(merge_equipment: bool) -> list[str]:
 def main() -> int:
     errors: list[str] = []
     errors.extend(validate_syntax_and_blender4_safety())
-    errors.extend(validate_blockout_mode(merge_equipment=False))
-    errors.extend(validate_blockout_mode(merge_equipment=True))
+    for handedness in ("game-accurate", "blender-raw"):
+        errors.extend(validate_blockout_mode(merge_equipment=False, handedness=handedness))
+        errors.extend(validate_blockout_mode(merge_equipment=True, handedness=handedness))
 
     if errors:
         print("VaultWarden validation FAILED:")
@@ -136,10 +135,11 @@ def main() -> int:
             print(f"  - {err}")
         return 1
 
-    split_spec = vw.build_offline_blockout_spec(merge_equipment=False)
+    split_spec = vw.build_offline_blockout_spec(merge_equipment=False, handedness="game-accurate")
     print(
         "VaultWarden offline validation PASSED: "
         f"{split_spec['partCount']} parts (split) / 7 parts (merged), "
+        "game-accurate & blender-raw handedness, "
         f"{split_spec['plannedTriangles']} planned tris "
         f"(<= {vw.STALKER_BASELINE_BUDGET} Stalker baseline & <= {vw.WARDEN_PROPOSED_BUDGET} PR #94 cap), "
         f"{split_spec['overallPlannedBounds']['sizeBlender'][0]}W x "

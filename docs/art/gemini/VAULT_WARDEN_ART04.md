@@ -6,7 +6,8 @@
 > Provisional asset generator only until Blender 4.x execution, Claude/Astra review, and owner approval.
 
 - **Owner:** ASCEND Gemini (`ART-04`)
-- **Branch:** `feature/gemini-blender-art04-warden` (base `main` @ `c0f07c2`)
+- **Branch:** `feature/gemini-blender-art04-warden` (updated with `main` @ `71ddd7d`)
+- **Handedness (Reconciled with `ModelLayout.luau`):** Live enemies face Blender `-Y` and are turned 180° around Y in Roblox (`(-X, Z, Y)` to face `-Z`), swapping Blender `LeftArm` ↔ game `RightArm`. Default `--handedness game-accurate` mounts `VaultShield` to Blender `RightArm` (**becomes in-game `LeftArm`**) and `VaultMaul` to Blender `LeftArm` (**becomes in-game `RightArm`**), matching PR #94 in-game! Pass `--handedness blender-raw` for unrotated raw-Blender placement.
 - **Isolated paths:** `assets/blender/gemini/generate_vault_warden.py`, `assets/blender/gemini/validate_vault_warden.py`, `docs/art/gemini/VAULT_WARDEN_ART04.md` (zero overlap with PR #102 AshCantor, PR #103 Muted Nave, PR #85, PR #100, PR #101, or VFX PRs `#95`/`#97`/`#98`).
 - **References:** PR #94 (`docs/visual-reference/ENEMY_ARCHETYPES.md`), PR #92 (`ENEMY_IDENTITIES_AND_BOSS_BEATS.md`), PR #100 (`FutureTuning.luau`), and Claude's ART-03 7-part enemy rig contract.
 
@@ -50,16 +51,25 @@ python3 assets/blender/gemini/validate_vault_warden.py
 python3 assets/blender/gemini/generate_vault_warden.py --print-blockout-json
 ```
 
-### Full headless Blender 4.x generation, bake, export & renders (disposable output dir)
+### Pass 1: Geometry-only `.blend` + `.glb` + manifest (low-memory 8 GB Mac sequence)
 ```sh
-blender --background --python assets/blender/gemini/generate_vault_warden.py -- \
+blender --background --factory-startup --python-exit-code 1 \
+  --python assets/blender/gemini/generate_vault_warden.py -- \
+  --out-dir /tmp/ascend-test/vault_warden_v1 \
+  --seed 2026
+```
+
+### Pass 2 (optional, only after Pass 1 geometry verifies cleanly): PBR bake + renders + FBX
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python assets/blender/gemini/generate_vault_warden.py -- \
   --out-dir /tmp/ascend-test/vault_warden_v1 \
   --seed 2026 \
   --bake-textures \
   --render \
   --export-fbx
 ```
-*(Add `--merge-equipment` to test the strict 7-mesh variant.)*
+*(Add `--merge-equipment` for strict 7-mesh export or `--handedness blender-raw` if Studio skips the 180° Y-turn.)*
 
 ### Expected Output Paths under `--out-dir`
 - `exports/vault_warden_v1.blend`
