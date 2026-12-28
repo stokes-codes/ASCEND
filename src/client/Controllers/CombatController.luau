@@ -56,7 +56,7 @@ export type Controller = {
 type Body = { character: Model, root: BasePart, humanoid: Humanoid }
 type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
 -- The kill that cleared the floor, while its impact frame is on screen.
-type Finish = { root: BasePart, blocks: { ImpactFrame.Block }, startedAt: number, stage: string }
+type Finish = { root: BasePart, blocks: { ImpactFrame.Block }, from: CFrame, startedAt: number, stage: string }
 type Threat = { position: Vector3, blocks: { ImpactFrame.Block }, notedAt: number }
 type Defeat = { character: Model, startedAt: number, stage: string }
 type Playing = { name: string, startedAt: number, seconds: number, holds: boolean }
@@ -459,19 +459,25 @@ function CombatController.new(): Controller
             return
         end
         local blocks: { ImpactFrame.Block } = {}
-        local root = body.root
+        local at: Vector3? = nil
         for _, kill in kills do
             local model = findEnemy(kill.enemyId)
             if model then
                 addBlocks(blocks, model)
-                root = model.PrimaryPart or root
+                at = if model.PrimaryPart then model.PrimaryPart.Position else at
             end
         end
         -- The body can be gone before the news arrives. Its last known place is close enough for one frame.
         if #blocks == 0 and threat then
-            blocks = threat.blocks
+            blocks, at = threat.blocks, threat.position
         end
-        finish = { root = root, blocks = blocks, startedAt = os.clock(), stage = "" }
+        local eye = Workspace.CurrentCamera
+        if not eye then
+            return
+        end
+        local hero = body.root.Position
+        local from = ImpactFrame.sideView(hero, at or hero, eye.CFrame)
+        finish = { root = body.root, blocks = blocks, from = from, startedAt = os.clock(), stage = "" }
     end
 
     local function showFinish(now: number)
@@ -486,7 +492,7 @@ function CombatController.new(): Controller
                 ImpactFrame.hide()
             end
         elseif stage ~= "Hold" and stage ~= current.stage then
-            ImpactFrame.show(stage, current.root, current.blocks)
+            ImpactFrame.show(stage, current.root, current.blocks, current.from)
         end
         current.stage = stage
     end
