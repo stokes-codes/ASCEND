@@ -218,7 +218,25 @@ def main() -> None:
     if preset["mobileSafeTechnology"] != "ShadowMap":
         fail("Mobile safe lighting technology must be ShadowMap")
 
-    # Smoke-test pure-Python procedural PNG generation at 64x64 (fast) and verify floor slate mean color.
+    # Verify brighter v3 light values matching Joshua's choice (#8160338008) & saved inside .blend.
+    if muted_nave_kit.WORLD_BG_STRENGTH != 1.9:
+        fail(f"Expected WORLD_BG_STRENGTH == 1.9, got {muted_nave_kit.WORLD_BG_STRENGTH}")
+    expected_energies = {
+        "DaisDoorwayKey": 33000.0,
+        "ColdNaveFill": 10000.0,
+        "WestBenchCandles": 5000.0,
+        "EastBenchCandles": 5000.0,
+        "NorthApseHearth": 12000.0,
+    }
+    got_energies = {l["name"]: float(l["blenderEnergy"]) for l in summary["proposedLights"]}
+    if got_energies != expected_energies:
+        fail(f"Blender light energies {got_energies} != expected {expected_energies}")
+    light_idx = src.find('cols["Lighting"].objects.link(lo)')
+    save_idx = src.find("bpy.ops.wm.save_as_mainfile(")
+    if light_idx == -1 or save_idx == -1 or light_idx > save_idx:
+        fail("Lights must be created and linked into Lighting collection BEFORE save_as_mainfile()")
+
+    # Smoke-test pure-Python procedural PNG generation at 64x64 (fast) and verify floor slate mean color + contrast.
     pngs = muted_nave_kit.generate_procedural_texture_pngs(size=64, seed=2026)
     expected_names = {name for name, _, _ in muted_nave_kit.TEXTURE_SPECS}
     if set(pngs.keys()) != expected_names:
@@ -232,6 +250,11 @@ def main() -> None:
             dist_floor = _rgb_dist(mean_rgb, _hex_rgb("#48454C"))
             if dist_floor > 12.0:
                 fail(f"Floor slate texture mean RGB {mean_rgb} drifted from #48454C (dist={dist_floor:.1f} > 12)")
+            lumas = [0.2126 * r + 0.7152 * g + 0.0722 * b for r, g, b in pixels]
+            mean_l = sum(lumas) / len(lumas)
+            std_l = math.sqrt(sum((v - mean_l) ** 2 for v in lumas) / len(lumas))
+            if std_l < 14.0:
+                fail(f"Floor slate texture contrast too flat: luma std_dev={std_l:.2f} < 14.0")
 
     print(
         f"ART-03 Muted Nave v2 checks passed: {summary['uniqueModularMeshCount']}/12 modular pieces, "

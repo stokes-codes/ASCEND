@@ -187,6 +187,10 @@ PROPOSED_LIGHTING_PRESET = {
 }
 
 # Exact Floor 1 lighting budget: 1 shadowed hero SpotLight (off on phones) + 4 unshadowed lights.
+# Brightened ~4.6x per Joshua's choice (#8160338008); glowing emissive surfaces are NOT brightened.
+WORLD_BG_COLOR = "#141524"
+WORLD_BG_STRENGTH = 1.9
+
 PROPOSED_LIGHTS: tuple[dict[str, Any], ...] = (
     {
         "name": "DaisDoorwayKey",
@@ -199,7 +203,7 @@ PROPOSED_LIGHTS: tuple[dict[str, Any], ...] = (
         "robloxBrightness": 3.4,
         "robloxRange": 42.0,
         "angleDeg": 64.0,
-        "blenderEnergy": 7200.0,
+        "blenderEnergy": 33000.0,
         "role": "Hero warm focal key lighting the far north doorway, lectern, and dais steps.",
     },
     {
@@ -210,7 +214,7 @@ PROPOSED_LIGHTS: tuple[dict[str, Any], ...] = (
         "colorHex": "#6B7AA8",
         "robloxBrightness": 1.15,
         "robloxRange": 54.0,
-        "blenderEnergy": 2200.0,
+        "blenderEnergy": 10000.0,
         "role": "Cool stone contrast fill along the south entrance and outer walls (warm vs cold).",
     },
     {
@@ -221,7 +225,7 @@ PROPOSED_LIGHTS: tuple[dict[str, Any], ...] = (
         "colorHex": "#D47034",
         "robloxBrightness": 1.45,
         "robloxRange": 26.0,
-        "blenderEnergy": 1100.0,
+        "blenderEnergy": 5000.0,
         "role": "Warm candlelight wash grazing the west pew row without hitting the center aisle.",
     },
     {
@@ -232,7 +236,7 @@ PROPOSED_LIGHTS: tuple[dict[str, Any], ...] = (
         "colorHex": "#D47034",
         "robloxBrightness": 1.45,
         "robloxRange": 26.0,
-        "blenderEnergy": 1100.0,
+        "blenderEnergy": 5000.0,
         "role": "Warm candlelight wash grazing the east pew row and fallen column.",
     },
     {
@@ -243,7 +247,7 @@ PROPOSED_LIGHTS: tuple[dict[str, Any], ...] = (
         "colorHex": "#C85620",
         "robloxBrightness": 2.2,
         "robloxRange": 28.0,
-        "blenderEnergy": 2600.0,
+        "blenderEnergy": 12000.0,
         "role": "Deep warm doorway hearth bounce framing the north focal silhouette.",
     },
 )
@@ -368,9 +372,9 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
         category="Room",
         size_studs=(52.0, 2.4, 24.0),
         collidable_proxy=True,
-        planned_tris=504,
+        planned_tris=576,
         material_slots=6,
-        note="Hero focal apse: recessed gothic far doorway w/ layered archivolts, iron-banded doors, warm #B8491C hearth slit, & 2 torn banners.",
+        note="Hero focal apse: recessed gothic far doorway w/ layered archivolts, iron-banded doors, dimmed uneven #B8491C ember crack, & 2 anchored torn banners.",
     ),
     ModuleDef(
         module_id="nave_wall_sconce_torch",
@@ -386,9 +390,9 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
         category="WallDressing",
         size_studs=(1.4, 8.0, 14.0),
         collidable_proxy=False,
-        planned_tris=156,
+        planned_tris=180,
         material_slots=3,
-        note="Perimeter-only rubble, broken slab edges, hanging forged-iron chain, and frayed banner strip (|X| >= 23.3).",
+        note="Perimeter-only grounded rubble, wall-anchored overlapping iron chain, and anchored frayed banner strip (|X| >= 23.3).",
     ),
 )
 
@@ -474,6 +478,7 @@ def layout_summary() -> dict[str, Any]:
             for name, fam, chan in TEXTURE_SPECS
         ],
         "proposedLightingPreset": PROPOSED_LIGHTING_PRESET,
+        "blenderWorldBackground": {"colorHex": WORLD_BG_COLOR, "strength": WORLD_BG_STRENGTH},
         "proposedLights": [
             {
                 **light,
@@ -581,7 +586,7 @@ def _encode_png_rgb(width: int, height: int, rows: Sequence[bytes]) -> bytes:
 
 
 def _sample_slate_floor(u: float, v: float, seed: int) -> tuple[tuple[int, int, int], int]:
-    """Cool matte slate flagstones (#48454C mean), mortar grime, chipped wear & subtle roughness."""
+    """Cool matte slate flagstones (#48454C mean), visible slab/crack/soot contrast & matte roughness."""
     rows_n, cols_n = 4, 4
     gy = v * rows_n
     ri = int(math.floor(gy)) % rows_n
@@ -593,22 +598,28 @@ def _sample_slate_floor(u: float, v: float, seed: int) -> tuple[tuple[int, int, 
     edge_dist = min(fx, 1.0 - fx, fy, 1.0 - fy)
     n_macro = _fbm(u, v, 4, 3, seed + 1)
     n_micro = _fbm(u, v, 16, 2, seed + 17)
-    slab_var = (_hash2(ci, ri, seed + 9) - 0.5) * 14.0
-    mortar = 1.0 if edge_dist < 0.042 + 0.015 * (n_micro - 0.5) else 0.0
-    edge_dirt = max(0.0, 1.0 - edge_dist / 0.14)
-    soot = edge_dirt * (0.45 + 0.55 * n_macro)
-    # Keep mean tightly around #48454C = (72, 69, 76).
-    base_r = 76.0 + slab_var + (n_macro - 0.5) * 18.0 + (n_micro - 0.5) * 10.0 - soot * 18.0
-    base_g = 73.0 + slab_var + (n_macro - 0.5) * 17.0 + (n_micro - 0.5) * 10.0 - soot * 18.0
-    base_b = 80.0 + slab_var + (n_macro - 0.5) * 19.0 + (n_micro - 0.5) * 10.0 - soot * 16.0
-    if mortar > 0.5:
-        r, g, b = 34.0 + n_micro * 10.0, 32.0 + n_micro * 10.0, 38.0 + n_micro * 11.0
-        rough = 248.0  # 0.97 dusty mortar
+    slab_var = (_hash2(ci, ri, seed + 9) - 0.5) * 34.0
+    mortar = edge_dist < 0.068 + 0.020 * (n_micro - 0.5)
+    has_crack = _hash2(ci, ri, seed + 29) > 0.55
+    crack = has_crack and (abs((fx - fy) + 0.18 * (n_micro - 0.5)) < 0.022)
+    edge_dirt = max(0.0, 1.0 - edge_dist / 0.18)
+    soot = edge_dirt * (0.50 + 0.50 * n_macro)
+    bevel = 16.0 if (fx < 0.14 or fy < 0.14) else 0.0
+    # Calibrated around #48454C = (72, 69, 76) after mortar, cracks and soot average in.
+    base_r = 99.0 + slab_var + bevel + (n_macro - 0.5) * 24.0 + (n_micro - 0.5) * 14.0 - soot * 26.0
+    base_g = 96.0 + slab_var + bevel + (n_macro - 0.5) * 23.0 + (n_micro - 0.5) * 14.0 - soot * 26.0
+    base_b = 103.0 + slab_var + bevel + (n_macro - 0.5) * 25.0 + (n_micro - 0.5) * 14.0 - soot * 24.0
+    if mortar:
+        r, g, b = 18.0 + n_micro * 6.0, 17.0 + n_micro * 6.0, 22.0 + n_micro * 7.0
+        rough = 250.0  # 0.98 dusty dark mortar
+    elif crack:
+        r, g, b = 24.0 + n_micro * 8.0, 22.0 + n_micro * 8.0, 28.0 + n_micro * 8.0
+        rough = 248.0  # 0.97 hairline fracture
     else:
         r, g, b = base_r, base_g, base_b
-        # Matte stone (0.83..0.96) — never mirror-glossy!
-        rough = 216.0 + soot * 24.0 + (n_micro - 0.5) * 18.0
-    return (_clamp_u8(r), _clamp_u8(g), _clamp_u8(b)), _clamp_u8(rough)
+        # Matte stone (0.78..0.97) — never mirror-glossy!
+        rough = 204.0 + soot * 36.0 + (n_micro - 0.5) * 18.0
+    return (_clamp_u8(r), _clamp_u8(g), _clamp_u8(b)), _clamp_u8(max(198.0, min(248.0, rough)))
 
 
 def _sample_basalt_wall(u: float, v: float, seed: int) -> tuple[tuple[int, int, int], int]:
@@ -978,10 +989,10 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     # Forged-iron collar fragment around main drum.
     _add_oct_prism(bm, (-0.8, -1.4, 1.18), 1.21, 0.32, (math.radians(88.0), 0.0, 0.12), mat_idx=2)
     for rx, ry, rz, sx, sy, sz, yaw in (
-        (-2.2, 1.8, 0.62, 2.2, 3.0, 1.24, 0.28),
-        (2.2, -2.5, 0.56, 2.0, 2.6, 1.12, -0.22),
-        (-2.6, -3.2, 0.34, 1.4, 1.2, 0.68, 0.55),
-        (0.2, 0.8, 0.32, 1.5, 1.1, 0.64, -0.45),
+        (-1.45, 1.45, 0.62, 2.2, 3.0, 1.24, 0.28),
+        (1.10, -1.55, 0.56, 2.2, 2.8, 1.12, -0.22),
+        (-1.95, -2.85, 0.34, 1.6, 1.5, 0.68, 0.55),
+        (0.15, 0.45, 0.32, 1.6, 1.4, 0.64, -0.45),
     ):
         _add_box(bm, (rx, ry, rz), (sx, sy, sz), (0.0, 0.0, yaw), mat_idx=1)
     meshes["nave_collapsed_column"] = _finalize_mesh("nave_collapsed_column", bm, [mats["column"], mats["edge"], mats["iron"]])
@@ -1048,22 +1059,27 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (-2.6, -0.52, 15.8), (5.9, 1.18, 1.18), (0.0, -0.44, 0.0), mat_idx=1)
     _add_box(bm, (2.6, -0.52, 15.8), (5.9, 1.18, 1.18), (0.0, 0.44, 0.0), mat_idx=1)
     _add_box(bm, (0.0, -0.62, 17.2), (1.35, 1.28, 1.55), mat_idx=1)   # Hero keystone
-    # Dark iron-banded double door leaves meeting jambs cleanly, parted by warm amber hearth seam (RGB dist 140.4).
-    _add_box(bm, (-2.36, -0.05, 8.2), (4.18, 0.34, 12.2), mat_idx=2)
-    _add_box(bm, (2.36, -0.05, 8.2), (4.18, 0.34, 12.2), mat_idx=2)
-    _add_box(bm, (0.0, -0.02, 8.4), (0.58, 0.24, 12.0), mat_idx=5)     # Warm hearth crack
-    # Small glowing upper rose/lancet ember slit above the doorway leading the eye upward.
-    _add_box(bm, (0.0, -0.10, 14.9), (3.6, 0.22, 0.56), mat_idx=5)
+    # Dark iron-banded double door leaves narrowed to 0.18-stud center seam (no bright "T" silhouette).
+    _add_box(bm, (-2.27, -0.05, 8.2), (4.36, 0.34, 12.2), mat_idx=2)
+    _add_box(bm, (2.27, -0.05, 8.2), (4.36, 0.34, 12.2), mat_idx=2)
+    # Recessed staggered uneven ember crack segments behind door leaves (RGB dist 140.4 from tellGold).
+    _add_box(bm, (0.0, 0.02, 3.8), (0.14, 0.16, 2.6), mat_idx=5)
+    _add_box(bm, (0.02, 0.02, 7.8), (0.10, 0.16, 3.1), mat_idx=5)
+    _add_box(bm, (-0.01, 0.02, 11.7), (0.08, 0.16, 2.2), mat_idx=5)
+    # Recessed dark forged-iron transom lintel bar replacing horizontal glowing slit.
+    _add_box(bm, (0.0, -0.12, 14.9), (4.6, 0.24, 0.42), mat_idx=2)
     for hz in (4.8, 8.2, 11.6):
-        _add_box(bm, (-2.36, -0.26, hz), (4.08, 0.14, 0.28), mat_idx=2)
-        _add_box(bm, (2.36, -0.26, hz), (4.08, 0.14, 0.28), mat_idx=2)
-    # Two tall torn dark-plum choir banners hanging from iron crossbars on flanking bays (X = +/-15).
+        _add_box(bm, (-2.27, -0.26, hz), (4.26, 0.14, 0.28), mat_idx=2)
+        _add_box(bm, (2.27, -0.26, hz), (4.26, 0.14, 0.28), mat_idx=2)
+    # Two tall torn dark-plum choir banners anchored flush into the Y=0 basalt wall via iron brackets.
     for bx in (-15.0, 15.0):
-        _add_box(bm, (bx, -0.78, 16.2), (4.6, 0.20, 0.20), mat_idx=2)  # Iron crossbar
-        _add_box(bm, (bx, -0.72, 12.2), (3.5, 0.10, 7.6), mat_idx=4)   # Main cloth body
-        _add_box(bm, (bx - 0.95, -0.72, 7.3), (1.35, 0.10, 2.5), mat_idx=4)  # Frayed left tail
-        _add_box(bm, (bx + 1.05, -0.72, 7.9), (1.15, 0.10, 1.5), mat_idx=4)  # Frayed right tail
-        _add_box(bm, (bx, -0.79, 13.8), (0.28, 0.08, 4.2), mat_idx=3)  # Faded dull-gold stripe
+        _add_box(bm, (bx - 1.8, -0.02, 16.2), (0.22, 0.44, 0.28), mat_idx=2)
+        _add_box(bm, (bx + 1.8, -0.02, 16.2), (0.22, 0.44, 0.28), mat_idx=2)
+        _add_box(bm, (bx, -0.18, 16.2), (4.6, 0.22, 0.22), mat_idx=2)
+        _add_box(bm, (bx, -0.14, 12.2), (3.5, 0.10, 7.6), mat_idx=4)
+        _add_box(bm, (bx - 0.95, -0.14, 7.35), (1.35, 0.10, 2.5), mat_idx=4)
+        _add_box(bm, (bx + 1.05, -0.14, 7.95), (1.15, 0.10, 1.5), mat_idx=4)
+        _add_box(bm, (bx, -0.20, 13.8), (0.28, 0.06, 4.2), mat_idx=3)
     _add_box(bm, (0.0, -0.4, 23.22), (52.0, 1.62, 1.56), mat_idx=1)
     _add_box(bm, (0.0, -0.48, 2.2), (50.0, 0.52, 0.40), mat_idx=3)
     meshes["nave_north_wall"] = _finalize_mesh(
@@ -1084,24 +1100,26 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.72, 0.0, 1.38), (0.20, 0.20, 0.36), (0.0, 0.0, 0.32), mat_idx=1)  # Flicker flame tip
     meshes["nave_wall_sconce_torch"] = _finalize_mesh("nave_wall_sconce_torch", bm, [mats["iron"], mats["ember"]])
 
-    # 12. Perimeter-only wall dressing (rubble + hanging iron chain + frayed strip; strictly |X| >= 23.3).
+    # 12. Perimeter-only wall dressing (grounded rubble + anchored chain + anchored frayed strip; |X| >= 23.3).
     bm = bmesh.new()
-    # Low rubble stones tucked flush against base plinth (local X in [-0.55, +0.45]).
+    # Paired rubble stones touching each other and the wall plinth.
     for rx, ry, rz, sx, sy, sz, yaw in (
-        (0.05, -2.4, 0.34, 0.92, 1.35, 0.68, 0.24),
-        (0.18, -1.2, 0.24, 0.72, 0.95, 0.48, -0.31),
-        (0.02, 2.2, 0.42, 0.96, 1.55, 0.84, -0.18),
-        (0.22, 3.3, 0.20, 0.64, 0.82, 0.40, 0.48),
+        (0.05, -2.35, 0.34, 0.92, 1.35, 0.68, 0.24),
+        (0.14, -1.45, 0.24, 0.72, 0.95, 0.48, -0.31),
+        (0.02, 2.20, 0.42, 0.96, 1.55, 0.84, -0.18),
+        (0.14, 3.05, 0.20, 0.64, 0.82, 0.40, 0.48),
     ):
         _add_box(bm, (rx, ry, rz), (sx, sy, sz), (0.0, 0.0, yaw), mat_idx=0)
-    # Hanging forged-iron chain links descending along wall bay recess.
+    # Wall-embedded forged-iron bracket + overlapping chain links (0.14-stud overlap between links).
+    _add_box(bm, (-0.35, 0.0, 14.15), (1.05, 0.42, 0.36), mat_idx=1)
     for li in range(7):
-        lz = 13.4 - li * 1.15
+        lz = 13.65 - li * 0.78
         ry = 0.0 if (li % 2 == 0) else 0.78
-        _add_box(bm, (0.14, 0.0, lz), (0.16, 0.34, 0.88), (0.0, 0.0, ry), mat_idx=1)
-    # Narrow frayed banner strip beside chain.
+        _add_box(bm, (0.14, 0.0, lz), (0.16, 0.34, 0.92), (0.0, 0.0, ry), mat_idx=1)
+    # Anchored frayed banner strip beside chain (lower tail overlaps main cloth by 0.12 studs).
+    _add_box(bm, (-0.28, -3.1, 12.92), (0.74, 1.24, 0.18), mat_idx=1)
     _add_box(bm, (0.02, -3.1, 10.6), (0.08, 1.12, 4.6), mat_idx=2)
-    _add_box(bm, (0.02, -3.35, 7.6), (0.08, 0.56, 1.4), mat_idx=2)
+    _add_box(bm, (0.02, -3.35, 7.72), (0.08, 0.56, 1.4), mat_idx=2)
     meshes["nave_side_dressing"] = _finalize_mesh("nave_side_dressing", bm, [mats["edge"], mats["iron"], mats["banner"]])
 
     return meshes
@@ -1161,7 +1179,7 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         tex_paths[name] = p
 
     mats = {
-        "floor": _make_textured_mat("NaveFloorSlate", tex_paths["worn_slate_floor_albedo"], tex_paths["worn_slate_floor_roughness"], metallic=0.02, uv_scale=2.2),
+        "floor": _make_textured_mat("NaveFloorSlate", tex_paths["worn_slate_floor_albedo"], tex_paths["worn_slate_floor_roughness"], metallic=0.02, uv_scale=6.5),
         "wall": _make_textured_mat("NaveWallBasalt", tex_paths["sooted_basalt_wall_albedo"], tex_paths["sooted_basalt_wall_roughness"], metallic=0.04, uv_scale=1.6),
         "edge": _make_textured_mat("NaveArchLimestone", tex_paths["aged_arch_limestone_albedo"], tex_paths["aged_arch_limestone_roughness"], metallic=0.04, uv_scale=1.4),
         "pew": _make_textured_mat("NavePewWood", tex_paths["old_choir_wood_albedo"], tex_paths["old_choir_wood_roughness"], metallic=0.03, uv_scale=1.6),
@@ -1171,11 +1189,11 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         "wax": _make_solid_mat("NaveWaxIvory", PALETTE["wax_ivory"], roughness=0.68, metallic=0.0),
         "gold": _make_solid_mat("NaveAisleGold", PALETTE["aisle_gold"], roughness=0.52, metallic=0.68),
         "ember": _make_solid_mat("NaveEmberGlow", PALETTE["ember_glow"], roughness=0.45, metallic=0.0, emission_hex=PALETTE["ember_glow"], emission_strength=6.5),
-        "door_ember": _make_solid_mat("NaveDoorEmber", PALETTE["door_ember"], roughness=0.45, metallic=0.0, emission_hex=PALETTE["door_ember"], emission_strength=5.2),
+        "door_ember": _make_solid_mat("NaveDoorEmber", PALETTE["door_ember"], roughness=0.45, metallic=0.0, emission_hex=PALETTE["door_ember"], emission_strength=1.65),
     }
 
     cols = {}
-    for col_name in ("VisualRoom", "RoofVisual", "LoreProps", "CollisionProxies"):
+    for col_name in ("VisualRoom", "RoofVisual", "LoreProps", "CollisionProxies", "Lighting"):
         c = bpy.data.collections.new(col_name)
         scene.collection.children.link(c)
         cols[col_name] = c
@@ -1232,6 +1250,35 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
     kit_dir = exports_dir / "kit"
     exports_dir.mkdir(parents=True, exist_ok=True)
     kit_dir.mkdir(parents=True, exist_ok=True)
+
+    # Configure world background and save all 5 Floor 1 lights inside the .blend file
+    # (GLB exports strictly select mesh objects only so lighting never pollutes mesh GLBs).
+    world = bpy.data.worlds.new("MutedNaveCinematicWorld")
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    if bg:
+        bg.inputs["Color"].default_value = _hex_rgba(WORLD_BG_COLOR)
+        bg.inputs["Strength"].default_value = WORLD_BG_STRENGTH
+    scene.world = world
+
+    for lspec in PROPOSED_LIGHTS:
+        ltype = "SPOT" if lspec["kind"] == "SpotLight" else "POINT"
+        ld = bpy.data.lights.new(lspec["name"], type=ltype)
+        ld.energy = float(lspec["blenderEnergy"])
+        ld.color = _hex_rgba(lspec["colorHex"])[:3]
+        ld.use_shadow = bool(lspec["shadows"])
+        if ltype == "SPOT":
+            ld.spot_size = math.radians(float(lspec["angleDeg"]))
+            ld.spot_blend = 0.55
+            ld.shadow_soft_size = 1.6
+        else:
+            ld.shadow_soft_size = 2.4
+        lo = bpy.data.objects.new(lspec["name"], ld)
+        lo.location = Vector(lspec["positionBlender"])
+        if "targetBlender" in lspec:
+            direction = Vector(lspec["targetBlender"]) - Vector(lspec["positionBlender"])
+            lo.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        cols["Lighting"].objects.link(lo)
 
     blend_path = exports_dir / f"{ASSET_ID}.blend"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
@@ -1297,34 +1344,6 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
     if render:
         renders_dir = out_dir / "renders"
         renders_dir.mkdir(parents=True, exist_ok=True)
-        world = bpy.data.worlds.new("MutedNaveCinematicWorld")
-        world.use_nodes = True
-        bg = world.node_tree.nodes.get("Background")
-        if bg:
-            bg.inputs["Color"].default_value = _hex_rgba("#141524")
-            bg.inputs["Strength"].default_value = 0.42
-        scene.world = world
-
-        # Exact Floor 1 lighting budget: 1 shadowed focal SpotLight + 4 unshadowed PointLights.
-        for lspec in PROPOSED_LIGHTS:
-            ltype = "SPOT" if lspec["kind"] == "SpotLight" else "POINT"
-            ld = bpy.data.lights.new(lspec["name"], type=ltype)
-            ld.energy = float(lspec["blenderEnergy"])
-            ld.color = _hex_rgba(lspec["colorHex"])[:3]
-            ld.use_shadow = bool(lspec["shadows"])
-            if ltype == "SPOT":
-                ld.spot_size = math.radians(float(lspec["angleDeg"]))
-                ld.spot_blend = 0.55
-                ld.shadow_soft_size = 1.6
-            else:
-                ld.shadow_soft_size = 2.4
-            lo = bpy.data.objects.new(lspec["name"], ld)
-            lo.location = Vector(lspec["positionBlender"])
-            if "targetBlender" in lspec:
-                direction = Vector(lspec["targetBlender"]) - Vector(lspec["positionBlender"])
-                lo.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-            scene.collection.objects.link(lo)
-
         _setup_subtle_compositor(scene)
 
         cam_data = bpy.data.cameras.new("NaveCamera")

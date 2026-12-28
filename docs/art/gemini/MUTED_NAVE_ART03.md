@@ -1,4 +1,4 @@
-# ART-03 — Floor 2: Muted Nave Modular Gothic Kit & Look-Dev Pass (v2)
+# ART-03 — Floor 2: Muted Nave Modular Gothic Kit & Look-Dev Pass (v3)
 
 > **STATUS: EXECUTABLE BLENDER 4.x/5.x PYTHON SCRIPT — NOT YET BUILT/RENDERED IN BLENDER.**
 > Blender is not installed on this Mac. Pure-Python AST, budget, PNG-texture, tell-gold contrast,
@@ -17,20 +17,22 @@
 Follows Joshua's direction from `#8159670465` (Floor 2 first, warm focal vs cold stone, **no** neon / signs / rain / mirror floors / strong sun rays):
 
 1. **Surfaces (10 packed original PBR textures, 256×256 pure-Python PNG, zero downloads):**
-   - `worn_slate_floor` (albedo + roughness, matte `#48454C` mean, mortar grime, roughness `0.83–0.97` — never glossy)
+   - `worn_slate_floor` (albedo + roughness, matte `#48454C` mean, higher-contrast wider mortar, diagonal cracks, bevel highlights & edge soot, `uv_scale = 6.5`, roughness `0.78–0.98` — never glossy)
    - `sooted_basalt_wall` (ashlar masonry + vertical soot streaks)
    - `aged_arch_limestone` (chisel grain + edge soot)
    - `old_choir_wood` (dark oak plank grain + soot darkening)
    - `forged_dark_iron` (hammered patina, metallic `0.82`)
-2. **More shape (wall-hugging & existing cover footprints only — 20-stud center aisle strictly clear):**
-   - **Focal north far doorway:** layered pointed archivolts, keystone, forged-iron double doors with subtle `#B8491C` hearth crack & upper lancet ember slit, flanked by 2 torn dark-plum choir banners (`nave_north_wall`).
-   - **Candlelight along benches:** melted wax candle clusters with warm `#C85620` flame tips on the outer wall-side ends of pews (`|X| = 21.45`, outside combat aisle) + iron candle saucer on the dais lectern.
+2. **More shape & grounded fixes (wall-hugging & existing cover footprints only — 20-stud aisle strictly clear):**
+   - **Focal north far doorway (`nave_north_wall`):** layered pointed archivolts, keystone, forged-iron double doors narrowed to a `0.18`-stud center gap with 3 staggered dimmed recessed `#B8491C` ember crack segments (`emission = 1.65`, dark iron transom lintel — no glowing "T"), flanked by 2 torn dark-plum choir banners anchored directly into the basalt wall with iron brackets.
+   - **Candlelight along benches (`nave_broken_pew`):** melted wax candle clusters (`#C85620`, `dist 124.5` from `tellGold`) on outer wall-side pew ends (`|X| = 21.45`, outside combat aisle) + iron candle saucer on the dais lectern.
    - **New module #11 (`nave_wall_sconce_torch`):** 8 forged-iron sconces mounted high (`Z = 6.2–7.6`) on piers and flanking the north doorway.
-   - **New module #12 (`nave_side_dressing`):** 8 perimeter-only clusters of rubble, hanging iron chains, and frayed banner strips (`|X| >= 23.3`).
-   - **Richer geometry:** octagonal fallen column drums (`nave_collapsed_column`), blind lancet mullions & iron tie-bars (`nave_arch_bay`), iron pier collar straps (`nave_buttress_column`), stepped visual floor edge curbs/flagstones (`nave_floor_slab`), dais curb stones & recessed iron grates (`nave_dais_platform`).
-3. **Lighting (exact Floor 1 cap — 1 shadowed + 4 unshadowed):**
-   - **Hero shadowed `SpotLight` (`DaisDoorwayKey`, `#E08446`, shadows ON desktop / OFF mobile):** points straight at the far north doorway, lectern, and dais steps.
-   - **4 unshadowed `PointLight`s:** `ColdNaveFill` (`#6B7AA8` cool contrast fill), `WestBenchCandles` (`#D47034`), `EastBenchCandles` (`#D47034`), and `NorthApseHearth` (`#C85620`).
+   - **New module #12 (`nave_side_dressing`):** 8 perimeter-only clusters (`|X| >= 23.3`) with paired grounded rubble, wall-embedded bracket + overlapping iron chain links (`0.14`-stud overlap), and anchored frayed banner strip.
+   - **Richer grounded geometry:** octagonal fallen column drums (`nave_collapsed_column`) with tucked continuous rubble cluster, blind lancet mullions & iron tie-bars (`nave_arch_bay`), iron pier collar straps (`nave_buttress_column`), stepped visual floor edge curbs/flagstones (`nave_floor_slab`), dais curb stones & recessed iron grates (`nave_dais_platform`).
+3. **Lighting saved in `.blend` (`1/1` shadowed + `4/4` unshadowed, Floor 1 cap, Joshua's brighter pick `#8160338008`):**
+   - **World background:** `#141524` at strength **`1.9`** (was `0.42`).
+   - **Hero shadowed `SpotLight` (`DaisDoorwayKey`, `#E08446`, energy `33,000`, shadows ON desktop / OFF mobile):** points straight at the far north doorway, lectern, and dais steps.
+   - **4 unshadowed `PointLight`s:** `ColdNaveFill` (`#6B7AA8`, `10,000`), `WestBenchCandles` (`#D47034`, `5,000`), `EastBenchCandles` (`#D47034`, `5,000`), and `NorthApseHearth` (`#C85620`, `12,000`).
+   - All 5 lights and world settings are linked into the `Lighting` collection **before** `save_as_mainfile()` (GLB exports strictly select mesh objects only). Emissive surfaces are NOT brightened; `door_ember` is dimmed to `1.65`.
 4. **Air & soft glow (last, lightly):**
    - 8 lightweight emitter specs (low mist, drifting ash, rising embers — halved on mobile) + subtle Blender `FOG_GLOW` compositor bloom on warm flame cores only.
    - **Tell-gold readability preserved:** `#C85620` (`dist = 124.5`) and `#B8491C` (`dist = 140.4`) stay `>= 120` Euclidean RGB distance from hostile `tellGold` `#F5C542`.
@@ -39,11 +41,11 @@ Follows Joshua's direction from `#8159670465` (Floor 2 first, warm focal vs cold
 
 ## 2. Floor 1 Budget Compliance
 
-| Budget Item | Floor 1 Limit | Muted Nave v2 | Status |
+| Budget Item | Floor 1 Limit | Muted Nave v3 | Status |
 |---|---|---|---|
 | Unique modular MeshParts | `<= 12` | `12` | At cap |
 | Placed instances (est. material-split parts) | `~280` | `68` (`~204` split est.) | Under cap |
-| Total room triangles | `<= 18,000` | `8,696` exact computed | Well under cap |
+| Total room triangles | `<= 18,000` | `8,960` exact computed | Well under cap |
 | Shadowed lights | `<= 1` (off mobile) | `1` (`DaisDoorwayKey`) | At cap |
 | Unshadowed lights | `<= 4` | `4` | At cap |
 | Particle emitters | `<= 12` | `8` | Under cap |
