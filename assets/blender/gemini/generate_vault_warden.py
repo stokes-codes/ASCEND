@@ -620,11 +620,11 @@ def build_materials() -> dict[str, Any]:
             bump_strength=0.16,
             accent_hex="#261B3E",
         ),
-        "Chest": create_neon_material("Warden_ChestSlit_Neon", PALETTE["chest_slit"], strength=2.8),
-        # Untextured dark-at-rest materials for separate ShieldGlow & WeaponGlow MeshParts.
-        # Never gold at rest (gold is reserved exclusively for active attack tells).
-        "ShieldGlow": create_neon_material("ShieldGlow", PALETTE["shield_glow_rest"], strength=0.0),
-        "WeaponGlow": create_neon_material("WeaponGlow", PALETTE["weapon_glow_rest"], strength=0.0),
+        # Untextured pure-white (#FFFFFF) mesh materials so Roblox Part.Color multiplies cleanly
+        # without darkening (set resting Studio Part.Color from PALETTE: Chest=#A7B4C2, Glows=#3A3642).
+        "Chest": create_neon_material("Warden_ChestSlit_Neon", "#FFFFFF", strength=0.0),
+        "ShieldGlow": create_neon_material("ShieldGlow", "#FFFFFF", strength=0.0),
+        "WeaponGlow": create_neon_material("WeaponGlow", "#FFFFFF", strength=0.0),
     }
 
 
@@ -985,10 +985,13 @@ def build_vault_shield(
     piv = pivot if pivot is not None else (side * 1.62, 0.0, 5.20)
     shield_obj = _finalize_mesh_object("VaultShield", bm, piv, part_mats, col)
 
-    # Separate untextured ShieldGlow MeshPart (dark at rest, recolored cleanly by runtime during Guard).
+    # Separate untextured pure-white ShieldGlow MeshPart (set Part.Color dark #3A3642 at rest;
+    # tint cleanly in Studio during WardenGuard). Includes a leading front-edge (-Y) strip so
+    # players facing VaultWarden clearly read Guard from the front as well as the side!
     bm_glow = bmesh.new()
     _add_box(bm_glow, (side * 2.76, -0.28, 3.72), (0.06, 0.64, 0.09), mat_idx=0, bevel=0.01)
     _add_box(bm_glow, (side * 2.76, -0.28, 2.18), (0.06, 0.64, 0.09), mat_idx=0, bevel=0.01)
+    _add_box(bm_glow, (side * 2.58, -1.16, 2.83), (0.28, 0.14, 3.30), mat_idx=0, bevel=0.02)
     shield_glow_obj = _finalize_mesh_object("ShieldGlow", bm_glow, piv, [mats["ShieldGlow"]], col)
 
     return shield_obj, shield_glow_obj
@@ -1021,9 +1024,12 @@ def build_vault_maul(
     piv = pivot if pivot is not None else (side * 1.62, 0.0, 5.20)
     maul_obj = _finalize_mesh_object("VaultMaul", bm, piv, part_mats, col)
 
-    # Separate untextured WeaponGlow collar MeshPart (dark at rest; tinted gold only during active tells).
+    # Separate untextured pure-white WeaponGlow MeshPart (set Part.Color dark #3A3642 at rest;
+    # tint gold on active Slam/Sweep tells). Includes a proud wraparound maul-head band AND a
+    # front-facing (-Y) striking face plate so players facing VaultWarden see the attack glow clearly!
     bm_glow = bmesh.new()
-    _add_box(bm_glow, (side * 2.18, -0.06, 1.34), (0.86, 0.86, 0.09), mat_idx=0, bevel=0.01)
+    _add_box(bm_glow, (side * 2.18, -0.06, 1.28), (1.26, 1.24, 0.14), mat_idx=0, bevel=0.02)
+    _add_box(bm_glow, (side * 2.18, -0.75, 0.72), (0.76, 0.10, 0.76), mat_idx=0, bevel=0.02)
     weapon_glow_obj = _finalize_mesh_object("WeaponGlow", bm_glow, piv, [mats["WeaponGlow"]], col)
 
     return maul_obj, weapon_glow_obj
