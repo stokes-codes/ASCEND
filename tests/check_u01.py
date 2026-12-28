@@ -225,4 +225,27 @@ assert "PlayerGui could not be resolved" in cutscene
 assert "skipConsumed" in cutscene
 assert "CutsceneOverlay" not in bootstrap
 assert "ASCENDCutscene" not in bootstrap
+
+# Cinematic floor-cleared veil stays client-only and keeps Result / Skip hooks.
+victory = (root / "src/client/UI/VictoryScreen.luau").read_text()
+assert "--!strict" in victory
+assert "function VictoryScreen.new" in victory or "VictoryScreen.new = new" in victory
+assert "VictoryScreen.mount = VictoryScreen.new" in victory
+assert 'created.Name = "ASCENDVictory"' in victory
+assert "created.DisplayOrder = DISPLAY_ORDER" in victory
+assert "local DISPLAY_ORDER = 48" in victory
+assert "Theme.reducedMotionEnabled" in victory
+assert "Theme.victoryLook" in victory
+assert "Theme.victoryLayout" in victory
+assert "Theme.victoryLift" in victory
+assert 'require(script.Parent.Parent.UI.VictoryScreen)' in ui
+assert "victoryScreen.show" in ui
+assert "hideVictoryCinematic" in ui
+assert "showVictoryCinematic" in ui
+assert "Theme.victoryLayout" in ui
+assert 'createText(resultPanel, "RewardXP"' in ui
+assert 'createText(resultPanel, "RewardGold"' in ui
+assert 'skipButton.Name = "SkipReturn"' in ui
+assert 'countdownTrack.Name = "VictoryCountdown"' in ui
+assert "DefeatScreen" not in victory
 print("U01 source checks passed")

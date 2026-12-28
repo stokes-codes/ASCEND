@@ -85,3 +85,24 @@ reject(13, {run = "retry-1", floor = 5, phase = "Cleared", settled = true})
 table.remove(events)
 assert(not pcall(validate, events))
 print("Solo QA passed: defeat on each floor, five full retries, stale and incomplete trace rejection")
+
+-- Offline reference only. B01 confirmed these totals in #7, comment 8136176687.
+local base: {[string]: {number}} = {
+    HollowStalker = {12, 10}, AshCantor = {16, 25}, VaultWarden = {28, 25}, HollowSentinel = {120, 100},
+}
+local totals = {{48,40}, {57,55}, {72,75}, {110,95}, {120,100}}
+local xp, gold = 0, 0
+for i, room in catalog.floors do
+    local scale = if room.temporaryBoss then 1 else 1 + (i - 1) / 10
+    local earned, coins = 0, 0
+    for _, wave in room.waves do
+        for _, enemy in wave do
+            earned += math.round(base[enemy][1] * scale)
+            coins += base[enemy][2]
+        end
+    end
+    assert(earned == totals[i][1] and coins == totals[i][2])
+    xp += earned
+    gold += coins
+end
+assert(xp == 407 and gold == 365)

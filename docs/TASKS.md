@@ -179,6 +179,16 @@ once instead of parenting to `nil`. Headless tests cover the new skip keys
 and the erroring-callback path. Studio playtest remains unrun. Live
 Bootstrap stays inactive.
 
+### U01 cinematic floor-cleared screen follow-up
+
+Client UI only. Floor Cleared now uses a full-screen obsidian veil with a
+subtle dark-purple mist, pearl/silver triumph glow, gothic `FLOOR CLEARED`
+title, and a thin ornamental divider, inspired by the DefeatScreen timing.
+Gold, XP, level-up, the auto-return countdown, and Skip stay inside the
+existing `Result` container. C13 still observes `ASCENDSlice0.Result`.
+Reduced motion snaps the reveal. DefeatScreen, remotes, server code, Types,
+and live Bootstrap stay unchanged. Studio playtest remains unrun.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
@@ -395,7 +405,7 @@ unchanged. No Studio playtest is claimed.
 - [x] Stage offline solo Floors 1–5 catalog, progression trace validator
   and UI smoke checks in `python3 tests/check_solo.py`. Temporary boss
   and realm milestones remain separate. No runtime activation.
-- [ ] Review proposed waves with G01 and design, confirm economy references
+- [ ] Review proposed waves with G01 and design, retain confirmed offline economy references
   with B01, and exercise real transitions in Studio when available.
 
 - [x] [Map dependencies and blockers](M1_INTEGRATION.md) and simulate repeat

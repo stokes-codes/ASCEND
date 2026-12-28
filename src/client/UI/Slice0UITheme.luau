@@ -460,6 +460,166 @@ function Theme.defeatLayout(width: number, height: number): { [string]: LayoutRe
 	}
 end
 
+export type VictoryLook = {
+	shade: number,
+	title: number,
+	titleScale: number,
+	rule: number,
+	rewards: number,
+	motes: boolean,
+}
+
+export type VictoryLayout = {
+	title: LayoutRect,
+	floor: LayoutRect,
+	rule: LayoutRect,
+	rewards: LayoutRect,
+	xp: LayoutRect,
+	gold: LayoutRect,
+	levelUp: LayoutRect,
+	countdown: LayoutRect,
+	countdownText: LayoutRect,
+	skip: LayoutRect,
+}
+
+-- What the floor-cleared screen shows, in seconds after Cleared. Skip stays reachable
+-- from the first frame; the title, rule and spoils fade in after it.
+function Theme.victoryLook(age: number, reduced: boolean): VictoryLook
+	local title = smooth((age - 0.16) / 0.48)
+	local settle = 1 - math.clamp((age - 0.16) / 1.05, 0, 1)
+	return {
+		shade = smooth(age / 0.42),
+		title = title,
+		titleScale = if reduced then 1 else 1 + 0.18 * settle * settle * settle,
+		rule = if reduced then 1 else smooth((age - 0.34) / 0.55),
+		rewards = if reduced then 1 else smooth((age - 0.52) / 0.42),
+		motes = not reduced,
+	}
+end
+
+-- How much of the victory screen is left, in seconds after the return to the Sanctuary.
+function Theme.victoryLift(age: number): number
+	return 1 - smooth(age / 0.4)
+end
+
+function Theme.victoryTitle(floor: number?): string
+	return string.upper(Theme.copy.floorClear)
+end
+
+function Theme.victoryFloorCaption(floor: number?): string
+	if type(floor) ~= "number" or floor ~= floor then
+		return Theme.copy.floorPrefix
+	end
+	return Theme.floorLabel(floor)
+end
+
+-- Full-screen cinematic layout. Rewards sit in a centered strip; countdown and Skip
+-- stay inside the Result container on desktop and mobile.
+function Theme.victoryLayout(width: number, height: number): VictoryLayout
+	local viewW = if type(width) == "number" and width > 0 then width else 1280
+	local viewH = if type(height) == "number" and height > 0 then height else 720
+	local compact = viewH < 500 or viewW < 960
+	local pad = math.max(12, math.floor(math.min(viewW, viewH) * 0.03))
+	local titleW = math.min(viewW * 0.92, 920)
+	local titleGlyphs = math.max(1, #string.upper(Theme.copy.floorClear))
+	local titleH =
+		math.min(if compact then 52 else 88, viewH * 0.16, titleW / 5.4, titleW / (titleGlyphs * 0.72 * 0.78))
+	titleH = math.max(32, titleH)
+	local titleY = math.max(pad, viewH * (if compact then 0.16 else 0.22) - titleH * 0.15)
+	local floorH = if compact then 18 else 22
+	local floorY = titleY + titleH + (if compact then 2 else 6)
+	local ruleW = math.min(titleH * 5.2, viewW * 0.72)
+	local ruleY = floorY + floorH + (if compact then 8 else 12)
+	local rewardsH = if compact then 22 else 26
+	local rewardsY = ruleY + 14
+	local rewardsW = math.min(viewW - pad * 2, if compact then 420 else 560)
+	local rewardsX = math.floor((viewW - rewardsW) / 2)
+	local gap = if compact then 10 else 16
+	local colW = math.floor((rewardsW - gap * 2) / 3)
+	local levelY = rewardsY + rewardsH + 4
+	local skipW = 108
+	local skipH = 52
+	local skipX = math.floor((viewW - skipW) / 2)
+	local skipY = math.min(viewH - pad - skipH, math.max(levelY + 28, viewH * (if compact then 0.72 else 0.74)))
+	if skipY + skipH > viewH - pad then
+		skipY = math.max(pad, viewH - pad - skipH)
+	end
+	local countdownW = math.min(math.max(160, viewW * 0.36), viewW - pad * 2)
+	local countdownX = math.floor((viewW - countdownW) / 2)
+	local countdownY = skipY - (if compact then 44 else 50)
+	if countdownY < levelY + 22 then
+		countdownY = math.max(levelY + 8, skipY - 48)
+	end
+	local textY = countdownY + 22
+	if textY + 20 > skipY - 4 then
+		textY = math.max(countdownY + 18, skipY - 24)
+	end
+	-- Keep Skip from colliding with the countdown copy on short screens.
+	if skipY < textY + 20 then
+		skipY = math.min(viewH - pad - skipH, textY + 22)
+	end
+	return {
+		title = { x = (viewW - titleW) / 2, y = titleY, w = titleW, h = titleH },
+		floor = { x = viewW * 0.1, y = floorY, w = viewW * 0.8, h = floorH },
+		rule = { x = (viewW - ruleW) / 2, y = ruleY, w = ruleW, h = 2 },
+		rewards = { x = rewardsX, y = rewardsY, w = rewardsW, h = rewardsH },
+		xp = { x = rewardsX, y = rewardsY, w = colW, h = rewardsH },
+		gold = { x = rewardsX + colW + gap, y = rewardsY, w = colW, h = rewardsH },
+		levelUp = { x = rewardsX + (colW + gap) * 2, y = rewardsY, w = colW, h = rewardsH },
+		countdown = { x = countdownX, y = countdownY, w = countdownW, h = 18 },
+		countdownText = { x = countdownX, y = textY, w = countdownW, h = 20 },
+		skip = { x = skipX, y = skipY, w = skipW, h = skipH },
+	}
+end
+
+function Theme.victoryLayoutFits(width: number, height: number): boolean
+	local viewW = if type(width) == "number" and width > 0 then width else 1280
+	local viewH = if type(height) == "number" and height > 0 then height else 720
+	local layout = Theme.victoryLayout(viewW, viewH)
+	for _, name in ipairs({
+		"title",
+		"floor",
+		"rule",
+		"rewards",
+		"xp",
+		"gold",
+		"levelUp",
+		"countdown",
+		"countdownText",
+		"skip",
+	}) do
+		local rect = (layout :: any)[name]
+		if rect == nil or not Theme.rectInside(rect, viewW, viewH) then
+			return false
+		end
+	end
+	if layout.skip.w < 48 or layout.skip.h < 48 then
+		return false
+	end
+	if Theme.rectsOverlap(layout.skip, layout.countdown) then
+		return false
+	end
+	if Theme.rectsOverlap(layout.skip, layout.countdownText) then
+		return false
+	end
+	if Theme.rectsOverlap(layout.skip, layout.title) then
+		return false
+	end
+	if Theme.rectsOverlap(layout.skip, layout.rewards) then
+		return false
+	end
+	if Theme.rectsOverlap(layout.title, layout.rule) then
+		return false
+	end
+	if Theme.rectsOverlap(layout.rewards, layout.rule) then
+		return false
+	end
+	if Theme.rectsOverlap(layout.xp, layout.gold) or Theme.rectsOverlap(layout.gold, layout.levelUp) then
+		return false
+	end
+	return true
+end
+
 function Theme.sanctuaryCardBand(panelH: number): (number, number)
 	local height = if type(panelH) == "number" and panelH > 0 then panelH else 280
 	local compact = height < 240
