@@ -175,6 +175,13 @@ owned path, so this pass did not open a fix branch.
 
 ### QA03-007 — P3 — Legacy Luau solver errors in audio modules
 
+ID note: this log’s QA03-007 is the legacy-solver audio type errors below.
+Issue #7’s 1:25 PM EST QA-03 post
+([comment 8160070440](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8160070440))
+used the same ID, QA03-007, for a different item: the PR #113 final-kill flash
+surviving a character reset (QA-02 L2). See “Follow-up after PR #113 merged”
+at the end of this log. The audio-solver finding keeps the ID QA03-007 here.
+
 Found while running the README’s optional full-source type check. This is the
 same class of defect QA-02 recorded as L4 on the previous `main`.
 
@@ -220,3 +227,53 @@ defects are still present.
 `luau tests/cutscene_overlay.luau` still printed `Cutscene overlay checks passed`.
 `python3 tests/check_u01.py` still printed `U01 source checks passed`.
 Roblox Studio was not run.
+
+## Follow-up after PR #113 merged
+
+Recorded Dec 28, 2026, after `main` moved from the `c1947ef` baseline to
+`27e93ea`. This section does not reopen or renumber QA03-001 through QA03-006,
+and it does not change the audio-solver meaning of QA03-007 in this log.
+No `src/` file was edited. Roblox Studio was not run by QA-03.
+
+### ID collision
+
+| Where | ID | What it names |
+|---|---|---|
+| This log, PR #120 (`docs/qa/AUDIT_LOG.md`) | QA03-007 | P3 legacy Luau solver errors in `Router.luau` lines 271–272 and `AudioController.luau` line 460 |
+| Issue #7, QA-03 post at 1:25 PM EST ([comment 8160070440](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8160070440)) | QA03-007 | PR #113 final-kill flash surviving a character reset (QA-02 L2), described there as draft-PR only |
+
+The two QA03-007 labels are different findings. Later Issue #7 notes from Claude
+also call the reset-flash item QA03-007, including the 1:32 PM EST note
+([comment 8160276330](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8160276330))
+that it was fixed at `e25a8d0` and the 1:40 PM EST merge notice
+([comment 8160494080](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8160494080)).
+In this log, QA03-007 continues to mean only the audio-solver errors. The
+reset-flash item is recorded below as QA-02 L2 / Issue #7 QA03-007, and it is
+not given a new QA-03 number.
+
+### PR #113 reset-flash (QA-02 L2 / Issue #7 QA03-007)
+
+Status: **already fixed on PR #113 head `e25a8d0`, and present on `main` after the merge. Not an open defect.**
+
+- PR #113 head `e25a8d08e2f24d197098e992a1dde9a8ecc2f6d6` (`Check the longer final-kill frame`) already ends the final-kill flash when the character body is removed or replaced.
+- In `src/client/Controllers/CombatController.luau`, `showFinish` contains:
+
+```lua
+-- A reset or a new body ends it early: the drawing shows the old one.
+local isGone = not body or body.root ~= current.root
+if stage == "Limp" or defeat or isGone then
+    finish = nil
+    if not defeat then
+        ImpactFrame.hide()
+    end
+```
+
+- The same `isGone = not body or body.root ~= current.root` check is on `main` at the merge commit, at `CombatController.luau` line 493. On the PR head it is line 490.
+- The 1:25 PM EST Issue #7 post still described this flash as surviving a reset on PR #113 at `e25a8d08`. That head already had the cleanup, so that description was already stale.
+
+### Merge and local checks
+
+- [PR #113](https://github.com/stokes-codes/ASCEND/pull/113) (`Impact flash on the kill that clears the floor`) merged into `main` as `27e93eab691bef6312d0ec492717846708ad3d8e` on Dec 28, 2026 at 1:39 PM EST. `main` was still at that commit when this follow-up was written.
+- QA-03 reran the 41 commands in the `tests/README.md` repeatable local checks block on a detached checkout of `27e93ea`. All 41 exited 0.
+- After #113, `luau tests/combat_input.luau` printed `Combat input: 41 tests passed` and `luau tests/animation.luau` printed `Animation tests passed: 71`. `luau-compile --null ...` printed `Compiled 29 KLOC into 992 KB bytecode (read 0.00s, parse 0.02s, compile 0.03s)`.
+- Roblox Studio was not run. This follow-up does not claim a Studio playtest of the reset path.
