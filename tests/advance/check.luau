@@ -8,9 +8,33 @@ local function sample(): any
     }
 end
 
+-- A crossing can finish before a yielding room loader fails or is superseded.
+for _, outcome in {"failed", "superseded", "reset"} do
+    local session = new(owner)
+    local input = sample()
+    local poll, complete = session(body, input.encounter, 1, input.now)
+    assert(not complete(true))
+    input.atGate = true
+    assert(poll(input) == "StartCrossing")
+    input.now += 1.2
+    assert(poll(input) == "Advance" and poll(input) == "Ignore")
+    if outcome == "failed" then
+        assert(not complete(false) and not complete(true))
+    elseif outcome == "reset" then
+        input.character = nil
+        assert(poll(input) == "Release" and not complete(true))
+        input.character = body
+    end
+    input.atGate = false
+    input.encounter = "retry:1"
+    local retry = session(body, input.encounter, 1, input.now)
+    assert(not complete(true))
+    assert(retry(input) == "Gate")
+end
+
 local start = new(owner)
 local s = sample()
-local first = start(body, "a:1", 1, 100)
+local first, finish = start(body, "a:1", 1, 100)
 s.now = 200
 assert(first(s) == "Gate")
 s.atGate = true
@@ -33,6 +57,7 @@ s.player = other
 assert(first(s) == "Ignore")
 s.player = owner
 assert(first(s) == "Advance" and first(s) == "Ignore")
+assert(finish(true) and not finish(true))
 s.encounter = "b:1"
 local replay = start(body, s.encounter, 1, 202)
 s.now = 205.999

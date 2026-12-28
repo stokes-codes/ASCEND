@@ -17,7 +17,8 @@ local function new(owner: {})
         local token = generation
         local crossingEnds: number? = nil
         local replay = crossed[floor] == true
-        return function(s: Sample): string
+        local loading = false
+        local function poll(s: Sample): string
             if token ~= generation or s.player ~= owner or s.encounter ~= encounter then
                 return "Ignore"
             end
@@ -25,6 +26,7 @@ local function new(owner: {})
                 generation += 1
                 return "Release"
             end
+            if loading then return "Ignore" end
             if floor == 5 then
                 generation += 1
                 return "Terminal"
@@ -44,10 +46,18 @@ local function new(owner: {})
                 return "StartCrossing"
             end
             -- Consume before handing control to a potentially yielding room loader.
-            generation += 1
-            crossed[floor] = true
+            loading = true
             return "Advance"
         end
+        -- Server loader reports actual next-floor entry, never a client animation.
+        -- A reset or failed handoff must finish with false or discard this session.
+        local function complete(entered: boolean): boolean
+            if not loading or token ~= generation then return false end
+            generation += 1
+            if entered then crossed[floor] = true end
+            return entered
+        end
+        return poll, complete
     end
 end
 return new

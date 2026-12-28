@@ -493,7 +493,9 @@ Run `luau tests/advance/check.luau` for the isolated decision model and #124
 settlement boundary. This fixture assumes first crossing per floor per session,
 then four seconds from settlement on replay. A pending choice blocks advance.
 The v30 model starts a 1.2-second crossing once at gate entry. Stepping back
-does not cancel it. Only completed crossings enable replay in this fixture.
+does not cancel it. Only server-confirmed entry into the next floor enables replay.
+A failed or superseded handoff cannot unlock the timer. Visual asset delays
+alone do not count as entry failure if the playable room was entered.
 Reset, fall, missing character or replacement releases the room even at the
 crossing deadline. CLI tests cover interruptions before and during crossing. Floor 5
 delegates to the existing terminal flow. Discard the session on disconnect.
