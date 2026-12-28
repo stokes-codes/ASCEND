@@ -16,33 +16,86 @@ local function valid(n: number): boolean
     return n >= 0 and n <= 9007199254740991 and n % 1 == 0
 end
 
--- Synthetic v1 predates chests. Never interpret a missing v2 ledger as empty.
-local function migrate(p: any): Profile?
-    if type(p) ~= "table" or type(p.gold) ~= "number" or not valid(p.gold)
-        or type(p.owner) ~= "number" or not valid(p.owner) or p.owner == 0
-        or type(p.owned) ~= "table" then return nil end
-    if p.version == 2 then
-        if type(p.claims) ~= "table" or type(p.permanent) ~= "table" then return nil end
-        return p
-    end
-    if p.version ~= 1 or p.claims ~= nil or p.permanent ~= nil then return nil end
-    local upgraded = table.clone(p)
-    upgraded.version = 2
-    upgraded.claims = {}
-    upgraded.permanent = {}
-    return upgraded
-end
-
 local function matches(a: Ticket, b: Ticket): boolean
     return a.owner == b.owner and a.offer == b.offer and a.revision == b.revision
         and a.price == b.price and a.cosmetic == b.cosmetic and a.unlock == b.unlock
+end
+
+local function flags(raw: any): {[string]: boolean}?
+    if type(raw) ~= "table" then return nil end
+    local copy: {[string]: boolean} = {}
+    for key, value in pairs(raw) do
+        if type(key) ~= "string" or key == "" or value ~= true then return nil end
+        copy[key] = true
+    end
+    return copy
+end
+
+-- Check historical terms against issuance, never today's catalog.
+local function receipt(raw: any, t: Ticket?, owner: number): Receipt?
+    if not t or t.owner ~= owner or not valid(t.price) or not valid(t.revision)
+        or t.offer == "" or t.cosmetic == "" or t.unlock == "" then return nil end
+    if type(raw) ~= "table" or type(raw.ticket) ~= "table" then return nil end
+    for k in pairs(raw) do
+        if k ~= "ticket" and k ~= "result" then return nil end
+    end
+    for k in pairs(raw.ticket) do
+        if k ~= "owner" and k ~= "offer" and k ~= "revision" and k ~= "price"
+            and k ~= "cosmetic" and k ~= "unlock" then return nil end
+    end
+    if not matches(raw.ticket, t) then return nil end
+    if type(raw.result) ~= "string" then return nil end
+    local result: string = raw.result
+    if result ~= "Granted" and (t.price == 0 or
+        (result ~= "Stale" and result ~= "InsufficientGold" and result ~= "Owned")) then return nil end
+    local copy: Ticket = {owner=owner, offer=t.offer, revision=t.revision, price=t.price,
+        cosmetic=t.cosmetic, unlock=t.unlock}
+    return {ticket=copy, result=result :: string}
+end
+
+-- Synthetic v1 predates chests. Never interpret a missing v2 ledger as empty.
+local function migrate(p: any, issued: Ledger?): Profile?
+    if type(p) ~= "table" or type(p.gold) ~= "number" or not valid(p.gold)
+        or type(p.owner) ~= "number" or not valid(p.owner) or p.owner == 0 then return nil end
+    for k in pairs(p) do
+        if k ~= "version" and k ~= "owner" and k ~= "gold" and k ~= "owned"
+            and k ~= "permanent" and k ~= "claims" then return nil end
+    end
+    local owned = flags(p.owned)
+    if not owned then return nil end
+    local out: Profile = {version=2, owner=p.owner, gold=p.gold, owned=owned, permanent={}, claims={}}
+    if p.version == 1 and p.claims == nil and p.permanent == nil then return out end
+    if p.version ~= 2 or type(p.claims) ~= "table" then return nil end
+    local permanent = flags(p.permanent)
+    if not permanent then return nil end
+    out.permanent = permanent
+    local charged: {[string]: boolean} = {}
+    local unlocked: {[string]: boolean} = {}
+    for id, raw in pairs(p.claims) do
+        if type(id) ~= "string" or id == "" or not issued then return nil end
+        local entry = receipt(raw, issued[id], out.owner)
+        if not entry then return nil end
+        local t = entry.ticket
+        local ability = t.unlock
+        if entry.result == "Granted" then
+            if not owned[t.cosmetic] or (ability and not permanent[ability]) then return nil end
+            if t.price > 0 then
+                if charged[t.cosmetic] or (ability and unlocked[ability]) then return nil end
+                charged[t.cosmetic] = true
+                if ability then unlocked[ability] = true end
+            end
+        end
+        out.claims[id] = entry
+    end
+    return out
 end
 
 -- Transform only the latest committed snapshot. Return one complete
 -- candidate or the unchanged input. No external effect before commit.
 local function claim(p: Profile, owner: number, id: string, issued: Ledger, catalog: Ledger): (Profile, string)
     local t = issued[id]
-    if p.version ~= 2 or p.owner ~= owner or not t or t.owner ~= owner
+    if p.version ~= 2 or p.owner ~= owner or id == "" or not t or t.owner ~= owner
+        or not valid(t.revision) or t.offer == "" or t.unlock == ""
         or not valid(p.gold) or not valid(t.price) or t.cosmetic == "" then
         return p, "Invalid"
     end

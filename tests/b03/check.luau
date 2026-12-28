@@ -46,7 +46,7 @@ local function reboot()
     for id, receipt in disk.claims do
         copy.claims[id] = {ticket=table.clone(receipt.ticket),result=receipt.result}
     end
-    disk = assert(C.migrate(copy))
+    disk = assert(C.migrate(copy,issued))
 end
 
 assert(commit("unknown")=="Invalid" and writes==0)
@@ -152,4 +152,43 @@ local raced = commit("r1",nil,function()
 end)
 assert(raced=="InsufficientGold" and disk.gold==15 and disk.claims.r2.result=="Granted")
 assert(disk.owned[trim.cosmetic] and not disk.owned[paid.cosmetic])
+-- Loading must reject malformed receipts before serving a replay.
+disk = fresh(60)
+assert(commit("r1")=="Granted" and commit("r3")=="Granted")
+local function corrupt(edit: (any) -> ())
+    local raw: any = table.clone(disk)
+    raw.owned = table.clone(disk.owned)
+    raw.permanent = table.clone(disk.permanent)
+    raw.claims = {}
+    for key, entry in disk.claims do
+        raw.claims[key] = {ticket=table.clone(entry.ticket), result=entry.result}
+    end
+    edit(raw)
+    assert(C.migrate(raw,issued)==nil)
+end
+corrupt(function(p) p.claims.r1.result = "Unknown" end)
+corrupt(function(p) p.claims.r1.ticket = nil end)
+corrupt(function(p) p.claims.r1.ticket.owner = 18 end)
+corrupt(function(p) p.claims.r1.ticket.price = 59 end)
+corrupt(function(p) p.claims.r1.ticket.extra = true end)
+corrupt(function(p) p.claims.r1 = false end)
+corrupt(function(p) p.claims.r4 = p.claims.r1 end)
+corrupt(function(p) p.claims.r3.result = "Stale" end)
+corrupt(function(p) p.claims.r3.ticket.unlock = "different" end)
+corrupt(function(p) p.owned[paid.cosmetic] = nil end)
+corrupt(function(p) p.permanent.placeholder = nil end)
+corrupt(function(p) p.owned.legacy = 1 end)
+corrupt(function(p) p.claims.r1.extra = true end)
+corrupt(function(p) p.otherVersionField = true end)
+assert(not C.migrate(disk,{}))
+assert(not C.migrate(disk))
+local badRevision = table.clone(paid)
+badRevision.revision = -1
+local _, badStatus = C.claim(fresh(60),17,"x",{x=badRevision},{cloak=badRevision})
+assert(badStatus=="Invalid")
+local migrated = assert(C.migrate(disk,issued))
+local rawDisk: Profile = disk
+rawDisk.claims.r1.ticket.price = 1
+disk.permanent.placeholder = false
+assert(migrated.claims.r1.ticket.price==60 and migrated.permanent.placeholder)
 print("B03 fake chest checks passed")
