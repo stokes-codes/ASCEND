@@ -139,4 +139,31 @@ assert(restarted.resume(17).ok and writes == 4)
 assert(restarted.resume(17).ok and writes == 4)
 local final, balance = restarted.load(17)
 assert(final.ok and balance and balance.gold == 80 and balance.level == 3 and balance.xp == 1)
+-- Three pending clears share a single user key. Exhaust each budget
+-- mid-pass in turn and restart with only the committed record available.
+for _, id in {"batch-a", "batch-b", "batch-c"} do
+    assert(journal.enqueue(17, id, 1, 10).ok)
+end
+local batchCalls, batchWrites = calls, writes
+for index = 1, 3 do
+    local startReads, startCalls = reads, calls
+    local metered = Adapter.new(store, function() return {} end, function(kind)
+        local updates = calls - startCalls
+        if kind == "StandardRead" then
+            -- The scan costs one read. Each update needs both pools.
+            return (if index == 2 then 2 else 10) - (reads - startReads) - updates
+        end
+        return (if index == 1 then 1 else 10) - updates
+    end)
+    local attempt = Journal.new(metered.update, nil, metered.read).resume(17)
+    if index < 3 then
+        assert(not attempt.ok and attempt.reason == "Unavailable")
+    else
+        assert(attempt.ok)
+    end
+    assert(reads == startReads + 1 and calls == batchCalls + index and writes == batchWrites + index)
+    local status, view = journal.load(17)
+    assert(status.ok and view and view.gold == 80 + index * 10 and view.xp == 1 + index)
+end
+assert(restarted.resume(17).ok and calls == batchCalls + 3 and writes == batchWrites + 3)
 print("Reward store adapter checks passed")
