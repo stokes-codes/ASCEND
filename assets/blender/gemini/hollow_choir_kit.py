@@ -95,11 +95,19 @@ COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, flo
 ) + tuple(
     (
         f"Proxy_WallRing_{i:02d}",
-        (round(43.0 * math.cos(math.radians(i * 22.5)), 3), round(43.0 * math.sin(math.radians(i * 22.5)), 3), 12.0),
+        (round(41.0 * math.cos(math.radians(i * 22.5)), 3), round(41.0 * math.sin(math.radians(i * 22.5)), 3), 12.0),
         (2.0, 18.0, 24.0),
         f"box_rot_{i * 22.5:.1f}",
     )
     for i in range(16)
+) + tuple(
+    (
+        f"Proxy_PipeGroup_{i:02d}",
+        (round(38.9 * math.cos(math.radians(i * 22.5)), 3), round(38.9 * math.sin(math.radians(i * 22.5)), 3), 10.0),
+        (2.0, 8.0, 20.0),
+        f"box_rot_{i * 22.5:.1f}",
+    )
+    for i in (1, 3, 6, 9, 14)
 )
 
 

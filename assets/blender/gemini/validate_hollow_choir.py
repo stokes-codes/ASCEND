@@ -76,16 +76,30 @@ def main() -> None:
     edges = [p for p in s["collisionProxies"] if "GalleryEdge" in p["name"]]
     if len(edges) != 4 or any(p["sizeBlender"][2] < 4.0 for p in edges):
         fail("need 4 gallery edge proxies >= 4 studs")
-    chord = 2.0 * 43.0 * math.sin(math.radians(11.25))
+    chord = 2.0 * 41.0 * math.sin(math.radians(11.25))
     for i in range(16):
         wp = px.get(f"Proxy_WallRing_{i:02d}")
         if not wp:
             fail(f"missing Proxy_WallRing_{i:02d}")
+        r_center = (wp["centerBlender"][0] ** 2 + wp["centerBlender"][1] ** 2) ** 0.5
+        if abs(r_center - 41.0) > 0.02:
+            fail(f"Proxy_WallRing_{i:02d} center radius {r_center:.3f} != 41.0 (inner face 40.0)")
         expected_shape = f"box_rot_{i * 22.5:.1f}"
         if wp["shape"] != expected_shape:
             fail(f"Proxy_WallRing_{i:02d} shape={wp['shape']} != {expected_shape} (must be tangential)")
         if wp["sizeBlender"][1] <= chord:
             fail(f"Proxy_WallRing_{i:02d} tangential length {wp['sizeBlender'][1]} <= chord {chord:.2f}")
+    # Verify all 5 PipeGroup cover boxes (Claude 8144736303).
+    for i in (1, 3, 6, 9, 14):
+        pp = px.get(f"Proxy_PipeGroup_{i:02d}")
+        if not pp:
+            fail(f"missing Proxy_PipeGroup_{i:02d}")
+        expected_shape = f"box_rot_{i * 22.5:.1f}"
+        if pp["shape"] != expected_shape:
+            fail(f"Proxy_PipeGroup_{i:02d} shape={pp['shape']} != {expected_shape}")
+        r_inner = (pp["centerBlender"][0] ** 2 + pp["centerBlender"][1] ** 2) ** 0.5 - pp["sizeBlender"][0] * 0.5
+        if r_inner > 38.0:
+            fail(f"Proxy_PipeGroup_{i:02d} inner radius {r_inner:.3f} > 38.0")
     if "Proxy_CenterFloor" not in px:
         fail("missing center floor proxy")
     print(
