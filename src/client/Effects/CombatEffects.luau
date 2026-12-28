@@ -106,7 +106,7 @@ local function swing(root: BasePart, aim: Vector3, reach: number, degrees: numbe
 			priority = "Combat",
 		})
 		if caps.enableTemporaryLights then
-			Runtime.flashLight(tip, EMBER, 10, 1.35, 0.16, "Combat")
+			Runtime.flashLight(tip, EMBER, 6, 1.1, 0.16, "Combat")
 		end
 	end)
 end
@@ -138,7 +138,7 @@ local function slam(root: BasePart, aim: Vector3, reach: number, degrees: number
 			priority = "Combat",
 		})
 		Runtime.ring(impactPos, EMBER, 1.8, 8.5, 0.28, 5, "Combat")
-		Runtime.flashLight(impactPos + Vector3.yAxis, EMBER, 14, 2.2, 0.24, "Combat")
+		Runtime.flashLight(impactPos + Vector3.yAxis, EMBER, 8.5, 1.7, 0.24, "Combat")
 		if caps.enableGroundScorch then
 			Runtime.groundDisc(floorPos, reach * 0.32, SCORCH, 0.45, 1.4, reach * 0.42, Enum.Material.SmoothPlastic, "Combat")
 		end
@@ -183,7 +183,7 @@ local function sweep(root: BasePart, aim: Vector3, reach: number, degrees: numbe
 		fadeAll(outline, 0.44)
 
 		local midFloor = root.Position + aim * (reach * 0.5) - Vector3.yAxis * (FEET - 0.03)
-		Runtime.flashLight(midFloor + Vector3.yAxis * 2, EMBER, 18, 2.5, 0.32, "Combat")
+		Runtime.flashLight(midFloor + Vector3.yAxis * 2, EMBER, 10, 1.8, 0.32, "Combat")
 		if activeCaps.enableGroundScorch then
 			Runtime.groundDisc(midFloor, reach * 0.28, SCORCH, 0.48, 1.8, reach * 0.46, Enum.Material.SmoothPlastic, "Combat")
 		end
@@ -353,9 +353,9 @@ local function hit(model: Model?, damage: number, killed: boolean, humanoid: Hum
 	Runtime.flashLight(
 		center,
 		if killed then EMBER else HOT,
-		if killed then 16 else 10,
-		if killed then 2.6 else 1.5,
-		if killed then 0.28 else 0.15,
+		if killed then 10 else 6.5,
+		if killed then 1.9 else 1.2,
+		if killed then 0.26 else 0.15,
 		"Combat"
 	)
 
@@ -411,7 +411,7 @@ local function parried(root: BasePart, humanoid: Humanoid?)
 		lifetimeMax = 0.38,
 		priority = "Defense",
 	})
-	Runtime.flashLight(front, PARRY_GOLD, 16, 2.8, 0.22, "Defense")
+	Runtime.flashLight(front, PARRY_GOLD, 10, 2.1, 0.22, "Defense")
 	Runtime.floatText(front + Vector3.yAxis * 2.5, "PARRY!", PARRY_GOLD, 32)
 	Runtime.shake(humanoid, 0.5)
 end
@@ -616,6 +616,9 @@ local function cleanup()
 	Runtime.cleanup()
 end
 
+-- Warm effect pools asynchronously on client load to prevent first-hit allocation hitches.
+task.defer(Runtime.prewarm)
+
 local CombatEffects = {
 	-- Legacy CombatController-compatible API (signatures unchanged):
 	swing = swing,
@@ -646,6 +649,7 @@ local CombatEffects = {
 	setEffectIntensity = Runtime.setEffectIntensity,
 	getSettings = Runtime.getSettings,
 	getPoolStats = Runtime.getPoolStats,
+	prewarm = Runtime.prewarm,
 	cleanup = cleanup,
 }
 table.freeze(CombatEffects)
