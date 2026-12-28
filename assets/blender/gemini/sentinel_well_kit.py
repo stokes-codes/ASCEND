@@ -249,8 +249,10 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     bm = bmesh.new()
     _add_box(bm, (0, 0.6, 14), (30, 1.2, 28), mat_idx=0)
     _add_box(bm, (0, -0.1, 9.5), (9.0, 0.5, 19), mat_idx=1)
-    _add_box(bm, (-3.6, -0.2, 19.6), (5.6, 0.5, 1.2), (0, -0.40, 0), mat_idx=1)
-    _add_box(bm, (3.6, -0.2, 19.6), (5.6, 0.5, 1.2), (0, 0.40, 0), mat_idx=1)
+    # Joined pointed gothic arch bars crossing at apex + proud central keystone (zero floating gap).
+    _add_box(bm, (-2.25, -0.24, 20.3), (6.0, 0.50, 1.2), (0, -0.52, 0), mat_idx=1)
+    _add_box(bm, (2.25, -0.28, 20.3), (6.0, 0.50, 1.2), (0, 0.52, 0), mat_idx=1)
+    _add_box(bm, (0.0, -0.32, 21.7), (1.4, 0.64, 1.4), mat_idx=1)
     _add_box(bm, (0, -0.2, 27.2), (30, 1.6, 1.6), mat_idx=1)
     _add_box(bm, (0, -0.3, 1.2), (30, 0.6, 0.24), mat_idx=2)  # thin matte gold well-rim
     out["well_wall_bay"] = _finalize("well_wall_bay", bm, [mats["wall"], mats["arch"], mats["gold"]])
@@ -261,16 +263,16 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     out["well_wall_corner"] = _finalize("well_wall_corner", bm, [mats["wall"], mats["arch"]])
 
     bm = bmesh.new()
-    # Full 30-stud bay wall closing X in [-15, -7] and [+7, +15] (zero gap to SouthBay_1/2; Claude 8144736303).
-    _add_box(bm, (-11.0, -0.6, 14.0), (8.0, 1.2, 28.0), mat_idx=0)
-    _add_box(bm, (11.0, -0.6, 14.0), (8.0, 1.2, 28.0), mat_idx=0)
-    _add_box(bm, (0.0, -0.6, 22.0), (14.0, 1.2, 12.0), mat_idx=0)
-    # Gate jambs & lintel (clear 10x12 opening; inner face Y_world = -44.2).
-    _add_box(bm, (-6.0, -0.3, 8.0), (2.0, 1.8, 16.0), mat_idx=0)
-    _add_box(bm, (6.0, -0.3, 8.0), (2.0, 1.8, 16.0), mat_idx=0)
-    _add_box(bm, (0.0, -0.3, 14.0), (14.0, 1.8, 4.0), mat_idx=1)
-    # Continuous top cornice aligned with SouthBay_1/2 (Y_world = -45.4..-43.8).
-    _add_box(bm, (0.0, 0.2, 27.2), (30.0, 1.6, 1.6), mat_idx=1)
+    # Full 30-stud bay wall closing X in [-15, -7] and [+7, +15]; staggered depths eliminate Z-fighting.
+    _add_box(bm, (-11.0, -0.6, 14.0), (8.0, 1.20, 28.0), mat_idx=0)
+    _add_box(bm, (11.0, -0.6, 14.0), (8.0, 1.20, 28.0), mat_idx=0)
+    _add_box(bm, (0.0, -0.6, 22.0), (14.2, 1.12, 12.0), mat_idx=0)
+    # Gate jambs & proud lintel (clear 10x12 opening; inner face Y_world = -44.2).
+    _add_box(bm, (-6.0, -0.3, 7.96), (2.0, 1.80, 15.92), mat_idx=0)
+    _add_box(bm, (6.0, -0.3, 7.96), (2.0, 1.80, 15.92), mat_idx=0)
+    _add_box(bm, (0.0, -0.3, 14.0), (14.16, 1.92, 4.0), mat_idx=1)
+    # Continuous top cornice aligned with SouthBay_1/2 (proud depth 1.68).
+    _add_box(bm, (0.0, 0.2, 27.2), (30.16, 1.68, 1.6), mat_idx=1)
     out["well_south_gate"] = _finalize("well_south_gate", bm, [mats["wall"], mats["arch"]])
 
     bm = bmesh.new()
