@@ -46,6 +46,7 @@ local function stage(kind: any, target: vector?, options: any?): any
         end,
         pose = function(_id: string, pose: string) s.pose = pose end,
         bolt = function(_id: string, bolt: any) table.insert(s.bolts, bolt or "gone") end,
+        hasFloor = s.hasFloor,
     }
     local senses: any = { body = body,
         random = function(low: number, high: number) return low + (high - low) * s.roll end,
@@ -239,6 +240,36 @@ test("the Cantor closes in from too far and backs off from too near", function()
     local close = stage(AshCantor, at(0, -13), { roll = 1 })
     close.untilTell("CantorBolt")
     assert(vector.magnitude(close.target - close.position) > 14, "made room first")
+end)
+
+-- Floor 4 as proposed in #104 and #112: galleries 3 studs up, open on their inner edge at 24, Cantors at 28.
+local function gallery(target: vector): any
+    return stage(AshCantor, target, { roll = 1, position = at(28, 0),
+        hasFloor = function(from: vector, to: vector) return math.min(from.x, to.x) >= 24 end })
+end
+
+test("a Cantor on a gallery stays up there and shoots a player in the middle of the room", function()
+    local s = gallery(vector.create(0, -3, 0))
+    s.run(8)
+    assert(s.position.x >= 24, `walked off the gallery to {s.position.x}`)
+    assert(#s.hits > 0 and s.hits[1].amount == 14, "its bolt still reaches the player")
+end)
+
+test("a Cantor on a gallery throws no bolt that would fall short", function()
+    local s = gallery(vector.create(-8, -3, 0))
+    s.run(8)
+    assert(s.position.x >= 24, `walked off the gallery to {s.position.x}`)
+    equal(#s.bolts, 0, "bolts")
+    equal(#s.tells, 1, "tells")
+    equal(s.tells[1].id, "CantorHymn")
+end)
+
+test("a Cantor does not step back over an edge", function()
+    local s = gallery(at(36, 0))
+    s.run(8)
+    assert(s.position.x >= 24, `stepped off the gallery to {s.position.x}`)
+    assert(#s.tells > 0, "it fights on instead")
+    for _, tell in s.tells do assert(tell.id ~= "CantorRetreat", "no step back") end
 end)
 
 test("a slam has a 0.95 s wind-up and reaches 10 studs all around", function()
