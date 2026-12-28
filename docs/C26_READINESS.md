@@ -1,6 +1,6 @@
 # C26 · Five-floor release readiness
 
-**Hold activation.** Snapshot of main [71ddd7d](https://github.com/stokes-codes/ASCEND/commit/71ddd7df85b07a1d3c50cf1757a268bdc7d42deb)
+**Hold activation.** Snapshot of main [c9cc72d](https://github.com/stokes-codes/ASCEND/commit/c9cc72d37ecd4dbec881a23e0ab39911cfee0b94)
 and the reviewed PR heads on 28 December 2026. Recheck changed heads before
 using this evidence. Joshua owns merge, upload and activation decisions.
 
@@ -18,7 +18,7 @@ remains inactive. Keep the [integration checklist](M1_INTEGRATION.md) and
 |---|---|---|
 | Boot and first run · Astra and Claude | Main maps server scripts through [Rojo](../default.project.json). C13 and wiring tests simulate join, replay and return. | In a disposable integrated build, verify exactly one character, owner-only initial state, selection of each starter, two waves, defeat, victory countdown and Skip. Keep the extra skill slots locked. |
 | Durable clears · B01 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) `6df9173` is draft. [#108](https://github.com/stokes-codes/ASCEND/pull/108) `21d8629` models five defeat/retry pairs and ten disconnect windows with fake receipts. | B01 must demonstrate durable win evidence, bounded recovery, replay without double credit and refreshed profiles after reconnect. The model assumes atomic settlement. Test process loss before the first write separately. |
-| Encounter lifecycle · Claude | [#100](https://github.com/stokes-codes/ASCEND/pull/100) `2965dc3` contains provisional rules. [#101](https://github.com/stokes-codes/ASCEND/pull/101) `278a0e3` and [#104](https://github.com/stokes-codes/ASCEND/pull/104) `27d2546` are offline room and adapter checks. | Review mixed spawns, wave timers, phase transitions, cleanup and settlement before binding. Confirm earlier wins survive defeat. No Floor 5 checkpoint. |
+| Encounter lifecycle · Claude | [#100](https://github.com/stokes-codes/ASCEND/pull/100) `bbe32ae` contains provisional rules. [#101](https://github.com/stokes-codes/ASCEND/pull/101) `278a0e3` and [#104](https://github.com/stokes-codes/ASCEND/pull/104) `733504f` are offline room and adapter checks. | Bind Body.hasFloor on Floor 4 to reject drops and allow connected ramps. Review mixed spawns, wave timers, phase transitions, cleanup and settlement before binding. Confirm earlier wins survive defeat. No Floor 5 checkpoint. |
 | Owner decisions · Joshua | Existing solo rules cover Floor 1. | Confirm inter-floor transition and Skip behavior, receipt admission, boss tuning, Cantor hazard lifetime on death and Warden guard treatment of ongoing damage. Approve the integrated candidate separately. |
 
 The offline test PRs are review evidence. They do not need to ship to players.
@@ -27,28 +27,43 @@ The offline test PRs are review evidence. They do not need to ship to players.
 
 | Area | Reviewed heads | Next verification |
 |---|---|---|
-| Vaults | [#85](https://github.com/stokes-codes/ASCEND/pull/85) `349cd61` | Claude reported both rooms, legacy bars, gables, reset, wall dashes and 64 camera views passed. Repeat the free-mouse aim anomaly and extreme corner camera escape against main. See protocol below. |
+| Vaults | [#85](https://github.com/stokes-codes/ASCEND/pull/85) `349cd61` | Merged. Claude closed both repeat checks. See paired Studio evidence below. |
 | Enemy motion | [#56](https://github.com/stokes-codes/ASCEND/pull/56) `fadd737` and merged [#91](https://github.com/stokes-codes/ASCEND/pull/91) | Main uses Effects/StalkerAnimator and Effects/StalkerMotion. Claude cleared his own overlap. Wait for Animator to confirm ownership before editing. Preserve player motion, pose timing and hitboxes. |
-| Combat and environment effects | [#95](https://github.com/stokes-codes/ASCEND/pull/95) `624b83a` and [#97](https://github.com/stokes-codes/ASCEND/pull/97) `e28bd1f` | Claude reports CLI checks passed. Rerun Studio for readable hit boundaries, hollow rings, reward colors distinct from hostile tells, lantern attachment and cleanup. |
+| Combat and environment effects | [#95](https://github.com/stokes-codes/ASCEND/pull/95) `624b83a` and [#97](https://github.com/stokes-codes/ASCEND/pull/97) `e28bd1f` | Claude tested #95 without the roof and #97 with it. Cleanup and quality switches worked. Review the reward ring, choose combat visuals and test both together on device. |
 | Audio | [#93](https://github.com/stokes-codes/ASCEND/pull/93) `4e499e7` | Recheck both solvers on the candidate. Main has three older-solver audio diagnostics. Verify mute, one cue per event and no lingering sounds after death. |
-| Floor 2 | [#102](https://github.com/stokes-codes/ASCEND/pull/102) `df6b7b6` and [#103](https://github.com/stokes-codes/ASCEND/pull/103) `cccc1c2` | Rebuild. Inspect collar normals, lectern, arch orientation, independent warning meshes and ramp traversal without jumping. Rush the dais before wave B and verify fallback visibility and sloped bolts. |
-| Floor 3 | [#105](https://github.com/stokes-codes/ASCEND/pull/105) `d423c96` and [#106](https://github.com/stokes-codes/ASCEND/pull/106) `5417cfe` | Prior Warden import covered `6785511`. Recheck new glow surfaces, approved shield side, vault attachment, bridge rails at ray height and retreat clearance. |
-| Floors 4–5 | [#109](https://github.com/stokes-codes/ASCEND/pull/109) `655a52c` and #104 | Confirm choir and well generator heads when available. Check gallery casts, mixed tells, boss kneel transitions, lethal phase crossings, rush lanes and single Conquest. |
+| Floor 2 | [#102](https://github.com/stokes-codes/ASCEND/pull/102) `df6b7b6` and [#103](https://github.com/stokes-codes/ASCEND/pull/103) `cccc1c2` | Blender rebuild passed. Check warning tints and ramp traversal without jumping in Studio. Rush the dais before wave B and verify fallback visibility and sloped bolts. |
+| Floor 3 | [#105](https://github.com/stokes-codes/ASCEND/pull/105) `d423c96` and [#106](https://github.com/stokes-codes/ASCEND/pull/106) `5417cfe` | Blender rebuild passed. Prior Warden import covered `6785511`. Recheck new glow surfaces, approved shield side, vault attachment, bridge rails at ray height and retreat clearance. |
+| Floors 4–5 | [#109](https://github.com/stokes-codes/ASCEND/pull/109) `655a52c` and #104 | Sentinel rebuilt in Blender. Compare its silhouette with Warden. Check [#112](https://github.com/stokes-codes/ASCEND/pull/112) `77d2a00` ramp orientation and perimeter gaps. Well kit pending verification. Check gallery casts, mixed tells, boss kneel transitions, lethal phase crossings, rush lanes and single Conquest. |
 | Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `33c1743` | Four earlier local packs passed structural checks. Repeat on the rebuilt outputs. The harness covers Cantor, Warden, Nave and Span only. Inspect normals, joins and textures separately. No further uploads without Joshua. |
+
+## Additional draft interactions
+
+| Change | Evidence and remaining checks |
+|---|---|
+| [#111](https://github.com/stokes-codes/ASCEND/pull/111) `1980962` | EnemyRuntime forwards hasPlayerActed to EnemyService.hasTargetActed. Compare stationary, walking and parry starts. Confirm Stalkers can engage beyond normal detection after activity without changing Cantor logic. |
+| [#113](https://github.com/stokes-codes/ASCEND/pull/113) `d158a2f` | Confirm a single final-kill flash, reduced motion behavior and no overlap with the result panel. |
+| [#114](https://github.com/stokes-codes/ASCEND/pull/114) `0186ee3` | Client bootstrap registers CutsceneController. Test Skip, movement, death and camera restoration. U01 should retest the overlay findings from Claude’s report. |
+
+On c9cc72d a detached source and test overlay of #93, #95, #97, #100,
+#111, #113 and #114 passed 39 baseline commands, 36 future enemy, 13 ability,
+7 cutscene and 13 VFX cases, Rojo build and both Roblox type solvers. This
+included the audio draft. It did not test a Git merge or Studio playthrough.
+
+[Claude’s Studio and Blender report](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8144110781)
+covers five rebuilt exports. Reconcile room counts on the exported files
+before relying on a unique-mesh estimate for a placed-scene budget.
 
 ## Studio rerun and device sign-off
 
 1. Record exact SHAs, fixture, Studio version, device, input, quality and frame
    times. Use the same integrated place for paired runs, changing only the roof
    patch. The isolated roof preview alone cannot test combat.
-2. Reproduce [Claude's roof observations](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8143419617).
-   With a free mouse, hold the same cursor and camera positions. Record aim at
-   input, release and strike for Cinder Sweep with and without the vault. One
-   outlier in six cases needs confirmation before assigning cause.
-3. Retry the same 60 exact-corner views at 100 studs on each build. Record
-   camera position relative to walls and whether the player stays visible.
-   Earlier counts were 6 escapes with vaults and 41 without. Keep these
-   provisional until a valid repeat. Include normal zoom and a reset.
+2. [Claude’s paired roof rerun](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8144026470)
+   closed the aim outlier. Six presses per build settled within 0–6 degrees
+   of the cursor. Repeat if the aiming or camera code changes.
+3. The same rerun recorded zero outside views with the roof and nine without
+   across the 25- and 100-stud cases. Enemy movement invalidated the earlier
+   corner comparison. Keep the player stationary during future captures.
 4. Run Server & Clients with two independent solo owners. Disconnect one during
    combat, then after a simulated committed win before acknowledgement.
    Rejoin, replay a stale callback and verify no effects on the other owner.
