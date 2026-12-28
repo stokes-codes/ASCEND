@@ -18,6 +18,7 @@ rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
 luau tests/cutscene_overlay.luau
+luau tests/cutscene.luau
 luau tests/victory_screen.luau
 python3 tests/check_u01.py
 luau tests/combat.luau
@@ -38,6 +39,7 @@ luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.lua
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
 luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
+luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
