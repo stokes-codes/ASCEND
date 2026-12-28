@@ -87,6 +87,12 @@ for _, afterCommit in {false, true} do
             assert(not reconcile(peer.owner, x, false) and not reconcile(old.owner, y, false))
             assert(not records[x].confirmed and not records[y].confirmed)
             if afterCommit then assert(not reconcile(old.owner, x, true)) end
+            -- A lost connection may still own its session until removal arrives.
+            local eventCount = #events
+            assert(not pcall(start, old.owner), "accepted overlapping session")
+            assert(#events == eventCount and sessions[old.owner] == old and old.live)
+            assert(old.pending == x and records[x].confirmed == afterCommit)
+            assert(model.writes() == before + (if afterCommit then 1 else 0))
             detach(old)
             if not afterCommit then assert(not pcall(start, old.owner)) end
             assert(reconcile(old.owner, x, false))

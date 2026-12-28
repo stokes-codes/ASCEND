@@ -23,7 +23,10 @@ defeat/retry pairs and 30 across interrupted attempts including earlier floors.
 
 The paired rehearsal keeps a second owner waiting for confirmation during
 the first owner's disconnect and rejoin. All 25 floor combinations run in
-both failure windows. Cross-owner calls and late callbacks must leave the
+both failure windows. Each pair also attempts a restart before removal.
+Even a committed receipt must not allow a second active session in this model.
+The check covers ordering in one process. It makes no assumption about the
+time to detect a dropped connection or cross-server locking. Cross-owner calls and late callbacks must leave the
 peer pending and the replacement on Floor 1. Only the peer's own confirmation
 can advance or finish its run. These 50 cases add 300 simulated settlements
 including earlier floors, for 365 total. The calls are sequential.
@@ -52,6 +55,12 @@ creates a replacement model session for the same owner, waits half a second,
 then replays the old callback. That replacement is simulated. The peer
 observes test attributes only. A real reconnect, game HUD and production
 storage are outside this fixture.
+
+[Claude’s Studio run at 1e11dbe](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8151646281)
+passed with two clients and a forced process exit. The server took roughly
+62 seconds to observe removal in that run. Avoid deriving a timeout from one
+observation. Test re-entry before removal separately in the integrated game
+with fake persistence.
 
 ## Limits and handoff
 
