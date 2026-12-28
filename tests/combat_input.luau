@@ -353,7 +353,7 @@ local function dashAgainst(direction: vector, walls: { { at: vector, normal: vec
     end
     local position, elapsed = vector.zero, 0
     while elapsed < 0.28 do
-        position += DashCurve.step(position, direction, elapsed, 1 / 60, cast)
+        position += DashCurve.step(position, 0, direction, elapsed, 1 / 60, cast)
         elapsed += 1 / 60
     end
     return position
@@ -372,6 +372,27 @@ test("a dodge into a wall stops in front of it", function()
         error(`stopped at {position.x}`)
     end
     near(position.z, 0)
+end)
+
+test("a dodge up a ramp covers the full distance", function()
+    -- Floor 4: 3 studs up over 12. The lower wall ray leaves 2 studs above the feet and 1 stud ahead of the middle.
+    local function feetAt(x: number): number
+        return math.clamp(x / 4, 0, 3)
+    end
+    local function cast(from: vector, move: vector): (number?, vector?)
+        local ray = from.y + 2
+        local free = ray * 4 - from.x - 1
+        if ray >= 3 or free > vector.magnitude(move) then
+            return nil, nil
+        end
+        return free, vector.normalize(vector.create(-1, 4, 0))
+    end
+    local position, elapsed = vector.zero, 0
+    while elapsed < 0.28 do
+        position += DashCurve.step(position, feetAt(position.x), EAST, elapsed, 1 / 60, cast)
+        elapsed += 1 / 60
+    end
+    near(position.x, 12)
 end)
 
 test("a dodge against a slanted wall slides along it", function()
