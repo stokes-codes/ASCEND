@@ -8,7 +8,7 @@ This arc sits on [SLICE_0_VERTICAL_SLICE.md](../SLICE_0_VERTICAL_SLICE.md), [MIL
 
 Slice 0 is Floor 1 only: clear returns to Sanctuary after the **5-second** skippable victory beat. Milestone 1 continues Floors 2–5. Between Milestone 1 floors: **4-second** cleared banner, then the next arena. Defeat: **2.0 seconds**, then Sanctuary. Floor 5 grants **no** permanent checkpoint.
 
-Major realm bosses are not on these five floors. The Depths lock working name is **Cinderlock**. Final confirmation of that name is still open. See [STORYLINE.md](../STORYLINE.md).
+Major realm bosses are not on these five floors. **Approved canon:** the Floor 25 Depths boss is **Cinderlock**. Source: [Issue #7 comment 8134007985](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8134007985). Cinderlock does not appear on Floors 1–5. Implementation handoff: [FLOOR_1_5_HANDOFF.md](FLOOR_1_5_HANDOFF.md).
 
 **Approved canon:** Floor 1–5 copy may hint. It must not explicitly reveal the false summit, and it must not state that 50 floors appear after conquest. That reveal belongs at Floor 100.
 
@@ -130,7 +130,7 @@ AshCantors are former choir-climbers. The nave is muted because the choir stones
 **Teaching job:** phase reads, no checkpoint.  
 **Space:** 90×90, four pillars, south entry after the Floor 4 banner. No adds. No merchant. No checkpoint shrine.
 
-**Canon status (approved):** `HollowSentinel` is a **temporary development encounter until the full Floor 1–5 storyline is developed**. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). It is not the permanent Floor 5 story boss. It is not Cinderlock. Victory sets `Conquest` and returns to Sanctuary. Defeat returns to Sanctuary. Next `StartRun` begins at Floor 1. Do not write copy that says the well is permanently claimed. Do not imply a Floor 5 checkpoint.
+**Canon status (approved):** `HollowSentinel` is a **temporary development encounter until the full Floor 1–5 storyline is developed**. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). It is not the permanent Floor 5 story boss. It is not Cinderlock. Cinderlock waits at Floor 25 and does not appear here. Victory sets `Conquest` and returns to Sanctuary. Defeat returns to Sanctuary. Next `StartRun` begins at Floor 1. Do not write copy that says the well is permanently claimed. Do not imply a Floor 5 checkpoint.
 
 **Entry banner:** `Sentinel Well` (13)  
 **Intro:** skippable, ≤ 3 s. See [BOSS_INTRO_SCRIPTS.md](BOSS_INTRO_SCRIPTS.md).

@@ -8,6 +8,8 @@ Canon decisions are recorded from [Joshua's STORY-01 canon decisions, Issue #7](
 
 **Approved canon:** early Keeper dialogue may hint. It must not explicitly reveal the false summit. It must not state that the visible summit is false, or that 50 floors appear after conquest. Any explicit reveal belongs at Floor 100.
 
+**Approved canon:** final major boss names are Cinderlock, Glasscrown, Riftmason, and The Uncrowned. Source: [Issue #7 comment 8134007985](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8134007985). Floor 1–5 Keeper lines do not name those bosses and do not imply they appear on these floors.
+
 Authority: onboarding steps and timings follow [U01_HUD_AND_ONBOARDING_HANDOFF.md](../U01_HUD_AND_ONBOARDING_HANDOFF.md) and [SLICE_0_VERTICAL_SLICE.md](../SLICE_0_VERTICAL_SLICE.md). Victory return is **5.0 s** with Skip. Defeat return is **2.0 s**. Keeper talk never covers world tells and never appears as a combat requirement.
 
 Character counts include spaces. Targets are maxima for the line, not a contract field.
@@ -22,6 +24,7 @@ Character counts include spaces. Targets are maxima for the line, not a contract
 | Purchase | No shop pressure, no Robux, no "continue" on defeat. |
 | Progress | Defeat lines never say progress was lost. Earlier cleared-floor XP and Gold stay in Milestone 1; Slice 0 failed Floor 1 grants nothing, and copy still does not scare. |
 | Checkpoint | No line says Floor 5 saved a checkpoint. |
+| Major bosses | Floor 1–5 Keeper copy does not name Cinderlock, Glasscrown, Riftmason, or The Uncrowned. |
 | Visual | Hooded lantern Keeper. Lantern light is Sanctuary light, not a combat tell. |
 | False summit | Early lines may hint. Explicit reveal waits for Floor 100. |
 
@@ -173,3 +176,4 @@ These lines are **not** offered in the Floor 1–5 prototype. They belong at Flo
 - Line wording is unvoiced proposal copy. No audio was produced.
 - No UI was wired. U01 owners decide final placement after Joshua's review.
 - Keeper visual is approved as the hooded lantern Keeper. Mesh import is not part of this docs pack.
+- Floor 1–5 placement of these lines is gathered in [FLOOR_1_5_HANDOFF.md](FLOOR_1_5_HANDOFF.md).

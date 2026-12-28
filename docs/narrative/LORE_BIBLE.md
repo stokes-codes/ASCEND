@@ -4,7 +4,7 @@ Status: Docs only. Not implemented. No code or runtime tests were run.
 
 Canon decisions are recorded from [Joshua's STORY-01 canon decisions, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). Settled points are marked **Approved canon**. Anything still undecided stays marked **Proposal**.
 
-This bible expands the Story paragraph in [GAME_DESIGN.md](../GAME_DESIGN.md). It does not override that file. Claude is assigned to reconcile [GAME_DESIGN.md](../GAME_DESIGN.md) and [FUTURE_ATTACK_LIBRARY.md](../FUTURE_ATTACK_LIBRARY.md). This pack does not edit those files.
+This bible expands the Story paragraph in [GAME_DESIGN.md](../GAME_DESIGN.md). It does not override that file. Claude owns [GAME_DESIGN.md](../GAME_DESIGN.md) and [FUTURE_ATTACK_LIBRARY.md](../FUTURE_ATTACK_LIBRARY.md). [PR #73](https://github.com/stokes-codes/ASCEND/pull/73) merged the final major boss names into those files. This pack does not edit them.
 
 ## The Forsaken Tower
 
@@ -20,14 +20,14 @@ Climbers come for strength, for gold pulled from cleared floors, and for the rum
 
 The known Tower holds **100 floors**. Major bosses and, later, permanent checkpoints sit every **25** floors. Resting rooms are planned around floors 10 and 20 of each realm. Milestone 1 only walks the first five Forgotten Depths floors and does not grant those checkpoints.
 
-| Floors | Realm | Realm boss (working name) |
+| Floors | Realm | Realm boss (final canon) |
 |---|---|---|
 | 1–25 | Forgotten Depths | Cinderlock |
 | 26–50 | Crimson Abyss | Glasscrown |
 | 51–75 | Shattered Realm | Riftmason |
 | 76–100 | Fallen Kingdom | The Uncrowned |
 
-These four names are the recorded working names from the Issue #7 interpretation. Final confirmation is still open. See [BOSS_INTRO_SCRIPTS.md](BOSS_INTRO_SCRIPTS.md).
+**Approved canon:** these four names are final. Source: [Issue #7 comment 8134007985](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8134007985). They do not appear on Floors 1–5. See [BOSS_INTRO_SCRIPTS.md](BOSS_INTRO_SCRIPTS.md).
 
 Future realms add new mechanics, not only more health. Seeded procedural rooms wait until after the first vertical slice.
 
@@ -90,7 +90,7 @@ Armored husks that still **keep a vault**. Slow, plated, shield and maul. They s
 
 **Approved canon:** `HollowSentinel` stays a **temporary development encounter** until the full Floor 1–5 storyline is developed. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039).
 
-It is the Milestone 1 Floor 5 fight in Sentinel Well. It is not the permanent Floor 5 story boss and not Cinderlock. Three phases. No permanent checkpoint. Victory is Conquest, then Sanctuary. Next `StartRun` begins at Floor 1.
+It is the Milestone 1 Floor 5 fight in Sentinel Well. It is not the permanent Floor 5 story boss and not Cinderlock. Cinderlock is the Floor 25 realm boss and does not appear on Floor 5. Three phases. No permanent checkpoint. Victory is Conquest, then Sanctuary. Next `StartRun` begins at Floor 1.
 
 ## Power and Flame lore
 
@@ -177,4 +177,5 @@ Avoid on Floor 1–5 and early Keeper copy: stating that the visible summit is f
 - Floor 1–5 application: [FLOOR_1_5_ARC.md](FLOOR_1_5_ARC.md)
 - Keeper lines: [SANCTUARY_KEEPER_DIALOGUE.md](SANCTUARY_KEEPER_DIALOGUE.md)
 - Encounter and boss scripts: [BOSS_INTRO_SCRIPTS.md](BOSS_INTRO_SCRIPTS.md)
-- Index and remaining ambiguity: [STORYLINE.md](../STORYLINE.md)
+- Floor 1–5 handoff: [FLOOR_1_5_HANDOFF.md](FLOOR_1_5_HANDOFF.md)
+- Index: [STORYLINE.md](../STORYLINE.md)

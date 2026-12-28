@@ -2,9 +2,9 @@
 
 Status: Docs only. Not implemented. No code or runtime tests were run.
 
-Canon decisions are recorded from [Joshua's STORY-01 canon decisions, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). Settled points are marked **Approved canon**. Intro line wording remains **Proposal** until Joshua reviews the copy.
+Canon decisions are recorded from [Joshua's STORY-01 canon decisions, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039) and [Joshua's final major boss name confirmation](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8134007985). Settled points are marked **Approved canon**. Intro line wording remains **Proposal** until Joshua reviews the copy.
 
-Part 1 covers Floor 1–5 encounter beats for Slice 0 and Milestone 1. Part 2 records major-boss working names for floors 25 / 50 / 75 / 100.
+Part 1 covers Floor 1–5 encounter beats for Slice 0 and Milestone 1. Part 2 records the final major-boss names for floors 25 / 50 / 75 / 100.
 
 All intros are skippable. No compulsory long cutscenes. No graphic violence. Defeat is fade and ash. Floor 5 grants no checkpoint.
 
@@ -91,7 +91,7 @@ Clear: `The choir breaks.` Then 4 s banner to Floor 5.
 
 ### Floor 5 — Sentinel Well (`HollowSentinel`, temporary development encounter)
 
-**Canon status (approved):** `HollowSentinel` is a **temporary development encounter until the full Floor 1–5 storyline is developed**. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). It is not the permanent Floor 5 story boss. It is not Cinderlock. Authored 900 health, three phases, 120 XP, 100 Gold, **no permanent checkpoint**.
+**Canon status (approved):** `HollowSentinel` is a **temporary development encounter until the full Floor 1–5 storyline is developed**. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). It is not the permanent Floor 5 story boss. It is not Cinderlock. Cinderlock is the Floor 25 boss and does not appear on Floor 5. Authored 900 health, three phases, 120 XP, 100 Gold, **no permanent checkpoint**.
 
 Boss bar name stays `HollowSentinel` as authored in Milestone 1 for this development encounter.
 
@@ -144,33 +144,22 @@ Do not show a shrine, a saved-floor toast, or realm-boss fanfare. Do not present
 
 ## Part 2 — Major Boss Names and Lore (Floors 25, 50, 75, 100)
 
-### Recorded working names
+### Final canon names
 
-The Issue #7 decision comment interprets "yes to everything else" as approval of the Creative Director's preferred names. STORY-01 records them as **working names**:
+**Approved canon.** Joshua explicitly confirmed all four names as final. Source: [Issue #7 comment 8134007985](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8134007985). Claude confirmed the same names and said STORY-01 can remove the open question ([comment 8134145073](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8134145073)). [PR #73](https://github.com/stokes-codes/ASCEND/pull/73) merged those names into `GAME_DESIGN.md` and `FUTURE_ATTACK_LIBRARY.md` at `05516b2` ([comment 8134152180](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8134152180)). This pack does not edit those files.
 
-| Floor | Realm | Working name |
+| Floor | Realm | Final name |
 |---|---|---|
 | 25 | Forgotten Depths | Cinderlock |
 | 50 | Crimson Abyss | Glasscrown |
 | 75 | Shattered Realm | Riftmason |
 | 100 | Fallen Kingdom | The Uncrowned |
 
-**Remaining ambiguity for Joshua:** Confirm that Cinderlock, Glasscrown, Riftmason, and The Uncrowned are the final major boss names.
+These bosses do not appear on Floors 1–5. Floor 5 remains the `HollowSentinel` temporary development encounter.
 
-Until that confirmation, these docs use the working names. Claude is assigned to reconcile [GAME_DESIGN.md](../GAME_DESIGN.md) and [FUTURE_ATTACK_LIBRARY.md](../FUTURE_ATTACK_LIBRARY.md). This pack does not edit those files.
+FUTURE_ATTACK_LIBRARY fight ideas remain unapproved. If a chosen story needs a different fight, the fight can follow the story. Naming approval is not approval to build any boss or attack.
 
-### Older name conflict (for Claude's reconciliation)
-
-| Floor | Realm | [GAME_DESIGN.md](../GAME_DESIGN.md) | [FUTURE_ATTACK_LIBRARY.md](../FUTURE_ATTACK_LIBRARY.md) | STORY-01 working name |
-|---|---|---|---|---|
-| 25 | Forgotten Depths | Hollow Guardian | The Ember Warden | Cinderlock |
-| 50 | Crimson Abyss | Infernal King | The Mirror Regent | Glasscrown |
-| 75 | Shattered Realm | Soul Collector | The Hollow Architect | Riftmason |
-| 100 | Fallen Kingdom | Fallen Monarch | The Forsaken Sovereign | The Uncrowned |
-
-FUTURE_ATTACK_LIBRARY fight ideas remain unapproved. If a chosen story needs a different fight, the fight can follow the story.
-
-Health-bar rule: working names stay short. They do not reuse Hollow or Warden, so they stay distinct from `HollowStalker`, `HollowSentinel`, `AshCantor`, and `VaultWarden`.
+Health-bar rule: the final names stay short. They do not reuse Hollow or Warden, so they stay distinct from `HollowStalker`, `HollowSentinel`, `AshCantor`, and `VaultWarden`.
 
 ---
 
@@ -182,7 +171,7 @@ Fight idea on the hub (not approved): dodge and punish.
 
 | Candidate | Health-bar length | Status |
 |---|---|---|
-| **Cinderlock** | 10 | Recorded working name |
+| **Cinderlock** | 10 | Final canon |
 | Ashvow | 6 | Rejected-or-unused proposal |
 | Depthsbane | 10 | Rejected-or-unused proposal |
 
@@ -200,7 +189,7 @@ Fight idea on the hub (not approved): decoys and copied attacks; observation.
 
 | Candidate | Health-bar length | Status |
 |---|---|---|
-| **Glasscrown** | 10 | Recorded working name |
+| **Glasscrown** | 10 | Final canon |
 | Redveil | 7 | Rejected-or-unused proposal |
 | Echobound | 9 | Rejected-or-unused proposal |
 
@@ -218,7 +207,7 @@ Fight idea on the hub (not approved): changing floor and portals; positioning.
 
 | Candidate | Health-bar length | Status |
 |---|---|---|
-| **Riftmason** | 9 | Recorded working name |
+| **Riftmason** | 9 | Final canon |
 | Shardwright | 11 | Rejected-or-unused proposal |
 | Unmade Stair | 12 | Rejected-or-unused proposal |
 
@@ -238,7 +227,7 @@ Fight idea on the hub (not approved): three phases; everything learned.
 
 | Candidate | Health-bar length | Status |
 |---|---|---|
-| **The Uncrowned** | 13 | Recorded working name |
+| **The Uncrowned** | 13 | Final canon |
 | Kingsfall | 9 | Rejected-or-unused proposal |
 | Throneash | 9 | Rejected-or-unused proposal |
 
@@ -254,7 +243,7 @@ That Floor 100 intro is allowed to point at the lid. It is not Floor 1–5 copy.
 
 The four realm bosses are **climbers who reached a lock and refused the Sanctuary's return**. Each kept a duty: bar the Depths, copy the living, unmake the stair, rule the high seat. The Tower hollowed the person and left the duty.
 
-Working names: Cinderlock, Glasscrown, Riftmason, The Uncrowned.
+Final names: Cinderlock, Glasscrown, Riftmason, The Uncrowned.
 
 The Sanctuary Keeper is the opposite refusal: the hooded lantern Keeper **stayed below**. They bind sparks, keep the safe room, and receive whoever the Tower returns. They speak of the four as former climbers, not trophies. They do not claim to have finished the climb.
 
@@ -264,18 +253,17 @@ The player is offered the same gift the four took. The Keeper's guidance is the 
 
 ### Fight-idea note for Claude / G01
 
-STORY-01 does not require changing the hub fight ideas. With the recorded working names:
+STORY-01 does not require changing the hub fight ideas. With the final names:
 
 - Cinderlock can stay a dodge-and-punish lock.
 - Glasscrown can stay observation versus copies.
 - Riftmason can stay positioning on broken floors.
 - The Uncrowned can stay a three-phase exam.
 
-If Joshua later confirms different final names, update labels then. Claude owns reconciliation of GAME_DESIGN and FUTURE_ATTACK_LIBRARY.
+Claude owns `GAME_DESIGN.md` and `FUTURE_ATTACK_LIBRARY.md`. Original Grok owns the Milestone 1 / Slice 0 briefs that still need the Floor 25 name updated to Cinderlock.
 
 ## Known limitations
 
-- Working names are recorded from an interpreted approval. Final confirmation is still open.
-- Intro line wording is proposal copy. No Studio timing pass was run.
+- Major boss names are final canon. Intro line wording is still proposal copy. No Studio timing pass was run.
 - Intro lines assume a Skip control on any beat longer than a banner.
 - `HollowSentinel` remains a temporary development encounter until the full Floor 1–5 storyline is developed.
