@@ -504,3 +504,14 @@ No runtime binding or shared snapshot change. Owner review still needed for
 the replay scope, idle and choice timing, and HUD transition. Before binding,
 verify gate proximity on the server, stale character cleanup, room-load failure,
 and the paid transition with real controls in an isolated Studio play copy.
+
+### C18 delayed profile refresh
+
+Original Astra 6.3 · #124. In the optional #45 checkout described above, run
+`python3 tests/check_wiring.py --reward-refresh`. The fake server binds
+`SessionWiring.publishProfile` before joining reward sessions and forwards
+its boolean result. A lost admission reply, timeout, late settlement and
+same-user reconnect must produce one paid snapshot for the replacement
+without a manual snapshot request. The isolated test passed. Pending Studio
+checks include real event order, reconnect and HUD rendering. Production
+Bootstrap and the shared network contract remain unchanged.

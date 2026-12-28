@@ -752,6 +752,7 @@ do
         end
         -- INSERT SESSION_WIRING
     end
+    -- OPTIONAL REWARD REFRESH
     local store = require("../../Data/DataService").new()
     local progression = require("../../Progression/ProgressionService").new(store.applyGrant)
     local economy = require("../../Economy/EconomyService").new(store.applyGrant)

@@ -70,6 +70,8 @@ local function create(deps: Dependencies)
 
     return {
         components = components,
+        -- B01 binds this server-only callback before joining any reward session.
+        publishProfile = stack.combat.publish,
         disconnectNetwork = function()
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end
