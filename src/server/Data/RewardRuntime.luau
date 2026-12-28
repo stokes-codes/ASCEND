@@ -21,11 +21,46 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local needsScan: {[number]: boolean} = {}
     local scanning: {[number]: boolean} = {}
     local reading: {[number]: boolean} = {}
+    local publishing: {[number]: {}} = {}
     local stopped = false
 
     local function invalidate(uid: number)
         reading[uid] = nil
+        publishing[uid] = nil
         sessions.invalidate(uid)
+    end
+
+    -- Retry an explicit rejection or exception once, without repeating any
+    -- storage work. The publisher must build a fresh, owner-only snapshot.
+    -- Successful handoff is not acknowledgement from the client.
+    local function push(uid: number, player: any)
+        local token = {}
+        publishing[uid] = token
+        local sent, accepted = pcall(publish, player)
+        if publishing[uid] ~= token then return end
+        if sent and accepted ~= false then
+            publishing[uid] = nil
+            return
+        end
+        pcall(report, uid, "PublishFailed")
+        if publishing[uid] ~= token then return end
+        local scheduling = true
+        local function retry()
+            if publishing[uid] ~= token then return end
+            publishing[uid] = nil
+            if scheduling then
+                pcall(report, uid, "PublishScheduleFailed")
+                return
+            end
+            local ok, result = pcall(publish, player)
+            if not ok or result == false then pcall(report, uid, "PublishRetryFailed") end
+        end
+        local queued = pcall(schedule, 1, retry)
+        scheduling = false
+        if not queued and publishing[uid] == token then
+            publishing[uid] = nil
+            pcall(report, uid, "PublishScheduleFailed")
+        end
     end
 
     local function process(uid: number): Result
@@ -60,8 +95,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         if superseded then return { ok = true } end
         if not loaded.ok then return loaded end
         if not stopped and players[uid] == player and not needsScan[uid] then
-            local sent, accepted = pcall(publish, player)
-            if not sent or accepted == false then pcall(report, uid, "PublishFailed") end
+            push(uid, player)
         end
         return { ok = true }
     end
@@ -95,6 +129,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local function leave(player: any)
         if not player then return end
         if players[player.UserId] == player then
+            publishing[player.UserId] = nil
             players[player.UserId] = nil
             reading[player.UserId] = nil
         end
@@ -126,6 +161,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
             stopped = true
             worker.stop()
             for _, player in players do sessions.leave(player) end
+            table.clear(publishing)
             table.clear(scanning)
             table.clear(reading)
             table.clear(players)

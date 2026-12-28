@@ -68,7 +68,11 @@ badHud = true
 local replay = runtime.grantEncounterRewards(a, "second", 48, 40)
 assert(not replay.ok and replay.reason == "Duplicate")
 tick()
-assert(reports[#reports] == "PublishFailed" and writes == 4 and #timers == 0)
+assert(reports[#reports] == "PublishFailed" and writes == 4 and #timers == 1)
+local beforeHudRetry = reads
+tick()
+assert(reads == beforeHudRetry and writes == 4 and #timers == 0)
+assert(reports[#reports] == "PublishRetryFailed")
 
 -- Offline debt can settle without creating a session or publishing.
 assert(journal.enqueue(2, "offline", 48, 40).ok)
@@ -262,9 +266,64 @@ assert(late.join(latePlayer) and #timers == 1 and timers[1] == sleeping)
 assert(not late.service.GetProfile(latePlayer) and pushes == 0)
 offline = false
 tick()
+assert(pushes == 1 and writes == beforeLate + 1)
+-- Deliberately re-fire the consumed timer. The initial tick already published.
 sleeping()
 local recovered = late.service.GetProfile(latePlayer)
 assert(recovered and recovered.gold == 40 and recovered.xp == 8 and recovered.level == 2)
 assert(writes == beforeLate + 1 and pushes == 1 and #timers == 0)
 late.stop()
+
+-- Explicit publication rejection after polling stops. Retry only the push.
+-- Success at this boundary does not prove delivery over the network.
+local reject, schedulerDown = true, false
+local recipients: {any} = {}
+local outbound = Runtime.new(journal, function(_, run)
+    table.insert(timers, run)
+    if schedulerDown then error("timer failed after registration") end
+end, function(recipient)
+    if reject then return false end
+    table.insert(recipients, recipient)
+    return true
+end, function(_, reason) table.insert(reports, reason) end)
+assert(outbound.join(latePlayer))
+tick()
+assert(#timers == 1 and #recipients == 0 and outbound.service.GetProfile(latePlayer))
+local retryPush = timers[1]
+local priorReads = reads
+reject = false
+tick()
+retryPush()
+assert(#recipients == 1 and recipients[1] == latePlayer and reads == priorReads)
+assert(#timers == 0 and writes == beforeLate + 1)
+-- A rejected push cannot target a replacement player or revive an old view.
+reject = true
+assert(outbound.recover(71))
+tick()
+assert(#timers == 1)
+outbound.leave(latePlayer)
+local successor = {UserId = 71}
+assert(outbound.join(successor))
+reject = false
+tick()
+assert(#recipients == 1)
+tick()
+assert(#recipients == 2 and recipients[2] == successor and #timers == 0)
+assert(writes == beforeLate + 1)
+-- A timer retained by a throwing scheduler has no authority to publish.
+reject = true
+assert(outbound.recover(71))
+schedulerDown = true
+tick()
+assert(reports[#reports] == "PublishScheduleFailed" and #timers == 1)
+schedulerDown, reject = false, false
+tick()
+assert(#recipients == 2 and #timers == 0)
+reject = true
+assert(outbound.recover(71))
+tick()
+outbound.stop()
+reject = false
+tick()
+assert(#recipients == 2 and #timers == 0 and writes == beforeLate + 1)
 print("Reward runtime checks passed")
