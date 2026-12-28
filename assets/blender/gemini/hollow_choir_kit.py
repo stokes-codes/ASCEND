@@ -78,16 +78,16 @@ PROVISIONAL_MARKERS = {
 # Inner gallery edges at |X| = 24 remain OPEN (no edge wall) so bolts pass and Body.hasFloor handles Cantor containment.
 COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float], str], ...] = (
     ("Proxy_CenterFloor", (0.0, 0.0, -1.0), (84.0, 84.0, 2.0), "box"),
-    ("Proxy_WestGallery", (-33.0, 0.0, 1.5), (18.0, 40.0, 3.0), "box"),
-    ("Proxy_EastGallery", (33.0, 0.0, 1.5), (18.0, 40.0, 3.0), "box"),
+    ("Proxy_WestGallery", (-30.0, 0.0, 1.5), (12.0, 40.0, 3.0), "box"),
+    ("Proxy_EastGallery", (30.0, 0.0, 1.5), (12.0, 40.0, 3.0), "box"),
     ("Proxy_WestRamp_N", (-18.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
     ("Proxy_WestRamp_S", (-18.0, -12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
     ("Proxy_EastRamp_N", (18.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_east_up"),
     ("Proxy_EastRamp_S", (18.0, -12.0, 1.5), (12.0, 12.0, 3.0), "wedge_east_up"),
-    ("Proxy_WestGalleryEdge_N", (-33.0, 20.5, 5.25), (18.0, 1.0, 4.5), "box"),
-    ("Proxy_WestGalleryEdge_S", (-33.0, -20.5, 5.25), (18.0, 1.0, 4.5), "box"),
-    ("Proxy_EastGalleryEdge_N", (33.0, 20.5, 5.25), (18.0, 1.0, 4.5), "box"),
-    ("Proxy_EastGalleryEdge_S", (33.0, -20.5, 5.25), (18.0, 1.0, 4.5), "box"),
+    ("Proxy_WestGalleryEdge_N", (-29.5, 20.5, 5.25), (11.0, 1.0, 4.5), "box"),
+    ("Proxy_WestGalleryEdge_S", (-29.5, -20.5, 5.25), (11.0, 1.0, 4.5), "box"),
+    ("Proxy_EastGalleryEdge_N", (29.5, 20.5, 5.25), (11.0, 1.0, 4.5), "box"),
+    ("Proxy_EastGalleryEdge_S", (29.5, -20.5, 5.25), (11.0, 1.0, 4.5), "box"),
     ("Proxy_ChoirStone_NW", (-8.5, 9.5, 1.1), (3.2, 3.2, 2.2), "box"),
     ("Proxy_ChoirStone_NE", (8.5, 9.5, 1.1), (3.2, 3.2, 2.2), "box"),
     ("Proxy_ChoirStone_SW", (-8.5, -9.5, 1.1), (3.2, 3.2, 2.2), "box"),
@@ -146,7 +146,7 @@ def build_room_placements() -> list[Placement]:
     p: list[Placement] = [
         Placement("CenterFloor", "choir_center_floor", (0.0, 0.0, 0.0), 0.0, "VisualRoom"),
         Placement("WestGallery", "choir_gallery", (-33.0, 0.0, 0.0), 0.0, "VisualRoom"),
-        Placement("EastGallery", "choir_gallery", (33.0, 0.0, 0.0), 0.0, "VisualRoom"),
+        Placement("EastGallery", "choir_gallery", (33.0, 0.0, 0.0), 180.0, "VisualRoom"),
         # _add_wedge rises toward +X: West ramps rotate 180 deg (-X up to |X|=24), East ramps keep 0 deg (+X up to |X|=24).
         Placement("WestRamp_N", "choir_ramp", (-18.0, 12.0, 0.0), 180.0, "VisualRoom"),
         Placement("WestRamp_S", "choir_ramp", (-18.0, -12.0, 0.0), 180.0, "VisualRoom"),
@@ -154,7 +154,7 @@ def build_room_placements() -> list[Placement]:
         Placement("EastRamp_S", "choir_ramp", (18.0, -12.0, 0.0), 0.0, "VisualRoom"),
         Placement("SouthGate", "choir_south_gate", (0.0, -40.5, 0.0), 0.0, "VisualRoom"),
     ]
-    for name, x, y in (("W_N", -33.0, 20.0), ("W_S", -33.0, -20.0), ("E_N", 33.0, 20.0), ("E_S", 33.0, -20.0)):
+    for name, x, y in (("W_N", -29.5, 20.0), ("W_S", -29.5, -20.0), ("E_N", 29.5, 20.0), ("E_S", 29.5, -20.0)):
         p.append(Placement(f"GalleryRail_{name}", "choir_gallery_rail", (x, y, 3.0), 0.0, "VisualRoom"))
     for name, x, y in (("NW", -8.5, 9.5), ("NE", 8.5, 9.5), ("SW", -8.5, -9.5), ("SE", 8.5, -9.5)):
         p.append(Placement(f"ChoirStone_{name}", "choir_stone", (x, y, 0.0), 15.0, "VisualRoom"))
@@ -255,6 +255,29 @@ def _add_box(bm: Any, center: Sequence[float], size: Sequence[float], rot: Seque
             f.material_index = mat_idx
 
 
+def _add_polygon_slab(bm: Any, pts_2d: Sequence[tuple[float, float]], z_bot: float, z_top: float, mat_idx: int = 0) -> None:
+    """Create a convex extruded polygon slab with exact vertex-centroid outward normals."""
+    bot = [bm.verts.new((px, py, z_bot)) for px, py in pts_2d]
+    top = [bm.verts.new((px, py, z_top)) for px, py in pts_2d]
+    n = len(pts_2d)
+    all_v = bot + top
+    centroid = Vector((
+        sum(v.co.x for v in all_v) / len(all_v),
+        sum(v.co.y for v in all_v) / len(all_v),
+        sum(v.co.z for v in all_v) / len(all_v),
+    ))
+    face_defs = [tuple(reversed(bot)), tuple(top)]
+    for i in range(n):
+        j = (i + 1) % n
+        face_defs.append((bot[i], bot[j], top[j], top[i]))
+    for fv in face_defs:
+        f = bm.faces.new(fv)
+        f.material_index = mat_idx
+        f.normal_update()
+        if f.normal.dot(f.calc_center_median() - centroid) < 0.0:
+            f.normal_flip()
+
+
 def _add_wedge(bm: Any, size: Sequence[float], mat_idx: int = 0) -> None:
     """Wedge rising toward +X: Z=0 at x=-sx/2 to Z=sz at x=+sx/2, centered in XY, bottom at Z=0."""
     hx, hy, sz = size[0] * 0.5, size[1] * 0.5, size[2]
@@ -295,20 +318,24 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
             v.co.z += 0.016
     out["choir_center_floor"] = _finalize("choir_center_floor", bm, [mats["floor"], mats["crack"]])
 
+    # Convex 7-sided chamfered gallery slab: straight inner edge at local x=+9.0 (world |X|=24.0),
+    # outer curve stays strictly inside R <= 40.31 < 41.0 perimeter wall (Claude 8145525139).
     bm = bmesh.new()
-    _add_box(bm, (0, 0, 1.5), (18, 40, 3.0), mat_idx=0)
-    _add_box(bm, (0, 0, 3.006), (17.4, 39.4, 0.012), mat_idx=1)
-    out["choir_gallery"] = _finalize("choir_gallery", bm, [mats["gallery"], mats["floor"]])
+    gal_pts = [(9.0, -20.0), (9.0, 20.0), (-2.0, 20.0), (-6.0, 10.0), (-7.2, 0.0), (-6.0, -10.0), (-2.0, -20.0)]
+    cap_pts = [(8.7, -19.7), (8.7, 19.7), (-1.9, 19.7), (-5.8, 9.9), (-6.9, 0.0), (-5.8, -9.9), (-1.9, -19.7)]
+    _add_polygon_slab(bm, gal_pts, 0.0, 3.0, mat_idx=0)
+    _add_polygon_slab(bm, cap_pts, 3.0, 3.02, mat_idx=1)
+    out["choir_gallery"] = _finalize("choir_gallery", bm, [mats["gallery"], mats["floor"]], recalc=False)
 
     bm = bmesh.new()
     _add_wedge(bm, (12, 12, 3.0), mat_idx=0)
     out["choir_ramp"] = _finalize("choir_ramp", bm, [mats["floor"]], recalc=False)
 
     bm = bmesh.new()
-    _add_box(bm, (0, 0, 0.16), (18, 0.5, 0.32), mat_idx=1)
-    _add_box(bm, (0, 0, 1.32), (18, 0.22, 0.16), mat_idx=0)
-    _add_box(bm, (0, 0, 0.78), (18, 0.14, 0.12), mat_idx=0)
-    for x in (-8.5, -4.25, 0.0, 4.25, 8.5):
+    _add_box(bm, (0, 0, 0.16), (11.0, 0.5, 0.32), mat_idx=1)
+    _add_box(bm, (0, 0, 1.32), (11.0, 0.22, 0.16), mat_idx=0)
+    _add_box(bm, (0, 0, 0.78), (11.0, 0.14, 0.12), mat_idx=0)
+    for x in (-5.0, -2.5, 0.0, 2.5, 5.0):
         _add_box(bm, (x, 0, 0.7), (0.28, 0.28, 1.4), mat_idx=1)
     out["choir_gallery_rail"] = _finalize("choir_gallery_rail", bm, [mats["gold"], mats["wall"]])
 
@@ -334,9 +361,9 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     out["choir_pipe_group"] = _finalize("choir_pipe_group", bm, [mats["pipe"], mats["wall"]])
 
     bm = bmesh.new()
-    _add_box(bm, (-6, 0, 8), (2, 2.4, 16), mat_idx=0)
-    _add_box(bm, (6, 0, 8), (2, 2.4, 16), mat_idx=0)
-    _add_box(bm, (0, 0, 14), (14, 2.4, 4), mat_idx=1)
+    _add_box(bm, (-6.0, 0.0, 7.96), (2.0, 2.40, 15.92), mat_idx=0)
+    _add_box(bm, (6.0, 0.0, 7.96), (2.0, 2.40, 15.92), mat_idx=0)
+    _add_box(bm, (0.0, 0.0, 14.0), (14.16, 2.52, 4.0), mat_idx=1)
     out["choir_south_gate"] = _finalize("choir_south_gate", bm, [mats["wall"], mats["edge"]])
 
     bm = bmesh.new()
