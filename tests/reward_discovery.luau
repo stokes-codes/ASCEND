@@ -239,4 +239,29 @@ assert(limited.admitOffline(93))
 for _ = 1, 4 do runNext() end
 assert(#timers == 0)
 limited.stop()
+-- The scheduler may throw after keeping the callback. A reporter can
+-- immediately re-admit the same ID. The stale callback must not consume
+-- the new scan or clear its pending flag.
+assert(prior.enqueue(94, "retry", 48, 40).ok)
+local failTimer = true
+local requeue: (number) -> boolean
+local requeued = false
+local rescued = Runtime.new(backend, function(_, run)
+    table.insert(timers, run)
+    if failTimer then
+        failTimer = false
+        error("registration failed")
+    end
+end, function() return true end, function(uid, reason)
+    if reason == "ScheduleFailed" then requeued = requeue(uid) end
+end)
+requeue = rescued.admitOffline
+local writesBeforeRetry = writes
+assert(not rescued.admitOffline(94) and requeued and #timers == 2)
+runNext()
+assert(writes == writesBeforeRetry and disk["profile/94"].profile.gold == 0)
+runNext()
+assert(writes == writesBeforeRetry + 1 and disk["profile/94"].profile.gold == 40)
+assert(#timers == 0)
+rescued.stop()
 print("Reward discovery checks passed")

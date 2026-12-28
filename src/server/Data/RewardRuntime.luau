@@ -100,11 +100,17 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         return { ok = true }
     end
 
-    local worker = Recovery.new(process, schedule, report)
+    local worker = Recovery.new(process, schedule, function(uid, reason)
+        -- ScheduleFailed is reported after the worker retires its job. Clear
+        -- the orphaned flag before a reporter can re-enter and request a scan.
+        if reason == "ScheduleFailed" then needsScan[uid] = nil end
+        report(uid, reason)
+    end)
     local function requestScan(uid: number, discovery: boolean): boolean
         if stopped or type(uid) ~= "number" or uid == 0 or uid % 1 ~= 0 or math.abs(uid) > 9007199254740991 then
             return false
         end
+        if discovery and not worker.canDiscover(uid) then return false end
         needsScan[uid] = true
         invalidate(uid)
         return worker.request(uid, discovery)
@@ -120,7 +126,6 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local function admitOffline(uid: number): boolean
         if stopped then return false end
         if players[uid] or scanning[uid] then return true end
-        if not worker.canDiscover(uid) then return false end
         return requestScan(uid, true)
     end
 
