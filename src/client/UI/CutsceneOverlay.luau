@@ -1,0 +1,779 @@
+--!strict
+-- Passive client-only cutscene overlay. G01 can mount this and call show/hide.
+-- Nothing here auto-plays a cutscene, talks to the server, or binds remotes.
+-- Layout, skip debounce, and copy stay engine-free so CLI tests can require this module.
+-- Roblox constructors no-op when Instance/Color3/UserInputService are missing.
+
+local Theme = require("./Slice0UITheme")
+
+local CutsceneOverlay = {}
+
+export type LayoutRect = Theme.LayoutRect
+
+export type OverlayLayout = {
+	topBar: LayoutRect,
+	bottomBar: LayoutRect,
+	title: LayoutRect,
+	subtitle: LayoutRect,
+	skip: LayoutRect,
+	pad: number,
+}
+
+export type SkipStyle = {
+	fill: Theme.Rgb,
+	fillDeep: Theme.Rgb,
+	hover: Theme.Rgb,
+	stroke: Theme.Rgb,
+	text: Theme.Rgb,
+	anchorX: number,
+	anchorY: number,
+	minWidth: number,
+	minHeight: number,
+}
+
+export type ShowOptions = {
+	title: string?,
+	subtitle: string?,
+	speaker: string?,
+	onSkip: (() -> ())?,
+	reducedMotion: boolean?,
+}
+
+export type OverlayInspect = {
+	visible: boolean,
+	destroyed: boolean,
+	title: string,
+	subtitle: string,
+	speaker: string,
+	skipConsumed: boolean,
+	inputBound: boolean,
+	reducedMotion: boolean,
+	animated: boolean,
+	displayOrder: number,
+	skipAnchorX: number,
+	skipAnchorY: number,
+	skipLabel: string,
+	layout: OverlayLayout,
+}
+
+export type CutsceneOverlayHandle = {
+	show: (options: ShowOptions?) -> (),
+	setSubtitle: (text: string?, speaker: string?) -> (),
+	hide: () -> (),
+	isVisible: () -> boolean,
+	destroy: () -> (),
+	requestSkip: () -> (),
+	inspect: () -> OverlayInspect,
+}
+
+-- Above the combat HUD (default 0) and under DefeatScreen (50) / the impact frame (100).
+local DISPLAY_ORDER = 40
+local SKIP_LABEL = "SKIP  >>"
+local DEFAULT_WIDTH = 1280
+local DEFAULT_HEIGHT = 720
+local LETTERBOX_TWEEN = 0.22
+
+CutsceneOverlay.copy = table.freeze({
+	skip = SKIP_LABEL,
+	skipWord = "SKIP",
+	skipChevron = ">>",
+})
+
+function CutsceneOverlay.displayOrder(): number
+	return DISPLAY_ORDER
+end
+
+function CutsceneOverlay.letterboxDuration(reduced: boolean): number
+	if reduced then
+		return 0
+	end
+	return LETTERBOX_TWEEN
+end
+
+function CutsceneOverlay.skipMinSize(): (number, number)
+	return 48, 48
+end
+
+function CutsceneOverlay.skipStyle(): SkipStyle
+	return {
+		fill = Theme.paletteRgb.crimson,
+		fillDeep = Theme.paletteRgb.crimsonDeep,
+		hover = Theme.paletteRgb.crimsonSheen,
+		stroke = Theme.paletteRgb.edge,
+		text = Theme.paletteRgb.ivory,
+		anchorX = 1,
+		anchorY = 1,
+		minWidth = 48,
+		minHeight = 48,
+	}
+end
+
+function CutsceneOverlay.isSkipInput(keyName: string?, _userInputType: string?): boolean
+	return keyName == "Space" or keyName == "Return" or keyName == "ButtonB"
+end
+
+function CutsceneOverlay.formatTitle(title: string?): string
+	if type(title) ~= "string" then
+		return ""
+	end
+	local trimmed = string.gsub(title, "^%s+", "")
+	trimmed = string.gsub(trimmed, "%s+$", "")
+	return trimmed
+end
+
+function CutsceneOverlay.formatSubtitle(text: string?, speaker: string?): string
+	local line = CutsceneOverlay.formatTitle(text)
+	local who = CutsceneOverlay.formatTitle(speaker)
+	if line == "" then
+		return ""
+	end
+	if who == "" then
+		return line
+	end
+	return who .. "  ·  " .. line
+end
+
+local function viewSize(width: number, height: number): (number, number)
+	local viewW = if type(width) == "number" and width == width and width > 0 then width else DEFAULT_WIDTH
+	local viewH = if type(height) == "number" and height == height and height > 0 then height else DEFAULT_HEIGHT
+	return viewW, viewH
+end
+
+function CutsceneOverlay.safePad(width: number, height: number, insetRight: number?, insetBottom: number?): number
+	local viewW, viewH = viewSize(width, height)
+	local compact = viewH < 500 or viewW < 960
+	local base = if compact then 20 else 16
+	local insetX = if type(insetRight) == "number" and insetRight == insetRight then math.max(0, insetRight) else 0
+	local insetY = if type(insetBottom) == "number" and insetBottom == insetBottom then math.max(0, insetBottom) else 0
+	local inset = math.max(insetX, insetY)
+	local extra = if compact then 12 else 8
+	return math.max(base, math.floor(inset + extra))
+end
+
+function CutsceneOverlay.layout(
+	width: number,
+	height: number,
+	insetRight: number?,
+	insetBottom: number?
+): OverlayLayout
+	local viewW, viewH = viewSize(width, height)
+	local compact = viewH < 500 or viewW < 960
+	local pad = CutsceneOverlay.safePad(viewW, viewH, insetRight, insetBottom)
+	local barH = math.clamp(math.floor(viewH * 0.10), 36, 88)
+	local skipW = if compact then 112 else 128
+	local skipH = 48
+	local skipX = viewW - pad - skipW
+	local skipY = viewH - pad - skipH
+	if skipX < pad then
+		skipW = math.max(48, viewW - pad * 2)
+		skipX = viewW - pad - skipW
+	end
+	if skipY < pad then
+		skipY = math.max(0, viewH - skipH)
+	end
+
+	local titleH = if compact then 28 else 34
+	local titleW = math.min(math.floor(viewW * 0.72), 640)
+	local titleX = math.floor((viewW - titleW) / 2)
+	local titleY = barH + 8
+
+	local subtitleH = if compact then 24 else 28
+	local gap = 12
+	local maxRight = skipX - gap
+	local subtitleW = math.min(math.floor(viewW * 0.62), math.max(80, maxRight - pad))
+	local subtitleX = math.floor((viewW - subtitleW) / 2)
+	if subtitleX + subtitleW > maxRight then
+		subtitleX = math.max(pad, maxRight - subtitleW)
+	end
+	if subtitleX < pad then
+		subtitleX = pad
+		subtitleW = math.max(48, maxRight - pad)
+	end
+	local subtitleY = math.floor(viewH - barH + (barH - subtitleH) / 2)
+	-- Keep the subtitle on the bottom letterbox, clear of the Skip hit target.
+	if subtitleY + subtitleH > skipY - 4 and subtitleX + subtitleW > skipX - gap then
+		subtitleY = math.max(barH + titleH + 8, skipY - subtitleH - 8)
+	end
+	if subtitleY + subtitleH > viewH - 4 then
+		subtitleY = math.max(pad, viewH - pad - subtitleH)
+	end
+
+	return {
+		topBar = { x = 0, y = 0, w = viewW, h = barH },
+		bottomBar = { x = 0, y = viewH - barH, w = viewW, h = barH },
+		title = { x = titleX, y = titleY, w = titleW, h = titleH },
+		subtitle = { x = subtitleX, y = subtitleY, w = subtitleW, h = subtitleH },
+		skip = { x = skipX, y = skipY, w = skipW, h = skipH },
+		pad = pad,
+	}
+end
+
+function CutsceneOverlay.layoutFits(width: number, height: number, insetRight: number?, insetBottom: number?): boolean
+	local viewW, viewH = viewSize(width, height)
+	local layout = CutsceneOverlay.layout(viewW, viewH, insetRight, insetBottom)
+	if not Theme.rectInside(layout.skip, viewW, viewH) then
+		return false
+	end
+	if layout.skip.w < 48 or layout.skip.h < 48 then
+		return false
+	end
+	if layout.skip.x + layout.skip.w > viewW - layout.pad + 0.5 then
+		return false
+	end
+	if layout.skip.y + layout.skip.h > viewH - layout.pad + 0.5 then
+		return false
+	end
+	if Theme.rectsOverlap(layout.skip, layout.subtitle) then
+		return false
+	end
+	if Theme.rectsOverlap(layout.skip, layout.title) then
+		return false
+	end
+	if not Theme.rectInside(layout.subtitle, viewW, viewH) then
+		return false
+	end
+	if not Theme.rectInside(layout.title, viewW, viewH) then
+		return false
+	end
+	return true
+end
+
+local function tryService(name: string): any
+	local ok, service = pcall(function()
+		return game:GetService(name)
+	end)
+	if ok then
+		return service
+	end
+	return nil
+end
+
+local function readGuiInset(): (number, number)
+	local guiService = tryService("GuiService")
+	if guiService == nil then
+		return 0, 0
+	end
+	local insetRight = 0
+	local insetBottom = 0
+	pcall(function()
+		local topLeft, bottomRight = guiService:GetGuiInset()
+		if topLeft ~= nil and bottomRight ~= nil then
+			insetRight = math.max(0, bottomRight.X)
+			insetBottom = math.max(0, bottomRight.Y)
+		end
+	end)
+	return insetRight, insetBottom
+end
+
+local function resolveParent(parent: any): any
+	if parent ~= nil then
+		return parent
+	end
+	local players = tryService("Players")
+	if players == nil then
+		return nil
+	end
+	local localPlayer = players.LocalPlayer
+	if localPlayer == nil then
+		return nil
+	end
+	local ok, playerGui = pcall(function()
+		return localPlayer:FindFirstChildOfClass("PlayerGui") or localPlayer:WaitForChild("PlayerGui", 2)
+	end)
+	if ok then
+		return playerGui
+	end
+	return nil
+end
+
+local function paint(name: string): Color3?
+	return Theme.color(name)
+end
+
+local function disconnectAll(connections: { any })
+	for index = #connections, 1, -1 do
+		local connection = connections[index]
+		if connection ~= nil then
+			pcall(function()
+				connection:Disconnect()
+			end)
+		end
+		connections[index] = nil
+	end
+end
+
+local function new(parent: any): CutsceneOverlayHandle
+	local host = resolveParent(parent)
+	local destroyed = false
+	local visible = false
+	local skipConsumed = false
+	local inputBound = false
+	local reducedMotion = false
+	local titleText = ""
+	local subtitleText = ""
+	local speakerText = ""
+	local onSkip: (() -> ())? = nil
+	local viewW = DEFAULT_WIDTH
+	local viewH = DEFAULT_HEIGHT
+	local insetRight = 0
+	local insetBottom = 0
+	local generation = 0
+
+	local gui: ScreenGui? = nil
+	local topBar: Frame? = nil
+	local bottomBar: Frame? = nil
+	local titleBanner: Frame? = nil
+	local titleLabel: TextLabel? = nil
+	local subtitleLabel: TextLabel? = nil
+	local skipButton: TextButton? = nil
+	local connections: { any } = {}
+	local inputConnections: { any } = {}
+
+	local function currentLayout(): OverlayLayout
+		return CutsceneOverlay.layout(viewW, viewH, insetRight, insetBottom)
+	end
+
+	local function applyCopy()
+		if titleLabel ~= nil then
+			titleLabel.Text = titleText
+		end
+		if titleBanner ~= nil then
+			titleBanner.Visible = titleText ~= ""
+		end
+		if subtitleLabel ~= nil then
+			local formatted = CutsceneOverlay.formatSubtitle(subtitleText, speakerText)
+			subtitleLabel.Text = formatted
+			subtitleLabel.Visible = formatted ~= ""
+		end
+	end
+
+	local function applyLayout()
+		local layout = currentLayout()
+		if topBar ~= nil then
+			topBar.Size = UDim2.new(1, 0, 0, layout.topBar.h)
+		end
+		if bottomBar ~= nil then
+			bottomBar.Size = UDim2.new(1, 0, 0, layout.bottomBar.h)
+		end
+		if titleBanner ~= nil then
+			titleBanner.Position = UDim2.fromOffset(layout.title.x, layout.title.y)
+			titleBanner.Size = UDim2.fromOffset(layout.title.w, layout.title.h)
+		end
+		if subtitleLabel ~= nil then
+			subtitleLabel.Position = UDim2.fromOffset(layout.subtitle.x, layout.subtitle.y)
+			subtitleLabel.Size = UDim2.fromOffset(layout.subtitle.w, layout.subtitle.h)
+		end
+		if skipButton ~= nil then
+			skipButton.AnchorPoint = Vector2.new(1, 1)
+			skipButton.Position = UDim2.new(1, -layout.pad, 1, -layout.pad)
+			skipButton.Size = UDim2.fromOffset(layout.skip.w, layout.skip.h)
+		end
+	end
+
+	local function readViewport()
+		insetRight, insetBottom = readGuiInset()
+		if gui ~= nil then
+			local size = gui.AbsoluteSize
+			if size.X > 0 and size.Y > 0 then
+				viewW = size.X
+				viewH = size.Y
+			end
+		end
+	end
+
+	local function setLetterboxShown(shown: boolean, animate: boolean)
+		if topBar == nil and bottomBar == nil then
+			return
+		end
+		local layout = currentLayout()
+		local topGoal = if shown then UDim2.fromOffset(0, 0) else UDim2.fromOffset(0, -layout.topBar.h)
+		local bottomGoal = if shown then UDim2.new(0, 0, 1, -layout.bottomBar.h) else UDim2.new(0, 0, 1, 0)
+		if topBar ~= nil then
+			Theme.cancelTween(topBar)
+			if animate then
+				Theme.tween(topBar, LETTERBOX_TWEEN, { Position = topGoal })
+			else
+				topBar.Position = topGoal
+			end
+		end
+		if bottomBar ~= nil then
+			Theme.cancelTween(bottomBar)
+			if animate then
+				Theme.tween(bottomBar, LETTERBOX_TWEEN, { Position = bottomGoal })
+			else
+				bottomBar.Position = bottomGoal
+			end
+		end
+	end
+
+	local function unbindInput()
+		disconnectAll(inputConnections)
+		inputBound = false
+	end
+
+	local function requestSkip()
+		if destroyed or not visible or skipConsumed then
+			return
+		end
+		skipConsumed = true
+		local callback = onSkip
+		if callback ~= nil then
+			callback()
+		end
+	end
+
+	local function bindInput()
+		unbindInput()
+		if destroyed or not visible then
+			return
+		end
+		local userInput = tryService("UserInputService")
+		if userInput == nil then
+			return
+		end
+		local ok, connection = pcall(function()
+			return userInput.InputBegan:Connect(function(input: InputObject, processed: boolean)
+				if processed or destroyed or not visible then
+					return
+				end
+				local keyName = ""
+				local inputType = ""
+				pcall(function()
+					keyName = input.KeyCode.Name
+					inputType = input.UserInputType.Name
+				end)
+				if CutsceneOverlay.isSkipInput(keyName, inputType) then
+					requestSkip()
+				end
+			end)
+		end)
+		if ok and connection ~= nil then
+			table.insert(inputConnections, connection)
+			inputBound = true
+		end
+	end
+
+	local function hideNow()
+		generation += 1
+		visible = false
+		unbindInput()
+		if skipButton ~= nil then
+			skipButton.Visible = false
+			skipButton.Active = false
+		end
+		setLetterboxShown(false, false)
+		if gui ~= nil then
+			gui.Enabled = false
+		end
+	end
+
+	local function buildVisuals()
+		if not Theme.hasRobloxVisuals() then
+			return
+		end
+		local created = Instance.new("ScreenGui")
+		created.Name = "ASCENDCutscene"
+		created.ResetOnSpawn = false
+		created.IgnoreGuiInset = true
+		created.DisplayOrder = DISPLAY_ORDER
+		created.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		created.Enabled = false
+		created.Parent = host
+		gui = created
+
+		local top = Instance.new("Frame")
+		top.Name = "TopLetterbox"
+		top.BackgroundColor3 = paint("obsidian") or Color3.fromRGB(10, 9, 12)
+		top.BackgroundTransparency = 0.06
+		top.BorderSizePixel = 0
+		top.Size = UDim2.new(1, 0, 0, 72)
+		top.Position = UDim2.fromOffset(0, -72)
+		top.ZIndex = 1
+		top.Parent = created
+		Theme.applyVerticalGradient(top, "obsidian", "charcoal")
+		topBar = top
+
+		local bottom = Instance.new("Frame")
+		bottom.Name = "BottomLetterbox"
+		bottom.BackgroundColor3 = paint("obsidian") or Color3.fromRGB(10, 9, 12)
+		bottom.BackgroundTransparency = 0.06
+		bottom.BorderSizePixel = 0
+		bottom.AnchorPoint = Vector2.new(0, 1)
+		bottom.Size = UDim2.new(1, 0, 0, 72)
+		bottom.Position = UDim2.new(0, 0, 1, 0)
+		bottom.ZIndex = 1
+		bottom.Parent = created
+		Theme.applyVerticalGradient(bottom, "charcoal", "obsidian")
+		bottomBar = bottom
+
+		local banner = Instance.new("Frame")
+		banner.Name = "TitleBanner"
+		banner.BackgroundColor3 = paint("obsidian") or Color3.fromRGB(10, 9, 12)
+		banner.BackgroundTransparency = 0.12
+		banner.BorderSizePixel = 0
+		banner.Visible = false
+		banner.ZIndex = 2
+		banner.Parent = created
+		Theme.applyCorner(banner, 10)
+		Theme.applyStroke(banner, "edge", 1.1)
+		Theme.applyVerticalGradient(banner, "charcoal", "obsidian")
+		local mist = Instance.new("Frame")
+		mist.Name = "MistWash"
+		mist.BackgroundColor3 = paint("mist") or Color3.fromRGB(26, 18, 32)
+		mist.BackgroundTransparency = 0.72
+		mist.BorderSizePixel = 0
+		mist.Size = UDim2.fromScale(1, 1)
+		mist.Active = false
+		mist.ZIndex = 2
+		mist.Parent = banner
+		Theme.applyCorner(mist, 10)
+		titleBanner = banner
+
+		local title = Instance.new("TextLabel")
+		title.Name = "Title"
+		title.BackgroundTransparency = 1
+		title.Size = UDim2.fromScale(1, 1)
+		title.Text = ""
+		title.ZIndex = 3
+		Theme.styleLabel(title, 18, "ivory", true)
+		title.TextXAlignment = Enum.TextXAlignment.Center
+		title.Parent = banner
+		titleLabel = title
+
+		local subtitle = Instance.new("TextLabel")
+		subtitle.Name = "Subtitle"
+		subtitle.BackgroundTransparency = 1
+		subtitle.Text = ""
+		subtitle.Visible = false
+		subtitle.ZIndex = 3
+		Theme.styleLabel(subtitle, 16, "parchment", false)
+		subtitle.TextXAlignment = Enum.TextXAlignment.Center
+		subtitle.TextWrapped = true
+		subtitle.Parent = created
+		subtitleLabel = subtitle
+
+		local skip = Instance.new("TextButton")
+		skip.Name = "Skip"
+		skip.AnchorPoint = Vector2.new(1, 1)
+		skip.Position = UDim2.new(1, -16, 1, -16)
+		skip.Size = UDim2.fromOffset(128, 48)
+		skip.BackgroundColor3 = paint("crimson") or Color3.fromRGB(168, 36, 44)
+		skip.BorderSizePixel = 0
+		skip.AutoButtonColor = false
+		skip.Font = Enum.Font.GothamBold
+		skip.Text = CutsceneOverlay.copy.skipWord
+		skip.TextSize = 16
+		skip.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
+		skip.Visible = false
+		skip.Active = false
+		skip.Selectable = true
+		skip.ZIndex = 4
+		skip.Parent = created
+		Theme.applyCorner(skip, Theme.buttonCornerRadius())
+		Theme.applyStroke(skip, "edge", 1.4)
+		Theme.applyVerticalGradient(skip, "crimson", "crimsonDeep")
+		local constraint = Instance.new("UISizeConstraint")
+		constraint.MinSize = Vector2.new(48, 48)
+		constraint.Parent = skip
+		Theme.bindHoverPress(skip, "crimsonSheen", "crimson")
+		skipButton = skip
+
+		local chevron = Instance.new("TextLabel")
+		chevron.Name = "Chevron"
+		chevron.BackgroundTransparency = 1
+		chevron.AnchorPoint = Vector2.new(1, 0.5)
+		chevron.Position = UDim2.new(1, -10, 0.5, 0)
+		chevron.Size = UDim2.fromOffset(28, 24)
+		chevron.Font = Enum.Font.GothamBold
+		chevron.Text = CutsceneOverlay.copy.skipChevron
+		chevron.TextSize = 16
+		chevron.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
+		chevron.ZIndex = 5
+		chevron.Parent = skip
+
+		table.insert(
+			connections,
+			skip.Activated:Connect(function()
+				requestSkip()
+			end)
+		)
+		table.insert(
+			connections,
+			created:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				if destroyed then
+					return
+				end
+				readViewport()
+				applyLayout()
+				if visible then
+					setLetterboxShown(true, false)
+				end
+			end)
+		)
+	end
+
+	buildVisuals()
+
+	local function show(options: ShowOptions?)
+		if destroyed then
+			return
+		end
+		generation += 1
+		local token = generation
+		local opts: ShowOptions = if type(options) == "table" then options else {}
+		titleText = CutsceneOverlay.formatTitle(opts.title)
+		subtitleText = CutsceneOverlay.formatTitle(opts.subtitle)
+		speakerText = CutsceneOverlay.formatTitle(opts.speaker)
+		onSkip = if type(opts.onSkip) == "function" then opts.onSkip else nil
+		skipConsumed = false
+		if type(opts.reducedMotion) == "boolean" then
+			reducedMotion = opts.reducedMotion
+		else
+			reducedMotion = Theme.reducedMotionEnabled()
+		end
+		visible = true
+		readViewport()
+		applyCopy()
+		applyLayout()
+		if gui ~= nil then
+			gui.Enabled = true
+		end
+		if skipButton ~= nil then
+			skipButton.Visible = true
+			skipButton.Active = true
+		end
+		local animate = CutsceneOverlay.letterboxDuration(reducedMotion) > 0
+		setLetterboxShown(true, animate)
+		bindInput()
+		if animate and gui ~= nil then
+			task.delay(LETTERBOX_TWEEN, function()
+				if destroyed or generation ~= token or not visible then
+					return
+				end
+				setLetterboxShown(true, false)
+			end)
+		end
+	end
+
+	local function setSubtitle(text: string?, speaker: string?)
+		if destroyed then
+			return
+		end
+		subtitleText = CutsceneOverlay.formatTitle(text)
+		speakerText = CutsceneOverlay.formatTitle(speaker)
+		applyCopy()
+	end
+
+	local function hide()
+		if destroyed then
+			return
+		end
+		if not visible then
+			unbindInput()
+			return
+		end
+		generation += 1
+		local token = generation
+		visible = false
+		unbindInput()
+		if skipButton ~= nil then
+			skipButton.Visible = false
+			skipButton.Active = false
+		end
+		local animate = CutsceneOverlay.letterboxDuration(reducedMotion) > 0
+		setLetterboxShown(false, animate)
+		if not animate or gui == nil then
+			if gui ~= nil then
+				gui.Enabled = false
+			end
+			return
+		end
+		task.delay(LETTERBOX_TWEEN, function()
+			if destroyed or generation ~= token or visible then
+				return
+			end
+			if gui ~= nil then
+				gui.Enabled = false
+			end
+		end)
+	end
+
+	local function isVisible(): boolean
+		return visible and not destroyed
+	end
+
+	local function destroy()
+		if destroyed then
+			return
+		end
+		hideNow()
+		destroyed = true
+		onSkip = nil
+		disconnectAll(connections)
+		unbindInput()
+		if topBar ~= nil then
+			Theme.cancelTween(topBar)
+		end
+		if bottomBar ~= nil then
+			Theme.cancelTween(bottomBar)
+		end
+		if skipButton ~= nil then
+			Theme.cancelTween(skipButton)
+			local stroke = skipButton:FindFirstChildOfClass("UIStroke")
+			if stroke ~= nil then
+				Theme.cancelTween(stroke)
+			end
+			local scale = skipButton:FindFirstChildOfClass("UIScale")
+			if scale ~= nil then
+				Theme.cancelTween(scale)
+			end
+		end
+		local currentGui = gui
+		if currentGui ~= nil then
+			pcall(function()
+				currentGui:Destroy()
+			end)
+			gui = nil
+		end
+		topBar = nil
+		bottomBar = nil
+		titleBanner = nil
+		titleLabel = nil
+		subtitleLabel = nil
+		skipButton = nil
+	end
+
+	local function inspect(): OverlayInspect
+		return {
+			visible = visible and not destroyed,
+			destroyed = destroyed,
+			title = titleText,
+			subtitle = subtitleText,
+			speaker = speakerText,
+			skipConsumed = skipConsumed,
+			inputBound = inputBound,
+			reducedMotion = reducedMotion,
+			animated = visible and CutsceneOverlay.letterboxDuration(reducedMotion) > 0,
+			displayOrder = DISPLAY_ORDER,
+			skipAnchorX = 1,
+			skipAnchorY = 1,
+			skipLabel = SKIP_LABEL,
+			layout = currentLayout(),
+		}
+	end
+
+	return {
+		show = show,
+		setSubtitle = setSubtitle,
+		hide = hide,
+		isVisible = isVisible,
+		destroy = destroy,
+		requestSkip = requestSkip,
+		inspect = inspect,
+	}
+end
+
+CutsceneOverlay.new = new
+CutsceneOverlay.mount = new
+
+return table.freeze(CutsceneOverlay)
