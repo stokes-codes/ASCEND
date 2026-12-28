@@ -29,11 +29,17 @@ The isolated integration command prints `Reward integration checks passed`. Each
 | Check | Simulated evidence | Remaining gate |
 | --- | --- | --- |
 | Concurrent settlement | Integration races departure against rejoin, retries a stale transform and drops the winning reply. One admission and one payout commit. | Repeat with independently running test servers. |
-| P1 stale discovery | A hint during an old read misses later debt. A fresh listing containing the key recovers it. Discovery tests also drain a cycle-closing page under backpressure. | No guaranteed relist. Assign a sweep owner, pacing, queue bound and overdue-debt alert. |
+| P1 stale discovery | A hint during an old read misses later debt. A fresh listing containing the key recovers it. Discovery tests also drain a cycle-closing page under backpressure. | No guaranteed relist. Assign a sweep owner, pacing and overdue-debt alert. |
 | P1 late refresh | The destination cache still shows zero after another server settles. Explicit recovery refreshes it without a new write. | Define what triggers reconciliation when a notification never arrives. |
 | Retry pressure | Recovery tests cover four active slots, queued work and delays capped at 30 seconds. Transient retries can continue indefinitely. | Measure backlog and service budgets separately from concurrent worker count. |
 | Identity and partial grants | Journal tests exercise replay, mismatched amounts, partial progress and capacity races. | Reuse the original server identity and frozen amounts across restarts. Never mint a replacement ID on retry. |
 | Receipt retention | Keep pending and paid IDs. The schema 1 guard stops new admission at 12,288 entries. | Verify encoded size and headroom. Resolve capacity before starting a run. No expiry or migration without review. |
+
+## Discovery pressure and migration
+
+Discovery pauses at four outstanding users per runtime, counting sleeping retries and scheduled jobs. A duplicate can coalesce. A join or explicit recovery bypasses this admission gate but still shares four execution slots. The discovery test checks that the fifth key stays pending through budget denial and scheduler failure. This is a local guard, not a global queue bound. Sustained failures can stall the sweep. Exercise reporting and recovery before choosing coordinator pacing.
+
+Schema 1 rejects unknown fields, including nested profile and receipt fields. Before extending storage, deploy readers and writers that preserve both formats, drain incompatible servers and verify rollback compatibility. Test a mixed-version transform retry with pending rewards. Never reset an unreadable record to an empty profile.
 
 ## Real-storage acceptance still open
 

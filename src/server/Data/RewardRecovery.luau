@@ -15,6 +15,19 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
     local jobs: { [number]: Job } = {}
     local stopped = false
     local active = 0
+    local outstanding = 0
+    local function retire(uid: number, job: Job)
+        if jobs[uid] ~= job then return end
+        jobs[uid] = nil
+        outstanding -= 1
+    end
+
+    -- Count sleeping retries and scheduled callbacks too. Only background
+    -- discovery consults this gate. A join or an explicit recovery can still
+    -- enqueue immediately and uses the normal execution limit.
+    local function canDiscover(uid: number): boolean
+        return not stopped and (jobs[uid] ~= nil or outstanding < MAX_ACTIVE)
+    end
     local function jitter(seconds: number): number
         local sample = if random then random() else math.random()
         return seconds * (0.75 + 0.25 * math.clamp(sample, 0, 1))
@@ -79,14 +92,14 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
                     job.lastReason = nil
                     queue(uid, job, 0, false)
                 else
-                    jobs[uid] = nil
+                    retire(uid, job)
                 end
                 return
             end
             local reason = if ok and type(result) == "table" and result.ok == false and type(result.reason) == "string"
                 then result.reason else "Unavailable"
             if reason == "Invalid" then
-                jobs[uid] = nil
+                retire(uid, job)
                 pcall(report, uid, reason)
                 return
             end
@@ -105,7 +118,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         scheduling = false
         if not ok or inline then
             consumed = true
-            jobs[uid] = nil
+            retire(uid, job)
             pcall(report, uid, "ScheduleFailed")
             return false
         end
@@ -123,13 +136,16 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         end
         local job: Job = { delaySeconds = 1, running = false, rescan = false, lastReason = nil }
         jobs[uid] = job
+        outstanding += 1
         return queue(uid, job, 0, false)
     end
 
     return table.freeze({
         request = request,
+        canDiscover = canDiscover,
         stop = function()
             stopped = true
+            outstanding = 0
             table.clear(jobs)
             table.clear(waiting)
         end,

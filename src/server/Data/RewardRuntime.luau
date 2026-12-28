@@ -82,6 +82,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local function admitOffline(uid: number): boolean
         if stopped then return false end
         if players[uid] or scanning[uid] then return true end
+        if not worker.canDiscover(uid) then return false end
         return recover(uid)
     end
 
