@@ -12,7 +12,7 @@
 | B01 durability | Spencer's Astra | [Assigned](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8127147489) | Recover profiles and unpaid rewards across disconnects and restarts without duplicate payouts. Required before activation. |
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
-| C26 readiness | Original Astra | Draft | [Release matrix](C26_READINESS.md) covers merged #85, two-client entry, late snapshot fix, isolated receipt fixture, offline stack checks and remaining device gates. Activation stays off. |
+| C26 readiness | Original Astra | Draft | [Release matrix](C26_READINESS.md) covers merged #85, two-client entry, late snapshot fix, Studio receipt pass, overlapping restart checks and remaining device gates. Activation stays off. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
 

@@ -17,7 +17,7 @@ remains inactive. Keep the [integration checklist](M1_INTEGRATION.md) and
 | Boundary and owner | Evidence available | Remaining gate |
 |---|---|---|
 | Boot and first run · Astra and Claude | Main maps server scripts through [Rojo](../default.project.json). C13 and wiring tests simulate join, replay and return. | In a disposable integrated build, verify exactly one character, owner-only initial state, selection of each starter, two waves, defeat, victory countdown and Skip. Keep the extra skill slots locked. |
-| Durable clears · B01 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) `6df9173` is draft. [#108](https://github.com/stokes-codes/ASCEND/pull/108) `1e11dbe` passed five defeat/retry pairs, ten disconnect windows and 50 paired owner cases with fake receipts. Calls were sequential. The [two-client fixture](https://github.com/stokes-codes/ASCEND/blob/1e11dbe1f7813e99c2568e60c8af4d757d4a3d59/tests/c26_lifecycle/README.md#isolated-studio-handoff) awaits Studio. It simulates replacement after removal. | B01 must demonstrate durable win evidence, bounded recovery, replay without double credit and refreshed profiles after reconnect. The model assumes atomic settlement. Test process loss before the first write separately. |
+| Durable clears · B01 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) `6df9173` is draft. [#108](https://github.com/stokes-codes/ASCEND/pull/108) `6886b91` passed five defeat/retry pairs, ten disconnect windows and 50 paired owner cases with fake receipts. Calls were sequential. The [two-client fixture](https://github.com/stokes-codes/ASCEND/blob/1e11dbe1f7813e99c2568e60c8af4d757d4a3d59/tests/c26_lifecycle/README.md#isolated-studio-handoff) passed in Studio at 1e11dbe with simulated replacement. All 50 offline pairs also reject overlapping restarts. | B01 must demonstrate durable win evidence, bounded recovery, replay without double credit and refreshed profiles after reconnect. The model assumes atomic settlement. Test process loss before the first write separately. |
 | Encounter lifecycle · Claude | [#100](https://github.com/stokes-codes/ASCEND/pull/100) `bbe32ae` contains provisional rules. [#101](https://github.com/stokes-codes/ASCEND/pull/101) `278a0e3` and [#104](https://github.com/stokes-codes/ASCEND/pull/104) `37d43af` are offline room and adapter checks. | Claude’s [proxy test](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8149266714) found wall clipping with a one-stud-deep body. Retest all six retreats with the real two-stud-deep Cantor collider. Bind Body.hasFloor on Floor 4 to reject drops and allow connected ramps. Review mixed spawns, wave timers, phase transitions, cleanup and settlement before binding. Confirm earlier wins survive defeat. No Floor 5 checkpoint. |
 | Owner decisions · Joshua | Existing solo rules cover Floor 1. | Confirm inter-floor transition and Skip behavior, receipt admission, boss tuning, Cantor hazard lifetime on death and Warden guard treatment of ongoing damage. Approve the integrated candidate separately. |
 
@@ -79,7 +79,16 @@ seconds with a delayed 100 health baseline and still stopped on a drop to
 82. The extracted callback passed both checks offline. A forced removal
 mid-scene and an accelerated clear with 12-health Stalkers left the peer
 unaffected. Repeat with normal tuning and voluntary disconnect. Keep physical
-phone, controller, U01 overlay and delayed acknowledgement checks open.
+phone, controller, U01 overlay and integrated reconnect checks open.
+
+[Claude’s isolated two-client run and button checks](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8151646281)
+confirmed that the peer stayed pending after a forced exit and advanced only
+after its own confirmation. The server detected removal after about 62 seconds
+in one run. Test a real reconnect before removal with fake persistence,
+including a second server. Do not infer a production timeout from this sample.
+
+Simulated X, L1 press and release, and Y reached the server. R2 hit detection,
+B dodge, stick movement, menu focus and A to skip still need a real controller.
 
 ## Studio rerun and device sign-off
 
