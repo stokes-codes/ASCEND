@@ -10,7 +10,16 @@ local Config = require("../src/shared/Config") :: any
 
 local FRAME = 1 / 60
 local SPEED = EnemyTuning.HollowStalker.moveSpeed
-local STALKER_PARTS = { "pitch", "roll", "yaw", "drop", "head", "leftArm", "rightArm", "leftLeg", "rightLeg" }
+local STALKER_PARTS = {
+    "pitch", "roll", "yaw", "drop", "head", "headYaw", "headRoll",
+    "leftArm", "rightArm", "leftArmYaw", "rightArmYaw", "leftArmRoll", "rightArmRoll",
+    "leftLeg", "rightLeg",
+}
+local MOTION_KEYS = {
+    "pitch", "roll", "yaw", "drop", "rise", "head", "headYaw", "headRoll",
+    "leftArm", "rightArm", "leftArmYaw", "rightArmYaw", "leftArmRoll", "rightArmRoll",
+    "leftLeg", "rightLeg", "dim",
+}
 
 local failures: { string } = {}
 local count = 0
@@ -30,7 +39,15 @@ local function near(actual: number, expected: number, tolerance: number, label: 
     check(math.abs(actual - expected) <= tolerance, `{label}: expected {expected} within {tolerance}, got {actual}`)
 end
 
--- Plays frames and returns every one of them.
+local function copyMotion(frame: any): any
+    local copy = {}
+    for _, key in MOTION_KEYS do
+        copy[key] = frame[key]
+    end
+    return copy
+end
+
+-- Plays frames and returns every one of them. Each frame is copied, because StalkerMotion reuses its motion table.
 local function play(state: any, seconds: number, input: any): { any }
     local frames: { any } = {}
     for _ = 1, math.round(seconds / FRAME) do
@@ -38,8 +55,7 @@ local function play(state: any, seconds: number, input: any): { any }
         for key, value in input do
             (full :: any)[key] = value
         end
-        local frame = StalkerMotion.step(state, full)
-        table.insert(frames, frame)
+        table.insert(frames, copyMotion(StalkerMotion.step(state, full)))
     end
     return frames
 end
@@ -129,6 +145,98 @@ test("arms follow through after a swipe, then the Stalker slowly stands up", fun
     end
 end)
 
+test("a swipe recover is a cross-body claw slash, distinct from a lunge slam", function()
+    local swipeState, lungeState = StalkerMotion.new(1), StalkerMotion.new(1)
+    play(swipeState, 0.55, { pose = "StalkerSwipe" })
+    play(lungeState, 0.8, { pose = "StalkerLunge" })
+    local swipe = play(swipeState, EnemyTuning.HollowStalker.recover, { pose = "StalkerRecover" })
+    local lunge = play(lungeState, EnemyTuning.HollowStalker.recover, { pose = "StalkerRecover" })
+    check(peak(swipe, "yaw") > 28, `swipe yaw of {peak(swipe, "yaw")}`)
+    check(peak(lunge, "yaw") < 10, `lunge yaw of {peak(lunge, "yaw")} should stay small`)
+    check(peak(swipe, "rightArmYaw") > 35, "the right claw cuts across")
+    check(peak(swipe, "leftArmYaw") > 12, "the left arm counters")
+    check(swipe[8].rightArmYaw * swipe[8].leftArmYaw < 0, "the arms yaw opposite ways")
+    check(peak(swipe, "headYaw") > 10, "the head tracks the slash")
+    check(range(swipe, "leftLeg") > 8 and range(swipe, "rightLeg") > 8, "the feet plant through the slash")
+    local deepest = 0
+    for _, frame in lunge do
+        deepest = math.min(deepest, frame.pitch)
+    end
+    check(deepest < -16, `lunge slammed to {deepest}`)
+    check(peak(lunge, "drop") > 0.4, "the lunge drops its weight")
+    check(peak(lunge, "leftArm") > 20 and peak(lunge, "rightArm") > 20, "both arms rake")
+    check(lunge[8].leftArmYaw * lunge[8].rightArmYaw < 0, "the lunge arms spread")
+    check(peak(swipe, "yaw") > peak(lunge, "yaw") + 18, "swipe and lunge stay visually distinct")
+    check(math.abs(deepest) > peak(swipe, "pitch") + 4, "the lunge pitches farther than the swipe")
+end)
+
+test("a tell stays the server pose, with no leftover slash or slam", function()
+    for _, tell in { "StalkerSwipe", "StalkerLunge" } do
+        local state = StalkerMotion.new(1)
+        play(state, 1, { speed = SPEED })
+        play(state, StalkerPose[tell].blend, { pose = tell })
+        for _, frame in play(state, 0.5, { pose = tell, speed = 40 }) do
+            for _, part in STALKER_PARTS do
+                near(frame[part], 0, 1e-6, `{tell} leftover {part}`)
+            end
+        end
+    end
+end)
+
+test("reduced motion halves the swipe and lunge follow-through", function()
+    local function recover(tell: string, reduced: boolean): { any }
+        local state = StalkerMotion.new(1)
+        play(state, 0.6, { pose = tell, reduced = reduced })
+        return play(state, EnemyTuning.HollowStalker.recover, { pose = "StalkerRecover", reduced = reduced })
+    end
+    local swipe, swipeSoft = recover("StalkerSwipe", false), recover("StalkerSwipe", true)
+    local lunge, lungeSoft = recover("StalkerLunge", false), recover("StalkerLunge", true)
+    near(peak(swipeSoft, "yaw"), peak(swipe, "yaw") / 2, 0.6, "reduced swipe yaw")
+    near(peak(swipeSoft, "rightArmYaw"), peak(swipe, "rightArmYaw") / 2, 0.6, "reduced swipe claw")
+    near(peak(lungeSoft, "drop"), peak(lunge, "drop") / 2, 0.05, "reduced lunge drop")
+    check(peak(swipeSoft, "yaw") > 10, "reduced swipe is still readable")
+end)
+
+test("a recover interrupted by stagger or a new tell never snaps", function()
+    local state = StalkerMotion.new(1)
+    play(state, 0.55, { pose = "StalkerSwipe" })
+    local frames = play(state, 0.08, { pose = "StalkerRecover" })
+    for _, frame in play(state, 0.3, { pose = "Stagger" }) do
+        table.insert(frames, frame)
+    end
+    play(state, 0.8, { pose = "StalkerLunge" })
+    for _, frame in play(state, 0.08, { pose = "StalkerRecover" }) do
+        table.insert(frames, frame)
+    end
+    for _, frame in play(state, 0.3, { pose = "StalkerSwipe" }) do
+        table.insert(frames, frame)
+    end
+    for index = 2, #frames do
+        for _, part in STALKER_PARTS do
+            local change = math.abs(frames[index][part] - frames[index - 1][part])
+            check(change <= 14, `{part} jumped {change} at interrupt frame {index}`)
+        end
+    end
+end)
+
+test("StalkerMotion reuses its motion table and a new actor starts clean", function()
+    local state = StalkerMotion.new(1)
+    local first = StalkerMotion.step(state, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
+    local second = StalkerMotion.step(state, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
+    check(first == second, "step reuses the same motion table")
+    play(state, 0.55, { pose = "StalkerSwipe" })
+    play(state, 0.2, { pose = "StalkerRecover" })
+    check(state.recover > 0 and state.attack == "StalkerSwipe", "recover remembers the swipe")
+    local fresh = StalkerMotion.new(2)
+    check(fresh.recover == 0 and fresh.stagger == 0 and fresh.attack == "" and fresh.pose == "Idle", "new actor is idle")
+    local other = StalkerMotion.step(fresh, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
+    check(other ~= first, "a new actor has its own motion table")
+    near(other.yaw, 0, 8, "a new actor is not mid-slash")
+    local fallen = StalkerMotion.collapse(0.5)
+    local again = StalkerMotion.collapse(1)
+    check(fallen == again, "collapse reuses its motion table")
+end)
+
 test("a parried Stalker hitches once and then holds a swaying stagger", function()
     local state = StalkerMotion.new(1)
     play(state, 0.55, { pose = "StalkerSwipe" })
@@ -167,7 +275,9 @@ test("a new Stalker rises out of the floor and is up before it can attack", func
 end)
 
 test("a dead Stalker folds forward and sinks", function()
-    local start, middle, finish = StalkerMotion.collapse(0), StalkerMotion.collapse(0.5), StalkerMotion.collapse(1)
+    local start = copyMotion(StalkerMotion.collapse(0))
+    local middle = copyMotion(StalkerMotion.collapse(0.5))
+    local finish = copyMotion(StalkerMotion.collapse(1))
     for _, part in STALKER_PARTS do
         near(start[part], 0, 1e-6, `start {part}`)
     end
@@ -572,8 +682,11 @@ test("pose and cue tables are reused every frame", function()
 end)
 
 test("Stalker death collapse is unchanged by the player sequences", function()
-    local start, finish = StalkerMotion.collapse(0), StalkerMotion.collapse(1)
-    near(start.pitch, 0, 1e-6, "Stalker collapse still starts at rest")
+    local startPose = StalkerMotion.collapse(0)
+    local startPitch, startDrop = startPose.pitch, startPose.drop
+    local finish = StalkerMotion.collapse(1)
+    near(startPitch, 0, 1e-6, "Stalker collapse still starts at rest")
+    near(startDrop, 0, 1e-6, "Stalker collapse still starts on the floor")
     check(finish.pitch < -50 and finish.drop > 1, "Stalker still folds forward and sinks")
 end)
 
