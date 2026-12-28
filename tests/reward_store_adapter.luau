@@ -278,4 +278,40 @@ down = false
 local recovered = Journal.new(flaky, nil, shuffled)
 assert(recovered.resume(17).ok)
 assert(recovered.resume(17).ok and settledCount==12 and record.profile.gold==12)
+-- An outage on the first ID may consume the only write in each window.
+-- Retry the denied ID next, including Gold after a successful XP write.
+for _, split in {false, true} do
+    stored = {schema=1, profile={version=1,level=1,xp=0,gold=0}, encounters={
+        a={xp=1,gold=1,xpDone=false,goldDone=false},
+        b={xp=1,gold=1,xpDone=false,goldDone=false},
+    }}
+    info = version({17}, {})
+    local remaining, broken = 0, true
+    local limitedStore = {GetAsync = store.GetAsync}
+    function limitedStore:UpdateAsync(key: string, edit: any)
+        remaining -= 1
+        return store:UpdateAsync(key, function(old: any, meta: any)
+            local value, users, metadata = edit(old, meta)
+            if broken and value and value.encounters.a ~= old.encounters.a then error("a unavailable") end
+            return value, users, metadata
+        end)
+    end
+    local limited = Adapter.new(limitedStore, function() return {} end, function(kind)
+        return if kind == "StandardRead" then 1 else remaining
+    end)
+    local retry = Journal.new(limited.update, nil, limited.read)
+    local exp = Progression.new(retry.applyGrant)
+    local coins = Economy.new(retry.applyGrant)
+    for _ = 1, if split then 3 else 2 do
+        remaining = 1
+        local pass = if split then retry.recover(17, exp.GrantExperience, coins.GrantGold) else retry.resume(17)
+        assert(not pass.ok and pass.reason == "Unavailable" and remaining == 0)
+    end
+    assert(stored.encounters.b.goldDone and not stored.encounters.a.xpDone)
+    broken, remaining = false, 1
+    local freshJournal = Journal.new(limited.update, nil, limited.read)
+    assert(freshJournal.resume(17).ok)
+    assert(freshJournal.resume(17).ok)
+    assert(stored.profile.gold == 2 and stored.profile.xp == 2 and remaining == 0)
+end
 print("Reward store adapter checks passed")

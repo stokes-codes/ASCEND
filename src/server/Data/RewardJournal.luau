@@ -287,6 +287,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
         if after then
             while start <= #pending and pending[start] <= after do start += 1 end
         end
+        local previous: string? = nil
         for offset = 0, #pending - 1 do
             local id = pending[(start - 1 + offset) % #pending + 1]
             local e = r.encounters[id]
@@ -301,7 +302,13 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
                     result = settled
                 end
             end
-            if rawequal(result, budgetDenied) then return result end
+            if rawequal(result, budgetDenied) then
+                -- A failed write can consume the whole window. Resume at
+                -- the denied receipt, even if its XP already committed.
+                if previous then resumeAfter[uid] = previous end
+                return result
+            end
+            previous = id
             if failures >= MAX_FAILED_RECEIPTS then
                 resumeAfter[uid] = id
                 return result
