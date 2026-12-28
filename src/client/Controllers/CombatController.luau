@@ -558,9 +558,9 @@ function CombatController.new(): Controller
             return
         end
         local isNewDefeat = PlayerMotion.watchRun(motion, update)
-        local body = if isNewDefeat then getBody() else nil
-        if body then
-            defeat = { character = body.character, startedAt = os.clock(), stage = "" }
+        local fallen = if isNewDefeat then getBody() else nil
+        if fallen then
+            defeat = { character = fallen.character, startedAt = os.clock(), stage = "" }
         end
         if update.runId ~= runId then
             runId = update.runId
