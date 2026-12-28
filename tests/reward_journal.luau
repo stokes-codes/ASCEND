@@ -373,4 +373,37 @@ assert(writes == startWrites + 2)
 local badRead, unknown = capacity.remainingSlots(19)
 expect(badRead, "Unavailable")
 assert(unknown == nil)
+-- A competing writer changes the record shape between transform attempts.
+-- Never replace a record we cannot interpret, even if the schema tag is stale.
+local migration = Journal.new(update)
+expect(migration.enqueue(33, id, 48, 40))
+local beforeMigration = writes
+local original = disk["profile/33"]
+for _, scope in { "root", "profile", "receipt", "schema" } do
+    disk["profile/33"] = original
+    local changed = table.clone(original)
+    changed.profile = table.clone(original.profile)
+    changed.encounters = table.clone(original.encounters)
+    changed.encounters[id] = table.clone(original.encounters[id])
+    if scope == "root" then
+        changed.extra = { marker = true }
+    elseif scope == "profile" then
+        changed.profile.extra = { marker = true }
+    elseif scope == "receipt" then
+        changed.encounters[id].extra = true
+    else
+        changed.schema = 2
+    end
+    race = function() disk["profile/33"] = changed end
+    expect(migration.enqueue(33, "late", 1, 1), "Unavailable")
+    expect(migration.resume(33), "Invalid")
+    local rejected, invalidSnapshot = migration.load(33)
+    expect(rejected, "Unavailable")
+    assert(invalidSnapshot == nil and writes == beforeMigration and disk["profile/33"] == changed)
+    assert(not changed.encounters[id].xpDone and changed.encounters.late == nil)
+end
+disk["profile/33"] = original
+expect(migration.resume(33))
+assert(writes == beforeMigration + 1)
+check(33, 2, 8, 40)
 print("Reward journal checks passed")

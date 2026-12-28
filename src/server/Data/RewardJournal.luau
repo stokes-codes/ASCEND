@@ -47,14 +47,23 @@ local function validId(id: any): boolean
     return type(id) == "string" and #id > 0 and #id <= 128 and string.match(id, "^[%w_:%-]+$") ~= nil
 end
 
+-- Schema 1 rebuilds the root and exposes shallow profile copies. Reject
+-- extensions at every level until a compatible migration defines them.
 local function validProfile(p: any): boolean
-    return type(p) == "table" and p.version == 1 and integer(p.level, MAX_SAFE) and p.level >= 1
+    if type(p) ~= "table" then return false end
+    for key in pairs(p) do
+        if key ~= "version" and key ~= "level" and key ~= "xp" and key ~= "gold" then return false end
+    end
+    return p.version == 1 and integer(p.level, MAX_SAFE) and p.level >= 1
         and integer(p.xp, MAX_SAFE) and integer(p.gold, MAX_SAFE)
 end
 
 local function valid(r: any): boolean
     if type(r) ~= "table" or r.schema ~= 1 or not validProfile(r.profile) or type(r.encounters) ~= "table" then
         return false
+    end
+    for key in pairs(r) do
+        if key ~= "schema" and key ~= "profile" and key ~= "encounters" then return false end
     end
     for id, e in r.encounters do
         if not validId(id) or type(e) ~= "table" or not integer(e.xp, SCHEMA_1_MAX)
@@ -65,6 +74,9 @@ local function valid(r: any): boolean
             -- starts complete, so XP-only entitlements remain valid.
             or (e.gold > 0 and e.goldDone and not e.xpDone) then
             return false
+        end
+        for key in pairs(e) do
+            if key ~= "xp" and key ~= "gold" and key ~= "xpDone" and key ~= "goldDone" then return false end
         end
     end
     return true
