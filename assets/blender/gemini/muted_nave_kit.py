@@ -1000,7 +1000,7 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     # 7. North Cantor dais + smooth 24x8 wedge ramp + edge nosing + iron side grates.
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, 1.0), (52.0, 20.0, 2.0), mat_idx=0)
-    _add_wedge_north_up(bm, (0.0, -14.0, 1.0), (24.0, 8.0, 2.0), mat_idx=1)
+    _add_wedge_north_up(bm, (0.0, -14.0, 1.0), (24.0, 8.0, 2.0), mat_idx=0)
     _add_box(bm, (0.0, -9.85, 2.02), (51.6, 0.32, 0.04), mat_idx=2)  # Worn dull-gold rim inlay
     # Curb stones flanking the ramp edges (purely trim <= 0.18 tall; ramp width 24 untouched).
     for cx in (-12.5, 12.5):
