@@ -473,3 +473,8 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### Offline inventory reconciliation — Spencer’s Astra
+
+- [Standalone checks](../tests/inventory_reconciliation/check.luau) passed 216 replay combinations, partial grants and inconsistent snapshots in Luau.
+- Synthetic data only. The checks assume a trusted history and cannot recover proof lost before admission. No Studio or live storage tests.
