@@ -504,6 +504,13 @@ test("a missing combat remote warns once and then stays quiet", function()
     equal(RemoteGate.loadFailed(gate, "StateChanged"), true)
 end)
 
+test("a camera-aimed skill goes where the camera looks, not to a Stalker off to the side", function()
+    local side, ahead = at(40, 6), at(6, 20)
+    aimedAt(degreesTo(AimAssist.along(ORIGIN, NORTH, { side }, 28), at(0, 10)), 0, "Stalker 40 degrees off")
+    aimedAt(degreesTo(AimAssist.along(ORIGIN, NORTH, { side, ahead }, 28), ahead), 0, "Stalker almost in line")
+    aimedAt(degreesTo(AimAssist.along(ORIGIN, vector.create(0, -1, 0), {}, 28, NORTH), at(0, 10)), 0, "camera straight down")
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} combat input tests failed\n` .. table.concat(failures, "\n"))
 end

@@ -26,6 +26,7 @@ local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
 local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
+local SkillLook = require(script.Parent.Parent.Effects.SkillLook)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 
@@ -202,6 +203,20 @@ function CombatController.new(): Controller
         ) :: any
     end
 
+    -- For a skill that must go where the camera looks, wherever the mouse is.
+    local function aimAlongCamera(body: Body, reach: number): Vector3
+        local camera = Workspace.CurrentCamera
+        local look: any = body.root.CFrame.LookVector
+        return AimAssist.along(
+            body.root.Position :: any, if camera then camera.CFrame.LookVector :: any else look, getTargets(), reach, look
+        ) :: any
+    end
+
+    local function followsCamera(clip: string?): boolean
+        local look = if clip then SkillLook.get(clip) else nil
+        return look ~= nil and look.followsCamera
+    end
+
     local function face(direction: Vector3, seconds: number)
         facing = { direction = direction, endsAt = os.clock() + seconds }
     end
@@ -317,7 +332,9 @@ function CombatController.new(): Controller
                 local seconds = LockedSkillPose.seconds(clip)
                 face(aim, seconds)
                 play(clip, seconds)
-                stopSkill[id] = SkillEffects.play(clip, body.character, root, aim, getTargets())
+                stopSkill[id] = SkillEffects.play(clip, body.character, root, aim, getTargets(), function()
+                    return aimAlongCamera(body, LockedSkillPose.reach(clip))
+                end)
             end
         elseif id == "Dodge" then
             dash = { root = root, direction = aim :: any, position = root.Position :: any, elapsed = 0 }
@@ -356,7 +373,8 @@ function CombatController.new(): Controller
             aim = if direction.Magnitude >= 1e-3 then direction.Unit else -Vector3.zAxis
         else
             local lockedClip = LockedSkillPose.clipName(powerId, id)
-            aim = aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
+            aim = if lockedClip and followsCamera(lockedClip) then aimAlongCamera(body, LockedSkillPose.reach(lockedClip))
+                else aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
                 elseif id == "Skill1" then Timing.Skill1.reach
                 elseif lockedClip then LockedSkillPose.reach(lockedClip)
                 else GUARD_RANGE, (id == "Skill1" or lockedClip ~= nil) and hasFreeMouse())
@@ -527,6 +545,15 @@ function CombatController.new(): Controller
 
         if blockHeld then
             face(aimAt(body, GUARD_RANGE), 0.1)
+        end
+        -- The body keeps turning with the camera until the shot leaves, then holds that direction.
+        local casting = playing
+        if casting and followsCamera(casting.name) then
+            local look = SkillLook.get(casting.name)
+            local age = now - casting.startedAt
+            if look and age < look.strikeAt then
+                face(aimAlongCamera(body, LockedSkillPose.reach(casting.name)), casting.seconds - age)
+            end
         end
         local turn = facing
         if turn and now < turn.endsAt then

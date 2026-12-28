@@ -697,7 +697,10 @@ end
 
 -- Draws one skill. The function it returns stops it at once. With `onlyWindup` it leaves a skill that already
 -- struck alone, because a stun does not take back fire that is on the floor.
-local function play(name: string, character: Model, root: BasePart, aim: Vector3, targets: { vector }): (onlyWindup: boolean?) -> ()
+-- `aimNow` is read once at the strike by a skill that follows the camera.
+local function play(
+    name: string, character: Model, root: BasePart, aim: Vector3, targets: { vector }, aimNow: (() -> Vector3)?
+): (onlyWindup: boolean?) -> ()
     local look = SkillLook.get(name)
     if not look then
         return function() end
@@ -746,6 +749,9 @@ local function play(name: string, character: Model, root: BasePart, aim: Vector3
             if name == "FlameSkill2" then
                 hearthstep(cast)
             elseif name == "LightningSkill2" then
+                if aimNow then
+                    cast.aim = aimNow()
+                end
                 staticNeedle(cast)
             elseif name == "LightningSkill3" then
                 chainFlash(cast, SkillLook.chain(now, facing, targets, 18, look.size) :: any)

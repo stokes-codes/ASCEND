@@ -13,6 +13,8 @@ export type Look = {
     lasts: number,
     core: Rgb,
     main: Rgb,
+    -- A long, thin shot points where the camera looks until the moment it fires.
+    followsCamera: boolean,
 }
 
 -- With no enemy in reach, an aimed area lands this far ahead.
@@ -20,8 +22,10 @@ local AHEAD = 12
 -- An enemy counts as aimed at inside this half angle.
 local AIM_COSINE = math.cos(math.rad(60))
 
-local function look(shape: Shape, size: number, strikeAt: number, lasts: number, core: Rgb, main: Rgb): Look
-    return table.freeze({ shape = shape, size = size, strikeAt = strikeAt, lasts = lasts, core = core, main = main }) :: any
+local function look(shape: Shape, size: number, strikeAt: number, lasts: number, core: Rgb, main: Rgb, followsCamera: boolean?): Look
+    return table.freeze({
+        shape = shape, size = size, strikeAt = strikeAt, lasts = lasts, core = core, main = main, followsCamera = followsCamera == true,
+    }) :: any
 end
 
 local FIRE_CORE: Rgb, FIRE: Rgb = { 255, 176, 128 }, { 255, 92, 28 }
@@ -32,7 +36,7 @@ local LOOKS: { [string]: Look } = {
     FlameSkill2 = look("lane", 10, 0.28, 3, FIRE_CORE, FIRE),
     FlameSkill3 = look("circle", 12, 0.42, 0, FIRE_CORE, FIRE),
     FlameUltimate = look("circle", 18, 1, 0, FIRE_CORE, FIRE),
-    LightningSkill2 = look("lane", 28, 0.31, 0, BOLT_CORE, BOLT),
+    LightningSkill2 = look("lane", 28, 0.31, 0, BOLT_CORE, BOLT, true),
     LightningSkill3 = look("chain", 10, 0.35, 0, BOLT_CORE, BOLT),
     LightningUltimate = look("aura", 0, 0.34, 4, BOLT_CORE, BOLT),
     FrostSkill2 = look("circle", 10, 0.39, 4, ICE_CORE, ICE),
