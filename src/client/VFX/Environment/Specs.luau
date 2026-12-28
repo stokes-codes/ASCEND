@@ -240,10 +240,6 @@ local function clampFinite(value: number, low: number, high: number, fallback: n
 	return math.clamp(value, low, high)
 end
 
-local function isQuality(value: any): boolean
-	return value == "Low" or value == "Medium" or value == "High"
-end
-
 local function createOptions(patch: OptionsPatch?): Options
 	local opts: Options = {
 		quality = DEFAULTS.quality,
@@ -416,10 +412,13 @@ local function powerUnlockColors(power: PowerKind): (Rgb, Rgb)
 end
 
 local function getZoneBudget(zone: EnvironmentZone): ZoneBudget
-	if zone == "Sanctuary" then
-		return SANCTUARY_BUDGET
-	end
-	return ARENA_BUDGET
+	local src = if zone == "Sanctuary" then SANCTUARY_BUDGET else ARENA_BUDGET
+	return {
+		maxSteadyEmitters = src.maxSteadyEmitters,
+		maxTransientEmitters = src.maxTransientEmitters,
+		maxExtraUnshadowedLights = src.maxExtraUnshadowedLights,
+		maxActiveRings = src.maxActiveRings,
+	}
 end
 
 local function getCue(id: string): CueSpec?
