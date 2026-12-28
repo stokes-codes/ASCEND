@@ -19,7 +19,10 @@ local RemoteGate = require(script.Parent.Parent.Combat.RemoteGate)
 local Timing = require(script.Parent.Parent.Combat.Timing)
 local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
+local DefeatMotion = require(script.Parent.Parent.Effects.DefeatMotion)
+local ImpactFrame = require(script.Parent.Parent.Effects.ImpactFrame)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
+local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 
@@ -34,6 +37,10 @@ local FOLLOW_THROUGH = 0.12
 local BODY = 1
 local WALL_HEIGHTS = { -1, 1 }
 local MAX_DASH_SPEED = 120
+-- A body without every joint, such as an R6 one, is searched again only this often.
+local RESCAN = 0.5
+-- How often the nearest Stalker is noted, so the killing hit still knows it after the server has removed it.
+local THREAT_SECONDS = 0.1
 
 export type Controller = {
     init: () -> (),
@@ -45,6 +52,8 @@ export type Controller = {
 }
 type Body = { character: Model, root: BasePart, humanoid: Humanoid }
 type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
+type Threat = { position: Vector3, blocks: { ImpactFrame.Block }, notedAt: number }
+type Defeat = { character: Model, startedAt: number, stage: string }
 type Playing = { name: string, startedAt: number, seconds: number, holds: boolean }
 
 local KEYS: { [Enum.KeyCode]: string } = {
@@ -95,8 +104,10 @@ function CombatController.new(): Controller
     local lastAttackAt = -math.huge
     local onRefused: (string, string) -> () = function() end
     local remoteGate = RemoteGate.new()
-    local poseCache: { character: Model, joints: { Instance } }? = nil
+    local poseCache: { character: Model, joints: { Instance }, scannedAt: number }? = nil
     local motion = PlayerMotion.new()
+    local threat: Threat? = nil
+    local defeat: Defeat? = nil
     local posedCharacter: Model? = nil
     -- Reused every pose frame so the flourish does not allocate a new input table.
     local motionInput: PlayerMotion.Input = {
@@ -201,7 +212,7 @@ function CombatController.new(): Controller
 
     local function poseJoints(character: Model): { Instance }
         local cached = poseCache
-        if cached and cached.character == character and #cached.joints >= 3 then
+        if cached and cached.character == character and (#cached.joints >= PoseJoints.count or os.clock() - cached.scannedAt < RESCAN) then
             local stale = false
             for _, joint in cached.joints do
                 if joint.Parent == nil then
@@ -219,8 +230,11 @@ function CombatController.new(): Controller
                 table.insert(joints, joint)
             end
         end
-        poseCache = { character = character, joints = joints }
-        table.clear(layers)
+        poseCache = { character = character, joints = joints, scannedAt = os.clock() }
+        -- An older body is scanned again and again. Its joints still hold what was written over them.
+        if not cached or cached.character ~= character then
+            table.clear(layers)
+        end
         return joints
     end
 
@@ -355,6 +369,69 @@ function CombatController.new(): Controller
     end
 
     -- Before each physics step: the next part of a dodge, the turn toward the aim and the pose.
+    local function noteThreat(body: Body, now: number)
+        if threat and now - threat.notedAt < THREAT_SECONDS then
+            return
+        end
+        local nearest: Model?, least = nil, math.huge
+        for enemyId in living do
+            local model = findEnemy(enemyId)
+            local root = model and model.PrimaryPart
+            local distance = if root then (root.Position - body.root.Position).Magnitude else math.huge
+            if distance < least then
+                nearest, least = model, distance
+            end
+        end
+        local root = nearest and nearest.PrimaryPart
+        if not nearest or not root then
+            return
+        end
+        local blocks: { ImpactFrame.Block } = {}
+        for _, part in nearest:GetChildren() do
+            if part:IsA("BasePart") and part.Transparency < 1 then
+                table.insert(blocks, { size = part.Size, frame = part.CFrame })
+            end
+        end
+        threat = { position = root.Position, blocks = blocks, notedAt = now }
+    end
+
+    -- Holds the killing hit for an instant and then lets the body drop. True while a defeat is on screen.
+    local function showDefeat(body: Body?, now: number): boolean
+        local current = defeat
+        if not current then
+            return false
+        end
+        if not body or body.character ~= current.character then
+            ImpactFrame.hide()
+            defeat, threat = nil, nil
+            return false
+        end
+        local root, humanoid = body.root, body.humanoid
+        local stage = DefeatMotion.stage(now - current.startedAt, GuiService.ReducedMotionEnabled)
+        local isNew = stage ~= current.stage
+        current.stage = stage
+        if stage ~= "Limp" then
+            root.AssemblyLinearVelocity = Vector3.zero
+            if isNew then
+                local animator = humanoid:FindFirstChildOfClass("Animator")
+                local tracks: { AnimationTrack } = if animator then animator:GetPlayingAnimationTracks() else {}
+                for _, track in tracks do
+                    track:AdjustSpeed(0)
+                end
+                if stage ~= "Hold" then
+                    ImpactFrame.show(stage, root, if threat then threat.blocks else {})
+                end
+            end
+        elseif isNew then
+            ImpactFrame.hide()
+            local away = if threat then root.Position - threat.position else Vector3.zero
+            local look = root.CFrame.LookVector
+            local throw = Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z, GuiService.ReducedMotionEnabled))
+            Ragdoll.drop(body.character, root, humanoid, throw)
+        end
+        return true
+    end
+
     local function step(deltaTime: number)
         local now = os.clock()
         local due = ActionGate.step(gate, now)
@@ -362,6 +439,10 @@ function CombatController.new(): Controller
             send(due)
         end
         local body = getBody()
+        if showDefeat(body, now) then
+            dash, facing, playing = nil, nil, nil
+            return
+        end
         if not body then
             dash, facing, playing = nil, nil, nil
             poseCache = nil
@@ -374,6 +455,9 @@ function CombatController.new(): Controller
             -- A replacement character, including the Sanctuary respawn, must not keep a leftover floor cue.
             PlayerMotion.leaveRun(motion)
             posedCharacter = body.character
+        end
+        if fighting then
+            noteThreat(body, now)
         end
         local root, humanoid = body.root, body.humanoid
         local current = dash
@@ -474,7 +558,11 @@ function CombatController.new(): Controller
         if type(update) ~= "table" or type(update.enemies) ~= "table" then
             return
         end
-        PlayerMotion.watchRun(motion, update)
+        local isNewDefeat = PlayerMotion.watchRun(motion, update)
+        local fallen = if isNewDefeat then getBody() else nil
+        if fallen then
+            defeat = { character = fallen.character, startedAt = os.clock(), stage = "" }
+        end
         if update.runId ~= runId then
             runId = update.runId
             gate = ActionGate.new()
@@ -494,6 +582,7 @@ function CombatController.new(): Controller
         fighting = update.phase == "Combat" or update.phase == "Boss"
         if fighting and body then
             CombatEffects.prepare(body.character)
+            ImpactFrame.prepare(body.character)
         elseif not fighting then
             letGo()
             gate.queued = nil

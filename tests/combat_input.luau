@@ -482,6 +482,13 @@ test("combat poses only name cached joints", function()
     end
 end)
 
+test("the joint cache is complete only when every joint has arrived", function()
+    equal(PoseJoints.count, 5)
+    for _, joint in { "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder" } do
+        equal(PoseJoints.wanted(joint), true, joint)
+    end
+end)
+
 test("a ghost copy skips a part that cannot be cloned", function()
     equal(CloneGuard.usable(true, {}), true)
     equal(CloneGuard.usable(false, {}), false)

@@ -41,6 +41,8 @@ export type State = {
     floor: number?,
     phase: string?,
     playedFloor: number?,
+    -- Kept for a new body, so a repeated report never shows the same defeat twice.
+    defeatedRun: string?,
     scratch: { [string]: Joint },
     rest: { [string]: Joint },
     cuePose: { [string]: Joint },
@@ -123,6 +125,7 @@ local function new(): State
         floor = nil,
         phase = nil,
         playedFloor = nil,
+        defeatedRun = nil,
         scratch = joints(),
         rest = joints(),
         cuePose = joints(),
@@ -335,12 +338,13 @@ local function cueAdvance(state: State, floor: number)
 end
 
 -- Reads a RunChanged snapshot. The flourish waits for Cleared / Conquest and never starts in Combat or Boss.
-local function watchRun(state: State, update: any)
+-- True the first time a run reports its defeat.
+local function watchRun(state: State, update: any): boolean
     if type(update) ~= "table" or type(update.runId) ~= "string" or type(update.floor) ~= "number" then
-        return
+        return false
     end
     if type(update.phase) ~= "string" or update.floor ~= update.floor then
-        return
+        return false
     end
     local previousRun = state.runId
     if previousRun ~= nil and previousRun ~= update.runId then
@@ -354,21 +358,24 @@ local function watchRun(state: State, update: any)
         if state.cue ~= "None" then
             clearCue(state)
         end
-        return
+        return false
     end
     if update.phase == "Defeat" then
         -- Floor flourish never shares the body with defeat. Death itself is owned elsewhere.
         clearCue(state)
-        return
+        local isNew = state.defeatedRun ~= update.runId
+        state.defeatedRun = update.runId
+        return isNew
     end
     if update.phase ~= "Cleared" and update.phase ~= "Conquest" then
-        return
+        return false
     end
     -- Same floor already played this clear, including a held settle. Repeated snapshots do not restart it.
     if state.playedFloor == update.floor then
-        return
+        return false
     end
     cueAdvance(state, update.floor)
+    return false
 end
 
 local function applyCue(moved: { [string]: Joint }, cue: { [string]: Joint }, weight: number)
