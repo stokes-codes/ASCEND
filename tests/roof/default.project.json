@@ -1,0 +1,16 @@
+{
+  "name": "ASCEND Roof QA",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "ServerArt": {"$path": "../../src/server/Art"},
+      "PreviewRooms": {"$path": "PreviewRooms.server.luau"}
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Art": {"$path": "../../src/client/Art"},
+        "PreviewVault": {"$path": "PreviewVault.client.luau"}
+      }
+    }
+  }
+}
