@@ -416,3 +416,16 @@ animation, attack swings, Stalker motion, remotes, Types and live Bootstrap
 are unchanged. Headless animation tests cover the beats, checkpoints, reduced
 motion and pose-table reuse. Studio visual preview and playtest remain open.
 Live Bootstrap stays inactive.
+
+### Locked skill and power-up procedural animations — draft
+
+Client-only presentation for the still-locked `Skill2`, `Skill3` and `Ultimate`
+slots on Flame, Lightning and Frost, plus power-up / relic / elemental surge
+flourishes. Player offsets stay on `Motor6D.Transform`. Stalker `Weld.C1`
+motion, server `Weld.C0`, combat timing, tells and authority are unchanged.
+`Basic`, `Skill1`, `Block`, `Parry` and Dodge poses are untouched. Dead and
+stunned snapshots suppress the new casts and flourishes. Slice 0 still rejects
+the locked actions as `Unavailable`; no new combat keys were bound. Headless
+`tests/animation.luau` covers every new clip, flourish, reduced motion, table
+reuse, and regression of the unlocked poses. Studio visual preview and
+playtest remain open. Live Bootstrap stays inactive.
