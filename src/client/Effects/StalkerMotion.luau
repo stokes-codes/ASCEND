@@ -1,8 +1,9 @@
 --!strict
--- The movement a Stalker shows between and on top of the server's poses: breathing, walking, follow-through, stagger,
--- hits, rising and falling. Plain numbers, no Roblox instances. StalkerAnimator puts them on the body.
--- A tell belongs to the server: a hit flinch stops at once, and the other added motion fades to 0 while one is shown.
--- The strike itself is the server's blend into StalkerRecover. This file draws the slash or slam on top of that.
+-- The movement a Stalker shows between and on top of the server's poses: breathing, walking, an idle-to-hunt alert,
+-- follow-through, stagger, hits, rising and falling. Plain numbers, no Roblox instances. StalkerAnimator puts them
+-- on the body. A tell belongs to the server: a hit flinch stops at once, and the other added motion fades to 0
+-- while one is shown. The strike itself is the server's blend into StalkerRecover. This file draws the slash or
+-- slam on top of that.
 local MotionMath = require("./MotionMath")
 
 local TAU = math.pi * 2
@@ -23,6 +24,10 @@ local SETTLE_AT = 0.24
 local SETTLE = 0.21
 local STAND_AT = 0.16
 local STAND = 0.29
+local ALERT_SECONDS = 0.32
+local ALERT_IN = 0.08
+local HUNT_SPEED = 2
+local STILL_WALK = 0.22
 
 export type Motion = {
     -- Upper body in degrees. Positive pitch leans back, like `lean` in StalkerPose.
@@ -39,6 +44,7 @@ export type Motion = {
 export type State = {
     time: number, stride: number, walk: number, pose: string, before: string, attack: string,
     free: number, recover: number, recoverAge: number, stagger: number, staggerAge: number, flinchAge: number,
+    alertAge: number, hunting: boolean,
     motion: Motion,
 }
 export type Input = { deltaTime: number, speed: number, pose: string, age: number, reduced: boolean }
@@ -56,6 +62,7 @@ local function new(seed: number): State
     return {
         time = seed * 1.3, stride = seed * 2.4, walk = 0, pose = "Idle", before = "Idle", attack = "",
         free = 1, recover = 0, recoverAge = 0, stagger = 0, staggerAge = 0, flinchAge = math.huge,
+        alertAge = math.huge, hunting = false,
         motion = blank(),
     }
 end
@@ -137,10 +144,22 @@ local function step(state: State, input: Input): Motion
     if state.pose ~= "Stagger" then
         state.stagger = math.max(0, state.stagger - fade)
     end
+    local wasWalk = state.walk
     state.walk = MotionMath.approach(state.walk, math.min(input.speed / MOVE_SPEED, 1), deltaTime / START_WALKING)
     if idle then
         state.stride += input.speed * deltaTime / STRIDE * TAU
     end
+    -- Stationary idle into a hunt: one crouch and head-snap. Rise-from-floor is not an aggro.
+    local huntingNow = idle and input.speed >= HUNT_SPEED
+    if huntingNow and not state.hunting and wasWalk < STILL_WALK and input.age >= RISE_SECONDS then
+        state.alertAge = 0
+    end
+    if huntingNow then
+        state.hunting = true
+    elseif not idle or input.speed < 0.6 then
+        state.hunting = false
+    end
+    state.alertAge += deltaTime
 
     local free, walk = state.free, state.walk
     local swing = math.sin(state.stride) * walk * free
@@ -165,6 +184,22 @@ local function step(state: State, input: Input): Motion
     motion.leftLeg = swing * LEFT_STEP
     motion.rightLeg = -swing * RIGHT_STEP
     motion.dim = free * (1 - walk) * 0.15 * (1 + breath)
+
+    -- Alert rides on idle/hunt only. `free` already fades it out before a tell pose is exact.
+    if state.alertAge < ALERT_SECONDS and free > 0 then
+        local age = state.alertAge
+        local live = if age < ALERT_IN then MotionMath.smooth(age / ALERT_IN)
+            else 1 - MotionMath.smooth((age - ALERT_IN) / (ALERT_SECONDS - ALERT_IN))
+        local scale = live * free * (if input.reduced then 0.5 else 1)
+        motion.pitch -= 9 * scale
+        motion.drop += 0.22 * scale
+        motion.head -= 6 * scale
+        motion.headYaw += 16 * scale
+        motion.headRoll -= 4 * scale
+        motion.leftArm -= 8 * scale
+        motion.rightArm += 10 * scale
+        motion.yaw += 5 * scale
+    end
 
     -- The server's recover pose is the strike. This is the slash or slam that rides on it, then the stand-up.
     if state.recover > 0 then

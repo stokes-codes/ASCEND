@@ -426,3 +426,22 @@ animation, attack swings, Stalker motion, remotes, Types and live Bootstrap
 are unchanged. Headless animation tests cover the beats, checkpoints, reduced
 motion and pose-table reuse. Studio visual preview and playtest remain open.
 Live Bootstrap stays inactive.
+
+### Floor 1 procedural animation polish — draft
+
+Client-only remaining Floor 1 motion on `Motor6D.Transform` for the player and
+`Weld.C1` for the Stalker. `StateChanged.isStunned` layers a head/torso sway
+and slumped shoulders. A held Block that the server drops, including a mana
+break, plays a short guard-break recoil. Standing idle adds a small breath and
+weight shift. Entering `Combat` / `Boss` plays a short ready-up. A Sanctuary
+`powerId` change attunes Flame, Lightning or Frost with distinct silhouettes
+and is skipped if the id is unchanged or combat starts. A Stalker leaving
+stationary idle for a hunt plays a crouch and head-snap that fades out during
+`StalkerSwipe` / `StalkerLunge`. The floor-cleared / checkpoint flourish never
+plays or persists when `health <= 0`, `Humanoid.Health <= 0`, or the phase is
+`Defeat`, including a concurrent `Cleared` snapshot. Attack swings, PR #75
+Stalker attacks, defeat/ragdoll, Types, remotes, `StalkerBody.luau`,
+`Bootstrap.server.luau` and `Slice0UI.luau` stay unchanged. Headless animation
+tests cover the new beats, reduced motion, tell fade-out, dead-player
+suppression and table reuse. Studio visual preview and playtest remain open.
+Live Bootstrap stays inactive.
