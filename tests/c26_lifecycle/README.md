@@ -28,6 +28,31 @@ peer pending and the replacement on Floor 1. Only the peer's own confirmation
 can advance or finish its run. These 50 cases add 300 simulated settlements
 including earlier floors, for 365 total. The calls are sequential.
 
+## Isolated Studio handoff
+
+Build a disposable local place from the repository root.
+
+```sh
+rojo build tests/c26_lifecycle/studio.project.json -o /tmp/C26ReceiptTest.rbxlx
+```
+
+1. Open that file in Studio. Use Server & Clients with exactly two clients.
+   Do not sync it to the game or publish it. It includes only the fake
+   model, catalog and two test scripts.
+2. Wait for the server to print `C26 close only the client named ...`.
+   Close that named client, leaving the server and the other client running.
+   The initial client messages must be Committed and Pending. Each wait has
+   a 90-second deadline. If a client never joined, restart the test.
+3. The remaining client must report Pending → StillPending → Advanced.
+   Check server Output for `C26 PASS` and two fake settlements. Record any
+   timeout or script error. Stop the test when finished.
+
+Player removal and phase observations use real Studio clients. The server
+creates a replacement model session for the same owner, waits half a second,
+then replays the old callback. That replacement is simulated. The peer
+observes test attributes only. A real reconnect, game HUD and production
+storage are outside this fixture.
+
 ## Limits and handoff
 
 This is an acceptance model, outside Rojo. Its in-memory table assumes a

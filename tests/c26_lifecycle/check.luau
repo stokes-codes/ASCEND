@@ -3,88 +3,21 @@
 local catalog = require("../solo/Catalog")
 local trace = require("../solo/Trace")
 
-type Record = {owner: number, confirmed: boolean}
-type Store = {[string]: Record}
-type Session = {owner: number, run: string, floor: number, pending: string?, live: boolean}
-local records: Store = {}
-local sessions: {[number]: Session?} = {}
-local events: {trace.Event} = {}
-local writes = 0
-local serial = 0
+local model = require("./Model")(function(floor: number): boolean
+    return catalog.floors[floor].temporaryBoss == true
+end)
+local start, detach, key = model.start, model.detach, model.key
+local resolve, reconcile, acknowledge = model.resolve, model.reconcile, model.acknowledge
+local sessions, records, events = model.sessions, model.records, model.events
 
-local function key(s: Session): string
-    return `{s.owner}/{s.run}/{s.floor}`
-end
-
-local function emit(s: Session, phase: string, settled: boolean?)
-    table.insert(events, {run=s.run, floor=s.floor, phase=phase, settled=settled})
-end
-
-local function start(owner: number): Session
-    assert(not sessions[owner])
-    for _, record in records do
-        assert(record.owner ~= owner or record.confirmed, "resolve outstanding receipt before retry")
-    end
-    serial += 1
-    local s: Session = {owner=owner, run=`attempt-{serial}`, floor=1, live=true, pending=nil}
-    sessions[owner] = s
-    emit(s, "Combat")
-    return s
-end
-
-local function detach(s: Session)
-    if sessions[s.owner] == s then sessions[s.owner] = nil end
-    s.live = false
-end
-
--- Model the two independent failure windows after a durable victory record.
-local function reconcile(owner: number, id: string, loseReply: boolean): boolean
-    local record = records[id]
-    if not record or record.owner ~= owner then return false end
-    if not record.confirmed then
-        record.confirmed = true
-        writes += 1
-    end
-    return not loseReply
-end
-
-local function resolve(s: Session, id: string, won: boolean): boolean
-    if sessions[s.owner] ~= s or not s.live or s.pending or key(s) ~= id then return false end
-    if won then
-        assert(not records[id])
-        records[id] = {owner=s.owner, confirmed=false}
-        s.pending = id
-    else
-        emit(s, "Defeat")
-        emit(s, "Sanctuary")
-        detach(s)
-    end
-    return true
-end
-
-local function acknowledge(s: Session, id: string): boolean
-    if sessions[s.owner] ~= s or s.pending ~= id or not records[id].confirmed then return false end
-    s.pending = nil
-    if catalog.floors[s.floor].temporaryBoss then
-        emit(s, "Conquest", true)
-        emit(s, "Sanctuary")
-        detach(s)
-    else
-        emit(s, "Cleared", true)
-        s.floor += 1
-        emit(s, if catalog.floors[s.floor].temporaryBoss then "Boss" else "Combat")
-    end
-    return true
-end
-
-local function win(s: Session)
+local function win(s: typeof(start(0)))
     local id = key(s)
-    local before = writes
+    local before = model.writes()
     assert(resolve(s, id, true))
     assert(not resolve(s, id, false) and not acknowledge(s, id))
     assert(not reconcile(s.owner+1, id, false))
     assert(not reconcile(s.owner, id, true))
-    assert(reconcile(s.owner, id, false) and writes == before + 1)
+    assert(reconcile(s.owner, id, false) and model.writes() == before + 1)
     assert(acknowledge(s, id))
     assert(not acknowledge(s, id) and not resolve(s, id, true))
 end
@@ -100,7 +33,7 @@ for loss = 1, #catalog.floors do
     assert(not retry.live)
 end
 trace(events)
-assert(writes == 35) -- 10 retained pre-defeat clears plus 25 successful retry floors
+assert(model.writes() == 35) -- 10 retained pre-defeat clears plus 25 successful retry floors
 
 -- Disconnect traces are intentionally incomplete and are outside Trace's grammar.
 table.clear(events)
@@ -109,7 +42,7 @@ for _, afterCommit in {false, true} do
         local old = start(20)
         for _ = 1, floor-1 do win(old) end
         local id = key(old)
-        local before = writes
+        local before = model.writes()
         assert(resolve(old, id, true))
         if afterCommit then assert(not reconcile(old.owner, id, true)) end
         detach(old)
@@ -123,7 +56,7 @@ for _, afterCommit in {false, true} do
             end
         end
         assert(found == (if afterCommit then 0 else 1))
-        assert(reconcile(old.owner, id, false) and writes == before + 1)
+        assert(reconcile(old.owner, id, false) and model.writes() == before + 1)
         local fresh = start(old.owner)
         assert(fresh.floor == 1 and not acknowledge(old, id) and not resolve(fresh, id, true))
         detach(old)
@@ -137,10 +70,10 @@ detach(abandoned)
 local fresh = start(30)
 assert(not resolve(abandoned, stale, true) and not records[stale])
 assert(not reconcile(30, stale, false) and fresh.floor == 1)
-assert(writes == 65)
+assert(model.writes() == 65)
 
 -- Keep a second owner mid-receipt while the first disconnects and rejoins.
-local pairedStart = writes
+local pairedStart = model.writes()
 local cases = 0
 for _, afterCommit in {false, true} do
     for left = 1, #catalog.floors do
@@ -149,7 +82,7 @@ for _, afterCommit in {false, true} do
             for _ = 2, left do win(old) end
             for _ = 2, right do win(peer) end
             local x, y = key(old), key(peer)
-            local before = writes
+            local before = model.writes()
             assert(resolve(old, x, true) and resolve(peer, y, true))
             assert(not reconcile(peer.owner, x, false) and not reconcile(old.owner, y, false))
             assert(not records[x].confirmed and not records[y].confirmed)
@@ -163,7 +96,7 @@ for _, afterCommit in {false, true} do
             assert(sessions[old.owner] == replacement and replacement.floor == 1)
             assert(peer.live and peer.pending == y and peer.floor == right and not records[y].confirmed)
             assert(reconcile(peer.owner, y, false) and acknowledge(peer, y))
-            assert(writes == before + 2 and not acknowledge(peer, y))
+            assert(model.writes() == before + 2 and not acknowledge(peer, y))
             assert(if catalog.floors[right].temporaryBoss then not peer.live else peer.live and peer.floor == right + 1)
             detach(peer)
             detach(replacement)
@@ -171,5 +104,5 @@ for _, afterCommit in {false, true} do
         end
     end
 end
-assert(cases == 50 and writes - pairedStart == 300)
+assert(cases == 50 and model.writes() - pairedStart == 300)
 print("C26 passed five defeat/retry pairs, ten disconnect windows and 50 paired cases (365 fake settlements)")
