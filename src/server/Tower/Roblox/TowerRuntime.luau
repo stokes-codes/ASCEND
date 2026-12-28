@@ -48,7 +48,7 @@ export type Runtime = {
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
-type Slot = { index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3? }
+type Slot = { index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3?, gateModel: Model? }
 
 local function getLiving(player: Player): (Model?, BasePart?)
     local character = player.Character
@@ -92,7 +92,7 @@ local function create(hooks: Hooks): Runtime
                 else Greybox.createArena(origin, folder)
             -- The client finds its own room by this.
             arena.model:SetAttribute("EncounterId", encounterId)
-            slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil }
+            slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil }
         end,
         enterArena = function(player: Player, encounterId: string): boolean
             local character = getLiving(player)
@@ -107,7 +107,14 @@ local function create(hooks: Hooks): Runtime
             local slot, at = slots[encounterId], Gates[floor]
             local ground = slot.origin + Vector3.new(at[1], at[2], at[3])
             slot.gate = ground
-            GateBuilder.create(ground, floor + 1, slot.arena.model)
+            slot.gateModel = GateBuilder.create(ground, floor + 1, slot.arena.model)
+        end,
+        crossGate = function(encounterId: string, seconds: number)
+            local gate = slots[encounterId].gateModel
+            if gate then
+                -- The player's screen plays the crossing when it sees this.
+                gate:SetAttribute("Crossing", seconds)
+            end
         end,
         checkGate = function(player: Player, encounterId: string): "Waiting" | "Through" | "Gone"
             local character, root = getLiving(player)

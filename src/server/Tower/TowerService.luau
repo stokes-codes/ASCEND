@@ -31,6 +31,8 @@ export type World = {
     openGate: (encounterId: string, floor: number) -> (),
     -- "Gone" when the character died or is missing.
     checkGate: (player: Player, encounterId: string) -> "Waiting" | "Through" | "Gone",
+    -- The player has stepped in and leaves this floor in `seconds`.
+    crossGate: (encounterId: string, seconds: number) -> (),
 }
 export type Dependencies = {
     combat: {
@@ -78,6 +80,8 @@ type Run = {
     goesHome: boolean,
     -- The way up waits for the player to walk through it.
     gateOpen: boolean,
+    -- When a player who stepped into the gate arrives on the next floor.
+    crossesAt: number?,
     enemies: { EnemySnapshot },
     -- Set by a win.
     reward: Reward?,
@@ -134,6 +138,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         local now = world.now()
         run.phase = phase
         run.gateOpen = false
+        run.crossesAt = nil
         run.goesHome = phase == "Defeat" or run.floor >= top
         run.leavesAt = now
             + (if phase == "Defeat" then Tuning.defeatDelay
@@ -218,10 +223,14 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             world.openGate(run.encounterId, run.floor)
         end
         local gate = if run.gateOpen then world.checkGate(player, run.encounterId) else "Through"
-        if gate == "Through" then
-            goUp(player, run)
-        elseif gate == "Gone" then
+        local crossesAt = run.crossesAt
+        if gate == "Gone" then
             endRun(player, run)
+        elseif not run.gateOpen or (crossesAt and world.now() >= crossesAt) then
+            goUp(player, run)
+        elseif gate == "Through" and not crossesAt then
+            run.crossesAt = world.now() + Tuning.gateSeconds
+            world.crossGate(run.encounterId, Tuning.gateSeconds)
         end
     end
 
@@ -287,6 +296,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             leavesAt = 0,
             goesHome = false,
             gateOpen = false,
+            crossesAt = nil,
             enemies = {},
             reward = nil,
         }

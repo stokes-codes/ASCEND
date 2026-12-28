@@ -68,6 +68,7 @@ local function tower(options: any?): any
             call(`check {player.name} {encounterId}`)
             return t.gate
         end,
+        crossGate = function(encounterId: string, seconds: number) call(`cross {encounterId} {seconds}`) end,
     }, {
         combat = {
             GetCombatState = function(_player: any) return if t.combatReady then { health = 100 } else nil end,
@@ -679,7 +680,7 @@ test("leaving without a run is harmless", function()
 end)
 
 -- Going up (docs/MILESTONE_1_FIVE_FLOOR.md, provisional)
-test("a win below the last floor leads to the next one after 4 seconds, in the same run", function()
+test("a win below the last floor leads to the next one, in the same run", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
     local first = t.begin()
     t.service.OnEncounterCleared(first)
@@ -690,10 +691,16 @@ test("a win below the last floor leads to the next one after 4 seconds, in the s
     equal(last(t).phase, "Cleared")
     equal(t.count("open"), 1)
     t.calls = {}
-    t.play(104.1)
+    t.play(105.4)
     local second = last(t).encounterId
+    -- The gate is looked at every frame.
+    for index = #t.calls, 1, -1 do
+        if t.calls[index] == `check Ada {first}` then
+            table.remove(t.calls, index)
+        end
+    end
     equal(table.concat(t.calls, "; "),
-        `gate {first} 1; check Ada {first}; open {second} 2; enter Ada {second}; bind Ada {second}; enemies {second} 2 7; close {first}`)
+        `gate {first} 1; cross {first} 1.2; open {second} 2; enter Ada {second}; bind Ada {second}; enemies {second} 2 7; close {first}`)
     equal(last(t).phase, "Combat")
     equal(last(t).floor, 2)
     equal(last(t).runId, "run1")
@@ -709,7 +716,7 @@ test("each floor pays its own reward once, and the last one goes home", function
         equal(last(t).floor, floor)
         t.service.OnEncounterCleared(last(t).encounterId)
         equal(last(t).returnsAt, if floor == 5 then t.now + 5 else nil)
-        t.play(t.now + 5.1)
+        t.play(t.now + 6)
         equal(#t.grants, floor)
         equal(t.grants[floor].xp, xp[floor])
         equal(t.grants[floor].gold, gold[floor])
@@ -723,18 +730,18 @@ test("Skip is refused between floors", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
     refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
-    t.play(104.1)
+    t.play(105.4)
     equal(last(t).floor, 2)
     equal(t.count("spawn"), 0)
 end)
 test("a defeat on a later floor ends the run, keeps earlier rewards and starts over at Floor 1", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
-    t.play(104.1)
+    t.play(105.4)
     t.service.OnPlayerDefeated(t.player, last(t).encounterId)
     equal(last(t).phase, "Defeat")
     equal(last(t).floor, 2)
-    t.play(106.2)
+    t.play(107.5)
     equal(t.count("spawn Ada"), 1)
     equal(t.count("close"), 2)
     equal(#t.grants, 1)
@@ -756,7 +763,7 @@ test("an unpaid win does not lead further up, and the reward stays owed", functi
     local t = tower({ lastFloor = 5, gate = "Through", grantResult = { ok = false, reason = "Unavailable" } })
     local id = t.begin()
     t.service.OnEncounterCleared(id)
-    t.play(104.1)
+    t.play(105.4)
     equal(t.count("open"), 1)
     goesHome(t)
     t.grantResult = { ok = true }
@@ -768,7 +775,7 @@ test("a player whose character is gone between floors goes home", function()
     t.service.OnEncounterCleared(t.begin())
     t.play(103)
     t.loaded = false
-    t.play(104.1)
+    t.play(105.4)
     equal(t.count("bind"), 1)
     t.loaded = true
     goesHome(t)
@@ -779,14 +786,14 @@ test("a next floor that cannot start sends the player home", function()
         t.service.OnEncounterCleared(t.begin())
         t.play(103)
         t[broken] = { ok = false, reason = "Unavailable" }
-        t.play(104.1)
+        t.play(105.4)
         equal(t.count("unbind"), if broken == "spawnResult" then 2 else 1, broken)
         t[broken] = { ok = true }
         goesHome(t)
     end
 end)
 test("leaving between floors or on a later one closes every arena", function()
-    for _, at in { 102, 104.1 } do
+    for _, at in { 102, 104.5, 105.4 } do
         local t = tower({ lastFloor = 5, gate = "Through" })
         t.service.OnEncounterCleared(t.begin())
         t.play(at)
@@ -814,7 +821,7 @@ test("the first win on a floor opens a gate and waits for the player", function(
     equal(t.count("open"), 1)
     refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
     t.gate = "Through"
-    t.play(400.1)
+    t.play(401.4)
     equal(last(t).phase, "Combat")
     equal(last(t).floor, 2)
     equal(t.count("open"), 2)
@@ -824,18 +831,19 @@ end)
 test("a floor whose gate was used goes up by the timer, also in a later run", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
-    t.play(104.1)
+    t.play(105.4)
     equal(last(t).floor, 2)
     t.service.OnPlayerDefeated(t.player, last(t).encounterId)
-    t.play(107)
+    t.play(108)
     t.gate = "Waiting"
     t.service.OnEncounterCleared(t.begin())
-    t.play(111.1)
+    t.play(112.1)
     equal(last(t).floor, 2)
+    equal(t.count("cross"), 1)
     equal(t.count("gate"), 1)
     -- Floor 2 is still new.
     t.service.OnEncounterCleared(last(t).encounterId)
-    t.play(116)
+    t.play(117)
     equal(last(t).floor, 2)
     equal(t.count("gate"), 2)
 end)
@@ -849,7 +857,7 @@ test("a gate that was never used stays new, and every player has their own", fun
     goesHome(t)
     t.gate = "Through"
     t.service.OnEncounterCleared(last(t).encounterId)
-    t.play(108.3)
+    t.play(109.6)
     equal(last(t).floor, 2)
     t.gate = "Waiting"
     t.service.OnEncounterCleared(t.begin(t.other))
@@ -866,6 +874,33 @@ test("dying at the gate ends the run and keeps the reward", function()
     equal(#t.grants, 1)
     goesHome(t)
 end)
+test("the player crosses a gate for 1.2 seconds, even if they step back out of it", function()
+    local t = tower({ lastFloor = 5 })
+    local first = t.begin()
+    t.service.OnEncounterCleared(first)
+    t.play(110)
+    t.gate = "Through"
+    t.play(110.1)
+    equal(t.count(`cross {first} 1.2`), 1)
+    t.gate = "Waiting"
+    t.play(111.1)
+    equal(last(t).phase, "Cleared")
+    equal(t.count("open"), 1)
+    t.play(111.4)
+    equal(last(t).phase, "Combat")
+    equal(last(t).floor, 2)
+    equal(t.count("cross"), 1)
+end)
+test("dying while crossing ends the run and keeps the reward", function()
+    local t = tower({ lastFloor = 5, gate = "Through" })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(104.5)
+    equal(t.count("cross"), 1)
+    t.gate = "Gone"
+    t.play(104.6)
+    equal(#t.grants, 1)
+    goesHome(t)
+end)
 test("an unpaid win opens no gate", function()
     local t = tower({ lastFloor = 5, grantResult = { ok = false, reason = "Unavailable" } })
     t.service.OnEncounterCleared(t.begin())
@@ -876,7 +911,7 @@ end)
 test("leaving at the gate closes the arena, and a rejoined player starts new", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
-    t.play(104.1)
+    t.play(105.4)
     t.service.HandlePlayerLeaving(t.player)
     equal(t.count("open"), t.count("close"))
     t.gate = "Waiting"

@@ -527,6 +527,8 @@ local function route(state: State, event: any, now: number): Result
 		onRun(state, result, event.snapshot, now)
 	elseif event.kind == "Tell" then
 		onTell(state, result, event.snapshot, now)
+	elseif event.kind == "Portal" then
+		tryPlay(state, result, "PortalEnter", now)
 	elseif event.kind == "Ui" then
 		onUi(state, result, event, now)
 	elseif event.kind == "VoiceEnded" and type(event.cueId) == "string" then

@@ -31,6 +31,7 @@ local KEYS: { [Enum.KeyCode]: string } = {
 export type Controller = {
 	init: () -> (),
 	start: () -> (),
+	enterPortal: () -> (),
 	setMasterVolume: (value: number) -> number,
 	setSfxVolume: (value: number) -> number,
 	setUiVolume: (value: number) -> number,
@@ -475,6 +476,9 @@ function AudioController.new(): Controller
 	local controller: Controller = {
 		init = init,
 		start = start,
+		enterPortal = function()
+			dispatch({ kind = "Portal" })
+		end,
 		setMasterVolume = function(value: number): number
 			local nextValue = Router.setVolume(state, "master", value)
 			applyVolumes()

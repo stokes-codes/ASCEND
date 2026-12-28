@@ -28,7 +28,7 @@ local function addPart(gate: Model, name: string, size: Vector3, at: CFrame, col
 end
 
 -- `ground` is the middle of the threshold. The gate faces the entrance of the room.
-local function create(ground: Vector3, nextFloor: number, parent: Instance)
+local function create(ground: Vector3, nextFloor: number, parent: Instance): Model
     local gate = Instance.new("Model")
     gate.Name = "Gate"
     local at = CFrame.new(ground)
@@ -63,6 +63,8 @@ local function create(ground: Vector3, nextFloor: number, parent: Instance)
     -- In the doorway: above it, the floor name on the screen would cover it.
     sign.StudsOffsetWorldSpace = Vector3.new(0, 1, 0)
     sign.AlwaysOnTop = true
+    -- Across the longest room, and not from the next arena.
+    sign.MaxDistance = 100
     sign.LightInfluence = 0
     local words = Instance.new("TextLabel")
     words.Size = UDim2.fromScale(1, 1)
@@ -75,6 +77,7 @@ local function create(ground: Vector3, nextFloor: number, parent: Instance)
     words.Parent = sign
     sign.Parent = veil
     gate.Parent = parent
+    return gate
 end
 
 return table.freeze({ create = create, reach = REACH })
