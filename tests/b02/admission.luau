@@ -7,12 +7,14 @@ type Disk = {receipts: {[string]: Receipt}, xp: number, gold: number, writes: nu
 type Step = "admit" | "xp" | "gold"
 type Fault = "before" | "lost" | "none"
 local steps: {Step} = {"admit", "xp", "gold"}
-local clear: Ticket = {id="floor1", xp=48, gold=40}
+local clear: Ticket = {id="runA:floor1", xp=48, gold=40}
 
 local function blank(): Disk
     return {receipts={}, xp=0, gold=0, writes=0}
 end
 
+-- One atomic profile key holds both balances and all receipt flags.
+-- Splitting these across keys would invalidate this model.
 -- Each call observes the latest committed record, never a server cache.
 -- Both a dropped write and a lost reply look ambiguous to the caller.
 local function update(d: Disk, t: Ticket, step: Step, fault: Fault): string
@@ -39,14 +41,19 @@ local function update(d: Disk, t: Ticket, step: Step, fault: Fault): string
 end
 
 -- Reconnect discards all request state. Only saved amounts can be used.
-local function reconnect(d: Disk)
+local function reconnect(d: Disk, cut: Step?, fault: Fault?): boolean
     for id, r in d.receipts do
         local t = {id=id, xp=r.xp, gold=r.gold}
         for _, step: Step in steps do
+            if step == cut and fault and fault ~= "none" then
+                assert(update(d, t, step, fault) == "Unknown")
+                return false
+            end
             local outcome = update(d, t, step, "none")
             assert(outcome == "Saved" or outcome == "Duplicate")
         end
     end
+    return true
 end
 
 local function settled(d: Disk)
@@ -76,6 +83,28 @@ for cut = 1, 3 do
         else
             settled(d)
         end
+    end
+end
+
+-- The admission reply was lost. Interrupt the recovering server at
+-- either component, then reconnect twice using only committed state.
+for _, fault: Fault in faults do
+    for i = 2, 3 do
+        local d = blank()
+        assert(update(d, clear, "admit", "lost") == "Unknown")
+        assert(not reconnect(d, steps[i], fault))
+        local committed = if fault == "lost" then i else i-1
+        assert(d.writes == committed)
+        assert(d.xp == (if committed >= 2 then 48 else 0))
+        assert(d.gold == (if committed == 3 then 40 else 0))
+        if committed == 1 then
+            assert(update(d, clear, "gold", "none") == "PendingXP")
+            assert(not reconnect(d, "xp", "before") and d.writes == 1)
+        end
+        assert(reconnect(d))
+        settled(d)
+        assert(reconnect(d))
+        settled(d)
     end
 end
 
@@ -114,4 +143,12 @@ end
 assert(disk.writes == 1 and disk.xp == 0 and disk.gold == 0)
 reconnect(disk)
 settled(disk)
-print("B02: 6 crash cases, 20 two-server orders, mismatch and ordering checks passed. Pre-admission gap reproduced.")
+-- A new server-issued encounter ID distinguishes a second Floor 1 win.
+local second: Ticket = {id="runB:floor1", xp=48, gold=40}
+assert(update(disk, second, "admit", "none") == "Saved")
+assert(update(disk, clear, "admit", "none") == "Duplicate")
+assert(reconnect(disk))
+assert(reconnect(disk))
+assert(disk.receipts[second.id].paidGold and disk.receipts[clear.id].paidGold)
+assert(disk.xp == 96 and disk.gold == 80 and disk.writes == 6)
+print("B02: 6 crash cases, 4 interrupted recoveries, 20 two-server orders and distinct clears passed. Pre-admission gap reproduced.")
