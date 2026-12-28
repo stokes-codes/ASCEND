@@ -306,7 +306,7 @@ project to a temporary folder and writes `ASCEND-C13-QA.rbxlx` locally.
 Keep this file disconnected from Rojo and do not publish it.
 
 Run `luau tests/c13/waves.luau` to check both waves and cancellation locally.
-Run the Studio file in Play, then separately with Server & Clients set to 2.
+Run the Studio file in Play. Defer Server & Clients until multiplayer resumes.
 Leave controls alone. Filter Output for `[C13 QA]` and require all four lines
 per player. Stop or End Session after each test.
 
@@ -324,6 +324,20 @@ Missing lines fail acceptance. Compare Join flags with server Replay timestamps.
 An overdue payment observation measures client visibility, not storage latency.
 The fixture uses in-memory profiles. Test actual input, disconnect during a wave,
 mobile layout, audio, animation and persistence independently.
+
+#### Solo join retry after a silent request
+
+Run `python3 tests/c13/build.py --miss-first-request`. Open
+`ASCEND-Solo-Retry.rbxlx` disconnected from Rojo. Never publish it.
+Use Play with Output filtered to `[C13 QA]`. After Dropped Join, expect Join
+sent 1, Request accepted, Silent join request, then Join sent 2 about three
+seconds later. Expect a second acceptance, State received and all four PASS
+lines. Stop Play. The extra timestamp on PASS join recovery marks HUD readiness.
+Compare the server-time readings for client send, server acceptance, observer
+receipt and HUD readiness. Allow for clock synchronization and scheduling.
+The server cooldown is two seconds. The HUD deliberately waits three seconds.
+The fixture suppresses a reply after consuming a server cooldown slot. The
+CLI test separately delays a real first reply until after recovery.
 
 #### Studio evidence (2026-12-28 UTC)
 

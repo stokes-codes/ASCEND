@@ -765,9 +765,26 @@ do
     now += 3
     net.RequestSnapshot.OnServerEvent.fire(one, {version = 1})
     assert(#snapshots == 3 and #net.RunChanged.messages == 0)
+    -- Lose the first response too. The second request must respect both cooldowns.
+    local missed = table.remove(snapshots)
+    assert(missed.owner == one and missed.value.revision > lostJoin.value.revision)
+    local firstSent = now
+    now += 1.75
+    assert(not ui.shouldRequestInitialSnapshot(false, 4.75, now, firstSent, true, 1))
+    net.RequestSnapshot.OnServerEvent.fire(one, {version = 1})
+    assert(#snapshots == 2, "early join retry reached the client")
+    now += 0.25
+    assert(not ui.shouldRequestInitialSnapshot(false, 5, now, firstSent, true, 1))
+    now += 1
+    assert(ui.shouldKeepInitialSnapshotRetry(false, true, 6, 1))
+    assert(ui.shouldRequestInitialSnapshot(false, 6, now, firstSent, true, 1))
+    net.RequestSnapshot.OnServerEvent.fire(one, {version = 1})
+    assert(#snapshots == 3 and #net.RunChanged.messages == 0)
     local replay = table.remove(snapshots)
-    assert(replay.owner == one and replay.value.revision > lostJoin.value.revision)
+    assert(replay.owner == one and replay.value.revision > missed.value.revision)
+    assert(not ui.shouldKeepInitialSnapshotRetry(true, true, 6, 2))
     assert(ui.isCurrent(revisions, "state", replay.value))
+    assert(not ui.isCurrent(revisions, "state", missed.value), "delayed reply overwrote join")
     assert(not ui.isCurrent(revisions, "state", lostJoin.value), "stale join accepted")
     net.StartRun.OnServerEvent.fire(two, {modeId = "Solo"})
     local refusal = net.RequestRejected.messages[1]
