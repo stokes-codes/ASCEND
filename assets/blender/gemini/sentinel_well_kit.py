@@ -73,10 +73,16 @@ PILLARS = (("NW", -22.0, 22.0), ("NE", 22.0, 22.0), ("SW", -22.0, -22.0), ("SE",
 
 COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float]], ...] = (
     ("Proxy_Floor", (0.0, 0.0, -1.0), (90.0, 90.0, 2.0)),
-    ("Proxy_NorthWall", (0.0, 46.0, 14.0), (94.0, 2.0, 28.0)),
-    ("Proxy_SouthWall", (0.0, -46.0, 14.0), (94.0, 2.0, 28.0)),
-    ("Proxy_WestWall", (-46.0, 0.0, 14.0), (2.0, 94.0, 28.0)),
-    ("Proxy_EastWall", (46.0, 0.0, 14.0), (2.0, 94.0, 28.0)),
+    # Perimeter walls aligned flush with visible bay/gate inner faces at +/-44.0 (88 x 88 interior; 19-stud rush lanes).
+    ("Proxy_NorthWall", (0.0, 45.0, 14.0), (92.0, 2.0, 28.0)),   # inner Y = +44.0
+    ("Proxy_SouthWall", (0.0, -45.0, 14.0), (92.0, 2.0, 28.0)),  # inner Y = -44.0
+    ("Proxy_WestWall", (-45.0, 0.0, 14.0), (2.0, 92.0, 28.0)),   # inner X = -44.0
+    ("Proxy_EastWall", (45.0, 0.0, 14.0), (2.0, 92.0, 28.0)),    # inner X = +44.0
+    # Corner pier proxies reaching inward to +/-41.0 (Claude 8144736303).
+    ("Proxy_Corner_NW", (-44.0, 44.0, 14.0), (6.0, 6.0, 28.0)),
+    ("Proxy_Corner_NE", (44.0, 44.0, 14.0), (6.0, 6.0, 28.0)),
+    ("Proxy_Corner_SW", (-44.0, -44.0, 14.0), (6.0, 6.0, 28.0)),
+    ("Proxy_Corner_SE", (44.0, -44.0, 14.0), (6.0, 6.0, 28.0)),
 ) + tuple((f"Proxy_Pillar_{n}", (x, y, 12.0), (6.0, 6.0, 24.0)) for n, x, y in PILLARS)
 
 
@@ -103,7 +109,7 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
     ModuleDef("well_pillar", "Cover", (6.0, 6.0, 24.0), 260, "Thick #8C8496 gothic pillar with bevelled base/cap, reads as cover without hiding the boss."),
     ModuleDef("well_wall_bay", "Room", (30.0, 2.4, 28.0), 330, "High charcoal wall bay with a monumental recessed pointed arch and thin gold well-rim."),
     ModuleDef("well_wall_corner", "Room", (6.0, 6.0, 28.0), 80, "Corner pier closing the square."),
-    ModuleDef("well_south_gate", "Room", (14.0, 2.4, 16.0), 260, "South entry arch, clear 10x12 opening."),
+    ModuleDef("well_south_gate", "Room", (30.0, 2.4, 28.0), 320, "Full-bay south entry wall closing X in [-15, 15] around clear 10x12 opening."),
     ModuleDef("well_vault_rib", "RoofVisual", (90.0, 2.0, 4.0), 120, "Plain cross rib at Z = 28..32, separate RoofVisual."),
 )
 
@@ -190,17 +196,26 @@ def _make_mat(name: str, hex_code: str, roughness: float = 0.85, metallic: float
     return mat
 
 
+def _enforce_outward_normals(faces: Sequence[Any], center: Sequence[float]) -> None:
+    c = Vector(center)
+    for f in faces:
+        f.normal_update()
+        out = f.calc_center_median() - c
+        if out.length > 1e-8 and f.normal.dot(out) < 0.0:
+            f.normal_flip()
+
+
 def _add_box(bm: Any, center: Sequence[float], size: Sequence[float], rot: Sequence[float] = (0.0, 0.0, 0.0), mat_idx: int = 0) -> None:
     m = Matrix.Translation(Vector(center)) @ Euler(rot, "XYZ").to_matrix().to_4x4() @ Matrix.Diagonal((size[0], size[1], size[2], 1.0))
     ret = bmesh.ops.create_cube(bm, size=1.0, matrix=m)
     vset = set(ret["verts"])
-    for f in bm.faces:
-        if all(v in vset for v in f.verts):
-            f.material_index = mat_idx
+    faces = [f for f in bm.faces if all(v in vset for v in f.verts)]
+    for f in faces:
+        f.material_index = mat_idx
+    _enforce_outward_normals(faces, center)
 
 
 def _finalize(name: str, bm: Any, mats: Sequence[Any]) -> Any:
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name + "_Mesh")
     bm.to_mesh(mesh)
     bm.free()
@@ -246,9 +261,16 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     out["well_wall_corner"] = _finalize("well_wall_corner", bm, [mats["wall"], mats["arch"]])
 
     bm = bmesh.new()
-    _add_box(bm, (-6, 0, 8), (2, 2.4, 16), mat_idx=0)
-    _add_box(bm, (6, 0, 8), (2, 2.4, 16), mat_idx=0)
-    _add_box(bm, (0, 0, 14), (14, 2.4, 4), mat_idx=1)
+    # Full 30-stud bay wall closing X in [-15, -7] and [+7, +15] (zero gap to SouthBay_1/2; Claude 8144736303).
+    _add_box(bm, (-11.0, -0.6, 14.0), (8.0, 1.2, 28.0), mat_idx=0)
+    _add_box(bm, (11.0, -0.6, 14.0), (8.0, 1.2, 28.0), mat_idx=0)
+    _add_box(bm, (0.0, -0.6, 22.0), (14.0, 1.2, 12.0), mat_idx=0)
+    # Gate jambs & lintel (clear 10x12 opening; inner face Y_world = -44.2).
+    _add_box(bm, (-6.0, -0.3, 8.0), (2.0, 1.8, 16.0), mat_idx=0)
+    _add_box(bm, (6.0, -0.3, 8.0), (2.0, 1.8, 16.0), mat_idx=0)
+    _add_box(bm, (0.0, -0.3, 14.0), (14.0, 1.8, 4.0), mat_idx=1)
+    # Continuous top cornice aligned with SouthBay_1/2 (Y_world = -45.4..-43.8).
+    _add_box(bm, (0.0, 0.2, 27.2), (30.0, 1.6, 1.6), mat_idx=1)
     out["well_south_gate"] = _finalize("well_south_gate", bm, [mats["wall"], mats["arch"]])
 
     bm = bmesh.new()
