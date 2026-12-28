@@ -316,6 +316,16 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 - [ ] Test real client arrival, missed initial snapshots (C13 pending), two
   Studio clients, victory timing and input devices. Durability remains a gate.
 
+### Floor 1 Block and hit-reaction motion
+
+Client-only presentation on `cursor/floor1-block-hit-anims-a4fe`. Player Block brace, blocked-hit absorb, Parry
+window and successful deflection, plus player and Stalker hit flinches. During a Stalker wind-up the hit flinch
+stops immediately, and walking, idle, recovery and stagger motion fade out over 0.18 s so the tell can settle on
+the server pose. Reduced Motion halves those angles. Server combat timing, damage, hitboxes, tells, Types, remotes,
+StalkerBody, Bootstrap and Slice0UI are unchanged. Headless `tests/animation.luau` covers the cues. Studio visual
+preview and playtest remain open. Blocked-hit absorb follows the server `isBlocking` snapshots, not the local
+Block key. Rear-hit flinch while Blocking is still a proposal for Joshua.
+
 ### G01 follow-up after #53
 
 Static follow-up for the six Low notes on merged PR #53. G01 owner and status stay

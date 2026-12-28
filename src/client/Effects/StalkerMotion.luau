@@ -1,7 +1,7 @@
 --!strict
 -- The movement a Stalker shows between and on top of the server's poses: breathing, walking, follow-through, stagger,
 -- hits, rising and falling. Plain numbers, no Roblox instances. StalkerAnimator puts them on the body.
--- A tell belongs to the server: everything here fades to 0 while one is shown, except a small jolt when hit.
+-- A tell belongs to the server: a hit flinch stops at once, and the other added motion fades to 0 while one is shown.
 -- The strike itself is the server's blend into StalkerRecover. This file draws the slash or slam on top of that.
 local MotionMath = require("./MotionMath")
 
@@ -16,7 +16,7 @@ local BREATH_SECONDS = 3.2
 local FADE_OUT, FADE_IN = 0.18, 0.25
 local START_WALKING = 0.2
 local RISE_SECONDS, RISE_DEPTH = 0.6, 3.4
-local FLINCH, FLINCH_IN_POSE = 14, 0.3
+local FLINCH = 16
 -- Recover lasts 0.45 s on the server. The slash or slam lives in that window, then settles.
 local STRIKE = 0.12
 local SETTLE_AT = 0.24
@@ -180,7 +180,11 @@ local function step(state: State, input: Input): Motion
         local age = state.staggerAge
         motion.roll += state.stagger * (12 * math.exp(-7 * age) * math.sin(age * TAU * 3.5) + 0.8 * math.sin(age * 5))
     end
-    motion.pitch += FLINCH * MotionMath.mix(FLINCH_IN_POSE, 1, free) * MotionMath.jolt(state.flinchAge)
+    -- Wind-ups stay the server's pose. A hit still reads once the tell has ended.
+    if not isTell then
+        local scale = if input.reduced then 0.5 else 1
+        motion.pitch += FLINCH * MotionMath.mix(0.3, 1, free) * MotionMath.jolt(state.flinchAge) * scale
+    end
     if not isTell and input.age < RISE_SECONDS then
         local left = 1 - MotionMath.smooth(input.age / RISE_SECONDS)
         motion.rise = -RISE_DEPTH * left

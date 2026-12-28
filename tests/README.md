@@ -292,13 +292,17 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 4. Sustain the fault through the 30-second backoff cap. Record what the
    player sees and whether controls recover after removing the fault.
 
-The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
-during a tell, swipe and lunge recovers draw distinct slash and slam follow-through, reduced motion halves those
-angles, recover interruptions stay continuous, steps follow the distance covered, reactions are short and nothing
-jumps between frames. Motion tables are reused. It also covers the three-beat floor-cleared flourish, distinct
-25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay after a Sanctuary reset, reduced-motion
-scaling and reused player pose tables. A defeat is shown once: an impact frame, then a limp body thrown away from the
-attacker. It does not cover joints, welds or how the result looks. Those need Studio.
+The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement fades
+to 0 during a tell, a hit flinch stops as soon as the tell starts, swipe and lunge recovers draw distinct slash and
+slam follow-through, reduced motion halves those angles, recover interruptions stay continuous, steps follow the
+distance covered, reactions are short and nothing jumps between frames. Motion tables are reused. Player checks
+cover the fight-ready guard, a held Block brace, a blocked-hit absorb against the held guard, a Parry window and
+successful deflection, an open hit flinch, Reduced Motion, pose-table reuse and a clean reset. It also covers the
+three-beat floor-cleared flourish, distinct 25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay
+after a Sanctuary reset, reduced-motion scaling and reused player pose tables. A defeat is shown once:
+an impact frame, then a limp body thrown away from the attacker. It does not cover joints, welds or how the result
+looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
+a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.
 
 ### C13 missed snapshot test
 
