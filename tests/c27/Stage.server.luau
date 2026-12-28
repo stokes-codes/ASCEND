@@ -26,6 +26,19 @@ local function join(player: Player)
     local function characterAdded(character: Model)
         local root = character:WaitForChild("HumanoidRootPart",10)
         if not root or not root:IsA("BasePart") or player.Character ~= character or not stage.Parent then return end
+        -- CharacterAdded can precede the engine's initial spawn placement.
+        local deadline = os.clock() + 10
+        while not character:IsDescendantOf(workspace) do
+            if player.Character ~= character or not stage.Parent then return end
+            if os.clock() >= deadline then
+                warn("[C27] Character never entered Workspace",player.Name)
+                return
+            end
+            task.wait()
+        end
+        task.wait()
+        if player.Character ~= character or not stage.Parent or not character:IsDescendantOf(workspace)
+            or not root:IsDescendantOf(character) then return end
         local body: BasePart = root
         local function block(pos: Vector3, size: Vector3, color: Color3, name: string, wedge: boolean?): BasePart
             local part: BasePart = if wedge then Instance.new("WedgePart") else Instance.new("Part")
@@ -56,11 +69,13 @@ local function join(player: Player)
             local prompt = Instance.new("ProximityPrompt")
             prompt.ObjectText, prompt.ActionText = label, action
             prompt.RequiresLineOfSight = false
-            prompt.MaxActivationDistance = 9
+            -- The Choir gallery starts four studs from each Cantor marker.
+            local reach = if pos.Y == 3 then 4 else 9
+            prompt.MaxActivationDistance = reach
             prompt.Parent = p
             prompt.Triggered:Connect(function(who)
                 if who ~= player or player.Character ~= character or p.Parent ~= stage then return end
-                if (body.Position-p.Position).Magnitude > 11 then return end
+                if (body.Position-p.Position).Magnitude > reach then return end
                 p:Destroy()
                 callback()
             end)
@@ -110,7 +125,9 @@ local function join(player: Player)
                 stage:SetAttribute("Room",title)
                 stage:SetAttribute("Wave",run.wave())
                 print("[C27]",player.Name,title,"Wave",run.wave())
-                button(entry+v(6,0,0),red,title,"Simulate defeat",function()
+                -- Leave the player outside the defeat prompt when arriving.
+                local offset = if index == 3 then v(0,0,-12) else v(12,0,0)
+                button(entry+offset,red,title,"Simulate defeat",function()
                     if run.defeat() then render(true,entry) end
                 end)
                 for key, actor in run.live do

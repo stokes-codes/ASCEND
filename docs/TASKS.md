@@ -402,7 +402,7 @@ unchanged. No Studio playtest is claimed.
 
 ### C27 staging — Original Astra
 
-[Isolated five-floor rehearsal](../tests/c27/README.md) in draft. CLI trace, fake confirmations and Rojo isolation checked. Studio traversal, two clients, assets and production approvals pending. QA-03 owns general audits.
+[Isolated five-floor rehearsal](../tests/c27/README.md) in draft. CLI trace, fake confirmations and Rojo isolation checked. Claude identified a spawn race in Studio. Placement now waits for Workspace. Rerun joins, resets, prompt reach and two clients on the revised draft. Assets and production approvals remain pending. QA-03 owns general audits.
 
 ### A02 integration — Original Astra
 

@@ -17,7 +17,7 @@ rojo build tests/c27/studio.project.json -o /tmp/C27TowerRehearsal.rbxlx
 ```
 
 1. Open the generated file in Studio, leave the live Rojo connection alone
-   and press Play. Open Output. Walk within nine studs of a glowing marker
+   and press Play. Open Output. Walk within nine studs of a glowing marker (four on the Choir galleries)
    and use its prompt. Teal clears one test actor. Red simulates defeat.
 2. Clear the two pairs in Cinder Landing. Check that no gold prompt appears
    between waves. Confirm the fake receipt at the last marker to reach Floor 2.
@@ -28,10 +28,20 @@ rojo build tests/c27/studio.project.json -o /tmp/C27TowerRehearsal.rbxlx
    jump onto both side galleries to reach the Cantors and clear the Warden.
    Confirm the Well's single test boss. Expect Conquest and Sanctuary in
    Output. Retry starts on Floor 1.
-5. Try red on Floor 2. Expect Defeat and Sanctuary with no Floor 2 confirmation.
+5. Check red is out of reach on arrival. Walk 12 studs to the right on Floor 2 and try red. Expect Defeat and Sanctuary with no Floor 2 confirmation.
    Reset starts a new rehearsal. In Server & Clients with two players, leave
    one player on Floor 2 while the other clears, resets or leaves. Verify
    independent folders and cleanup in Workspace. Capture any unreachable prompt.
+
+## Spawn regression
+
+[Claude’s Studio test](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8160802649)
+found that the engine could overwrite the first move on 52d972c. The stage
+now waits for Workspace parenting and one scheduler step, then rechecks
+character ownership. On first join, reset and falling off the Span, verify
+the avatar lands at Floor 1 and stays there. Repeat with
+two clients. Confirm a player below the Choir gallery cannot clear its
+marker from the ground. The earlier Studio pass used a patched copy.
 
 ## Integration boundaries
 
