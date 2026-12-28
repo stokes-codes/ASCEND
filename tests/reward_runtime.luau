@@ -277,11 +277,16 @@ late.stop()
 -- Explicit publication rejection after polling stops. Retry only the push.
 -- Success at this boundary does not prove delivery over the network.
 local reject, schedulerDown = true, false
+local pausePush = false
 local recipients: {any} = {}
 local outbound = Runtime.new(journal, function(_, run)
     table.insert(timers, run)
     if schedulerDown then error("timer failed after registration") end
 end, function(recipient)
+    if pausePush then
+        coroutine.yield()
+        return false
+    end
     if reject then return false end
     table.insert(recipients, recipient)
     return true
@@ -319,11 +324,35 @@ assert(reports[#reports] == "PublishScheduleFailed" and #timers == 1)
 schedulerDown, reject = false, false
 tick()
 assert(#recipients == 2 and #timers == 0)
+-- A newer refresh supersedes a yielded publisher for the same session.
+pausePush = true
+assert(outbound.recover(71))
+local stalePush = coroutine.create(tick)
+assert(coroutine.resume(stalePush) and coroutine.status(stalePush) == "suspended")
+local priorFailures = #reports
+assert(outbound.recover(71))
+pausePush = false
+finishRead(stalePush)
+assert(#reports == priorFailures and #timers == 1)
+tick()
+assert(#recipients == 3 and recipients[3] == successor and #timers == 0)
 reject = true
 assert(outbound.recover(71))
 tick()
 outbound.stop()
 reject = false
 tick()
-assert(#recipients == 2 and #timers == 0 and writes == beforeLate + 1)
+assert(#recipients == 3 and #timers == 0 and writes == beforeLate + 1)
+-- A synchronous scheduler must not recurse into the rejected publication.
+local inlineCalls = 0
+local inlineRuntime = Runtime.new(journal, function(seconds, run)
+    if seconds == 0 then table.insert(timers, run) else run() end
+end, function(_)
+    inlineCalls += 1
+    return false
+end, function(_, reason) table.insert(reports, reason) end)
+assert(inlineRuntime.join(successor))
+tick()
+assert(inlineCalls == 1 and #timers == 0 and reports[#reports] == "PublishScheduleFailed")
+inlineRuntime.stop()
 print("Reward runtime checks passed")
