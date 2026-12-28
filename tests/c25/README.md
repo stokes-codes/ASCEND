@@ -102,3 +102,20 @@ and (±28,3,0) respectively for this rehearsal. The Warden stays at (0,0,-12).
 The footprint test uses the four stone boxes and excludes ramp and gallery
 edges. It does not establish live player spacing or wall continuity. Verify
 in Studio after collision proxy orientation and ramp joins are reviewed.
+
+### Floor 4 traversal handoff
+
+The future adapter must provide AshCantor Body.hasFloor(from, to) from
+[#100 bbe32ae](https://github.com/stokes-codes/ASCEND/pull/100). The hook is
+optional for flat rooms. On both galleries, check support along the path
+at the current walkable height. Return false for an unsupported drop even
+when the lower well floor is directly below. Return true for a connected
+walkable ramp in either direction. Keep the inner edge open for bolts.
+
+In Studio, put the player in the center and each Cantor at X ±28, Y 3.
+Verify it stops before the inner edge at |X| 24, stays supported during
+a backstep, and traverses each ramp without jumping. Check the boundary
+between the ramp and platform in both directions. A floor check cannot
+repair a wall collision gap or a reversed visual ramp. The 2-stud lookahead
+is provisional. Separately check the #111 Stalker activation rule against a
+stationary player and after movement or parry. Do not apply it to Cantors.
