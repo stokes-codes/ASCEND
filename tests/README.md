@@ -330,11 +330,14 @@ an impact frame, then a limp body thrown away from the attacker. It does not cov
 looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
 a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.
 
-The audio check covers the client cue table, event-to-cue routing, volume and mute math, rapid-trigger
-suppression, voice caps, playbackSpeed/pitchJitter bounds and teardown. It also fails if combat cues
-reuse the rejected engine clips such as `impact_water.mp3`. It does not play Sound instances or prove
-mix, latency or device output. Those need Studio. Sanctuary ambience stays silent until an original
-bed is assigned.
+The audio check covers the client cue table, event-to-cue routing, volume and mute math, named mix
+presets, rapid-trigger suppression, reduced-repetition playbackSpeed cycling, voice caps and slot
+reuse, missing/empty/invalid asset skips, playbackSpeed/pitchJitter bounds and teardown. It also
+fails if combat cues reuse the rejected engine clips such as `impact_water.mp3`. Planned Floor 1
+and cutscene hooks stay silent while their asset IDs are empty. The check does not play Sound
+instances or prove mix, latency or device output. Those need Studio. Sanctuary ambience stays
+silent until an original bed is assigned. See `docs/audio/CUE_MANIFEST.md` and
+`docs/audio/AUDITION_CHECKLIST.md`.
 
 ### C13 missed snapshot test
 

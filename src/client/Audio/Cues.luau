@@ -58,6 +58,8 @@ local SFX = table.freeze({
 	uiClose = "rbxasset://sounds/switch.wav",
 	-- Sanctuary stays silent until an original bed exists.
 	sanctuary = "",
+	-- Planned Floor 1 / cutscene slots stay empty until verified licensed IDs exist.
+	planned = "",
 })
 
 local function cue(
@@ -115,6 +117,21 @@ local LIST: { Cue } = {
 	cue("UiClose", "ui", 0.40, false, 0.08, 1, SFX.uiClose, false, 1.00, 0.00, true, "Built-in UI shrink-close"),
 	cue("SanctuaryAmbience", "ambience", 0.22, true, 0.00, 1, SFX.sanctuary, false, 1.00, 0.00, true, "Silent Sanctuary fallback until an original bed exists"),
 	cue("Floor1Ambience", "ambience", 0.18, true, 0.00, 1, SFX.floor1, false, 1.00, 0.00, false, "ProSoundEffects Afterworld rumbling ambience, subtle loop"),
+	-- Mute-safe planned hooks. Empty assetId skips playback without throwing.
+	cue("FootstepStone", "sfx", 0.34, false, 0.12, 2, SFX.planned, true, 1.00, 0.04, true, "Planned stone footstep; silent until a licensed ID is assigned"),
+	cue("FootstepAsh", "sfx", 0.32, false, 0.12, 2, SFX.planned, true, 0.98, 0.04, true, "Planned ash footstep; silent until a licensed ID is assigned"),
+	cue("FootstepMetal", "sfx", 0.36, false, 0.12, 2, SFX.planned, true, 1.02, 0.03, true, "Planned metal footstep; silent until a licensed ID is assigned"),
+	cue("FootstepWood", "sfx", 0.34, false, 0.12, 2, SFX.planned, true, 0.97, 0.04, true, "Planned wood footstep; silent until a licensed ID is assigned"),
+	cue("ChestOpen", "sfx", 0.58, false, 0.20, 1, SFX.planned, true, 0.96, 0.02, true, "Planned chest open; silent until a licensed ID is assigned"),
+	cue("RewardGrant", "sfx", 0.52, false, 0.20, 1, SFX.planned, false, 1.00, 0.00, true, "Planned reward confirm; silent until a licensed ID is assigned"),
+	cue("CutsceneStinger", "sfx", 0.70, false, 0.40, 1, SFX.planned, false, 1.00, 0.00, true, "Planned cutscene stinger; silent until a licensed ID is assigned"),
+	cue("KeeperChime", "sfx", 0.48, false, 0.30, 1, SFX.planned, false, 1.00, 0.00, true, "Planned Keeper chime; silent until a licensed ID is assigned"),
+	cue("BossIntroHit", "sfx", 0.76, false, 0.40, 1, SFX.planned, false, 0.92, 0.00, true, "Planned boss intro hit; silent until a licensed ID is assigned"),
+	cue("VoiceKeeper", "sfx", 0.80, false, 0.20, 1, SFX.planned, false, 1.00, 0.00, true, "Proposal-only Keeper voice slot; gated on STORY-01 copy lock, Joshua approval, and Creator Hub upload"),
+	cue("VoiceBossCinderlock", "sfx", 0.82, false, 0.20, 1, SFX.planned, false, 1.00, 0.00, true, "Proposal-only Cinderlock intro voice slot; gated on STORY-01 copy lock, Joshua approval, and Creator Hub upload"),
+	cue("VoiceBossGlasscrown", "sfx", 0.82, false, 0.20, 1, SFX.planned, false, 1.00, 0.00, true, "Proposal-only Glasscrown intro voice slot; gated on STORY-01 copy lock, Joshua approval, and Creator Hub upload"),
+	cue("VoiceBossRiftmason", "sfx", 0.82, false, 0.20, 1, SFX.planned, false, 1.00, 0.00, true, "Proposal-only Riftmason intro voice slot; gated on STORY-01 copy lock, Joshua approval, and Creator Hub upload"),
+	cue("VoiceBossUncrowned", "sfx", 0.82, false, 0.20, 1, SFX.planned, false, 1.00, 0.00, true, "Proposal-only Uncrowned intro voice slot; gated on STORY-01 copy lock, Joshua approval, and Creator Hub upload"),
 }
 
 local BY_ID: { [string]: Cue } = {}
@@ -155,6 +172,28 @@ local TELL_CUES: { [string]: string } = {
 }
 table.freeze(TELL_CUES)
 
+-- Planned mute-safe hooks. Tests fail if any of these is missing or playable.
+local PLANNED: { string } = table.freeze({
+	"FootstepStone",
+	"FootstepAsh",
+	"FootstepMetal",
+	"FootstepWood",
+	"ChestOpen",
+	"RewardGrant",
+	"CutsceneStinger",
+	"KeeperChime",
+	"BossIntroHit",
+	"VoiceKeeper",
+	"VoiceBossCinderlock",
+	"VoiceBossGlasscrown",
+	"VoiceBossRiftmason",
+	"VoiceBossUncrowned",
+})
+
+-- Discrete jitter units so consecutive plays of the same cue can avoid the
+-- previous PlaybackSpeed. Tests may force a unit; runtime cycles this list.
+local VARIATION_UNITS: { number } = table.freeze({ 0, 0.85, -0.85, 0.45, -0.45, 1, -1 })
+
 -- Engine clips Joshua's playtest rejected for combat. UI may still use the clicks.
 local FORBIDDEN_COMBAT: { string } = table.freeze({
 	"impact_water.mp3",
@@ -175,6 +214,10 @@ end
 
 local function required(): { string }
 	return REQUIRED
+end
+
+local function planned(): { string }
+	return PLANNED
 end
 
 local function tellCue(tellId: string): string?
@@ -207,6 +250,37 @@ local function playbackRate(cue: Cue, unit: number?): number
 	return math.clamp(base + sample * jitter, SPEED_MIN, SPEED_MAX)
 end
 
+local function variationUnit(step: number, forced: number?): number
+	if type(forced) == "number" and forced == forced then
+		return math.clamp(forced, -1, 1)
+	end
+	local count = #VARIATION_UNITS
+	local index = (math.max(0, math.floor(if type(step) == "number" and step == step then step else 0)) % count) + 1
+	return VARIATION_UNITS[index]
+end
+
+-- Pick the next PlaybackSpeed. When lastRate is set and jitter is non-zero,
+-- skip units that would replay the same speed back-to-back.
+local function nextPlaybackRate(cue: Cue, lastRate: number?, step: number?, forcedUnit: number?): (number, number)
+	local start = if type(step) == "number" and step == step then math.max(0, math.floor(step)) else 0
+	if type(forcedUnit) == "number" and forcedUnit == forcedUnit then
+		return playbackRate(cue, forcedUnit), start
+	end
+	local jitter = if type(cue.pitchJitter) == "number" then cue.pitchJitter else 0
+	local chosenStep = start
+	local rate = playbackRate(cue, variationUnit(chosenStep, nil))
+	if type(lastRate) == "number" and lastRate == lastRate and jitter > 0 then
+		for offset = 0, #VARIATION_UNITS - 1 do
+			local candidateStep = start + offset
+			local candidate = playbackRate(cue, variationUnit(candidateStep, nil))
+			if math.abs(candidate - lastRate) >= 1e-4 then
+				return candidate, candidateStep
+			end
+		end
+	end
+	return rate, chosenStep
+end
+
 local function forbiddenCombat(): { string }
 	return FORBIDDEN_COMBAT
 end
@@ -219,9 +293,12 @@ return table.freeze({
 	get = get,
 	ids = ids,
 	required = required,
+	planned = planned,
 	tellCue = tellCue,
 	assetPlayable = assetPlayable,
 	playbackRate = playbackRate,
+	variationUnit = variationUnit,
+	nextPlaybackRate = nextPlaybackRate,
 	forbiddenCombat = forbiddenCombat,
 	placeholders = placeholders,
 	list = LIST,

@@ -38,6 +38,8 @@ export type Controller = {
 	setMuted: (bus: Router.Bus, muted: boolean) -> boolean,
 	toggleMute: (bus: Router.Bus) -> boolean,
 	getVolumes: () -> { volumes: Router.Volumes, mute: Router.Mute },
+	setPreset: (name: string) -> boolean,
+	getPreset: () -> string,
 	teardown: (reason: string?) -> (),
 }
 
@@ -173,9 +175,11 @@ function AudioController.new(): Controller
 		sound.SoundId = play.assetId
 		sound.Looped = play.looped
 		sound.Volume = play.volume
-		-- Runtime jitter is cosmetic. Headless tests pass a fixed unit into Cues.playbackRate.
-		local unit = if play.pitchJitter > 0 then (math.random() * 2 - 1) else 0
-		sound.PlaybackSpeed = if cue then Cues.playbackRate(cue, unit) else play.playbackSpeed
+		-- Router already chose a bounded PlaybackSpeed, including reduced-repetition cycling.
+		sound.PlaybackSpeed = if type(play.playbackSpeed) == "number" and play.playbackSpeed == play.playbackSpeed
+			then play.playbackSpeed
+			elseif cue then Cues.playbackRate(cue, 0)
+			else 1
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		local ok = pcall(function()
 			sound:Play()
@@ -456,9 +460,13 @@ function AudioController.new(): Controller
 		end))
 
 		currentCharacter = player.Character
-		track(player.CharacterAdded:Connect(function(character)
-			if currentCharacter ~= nil and character ~= currentCharacter then
-				dispatch({ kind = "CharacterRespawn" })
+		track(player.CharacterAdded:Connect(function(character: Model)
+			local previous = currentCharacter
+			if previous ~= nil then
+				local existing: Model = previous
+				if character ~= existing then
+					dispatch({ kind = "CharacterRespawn" })
+				end
 			end
 			currentCharacter = character
 			startAmbient(state.ambient)
@@ -507,6 +515,16 @@ function AudioController.new(): Controller
 		end,
 		getVolumes = function()
 			return Router.snapshotVolumes(state)
+		end,
+		setPreset = function(name: string): boolean
+			local applied = Router.applyPreset(state, name)
+			if applied then
+				applyVolumes()
+			end
+			return applied
+		end,
+		getPreset = function(): string
+			return Router.currentPreset(state)
 		end,
 		teardown = function(reason: string?)
 			dispatch({ kind = reason or "PlayerLeave" })
