@@ -883,6 +883,25 @@ test("the impact frame flashes white and then black before the body goes limp", 
     check(DefeatMotion.IMPACT < TowerTuning.defeatDelay - 1.5, "over a second and a half left to fall")
 end)
 
+test("the kill that clears the floor holds its frame longer than a defeat", function()
+    local finish = DefeatMotion.FINISH
+    check(finish >= DefeatMotion.IMPACT * 1.5 and finish <= 0.4, `lasts {finish}`)
+    local order, last = {}, nil
+    for frame = 0, 60 do
+        local stage = DefeatMotion.stage(frame * FRAME, false, finish)
+        if stage ~= last then
+            table.insert(order, stage)
+            last = stage
+        end
+    end
+    check(table.concat(order, " ") == "White Black Limp", table.concat(order, " "))
+    check(DefeatMotion.stage(finish - 0.01, false, finish) == "Black", "still on screen just before the end")
+    check(DefeatMotion.stage(finish, false, finish) == "Limp", "over at the end")
+    -- The white part does not grow: a longer white screen is harder on the eyes.
+    check(DefeatMotion.stage(DefeatMotion.IMPACT / 2, false, finish) == "Black", "the white part stays short")
+    check(DefeatMotion.stage(0, true, finish) == "Hold", "reduced motion still shows no flash")
+end)
+
 test("reduced motion shows no flash and still holds the hit", function()
     for frame = 0, 60 do
         local stage = DefeatMotion.stage(frame * FRAME, true)
