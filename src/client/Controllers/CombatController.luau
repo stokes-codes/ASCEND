@@ -97,6 +97,16 @@ function CombatController.new(): Controller
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance } }? = nil
     local motion = PlayerMotion.new()
+    local posedCharacter: Model? = nil
+    -- Reused every pose frame so the flourish does not allocate a new input table.
+    local motionInput: PlayerMotion.Input = {
+        deltaTime = 0,
+        forward = 0,
+        side = 0,
+        fighting = false,
+        dodge = nil,
+        reduced = false,
+    }
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
     local wallParams = RaycastParams.new()
@@ -355,9 +365,15 @@ function CombatController.new(): Controller
         if not body then
             dash, facing, playing = nil, nil, nil
             poseCache = nil
-            motion = PlayerMotion.new()
+            posedCharacter = nil
+            PlayerMotion.leaveRun(motion)
             stopGuard()
             return
+        end
+        if posedCharacter ~= body.character then
+            -- A replacement character, including the Sanctuary respawn, must not keep a leftover floor cue.
+            PlayerMotion.leaveRun(motion)
+            posedCharacter = body.character
         end
         local root, humanoid = body.root, body.humanoid
         local current = dash
@@ -402,14 +418,13 @@ function CombatController.new(): Controller
             dodging = if action.name == "Dodge" then progress else nil
         end
         local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
-        local moved = PlayerMotion.step(motion, {
-            deltaTime = deltaTime,
-            forward = -walk.Z,
-            side = walk.X,
-            fighting = fighting,
-            dodge = dodging,
-            reduced = GuiService.ReducedMotionEnabled,
-        })
+        motionInput.deltaTime = deltaTime
+        motionInput.forward = -walk.Z
+        motionInput.side = walk.X
+        motionInput.fighting = fighting
+        motionInput.dodge = dodging
+        motionInput.reduced = GuiService.ReducedMotionEnabled
+        local moved = PlayerMotion.step(motion, motionInput)
         -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
         for _, joint in poseJoints(body.character) do
             local motor = joint :: any
@@ -459,6 +474,7 @@ function CombatController.new(): Controller
         if type(update) ~= "table" or type(update.enemies) ~= "table" then
             return
         end
+        PlayerMotion.watchRun(motion, update)
         if update.runId ~= runId then
             runId = update.runId
             gate = ActionGate.new()
@@ -481,6 +497,8 @@ function CombatController.new(): Controller
         elseif not fighting then
             letGo()
             gate.queued = nil
+            -- A leftover attack pose would sit on top of the floor-cleared flourish.
+            playing = nil
         end
     end
 

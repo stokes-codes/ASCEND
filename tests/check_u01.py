@@ -65,6 +65,36 @@ assert "Emblem" in ui
 assert "StarterBadge" in ui
 assert 'Theme.styleButton(gate, "violet")' in ui
 assert "void" in theme and "violetDeep" in theme and "lilac" in theme
+assert "pearl" in theme and "edge" in theme and "mist" in theme
+assert 'xp = table.freeze({ 214, 216, 220 })' in theme
+assert "function Theme.styleMistPanel" in theme
+assert "function Theme.styleGlassPill" in theme
+assert "function Theme.vitalReadout" in theme
+assert 'name .. "Tag"' in ui
+assert '"HP"' in ui and '"MP"' in ui
+assert "KeybindPill" in ui
+assert "Theme.paintActionIcon" in ui
+assert "function Theme.paintActionIcon" in theme
+assert 'Parry = "ring"' in theme
+assert 'Block = "shield"' in theme
+assert 'kind == "ring"' in theme
+assert "function Theme.rememberActionIconFadeTargets" in theme
+assert "Theme.rememberActionIconFadeTargets(icon)" in theme
+assert "icon:GetDescendants()" not in theme.split("function Theme.setActionIconFade", 1)[1].split("function Theme.shopTabsTop", 1)[0]
+assert 'Theme.applyStroke(track, "silverDeep", 1)' not in ui
+assert "trackStroke.Color = silver" in ui
+assert "function UIState.shouldRequestInitialSnapshot" in state
+assert "function UIState.shouldKeepInitialSnapshotRetry" in state
+assert "UIState.shouldRequestInitialSnapshot" in ui
+assert "UIState.shouldKeepInitialSnapshotRetry" in ui
+assert "task.delay(3, function()" not in ui
+assert 'snapshotRemote:FireServer({ version = 1 })' in ui
+assert "function Theme.resultChromeLayout" in theme
+assert "function Theme.resultChromeFits" in theme
+assert "Theme.resultChromeLayout" in ui
+assert "resultConstraint.MinSize" in ui
+assert "function Theme.shopTabsTop" in theme
+assert "Theme.shopTabsTop(layout.shop.h)" in ui
 assert "function Theme.playTabSwap" in theme
 assert "function Theme.styleTab" in theme
 assert 'Theme.styleButton(shopAction, "violet")' in ui

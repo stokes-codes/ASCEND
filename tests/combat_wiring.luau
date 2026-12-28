@@ -717,6 +717,7 @@ do
         Powers = {StarterPower = "../../Powers/StarterPower"}, Network = {},
     }
     local function loadSessionAdapter()
+        local os = {clock = function() return now end}
         local script = {Parent = {Parent = modules}}
         -- INSERT SESSION_ADAPTER
     end
@@ -831,9 +832,105 @@ do
     departed.Parent = nil
     deferred[2]()
     assert(#snapshots == 6)
+    -- Continue the same server after the first timeout win. The enemy world is
+    -- simulated. Keep the real request adapters, Tower, combat and B01 store.
+    local function exerciseRepeatRuns()
+        local function advance(delta)
+            now += delta
+            heartbeat.fire()
+        end
+        local function start(p)
+            local before = #runs
+            net.StartRun.OnServerEvent.fire(p, {modeId = "Solo"})
+            local msg = runs[#runs]
+            assert(#runs == before + 1 and msg.owner == p and msg.value.phase == "Combat", "start failed")
+            return msg.value
+        end
+        local function skip(p, id)
+            net.SkipReturn.OnServerEvent.fire(p, {runId = id})
+        end
+        local function leave(p)
+            players.PlayerRemoving.fire(p)
+            p.Parent = nil
+        end
+        local function reconnect(p)
+            local replacement = player()
+            replacement.UserId = p.UserId
+            replacement.Character.IsDescendantOf = function() return true end
+            replacement.Character.PivotTo = function() end
+            track(replacement)
+            players.GetPlayers = function() return {replacement, two} end
+            players.PlayerAdded.fire(replacement)
+            deferred[#deferred]()
+            local fresh = snapshots[#snapshots]
+            assert(fresh.owner == replacement and fresh.value.revision == 1 and not fresh.value.powerId)
+            assert(fresh.value.gold == 80 and loads[replacement] == 1)
+            return replacement
+        end
+
+        local firstState, firstRun = #snapshots, #runs
+        local aLoads, bLoads = loads[one], loads[two]
+        net.ChoosePower.OnServerEvent.fire(two, {powerId = "Flame"})
+        local aRun, bRun = start(one), start(two)
+        assert(aRun.runId ~= cleared.runId and aRun.encounterId ~= bRun.encounterId)
+        hooks.onCleared(cleared.encounterId)
+        assert(hooks.getEncounterPlayer(aRun.encounterId) == one, "old clear ended a new run")
+        hooks.onCleared(aRun.encounterId)
+        local win = runs[#runs].value
+        assert(win.runId == aRun.runId and win.returnsAt == now + 5)
+        hooks.hitPlayer(two, 10000, "enemy2")
+        advance(0.25)
+        local defeatAt = now
+        local defeat = runs[#runs].value
+        assert(defeat.phase == "Defeat" and defeat.runId == bRun.runId and not defeat.returnsAt)
+        skip(two, win.runId)
+        skip(one, cleared.runId)
+        advance(0.2)
+        skip(two, bRun.runId)
+        assert(loads[one] == aLoads and loads[two] == bLoads, "invalid Skip caused a spawn")
+        skip(one, win.runId)
+        advance(0.2)
+        skip(one, win.runId)
+        assert(loads[one] == aLoads + 1 and loads[two] == bLoads)
+        advance(defeatAt + 1.99 - now)
+        assert(loads[two] == bLoads, "early defeat return")
+        advance(defeatAt + 2 - now)
+        assert(loads[two] == bLoads + 1, "defeat did not return")
+        advance(4)
+        assert(loads[one] == aLoads + 1 and loads[two] == bLoads + 1, "duplicate return")
+        assert(store.service.GetProfile(one).gold == 80 and store.service.GetProfile(two).gold == 0)
+        for n = firstRun + 1, #runs do
+            local msg = runs[n]
+            assert(msg.value.runId == aRun.runId or msg.value.runId == bRun.runId)
+            assert(msg.owner == (if msg.value.runId == aRun.runId then one else two))
+        end
+        print("Concurrent win/defeat, state sends", #snapshots - firstState, "run sends", #runs - firstRun)
+
+        local abandoned = start(one)
+        local beforeLeave = loads[one]
+        leave(one)
+        hooks.onCleared(abandoned.encounterId)
+        assert(not hooks.getEncounterPlayer(abandoned.encounterId))
+        local fresh = reconnect(one)
+        local count = #snapshots
+        net.RequestSnapshot.OnServerEvent.fire(one, {version = 1})
+        assert(#snapshots == count, "departed client got state")
+        net.ChoosePower.OnServerEvent.fire(fresh, {powerId = "Flame"})
+        local nextRun = start(fresh)
+        assert(nextRun.runId ~= abandoned.runId)
+        hooks.onCleared(abandoned.encounterId)
+        skip(fresh, win.runId)
+        assert(hooks.getEncounterPlayer(nextRun.encounterId) == fresh)
+        advance(6)
+        assert(loads[one] == beforeLeave and loads[fresh] == 1 and store.service.GetProfile(fresh).gold == 80)
+        leave(fresh)
+        print("Repeated runs, Skip replay, disconnect and same-user reconnect passed")
+    end
+    exerciseRepeatRuns()
+    local beforeDisconnect = #deferred
     serverStack.disconnectNetwork()
     players.PlayerAdded.fire(player())
-    assert(#deferred == 2)
+    assert(#deferred == beforeDisconnect)
     for _, name in {"ChoosePower", "StartRun", "CombatAction", "SkipReturn", "RequestSnapshot"} do
         assert(net[name].OnServerEvent.empty())
     end

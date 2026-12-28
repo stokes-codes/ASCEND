@@ -81,20 +81,19 @@ The source describes these mostly by effect. Where it names no answer, the cell 
 
 ## Boss themes
 
-Proposed, not final canon.
+Joshua confirmed the names on 27 Dec 2026. The attacks and tests are still proposals.
 
-| Floor | Theme | Attacks | Tests |
+| Floor | Boss | Attacks | Tests |
 |---|---|---|---|
-| 25 | The Ember Warden | Crescent Swipe, Ember Lunge, Groundbreaker, Ring of Embers | Dodge and punish |
-| 50 | The Mirror Regent | Mirror Shade, Blink Strike, Prism Beam, Echo Sequence | Observation |
-| 75 | The Hollow Architect | Rune Grid, Shadow Gates, Gravity Well, Crumbling Platforms | Positioning |
-| 100 | The Forsaken Sovereign | Phase 1 melee, phase 2 arena control, phase 3 Eclipse Pulse and Tower Judgment with clear safe windows | Not named |
+| 25 | Cinderlock | Crescent Swipe, Ember Lunge, Groundbreaker, Ring of Embers | Dodge and punish |
+| 50 | Glasscrown | Mirror Shade, Blink Strike, Prism Beam, Echo Sequence | Observation |
+| 75 | Riftmason | Rune Grid, Shadow Gates, Gravity Well, Crumbling Platforms | Positioning |
+| 100 | The Uncrowned | Phase 1 melee, phase 2 arena control, phase 3 Eclipse Pulse and Tower Judgment with clear safe windows | Not named |
 
 Later sets of 50 floors bring combinations and variants instead of only more health. The Floor 5 test boss stays separate from these bosses.
 
 ## Open points
 
-1. **Boss names.** [GAME_DESIGN.md](GAME_DESIGN.md) already names Hollow Guardian (1–25), Infernal King (26–50), Soul Collector (51–75) and Fallen Monarch (76–100). Joshua decides which names stay. Until then the names there hold.
-2. **Shorter windows.** The [Slice 0 brief](SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md) says wind-ups do not shrink with the floor, except HollowSentinel phase 3. Shorter windows on higher floors need a decision first.
-3. **Missing answers.** Every "Open" cell needs one before that attack is designed further.
-4. **Colors.** Frost Lance, Spark Chain and Frost Patch must not look like the player's own Frost and Lightning. See the [Milestone 1 brief](MILESTONE_1_VISUAL_AND_TELEGRAPH_BRIEF.md).
+1. **Shorter windows.** The [Slice 0 brief](SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md) says wind-ups do not shrink with the floor, except HollowSentinel phase 3. Shorter windows on higher floors need a decision first.
+2. **Missing answers.** Every "Open" cell needs one before that attack is designed further.
+3. **Colors.** Frost Lance, Spark Chain and Frost Patch must not look like the player's own Frost and Lightning. See the [Milestone 1 brief](MILESTONE_1_VISUAL_AND_TELEGRAPH_BRIEF.md).
