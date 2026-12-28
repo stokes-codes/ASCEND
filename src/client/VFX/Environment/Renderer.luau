@@ -11,6 +11,9 @@ local Workspace = game:GetService("Workspace")
 local Specs = require(script.Parent.Specs)
 
 local FOLDER_NAME = "ASCENDEnvironmentVfx"
+local RING_SEGMENTS = 12
+local RING_THICKNESS = 0.24
+local RING_HEIGHT = 0.06
 
 export type AttachmentHandle = {
 	id: string,
@@ -18,7 +21,7 @@ export type AttachmentHandle = {
 }
 
 export type Controller = {
-	attachKeeperLantern: (position: Vector3) -> AttachmentHandle,
+	attachKeeperLantern: (position: Vector3, lanternPart: BasePart?) -> AttachmentHandle,
 	attachTowerEntrance: (gateCenter: CFrame, width: number?, height: number?) -> AttachmentHandle,
 	attachArenaAtmosphere: (arenaOrigin: Vector3, width: number?, depth: number?) -> AttachmentHandle,
 	playFloorTransition: (position: Vector3) -> (),
@@ -40,6 +43,8 @@ type SteadyEntry = {
 	startedAt: number,
 	instances: { Instance },
 	corePart: Part?,
+	haloPart: Part?,
+	followPart: BasePart?,
 	baseSize: Vector3?,
 	emitter: ParticleEmitter?,
 }
@@ -70,6 +75,21 @@ local function makePart(name: string, size: Vector3, cf: CFrame, color: Color3, 
 	part.Transparency = transparency
 	part.Parent = parent
 	return part
+end
+
+local function findNearbyLanternMesh(nearPos: Vector3): BasePart?
+	local best: BasePart? = nil
+	local bestDist = 8.0
+	for _, desc in Workspace:GetDescendants() do
+		if desc:IsA("BasePart") and (desc.Name == "Lantern" or desc.Name == "KeeperLantern") then
+			local d = (desc.Position - nearPos).Magnitude
+			if d < bestDist then
+				bestDist = d
+				best = desc
+			end
+		end
+	end
+	return best
 end
 
 local function destroyAll(list: { Instance })
@@ -128,9 +148,17 @@ local function new(initial: Specs.OptionsPatch?): Controller
 				local baseSize = entry.baseSize
 				if entry.kind == "Lantern" then
 					local sample = Specs.sampleKeeperLantern(elapsed, opts, sysReduced)
+					local follow = entry.followPart
+					local halo = entry.haloPart
 					if core and core.Parent and baseSize ~= nil then
 						core.Size = baseSize * sample.scale
 						core.Transparency = sample.transparency
+						if follow and follow.Parent then
+							core.CFrame = CFrame.new(follow.Position)
+							if halo and halo.Parent then
+								halo.CFrame = CFrame.new(follow.Position)
+							end
+						end
 					end
 					if emitter and emitter.Parent then
 						emitter.Rate = sample.moteRate
@@ -146,7 +174,7 @@ local function new(initial: Specs.OptionsPatch?): Controller
 					end
 				elseif entry.kind == "Atmosphere" then
 					if emitter and emitter.Parent then
-						emitter.Rate = Specs.scaleRate(5.0, opts, sysReduced)
+						emitter.Rate = Specs.scaleRate(12.0, opts, sysReduced)
 					end
 				end
 			end
@@ -204,7 +232,12 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Texture = texture
 		emitter.Color = ColorSequence.new(toColor3(primary), toColor3(secondary))
-		emitter.LightEmission = if opts.reducedFlashing then 0.35 else 0.75
+		emitter.LightEmission = if opts.reducedFlashing then 0.45 else 0.92
+		emitter.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.6, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 		emitter.Size = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, sizeStart),
 			NumberSequenceKeypoint.new(1, sizeEnd),
@@ -227,33 +260,59 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		end)
 	end
 
+	-- Hollow segmented Neon ring (open center — never a solid filled plate/disc).
 	local function playFloorRing(position: Vector3, startRadius: number, endRadius: number, color: Specs.Rgb, duration: number, startTrans: number)
 		if destroyed then
 			return
 		end
 		local safeStart = Specs.safeGlowTransparency(startTrans, opts)
-		local ring = makePart(
-			"EnvRing",
-			Vector3.new(0.06, startRadius * 2, startRadius * 2),
-			CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90)),
-			toColor3(color),
-			Enum.Material.Neon,
-			safeStart,
-			getFolder()
-		)
-		ring.Shape = Enum.PartType.Cylinder
-		addTransient(duration, function(alpha: number)
-			if not ring.Parent then
-				return
+		local parent = getFolder()
+		local c3 = toColor3(color)
+		local segments: { Part } = {}
+		local stepAngle = (math.pi * 2) / RING_SEGMENTS
+		local chordFactor = 2 * math.sin(stepAngle * 0.5) * 1.06
+
+		local function layoutRing(radius: number, transparency: number)
+			local segLen = math.max(0.2, radius * chordFactor)
+			for i = 1, #segments do
+				local seg = segments[i]
+				if seg.Parent then
+					local angle = (i - 0.5) * stepAngle
+					local offset = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+					seg.Size = Vector3.new(segLen, RING_HEIGHT, RING_THICKNESS)
+					seg.CFrame = CFrame.new(position + offset) * CFrame.Angles(0, -angle + math.pi * 0.5, 0)
+					seg.Transparency = transparency
+				end
 			end
+		end
+
+		for i = 1, RING_SEGMENTS do
+			local seg = makePart(
+				"EnvRingSeg_" .. tostring(i),
+				Vector3.new(0.4, RING_HEIGHT, RING_THICKNESS),
+				CFrame.new(position),
+				c3,
+				Enum.Material.Neon,
+				safeStart,
+				parent
+			)
+			table.insert(segments, seg)
+		end
+		layoutRing(startRadius, safeStart)
+
+		addTransient(duration, function(alpha: number)
 			local eased = 1 - (1 - alpha) * (1 - alpha)
 			local r = startRadius + (endRadius - startRadius) * eased
-			ring.Size = Vector3.new(0.06, r * 2, r * 2)
-			ring.Transparency = safeStart + (1 - safeStart) * alpha
+			local tr = safeStart + (1 - safeStart) * alpha
+			layoutRing(r, tr)
 		end, function()
-			if ring.Parent then
-				ring:Destroy()
+			for i = 1, #segments do
+				local seg = segments[i]
+				if seg.Parent then
+					seg:Destroy()
+				end
 			end
+			table.clear(segments)
 		end)
 	end
 
@@ -279,7 +338,7 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		end)
 	end
 
-	local function attachKeeperLantern(position: Vector3): AttachmentHandle
+	local function attachKeeperLantern(position: Vector3, lanternPart: BasePart?): AttachmentHandle
 		nextId += 1
 		local id = "KeeperLantern_" .. tostring(nextId)
 		if destroyed then
@@ -287,22 +346,27 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		end
 		ensureLoop()
 		local parent = getFolder()
+		local targetLantern: BasePart? = lanternPart
+		if targetLantern == nil then
+			targetLantern = findNearbyLanternMesh(position)
+		end
+		local anchorPos = if targetLantern and targetLantern.Parent then targetLantern.Position else position
 		local baseSize = Vector3.new(0.55, 0.72, 0.55)
-		local core = makePart(id .. "_Core", baseSize, CFrame.new(position), toColor3(Specs.PALETTE.lanternAmber), Enum.Material.Neon, 0.22, parent)
+		local core = makePart(id .. "_Core", baseSize, CFrame.new(anchorPos), toColor3(Specs.PALETTE.lanternAmber), Enum.Material.Neon, 0.22, parent)
 		core.Shape = Enum.PartType.Ball
-		local halo = makePart(id .. "_Halo", Vector3.new(0.92, 1.08, 0.92), CFrame.new(position), toColor3(Specs.PALETTE.sanctuaryPurple), Enum.Material.ForceField, 0.72, parent)
+		local halo = makePart(id .. "_Halo", Vector3.new(0.92, 1.08, 0.92), CFrame.new(anchorPos), toColor3(Specs.PALETTE.sanctuaryPurple), Enum.Material.ForceField, 0.72, parent)
 		halo.Shape = Enum.PartType.Ball
 
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Texture = Specs.TEXTURES.sparks
 		emitter.Color = ColorSequence.new(toColor3(Specs.PALETTE.lanternCore), toColor3(Specs.PALETTE.sanctuaryPurple))
-		emitter.LightEmission = if opts.reducedFlashing then 0.35 else 0.75
-		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.22), NumberSequenceKeypoint.new(1, 0) })
+		emitter.LightEmission = if opts.reducedFlashing then 0.35 else 0.85
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.28), NumberSequenceKeypoint.new(1, 0) })
 		emitter.Lifetime = NumberRange.new(0.9, 1.5)
 		emitter.Speed = NumberRange.new(0.8, 1.8)
 		emitter.Acceleration = Vector3.new(0, 1.5, 0)
 		emitter.SpreadAngle = Vector2.new(35, 35)
-		emitter.Rate = Specs.scaleRate(3.0, opts, GuiService.ReducedMotionEnabled)
+		emitter.Rate = Specs.scaleRate(4.5, opts, GuiService.ReducedMotionEnabled)
 		emitter.Parent = core
 
 		steady[id] = {
@@ -311,6 +375,8 @@ local function new(initial: Specs.OptionsPatch?): Controller
 			startedAt = os.clock(),
 			instances = { core, halo },
 			corePart = core,
+			haloPart = halo,
+			followPart = targetLantern,
 			baseSize = baseSize,
 			emitter = emitter,
 		}
@@ -332,23 +398,24 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		local parent = getFolder()
 		local w = width or Specs.LANDMARKS.towerGateOpeningWidth
 		local h = height or Specs.LANDMARKS.towerGateOpeningHeight
-		local baseSize = Vector3.new(w, h, 0.22)
-		local veil = makePart(id .. "_Veil", baseSize, gateCenter, toColor3(Specs.PALETTE.violetDeep), Enum.Material.ForceField, 0.74, parent)
+		local baseSize = Vector3.new(w, h, 0.24)
+		local veil = makePart(id .. "_Veil", baseSize, gateCenter, toColor3(Specs.PALETTE.sanctuaryPurple), Enum.Material.ForceField, 0.60, parent)
 
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Texture = Specs.TEXTURES.smoke
-		emitter.Color = ColorSequence.new(toColor3(Specs.PALETTE.sanctuaryPurple), toColor3(Specs.PALETTE.sanctuaryGold))
-		emitter.LightEmission = if opts.reducedFlashing then 0.2 else 0.45
+		emitter.Color = ColorSequence.new(toColor3(Specs.PALETTE.sanctuaryPurple), toColor3(Specs.PALETTE.levelPearl))
+		emitter.LightEmission = if opts.reducedFlashing then 0.25 else 0.65
 		emitter.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.35, 0.72),
+			NumberSequenceKeypoint.new(0.3, 0.42),
+			NumberSequenceKeypoint.new(0.75, 0.55),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 2.6) })
-		emitter.Lifetime = NumberRange.new(1.2, 2.2)
-		emitter.Speed = NumberRange.new(0.6, 1.6)
-		emitter.Acceleration = Vector3.new(0, 1.2, 0)
-		emitter.Rate = Specs.scaleRate(4.0, opts, GuiService.ReducedMotionEnabled)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 3.2) })
+		emitter.Lifetime = NumberRange.new(1.4, 2.4)
+		emitter.Speed = NumberRange.new(0.8, 1.9)
+		emitter.Acceleration = Vector3.new(0, 1.4, 0)
+		emitter.Rate = Specs.scaleRate(8.5, opts, GuiService.ReducedMotionEnabled)
 		emitter.Parent = veil
 
 		steady[id] = {
@@ -357,6 +424,8 @@ local function new(initial: Specs.OptionsPatch?): Controller
 			startedAt = os.clock(),
 			instances = { veil },
 			corePart = veil,
+			haloPart = nil,
+			followPart = nil,
 			baseSize = baseSize,
 			emitter = emitter,
 		}
@@ -378,7 +447,7 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		local parent = getFolder()
 		local w = width or 72
 		local d = depth or 52
-		-- Keep drift high overhead so floor sightlines and CombatTell shapes stay crystal clear.
+		-- Spawn overhead in camera view (Y=10.5) so drifting ash & embers read cleanly while floor tells stay clear.
 		local host = makePart(
 			id .. "_Drift",
 			Vector3.new(w, 0.4, d),
@@ -391,17 +460,18 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		local emitter = Instance.new("ParticleEmitter")
 		emitter.Texture = Specs.TEXTURES.sparks
 		emitter.Color = ColorSequence.new(toColor3(Specs.PALETTE.arenaAsh), toColor3(Specs.PALETTE.arenaEmber))
-		emitter.LightEmission = if opts.reducedFlashing then 0.15 else 0.35
+		emitter.LightEmission = if opts.reducedFlashing then 0.25 else 0.65
 		emitter.Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.3, 0.55),
+			NumberSequenceKeypoint.new(0.25, 0.22),
+			NumberSequenceKeypoint.new(0.8, 0.35),
 			NumberSequenceKeypoint.new(1, 1),
 		})
-		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0.06) })
-		emitter.Lifetime = NumberRange.new(2.8, 4.5)
-		emitter.Speed = NumberRange.new(0.5, 1.4)
-		emitter.Acceleration = Vector3.new(0.4, -1.6, 0.2)
-		emitter.Rate = Specs.scaleRate(5.0, opts, GuiService.ReducedMotionEnabled)
+		emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.38), NumberSequenceKeypoint.new(1, 0.14) })
+		emitter.Lifetime = NumberRange.new(3.0, 4.8)
+		emitter.Speed = NumberRange.new(0.6, 1.5)
+		emitter.Acceleration = Vector3.new(0.45, -1.7, 0.25)
+		emitter.Rate = Specs.scaleRate(12.0, opts, GuiService.ReducedMotionEnabled)
 		emitter.Parent = host
 
 		steady[id] = {
@@ -410,6 +480,8 @@ local function new(initial: Specs.OptionsPatch?): Controller
 			startedAt = os.clock(),
 			instances = { host },
 			corePart = nil,
+			haloPart = nil,
+			followPart = nil,
 			baseSize = nil,
 			emitter = emitter,
 		}
@@ -426,32 +498,32 @@ local function new(initial: Specs.OptionsPatch?): Controller
 		if spec == nil then
 			return
 		end
-		playFloorRing(position + Vector3.new(0, 0.08, 0), spec.baseRadius, spec.endRadius, spec.primaryColor, spec.duration * 0.8, 0.38)
+		playFloorRing(position + Vector3.new(0, 0.08, 0), spec.baseRadius, spec.endRadius, spec.primaryColor, spec.duration * 0.8, 0.24)
 		emitBurst(
-			position + Vector3.new(0, 1.0, 0),
+			position + Vector3.new(0, 1.1, 0),
 			spec.baseParticles,
 			spec.primaryColor,
 			spec.secondaryColor,
 			spec.texture,
-			11,
-			8,
-			0.55,
-			0.05,
-			spec.duration * 0.45,
-			spec.duration * 0.85
+			12,
+			9,
+			0.85,
+			0.12,
+			spec.duration * 0.50,
+			spec.duration * 0.90
 		)
 		if Specs.allowTemporaryLight(spec, opts, GuiService.ReducedMotionEnabled) then
-			playOptionalLight(position + Vector3.new(0, 2.0, 0), spec.primaryColor, 16, 1.6, spec.duration * 0.65)
+			playOptionalLight(position + Vector3.new(0, 2.0, 0), spec.primaryColor, 14, 1.5, spec.duration * 0.65)
 		end
 	end
 
 	local function playPowerUnlock(position: Vector3, power: Specs.PowerKind)
 		local primary, core = Specs.powerUnlockColors(power)
-		playFloorRing(position + Vector3.new(0, 0.08, 0), 1.4, 5.8, primary, 0.95, 0.32)
-		playFloorRing(position + Vector3.new(0, 0.12, 0), 0.7, 3.2, core, 0.55, 0.26)
-		emitBurst(position + Vector3.new(0, 1.2, 0), 22, core, primary, Specs.TEXTURES.sparks, 15, 9, 0.6, 0, 0.35, 0.85)
+		playFloorRing(position + Vector3.new(0, 0.08, 0), 1.4, 5.8, primary, 0.95, 0.22)
+		playFloorRing(position + Vector3.new(0, 0.12, 0), 0.7, 3.2, core, 0.55, 0.18)
+		emitBurst(position + Vector3.new(0, 1.2, 0), 24, core, primary, Specs.TEXTURES.sparks, 15, 9, 0.85, 0.12, 0.40, 0.90)
 		if not opts.reducedFlashing and not opts.mobileSafe and opts.quality ~= "Low" and not opts.reducedMotion and not GuiService.ReducedMotionEnabled then
-			playOptionalLight(position + Vector3.new(0, 2.2, 0), primary, 18, 1.9, 0.65)
+			playOptionalLight(position + Vector3.new(0, 2.2, 0), primary, 15, 1.7, 0.65)
 		end
 	end
 

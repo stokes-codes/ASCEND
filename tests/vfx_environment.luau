@@ -112,6 +112,20 @@ test("power unlock palettes stay distinct across Flame, Lightning, and Frost", f
 	check(f2 ~= nil and l2 ~= nil and fr2 ~= nil, "core colors present")
 end)
 
+test("progression and room floor cues stay clearly distinct from hostile tellGold (235, 200, 110)", function()
+	local tellR, tellG, tellB = 235, 200, 110
+	for _, id in { "LevelUp", "RewardCollect", "ChestOpenPrototype", "FloorTransition", "SanctuaryPortal" } do
+		local cue = Specs.getCue(id)
+		check(cue ~= nil, "missing cue " .. id)
+		local c = cue.primaryColor
+		local dr = c.r - tellR
+		local dg = c.g - tellG
+		local db = c.b - tellB
+		local dist = math.sqrt(dr * dr + dg * dg + db * db)
+		check(dist >= 120, id .. " primaryColor too close to hostile tellGold (dist=" .. tostring(dist) .. ")")
+	end
+end)
+
 if #failures > 0 then
 	error(`{#failures} of {count} environment VFX tests failed\n` .. table.concat(failures, "\n"))
 end

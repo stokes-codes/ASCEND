@@ -71,21 +71,22 @@ local TEXTURES = {
 }
 table.freeze(TEXTURES)
 
--- Palette aligned with ART-02 Theme.luau and D02/D03 dark charcoal / purple / gold aesthetic.
--- Explicitly dimmer/warmer/more violet than hostile pale-gold CombatTell (#EBC86E).
+-- Palette aligned with ART-02 Theme.luau and D02/D03 dark charcoal / purple aesthetic.
+-- Hostile pale-gold CombatTell (#EBC86E / rgb(235, 200, 110)) is strictly reserved for enemy warnings:
+-- progression, reward, and chest floor cues use cool pearl, violet, and lunar-silver hues instead.
 local PALETTE = {
 	sanctuaryGold = rgb(196, 150, 62),
 	sanctuaryPurple = rgb(150, 110, 220),
 	violetDeep = rgb(62, 42, 102),
 	lanternAmber = rgb(238, 174, 88),
 	lanternCore = rgb(255, 228, 178),
-	obsidianMist = rgb(44, 40, 56),
-	arenaAsh = rgb(86, 78, 96),
-	arenaEmber = rgb(216, 104, 48),
-	levelPearl = rgb(238, 232, 248),
-	levelGold = rgb(224, 186, 108),
-	rewardGold = rgb(236, 194, 96),
-	chestGold = rgb(246, 206, 114),
+	obsidianMist = rgb(58, 48, 82),
+	arenaAsh = rgb(132, 122, 148),
+	arenaEmber = rgb(232, 116, 54),
+	levelPearl = rgb(240, 236, 255),
+	levelRadiant = rgb(184, 158, 255),
+	rewardSilver = rgb(172, 224, 248),
+	chestViolet = rgb(166, 126, 250),
 	flameCore = rgb(255, 212, 152),
 	flamePrimary = rgb(255, 108, 38),
 	lightningCore = rgb(244, 238, 255),
@@ -93,7 +94,7 @@ local PALETTE = {
 	frostCore = rgb(244, 252, 255),
 	frostPrimary = rgb(184, 228, 246),
 	bossVoid = rgb(98, 62, 142),
-	bossAsh = rgb(52, 46, 62),
+	bossAsh = rgb(68, 58, 86),
 }
 table.freeze(PALETTE)
 
@@ -116,14 +117,15 @@ local ARENA_BUDGET: ZoneBudget = {
 }
 table.freeze(ARENA_BUDGET)
 
--- Exact landmark coordinates mirrored from src/server/Art/Layout.luau for clean alignment without runtime coupling.
+-- Exact landmark coordinates aligned with ModelLayout.luau (Keeper at -9,0,-8 + Lantern offset 0,2.615,0.71)
+-- and src/server/Art/Layout.luau for clean alignment without runtime coupling.
 local LANDMARKS = {
-	keeperLanternOffset = { x = -7.6, y = 4.1, z = -7.4 },
+	keeperLanternOffset = { x = -9.0, y = 2.615, z = -7.29 },
 	towerGateOffset = { x = 0, y = 5.5, z = -19 },
 	towerGateOpeningWidth = 6.5,
 	towerGateOpeningHeight = 10.5,
 	sanctuarySpawnOffset = { x = 0, y = 0.4, z = 10 },
-	arenaCeilingHeight = 13.5,
+	arenaCeilingHeight = 10.5,
 }
 table.freeze(LANDMARKS)
 
@@ -131,13 +133,13 @@ local CUE_FLOOR_TRANSITION: CueSpec = {
 	id = "FloorTransition",
 	zone = "Arena",
 	duration = 1.15,
-	baseParticles = 18,
+	baseParticles = 20,
 	baseRadius = 2.4,
 	endRadius = 6.8,
 	usesTemporaryLight = false,
 	prototypeOnly = false,
 	primaryColor = PALETTE.sanctuaryPurple,
-	secondaryColor = PALETTE.sanctuaryGold,
+	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
 
@@ -145,7 +147,7 @@ local CUE_SANCTUARY_PORTAL: CueSpec = {
 	id = "SanctuaryPortal",
 	zone = "Sanctuary",
 	duration = 1.0,
-	baseParticles = 16,
+	baseParticles = 18,
 	baseRadius = 3.2,
 	endRadius = 1.2,
 	usesTemporaryLight = false,
@@ -159,12 +161,12 @@ local CUE_LEVEL_UP: CueSpec = {
 	id = "LevelUp",
 	zone = "Sanctuary",
 	duration = 1.35,
-	baseParticles = 24,
+	baseParticles = 26,
 	baseRadius = 1.6,
 	endRadius = 6.2,
 	usesTemporaryLight = true,
 	prototypeOnly = false,
-	primaryColor = PALETTE.levelGold,
+	primaryColor = PALETTE.levelRadiant,
 	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
@@ -173,12 +175,12 @@ local CUE_REWARD_COLLECT: CueSpec = {
 	id = "RewardCollect",
 	zone = "Sanctuary",
 	duration = 0.65,
-	baseParticles = 12,
+	baseParticles = 16,
 	baseRadius = 2.0,
 	endRadius = 0.5,
 	usesTemporaryLight = false,
 	prototypeOnly = false,
-	primaryColor = PALETTE.rewardGold,
+	primaryColor = PALETTE.rewardSilver,
 	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
@@ -187,12 +189,12 @@ local CUE_CHEST_PROTOTYPE: CueSpec = {
 	id = "ChestOpenPrototype",
 	zone = "Arena",
 	duration = 1.4,
-	baseParticles = 22,
+	baseParticles = 24,
 	baseRadius = 1.2,
 	endRadius = 5.4,
 	usesTemporaryLight = true,
 	prototypeOnly = true,
-	primaryColor = PALETTE.chestGold,
+	primaryColor = PALETTE.chestViolet,
 	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
@@ -384,21 +386,21 @@ local function sampleKeeperLantern(elapsed: number, opts: Options, systemReduced
 	}
 end
 
--- Calm threshold shimmer for the Sanctuary -> Tower Gate entrance.
+-- Calm threshold shimmer for the Sanctuary -> Tower Gate entrance (clearly legible without strobing).
 local function sampleTowerEntrance(elapsed: number, opts: Options, systemReducedMotion: boolean?): PortalSample
 	local reduced = opts.reducedMotion or systemReducedMotion == true
 	if reduced or opts.reducedFlashing then
 		return {
-			shimmerTransparency = safeGlowTransparency(0.76, opts),
+			shimmerTransparency = safeGlowTransparency(0.64, opts),
 			ringScale = 1.0,
-			moteRate = scaleRate(2.0, opts, systemReducedMotion),
+			moteRate = scaleRate(4.0, opts, systemReducedMotion),
 		}
 	end
 	local wave = 0.5 + 0.5 * math.sin(elapsed * 1.4)
 	return {
-		shimmerTransparency = 0.72 + 0.12 * (1 - wave),
+		shimmerTransparency = 0.56 + 0.14 * (1 - wave),
 		ringScale = 0.97 + 0.06 * wave,
-		moteRate = scaleRate(4.0, opts, false),
+		moteRate = scaleRate(8.5, opts, false),
 	}
 end
 
