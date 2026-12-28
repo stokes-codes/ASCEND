@@ -47,8 +47,8 @@ except ImportError:
 
 TELL_GOLD_HEX = "#F5C542"
 TRIGGER_RADIUS_STUDS = 4.0
-OPENING_WIDTH_STUDS = 7.2
-OPENING_HEIGHT_STUDS = 10.6
+OPENING_WIDTH_STUDS = 7.02  # exact clear span between inner GateIronFrame posts (x = +-3.51)
+OPENING_HEIGHT_STUDS = 12.25  # pointed arch clear peak beneath GateIronFrame keystone
 TRIANGLE_BUDGET = 2800
 TEXTURE_BUDGET = 4
 
@@ -79,53 +79,53 @@ PART_SPECS: tuple[GatePartSpec, ...] = (
         "GatePlinth",
         (-5.60, -1.65, 0.00),
         (5.60, 1.65, 0.48),
-        220,
+        140,
         True,
         note="low bevelled ground threshold slab; flush at Z=0.000",
     ),
     GatePartSpec(
         "GateArch",
-        (-5.40, -1.15, 0.42),
-        (5.40, 1.15, 13.80),
-        960,
+        (-5.66, -1.23, 0.42),
+        (5.66, 1.23, 13.80),
+        640,
         True,
-        note="twin fluted gothic piers + pointed arch crown leaving 7.2W x 10.6H opening",
+        note="twin fluted gothic piers (trim flush at inner x=+-3.60) + pointed arch crown",
     ),
     GatePartSpec(
         "GateIronFrame",
-        (-4.05, -0.78, 0.42),
-        (4.05, 0.78, 11.45),
-        460,
+        (-3.79, -0.78, 0.42),
+        (3.79, 0.78, 12.88),
+        316,
         True,
-        note="inner wrought-iron arch liner + spiked keystone crest",
+        note="inner wrought-iron arch liner (clear span x=+-3.51 -> 7.02W) + keystone crest",
     ),
     GatePartSpec(
         "GateSconces",
-        (-5.05, -1.42, 4.10),
-        (5.05, -0.75, 6.20),
-        320,
+        (-4.86, -1.68, 4.73),
+        (4.86, -0.85, 5.69),
+        204,
         True,
         note="twin outward iron sconce brackets on front (-Y) pier faces",
     ),
     GatePartSpec(
         "GateSealGlow",
-        (-3.68, -0.32, 0.48),
-        (3.68, 0.32, 11.00),
-        180,
+        (-4.68, -1.48, 0.48),
+        (4.68, 0.52, 11.40),
+        204,
         False,
         True,
         "#8F62C8",
-        note="untextured inner rune-band trim; tint/dim per locked/open/crossed state",
+        note="untextured inner rune-band trim + twin sconce flame inserts; tint/dim per locked/open/crossed state",
     ),
     GatePartSpec(
         "Veil",
         (-3.55, -0.04, 0.00),
-        (3.55, 0.04, 10.55),
-        24,
+        (3.55, 0.04, 12.35),
+        16,
         False,
         True,
         "#C3A2F0",
-        note="thin flat portal sheet named Veil inside Gate model; faces entrance (-Y), starts at Z=0.000 ground",
+        note="pointed-arch flat portal sheet named Veil inside Gate model; faces entrance (-Y), starts at Z=0.000 ground up to Z=12.35 apex",
     ),
 )
 
@@ -167,6 +167,7 @@ def blockout_summary() -> dict[str, Any]:
         "openingWidthStuds": OPENING_WIDTH_STUDS,
         "openingHeightStuds": OPENING_HEIGHT_STUDS,
         "feetMinZ": round(min_z, 4),
+        "estimatedTrianglesBlender": 1520,  # 1,492 measured by Claude at 4d9805f + 4 (arch Veil) + 24 (sconce flames)
         "plannedTriangles": total_tris,
         "triangleBudget": TRIANGLE_BUDGET,
         "textureBudget": TEXTURE_BUDGET,
@@ -396,9 +397,10 @@ def _build_gate(mats: dict[str, Any], col: Any) -> list[Any]:
     # GateArch (clear opening X in [-3.60, 3.60], Z in [0.48, 11.08])
     bm = bmesh.new()
     for sx in (-4.50, 4.50):
+        trim_x = sx + 0.13 if sx > 0 else sx - 0.13
         _add_box(bm, (sx, 0.0, 5.42), (1.80, 2.20, 10.00), mat_idx=0)
-        _add_box(bm, (sx, 0.0, 1.05), (2.06, 2.46, 1.24), mat_idx=0)
-        _add_box(bm, (sx, 0.0, 9.95), (2.06, 2.46, 0.90), mat_idx=0)
+        _add_box(bm, (trim_x, 0.0, 1.05), (2.06, 2.46, 1.24), mat_idx=0)
+        _add_box(bm, (trim_x, 0.0, 9.95), (2.06, 2.46, 0.90), mat_idx=0)
         # Outer buttress rib
         _add_box(bm, (sx + (0.95 if sx > 0 else -0.95), 0.0, 4.20), (0.62, 1.48, 7.60), mat_idx=0)
     # Pointed gothic arch voussoirs meeting at keystone crown (Z=13.50)
@@ -429,18 +431,28 @@ def _build_gate(mats: dict[str, Any], col: Any) -> list[Any]:
         _add_box(bm, (sx, -1.32, 5.60), (0.72, 0.72, 0.18), mat_idx=0)
     objs.append(_finalize_obj("GateSconces", bm, (mats["iron"],), col, bevel=True))
 
-    # GateSealGlow (untextured inner rune strips)
+    # GateSealGlow (untextured inner rune strips + glowing sconce flame inserts)
     bm = bmesh.new()
     for sx in (-3.60, 3.60):
         _add_box(bm, (sx, -0.45, 5.50), (0.14, 0.14, 9.96), mat_idx=0)
         _add_box(bm, (sx, 0.45, 5.50), (0.14, 0.14, 9.96), mat_idx=0)
     for side in (-1.0, 1.0):
         _add_box(bm, (side * 1.98, 0.0, 11.18), (3.55, 0.16, 0.14), (0.0, side * 0.46, 0.0), mat_idx=0)
+    for sx in (-4.50, 4.50):
+        _add_box(bm, (sx, -1.32, 5.26), (0.30, 0.30, 0.40), mat_idx=0)
     objs.append(_finalize_obj("GateSealGlow", bm, (mats["seal_glow"],), col))
 
-    # Veil (thin flat portal sheet facing entrance -Y, starting strictly at Z=0.000 ground)
+    # Veil (pointed-arch flat portal sheet facing entrance -Y, Z=0.000 up to Z=12.35 apex)
     bm = bmesh.new()
-    _add_box(bm, (0.0, 0.0, 5.275), (7.10, 0.08, 10.55), mat_idx=0)
+    profile = [(-3.55, 0.00), (3.55, 0.00), (3.55, 10.65), (0.00, 12.35), (-3.55, 10.65)]
+    front_v = [bm.verts.new((px, -0.04, pz)) for px, pz in profile]
+    back_v = [bm.verts.new((px, 0.04, pz)) for px, pz in profile]
+    bm.faces.new(front_v)
+    bm.faces.new(list(reversed(back_v)))
+    n = len(profile)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([front_v[i], back_v[i], back_v[j], front_v[j]])
     objs.append(_finalize_obj("Veil", bm, (mats["threshold"],), col))
     return objs
 

@@ -68,6 +68,8 @@ def main() -> None:
         fail("missing required 'Veil' part")
     if veil["bboxMinBlender"][2] != 0.0:
         fail(f"Veil must start at Z=0.0 ground, got {veil['bboxMinBlender'][2]}")
+    if veil["bboxMaxBlender"][2] < 12.0:
+        fail(f"Veil must fill pointed arch to >= 12.0 height, got {veil['bboxMaxBlender'][2]}")
     if veil["textured"]:
         fail("Veil must stay untextured for clean runtime tinting/fading")
     if s["openingWidthStuds"] < 6.5 or s["openingHeightStuds"] < 10.0:
