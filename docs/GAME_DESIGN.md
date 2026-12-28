@@ -5,10 +5,10 @@ Choose one free starter power, enter the tower from the Sanctuary, defeat styliz
 
 ## Tower
 Initial 100 floors; each successful conquest adds 50. Major bosses and permanent checkpoints every 25 floors; resting rooms around floors 10 and 20 of each realm. Mini-boss/elite encounters at roughly 5–10 floor intervals. After a boss, next run starts on the following floor, or players can voluntarily replay earlier floors. Disconnects should not count as defeat; secure return/resume rules need playtesting.
-- 1–25 Forgotten Depths / Hollow Guardian
-- 26–50 Crimson Abyss / Infernal King
-- 51–75 Shattered Realm / Soul Collector
-- 76–100 Fallen Kingdom / Fallen Monarch
+- 1–25 Forgotten Depths / Cinderlock
+- 26–50 Crimson Abyss / Glasscrown
+- 51–75 Shattered Realm / Riftmason
+- 76–100 Fallen Kingdom / The Uncrowned
 Future realms introduce fresh mechanics, not merely more health. Mix combat, merchant, rest, treasure, puzzle and blessing rooms. Use seeded procedural templates after the first vertical slice.
 
 ## Progression
