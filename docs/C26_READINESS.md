@@ -17,7 +17,7 @@ remains inactive. Keep the [integration checklist](M1_INTEGRATION.md) and
 | Boundary and owner | Evidence available | Remaining gate |
 |---|---|---|
 | Boot and first run · Astra and Claude | Main maps server scripts through [Rojo](../default.project.json). C13 and wiring tests simulate join, replay and return. | In a disposable integrated build, verify exactly one character, owner-only initial state, selection of each starter, two waves, defeat, victory countdown and Skip. Keep the extra skill slots locked. |
-| Durable clears · B01 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) `6df9173` is draft. [#108](https://github.com/stokes-codes/ASCEND/pull/108) `d86089f` passed five defeat/retry pairs, ten disconnect windows and 50 paired owner cases with fake receipts. Calls were sequential. | B01 must demonstrate durable win evidence, bounded recovery, replay without double credit and refreshed profiles after reconnect. The model assumes atomic settlement. Test process loss before the first write separately. |
+| Durable clears · B01 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) `6df9173` is draft. [#108](https://github.com/stokes-codes/ASCEND/pull/108) `1e11dbe` passed five defeat/retry pairs, ten disconnect windows and 50 paired owner cases with fake receipts. Calls were sequential. The [two-client fixture](https://github.com/stokes-codes/ASCEND/blob/1e11dbe1f7813e99c2568e60c8af4d757d4a3d59/tests/c26_lifecycle/README.md#isolated-studio-handoff) awaits Studio. It simulates replacement after removal. | B01 must demonstrate durable win evidence, bounded recovery, replay without double credit and refreshed profiles after reconnect. The model assumes atomic settlement. Test process loss before the first write separately. |
 | Encounter lifecycle · Claude | [#100](https://github.com/stokes-codes/ASCEND/pull/100) `bbe32ae` contains provisional rules. [#101](https://github.com/stokes-codes/ASCEND/pull/101) `278a0e3` and [#104](https://github.com/stokes-codes/ASCEND/pull/104) `37d43af` are offline room and adapter checks. | Claude’s [proxy test](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8149266714) found wall clipping with a one-stud-deep body. Retest all six retreats with the real two-stud-deep Cantor collider. Bind Body.hasFloor on Floor 4 to reject drops and allow connected ramps. Review mixed spawns, wave timers, phase transitions, cleanup and settlement before binding. Confirm earlier wins survive defeat. No Floor 5 checkpoint. |
 | Owner decisions · Joshua | Existing solo rules cover Floor 1. | Confirm inter-floor transition and Skip behavior, receipt admission, boss tuning, Cantor hazard lifetime on death and Warden guard treatment of ongoing damage. Approve the integrated candidate separately. |
 
@@ -42,7 +42,7 @@ The offline test PRs are review evidence. They do not need to ship to players.
 |---|---|
 | [#111](https://github.com/stokes-codes/ASCEND/pull/111) `1980962` | EnemyRuntime forwards hasPlayerActed to EnemyService.hasTargetActed. Compare stationary, walking and parry starts. Confirm Stalkers can engage beyond normal detection after activity without changing Cantor logic. |
 | [#113](https://github.com/stokes-codes/ASCEND/pull/113) `d158a2f` | Confirm a single final-kill flash, reduced motion behavior and no overlap with the result panel. |
-| [#114](https://github.com/stokes-codes/ASCEND/pull/114) `b63e1fa` | The controller checks nearby Floor parts across same-name rooms. Damage uses StateChanged. Verify the first health snapshot arrives before playback. U01 should retest the overlay findings from Claude’s report. |
+| [#114](https://github.com/stokes-codes/ASCEND/pull/114) `8268ae8` | The controller checks nearby Floor parts across same-name rooms. Damage uses StateChanged. A late first snapshot now sets the baseline. U01 should retest the overlay findings from Claude’s report. |
 | [#118](https://github.com/stokes-codes/ASCEND/pull/118) `c35dd17` | Claude confirmed the character-lifetime scope. In Studio ordinary falls and defeat worked before and after dodge. Reset and respawn restored both states. |
 
 [Claude’s Studio movement report](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8148189659)
@@ -72,12 +72,14 @@ reduced motion case used a forced setting and the tap used desktop simulation.
 [Claude’s two-client test](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8150313303)
 covered simultaneous and staggered entry and isolated defeat. He repeated
 simultaneous entry after the damage fix and confirmed an accelerated hit
-ended playback. The joined offline checks above passed again on b63e1fa.
-A local callback test found an ordering risk. If playback starts before
-the first health snapshot, even full health ends the scene because the
-initial value is math.huge. Check that ordering in Studio. Leave a scene
-mid-playback and clear a floor with two clients. Keep physical phone,
-controller, U01 overlay and delayed acknowledgement checks open.
+ended playback. The joined offline checks above passed again on 8268ae8.
+[Claude’s follow-up](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8150811619)
+reproduced the late first snapshot failure. The fixed scene played four
+seconds with a delayed 100 health baseline and still stopped on a drop to
+82. The extracted callback passed both checks offline. A forced removal
+mid-scene and an accelerated clear with 12-health Stalkers left the peer
+unaffected. Repeat with normal tuning and voluntary disconnect. Keep physical
+phone, controller, U01 overlay and delayed acknowledgement checks open.
 
 ## Studio rerun and device sign-off
 
