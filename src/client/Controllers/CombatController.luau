@@ -176,13 +176,19 @@ function CombatController.new(): Controller
             and input ~= Enum.UserInputType.Touch and input ~= Enum.UserInputType.Gamepad1
     end
 
-    -- With a free mouse you attack where you point. Touch, gamepad and a locked mouse use the camera.
+    -- While the right mouse button turns the camera, the cursor is stuck somewhere on the screen.
+    local function isTurningCamera(): boolean
+        return UserInputService.MouseBehavior == Enum.MouseBehavior.LockCurrentPosition
+    end
+
+    -- With a free mouse you attack where you point. Touch, gamepad and a mouse that is locked or turns the camera use the
+    -- camera.
     local function pointer(body: Body): Vector3
         local camera = Workspace.CurrentCamera
         if not camera then
             return body.root.CFrame.LookVector
         end
-        if hasFreeMouse() then
+        if hasFreeMouse() and not isTurningCamera() then
             local mouse = UserInputService:GetMouseLocation()
             local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
             local height = body.root.Position.Y - ray.Origin.Y
@@ -202,8 +208,7 @@ function CombatController.new(): Controller
         ) :: any
     end
 
-    -- The three elemental skills go where the camera looks. While the right mouse button turns the camera, the cursor is
-    -- stuck somewhere on the screen and says nothing about where the player wants to shoot.
+    -- The three elemental skills always go where the camera looks, also with a free mouse.
     local function aimAlongCamera(body: Body): Vector3
         local camera = Workspace.CurrentCamera
         local look: any = body.root.CFrame.LookVector
