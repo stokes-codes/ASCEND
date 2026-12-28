@@ -231,8 +231,9 @@ local function disc(cast: Cast, center: Vector3, radius: number, color: Color3, 
     return part
 end
 
--- A live bolt: it shoots out from its start, keeps gliding into new shapes and thins away.
-local function bolt(cast: Cast, from: Vector3, to: Vector3, width: number, bend: number, seconds: number)
+-- A live bolt: it shoots out from its start, keeps gliding into new shapes and thins away. With `place`, both ends are
+-- measured from that moving frame.
+local function bolt(cast: Cast, from: Vector3, to: Vector3, width: number, bend: number, seconds: number, place: (() -> CFrame)?)
     local segments = math.clamp(math.round((to - from).Magnitude / 2.5), 3, 10)
     local reach = if cast.reduced then bend * 0.4 else bend
     local function shape(): { vector }
@@ -248,6 +249,8 @@ local function bolt(cast: Cast, from: Vector3, to: Vector3, width: number, bend:
     local old, new, rolledAt = shape(), shape(), 0
     run(cast, seconds, function(part)
         local age = part * seconds
+        local moving = place
+        local base = if moving then moving() else CFrame.identity
         if age - rolledAt >= REROLL and not cast.reduced then
             old, new, rolledAt = new, shape(), age
         end
@@ -261,6 +264,7 @@ local function bolt(cast: Cast, from: Vector3, to: Vector3, width: number, bend:
             local tip = a:Lerp(b, filled)
             local length = (tip - a).Magnitude
             local frame = if length > 1e-3 then CFrame.lookAt(a:Lerp(tip, 0.5), tip) else CFrame.new(a)
+            frame = base * frame
             local core, halo = cores[index], halos[index]
             local shownWidth = if filled > 0 then math.max(thickness, 0.05) else 0.05
             core.CFrame, halo.CFrame = frame, frame
@@ -454,16 +458,25 @@ local function ashenVerdict(cast: Cast, center: Vector3)
     end)
 end
 
--- One thin bolt that shoots out behind a bright tip.
-local function staticNeedle(cast: Cast)
-    local from, to = forward(cast, 1.5, 0.6), forward(cast, cast.look.size, 0.6)
-    local needle, halo = strut(cast, from, from, 0.22, cast.core, 0), strut(cast, from, from, 0.7, cast.main, 0.5)
+-- One thin bolt that shoots out behind a bright tip. It stays on the player and the camera until it is gone.
+local function staticNeedle(cast: Cast, aimNow: (() -> Vector3)?)
+    local function place(): CFrame
+        if aimNow then
+            cast.aim = aimNow()
+        end
+        return CFrame.lookAlong(forward(cast, 0, 0.6), cast.aim)
+    end
+    -- From here on everything is measured from `place`, where forward is -Z.
+    local near, far = Vector3.zAxis * -1.5, Vector3.zAxis * -cast.look.size
+    local start = place()
+    local needle = strut(cast, start * near, start * near, 0.22, cast.core, 0)
+    local halo = strut(cast, start * near, start * near, 0.7, cast.main, 0.5)
     run(cast, 0.36, function(part)
-        local tip = from:Lerp(to, easeOut(math.min(part / 0.3, 1)))
-        local tail = from:Lerp(to, MotionMath.smooth((part - 0.45) / 0.55) * 0.9)
+        local tip = near:Lerp(far, easeOut(math.min(part / 0.3, 1)))
+        local tail = near:Lerp(far, MotionMath.smooth((part - 0.45) / 0.55) * 0.9)
         local thin = 1 - MotionMath.smooth((part - 0.4) / 0.6)
         local length = math.max((tip - tail).Magnitude, 0.05)
-        local frame = CFrame.lookAlong(tail:Lerp(tip, 0.5), cast.aim)
+        local frame = place() * CFrame.new(tail:Lerp(tip, 0.5))
         needle.Size, needle.CFrame = Vector3.new(0.05 + 0.2 * thin, 0.05 + 0.2 * thin, length), frame
         halo.Size, halo.CFrame = Vector3.new(0.1 + 0.65 * thin, 0.1 + 0.65 * thin, length), frame
         halo.Transparency = 1 - 0.5 * thin
@@ -471,15 +484,18 @@ local function staticNeedle(cast: Cast)
         needle:Destroy()
         halo:Destroy()
     end)
-    bolt(cast, from, to, 0.13, 1, 0.32)
+    bolt(cast, near, far, 0.13, 1, 0.32, place)
     runner(cast, 0.11, 260, { texture = GLINT, count = 0, size = 0.9, speed = 5, life = 0.45 }, function(part)
-        return from:Lerp(to, easeOut(part))
+        return place() * near:Lerp(far, easeOut(part))
     end)
     after(cast, 0.09, function()
-        burst(cast, to, { texture = GLINT, count = 26, size = 1.3, speed = 22, life = 0.5 })
-        flash(cast, to, 16, 3, 0.25)
+        -- The sparks stay on the tip for as long as the bolt shows.
+        runner(cast, 0.2, 130, { texture = GLINT, count = 0, size = 1.3, speed = 22, life = 0.35 }, function()
+            return place() * far
+        end)
+        flash(cast, place() * far, 16, 3, 0.25)
     end)
-    flash(cast, from, 16, 2.5, 0.2)
+    flash(cast, start * near, 16, 2.5, 0.2)
 end
 
 -- Jumps from enemy to enemy. With nobody in reach it only crackles in front of the hands.
@@ -697,7 +713,7 @@ end
 
 -- Draws one skill. The function it returns stops it at once. With `onlyWindup` it leaves a skill that already
 -- struck alone, because a stun does not take back fire that is on the floor.
--- `aimNow` is read once at the strike by a skill that follows the camera.
+-- `aimNow` is read every frame by a skill that follows the camera.
 local function play(
     name: string, character: Model, root: BasePart, aim: Vector3, targets: { vector }, aimNow: (() -> Vector3)?
 ): (onlyWindup: boolean?) -> ()
@@ -749,10 +765,7 @@ local function play(
             if name == "FlameSkill2" then
                 hearthstep(cast)
             elseif name == "LightningSkill2" then
-                if aimNow then
-                    cast.aim = aimNow()
-                end
-                staticNeedle(cast)
+                staticNeedle(cast, aimNow)
             elseif name == "LightningSkill3" then
                 chainFlash(cast, SkillLook.chain(now, facing, targets, 18, look.size) :: any)
             elseif name == "LightningUltimate" then

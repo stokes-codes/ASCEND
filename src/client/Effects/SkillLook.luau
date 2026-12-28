@@ -13,7 +13,7 @@ export type Look = {
     lasts: number,
     core: Rgb,
     main: Rgb,
-    -- A long, thin shot points where the camera looks until the moment it fires.
+    -- A long, thin shot points where the camera looks, until it is gone.
     followsCamera: boolean,
 }
 

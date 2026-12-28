@@ -203,12 +203,12 @@ function CombatController.new(): Controller
         ) :: any
     end
 
-    -- For a skill that must go where the camera looks, wherever the mouse is.
-    local function aimAlongCamera(body: Body, reach: number): Vector3
+    -- For a skill that must go exactly where the camera looks, wherever the mouse is. It never turns to a Stalker.
+    local function aimAlongCamera(body: Body): Vector3
         local camera = Workspace.CurrentCamera
         local look: any = body.root.CFrame.LookVector
-        return AimAssist.along(
-            body.root.Position :: any, if camera then camera.CFrame.LookVector :: any else look, getTargets(), reach, look
+        return AimAssist.pick(
+            body.root.Position :: any, if camera then camera.CFrame.LookVector :: any else look, {}, 0, look
         ) :: any
     end
 
@@ -333,7 +333,7 @@ function CombatController.new(): Controller
                 face(aim, seconds)
                 play(clip, seconds)
                 stopSkill[id] = SkillEffects.play(clip, body.character, root, aim, getTargets(), function()
-                    return aimAlongCamera(body, LockedSkillPose.reach(clip))
+                    return aimAlongCamera(body)
                 end)
             end
         elseif id == "Dodge" then
@@ -373,7 +373,7 @@ function CombatController.new(): Controller
             aim = if direction.Magnitude >= 1e-3 then direction.Unit else -Vector3.zAxis
         else
             local lockedClip = LockedSkillPose.clipName(powerId, id)
-            aim = if lockedClip and followsCamera(lockedClip) then aimAlongCamera(body, LockedSkillPose.reach(lockedClip))
+            aim = if lockedClip and followsCamera(lockedClip) then aimAlongCamera(body)
                 else aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
                 elseif id == "Skill1" then Timing.Skill1.reach
                 elseif lockedClip then LockedSkillPose.reach(lockedClip)
@@ -546,14 +546,9 @@ function CombatController.new(): Controller
         if blockHeld then
             face(aimAt(body, GUARD_RANGE), 0.1)
         end
-        -- The body keeps turning with the camera until the shot leaves, then holds that direction.
-        local casting = playing
-        if casting and followsCamera(casting.name) then
-            local look = SkillLook.get(casting.name)
-            local age = now - casting.startedAt
-            if look and age < look.strikeAt then
-                face(aimAlongCamera(body, LockedSkillPose.reach(casting.name)), casting.seconds - age)
-            end
+        -- The body turns with the camera for as long as the skill plays.
+        if playing and followsCamera(playing.name) then
+            face(aimAlongCamera(body), 0.1)
         end
         local turn = facing
         if turn and now < turn.endsAt then

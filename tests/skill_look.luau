@@ -53,7 +53,7 @@ test("the strike lands while the pose is striking", function()
     end
 end)
 
-test("only Static Needle follows the camera until it fires", function()
+test("only Static Needle follows the camera", function()
     for _, name in LockedSkillPose.names() do
         equal(SkillLook.get(name).followsCamera, name == "LightningSkill2", name)
     end
