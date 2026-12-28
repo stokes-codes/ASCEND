@@ -55,7 +55,7 @@ local seen: {number} = {}
 local function sweep()
     return Discovery.new(store, function() return budget end, function(uid)
         table.insert(seen, uid)
-        return accept and worker.recover(uid)
+        return accept and worker.admitOffline(uid)
     end)
 end
 local scan = sweep()
@@ -124,4 +124,58 @@ assert(cycle.step() == "Queued" and admitted == 2)
 assert(cycle.step() == "Queued" and admitted == 3)
 assert(cycle.step() == "CursorCycle")
 assert(cycle.step() == "CursorCycle" and calls == 4 and admitted == 3)
+-- Discovery must leave a local player's published profile readable. Duplicate
+-- hints during a yielded offline scan must not schedule a second pass.
+table.clear(timers)
+local scans, pauseNext, failures = 0, false, 0
+local backend = Journal.new(update)
+local gated = Runtime.new({
+    resume = function(uid: number)
+        scans += 1
+        if pauseNext then
+            pauseNext = false
+            coroutine.yield()
+        end
+        return backend.resume(uid)
+    end,
+    load = backend.load,
+    grantEncounterRewards = backend.grantEncounterRewards,
+}, function(_, run) table.insert(timers, run) end, function(_)
+    published += 1
+    return true
+end, function() failures += 1 end)
+local player = {UserId = 1}
+assert(gated.join(player))
+timers[1]()
+table.clear(timers)
+assert(gated.admitOffline(1) and gated.service.GetProfile(player))
+assert(#timers == 0 and published == 1 and scans == 1)
+pauseNext = true
+assert(gated.admitOffline(-2))
+assert(gated.admitOffline(-2) and #timers == 1)
+local pending = coroutine.create(timers[1])
+table.clear(timers)
+assert(coroutine.resume(pending) and coroutine.status(pending) == "suspended")
+assert(gated.admitOffline(-2))
+assert(coroutine.resume(pending) and coroutine.status(pending) == "dead")
+assert(#timers == 0 and published == 1 and scans == 2)
+-- Leaving restores eligibility. A rejoin during that scan must still force
+-- a new pass, even if discovery also sees the same key.
+gated.leave(player)
+pauseNext = true
+assert(gated.admitOffline(1) and #timers == 1)
+local interrupted = coroutine.create(timers[1])
+table.clear(timers)
+assert(coroutine.resume(interrupted) and coroutine.status(interrupted) == "suspended")
+assert(gated.join(player) and gated.admitOffline(1))
+assert(coroutine.resume(interrupted) and coroutine.status(interrupted) == "dead")
+assert(#timers == 1 and published == 1 and scans == 3)
+timers[1]()
+table.clear(timers)
+assert(gated.service.GetProfile(player) and published == 2 and scans == 4)
+assert(gated.recover(1) and not gated.service.GetProfile(player))
+timers[1]()
+assert(gated.service.GetProfile(player) and published == 3 and scans == 5)
+gated.stop()
+assert(not gated.admitOffline(1) and writes == 4 and failures == 0)
 print("Reward discovery checks passed")

@@ -19,6 +19,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local sessions = Sessions.new(journal.load)
     local players: {[number]: any} = {}
     local needsScan: {[number]: boolean} = {}
+    local scanning: {[number]: boolean} = {}
     local reading: {[number]: boolean} = {}
     local stopped = false
 
@@ -31,7 +32,9 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         if needsScan[uid] then
             -- Clear before yielding so a new request can mark another scan.
             needsScan[uid] = nil
+            scanning[uid] = true
             local ok, result = pcall(journal.resume, uid)
+            scanning[uid] = nil
             if stopped then return { ok = true } end
             if not ok then
                 needsScan[uid] = true
@@ -73,6 +76,15 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         return worker.request(uid)
     end
 
+    -- A listing is a hint, not evidence of new debt. Local sessions already
+    -- recover on join and on ambiguous writes. Consume their keys without
+    -- invalidating the HUD. Explicit recover requests still force a fresh scan.
+    local function admitOffline(uid: number): boolean
+        if stopped then return false end
+        if players[uid] or scanning[uid] then return true end
+        return recover(uid)
+    end
+
     local function join(player: any): boolean
         if stopped or not sessions.join(player) then return false end
         players[player.UserId] = player
@@ -107,11 +119,13 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
 
     return table.freeze({
         join = join, leave = leave, recover = recover, service = sessions.service,
+        admitOffline = admitOffline,
         grantEncounterRewards = grant,
         stop = function()
             stopped = true
             worker.stop()
             for _, player in players do sessions.leave(player) end
+            table.clear(scanning)
             table.clear(reading)
             table.clear(players)
             table.clear(needsScan)
