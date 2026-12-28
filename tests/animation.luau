@@ -367,7 +367,7 @@ local function move(state: any, seconds: number, input: any): any
     for _ = 1, math.round(seconds / FRAME) do
         local full = {
             deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false,
-            blocking = false, parrying = false, busy = false,
+            blocking = false, parrying = false, busy = false, stunned = false, dead = false,
         }
         for key, value in input do
             (full :: any)[key] = value
@@ -377,10 +377,26 @@ local function move(state: any, seconds: number, input: any): any
     return copyPoseEarly(result)
 end
 
-test("a player who stands outside a fight keeps the normal Roblox animation", function()
-    for name, joint in move(PlayerMotion.new(), 1, {}) do
-        check(joint.pitch == 0 and joint.yaw == 0 and joint.roll == 0, name .. " moved")
+test("a player who stands outside a fight breathes on top of the normal Roblox idle", function()
+    local frames: { any } = {}
+    local state = PlayerMotion.new()
+    for _ = 1, math.round(4 / FRAME) do
+        table.insert(frames, copyPoseEarly(PlayerMotion.step(state, {
+            deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false,
+        })))
     end
+    local waist = 0
+    local roll = 0
+    for _, frame in frames do
+        waist = math.max(waist, math.abs(frame.Waist.pitch))
+        roll = math.max(roll, math.abs(frame.Waist.roll))
+        check(math.abs(frame.Root.pitch) < 0.4, "idle breathing stays off the root")
+        check(math.abs(frame.LeftShoulder.pitch) < 1 and math.abs(frame.RightShoulder.pitch) < 1, "idle keeps the arms quiet")
+    end
+    check(waist > 0.6 and waist < 3, `idle breath of {waist} degrees`)
+    check(roll > 0.4 and roll < 2.5, `idle weight shift of {roll} degrees`)
+    local walking = move(PlayerMotion.new(), 1, { forward = 1 })
+    check(math.abs(walking.Waist.roll) < 0.4, "walking does not keep the idle weight shift")
 end)
 
 test("the body leans into the way it runs", function()
@@ -417,7 +433,8 @@ test("a hit throws the player back for a moment", function()
     local hit = move(open, 0.06, {})
     check(hit.Waist.pitch > 8, "a clear jolt")
     check(hit.Neck.pitch > 4, "the neck follows")
-    near(move(open, 0.5, {}).Waist.pitch, 0, 1e-6, "over quickly")
+    local settled = move(open, 0.5, {})
+    check(math.abs(settled.Waist.pitch) < 2.2, "the hit ends and idle breath stays small")
 end)
 
 test("holding Block raises a braced guard above the fight-ready hands", function()
@@ -515,7 +532,7 @@ test("PlayerMotion reuses one pose table and a new body starts clean", function(
     PlayerMotion.leaveRun(state)
     local fresh = move(state, FRAME, {})
     for name, joint in fresh do
-        check(joint.pitch == 0 and joint.yaw == 0 and joint.roll == 0, name .. " leftover after reset")
+        check(math.abs(joint.pitch) < 0.2 and math.abs(joint.yaw) < 0.2 and math.abs(joint.roll) < 0.2, name .. " leftover after reset")
     end
 end)
 
@@ -734,8 +751,9 @@ test("a repeated clear, an unchanged floor, and a Sanctuary reset never replay t
     check(PlayerMotion.cueKind(state) == "None", "leaving the run clears the flourish")
     local reset = playCue(state, 0.2, false)
     for _, name in PLAYER_JOINTS do
-        near(reset[#reset][name].pitch, 0, 1e-6, name .. " still posed after Sanctuary reset")
-        near(reset[#reset][name].yaw, 0, 1e-6, name .. " yaw after Sanctuary reset")
+        check(math.abs(reset[#reset][name].pitch) < 2.2, name .. " still posed after Sanctuary reset")
+        near(reset[#reset][name].yaw, 0, 0.4, name .. " yaw after Sanctuary reset")
+        check(reset[#reset].RightShoulder.pitch < 8, "Sanctuary reset does not keep the ascent stance")
     end
     PlayerMotion.watchRun(state, runSnapshot("run-g", 4, "Cleared"))
     check(PlayerMotion.cueKind(state) == "None", "a stale Cleared snapshot after Sanctuary reset does not replay")
@@ -891,6 +909,285 @@ test("without a known attacker the body falls backwards", function()
         near(x, 0, 1e-6, "sideways")
         near(z, DefeatMotion.PUSH, 1e-6, "backwards")
     end
+end)
+
+local function stateSnapshot(health: number, extra: any?): any
+    local snap = {
+        health = health,
+        mana = 40,
+        isStunned = false,
+        isBlocking = false,
+        powerId = nil :: string?,
+    }
+    if extra then
+        for key, value in extra do
+            (snap :: any)[key] = value
+        end
+    end
+    return snap
+end
+
+test("a stunned player sways the head and torso and slumps the shoulders", function()
+    local calm = PlayerMotion.new()
+    local stunned = PlayerMotion.new()
+    move(calm, 0.4, { fighting = true })
+    local rest = move(stunned, 0.4, { fighting = true })
+    local frames: { any } = {}
+    for _ = 1, math.round(0.8 / FRAME) do
+        table.insert(frames, copyPoseEarly(PlayerMotion.step(stunned, {
+            deltaTime = FRAME, forward = 0, side = 0, fighting = true, reduced = false, stunned = true,
+        })))
+    end
+    local held = frames[#frames]
+    check(held.LeftShoulder.pitch < rest.LeftShoulder.pitch - 8, "left shoulder slumps")
+    check(held.RightShoulder.pitch < rest.RightShoulder.pitch - 8, "right shoulder slumps")
+    check(held.Waist.pitch < rest.Waist.pitch - 4, "the torso slumps")
+    check(held.Neck.pitch < rest.Neck.pitch - 3, "the head hangs")
+    local yawRange, rollRange = 0, 0
+    local yawLow, yawHigh, rollLow, rollHigh = math.huge, -math.huge, math.huge, -math.huge
+    for _, frame in frames do
+        yawLow, yawHigh = math.min(yawLow, frame.Neck.yaw), math.max(yawHigh, frame.Neck.yaw)
+        rollLow, rollHigh = math.min(rollLow, frame.Waist.roll), math.max(rollHigh, frame.Waist.roll)
+    end
+    yawRange, rollRange = yawHigh - yawLow, rollHigh - rollLow
+    check(yawRange > 6, `stunned head sway of {yawRange}`)
+    check(rollRange > 2, `stunned torso sway of {rollRange}`)
+    local recovered = move(stunned, 0.4, { fighting = true, stunned = false })
+    near(recovered.LeftShoulder.pitch, rest.LeftShoulder.pitch, 2, "stun ends back at the fight-ready hands")
+end)
+
+test("a held Block that the server drops plays a short guard-break recoil", function()
+    local state = PlayerMotion.new()
+    local held = move(state, 0.4, { fighting = true, blocking = true })
+    PlayerMotion.guardBreak(state)
+    local recoil = move(state, 0.07, { fighting = true, blocking = false })
+    check(recoil.Waist.pitch > held.Waist.pitch + 4, "the torso recoils")
+    check(recoil.Neck.pitch > held.Neck.pitch + 2, "the head snaps with the break")
+    check(recoil.LeftShoulder.pitch < held.LeftShoulder.pitch - 4, "the guard drops")
+    local after = move(state, 0.4, { fighting = true, blocking = false })
+    check(after.Waist.pitch < recoil.Waist.pitch - 1, "the recoil is short")
+    near(after.LeftShoulder.pitch, move(PlayerMotion.new(), 0.8, { fighting = true }).LeftShoulder.pitch, 3, "hands return to fight-ready")
+end)
+
+test("entering Combat or Boss plays a short ready-up beat", function()
+    local combat = PlayerMotion.new()
+    local plain = PlayerMotion.new()
+    PlayerMotion.watchRun(combat, runSnapshot("run-ready", 1, "Combat"))
+    PlayerMotion.readyUp(combat)
+    local beat = move(combat, 0.08, { fighting = true })
+    local baseline = move(plain, 0.08, { fighting = true })
+    local settled = move(combat, 0.5, { fighting = true })
+    check(beat.RightShoulder.pitch > baseline.RightShoulder.pitch + 4, "the ready-up lifts the weapon hand")
+    check(beat.LeftShoulder.pitch > baseline.LeftShoulder.pitch + 4, "the off-hand comes up with the ready-up")
+    near(settled.RightShoulder.pitch, 20, 3, "ready-up ends in the fight-ready guard")
+
+    local boss = PlayerMotion.new()
+    local bossPlain = PlayerMotion.new()
+    PlayerMotion.watchRun(boss, runSnapshot("run-boss-ready", 5, "Boss"))
+    PlayerMotion.readyUp(boss)
+    local bossBeat = move(boss, 0.08, { fighting = true })
+    local bossBase = move(bossPlain, 0.08, { fighting = true })
+    check(bossBeat.RightShoulder.pitch > bossBase.RightShoulder.pitch + 4, "Boss uses the same ready-up")
+end)
+
+test("Sanctuary power changes play distinct attune silhouettes and skip repeats or combat", function()
+    local function attune(power: string): any
+        local state = PlayerMotion.new()
+        PlayerMotion.watchState(state, stateSnapshot(100, { powerId = nil }), true)
+        PlayerMotion.watchState(state, stateSnapshot(100, { powerId = power }), true)
+        return move(state, 0.14, {})
+    end
+    local flame, lightning, frost = attune("Flame"), attune("Lightning"), attune("Frost")
+    check(flame.RightShoulder.pitch > 12, "Flame raises the weapon hand")
+    check(lightning.Waist.yaw < -6, "Lightning turns the torso")
+    check(frost.Waist.pitch < -3, "Frost braces inward")
+    check(poseDistance(flame, lightning) > 18, "Flame and Lightning stay distinct")
+    check(poseDistance(flame, frost) > 18, "Flame and Frost stay distinct")
+    check(poseDistance(lightning, frost) > 18, "Lightning and Frost stay distinct")
+
+    local repeatPower = PlayerMotion.new()
+    PlayerMotion.watchState(repeatPower, stateSnapshot(100, { powerId = "Flame" }), true)
+    PlayerMotion.watchState(repeatPower, stateSnapshot(100, { powerId = "Flame" }), true)
+    local same = move(repeatPower, 0.14, {})
+    check(same.RightShoulder.pitch < 6, "an unchanged powerId does not attune")
+
+    local combat = PlayerMotion.new()
+    PlayerMotion.watchState(combat, stateSnapshot(100, { powerId = nil }), true)
+    PlayerMotion.watchState(combat, stateSnapshot(100, { powerId = "Flame" }), true)
+    PlayerMotion.watchRun(combat, runSnapshot("run-attune", 1, "Combat"))
+    local entered = move(combat, 0.1, { fighting = true })
+    check(entered.RightShoulder.pitch < 40, "entering combat clears the attune so the ready-up can read")
+    check(combat.attunePower == nil, "combat clears the attune power")
+end)
+
+test("reduced motion halves stun, guard-break, ready-up and attune angles and removes idle sway", function()
+    local idle = PlayerMotion.new()
+    local idleFrames: { any } = {}
+    for _ = 1, math.round(3 / FRAME) do
+        table.insert(idleFrames, copyPoseEarly(PlayerMotion.step(idle, {
+            deltaTime = FRAME, forward = 0, side = 0, fighting = false, reduced = true,
+        })))
+    end
+    local roll = 0
+    local pitch = 0
+    for _, frame in idleFrames do
+        roll = math.max(roll, math.abs(frame.Waist.roll))
+        pitch = math.max(pitch, math.abs(frame.Waist.pitch))
+    end
+    near(roll, 0, 1e-6, "reduced motion removes idle sway")
+    check(pitch < 1.6, `reduced idle breath of {pitch}`)
+
+    local stun, stunSoft = PlayerMotion.new(), PlayerMotion.new()
+    move(stun, 0.3, { fighting = true, stunned = true })
+    move(stunSoft, 0.3, { fighting = true, stunned = true, reduced = true })
+    local fullStun = move(stun, 0.2, { fighting = true, stunned = true })
+    local halfStun = move(stunSoft, 0.2, { fighting = true, stunned = true, reduced = true })
+    check(math.abs(halfStun.Waist.pitch) < math.abs(fullStun.Waist.pitch) * 0.7, "reduced stun slump is smaller")
+    local swaySoft: { any } = {}
+    for _ = 1, math.round(0.8 / FRAME) do
+        table.insert(swaySoft, copyPoseEarly(PlayerMotion.step(stunSoft, {
+            deltaTime = FRAME, forward = 0, side = 0, fighting = true, reduced = true, stunned = true,
+        })))
+    end
+    local yawLow, yawHigh = math.huge, -math.huge
+    for _, frame in swaySoft do
+        yawLow, yawHigh = math.min(yawLow, frame.Neck.yaw), math.max(yawHigh, frame.Neck.yaw)
+    end
+    near(yawHigh - yawLow, 0, 0.4, "reduced motion removes stunned sway")
+
+    local brk, brkSoft = PlayerMotion.new(), PlayerMotion.new()
+    local heldFull = move(brk, 0.3, { fighting = true, blocking = true }).Waist.pitch
+    local heldSoft = move(brkSoft, 0.3, { fighting = true, blocking = true, reduced = true }).Waist.pitch
+    PlayerMotion.guardBreak(brk)
+    PlayerMotion.guardBreak(brkSoft)
+    local fullBreak = move(brk, 0.07, { fighting = true }).Waist.pitch - heldFull
+    local halfBreak = move(brkSoft, 0.07, { fighting = true, reduced = true }).Waist.pitch - heldSoft
+    check(fullBreak > 6, `full guard-break recoil of {fullBreak}`)
+    check(halfBreak < fullBreak and halfBreak > fullBreak * 0.25, `reduced guard-break of {halfBreak} against {fullBreak}`)
+
+    local ready, readySoft = PlayerMotion.new(), PlayerMotion.new()
+    PlayerMotion.readyUp(ready)
+    PlayerMotion.readyUp(readySoft)
+    local fullReady = move(ready, 0.08, { fighting = true }).RightShoulder.pitch
+    local halfReady = move(readySoft, 0.08, { fighting = true, reduced = true }).RightShoulder.pitch
+    check(halfReady < fullReady, "reduced ready-up is smaller")
+
+    local attune, attuneSoft = PlayerMotion.new(), PlayerMotion.new()
+    PlayerMotion.watchState(attune, stateSnapshot(100, { powerId = nil }), true)
+    PlayerMotion.watchState(attuneSoft, stateSnapshot(100, { powerId = nil }), true)
+    PlayerMotion.watchState(attune, stateSnapshot(100, { powerId = "Lightning" }), true)
+    PlayerMotion.watchState(attuneSoft, stateSnapshot(100, { powerId = "Lightning" }), true)
+    local fullAttune = math.abs(move(attune, 0.14, {}).Waist.yaw)
+    local halfAttune = math.abs(move(attuneSoft, 0.14, { reduced = true }).Waist.yaw)
+    near(halfAttune, fullAttune * 0.5, 1.2, "reduced attune yaw")
+end)
+
+test("a Stalker that leaves stationary idle for a hunt plays a crouch and head-snap alert", function()
+    local state = StalkerMotion.new(1)
+    play(state, 1.2, { age = 2 })
+    local frames = play(state, 0.4, { speed = SPEED, age = 2 })
+    check(peak(frames, "headYaw") > 8, `alert head snap of {peak(frames, "headYaw")}`)
+    local deepest = 0
+    local drop = 0
+    for _, frame in frames do
+        deepest = math.min(deepest, frame.pitch)
+        drop = math.max(drop, frame.drop)
+    end
+    check(deepest < -4, `alert crouch pitch of {deepest}`)
+    check(drop > 0.08, `alert crouch drop of {drop}`)
+    local later = play(state, 0.6, { speed = SPEED, age = 3 })
+    check(peak(later, "headYaw") < 3, "the alert ends once the hunt is underway")
+end)
+
+test("the Stalker alert fades out during swipe and lunge tells", function()
+    for _, tell in { "StalkerSwipe", "StalkerLunge" } do
+        local state = StalkerMotion.new(1)
+        play(state, 1, { age = 2 })
+        play(state, 0.06, { speed = SPEED, age = 2 })
+        play(state, StalkerPose[tell].blend, { pose = tell, age = 2 })
+        for _, frame in play(state, 0.4, { pose = tell, speed = SPEED, age = 2 }) do
+            for _, part in STALKER_PARTS do
+                near(frame[part], 0, 1e-6, `{tell} alert leftover {part}`)
+            end
+        end
+    end
+end)
+
+test("reduced motion halves the Stalker alert and a still Stalker never alerts", function()
+    local full, soft = StalkerMotion.new(1), StalkerMotion.new(1)
+    play(full, 1, { age = 2 })
+    play(soft, 1, { age = 2, reduced = true })
+    local loud = peak(play(full, 0.35, { speed = SPEED, age = 2 }), "headYaw")
+    local quiet = peak(play(soft, 0.35, { speed = SPEED, age = 2, reduced = true }), "headYaw")
+    near(quiet, loud / 2, 1.2, "reduced alert head snap")
+    check(quiet > 3, "reduced alert is still readable")
+
+    local still = StalkerMotion.new(1)
+    local frames = play(still, 2, { age = 2 })
+    check(peak(frames, "headYaw") < 0.2, "standing idle does not alert")
+end)
+
+test("the floor-cleared flourish never plays or persists on a dead player", function()
+    local health = PlayerMotion.new()
+    PlayerMotion.watchRun(health, runSnapshot("run-dead", 1, "Combat"))
+    PlayerMotion.watchState(health, stateSnapshot(0), false)
+    PlayerMotion.watchRun(health, runSnapshot("run-dead", 1, "Cleared"))
+    check(PlayerMotion.cueKind(health) == "None", "Cleared after health 0 does not start the flourish")
+    local posed = move(health, 0.4, { dead = true })
+    check(posed.RightShoulder.pitch == 0 and posed.Waist.pitch == 0, "a dead body stays unposed")
+
+    local concurrent = PlayerMotion.new()
+    PlayerMotion.watchRun(concurrent, runSnapshot("run-dead-b", 3, "Combat"))
+    PlayerMotion.watchRun(concurrent, runSnapshot("run-dead-b", 3, "Cleared"))
+    check(PlayerMotion.cueKind(concurrent) == "Floor", "a living clear still starts")
+    playCue(concurrent, 0.3, false)
+    PlayerMotion.noteDead(concurrent, true)
+    check(PlayerMotion.cueKind(concurrent) == "None", "death clears a flourish that already started")
+    local after = playCue(concurrent, 0.3, false)
+    check(after[#after].RightShoulder.pitch == 0, "the flourish does not persist after death")
+
+    local humanoid = PlayerMotion.new()
+    PlayerMotion.watchRun(humanoid, runSnapshot("run-dead-c", 25, "Combat"))
+    PlayerMotion.noteDead(humanoid, true)
+    PlayerMotion.watchRun(humanoid, runSnapshot("run-dead-c", 25, "Cleared"))
+    check(PlayerMotion.cueKind(humanoid) == "None", "Humanoid death suppresses the checkpoint flourish")
+
+    local defeat = PlayerMotion.new()
+    PlayerMotion.watchRun(defeat, runSnapshot("run-dead-d", 2, "Combat"))
+    PlayerMotion.watchRun(defeat, runSnapshot("run-dead-d", 2, "Cleared"))
+    playCue(defeat, 0.2, false)
+    PlayerMotion.watchRun(defeat, runSnapshot("run-dead-d", 2, "Defeat"))
+    check(PlayerMotion.cueKind(defeat) == "None", "Defeat clears the flourish")
+
+    local stale = PlayerMotion.new()
+    PlayerMotion.noteDead(stale, true)
+    PlayerMotion.watchRun(stale, runSnapshot("run-dead-e", 4, "Cleared"))
+    PlayerMotion.leaveRun(stale)
+    PlayerMotion.watchRun(stale, runSnapshot("run-dead-e", 4, "Cleared"))
+    check(PlayerMotion.cueKind(stale) == "None", "a stale Cleared after a dead clear does not replay")
+end)
+
+test("new player and Stalker tables stay reused through the polish beats", function()
+    local player = PlayerMotion.new()
+    local input = {
+        deltaTime = FRAME, forward = 0, side = 0, fighting = true, reduced = false, stunned = true, dead = false,
+    }
+    local first = PlayerMotion.step(player, input)
+    PlayerMotion.guardBreak(player)
+    PlayerMotion.readyUp(player)
+    local second = PlayerMotion.step(player, input)
+    check(first == second, "stun, break and ready-up reuse the pose table")
+    check(first.Waist == second.Waist, "joint tables stay reused")
+    local attunePose = player.attunePose
+    PlayerMotion.watchState(player, stateSnapshot(100, { powerId = nil }), true)
+    PlayerMotion.watchState(player, stateSnapshot(100, { powerId = "Frost" }), true)
+    PlayerMotion.step(player, { deltaTime = FRAME, forward = 0, side = 0, fighting = false, reduced = false })
+    check(player.attunePose == attunePose, "attune sampling reuses the same table")
+
+    local stalker = StalkerMotion.new(4)
+    local a = StalkerMotion.step(stalker, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 2, reduced = false })
+    local b = StalkerMotion.step(stalker, { deltaTime = FRAME, speed = SPEED, pose = "Idle", age = 2, reduced = false })
+    check(a == b, "the alert still writes into the reused motion table")
 end)
 
 if #failures > 0 then

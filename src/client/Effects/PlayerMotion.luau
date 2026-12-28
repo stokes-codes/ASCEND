@@ -1,6 +1,7 @@
 --!strict
 -- What your own body adds to the normal Roblox animations: leaning into a run, a raised guard in a fight, a held
--- Block brace, a Parry window, the dive of a dodge, the absorb of a blocked hit, the jolt of an open hit, and the
+-- Block brace, a Parry window, the dive of a dodge, the absorb of a blocked hit, the jolt of an open hit, idle
+-- breathing, a combat-enter ready-up, a Sanctuary power attune, a stunned sway, a guard-break recoil, and the
 -- floor-cleared / checkpoint flourish. Degrees per joint, no Roblox instances. CombatPose still draws the attacks.
 -- CombatController writes these offsets on Motor6D.Transform. Death stays with the defeat owner.
 local MotionMath = require("./MotionMath")
@@ -29,6 +30,15 @@ local CHECKPOINT_SURGE = 0.86
 local CHECKPOINT_SETTLE = 0.78
 local CHECKPOINT_SECONDS = CHECKPOINT_BRACE + CHECKPOINT_SURGE + CHECKPOINT_SETTLE
 local CUE_FADE = 0.22
+local TAU = math.pi * 2
+local IDLE_BREATH = 3.4
+local IDLE_SHIFT = 5.2
+local STUN_SWAY = 0.72
+local STUN_BLEND = 0.12
+local BREAK_SECONDS = 0.24
+local READY_SECONDS = 0.28
+local ATTUNE_SECONDS = 0.48
+local STAND_EPS = 0.08
 
 -- Positive pitch raises an arm or leans the body back. Positive yaw turns left, positive roll tips left.
 export type Joint = { pitch: number, yaw: number, roll: number }
@@ -54,12 +64,23 @@ export type State = {
     playedFloor: number?,
     -- Kept for a new body, so a repeated report never shows the same defeat twice.
     defeatedRun: string?,
+    idleTime: number,
+    stun: number,
+    stunTime: number,
+    breakAge: number,
+    readyAge: number,
+    attuneAge: number,
+    attunePower: string?,
+    powerId: string?,
+    seenPower: boolean,
+    dead: boolean,
     scratch: { [string]: Joint },
     rest: { [string]: Joint },
     cuePose: { [string]: Joint },
     bracePose: { [string]: Joint },
     surgePose: { [string]: Joint },
     settlePose: { [string]: Joint },
+    attunePose: { [string]: Joint },
 }
 export type Input = {
     deltaTime: number,
@@ -74,6 +95,8 @@ export type Input = {
     parrying: boolean?,
     -- An attack is playing, so Block and Parry extras yield to CombatPose.
     busy: boolean?,
+    stunned: boolean?,
+    dead: boolean?,
 }
 
 local function zero(): Joint
@@ -145,12 +168,23 @@ local function new(): State
         phase = nil,
         playedFloor = nil,
         defeatedRun = nil,
+        idleTime = 0,
+        stun = 0,
+        stunTime = 0,
+        breakAge = math.huge,
+        readyAge = math.huge,
+        attuneAge = math.huge,
+        attunePower = nil,
+        powerId = nil,
+        seenPower = false,
+        dead = false,
         scratch = joints(),
         rest = joints(),
         cuePose = joints(),
         bracePose = joints(),
         surgePose = joints(),
         settlePose = joints(),
+        attunePose = joints(),
     }
 end
 
@@ -179,6 +213,69 @@ local function clearCue(state: State)
     clearJoints(state.settlePose)
 end
 
+local function knownPower(powerId: any): string?
+    if powerId == "Flame" or powerId == "Lightning" or powerId == "Frost" then
+        return powerId
+    end
+    return nil
+end
+
+local function clearAttune(state: State)
+    state.attuneAge = math.huge
+    state.attunePower = nil
+    clearJoints(state.attunePose)
+end
+
+-- Snapshot health, Humanoid health, or Defeat. A dead body never keeps a floor flourish.
+local function noteDead(state: State, dead: boolean)
+    state.dead = dead
+    if dead then
+        clearCue(state)
+        clearAttune(state)
+        state.readyAge = math.huge
+        state.breakAge = math.huge
+        state.stun = 0
+    end
+end
+
+local function guardBreak(state: State)
+    if not state.dead then
+        state.breakAge = 0
+    end
+end
+
+local function readyUp(state: State)
+    if not state.dead then
+        state.readyAge = 0
+        clearAttune(state)
+    end
+end
+
+-- Sanctuary power bind. The first snapshot only records powerId; a later change plays the attune.
+local function watchState(state: State, update: any, sanctuary: boolean)
+    if type(update) ~= "table" then
+        return
+    end
+    if type(update.health) == "number" and update.health <= 0 then
+        noteDead(state, true)
+    elseif type(update.health) == "number" and update.health > 0 and state.phase ~= "Defeat" then
+        state.dead = false
+    end
+    local power = knownPower(update.powerId)
+    if sanctuary and not state.dead and power ~= nil and state.seenPower and state.powerId ~= power then
+        state.attuneAge = 0
+        state.attunePower = power
+    elseif not sanctuary or state.dead then
+        if not sanctuary then
+            clearAttune(state)
+        end
+    end
+    if update.powerId == nil or power ~= nil then
+        state.powerId = power
+        state.seenPower = true
+    end
+end
+
 -- Sanctuary return, leaving a run, or a replacement character. A leftover flourish must not freeze on the new body.
 -- The last cleared run and floor stay, so a stale Cleared snapshot cannot replay the flourish.
 local function leaveRun(state: State)
@@ -192,6 +289,13 @@ local function leaveRun(state: State)
     state.absorbAge = math.huge
     state.flourishAge = math.huge
     state.phase = nil
+    state.idleTime = 0
+    state.stun = 0
+    state.stunTime = 0
+    state.breakAge = math.huge
+    state.readyAge = math.huge
+    state.dead = false
+    clearAttune(state)
     clearCue(state)
     clearJoints(state.scratch)
 end
@@ -360,11 +464,16 @@ local function cueAdvance(state: State, floor: number)
     if state.playedFloor == floor then
         return
     end
+    -- Remember the clear so a later living snapshot cannot replay it, but never pose a dead body.
+    state.playedFloor = floor
+    if state.dead then
+        clearCue(state)
+        return
+    end
     state.cue = if isCheckpoint(floor) then "Checkpoint" else "Floor"
     state.cueAge = 0
     state.cueFloor = floor
     state.cueWeight = 1
-    state.playedFloor = floor
 end
 
 -- Reads a RunChanged snapshot. The flourish waits for Cleared / Conquest and never starts in Combat or Boss.
@@ -388,11 +497,12 @@ local function watchRun(state: State, update: any): boolean
         if state.cue ~= "None" then
             clearCue(state)
         end
+        clearAttune(state)
         return false
     end
     if update.phase == "Defeat" then
         -- Floor flourish never shares the body with defeat. Death itself is owned elsewhere.
-        clearCue(state)
+        noteDead(state, true)
         local isNew = state.defeatedRun ~= update.runId
         state.defeatedRun = update.runId
         return isNew
@@ -402,6 +512,9 @@ local function watchRun(state: State, update: any): boolean
     end
     -- Same floor already played this clear, including a held settle. Repeated snapshots do not restart it.
     if state.playedFloor == update.floor then
+        if state.dead then
+            clearCue(state)
+        end
         return false
     end
     cueAdvance(state, update.floor)
@@ -422,11 +535,64 @@ local function applyCue(moved: { [string]: Joint }, cue: { [string]: Joint }, we
     end
 end
 
+local function beatEnvelope(age: number, seconds: number): number
+    if age >= seconds or age < 0 then
+        return 0
+    end
+    local rise = seconds * 0.28
+    if age < rise then
+        return MotionMath.smooth(age / rise)
+    end
+    return 1 - MotionMath.smooth((age - rise) / (seconds - rise))
+end
+
+local function writeAttune(state: State, reduced: boolean)
+    local pose = state.attunePose
+    local power = state.attunePower
+    if power == "Flame" then
+        writeJoint(pose.Root, scale(-2, reduced), 0, 0)
+        writeJoint(pose.Waist, scale(8, reduced), scale(-6, reduced), scale(3, reduced))
+        writeJoint(pose.Neck, scale(6, reduced), scale(4, reduced), 0)
+        writeJoint(pose.LeftShoulder, scale(10, reduced), scale(-14, reduced), scale(-6, reduced))
+        writeJoint(pose.RightShoulder, scale(28, reduced), scale(10, reduced), scale(8, reduced))
+    elseif power == "Lightning" then
+        writeJoint(pose.Root, scale(3, reduced), scale(-4, reduced), scale(-4, reduced))
+        writeJoint(pose.Waist, scale(4, reduced), scale(-14, reduced), scale(-6, reduced))
+        writeJoint(pose.Neck, scale(-2, reduced), scale(10, reduced), scale(-3, reduced))
+        writeJoint(pose.LeftShoulder, scale(6, reduced), scale(8, reduced), scale(-4, reduced))
+        writeJoint(pose.RightShoulder, scale(36, reduced), scale(-16, reduced), scale(10, reduced))
+    elseif power == "Frost" then
+        writeJoint(pose.Root, scale(-5, reduced), 0, 0)
+        writeJoint(pose.Waist, scale(-8, reduced), 0, 0)
+        writeJoint(pose.Neck, scale(-4, reduced), 0, 0)
+        writeJoint(pose.LeftShoulder, scale(16, reduced), scale(-18, reduced), scale(-10, reduced))
+        writeJoint(pose.RightShoulder, scale(16, reduced), scale(18, reduced), scale(10, reduced))
+    else
+        clearJoints(pose)
+    end
+end
+
 local function step(state: State, input: Input): { [string]: Joint }
     local deltaTime = input.deltaTime
+    if input.dead == true then
+        noteDead(state, true)
+    end
+    local moved = state.scratch
+    if state.dead then
+        clearCue(state)
+        clearAttune(state)
+        clearJoints(moved)
+        return moved
+    end
+
     state.hurtAge += deltaTime
     state.absorbAge += deltaTime
     state.flourishAge += deltaTime
+    state.breakAge += deltaTime
+    state.readyAge += deltaTime
+    state.attuneAge += deltaTime
+    state.idleTime += deltaTime
+    state.stunTime += deltaTime
     local lean = -input.forward * (if input.forward > 0 then 7 else 4)
     state.pitch = MotionMath.approach(state.pitch, lean, LEAN_SPEED * deltaTime)
     state.roll = MotionMath.approach(state.roll, -input.side * 5, LEAN_SPEED * deltaTime)
@@ -435,6 +601,7 @@ local function step(state: State, input: Input): { [string]: Joint }
     local busy = dodging or input.busy == true
     state.block = MotionMath.approach(state.block, if input.blocking and not busy then 1 else 0, deltaTime / BLOCK_SECONDS)
     state.parry = MotionMath.approach(state.parry, if input.parrying and not busy then 1 else 0, deltaTime / PARRY_SECONDS)
+    state.stun = MotionMath.approach(state.stun, if input.stunned then 1 else 0, deltaTime / STUN_BLEND)
     local dive = if input.dodge then -DIVE * math.sin(math.pi * math.clamp(input.dodge, 0, 1)) else 0
     state.dive = MotionMath.approach(state.dive, dive, DIVE_SPEED * deltaTime)
     local reducedScale = if input.reduced then 0.5 else 1
@@ -443,39 +610,66 @@ local function step(state: State, input: Input): { [string]: Joint }
     local jolt = MotionMath.jolt(state.hurtAge) * HURT * reducedScale * hitKeep
     local absorb = MotionMath.jolt(state.absorbAge) * ABSORB * reducedScale
     local flourish = MotionMath.jolt(state.flourishAge) * FLOURISH * reducedScale
+    local broken = beatEnvelope(state.breakAge, BREAK_SECONDS) * reducedScale
+    local ready = beatEnvelope(state.readyAge, READY_SECONDS) * reducedScale
+    local attune = beatEnvelope(state.attuneAge, ATTUNE_SECONDS)
     local guard = MotionMath.smooth(state.guard)
     local block = MotionMath.smooth(state.block)
     local parry = MotionMath.smooth(state.parry)
-    local moved = state.scratch
-    writeJoint(moved.Root, state.dive - jolt * 0.2 - absorb * 0.35 - 3 * block, flourish * 0.25, 0)
+    local stun = MotionMath.smooth(state.stun)
+    local standing = math.abs(input.forward) < STAND_EPS and math.abs(input.side) < STAND_EPS
+    local idleLive = standing
+        and not busy
+        and input.blocking ~= true
+        and stun < 0.2
+        and state.cue == "None"
+        and attune <= 0
+        and ready <= 0
+        and broken <= 0
+    local sway = if input.reduced then 0 else 1
+    local breath = if idleLive then math.sin(state.idleTime / IDLE_BREATH * TAU) else 0
+    local shift = if idleLive then math.sin(state.idleTime / IDLE_SHIFT * TAU) else 0
+    local stunSway = if stun > 0 and not input.reduced then math.sin(state.stunTime / STUN_SWAY * TAU) else 0
+
+    writeJoint(
+        moved.Root,
+        state.dive - jolt * 0.2 - absorb * 0.35 - 3 * block - 4 * broken - 2 * ready,
+        flourish * 0.25,
+        0
+    )
     writeJoint(
         moved.Waist,
-        state.pitch + jolt + absorb - BLOCK_BRACE * block - 3 * parry,
-        -8 * guard - 12 * parry + flourish,
-        state.roll
+        state.pitch + jolt + absorb - BLOCK_BRACE * block - 3 * parry + breath * 1.5 * reducedScale
+            - 10 * stun * reducedScale + 8 * broken - 3 * ready,
+        -8 * guard - 12 * parry + flourish + stunSway * 7 * stun * reducedScale + 6 * broken,
+        state.roll + shift * 1.2 * reducedScale * sway + stunSway * 4 * stun * reducedScale
     )
     -- The head stays level and keeps looking ahead. Neck is free of CombatPose Block and Parry, so absorb and
     -- the deflection still read while those holds own the arms.
     writeJoint(
         moved.Neck,
-        -state.pitch * 0.6 - state.dive * 0.7 + jolt * 0.6 + absorb * 0.8 + 4 * block,
-        8 * guard + 6 * parry - flourish * 0.7,
-        -state.roll * 0.6
+        -state.pitch * 0.6 - state.dive * 0.7 + jolt * 0.6 + absorb * 0.8 + 4 * block - breath * 0.7 * reducedScale
+            - 8 * stun * reducedScale + 6 * broken - 2 * ready,
+        8 * guard + 6 * parry - flourish * 0.7 + stunSway * 9 * stun * reducedScale - 5 * broken,
+        -state.roll * 0.6 + stunSway * 5 * stun * reducedScale
     )
     writeJoint(
         moved.LeftShoulder,
-        26 * guard + BLOCK_ARM * block + 18 * parry - absorb * 0.5 - jolt * 0.25,
-        -8 * guard - 10 * parry - flourish * 0.4,
+        26 * guard + BLOCK_ARM * block + 18 * parry - absorb * 0.5 - jolt * 0.25 - 14 * stun * reducedScale
+            - 8 * broken + 10 * ready,
+        -8 * guard - 10 * parry - flourish * 0.4 - 6 * stun * reducedScale,
         0
     )
     writeJoint(
         moved.RightShoulder,
-        20 * guard + (BLOCK_ARM + 4) * block + 8 * parry - absorb * 0.5 - jolt * 0.25,
-        8 * guard + 4 * parry + flourish * 0.5,
+        20 * guard + (BLOCK_ARM + 4) * block + 8 * parry - absorb * 0.5 - jolt * 0.25 - 14 * stun * reducedScale
+            - 8 * broken + 12 * ready,
+        8 * guard + 4 * parry + flourish * 0.5 + 6 * stun * reducedScale,
         0
     )
 
     if input.fighting then
+        clearAttune(state)
         if state.cue ~= "None" then
             state.cueWeight = MotionMath.approach(state.cueWeight, 0, deltaTime / CUE_FADE)
             if state.cueWeight <= 1e-4 then
@@ -485,6 +679,11 @@ local function step(state: State, input: Input): { [string]: Joint }
     elseif state.cue ~= "None" then
         state.cueAge += deltaTime
         state.cueWeight = 1
+    end
+
+    if attune > 0 and not input.fighting then
+        writeAttune(state, input.reduced)
+        applyCue(moved, state.attunePose, attune)
     end
 
     if state.cue ~= "None" and state.cueWeight > 0 then
@@ -509,7 +708,11 @@ return table.freeze({
     parried = parried,
     cueAdvance = cueAdvance,
     watchRun = watchRun,
+    watchState = watchState,
     leaveRun = leaveRun,
+    noteDead = noteDead,
+    guardBreak = guardBreak,
+    readyUp = readyUp,
     isCheckpoint = isCheckpoint,
     cueKind = cueKind,
     cueBeat = cueBeat,
@@ -519,4 +722,7 @@ return table.freeze({
     FLOOR_BRACE = FLOOR_BRACE,
     FLOOR_SURGE = FLOOR_SURGE,
     FLOOR_SETTLE = FLOOR_SETTLE,
+    BREAK_SECONDS = BREAK_SECONDS,
+    READY_SECONDS = READY_SECONDS,
+    ATTUNE_SECONDS = ATTUNE_SECONDS,
 })
