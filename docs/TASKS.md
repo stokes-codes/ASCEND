@@ -165,6 +165,19 @@ clear of Skip on desktop and mobile sizes. Reduced motion snaps show/hide.
 Headless Luau tests cover layout, debounce, copy, and destroy. Studio playtest
 remains unrun. Live Bootstrap stays inactive.
 
+### U01 cutscene overlay skip-key and solver follow-up
+
+Client UI only. Follow-up to merged PR #80. Cutscene Skip now matches D04
+victory Skip: click/tap the bottom-right `SKIP  >>` button, `Return` on
+keyboard, and `ButtonA` when Skip is focused (Roblox `Activated`). `Space`
+(Jump) and `ButtonB` (D04 Dodge) no longer skip. Legacy
+`luau-lsp analyze --flag:LuauSolverV2=false` nil-comparison errors in
+`CutsceneOverlay.luau` are cleared. `onSkip` runs in `pcall` so a caller
+error cannot break hide/destroy cleanup. Mounting without `PlayerGui` warns
+once instead of parenting to `nil`. Headless tests cover the new skip keys
+and the erroring-callback path. Studio playtest remains unrun. Live
+Bootstrap stays inactive.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests

@@ -3,6 +3,9 @@
 -- Nothing here auto-plays a cutscene, talks to the server, or binds remotes.
 -- Layout, skip debounce, and copy stay engine-free so CLI tests can require this module.
 -- Roblox constructors no-op when Instance/Color3/UserInputService are missing.
+-- Skip: click/tap the bottom-right button, Return on keyboard, and ButtonA when
+-- the Skip button is focused (standard Roblox Activated). Space (Jump) and
+-- ButtonB (D04 Dodge) are not skip keys.
 
 local Theme = require("./Slice0UITheme")
 
@@ -109,7 +112,9 @@ function CutsceneOverlay.skipStyle(): SkipStyle
 end
 
 function CutsceneOverlay.isSkipInput(keyName: string?, _userInputType: string?): boolean
-	return keyName == "Space" or keyName == "Return" or keyName == "ButtonB"
+	-- Return matches D04 victory Skip. Space is Jump and ButtonB is Dodge, so
+	-- those keys must not skip. ButtonA reaches Skip through Activated when focused.
+	return keyName == "Return"
 end
 
 function CutsceneOverlay.formatTitle(title: string?): string
@@ -265,6 +270,22 @@ local function readGuiInset(): (number, number)
 	return insetRight, insetBottom
 end
 
+local missingPlayerGuiWarned = false
+
+local function emitWarn(message: string)
+	pcall(function()
+		warn(message)
+	end)
+end
+
+local function warnMissingPlayerGui()
+	if missingPlayerGuiWarned then
+		return
+	end
+	missingPlayerGuiWarned = true
+	emitWarn("[ASCEND] CutsceneOverlay: PlayerGui could not be resolved; overlay GUI was not mounted.")
+end
+
 local function resolveParent(parent: any): any
 	if parent ~= nil then
 		return parent
@@ -304,6 +325,9 @@ end
 
 local function new(parent: any): CutsceneOverlayHandle
 	local host = resolveParent(parent)
+	if host == nil then
+		warnMissingPlayerGui()
+	end
 	local destroyed = false
 	local visible = false
 	local skipConsumed = false
@@ -382,26 +406,31 @@ local function new(parent: any): CutsceneOverlayHandle
 	end
 
 	local function setLetterboxShown(shown: boolean, animate: boolean)
+		-- Headless tests never build the letterbox frames. Return before touching UDim2.
 		if topBar == nil and bottomBar == nil then
 			return
 		end
 		local layout = currentLayout()
 		local topGoal = if shown then UDim2.fromOffset(0, 0) else UDim2.fromOffset(0, -layout.topBar.h)
 		local bottomGoal = if shown then UDim2.new(0, 0, 1, -layout.bottomBar.h) else UDim2.new(0, 0, 1, 0)
-		if topBar ~= nil then
-			Theme.cancelTween(topBar)
+		-- Copy into annotated locals so the legacy solver keeps Frame? after the
+		-- combined nil check above, which otherwise refines bottomBar to Frame.
+		local top: Frame? = topBar
+		if top ~= nil then
+			Theme.cancelTween(top)
 			if animate then
-				Theme.tween(topBar, LETTERBOX_TWEEN, { Position = topGoal })
+				Theme.tween(top, LETTERBOX_TWEEN, { Position = topGoal })
 			else
-				topBar.Position = topGoal
+				top.Position = topGoal
 			end
 		end
-		if bottomBar ~= nil then
-			Theme.cancelTween(bottomBar)
+		local bottom: Frame? = bottomBar
+		if bottom ~= nil then
+			Theme.cancelTween(bottom)
 			if animate then
-				Theme.tween(bottomBar, LETTERBOX_TWEEN, { Position = bottomGoal })
+				Theme.tween(bottom, LETTERBOX_TWEEN, { Position = bottomGoal })
 			else
-				bottomBar.Position = bottomGoal
+				bottom.Position = bottomGoal
 			end
 		end
 	end
@@ -418,7 +447,57 @@ local function new(parent: any): CutsceneOverlayHandle
 		skipConsumed = true
 		local callback = onSkip
 		if callback ~= nil then
-			callback()
+			local ok, err = pcall(function()
+				callback()
+			end)
+			if not ok then
+				emitWarn("[ASCEND] CutsceneOverlay onSkip failed: " .. tostring(err))
+			end
+		end
+	end
+
+	local function focusSkip()
+		local skip: TextButton? = skipButton
+		if skip == nil then
+			return
+		end
+		local userInput = tryService("UserInputService")
+		local guiService = tryService("GuiService")
+		if userInput == nil or guiService == nil then
+			return
+		end
+		local gamepadEnabled = false
+		pcall(function()
+			gamepadEnabled = userInput.GamepadEnabled == true
+		end)
+		if not gamepadEnabled then
+			return
+		end
+		pcall(function()
+			guiService.SelectedObject = skip
+		end)
+	end
+
+	local function clearSkipFocus()
+		local skip: TextButton? = skipButton
+		if skip == nil then
+			return
+		end
+		local guiService = tryService("GuiService")
+		if guiService == nil then
+			return
+		end
+		pcall(function()
+			if guiService.SelectedObject == skip then
+				guiService.SelectedObject = nil
+			end
+		end)
+	end
+
+	local function disableGui()
+		local currentGui: ScreenGui? = gui
+		if currentGui ~= nil then
+			currentGui.Enabled = false
 		end
 	end
 
@@ -457,18 +536,17 @@ local function new(parent: any): CutsceneOverlayHandle
 		generation += 1
 		visible = false
 		unbindInput()
+		clearSkipFocus()
 		if skipButton ~= nil then
 			skipButton.Visible = false
 			skipButton.Active = false
 		end
 		setLetterboxShown(false, false)
-		if gui ~= nil then
-			gui.Enabled = false
-		end
+		disableGui()
 	end
 
 	local function buildVisuals()
-		if not Theme.hasRobloxVisuals() then
+		if host == nil or not Theme.hasRobloxVisuals() then
 			return
 		end
 		local created = Instance.new("ScreenGui")
@@ -642,6 +720,7 @@ local function new(parent: any): CutsceneOverlayHandle
 			skipButton.Visible = true
 			skipButton.Active = true
 		end
+		focusSkip()
 		local animate = CutsceneOverlay.letterboxDuration(reducedMotion) > 0
 		setLetterboxShown(true, animate)
 		bindInput()
@@ -676,25 +755,24 @@ local function new(parent: any): CutsceneOverlayHandle
 		local token = generation
 		visible = false
 		unbindInput()
+		clearSkipFocus()
 		if skipButton ~= nil then
 			skipButton.Visible = false
 			skipButton.Active = false
 		end
 		local animate = CutsceneOverlay.letterboxDuration(reducedMotion) > 0
 		setLetterboxShown(false, animate)
-		if not animate or gui == nil then
-			if gui ~= nil then
-				gui.Enabled = false
-			end
+		-- Headless mounts have no ScreenGui and no task.delay. Snap closed.
+		local currentGui: ScreenGui? = gui
+		if not animate or currentGui == nil then
+			disableGui()
 			return
 		end
 		task.delay(LETTERBOX_TWEEN, function()
 			if destroyed or generation ~= token or visible then
 				return
 			end
-			if gui ~= nil then
-				gui.Enabled = false
-			end
+			disableGui()
 		end)
 	end
 
@@ -711,24 +789,27 @@ local function new(parent: any): CutsceneOverlayHandle
 		onSkip = nil
 		disconnectAll(connections)
 		unbindInput()
-		if topBar ~= nil then
-			Theme.cancelTween(topBar)
+		local top: Frame? = topBar
+		if top ~= nil then
+			Theme.cancelTween(top)
 		end
-		if bottomBar ~= nil then
-			Theme.cancelTween(bottomBar)
+		local bottom: Frame? = bottomBar
+		if bottom ~= nil then
+			Theme.cancelTween(bottom)
 		end
-		if skipButton ~= nil then
-			Theme.cancelTween(skipButton)
-			local stroke = skipButton:FindFirstChildOfClass("UIStroke")
+		local skip: TextButton? = skipButton
+		if skip ~= nil then
+			Theme.cancelTween(skip)
+			local stroke = skip:FindFirstChildOfClass("UIStroke")
 			if stroke ~= nil then
 				Theme.cancelTween(stroke)
 			end
-			local scale = skipButton:FindFirstChildOfClass("UIScale")
+			local scale = skip:FindFirstChildOfClass("UIScale")
 			if scale ~= nil then
 				Theme.cancelTween(scale)
 			end
 		end
-		local currentGui = gui
+		local currentGui: ScreenGui? = gui
 		if currentGui ~= nil then
 			pcall(function()
 				currentGui:Destroy()

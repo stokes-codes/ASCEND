@@ -52,8 +52,10 @@ renamed copies, including a copy replacing shared Types.
 The cutscene overlay check covers the passive U01 client module: mount/show/hide,
 bottom-right Skip layout, red Skip styling, one-shot `onSkip` debounce, title and
 subtitle updates, reduced-motion letterbox timing, and cleanup after destroy.
-It does not open Roblox Studio or play a cutscene. Keyboard, touch, and gamepad
-Skip still need a Studio pass after G01 wires a scene.
+Space and ButtonB must not skip; Return and Activated/`requestSkip` fire once.
+An erroring `onSkip` must not crash hide/destroy cleanup. It does not open
+Roblox Studio or play a cutscene. Keyboard, touch, and gamepad Skip still need
+a Studio pass after G01 wires a scene.
 
 The boot check runs both bootstrap sources with simulated instance
 arrival, timeout and class failures. It checks timeout arguments and log behavior,
