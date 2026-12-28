@@ -176,6 +176,8 @@ assert(#destination.timers == 0 and #destination.reports == 0)
 scanner.runtime.stop()
 destination.runtime.stop()
 
+-- Known P0 gap reproduction. Replace the empty-profile expectation with
+-- a recovery assertion when durable pre-admission evidence exists.
 -- Crash before the first commit. Drop the suspended server entirely.
 -- Restart from storage alone cannot distinguish this clear from no clear.
 local function resetStore()
@@ -219,6 +221,17 @@ current.tick()
 local caughtUp = current.runtime.service.GetProfile(newPlayer)
 assert(caughtUp and caughtUp.gold == 40 and caughtUp.level == 2 and caughtUp.xp == 8)
 assert(#current.published == 2 and current.published[2] == newPlayer and version == 2)
+assert(#current.timers == 0 and #restarted.timers == 0)
+-- Repeat both paths after settlement. Neither may write again, even when
+-- both run with available write budget.
+local beforeReplay = updates
+assert(restarted.runtime.admitOffline(17) and current.runtime.recover(17))
+restarted.tick()
+current.tick()
+local repeated = current.runtime.service.GetProfile(newPlayer)
+assert(repeated and repeated.gold == 40 and repeated.level == 2 and repeated.xp == 8)
+assert(version == 2 and updates == beforeReplay and #restarted.published == 0)
+assert(#current.published == 3 and current.published[3] == newPlayer)
 assert(#current.timers == 0 and #restarted.timers == 0)
 restarted.runtime.stop()
 current.runtime.stop()
