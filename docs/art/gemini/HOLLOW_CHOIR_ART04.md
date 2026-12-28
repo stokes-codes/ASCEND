@@ -11,11 +11,12 @@
 | Constraint | Target | Kit value |
 |---|---|---|
 | Well | ~84-stud circle | 84-stud round center floor, 16 perimeter wall bays (south bay open for gate) |
-| Galleries | 2, +3 studs | East/West, 18x40, walking surface `#48454C`, basalt `#26222F` sides |
-| Ramps | 12 wide | 4 true wedge ramps (12x12, 3 rise, no vertical step) |
-| Cover | 4 squat stones | 2.2 studs high, staggered on an 8-16 stud ring; center (r < 8) stays open |
-| Pipes | sealed, tall | 5 asymmetric stone pipe groups (LoreProps, visual only) |
-| Rails | thin gold | 1.4 studs visual; 4 invisible 4.5-stud edge proxies on gallery open edges |
+| Galleries | 2, +3 studs | East/West (`\|X\|` 24..42), 18x40, walking surface `#48454C`, basalt `#26222F` sides; inner edge at `\|X\|=24` stays **open** for bolts and `Body.hasFloor` (Claude `8144185387`) |
+| Ramps | 12 wide | 4 true wedge ramps (`\|X\|` 12..24, 12x12, 3 rise, flush at `\|X\|=24` with zero lip; West `180°` rises `-X`, East `0°` rises `+X`) |
+| Cover | 4 squat stones | 2.2 studs high at `(±8.5, ±9.5)` (clears ramp feet at `\|X\|=12` and Astra's `(±5, 0, 17)` Stalker slots; center `r < 8.5` open) |
+| Pipes | sealed, tall | 5 asymmetric stone pipe groups (`LoreProps`, visual only, facing inward) |
+| Rails | thin gold | 1.4 studs visual; 4 invisible 4.5-stud edge proxies on gallery N/S open edges |
+| Perimeter proxies | 16 tangential | `Proxy_WallRing_00..15` (`2×18×24`, `rot_z = i * 22.5°` tangential, overlapping chord `16.78`) |
 | Hazards | none | no pits, no fall damage |
 | Roof | Z >= 24 | `RoofVisual` rib exported separately (`_roof.glb`) |
 | Budget | 18,000 tris, 10 MeshParts | 9 modules, ~6,920 planned tris |

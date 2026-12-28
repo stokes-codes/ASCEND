@@ -6,6 +6,65 @@ local Workspace = game:GetService("Workspace")
 local ModelLayout = require(script.Parent.ModelLayout)
 local ModelLibrary = require(script.Parent.ModelLibrary)
 
+local VaultLayout = require(script.Parent.VaultLayout)
+local STONE = Color3.fromRGB(50, 47, 61)
+local OBSIDIAN = Color3.fromRGB(26, 24, 35)
+local BRASS = Color3.fromRGB(151, 115, 68)
+
+-- Parent to the floor so streaming or destroying it removes the entire vault.
+local function cover(model: Model, floor: BasePart)
+    if floor:FindFirstChild("GothicVault") then return end
+    local plan = VaultLayout.plan(model.Name, floor.Size.X, floor.Size.Z)
+    if #plan == 0 then return end
+    local roof = Instance.new("Folder")
+    roof.Name = "GothicVault"
+    roof:AddTag("ASCENDCameraVault")
+    local origin = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
+    for _, piece in plan do
+        local part: BasePart = if piece.name == "Gable" then Instance.new("WedgePart") else Instance.new("Part")
+        part.Name = piece.name
+        part.Size = Vector3.new(piece.width, piece.height, piece.depth)
+        part.CFrame = origin * CFrame.new(piece.x, piece.y, piece.z) * CFrame.Angles(0, piece.yaw, piece.roll)
+        local trim = piece.name == "Rib" or piece.name == "Stringer" or piece.name == "Cornice"
+            or piece.name == "Boss" or piece.name == "Ridge"
+        part.Material = if trim then Enum.Material.Basalt else Enum.Material.Slate
+        part.Color = if piece.name == "Inlay" then BRASS elseif trim then OBSIDIAN else STONE
+        part.Anchored = true
+        -- Poppercam needs a solid surface above the 16-stud walls.
+        part.CanCollide = true
+        part.CanTouch = false
+        part.CanQuery = true
+        part.CastShadow = false
+        part.Parent = roof
+    end
+    -- The flat kit bars stop short of the walls. Vault ribs replace them
+    -- only on this client, including bars that stream in after the floor.
+    local hidden: {[BasePart]: number?} = {}
+    local function conceal(child: Instance)
+        if child.Name == "KIT_CeilingRib" and child:IsA("BasePart") and hidden[child] == nil then
+            hidden[child] = child.LocalTransparencyModifier
+            child.LocalTransparencyModifier = 1
+        end
+    end
+    local function restore(child: Instance)
+        if not child:IsA("BasePart") then return end
+        local previous = hidden[child]
+        if previous ~= nil then
+            child.LocalTransparencyModifier = previous
+            hidden[child] = nil
+        end
+    end
+    local added = model.ChildAdded:Connect(conceal)
+    local removed = model.ChildRemoved:Connect(restore)
+    for _, child in model:GetChildren() do conceal(child) end
+    roof.Destroying:Connect(function()
+        added:Disconnect()
+        removed:Disconnect()
+        for bar in hidden do restore(bar) end
+    end)
+    roof.Parent = floor
+end
+
 local SCAN_SECONDS = 0.5
 
 local started = false
@@ -52,17 +111,23 @@ local function start()
     started = true
     task.spawn(function()
         local loaded: { [string]: boolean } = {}
-        for name, room in ModelLayout.world do
-            loaded[name] = load(room)
-        end
+        -- Keep room discovery responsive while optional meshes preload.
+        task.spawn(function()
+            for name, room in ModelLayout.world do
+                loaded[name] = load(room)
+            end
+        end)
         local dressed: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
         while true do
             local tower = Workspace:FindFirstChild("Tower")
             for _, model in if tower then tower:GetChildren() else {} do
                 local floor = model:FindFirstChild("Floor")
-                if loaded[model.Name] and not dressed[model] and model:IsA("Model") and floor and floor:IsA("BasePart") then
-                    dressed[model] = true
-                    dress(model, floor)
+                if ModelLayout.world[model.Name] and model:IsA("Model") and floor and floor:IsA("BasePart") then
+                    cover(model, floor)
+                    if loaded[model.Name] and not dressed[model] then
+                        dressed[model] = true
+                        dress(model, floor)
+                    end
                 end
             end
             task.wait(SCAN_SECONDS)

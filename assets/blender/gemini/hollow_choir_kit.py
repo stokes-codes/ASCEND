@@ -68,35 +68,36 @@ PALETTE = {
     "arch_edge": "#777080",
 }
 
-# Galleries at X = +/-30 (Z surface = 3), ramps from center toward galleries along X at Y = +/-18 rows.
+# Galleries at |X| = 24..42 (Z surface = 3), ramps from |X| = 12..24 flush to gallery edge at |X| = 24.
 PROVISIONAL_MARKERS = {
     "playerSouthEntranceBlender": [0.0, -38.0, 0.0],
     "centerOpenFloorRadius": 8.0,
 }
 
 # (name, center, size, shape)
+# Inner gallery edges at |X| = 24 remain OPEN (no edge wall) so bolts pass and Body.hasFloor handles Cantor containment.
 COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float], str], ...] = (
     ("Proxy_CenterFloor", (0.0, 0.0, -1.0), (84.0, 84.0, 2.0), "box"),
-    ("Proxy_WestGallery", (-33.0, 0.0, 2.0), (18.0, 40.0, 2.0), "box"),
-    ("Proxy_EastGallery", (33.0, 0.0, 2.0), (18.0, 40.0, 2.0), "box"),
-    ("Proxy_WestRamp_N", (-21.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
-    ("Proxy_WestRamp_S", (-21.0, -12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
-    ("Proxy_EastRamp_N", (21.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_east_up"),
-    ("Proxy_EastRamp_S", (21.0, -12.0, 1.5), (12.0, 12.0, 3.0), "wedge_east_up"),
+    ("Proxy_WestGallery", (-33.0, 0.0, 1.5), (18.0, 40.0, 3.0), "box"),
+    ("Proxy_EastGallery", (33.0, 0.0, 1.5), (18.0, 40.0, 3.0), "box"),
+    ("Proxy_WestRamp_N", (-18.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
+    ("Proxy_WestRamp_S", (-18.0, -12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
+    ("Proxy_EastRamp_N", (18.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_east_up"),
+    ("Proxy_EastRamp_S", (18.0, -12.0, 1.5), (12.0, 12.0, 3.0), "wedge_east_up"),
     ("Proxy_WestGalleryEdge_N", (-33.0, 20.5, 5.25), (18.0, 1.0, 4.5), "box"),
     ("Proxy_WestGalleryEdge_S", (-33.0, -20.5, 5.25), (18.0, 1.0, 4.5), "box"),
     ("Proxy_EastGalleryEdge_N", (33.0, 20.5, 5.25), (18.0, 1.0, 4.5), "box"),
     ("Proxy_EastGalleryEdge_S", (33.0, -20.5, 5.25), (18.0, 1.0, 4.5), "box"),
-    ("Proxy_ChoirStone_NW", (-9.0, 11.0, 1.1), (3.2, 3.2, 2.2), "box"),
-    ("Proxy_ChoirStone_NE", (11.0, 8.0, 1.1), (3.2, 3.2, 2.2), "box"),
-    ("Proxy_ChoirStone_SW", (-11.0, -8.0, 1.1), (3.2, 3.2, 2.2), "box"),
-    ("Proxy_ChoirStone_SE", (9.0, -11.0, 1.1), (3.2, 3.2, 2.2), "box"),
+    ("Proxy_ChoirStone_NW", (-8.5, 9.5, 1.1), (3.2, 3.2, 2.2), "box"),
+    ("Proxy_ChoirStone_NE", (8.5, 9.5, 1.1), (3.2, 3.2, 2.2), "box"),
+    ("Proxy_ChoirStone_SW", (-8.5, -9.5, 1.1), (3.2, 3.2, 2.2), "box"),
+    ("Proxy_ChoirStone_SE", (8.5, -9.5, 1.1), (3.2, 3.2, 2.2), "box"),
 ) + tuple(
     (
         f"Proxy_WallRing_{i:02d}",
         (round(43.0 * math.cos(math.radians(i * 22.5)), 3), round(43.0 * math.sin(math.radians(i * 22.5)), 3), 12.0),
         (2.0, 18.0, 24.0),
-        f"box_rot_{i * 22.5 + 90.0:.1f}",
+        f"box_rot_{i * 22.5:.1f}",
     )
     for i in range(16)
 )
@@ -138,30 +139,32 @@ def build_room_placements() -> list[Placement]:
         Placement("CenterFloor", "choir_center_floor", (0.0, 0.0, 0.0), 0.0, "VisualRoom"),
         Placement("WestGallery", "choir_gallery", (-33.0, 0.0, 0.0), 0.0, "VisualRoom"),
         Placement("EastGallery", "choir_gallery", (33.0, 0.0, 0.0), 0.0, "VisualRoom"),
-        Placement("WestRamp_N", "choir_ramp", (-21.0, 12.0, 0.0), 0.0, "VisualRoom"),
-        Placement("WestRamp_S", "choir_ramp", (-21.0, -12.0, 0.0), 0.0, "VisualRoom"),
-        Placement("EastRamp_N", "choir_ramp", (21.0, 12.0, 0.0), 180.0, "VisualRoom"),
-        Placement("EastRamp_S", "choir_ramp", (21.0, -12.0, 0.0), 180.0, "VisualRoom"),
+        # _add_wedge rises toward +X: West ramps rotate 180 deg (-X up to |X|=24), East ramps keep 0 deg (+X up to |X|=24).
+        Placement("WestRamp_N", "choir_ramp", (-18.0, 12.0, 0.0), 180.0, "VisualRoom"),
+        Placement("WestRamp_S", "choir_ramp", (-18.0, -12.0, 0.0), 180.0, "VisualRoom"),
+        Placement("EastRamp_N", "choir_ramp", (18.0, 12.0, 0.0), 0.0, "VisualRoom"),
+        Placement("EastRamp_S", "choir_ramp", (18.0, -12.0, 0.0), 0.0, "VisualRoom"),
         Placement("SouthGate", "choir_south_gate", (0.0, -40.5, 0.0), 0.0, "VisualRoom"),
     ]
     for name, x, y in (("W_N", -33.0, 20.0), ("W_S", -33.0, -20.0), ("E_N", 33.0, 20.0), ("E_S", 33.0, -20.0)):
         p.append(Placement(f"GalleryRail_{name}", "choir_gallery_rail", (x, y, 3.0), 0.0, "VisualRoom"))
-    for name, x, y in (("NW", -9.0, 11.0), ("NE", 11.0, 8.0), ("SW", -11.0, -8.0), ("SE", 9.0, -11.0)):
+    for name, x, y in (("NW", -8.5, 9.5), ("NE", 8.5, 9.5), ("SW", -8.5, -9.5), ("SE", 8.5, -9.5)):
         p.append(Placement(f"ChoirStone_{name}", "choir_stone", (x, y, 0.0), 15.0, "VisualRoom"))
-    # Perimeter: 16 wall bays on a 43-stud ring; skip south gate bay (angle 270 -> index 12).
+    # Perimeter: 16 wall bays on a 41-stud ring; skip south gate bay (angle 270 -> index 12).
+    # Local +Y is outward backing, local -Y is inward niche/pipes -> rot_z = (a - 90) % 360.
     for i in range(16):
         if i == 12:
             continue
         a = i * 22.5
         x = round(41.0 * math.cos(math.radians(a)), 3)
         y = round(41.0 * math.sin(math.radians(a)), 3)
-        p.append(Placement(f"WallBay_{i:02d}", "choir_wall_segment", (x, y, 0.0), a + 90.0, "VisualRoom"))
-    # Asymmetric sealed pipe groups on selected bays (inside the wall).
+        p.append(Placement(f"WallBay_{i:02d}", "choir_wall_segment", (x, y, 0.0), (a - 90.0) % 360.0, "VisualRoom"))
+    # Asymmetric sealed pipe groups on selected bays (inside the wall, facing inward).
     for i in (1, 3, 6, 9, 14):
         a = i * 22.5
         x = round(38.6 * math.cos(math.radians(a)), 3)
         y = round(38.6 * math.sin(math.radians(a)), 3)
-        p.append(Placement(f"PipeGroup_{i:02d}", "choir_pipe_group", (x, y, 0.0), a + 90.0, "LoreProps"))
+        p.append(Placement(f"PipeGroup_{i:02d}", "choir_pipe_group", (x, y, 0.0), (a - 90.0) % 360.0, "LoreProps"))
     for i, (x, y) in enumerate(((0.0, 0.0), (-24.0, 0.0), (24.0, 0.0), (0.0, 24.0), (0.0, -24.0)), start=1):
         p.append(Placement(f"VaultRib_{i}", "choir_vault_rib", (x, y, 24.0), 90.0 if i % 2 else 0.0, "RoofVisual"))
     return p
@@ -250,13 +253,13 @@ def _add_wedge(bm: Any, size: Sequence[float], mat_idx: int = 0) -> None:
     v0 = bm.verts.new((-hx, -hy, 0.0)); v1 = bm.verts.new((hx, -hy, 0.0))
     v2 = bm.verts.new((hx, hy, 0.0)); v3 = bm.verts.new((-hx, hy, 0.0))
     v4 = bm.verts.new((hx, -hy, sz)); v5 = bm.verts.new((hx, hy, sz))
-    for fv in ((v0, v3, v2, v1), (v0, v1, v4, v4), (v1, v2, v5, v4), (v0, v4, v5, v3), (v0, v3, v5, v4), (v3, v2, v5)):
-        try:
-            f = bm.faces.new(tuple(dict.fromkeys(fv)))
-            f.material_index = mat_idx
-        except ValueError:
-            pass
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    centroid = Vector((hx / 3.0, 0.0, sz / 3.0))
+    for fv in ((v0, v3, v2, v1), (v1, v2, v5, v4), (v0, v4, v5, v3), (v0, v1, v4), (v3, v5, v2)):
+        f = bm.faces.new(fv)
+        f.material_index = mat_idx
+        f.normal_update()
+        if f.normal.dot(f.calc_center_median() - centroid) < 0.0:
+            f.normal_flip()
 
 
 def _finalize(name: str, bm: Any, mats: Sequence[Any], recalc: bool = True) -> Any:

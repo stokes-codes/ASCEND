@@ -27,6 +27,8 @@ luau tests/enemy_service.luau
 luau tests/animation.luau
 luau tests/skill_look.luau
 luau tests/hero_models.luau
+luau tests/vault.luau
+luau-analyze src/client/Art/VaultLayout.luau tests/vault.luau
 luau tests/audio.luau
 luau tests/tower_service.luau
 python3 tests/check_solo.py
@@ -397,6 +399,26 @@ On 6e9a045 the server dropped -2 join at 00:41:00.953 and logged replay at
 00:43:54.045. Studio controls also stalled. Retest on an unloaded host with
 frame timing and per-client send/receive times before attributing the delay
 to HUD, transport or server. Keep multiplayer open.
+
+### Sanctuary and Cinder Landing roofs
+
+Run `luau tests/vault.luau` for floor-local cross sections. From the
+repository root, build a disposable solo place with
+`rojo build tests/roof/default.project.json -o ASCEND-Roof-QA.rbxlx`.
+Open that file in Studio without Rojo sync. Never publish the fixture.
+
+1. Press Play. Filter Output for `[Roof QA]`. Require a PASS for each room
+   with eight gables. Require PASS legacy bars for both rooms, including after arena replacement. Two vertical rays per wedge check its actual slope.
+   The probe checks the tag, collision flags and 47 or 59 pieces respectively.
+2. Orbit at the gate, then press **View Cinder Landing** and repeat at the
+   pillars and walls. Inspect the ridge and both gables for sky leaks, check
+   lighting and zoom recovery, and capture both rooms. The fixture uses
+   WorldBuilder lighting without the gameplay controller.
+3. Reset the character. Require another arena gable PASS and
+   `PASS arena replacement`. The fixture rebuilds the arena on character
+   removal. The old vault must leave Workspace and Sanctuary must persist.
+4. Stop Play. Check dash and combat readability separately in the integrated
+   solo place. This isolated place has no combat, profiles or rewards.
 
 ### Solo five-floor proposal
 

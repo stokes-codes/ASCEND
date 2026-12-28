@@ -44,9 +44,23 @@ def main() -> None:
         x, y, _ = p["locationBlender"]
         if not 8.0 <= math.hypot(x, y) <= 16.0:
             fail("choir stones must sit on a 8-16 stud ring so the center (r<8) stays open for dodges and slams")
+        if abs(x) + 1.6 >= 12.0:
+            fail(f"choir stone {p['instanceName']} overlaps ramp foot at |X|=12 (edge X={abs(x) + 1.6})")
     for p in s["placements"]:
         if p["collection"] == "RoofVisual" and p["locationBlender"][2] < 24.0:
             fail("RoofVisual below 24")
+        if p["instanceName"].startswith("WestRamp_"):
+            x = p["locationBlender"][0]
+            if abs(x) + 6.0 != 24.0 or abs(x) - 6.0 != 12.0:
+                fail(f"{p['instanceName']} must span X in [-24, -12], center={x}")
+            if p["rotationZDeg"] != 180.0:
+                fail(f"{p['instanceName']} must rotate 180 deg to rise toward -X")
+        elif p["instanceName"].startswith("EastRamp_"):
+            x = p["locationBlender"][0]
+            if abs(x) + 6.0 != 24.0 or abs(x) - 6.0 != 12.0:
+                fail(f"{p['instanceName']} must span X in [12, 24], center={x}")
+            if p["rotationZDeg"] != 0.0:
+                fail(f"{p['instanceName']} must rotate 0 deg to rise toward +X")
     if "SouthGate" not in by or by["SouthGate"]["locationRoblox"][2] <= 0:
         fail("south gate must map to Roblox +Z")
     if "WallBay_12" in by:
@@ -55,9 +69,23 @@ def main() -> None:
     ramps = [p for p in s["collisionProxies"] if "Ramp" in p["name"]]
     if len(ramps) != 4 or any(not p["shape"].startswith("wedge") for p in ramps):
         fail("ramp proxies must be 4 wedges")
+    for rp in ramps:
+        x = rp["centerBlender"][0]
+        if abs(x) + 6.0 != 24.0 or abs(x) - 6.0 != 12.0:
+            fail(f"{rp['name']} must span |X| in [12, 24] flush with gallery edge, center={x}")
     edges = [p for p in s["collisionProxies"] if "GalleryEdge" in p["name"]]
     if len(edges) != 4 or any(p["sizeBlender"][2] < 4.0 for p in edges):
         fail("need 4 gallery edge proxies >= 4 studs")
+    chord = 2.0 * 43.0 * math.sin(math.radians(11.25))
+    for i in range(16):
+        wp = px.get(f"Proxy_WallRing_{i:02d}")
+        if not wp:
+            fail(f"missing Proxy_WallRing_{i:02d}")
+        expected_shape = f"box_rot_{i * 22.5:.1f}"
+        if wp["shape"] != expected_shape:
+            fail(f"Proxy_WallRing_{i:02d} shape={wp['shape']} != {expected_shape} (must be tangential)")
+        if wp["sizeBlender"][1] <= chord:
+            fail(f"Proxy_WallRing_{i:02d} tangential length {wp['sizeBlender'][1]} <= chord {chord:.2f}")
     if "Proxy_CenterFloor" not in px:
         fail("missing center floor proxy")
     print(
