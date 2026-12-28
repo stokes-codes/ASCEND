@@ -128,6 +128,19 @@ to Sanctuary hides the reject panel through the motion runtime so a stale
 open/close cannot flash it back. Studio click/open/close play remains unrun.
 Live Bootstrap stays inactive.
 
+### U01 obsidian HUD craft follow-up
+
+Client UI only. HUD and Shop chrome drop bright lilac/violet outlines for
+obsidian plates, recessed charcoal tracks, and subtle white/silver edges.
+Purple stays as a dark mist on the Sanctuary and Shop modal. The gold XP bar
+is replaced with a pearl/silver fill. HP/MP bars use tagged readouts, ability
+slots use keybind pills, and `Shop.tabs` entries are frozen. Defeat-screen
+violet tokens stay intact for `DefeatScreen.luau`. C13 node names and
+`LEVEL` / coin / XP text formats stay compatible. Live Bootstrap stays
+inactive. Studio playtest remains unrun.
+Follow-up: ability slots use drawn sword, dash, shield, diamond, and cross
+icons, and the compact Shop tab strip sits below the 48×48 close button.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests

@@ -17,11 +17,16 @@ export type ShopOffer = {
     cosmetic: boolean,
 }
 
+local function freezeTab(tab: any): any
+    table.freeze(tab)
+    return tab
+end
+
 Shop.tabs = table.freeze({
-    { id = "PowerChests", label = "Power Chests" },
-    { id = "Cosmetics", label = "Cosmetics" },
-    { id = "Inventory", label = "Inventory" },
-    { id = "BuyCoins", label = "Buy Coins" },
+    freezeTab({ id = "PowerChests", label = "Power Chests" }),
+    freezeTab({ id = "Cosmetics", label = "Cosmetics" }),
+    freezeTab({ id = "Inventory", label = "Inventory" }),
+    freezeTab({ id = "BuyCoins", label = "Buy Coins" }),
 })
 
 local function freezeOffer(offer: ShopOffer): ShopOffer
