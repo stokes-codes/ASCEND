@@ -12,6 +12,8 @@ type Key = { at: number, pose: Pose }
 type Clip = { seconds: number, keys: { Key } }
 
 local JOINTS = { "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder" }
+-- Share of the clip that a joint runs ahead of the arms. The arms carry the strike, so their timing stays as authored.
+local LEAD: { [string]: number } = table.freeze({ Root = 0.03, Waist = 0.02, Neck = -0.02 } :: { [string]: number })
 local LOCKED: { [string]: boolean } = table.freeze({
     Skill2 = true,
     Skill3 = true,
@@ -49,23 +51,33 @@ local function clearPose(target: Pose)
     end
 end
 
-local function copyPose(target: Pose, source: Pose, scale: number)
-    for _, name in JOINTS do
-        local from = source[name]
-        writeJoint(target[name], from.pitch * scale, from.yaw * scale, from.roll * scale)
+-- The turning speed at a beat. It flows through when the joint keeps going the same way and rests when it turns back,
+-- so a limb never stops halfway and never swings past an authored beat.
+local function flow(before: number, at: number, after: number, spanBefore: number, spanAfter: number): number
+    local a, b = (at - before) / spanBefore, (after - at) / spanAfter
+    if a * b <= 0 then
+        return 0
     end
+    local weightA, weightB = 2 * spanAfter + spanBefore, spanAfter + 2 * spanBefore
+    return (weightA + weightB) / (weightA / a + weightB / b)
 end
 
-local function mixPose(target: Pose, from: Pose, to: Pose, part: number)
-    for _, name in JOINTS do
-        local a, b = from[name], to[name]
-        writeJoint(
-            target[name],
-            MotionMath.mix(a.pitch, b.pitch, part),
-            MotionMath.mix(a.yaw, b.yaw, part),
-            MotionMath.mix(a.roll, b.roll, part)
-        )
+-- One smooth curve through every beat of one axis. `index` is the beat the segment ends on.
+local function along(keys: { Key }, index: number, joint: string, axis: string, part: number): number
+    local from, to = keys[index - 1], keys[index]
+    local a, b = (from.pose[joint] :: any)[axis] :: number, (to.pose[joint] :: any)[axis] :: number
+    local span = to.at - from.at
+    local speedA, speedB = 0, 0
+    local before, after = keys[index - 2], keys[index + 1]
+    if before then
+        speedA = flow((before.pose[joint] :: any)[axis], a, b, from.at - before.at, span)
     end
+    if after then
+        speedB = flow(a, b, (after.pose[joint] :: any)[axis], span, after.at - to.at)
+    end
+    local t = math.clamp((part - from.at) / span, 0, 1)
+    local t2, t3 = t * t, t * t * t
+    return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * span * speedA + (3 * t2 - 2 * t3) * b + (t3 - t2) * span * speedB
 end
 
 -- Rest, then the authored beats, then rest again so the clip hands the body back.
@@ -356,8 +368,6 @@ local CLIPS: { [string]: Clip } = {
 }
 
 local scratch: Pose = joints()
-local fromPose: Pose = joints()
-local toPose: Pose = joints()
 
 local function locked(actionId: string): boolean
     return LOCKED[actionId] == true
@@ -413,23 +423,25 @@ local function sample(name: string, progress: number, reduced: boolean?, suppres
         return scratch, 0
     end
     local part = math.clamp(progress, 0, 1)
-    local weight = math.min(part / 0.12, (1 - part) / 0.25, 1)
+    local weight = MotionMath.smooth(math.min(part / 0.12, (1 - part) / 0.25, 1))
     local keys = found.keys
     local scale = if reduced then 0.5 else 1
-    local previous = keys[1]
-    for index = 2, #keys do
-        local nextKey = keys[index]
-        if part <= nextKey.at or index == #keys then
-            local span = math.max(nextKey.at - previous.at, 1e-6)
-            local localPart = MotionMath.smooth((part - previous.at) / span)
-            copyPose(fromPose, previous.pose, scale)
-            copyPose(toPose, nextKey.pose, scale)
-            mixPose(scratch, fromPose, toPose, localPart)
-            return scratch, weight
+    -- The hips and chest move a moment before the arms and the head follows them, and all meet again at both ends.
+    local offset = 4 * part * (1 - part)
+    for _, name in JOINTS do
+        local moment = math.clamp(part + (LEAD[name] or 0) * offset, 0, 1)
+        local index = 2
+        while index < #keys and moment > keys[index].at do
+            index += 1
         end
-        previous = nextKey
+        writeJoint(
+            scratch[name],
+            along(keys, index, name, "pitch", moment) * scale,
+            along(keys, index, name, "yaw", moment) * scale,
+            along(keys, index, name, "roll", moment) * scale
+        )
     end
-    return scratch, 0
+    return scratch, weight
 end
 
 local function names(): { string }

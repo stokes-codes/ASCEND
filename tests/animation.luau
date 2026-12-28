@@ -1568,6 +1568,48 @@ test("PowerFlourish reuses one pose table", function()
     check(posed == first, "a surge still writes into the reused table")
 end)
 
+test("a skill pose flows through its middle beats instead of stopping at each one", function()
+    -- Beats where a joint keeps turning the same way, so nothing should bring it to a halt.
+    local rows: { any } = {
+        { "FlameSkill2", 0.22, "RightShoulder", 0.52 },
+        { "FlameSkill2", 0.78, "RightShoulder", 1 },
+        { "FlameSkill3", 0.82, "RightShoulder", 1 },
+        { "FlameUltimate", 0.82, "RightShoulder", 0.90 },
+        { "FrostUltimate", 0.82, "RightShoulder", 1 },
+    }
+    for _, row in rows do
+        local name, at, joint, nextAt = row[1], row[2], row[3], row[4]
+        local function pitch(progress: number): number
+            return LockedSkillPose.sample(name, progress, false, false)[joint].pitch
+        end
+        local speed = math.abs(pitch(at + 0.005) - pitch(at - 0.005)) / 0.01
+        local average = math.abs(pitch(nextAt) - pitch(at)) / (nextAt - at)
+        check(speed >= average * 0.4, `{name} {joint} drops to {speed} at {at}, average {average}`)
+    end
+end)
+
+test("smoothing keeps the approved arm positions and never swings past them", function()
+    local rows: { any } = {
+        { "FlameSkill2", 0.52, 118 }, { "FlameUltimate", 0.74, 168 }, { "FlameUltimate", 0.90, 22 }, { "FrostUltimate", 0.58, 132 },
+    }
+    for _, row in rows do
+        local pose = LockedSkillPose.sample(row[1], row[2], false, false)
+        check(math.abs(pose.RightShoulder.pitch - row[3]) < 0.01, `{row[1]} at {row[2]} is {pose.RightShoulder.pitch}`)
+    end
+    for step = 0, 200 do
+        local pitch = LockedSkillPose.sample("FlameUltimate", step / 200, false, false).RightShoulder.pitch
+        check(pitch >= -0.01 and pitch <= 168.01, `Ashen Verdict swings to {pitch}`)
+    end
+end)
+
+test("a skill pose eases in and out of the normal animation", function()
+    for _, name in LockedSkillPose.names() do
+        local _, first = LockedSkillPose.sample(name, 0.01, false, false)
+        local _, last = LockedSkillPose.sample(name, 0.99, false, false)
+        check(first < 0.04 and last < 0.02, `{name} starts with {first} and ends with {last}`)
+    end
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} animation tests failed:\n` .. table.concat(failures, "\n"), 0)
 end
