@@ -1,74 +1,73 @@
-# ART-03 — AshCantor Blender 4.x Procedural Generator (P0)
+# ART-03 — AshCantor Blender 4.x Procedural Generator (P0, Reconciled with Claude & Astra C25)
 
 > **STATUS: EXECUTABLE BLENDER PYTHON SCRIPTS — UNTESTED IN BLENDER.**
 > Blender is not installed on the authoring Mac (`blender` CLI and `/Applications/Blender.app` absent).
 > No `.blend`, `.glb`, `.fbx`, baked texture PNGs, or render previews have been generated or committed yet.
-> Run the exact headless command below on a Blender 4.x host to produce, validate, bake, render, and export all artifacts.
+> Run the low-memory geometry-first command below on a Blender 4.x host before running optional bake/render passes.
 
-- **Owner:** ASCEND Gemini (`ART-03` / `VFX-01`)
-- **Branch:** `feature/gemini-blender-art03` (base `main` @ `c0f07c2`)
-- **Isolated paths:** `assets/blender/gemini/` and `docs/art/gemini/` only (zero edits to existing `assets/blender/*`, `assets/blender/IMPORT_MANIFEST.json`, or `src/`).
-- **References:** `assets/blender/IMPORT_MANIFEST.json`, `src/client/Art/StalkerSkin.luau`, Claude's ART-03 rig handoff (Issue #7), Spencer's Grok PR #94 (`docs/visual-reference/ENEMY_ARCHETYPES.md`), STORY-01 PR #92 (`ENEMY_IDENTITIES_AND_BOSS_BEATS.md`).
-
----
-
-## 1. AshCantor Blockout Measurements & Pivots (for Claude & Animator Review)
-
-- **Units & Orientation:** `1 Blender unit = 1 Roblox stud`, Z up, facing `-Y`, feet resting at `Z = 0.000`, transforms applied (`scale = 1`, `rotation = 0`). Roblox axes from Blender: `(X, Z, -Y)`.
-- **Scale comparison vs. HollowStalker v2.1:**
-  - **HollowStalker v2.1:** `5.925` studs tall × `3.76` studs wide, `3,460 / 3,500` tris.
-  - **AshCantor v1 (proposed):** `6.60` studs tall × `~2.80` studs shoulder width (taller and noticeably narrower per PR #94), target **`~3,254` tris** without focus / **`~3,394` tris** with optional `FocusCenser` (**under `3,500` budget**).
-
-| Mesh Name | Parent Limb | Pivot (Blender X, Y, Z) | Planned Bounds Min → Max (Blender) | Planned Weld Offset (Roblox X, Y, Z) | Target Tris | Textured / Glow |
-|---|---|---|---|---|---:|---|
-| `Torso` | `Torso` | `(0.00, 0.00, 3.30)` | `(-1.08, -0.58, 1.65)` → `(1.08, 0.68, 5.45)` | `(0.00, 0.25, -0.05)` | ~1,050 | PBR (`Robe`/`Body`/`Collar`) |
-| `Head` | `Head` | `(0.00, -0.14, 5.15)` | `(-0.54, -0.64, 5.12)` → `(0.54, 0.56, 6.60)` | `(0.00, 0.71, -0.10)` | ~460 | PBR (`Body`/`Collar`/`Robe`) |
-| `LeftArm` | `LeftArm` | `(-1.12, 0.00, 4.78)` | `(-1.44, -0.36, 1.12)` → `(-0.82, 0.34, 5.02)` | `(-0.01, -1.71, 0.01)` | ~520 | PBR + `ForearmGlow` slot |
-| `RightArm` | `RightArm` | `(1.12, 0.00, 4.78)` | `(0.82, -0.36, 1.12)` → `(1.44, 0.34, 5.02)` | `(0.01, -1.71, 0.01)` | ~520 | PBR + `ForearmGlow` slot |
-| `LeftLeg` | `LeftLeg` | `(-0.34, 0.00, 2.25)` | `(-0.60, -0.38, 0.00)` → `(-0.08, 0.34, 2.38)` | `(0.00, -1.06, 0.02)` | ~320 | PBR (`Robe`/`Body`) |
-| `RightLeg` | `RightLeg` | `(0.34, 0.00, 2.25)` | `(0.08, -0.38, 0.00)` → `(0.60, 0.34, 2.38)` | `(0.00, -1.06, 0.02)` | ~320 | PBR (`Robe`/`Body`) |
-| `Chest` | `Chest` | `(0.00, -0.34, 3.92)` | `(-0.10, -0.39, 3.66)` → `(0.10, -0.29, 4.18)` | `(0.00, 0.00, 0.00)` | ~64 | **Untextured Neon** (`#966EDC`) |
-| `FocusCenser` *(optional)* | `RightArm` | `(1.16, -0.26, 1.42)` | `(0.94, -0.48, 0.92)` → `(1.38, -0.04, 1.72)` | `(0.00, -0.10, 0.00)` | ~140 | Iron cage + **Untextured Neon** core |
-
-- **Neutral pose:** Arms and legs hang straight down so `StalkerAnimator`-style top-pivot swings work without rest-pose distortion.
-- **Casting readability (18–28 stud preferred range):** Tall flared cracked choir-collar (`#8E86A0` / `#A89F91`) separates silhouette from HollowStalker; elongated forearms carry a dedicated `ForearmGlow` slot so runtime code can tint them pale-gold during `CantorBolt` (0.70 s) and `CantorHymn` (1.00 s).
-- **Focus toggle:** Pass `--no-focus` to generate the pure empty-palm PR #94 silhouette, or keep default `--with-focus` for the caged ash-focus lantern near the right hand.
+- **Owner:** ASCEND Gemini (`ART-03` / `ART-04`)
+- **Branch:** `feature/gemini-blender-art03` (updated with `main` @ `71ddd7d`)
+- **Isolated paths:** `assets/blender/gemini/common.py`, `assets/blender/gemini/generate_ash_cantor.py`, `assets/blender/gemini/validate_scripts.py`, `docs/art/gemini/ASH_CANTOR_ART03.md`
+- **Reconciliation Updates (C25 / Claude `8141947381` & `8142100618` / Astra `8141903875` & `8142049629`):**
+  1. **Separate untextured tintable forearms:** Split `LeftForearm` (`parentLimb = "LeftArm"`) and `RightForearm` (`parentLimb = "RightArm"`) into dedicated MeshParts matching `Stalker_LeftForearm` / `Stalker_RightForearm` in `ModelLayout.luau` so runtime code can recolor the casting forearms pale-gold without tinting the upper sleeves.
+  2. **Empty open palms by default (`--no-focus` default):** Supports both-hand `CantorBolt` and `CantorHymn` poses; optional `--with-focus` adds `FocusCenser` with `--focus-hand game-right` (Blender `LeftArm`, swapped by `ModelLayout.luau`'s 180° Y-turn) or `game-left` (Blender `RightArm`).
+  3. **AST-based Blender 4.x guard:** `validate_scripts.py` now inspects generator AST `ast.Attribute` nodes only (skipping `validate_*.py`), eliminating false positives when combined with sibling validators.
 
 ---
 
-## 2. How to Run (Headless Blender 4.x Operator Instructions)
+## 1. AshCantor Blockout Measurements & Pivots
 
-### Offline spec & syntax validation (plain Python 3 — no Blender needed)
+- **Units & Orientation:** `1 Blender unit = 1 Roblox stud`, Z up, facing `-Y`, feet resting at `Z = 0.000`, transforms applied (`scale = 1`, `rotation = 0`). Matches `HollowStalker` in `ModelLayout.luau` (turned 180° around Y in-game to face `-Z`, swapping Blender `LeftArm`/`RightArm`).
+- **Scale & Budget:** `6.60` studs tall × `~2.80` studs shoulder width (`3,254` planned tris default / `3,394` with optional `FocusCenser` — **under `3,500` cap**).
+
+| Mesh Name | Parent Limb | Pivot (Blender X, Y, Z) | Planned Bounds Min → Max (Blender) | Target Tris | Textured / Glow |
+|---|---|---|---|---:|---|
+| `Torso` | `Torso` | `(0.00, 0.00, 3.30)` | `(-1.08, -0.58, 1.65)` → `(1.08, 0.68, 5.45)` | ~1,050 | PBR (`Robe`/`Body`/`Collar`) |
+| `Head` | `Head` | `(0.00, -0.14, 5.15)` | `(-0.54, -0.64, 5.12)` → `(0.54, 0.56, 6.60)` | ~460 | PBR (`Body`/`Collar`/`Robe`) |
+| `LeftArm` | `LeftArm` | `(-1.12, 0.00, 4.78)` | `(-1.44, -0.34, 3.08)` → `(-0.82, 0.32, 5.02)` | ~260 | PBR upper choir sleeve |
+| `LeftForearm` | `LeftArm` | `(-1.12, 0.00, 4.78)` | `(-1.32, -0.24, 1.12)` → `(-0.92, 0.16, 3.22)` | ~260 | **Untextured** tintable casting forearm/hand |
+| `RightArm` | `RightArm` | `(1.12, 0.00, 4.78)` | `(0.82, -0.34, 3.08)` → `(1.44, 0.32, 5.02)` | ~260 | PBR upper choir sleeve |
+| `RightForearm` | `RightArm` | `(1.12, 0.00, 4.78)` | `(0.92, -0.24, 1.12)` → `(1.32, 0.16, 3.22)` | ~260 | **Untextured** tintable casting forearm/hand |
+| `LeftLeg` | `LeftLeg` | `(-0.34, 0.00, 2.25)` | `(-0.60, -0.38, 0.00)` → `(-0.08, 0.34, 2.38)` | ~320 | PBR (`Robe`/`Body`) |
+| `RightLeg` | `RightLeg` | `(0.34, 0.00, 2.25)` | `(0.08, -0.38, 0.00)` → `(0.60, 0.34, 2.38)` | ~320 | PBR (`Robe`/`Body`) |
+| `Chest` | `Chest` | `(0.00, -0.34, 3.92)` | `(-0.10, -0.39, 3.66)` → `(0.10, -0.29, 4.18)` | ~64 | **Untextured Neon** (`#966EDC`) |
+| `FocusCenser` *(optional `--with-focus`)* | `LeftArm` (`game-right`) | `(-1.12, 0.00, 4.78)` | `(-1.38, -0.48, 0.92)` → `(-0.94, -0.04, 1.72)` | ~140 | Iron cage + **Untextured Neon** core |
+
+---
+
+## 2. Headless Blender 4.x Commands (Low-Memory Sequence for 8 GB Mac)
+
+### Offline validation (plain Python 3 — no Blender needed)
 ```sh
 python3 assets/blender/gemini/validate_scripts.py
 python3 assets/blender/gemini/generate_ash_cantor.py --print-blockout-json
 ```
 
-### Full headless Blender 4.x generation, validation, bake, export & render
+### Pass 1: Geometry-only `.blend` + `.glb` + manifest (minimal RAM, no bake/render)
 ```sh
-blender --background --python assets/blender/gemini/generate_ash_cantor.py -- \
-  --out-dir assets/blender/gemini/ash_cantor_v1 \
+blender --background --factory-startup --python-exit-code 1 \
+  --python assets/blender/gemini/generate_ash_cantor.py -- \
+  --out-dir /tmp/ascend-test/ash_cantor_v1 \
+  --seed 2026
+```
+
+### Pass 2 (optional, only after Pass 1 geometry & pivots verify cleanly): PBR bake + renders + FBX
+```sh
+blender --background --factory-startup --python-exit-code 1 \
+  --python assets/blender/gemini/generate_ash_cantor.py -- \
+  --out-dir /tmp/ascend-test/ash_cantor_v1 \
   --seed 2026 \
   --bake-textures \
   --render \
   --export-fbx
 ```
 
-Expected generated outputs (when run in Blender):
-- `exports/ash_cantor_v1.blend`
-- `exports/ash_cantor_v1.glb` (Roblox-preferred GLB, Y-up, transforms applied)
-- `exports/ash_cantor_v1_Chest.glb` (standalone untextured Neon chest core)
-- `exports/ash_cantor_v1.fbx` (when `--export-fbx` is passed)
-- `textures/ash_cantor_v1_{Color,Normal,Roughness,Metalness}.png` (1024×1024, OpenGL `+Y` normal)
-- `renders/ash_cantor_v1_{front,side,back,three_quarter,scale_comparison}.png`
-- `PROPOSED_IMPORT_MANIFEST.json` (actual measured triangles, pivots, bounding boxes, and Roblox weld offsets)
-
 ---
 
-## 3. Roblox Studio Import Checklist (After Owner Approval)
+## 3. Isolated Roblox Studio Import Checklist (Close Blender Before Opening Studio)
 
-1. Import `ash_cantor_v1.glb` (scale `1.0`) as **visual-only** MeshParts (`CanCollide = false`, `CanQuery = false`, `CanTouch = false`, `CastShadow = true` optional on desktop).
-2. Apply `SurfaceAppearance` (`Color`, `Normal`, `Roughness`, `Metalness`, `AlphaMode = Opaque`) to `Torso`, `Head`, `LeftArm`, `RightArm`, `LeftLeg`, `RightLeg`.
-3. Do **not** attach `SurfaceAppearance` to `Chest` (or `FocusCenser` core); set `Material = Enum.Material.Neon` and resting color `#966EDC` so `CantorSkin` can dim/recolor freely.
-4. Use the exact `weldOffsetsRoblox` from `PROPOSED_IMPORT_MANIFEST.json` when welding each mesh to its server-owned greybox limb (never alter server hitboxes or combat timing).
-5. No Roblox Creator Hub upload without explicit owner (`@stokes-codes`) approval.
+1. Verify `PROPOSED_IMPORT_MANIFEST.json` with `python3 tests/c25/stage.py /tmp/ascend-test/ash_cantor_v1/PROPOSED_IMPORT_MANIFEST.json`.
+2. Import `exports/ash_cantor_v1.glb` at scale `1.0` as visual-only MeshParts (`CanCollide = false`, `CanQuery = false`, `CanTouch = false`).
+3. Apply `SurfaceAppearance` (`Color`, `Normal`, `Roughness`, `Metalness`, `AlphaMode = Opaque`) to `Torso`, `Head`, `LeftArm`, `RightArm`, `LeftLeg`, `RightLeg` only.
+4. Leave `LeftForearm`, `RightForearm`, and `Chest` untextured so `CantorSkin` can tint forearms pale-gold during casts and pulse `Chest` (`Enum.Material.Neon`, `#966EDC`) cleanly.
+5. Weld via `weldOffsetsRoblox`; no Creator Hub upload or live wiring without owner approval.

@@ -5,15 +5,22 @@ Visual & Gameplay Alignment:
   than HollowStalker's 5.925 x 3.76).
 - Cracked, flared gothic choir-collar framing a small veiled hollow-mask head.
 - Straight draped ash-violet robe (hem raised cleanly above Z=0 so gliding steps never clip).
-- Elongated hanging arms with long slender hands and a dedicated ForearmGlow material slot so
-  runtime code can recolor the casting hands pale-gold during CantorBolt (0.70 s) / CantorHymn (1.00 s).
+- Elongated hanging arms with separate untextured `LeftForearm` and `RightForearm` meshes
+  (matching `Stalker_LeftForearm` / `Stalker_RightForearm` in `ModelLayout.luau`) so runtime code
+  can recolor each MeshPart pale-gold cleanly during `CantorBolt` (0.70 s) and `CantorHymn` (1.00 s).
 - Smaller, dimmer untextured violet Neon Chest core (#966EDC) distinct from HollowStalker's amber core.
-- Optional caged FocusCenser mounted to RightArm (--with-focus default / --no-focus for empty palms).
+- Empty open palms by default (`--no-focus` default per Claude's both-hand casting poses); pass
+  `--with-focus` (and optional `--focus-hand game-right|game-left`) to include the caged FocusCenser
+  with explicit Blender-vs-game 180-degree yaw handedness mapping.
 
-Usage (Blender 4.x headless):
-    blender --background --python assets/blender/gemini/generate_ash_cantor.py -- \\
-        --out-dir assets/blender/gemini/ash_cantor_v1 \\
-        --seed 2026 --bake-textures --render --export-fbx
+Usage (Blender 4.x headless — low-memory geometry-first pass):
+    blender --background --factory-startup --python-exit-code 1 \\
+        --python assets/blender/gemini/generate_ash_cantor.py -- \\
+        --out-dir /tmp/ascend-test/ash_cantor_v1 --seed 2026
+    # Optional separate texture bake / preview render pass after geometry passes:
+    blender --background --factory-startup --python-exit-code 1 \\
+        --python assets/blender/gemini/generate_ash_cantor.py -- \\
+        --out-dir /tmp/ascend-test/ash_cantor_v1 --seed 2026 --bake-textures --render --export-fbx
 
 Plain Python 3 inspection (no Blender required):
     python3 assets/blender/gemini/generate_ash_cantor.py --print-blockout-json
@@ -80,11 +87,22 @@ ASH_CANTOR_PARTS: tuple[common.PartSpec, ...] = (
         name="LeftArm",
         parent_limb="LeftArm",
         pivot=(-1.12, 0.0, 4.78),
-        pivot_note="left shoulder joint; straight hanging neutral pose",
-        expected_min=(-1.44, -0.36, 1.12),
-        expected_max=(-0.82, 0.34, 5.02),
-        target_tris=520,
+        pivot_note="left shoulder joint; textured upper choir sleeve in straight hanging neutral pose",
+        expected_min=(-1.44, -0.34, 3.08),
+        expected_max=(-0.82, 0.32, 5.02),
+        target_tris=260,
         textured=True,
+        emissive=False,
+    ),
+    common.PartSpec(
+        name="LeftForearm",
+        parent_limb="LeftArm",
+        pivot=(-1.12, 0.0, 4.78),
+        pivot_note="separate untextured tintable lower forearm + casting hand (welds to LeftArm)",
+        expected_min=(-1.32, -0.24, 1.12),
+        expected_max=(-0.92, 0.16, 3.22),
+        target_tris=260,
+        textured=False,
         emissive=False,
         glow_slot="ForearmGlow",
     ),
@@ -92,11 +110,22 @@ ASH_CANTOR_PARTS: tuple[common.PartSpec, ...] = (
         name="RightArm",
         parent_limb="RightArm",
         pivot=(1.12, 0.0, 4.78),
-        pivot_note="right shoulder joint; straight hanging neutral pose",
-        expected_min=(0.82, -0.36, 1.12),
-        expected_max=(1.44, 0.34, 5.02),
-        target_tris=520,
+        pivot_note="right shoulder joint; textured upper choir sleeve in straight hanging neutral pose",
+        expected_min=(0.82, -0.34, 3.08),
+        expected_max=(1.44, 0.32, 5.02),
+        target_tris=260,
         textured=True,
+        emissive=False,
+    ),
+    common.PartSpec(
+        name="RightForearm",
+        parent_limb="RightArm",
+        pivot=(1.12, 0.0, 4.78),
+        pivot_note="separate untextured tintable lower forearm + casting hand (welds to RightArm)",
+        expected_min=(0.92, -0.24, 1.12),
+        expected_max=(1.32, 0.16, 3.22),
+        target_tris=260,
+        textured=False,
         emissive=False,
         glow_slot="ForearmGlow",
     ),
@@ -135,22 +164,43 @@ ASH_CANTOR_PARTS: tuple[common.PartSpec, ...] = (
     ),
 )
 
-FOCUS_CENSER_SPEC = common.PartSpec(
-    name="FocusCenser",
-    parent_limb="RightArm",
-    pivot=(1.16, -0.26, 1.42),
-    pivot_note="optional caged ash-focus mounted near right casting palm",
-    expected_min=(0.94, -0.48, 0.92),
-    expected_max=(1.38, -0.04, 1.72),
-    target_tris=140,
-    textured=False,
-    emissive=True,
-)
+def make_focus_censer_spec(focus_hand: str = "game-right") -> common.PartSpec:
+    """Return FocusCenser PartSpec mapped cleanly for the 180-degree Y-turn in ModelLayout.luau.
+
+    Live enemies face Blender -Y and are turned 180 deg about Y in Roblox (-X, Z, Y), which swaps
+    Blender LeftArm -> game RightArm and Blender RightArm -> game LeftArm.
+    """
+    if focus_hand == "game-right":
+        parent = "LeftArm"
+        side = -1.0
+        note = "optional caged ash-focus on Blender LeftArm (= game RightArm after 180 deg Y yaw)"
+    elif focus_hand == "game-left":
+        parent = "RightArm"
+        side = 1.0
+        note = "optional caged ash-focus on Blender RightArm (= game LeftArm after 180 deg Y yaw)"
+    else:
+        raise ValueError(f"Unsupported focus_hand {focus_hand!r}; expected 'game-right' or 'game-left'")
+    cx = 1.16 * side
+    return common.PartSpec(
+        name="FocusCenser",
+        parent_limb=parent,
+        pivot=(1.12 * side, 0.0, 4.78),
+        pivot_note=note,
+        expected_min=(min(cx - 0.22, cx + 0.22), -0.48, 0.92),
+        expected_max=(max(cx - 0.22, cx + 0.22), -0.04, 1.72),
+        target_tris=140,
+        textured=False,
+        emissive=True,
+    )
 
 
-def blockout_summary(include_focus: bool = True) -> dict[str, Any]:
+FOCUS_CENSER_SPEC = make_focus_censer_spec("game-right")
+
+
+def blockout_summary(include_focus: bool = False, focus_hand: str = "game-right") -> dict[str, Any]:
     """Return deterministic planned blockout measurements (usable without Blender)."""
-    specs = list(ASH_CANTOR_PARTS) + ([FOCUS_CENSER_SPEC] if include_focus else [])
+    focus_spec = make_focus_censer_spec(focus_hand)
+    specs = list(ASH_CANTOR_PARTS) + ([focus_spec] if include_focus else [])
     parts_out: dict[str, Any] = {}
     total_target_tris = 0
     for s in specs:
@@ -173,6 +223,12 @@ def blockout_summary(include_focus: bool = True) -> dict[str, Any]:
         "displayName": DISPLAY_NAME,
         "status": "PROPOSED_BLOCKOUT_SPEC",
         "facingBlender": "-Y",
+        "handednessNote": (
+            "Matches HollowStalker in ModelLayout.luau: Blender -Y faces Roblox +Z raw and is "
+            "turned 180 deg around Y in-game (-X, Z, Y) to face -Z, swapping Blender LeftArm/RightArm."
+        ),
+        "includeFocusCenser": include_focus,
+        "focusHandGameSide": focus_hand if include_focus else None,
         "units": "1 Blender unit = 1 Roblox stud (Z up)",
         "overallPlannedStuds": {"height": 6.60, "shoulderWidth": 2.80},
         "stalkerScaleReference": common.STALKER_REF,
@@ -262,10 +318,10 @@ def _build_head(mats: list[Any], collection: Any) -> Any:
     )
 
 
-def _build_arm(name: str, side: float, mats: list[Any], collection: Any) -> Any:
-    """Build elongated hanging caster arm with separate ForearmGlow material slot on forearm/hand."""
+def _build_upper_arm(name: str, side: float, mats: list[Any], collection: Any) -> Any:
+    """Build textured upper choir sleeve hanging straight down from shoulder pivot."""
     bm = common.bmesh.new()
-    # Material slots: 0=Robe sleeve, 1=Body, 2=ForearmGlow (recolorable during CantorBolt/CantorHymn)
+    # Material slots: 0=Robe sleeve, 1=Body
     sx = 1.12 * side
 
     # Shoulder mantle cap + tapered choir sleeve (upper arm).
@@ -277,16 +333,29 @@ def _build_arm(name: str, side: float, mats: list[Any], collection: Any) -> Any:
     ]
     common.add_lofted_tube(bm, upper_rings, segments=8, material_index=0)
 
-    # Lower elongated charcoal-glow forearm + slender wrist (ForearmGlow slot = index 2).
+    return common.finalize_part_object(
+        name, bm, (sx, 0.0, 4.78), mats, collection, smooth=True, unwrap_uvs=True
+    )
+
+
+def _build_forearm(name: str, side: float, mat: Any, collection: Any) -> Any:
+    """Build separate untextured tintable lower forearm + open casting palm/fingers.
+
+    Matches Stalker_LeftForearm / Stalker_RightForearm in ModelLayout.luau so runtime code
+    recolors the entire MeshPart cleanly during CantorBolt / CantorHymn tells.
+    """
+    bm = common.bmesh.new()
+    sx = 1.12 * side
+
     forearm_rings = [
         ((sx, -0.03, 3.18), 0.14, 0.15, 0.0),
         ((sx, -0.04, 2.38), 0.12, 0.13, 0.0),
         ((sx, -0.05, 1.72), 0.11, 0.11, 0.0),
     ]
-    common.add_lofted_tube(bm, forearm_rings, segments=8, material_index=2)
+    common.add_lofted_tube(bm, forearm_rings, segments=8, material_index=0)
 
     # Open palm + 3 articulated long caster finger prongs hanging straight down.
-    common.add_box_prism(bm, (sx, -0.06, 1.54), (0.16, 0.24, 0.32), material_index=2)
+    common.add_box_prism(bm, (sx, -0.06, 1.54), (0.16, 0.24, 0.32), material_index=0)
     for idx, dy in enumerate((-0.09, 0.0, 0.09)):
         finger_len = 0.38 if idx == 1 else 0.32
         common.add_box_prism(
@@ -294,11 +363,11 @@ def _build_arm(name: str, side: float, mats: list[Any], collection: Any) -> Any:
             (sx - 0.02 * side, -0.06 + dy, 1.38 - finger_len * 0.5),
             (0.055, 0.055, finger_len),
             (0.0, 0.04 * side, 0.0),
-            material_index=2,
+            material_index=0,
         )
 
     return common.finalize_part_object(
-        name, bm, (sx, 0.0, 4.78), mats, collection, smooth=True, unwrap_uvs=True
+        name, bm, (sx, 0.0, 4.78), [mat], collection, smooth=True, unwrap_uvs=False
     )
 
 
@@ -337,10 +406,11 @@ def _build_chest_core(emissive_mat: Any, collection: Any) -> Any:
     )
 
 
-def _build_focus_censer(iron_mat: Any, core_mat: Any, collection: Any) -> Any:
-    """Build optional lightweight caged ash-focus lantern parented to RightArm."""
+def _build_focus_censer(iron_mat: Any, core_mat: Any, collection: Any, focus_hand: str = "game-right") -> Any:
+    """Build optional lightweight caged ash-focus lantern parented to selected arm."""
     bm = common.bmesh.new()
-    cx, cy, cz = 1.16, -0.26, 1.32
+    side = -1.0 if focus_hand == "game-right" else 1.0
+    cx, cy, cz = 1.16 * side, -0.26, 1.32
     # Top/bottom iron caps + 4 thin vertical cage bars.
     common.add_box_prism(bm, (cx, cy, cz + 0.34), (0.28, 0.28, 0.08), material_index=0)
     common.add_box_prism(bm, (cx, cy, cz - 0.34), (0.24, 0.24, 0.08), material_index=0)
@@ -355,14 +425,15 @@ def _build_focus_censer(iron_mat: Any, core_mat: Any, collection: Any) -> Any:
     ]
     common.add_lofted_tube(bm, core_rings, segments=6, material_index=1)
     return common.finalize_part_object(
-        "FocusCenser", bm, (1.16, -0.26, 1.42), [iron_mat, core_mat], collection, smooth=False, unwrap_uvs=False
+        "FocusCenser", bm, (1.12 * side, 0.0, 4.78), [iron_mat, core_mat], collection, smooth=False, unwrap_uvs=False
     )
 
 
 def generate(
     out_dir: Path,
     seed: int = 2026,
-    include_focus: bool = True,
+    include_focus: bool = False,
+    focus_hand: str = "game-right",
     bake_textures: bool = False,
     render: bool = False,
     export_fbx: bool = False,
@@ -389,20 +460,23 @@ def generate(
 
     torso = _build_torso([mat_robe, mat_body, mat_collar], col, rng)
     head = _build_head([mat_body, mat_collar, mat_robe], col)
-    left_arm = _build_arm("LeftArm", -1.0, [mat_robe, mat_body, mat_forearm], col)
-    right_arm = _build_arm("RightArm", 1.0, [mat_robe, mat_body, mat_forearm], col)
+    left_arm = _build_upper_arm("LeftArm", -1.0, [mat_robe, mat_body], col)
+    left_forearm = _build_forearm("LeftForearm", -1.0, mat_forearm, col)
+    right_arm = _build_upper_arm("RightArm", 1.0, [mat_robe, mat_body], col)
+    right_forearm = _build_forearm("RightForearm", 1.0, mat_forearm, col)
     left_leg = _build_leg("LeftLeg", -1.0, [mat_robe, mat_body], col)
     right_leg = _build_leg("RightLeg", 1.0, [mat_robe, mat_body], col)
     chest = _build_chest_core(mat_chest, col)
 
+    # Forearms stay untextured (no SurfaceAppearance baked over them) so Roblox can recolor the MeshParts.
     pbr_objects = [torso, head, left_arm, right_arm, left_leg, right_leg]
-    all_objects = pbr_objects + [chest]
+    all_objects = [torso, head, left_arm, left_forearm, right_arm, right_forearm, left_leg, right_leg, chest]
     specs = list(ASH_CANTOR_PARTS)
 
     if include_focus:
-        focus = _build_focus_censer(mat_iron, mat_focus_core, col)
+        focus = _build_focus_censer(mat_iron, mat_focus_core, col, focus_hand=focus_hand)
         all_objects.append(focus)
-        specs.append(FOCUS_CENSER_SPEC)
+        specs.append(make_focus_censer_spec(focus_hand))
 
     validation = common.validate_enemy_rig(all_objects, specs, triangle_budget=TRIANGLE_BUDGET)
 
@@ -434,12 +508,14 @@ def generate(
         "displayName": DISPLAY_NAME,
         "seed": seed,
         "includeFocusCenser": include_focus,
+        "focusHandGameSide": focus_hand if include_focus else None,
         "units": {
             "blenderUnit": "1 Roblox stud",
             "blenderUp": "Z",
             "gltfUp": "Y",
             "robloxFromBlender": "(X, Z, -Y)",
             "facingBlender": "-Y",
+            "robloxYaw180SwapsLeftRight": True,
         },
         "triangles": {
             "total": validation["totalTriangles"],
@@ -453,11 +529,12 @@ def generate(
         "weldOffsetsRoblox": {name: info["weldOffsetRoblox"] for name, info in validation["parts"].items()},
         "parentLimb": {name: spec_by_name[name].parent_limb for name in validation["parts"]},
         "emissiveParts": [s.name for s in specs if s.emissive],
+        "tintableForearmMeshes": ["LeftForearm", "RightForearm"],
         "materials": {
             "AshCantorBody": PALETTE["body"],
             "AshCantorRobe": PALETTE["robe"],
             "AshCantorCollar": PALETTE["collar"],
-            "ForearmGlow": "recolorable warning slot on LeftArm/RightArm forearms and palms",
+            "ForearmGlow": "separate untextured LeftForearm/RightForearm MeshParts tinted pale-gold during casts",
             "CantorChestCore": {"texture": False, "studioMaterial": "Neon", "color": PALETTE["chest_core"]},
         },
         "surfaceAppearance": baked_maps,
@@ -479,7 +556,22 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate AshCantor (ART-03) rigid-limb meshes in Blender 4.x.")
     parser.add_argument("--out-dir", type=Path, default=SCRIPT_DIR / ASSET_ID, help="Output directory")
     parser.add_argument("--seed", type=int, default=2026, help="Deterministic RNG seed")
-    parser.add_argument("--no-focus", action="store_true", help="Omit optional FocusCenser for empty-palm silhouette")
+    parser.add_argument(
+        "--with-focus",
+        action="store_true",
+        help="Include optional caged FocusCenser (default is empty open palms for both-hand casting)",
+    )
+    parser.add_argument(
+        "--no-focus",
+        action="store_true",
+        help="Explicit no-focus flag (now the default behavior)",
+    )
+    parser.add_argument(
+        "--focus-hand",
+        choices=("game-right", "game-left"),
+        default="game-right",
+        help="Target in-game hand for optional FocusCenser after 180-degree Y yaw (default: game-right)",
+    )
     parser.add_argument("--bake-textures", action="store_true", help="Bake 1024x1024 Cycles PBR PNG maps")
     parser.add_argument("--render", action="store_true", help="Render 4-angle turntable + Stalker scale comparison")
     parser.add_argument("--export-fbx", action="store_true", help="Also export optional FBX alongside .blend/.glb")
@@ -493,13 +585,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args(sys.argv[1:])
+    include_focus = bool(args.with_focus and not args.no_focus)
     if args.print_blockout_json:
-        print(json.dumps(blockout_summary(include_focus=not args.no_focus), indent=2))
+        print(json.dumps(blockout_summary(include_focus=include_focus, focus_hand=args.focus_hand), indent=2))
         return
     manifest = generate(
         out_dir=args.out_dir,
         seed=args.seed,
-        include_focus=not args.no_focus,
+        include_focus=include_focus,
+        focus_hand=args.focus_hand,
         bake_textures=args.bake_textures,
         render=args.render,
         export_fbx=args.export_fbx,
