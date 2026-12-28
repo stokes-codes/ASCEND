@@ -34,7 +34,7 @@ The offline test PRs are review evidence. They do not need to ship to players.
 | Floor 2 | [#102](https://github.com/stokes-codes/ASCEND/pull/102) `df6b7b6` and [#103](https://github.com/stokes-codes/ASCEND/pull/103) `47f7a98` | Blender rebuild passed. Check warning tints and ramp traversal without jumping in Studio. Rush the dais before wave B and verify fallback visibility and sloped bolts. |
 | Floor 3 | [#105](https://github.com/stokes-codes/ASCEND/pull/105) `d423c96` and [#106](https://github.com/stokes-codes/ASCEND/pull/106) `f7f09c9` | Span v6 passed the export and Studio proxy retests. Prior Warden import covered `6785511`. Recheck new glow surfaces, approved shield side, vault attachment, bridge rails at ray height and retreat clearance. |
 | Floors 4–5 | [#109](https://github.com/stokes-codes/ASCEND/pull/109) `8865143` and #104 | Claude rebuilt [#112](https://github.com/stokes-codes/ASCEND/pull/112) `75e0aaf` with gallery support restored. [#115](https://github.com/stokes-codes/ASCEND/pull/115) `e7f5c5d` supplies the Well. Test ramp joins and perimeter collision in Studio. Check gallery casts, mixed tells, boss kneel transitions, lethal phase crossings, rush lanes and single Conquest. |
-| Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `15a7499` | Three actors and four rooms passed. All 18 spawn and entry points passed, but the old Span v5 fails jump containment. Inspect normals, joins and textures separately. No further uploads without Joshua. |
+| Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `682d5e7` | Three actors and four rooms passed. All 18 spawn and entry points passed, but the old Span v5 fails jump containment. Inspect normals, joins and textures separately. No further uploads without Joshua. |
 
 ## Additional draft interactions
 
@@ -97,6 +97,14 @@ that #45 releases its retry position on scheduling failure or shutdown,
 including after a suspended write returns. A queued retry can continue
 after departure. B01 reported eight simulated suites passing. B01 asked Grok to review
 the retirement paths. B01 owns the separate B02 admission model.
+
+**P0 remains open.** [B02 draft #119](https://github.com/stokes-codes/ASCEND/pull/119)
+at `c80cf7a` models six crash windows and 20 serial orderings of two
+servers using a shared fake store. [B01 reports](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8157577798)
+that losing the first write leaves the same evidence as never clearing
+the encounter. Joshua must decide how to preserve proof of the clear.
+The simulation assumes atomic operations on current state. It does not
+execute #45 or establish safety under concurrent storage access.
 
 The #108 fixture assumes a recorded win. It cannot verify #45 recovery
 or B02 admission. In an authorized integrated test, reconnect while the
