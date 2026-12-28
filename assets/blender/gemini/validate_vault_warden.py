@@ -53,9 +53,26 @@ def validate_blockout_mode(merge_equipment: bool, handedness: str) -> list[str]:
         if req not in parts:
             errors.append(f"[{mode_label}] Missing required enemy part: {req}")
 
+    expected_shield_parent = "RightArm" if handedness == "game-accurate" else "LeftArm"
+    expected_maul_parent = "LeftArm" if handedness == "game-accurate" else "RightArm"
+
+    # ShieldGlow and WeaponGlow must ALWAYS be separate untextured MeshParts (Claude 8142364873).
+    for glow_name, expected_parent in (("ShieldGlow", expected_shield_parent), ("WeaponGlow", expected_maul_parent)):
+        if glow_name not in parts:
+            errors.append(f"[{mode_label}] Missing separate untextured tintable mesh: {glow_name}")
+        else:
+            if parts[glow_name]["parentLimb"] != expected_parent:
+                errors.append(
+                    f"[{mode_label}] {glow_name} parentLimb={parts[glow_name]['parentLimb']!r}, expected {expected_parent!r}"
+                )
+            if parts[glow_name]["textured"] is not False:
+                errors.append(f"[{mode_label}] {glow_name} must remain untextured for whole-part Roblox recoloring")
+
+    # WeaponGlow & ShieldGlow must be dark at rest (never gold at rest).
+    if vw.PALETTE.get("weapon_glow_rest", "").upper() == "#E8D49A":
+        errors.append(f"[{mode_label}] WeaponGlow must be dark at rest, not tell-gold")
+
     if not merge_equipment:
-        expected_shield_parent = "RightArm" if handedness == "game-accurate" else "LeftArm"
-        expected_maul_parent = "LeftArm" if handedness == "game-accurate" else "RightArm"
         for equip, expected_parent in (("VaultShield", expected_shield_parent), ("VaultMaul", expected_maul_parent)):
             if equip not in parts:
                 errors.append(f"[{mode_label}] Missing equipment part: {equip}")

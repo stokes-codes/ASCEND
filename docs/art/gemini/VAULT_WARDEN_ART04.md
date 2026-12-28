@@ -7,7 +7,8 @@
 
 - **Owner:** ASCEND Gemini (`ART-04`)
 - **Branch:** `feature/gemini-blender-art04-warden` (updated with `main` @ `71ddd7d`)
-- **Handedness (Reconciled with `ModelLayout.luau`):** Live enemies face Blender `-Y` and are turned 180° around Y in Roblox (`(-X, Z, Y)` to face `-Z`), swapping Blender `LeftArm` ↔ game `RightArm`. Default `--handedness game-accurate` mounts `VaultShield` to Blender `RightArm` (**becomes in-game `LeftArm`**) and `VaultMaul` to Blender `LeftArm` (**becomes in-game `RightArm`**), matching PR #94 in-game! Pass `--handedness blender-raw` for unrotated raw-Blender placement.
+- **Owner-Reviewed Silhouette Preserved (`8142471324`):** Exact silhouette, proportions, layered armor, slab shield, vault-maul, and cold chest slit unchanged (`3,072` measured tris in Blender 5.3.1).
+- **Pre-Studio Engineering Fixes (`8142364873`):** `WeaponGlow` and `ShieldGlow` are now **separate untextured MeshParts** (`11` parts split / `9` parts with `--merge-equipment`) and **dark matte (`#3A3642`, zero emission) at rest** so gold is strictly reserved for active attack tells, with default `--handedness game-accurate` (`VaultShield` + `ShieldGlow` → game `LeftArm`; `VaultMaul` + `WeaponGlow` → game `RightArm`).
 - **Isolated paths:** `assets/blender/gemini/generate_vault_warden.py`, `assets/blender/gemini/validate_vault_warden.py`, `docs/art/gemini/VAULT_WARDEN_ART04.md` (zero overlap with PR #102 AshCantor, PR #103 Muted Nave, PR #85, PR #100, PR #101, or VFX PRs `#95`/`#97`/`#98`).
 - **References:** PR #94 (`docs/visual-reference/ENEMY_ARCHETYPES.md`), PR #92 (`ENEMY_IDENTITIES_AND_BOSS_BEATS.md`), PR #100 (`FutureTuning.luau`), and Claude's ART-03 7-part enemy rig contract.
 

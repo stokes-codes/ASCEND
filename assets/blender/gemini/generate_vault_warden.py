@@ -58,7 +58,7 @@ ASSET_ID = "vault_warden_v1"
 DISPLAY_NAME = "VaultWarden v1 (ART-04 Provisional)"
 STALKER_BASELINE_BUDGET = 3500
 WARDEN_PROPOSED_BUDGET = 5000
-MAX_PARTS_BUDGET = 10
+MAX_PARTS_BUDGET = 11  # 7 core + VaultShield + VaultMaul + separate tintable ShieldGlow & WeaponGlow
 
 REQUIRED_ENEMY_PARTS: tuple[str, ...] = (
     "Torso",
@@ -84,7 +84,8 @@ PALETTE = {
     "shield_rim": "#8A8178",   # Lighter metal rim planes on shield & maul (Metal)
     "shield_face": "#3A2A5C",  # Recessed gothic slab shield panel (Slate)
     "chest_slit": "#A7B4C2",   # Cold vertical chest slit (Neon, untextured)
-    "weapon_glow": "#E8D49A",  # Untextured warning accent slot on maul & shield trim
+    "shield_glow_rest": "#3A3642",  # Dark matte at rest; recolored by runtime during WardenGuard
+    "weapon_glow_rest": "#3A3642",  # Dark matte at rest (never gold at rest); recolored gold on Slam/Sweep tells
 }
 
 
@@ -184,14 +185,14 @@ CORE_WARDEN_PARTS: tuple[PartSpec, ...] = (
     ),
 )
 
-def make_equipment_specs(handedness: str = "game-accurate") -> tuple[PartSpec, PartSpec]:
-    """Return (VaultShield, VaultMaul) specs for the chosen handedness convention.
+def make_equipment_specs(handedness: str = "game-accurate") -> tuple[PartSpec, PartSpec, PartSpec, PartSpec]:
+    """Return (VaultShield, VaultMaul, ShieldGlow, WeaponGlow) specs for the chosen handedness.
 
     Per ModelLayout.luau, enemies face Blender -Y and are turned 180 deg around Y in Roblox
     (-X, Z, Y) to face -Z, which swaps Blender LeftArm <-> game RightArm.
-    - 'game-accurate' (default): mounts VaultShield on Blender RightArm (+X -> game LeftArm)
-      and VaultMaul on Blender LeftArm (-X -> game RightArm), matching PR #94 in-game.
-    - 'blender-raw': mounts VaultShield on Blender LeftArm (-X) and VaultMaul on Blender RightArm (+X).
+    - 'game-accurate' (default): mounts VaultShield + ShieldGlow on Blender RightArm (+X -> game LeftArm)
+      and VaultMaul + WeaponGlow on Blender LeftArm (-X -> game RightArm), matching PR #94 in-game.
+    - 'blender-raw': mounts VaultShield + ShieldGlow on Blender LeftArm (-X) and VaultMaul + WeaponGlow on RightArm (+X).
     """
     if handedness == "game-accurate":
         s_sign, m_sign = 1.0, -1.0
@@ -202,8 +203,10 @@ def make_equipment_specs(handedness: str = "game-accurate") -> tuple[PartSpec, P
     else:
         raise ValueError(f"Unsupported handedness: {handedness!r}")
 
-    s_min_x, s_max_x = sorted((s_sign * 2.04, s_sign * 2.80))
+    s_min_x, s_max_x = sorted((s_sign * 2.04, s_sign * 2.79))
+    sg_min_x, sg_max_x = sorted((s_sign * 2.73, s_sign * 2.80))
     m_min_x, m_max_x = sorted((m_sign * 1.56, m_sign * 2.80))
+    wg_min_x, wg_max_x = sorted((m_sign * 1.75, m_sign * 2.61))
 
     shield_spec = PartSpec(
         name="VaultShield",
@@ -215,8 +218,21 @@ def make_equipment_specs(handedness: str = "game-accurate") -> tuple[PartSpec, P
         ),
         expected_min=(s_min_x, -1.16, 0.88),
         expected_max=(s_max_x, 0.60, 4.78),
-        target_tris=240,
+        target_tris=200,
         textured=True,
+        emissive=False,
+    )
+    shield_glow_spec = PartSpec(
+        name="ShieldGlow",
+        parent_limb=s_parent,
+        pivot=(s_sign * 1.62, 0.0, 5.20),
+        pivot_note=(
+            f"separate untextured tintable shield accent welded to {s_parent}; dark at rest, tinted on WardenGuard"
+        ),
+        expected_min=(sg_min_x, -0.60, 2.13),
+        expected_max=(sg_max_x, 0.04, 3.77),
+        target_tris=40,
+        textured=False,
         emissive=False,
         glow_slot="ShieldGlow",
     )
@@ -230,15 +246,28 @@ def make_equipment_specs(handedness: str = "game-accurate") -> tuple[PartSpec, P
         ),
         expected_min=(m_min_x, -0.76, 0.08),
         expected_max=(m_max_x, 0.62, 4.58),
-        target_tris=220,
+        target_tris=180,
         textured=True,
+        emissive=False,
+    )
+    weapon_glow_spec = PartSpec(
+        name="WeaponGlow",
+        parent_limb=m_parent,
+        pivot=(m_sign * 1.62, 0.0, 5.20),
+        pivot_note=(
+            f"separate untextured tintable maul collar welded to {m_parent}; dark at rest (never gold), tinted gold on Slam/Sweep tells"
+        ),
+        expected_min=(wg_min_x, -0.49, 1.29),
+        expected_max=(wg_max_x, 0.37, 1.39),
+        target_tris=40,
+        textured=False,
         emissive=False,
         glow_slot="WeaponGlow",
     )
-    return shield_spec, maul_spec
+    return shield_spec, maul_spec, shield_glow_spec, weapon_glow_spec
 
 
-VAULT_SHIELD_SPEC, VAULT_MAUL_SPEC = make_equipment_specs("game-accurate")
+VAULT_SHIELD_SPEC, VAULT_MAUL_SPEC, SHIELD_GLOW_SPEC, WEAPON_GLOW_SPEC = make_equipment_specs("game-accurate")
 
 
 def hex_to_linear_rgba(hex_code: str, alpha: float = 1.0) -> tuple[float, float, float, float]:
@@ -286,9 +315,9 @@ def bbox_summary(mn: Sequence[float], mx: Sequence[float]) -> dict[str, list[flo
 
 
 def active_part_specs(merge_equipment: bool = False, handedness: str = "game-accurate") -> list[PartSpec]:
-    shield_spec, maul_spec = make_equipment_specs(handedness)
+    shield_spec, maul_spec, shield_glow_spec, weapon_glow_spec = make_equipment_specs(handedness)
     if not merge_equipment:
-        return list(CORE_WARDEN_PARTS) + [shield_spec, maul_spec]
+        return list(CORE_WARDEN_PARTS) + [shield_spec, maul_spec, shield_glow_spec, weapon_glow_spec]
     merged: list[PartSpec] = []
     for spec in CORE_WARDEN_PARTS:
         if spec.name == shield_spec.parent_limb:
@@ -311,7 +340,6 @@ def active_part_specs(merge_equipment: bool = False, handedness: str = "game-acc
                     target_tris=spec.target_tris + shield_spec.target_tris,
                     textured=True,
                     emissive=False,
-                    glow_slot="ShieldGlow",
                 )
             )
         elif spec.name == maul_spec.parent_limb:
@@ -334,11 +362,12 @@ def active_part_specs(merge_equipment: bool = False, handedness: str = "game-acc
                     target_tris=spec.target_tris + maul_spec.target_tris,
                     textured=True,
                     emissive=False,
-                    glow_slot="WeaponGlow",
                 )
             )
         else:
             merged.append(spec)
+    # ShieldGlow and WeaponGlow always remain separate untextured MeshParts so Roblox can tint whole parts cleanly.
+    merged.extend([shield_glow_spec, weapon_glow_spec])
     return merged
 
 
@@ -384,7 +413,7 @@ def build_offline_blockout_spec(
         ),
         "units": "1 Blender unit = 1 Roblox stud (Z-up, facing -Y, feet at Z=0)",
         "robloxAxisConversion": "Roblox(X, Y, Z) = Blender(X, Z, -Y)",
-        "equipmentMode": "merged_7_parts" if merge_equipment else "split_9_parts",
+        "equipmentMode": "merged_arms_9_parts" if merge_equipment else "split_11_parts",
         "partCount": len(specs),
         "maxPartsBudget": MAX_PARTS_BUDGET,
         "plannedTriangles": planned_tris,
@@ -592,8 +621,10 @@ def build_materials() -> dict[str, Any]:
             accent_hex="#261B3E",
         ),
         "Chest": create_neon_material("Warden_ChestSlit_Neon", PALETTE["chest_slit"], strength=2.8),
-        "ShieldGlow": create_neon_material("ShieldGlow", PALETTE["chest_slit"], strength=1.1),
-        "WeaponGlow": create_neon_material("WeaponGlow", PALETTE["weapon_glow"], strength=1.2),
+        # Untextured dark-at-rest materials for separate ShieldGlow & WeaponGlow MeshParts.
+        # Never gold at rest (gold is reserved exclusively for active attack tells).
+        "ShieldGlow": create_neon_material("ShieldGlow", PALETTE["shield_glow_rest"], strength=0.0),
+        "WeaponGlow": create_neon_material("WeaponGlow", PALETTE["weapon_glow_rest"], strength=0.0),
     }
 
 
@@ -931,11 +962,11 @@ def build_vault_shield(
     *,
     side: float = 1.0,
     pivot: tuple[float, float, float] | None = None,
-) -> Any:
-    """Rectangular gothic slab shield mounted on chosen arm side (outer face at |X| = 2.80)."""
+) -> tuple[Any, Any]:
+    """Rectangular gothic slab shield + separate untextured ShieldGlow accent mesh (outer face |X|=2.80)."""
     bm = bmesh.new()
-    # Material slots: 0=ShieldFace, 1=ShieldRim, 2=PlateDark, 3=ShieldGlow
-    part_mats = [mats["ShieldFace"], mats["ShieldRim"], mats["PlateDark"], mats["ShieldGlow"]]
+    # Material slots: 0=ShieldFace, 1=ShieldRim, 2=PlateDark
+    part_mats = [mats["ShieldFace"], mats["ShieldRim"], mats["PlateDark"]]
 
     _add_box(bm, (side * 2.42, -0.28, 2.83), (0.34, 1.62, 3.68), mat_idx=0, bevel=0.04)
 
@@ -947,15 +978,20 @@ def build_vault_shield(
     _add_box(bm, (side * 2.68, -0.28, 2.83), (0.22, 0.28, 3.44), mat_idx=2, bevel=0.03)
     _add_box(bm, (side * 2.68, -0.28, 2.95), (0.22, 1.48, 0.30), mat_idx=2, bevel=0.03)
 
-    _add_box(bm, (side * 2.76, -0.28, 3.72), (0.06, 0.64, 0.09), mat_idx=3, bevel=0.01)
-    _add_box(bm, (side * 2.76, -0.28, 2.18), (0.06, 0.64, 0.09), mat_idx=3, bevel=0.01)
-
     _add_box(bm, (side * 2.14, -0.14, 2.52), (0.24, 0.68, 0.36), mat_idx=2, bevel=0.02)
     _add_box(bm, (side * 2.14, -0.14, 1.84), (0.24, 0.56, 0.26), mat_idx=2, bevel=0.02)
 
     _apply_subtle_wear(bm, rng, amplitude=0.008)
     piv = pivot if pivot is not None else (side * 1.62, 0.0, 5.20)
-    return _finalize_mesh_object("VaultShield", bm, piv, part_mats, col)
+    shield_obj = _finalize_mesh_object("VaultShield", bm, piv, part_mats, col)
+
+    # Separate untextured ShieldGlow MeshPart (dark at rest, recolored cleanly by runtime during Guard).
+    bm_glow = bmesh.new()
+    _add_box(bm_glow, (side * 2.76, -0.28, 3.72), (0.06, 0.64, 0.09), mat_idx=0, bevel=0.01)
+    _add_box(bm_glow, (side * 2.76, -0.28, 2.18), (0.06, 0.64, 0.09), mat_idx=0, bevel=0.01)
+    shield_glow_obj = _finalize_mesh_object("ShieldGlow", bm_glow, piv, [mats["ShieldGlow"]], col)
+
+    return shield_obj, shield_glow_obj
 
 
 def build_vault_maul(
@@ -965,11 +1001,11 @@ def build_vault_maul(
     *,
     side: float = -1.0,
     pivot: tuple[float, float, float] | None = None,
-) -> Any:
-    """Blunt gothic vault-maul held low in chosen gauntlet (outer edge at |X| = 2.80)."""
+) -> tuple[Any, Any]:
+    """Blunt gothic vault-maul + separate untextured dark-at-rest WeaponGlow collar mesh."""
     bm = bmesh.new()
-    # Material slots: 0=PlateDark, 1=Plate, 2=ShieldRim, 3=WeaponGlow
-    part_mats = [mats["PlateDark"], mats["Plate"], mats["ShieldRim"], mats["WeaponGlow"]]
+    # Material slots: 0=PlateDark, 1=Plate, 2=ShieldRim
+    part_mats = [mats["PlateDark"], mats["Plate"], mats["ShieldRim"]]
 
     _add_prism(bm, (side * 2.12, -0.06, 2.75), 0.13, 0.14, 3.20, segments=8, mat_idx=0)
     _add_box(bm, (side * 2.12, -0.06, 4.44), (0.34, 0.34, 0.28), mat_idx=2, bevel=0.03)
@@ -980,11 +1016,17 @@ def build_vault_maul(
     _add_box(bm, (side * 2.18, -0.66, 0.72), (0.94, 0.18, 0.94), mat_idx=2, bevel=0.03)
     _add_box(bm, (side * 2.18, 0.52, 0.72), (0.94, 0.18, 0.94), mat_idx=2, bevel=0.03)
     _add_box(bm, (side * 2.18, -0.06, 0.14), (0.98, 0.98, 0.14), mat_idx=2, bevel=0.02)
-    _add_box(bm, (side * 2.18, -0.06, 1.34), (0.86, 0.86, 0.09), mat_idx=3, bevel=0.01)
 
     _apply_subtle_wear(bm, rng, amplitude=0.008)
     piv = pivot if pivot is not None else (side * 1.62, 0.0, 5.20)
-    return _finalize_mesh_object("VaultMaul", bm, piv, part_mats, col)
+    maul_obj = _finalize_mesh_object("VaultMaul", bm, piv, part_mats, col)
+
+    # Separate untextured WeaponGlow collar MeshPart (dark at rest; tinted gold only during active tells).
+    bm_glow = bmesh.new()
+    _add_box(bm_glow, (side * 2.18, -0.06, 1.34), (0.86, 0.86, 0.09), mat_idx=0, bevel=0.01)
+    weapon_glow_obj = _finalize_mesh_object("WeaponGlow", bm_glow, piv, [mats["WeaponGlow"]], col)
+
+    return maul_obj, weapon_glow_obj
 
 
 def merge_object_into(target_obj: Any, source_obj: Any) -> None:
@@ -1243,7 +1285,7 @@ def generate_in_blender(args: argparse.Namespace) -> dict[str, Any]:
     col = ensure_collection("VaultWarden_Visual")
     mats = build_materials()
 
-    shield_spec, maul_spec = make_equipment_specs(args.handedness)
+    shield_spec, maul_spec, _, _ = make_equipment_specs(args.handedness)
     s_side = 1.0 if shield_spec.parent_limb == "RightArm" else -1.0
     m_side = 1.0 if maul_spec.parent_limb == "RightArm" else -1.0
 
@@ -1254,22 +1296,31 @@ def generate_in_blender(args: argparse.Namespace) -> dict[str, Any]:
     left_leg = build_leg("LeftLeg", -1.0, mats, col, rng)
     right_leg = build_leg("RightLeg", 1.0, mats, col, rng)
     chest = build_chest_slit(mats, col)
-    shield = build_vault_shield(mats, col, rng, side=s_side, pivot=shield_spec.pivot)
-    maul = build_vault_maul(mats, col, rng, side=m_side, pivot=maul_spec.pivot)
+    shield, shield_glow = build_vault_shield(mats, col, rng, side=s_side, pivot=shield_spec.pivot)
+    maul, weapon_glow = build_vault_maul(mats, col, rng, side=m_side, pivot=maul_spec.pivot)
 
     arm_objs = {"LeftArm": left_arm, "RightArm": right_arm}
     if args.merge_equipment:
         merge_object_into(arm_objs[shield_spec.parent_limb], shield)
         merge_object_into(arm_objs[maul_spec.parent_limb], maul)
-        all_objs = [torso, head, left_arm, right_arm, left_leg, right_leg, chest]
+        all_objs = [torso, head, left_arm, right_arm, left_leg, right_leg, chest, shield_glow, weapon_glow]
         parent_map = {name: name for name in REQUIRED_ENEMY_PARTS}
+        parent_map["ShieldGlow"] = shield_spec.parent_limb
+        parent_map["WeaponGlow"] = maul_spec.parent_limb
     else:
-        all_objs = [torso, head, left_arm, right_arm, left_leg, right_leg, chest, shield, maul]
+        all_objs = [
+            torso, head, left_arm, right_arm, left_leg, right_leg, chest,
+            shield, maul, shield_glow, weapon_glow,
+        ]
         parent_map = {name: name for name in REQUIRED_ENEMY_PARTS}
         parent_map["VaultShield"] = shield_spec.parent_limb
         parent_map["VaultMaul"] = maul_spec.parent_limb
+        parent_map["ShieldGlow"] = shield_spec.parent_limb
+        parent_map["WeaponGlow"] = maul_spec.parent_limb
 
-    textured_objs = [o for o in all_objs if o.name != "Chest"]
+    # Chest, ShieldGlow, and WeaponGlow stay strictly untextured so Roblox can recolor whole parts cleanly.
+    untextured_names = {"Chest", "ShieldGlow", "WeaponGlow"}
+    textured_objs = [o for o in all_objs if o.name not in untextured_names]
     unwrap_shared_atlas(textured_objs)
 
     baked_textures: dict[str, str] = {}
@@ -1322,7 +1373,8 @@ def generate_in_blender(args: argparse.Namespace) -> dict[str, Any]:
         "handedness": args.handedness,
         "blenderVersion": ".".join(str(v) for v in bpy.app.version),
         "seed": args.seed,
-        "equipmentMode": "merged_7_parts" if args.merge_equipment else "split_9_parts",
+        "equipmentMode": "merged_arms_9_parts" if args.merge_equipment else "split_11_parts",
+        "untexturedRecolorableParts": ["Chest", "ShieldGlow", "WeaponGlow"],
         "partCount": len(all_objs),
         "maxPartsBudget": MAX_PARTS_BUDGET,
         "measuredTriangles": total_tris,
