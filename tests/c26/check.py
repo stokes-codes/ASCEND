@@ -3,6 +3,7 @@ from pathlib import Path
 import json
 import struct
 import tempfile
+from clearance import clearance
 from pack import export, glb, inspect, match, ref, require, xyz
 
 
@@ -13,6 +14,15 @@ def rejects(fn, *args):
         return
     raise AssertionError(f"unexpected acceptance by {fn.__name__}")
 
+
+# Synthetic support edge and non-axis-aligned wall. The local long side
+# runs along the diagonal after a 45 degree turn.
+floor = dict(centerRoblox=[0,-1,0], sizeRoblox=[12,2,12], name="floor")
+wall = dict(centerRoblox=[0,2,0], sizeRoblox=[2,4,14], shape="box_rot_45", name="wall")
+require(clearance([floor,wall], (3,0,3)) == (3, (0, "wall")), "rotated wall")
+require(clearance([floor,wall], (3,0,-3))[1][0] > 3, "clear diagonal")
+require(clearance([floor], (6,0,0))[0] == 0, "edge")
+require(clearance([floor], (0,3,0))[0] < 0, "wrong elevation")
 
 source = Path(__file__).resolve().parents[2] / "assets/blender/stalker_v2_1/exports/stalker_v2_1.glb"
 counts, _ = glb(source)
@@ -50,6 +60,9 @@ for arg in sys.argv[1:]:
     failures = [(files, "blend", "missing.blend")]
     if "roomGlb" in files:
         proxies = {r["name"]:r for r in data["collisionProxies"]}
+        failures.append((data, "collisionProxies", data["collisionProxies"] + [
+            dict(name="SyntheticBlocker", shape="box", sizeBlender=[80,80,8],
+                 sizeRoblox=[80,8,80], centerBlender=[0,0,4], centerRoblox=[0,4,0])]))
         if "Proxy_WallRing_00" in proxies:
             failures.extend([(proxies["Proxy_WallRing_00"], "shape", "box_rot_90.0"),
                              (proxies["Proxy_EastGallery"], "sizeBlender", [6,40,3]),

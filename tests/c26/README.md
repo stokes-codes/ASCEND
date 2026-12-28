@@ -89,3 +89,19 @@ at the west gallery. All 32 synthetic mutations across six manifests were
 rejected. Collision samples use declared proxies. In Studio, verify continuous
 support on both gallery approaches and backsteps, each wall seam, dash
 clearance, line of sight and real player collision before accepting the rooms.
+
+## Spawn clearance
+
+The room gate also checks 18 positions from #101 and #104 against the actual
+manifest proxies. The snapshot covers 13 enemy starts, four Floor 2 fallbacks
+and the Nave entrance. Update clearance.py when either fixture moves slots.
+Require three studs of flat support in each direction and a three-stud
+horizontal gap from blockers in the first six studs above the feet. Rotated
+wall boxes are checked in local coordinates. Treat ramp volumes as blockers
+for spawn purposes. All 18 passed on the current room folders. Each of four
+extra synthetic room blockers was rejected (36 mutations total).
+
+The exit and retreat endpoints are movement targets, outside this spawn
+gate. The Nave exit is 2.9 studs from the north wall. The two 10-stud Cantor
+retreats on each floor leave 1.8 studs on Span and 2 on Choir. Test those
+with actual body extents, steering and dash collision in Studio.

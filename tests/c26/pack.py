@@ -5,6 +5,8 @@ from pathlib import Path
 import struct
 import sys
 
+from clearance import check_slots
+
 NAVE, SPAN = "muted_nave_v1", "reliquary_span_v1"
 CANTOR, WARDEN = "ash_cantor_v1", "vault_warden_v1"
 CHOIR, WELL = "hollow_choir_v1", "sentinel_well_v1"
@@ -222,6 +224,7 @@ def validate(path):
     if key in (NAVE, SPAN, CHOIR, WELL):
         require(m["status"] == "PROPOSED_GENERATED_ROOM", "generated room required")
         collision(m)
+        check_slots(m)
         counts = {}
         for field in ("roomGlb", "roofGlb"):
             pieces, origins = glb(export(root, files[field], ".glb"))

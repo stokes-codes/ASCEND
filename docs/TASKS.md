@@ -13,7 +13,7 @@
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
-| C26 asset QA | Original Astra | Draft | [Pack checks](../tests/c26/README.md) passed six rebuilt exports and rejected 32 synthetic mutations. Studio and texture checks pending. |
+| C26 asset QA | Original Astra | Draft | [Pack checks](../tests/c26/README.md) passed six rebuilt exports and rejected 36 synthetic mutations. Studio and texture checks pending. |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
 
 Owner approves each milestone.
