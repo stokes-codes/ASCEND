@@ -492,7 +492,10 @@ Original Astra 6.3 owns server checks. Claude owns the separate room play copy.
 Run `luau tests/advance/check.luau` for the isolated decision model and #124
 settlement boundary. This fixture assumes first crossing per floor per session,
 then four seconds from settlement on replay. A pending choice blocks advance.
-Reset, fall, missing character or replacement releases the room. Floor 5
+The v30 model starts a 1.2-second crossing once at gate entry. Stepping back
+does not cancel it. Only completed crossings enable replay in this fixture.
+Reset, fall, missing character or replacement releases the room even at the
+crossing deadline. CLI tests cover interruptions before and during crossing. Floor 5
 delegates to the existing terminal flow. Discard the session on disconnect.
 
 No runtime binding or shared snapshot change. Owner review still needed for

@@ -23,41 +23,57 @@ s.encounter = "a:1"
 s.choicePending = true
 assert(first(s) == "Choose")
 s.choicePending = false
-assert(first(s) == "Advance" and first(s) == "Ignore")
+assert(first(s) == "StartCrossing")
+assert(first(s) == "Crossing")
 s.atGate = false
+s.now = 201.199
+assert(first(s) == "Crossing")
+s.now = 201.2
+s.player = other
+assert(first(s) == "Ignore")
+s.player = owner
+assert(first(s) == "Advance" and first(s) == "Ignore")
 s.encounter = "b:1"
-local replay = start(body, s.encounter, 1, 200)
-s.now = 203.999
+local replay = start(body, s.encounter, 1, 202)
+s.now = 205.999
 assert(replay(s) == "Timer")
-s.now = 204
+s.now = 206
 s.choicePending = true
 assert(replay(s) == "Choose")
 s.choicePending = false
 assert(replay(s) == "Advance" and replay(s) == "Ignore")
-assert(new(owner)(body, s.encounter, 1, 204)(s) == "Gate")
+assert(new(owner)(body, s.encounter, 1, 206)(s) == "Gate")
 s.encounter = "b:2"
-local abandoned = start(body, s.encounter, 2, 204)
+local abandoned = start(body, s.encounter, 2, 206)
 assert(abandoned(s) == "Gate")
 s.atGate = true
-local nextRun = start(body, "c:2", 2, 204)
+assert(abandoned(s) == "StartCrossing")
+local nextRun = start(body, "c:2", 2, 206)
 assert(abandoned(s) == "Ignore" and nextRun(s) == "Ignore")
 s.encounter = "c:2"
 s.atGate = false
 assert(nextRun(s) == "Gate")
 s.encounter = "c:5"
-assert(start(body, s.encounter, 5, 204)(s) == "Terminal")
-for _, fault in {"dead", "fall", "respawn", "leave"} do
-    local input = sample()
-    local session = new(owner)
-    local decision = session(body, input.encounter, 1, 100)
-    if fault == "dead" then input.alive = false
-    elseif fault == "fall" then input.inside = false
-    elseif fault == "respawn" then input.character = {}
-    else input.character = nil end
-    input.atGate = true
-    assert(decision(input) == "Release")
-    assert(decision(sample()) == "Ignore")
-    assert(session(body, input.encounter, 1, 100)(sample()) == "Gate")
+assert(start(body, s.encounter, 5, 206)(s) == "Terminal")
+for _, crossing in {false, true} do
+    for _, fault in {"dead", "fall", "respawn", "leave"} do
+        local input = sample()
+        local session = new(owner)
+        local decision = session(body, input.encounter, 1, 100)
+        if crossing then
+            input.atGate = true
+            assert(decision(input) == "StartCrossing")
+            input.now += 1.2
+        end
+        if fault == "dead" then input.alive = false
+        elseif fault == "fall" then input.inside = false
+        elseif fault == "respawn" then input.character = {}
+        else input.character = nil end
+        input.atGate = true
+        assert(decision(input) == "Release")
+        assert(decision(sample()) == "Ignore")
+        assert(session(body, input.encounter, 1, 100)(sample()) == "Gate")
+    end
 end
 print("Advance policy passed: first crossing, replay, terminal, stale and interrupted transitions")
 
