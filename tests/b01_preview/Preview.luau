@@ -3,10 +3,14 @@
 type Offer = { id: string, name: string, slot: string, priceGold: number }
 type Receipt = { requestId: string, paid: number, catalogVersion: number }
 export type Profile = {
-    version: number, gold: number, level: number, xp: number,
+    version: number, lastConfirmation: number, gold: number, level: number, xp: number,
     owned: {[string]: Receipt}, equipped: {[string]: string},
 }
 local catalogVersion = 1
+-- Revision zero is synthetic historical data for the migration test.
+local historical: {[number]: {[string]: number}} = {
+    [0] = { ["obsidian-cloak"]=50, ["brushed-gold-trim"]=40, ["hollow-ember-aura"]=85 },
+}
 local offers: {Offer} = {
     {id="obsidian-cloak", name="Obsidian Cloak", slot="cloak", priceGold=60},
     {id="brushed-gold-trim", name="Brushed Gold Trim", slot="trim", priceGold=45},
@@ -37,15 +41,24 @@ local function seal(p: Profile): Profile
     return p
 end
 
--- Only accepts this fixture's flat v1/v2 shapes. Never pass a journal record.
+-- Simulate server-issued increasing IDs. A late lower ID cannot spend.
+local function serial(id: string): number?
+    local digits = string.match(id, "^r([1-9]%d*)$")
+    local n = if digits then tonumber(digits) else nil
+    return if n and integer(n) then n else nil
+end
+
+-- Only accepts this fixture's flat v1/v2/v3 shapes. Never pass a journal record.
 local function migrate(raw: any): Profile?
-    if type(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= 2)
+    if type(raw) ~= "table" or (raw.version ~= 1 and raw.version ~= 2 and raw.version ~= 3)
         or not integer(raw.gold) or not integer(raw.xp) or not integer(raw.level) or raw.level < 1 then return nil end
     for field in pairs(raw) do
         if field == "version" or field == "gold" or field == "level" or field == "xp" then continue end
-        if raw.version ~= 2 or (field ~= "owned" and field ~= "equipped") then return nil end
+        if raw.version == 3 and field == "lastConfirmation" then continue end
+        if raw.version == 1 or (field ~= "owned" and field ~= "equipped") then return nil end
     end
-    local p: Profile = {version=2, level=raw.level, xp=raw.xp, gold=raw.gold, owned={}, equipped={}}
+    if raw.version == 3 and not integer(raw.lastConfirmation) then return nil end
+    local p: Profile = {version=3, lastConfirmation=raw.lastConfirmation or 0, level=raw.level, xp=raw.xp, gold=raw.gold, owned={}, equipped={}}
     if raw.version == 1 then return seal(p) end
     if type(raw.owned) ~= "table" or type(raw.equipped) ~= "table" then return nil end
     local used: {[string]: boolean} = {}
@@ -53,8 +66,15 @@ local function migrate(raw: any): Profile?
         if type(id) ~= "string" or type(value) ~= "table" then return nil end
         local r: any = value
         local item = byId[id]
-        if not item or not token(r.requestId) or used[r.requestId]
-            or r.catalogVersion ~= catalogVersion or r.paid ~= item.priceGold then return nil end
+        if not item or not token(r.requestId) or used[r.requestId] or not integer(r.catalogVersion) then return nil end
+        local prices = historical[r.catalogVersion]
+        local expected = if r.catalogVersion == catalogVersion then item.priceGold elseif prices then prices[id] else nil
+        if expected == nil or r.paid ~= expected then return nil end
+        local sequence = serial(r.requestId)
+        if sequence and sequence > p.lastConfirmation then
+            if raw.version == 3 then return nil end
+            p.lastConfirmation = sequence
+        end
         for k in pairs(r) do
             if k ~= "requestId" and k ~= "paid" and k ~= "catalogVersion" then return nil end
         end
@@ -81,10 +101,15 @@ local function purchase(p: Profile, id: string, revision: number, requestId: str
             return p, "Conflict"
         end
     end
-    if revision ~= catalogVersion then return p, "StaleOffer" end
     if p.owned[id] then return p, "Owned" end
-    if p.gold < item.priceGold then return p, "InsufficientGold" end
+    if revision ~= catalogVersion then return p, "StaleOffer" end
+    local sequence = serial(requestId)
+    if not sequence then return p, "Invalid" end
+    if sequence <= p.lastConfirmation then return p, "Expired" end
     local nextProfile = table.clone(p)
+    nextProfile.lastConfirmation = sequence
+    -- The refusal is committed too, with no change to balance or ownership.
+    if p.gold < item.priceGold then return seal(nextProfile), "InsufficientGold" end
     nextProfile.owned = table.clone(p.owned)
     nextProfile.owned[id] = {requestId=requestId, paid=item.priceGold, catalogVersion=revision}
     table.freeze(nextProfile.owned[id])

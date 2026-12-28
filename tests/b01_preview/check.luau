@@ -3,7 +3,7 @@ local P = require("./Preview")
 local cloak, trim = "obsidian-cloak", "brushed-gold-trim"
 local function fresh(gold: number): P.Profile
     local p = P.migrate({version=1, gold=gold, xp=8, level=2})
-    assert(p and p.version==2 and not next(p.owned) and not next(p.equipped))
+    assert(p and p.version==3 and not next(p.owned) and not next(p.equipped))
     return p
 end
 local function rejected(p: P.Profile, id: string, revision: number, request: string, expected: string)
@@ -14,16 +14,17 @@ local original = fresh(60)
 assert(#P.offers==3 and table.isfrozen(P.offers))
 for _, item in P.offers do
     assert(table.isfrozen(item))
-    local exact = P.purchase(fresh(item.priceGold),item.id,P.catalogVersion,"exact")
+    local exact = P.purchase(fresh(item.priceGold),item.id,P.catalogVersion,"r1")
     assert(exact.gold==0 and exact.owned[item.id].paid==item.priceGold)
-    rejected(fresh(item.priceGold-1),item.id,1,"low","InsufficientGold")
+    local low, refusal = P.purchase(fresh(item.priceGold-1),item.id,1,"r1")
+    assert(refusal=="InsufficientGold" and low.gold==item.priceGold-1 and not next(low.owned))
 end
 rejected(original,"cinder-cache",1,"wrong","Invalid")
 rejected(original,cloak,0,"old","StaleOffer")
 rejected(original,cloak,1,"","Invalid")
 local _, unowned = P.equip(original,"cloak",cloak)
 assert(unowned=="NotOwned")
-local purchased, answer = P.purchase(original,cloak,1,"one")
+local purchased, answer = P.purchase(original,cloak,1,"r1")
 assert(answer=="Purchased" and original.gold==60 and not original.owned[cloak])
 assert(purchased.level==2 and purchased.xp==8 and purchased.gold==0)
 local _, mismatch = P.equip(purchased,"trim",cloak)
@@ -36,20 +37,20 @@ assert(table.isfrozen(restored) and table.isfrozen(restored.owned[cloak]))
 local removed = P.equip(restored,"cloak",nil)
 assert(not removed.equipped.cloak and removed.owned[cloak] and restored.equipped.cloak==cloak)
 -- Lost commit reply followed by a restart and replay.
-rejected(restored,cloak,1,"one","Duplicate")
-rejected(restored,trim,1,"one","Conflict")
-rejected(restored,cloak,1,"two","Owned")
+rejected(restored,cloak,1,"r1","Duplicate")
+rejected(restored,trim,1,"r1","Conflict")
+rejected(restored,cloak,1,"r2","Owned")
 
 -- Simulate two transforms observing the same initial record. The second
 -- always retries against the winning commit, never its stale candidate.
 local function race(balance: number, first: string, second: string, status: string, remaining: number)
     local base = fresh(balance)
-    local stale, initial = P.purchase(base,second,1,"second")
+    local stale, initial = P.purchase(base,second,1,"r2")
     assert(initial=="Purchased" and stale~=base)
-    local winner = P.purchase(base,first,1,"first")
-    local latest, result = P.purchase(winner,second,1,"second")
+    local winner = P.purchase(base,first,1,"r1")
+    local latest, result = P.purchase(winner,second,1,"r2")
     assert(result==status and latest.gold==remaining and latest.owned[first])
-    if status=="Purchased" then assert(latest.owned[second]) else assert(latest==winner) end
+    if status=="Purchased" then assert(latest.owned[second]) else assert(latest.owned==winner.owned) end
 end
 race(60,cloak,trim,"InsufficientGold",0)
 race(60,trim,cloak,"InsufficientGold",15)
@@ -69,4 +70,28 @@ assert(not P.migrate(broken))
 assert(not P.migrate({version=3,level=1,xp=0,gold=60}))
 assert(not P.migrate({version=1,level=1,xp=0,gold=60,encounters={}}))
 assert(not P.migrate({version=2,level=1,xp=0,gold=60}))
+-- A refused confirmation stays spent even across a reload and new earnings.
+local denied, reason = P.purchase(fresh(50),cloak,1,"r1")
+assert(reason=="InsufficientGold" and denied.lastConfirmation==1)
+local funded = table.clone(denied)
+funded.gold = 80
+local active = P.migrate(funded)
+assert(active)
+rejected(active,cloak,1,"r1","Expired")
+rejected(active,trim,1,"r1","Expired")
+local confirmed = P.purchase(active,cloak,1,"r2")
+assert(confirmed.gold==20 and confirmed.owned[cloak])
+rejected(confirmed,cloak,0,"r3","Owned")
+rejected(confirmed,trim,1,"r1","Expired")
+rejected(active,cloak,1,"r01","Invalid")
+local newer = P.purchase(fresh(200),trim,1,"r7")
+rejected(newer,cloak,1,"r6","Expired")
+rejected(newer,cloak,1,"r7","Conflict")
+local historical = P.migrate({version=2,level=1,xp=0,gold=30,equipped={cloak=cloak},
+    owned={[cloak]={requestId="r4",paid=50,catalogVersion=0}}})
+assert(historical and historical.owned[cloak].paid==50 and historical.lastConfirmation==4)
+rejected(historical,cloak,0,"r4","Duplicate")
+local rollback = table.clone(historical)
+rollback.lastConfirmation = 3
+assert(not P.migrate(rollback))
 print("B01 cosmetic preview checks passed")
