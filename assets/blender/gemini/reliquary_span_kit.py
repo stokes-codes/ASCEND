@@ -498,10 +498,11 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     meshes["span_reliquary_niche_bier"] = _finalize_mesh("span_reliquary_niche_bier", bm, [mats["niche"], mats["basalt"]])
 
     # 10. Overhead gothic cross-vault rib (Z = 0..4 relative to Z=24 placement -> Z = 24..28).
+    # Central boss keystone overlaps cleanly into diagonal ribs (Z = 1.8..3.0, zero vertical gap).
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, 1.8), (24.0, 1.6, 1.4), (0.0, 0.0, math.radians(45.0)), mat_idx=0)
     _add_box(bm, (0.0, 0.0, 1.8), (24.0, 1.6, 1.4), (0.0, 0.0, math.radians(-45.0)), mat_idx=0)
-    _add_box(bm, (0.0, 0.0, 3.4), (2.6, 2.6, 1.2), mat_idx=1)  # Central vault boss
+    _add_box(bm, (0.0, 0.0, 2.4), (2.8, 2.8, 1.6), mat_idx=1)  # Central vault boss overlapping ribs
     meshes["span_cross_vault_rib"] = _finalize_mesh("span_cross_vault_rib", bm, [mats["basalt"], mats["edge"]])
 
     return meshes
