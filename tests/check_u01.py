@@ -6,6 +6,8 @@ ui = (root / "src/client/Controllers/Slice0UI.luau").read_text()
 state = (root / "src/client/UI/Slice0UIState.luau").read_text()
 theme = (root / "src/client/UI/Slice0UITheme.luau").read_text()
 shop = (root / "src/client/UI/Slice0Shop.luau").read_text()
+cutscene = (root / "src/client/UI/CutsceneOverlay.luau").read_text()
+bootstrap = (root / "src/client/Bootstrap.client.luau").read_text()
 
 assert 'skipButton.Size = UDim2.new(0, 108, 0, 52)' in ui, "Skip target is not at least 48px tall"
 assert "skipConstraint.MinSize = Vector2.new(48, 48)" in ui, "Skip minimum size is missing"
@@ -195,4 +197,28 @@ assert 'sanctuaryClose.Text = "X"' in ui
 assert "sanctuaryCloseConstraint.MinSize = Vector2.new(48, 48)" in ui
 assert 'sanctuaryReopen.Name = "SanctuaryReopen"' in ui
 assert "skipButton.Visible = hasReturnDeadline" in ui
+
+# Passive cutscene overlay: bottom-right red Skip, no boot auto-play.
+assert "--!strict" in cutscene
+assert "function CutsceneOverlay.new" in cutscene or "CutsceneOverlay.new = new" in cutscene
+assert "CutsceneOverlay.mount = new" in cutscene
+assert 'skip.Name = "Skip"' in cutscene
+assert "skip.AnchorPoint = Vector2.new(1, 1)" in cutscene
+assert "UDim2.new(1, -layout.pad, 1, -layout.pad)" in cutscene
+assert 'paint("crimson")' in cutscene
+assert 'Theme.applyVerticalGradient(skip, "crimson", "crimsonDeep")' in cutscene
+assert 'Theme.applyStroke(skip, "edge", 1.4)' in cutscene
+assert "constraint.MinSize = Vector2.new(48, 48)" in cutscene
+assert 'created.Name = "ASCENDCutscene"' in cutscene
+assert "created.DisplayOrder = DISPLAY_ORDER" in cutscene
+assert "local DISPLAY_ORDER = 40" in cutscene
+assert "TopLetterbox" in cutscene and "BottomLetterbox" in cutscene
+assert "Theme.reducedMotionEnabled" in cutscene
+assert "GuiService" in cutscene
+assert 'keyName == "Space"' in cutscene
+assert 'keyName == "Return"' in cutscene
+assert 'keyName == "ButtonB"' in cutscene
+assert "skipConsumed" in cutscene
+assert "CutsceneOverlay" not in bootstrap
+assert "ASCENDCutscene" not in bootstrap
 print("U01 source checks passed")

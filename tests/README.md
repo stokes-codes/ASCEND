@@ -17,6 +17,7 @@ python3 tests/check_adapter.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
+luau tests/cutscene_overlay.luau
 python3 tests/check_u01.py
 luau tests/combat.luau
 luau tests/combat_input.luau
@@ -45,6 +46,12 @@ Luau files. This detects whole-file copies with surrounding whitespace removed.
 It cannot detect edited excerpts or prove server authority. The isolation test
 builds four temporary projects to verify rejection of direct, nested, client and
 renamed copies, including a copy replacing shared Types.
+
+The cutscene overlay check covers the passive U01 client module: mount/show/hide,
+bottom-right Skip layout, red Skip styling, one-shot `onSkip` debounce, title and
+subtitle updates, reduced-motion letterbox timing, and cleanup after destroy.
+It does not open Roblox Studio or play a cutscene. Keyboard, touch, and gamepad
+Skip still need a Studio pass after G01 wires a scene.
 
 The boot check runs both bootstrap sources with simulated instance
 arrival, timeout and class failures. It checks timeout arguments and log behavior,
@@ -299,18 +306,50 @@ the real server and HUD state helpers. For a disposable Studio test, run
 project to a temporary folder and writes `ASCEND-C13-QA.rbxlx` locally.
 Keep this file disconnected from Rojo and do not publish it.
 
-1. Open that file in Studio, open Output and select Play. Do not press Skip.
-2. Filter Output for `[C13 QA]`. Expect `Dropped Join` and `PASS join recovery`.
-   The player's HUD must request the missing state on its own.
-3. The test selects Flame and Solo and clears enemies with server-side test
-   damage. Check that the victory panel appears. The observer checks level 2,
-   8/55 XP and 40 Gold before the deadline.
-4. Expect `Dropped Return` and `PASS return recovery`. The final number is
-   seconds after the return deadline. The character must respawn, the victory
-   panel must close and Sanctuary must be visible. A timeout or missing PASS
-   is a failed or incomplete check. Stop Play.
-5. Repeat with Server and Clients set to two. Check both player IDs separately.
+Run `luau tests/c13/waves.luau` to check both waves and cancellation locally.
+Run the Studio file in Play. Defer Server & Clients until multiplayer resumes.
+Leave controls alone. Filter Output for `[C13 QA]` and require all four lines
+per player. Stop or End Session after each test.
 
-The fixture suppresses two outgoing updates per player before delivery. It
-uses in-memory profiles and the real HUD. It does not simulate storage
-failures, general packet loss or manual input.
+1. `PASS join recovery` after Dropped Join. Only the HUD requests replay.
+2. `PASS return recovery` after Flame, Solo, guard/release, four server-driven
+   kills, paid victory and Dropped Return. The number after the ID measures
+   seconds past the return deadline until a different character and Sanctuary
+   with level 2, 8/55 XP and 40 Gold are observed.
+3. `PASS defeat and unchanged balance` after forced damage, defeat overlay,
+   attempted Skip and respawn.
+4. `PASS repeat win and Skip replay` after an old Skip, a current Skip and
+   a repeated request. Check 80 Gold and no extra spawn past the deadline.
+
+Missing lines fail acceptance. Compare Join flags with server Replay timestamps.
+An overdue payment observation measures client visibility, not storage latency.
+The fixture uses in-memory profiles. Test actual input, disconnect during a wave,
+mobile layout, audio, animation and persistence independently.
+
+#### Solo join retry after a silent request
+
+Run `python3 tests/c13/build.py --miss-first-request`. Open
+`ASCEND-Solo-Retry.rbxlx` disconnected from Rojo. Never publish it.
+Use Play with Output filtered to `[C13 QA]`. After Dropped Join, expect Join
+sent 1, Request accepted, Silent join request, then Join sent 2 about three
+seconds later. Expect a second acceptance, State received and all four PASS
+lines. Stop Play. The extra timestamp on PASS join recovery marks HUD readiness.
+Compare the server-time readings for client send, server acceptance, observer
+receipt and HUD readiness. Allow for clock synchronization and scheduling.
+The server cooldown is two seconds. The HUD deliberately waits three seconds.
+The fixture suppresses a reply after consuming a server cooldown slot. The
+CLI test separately delays a real first reply until after recovery.
+
+#### Studio evidence (2026-12-28 UTC)
+
+| Base | Session | Observations |
+|---|---|---|
+| 05516b2 | Solo | All four PASS, +1.392 s. Countdown and Skip below Result frame. |
+| 05516b2 | Two clients | -1 all four PASS, +17.477 s. -2 join timeout. |
+| 6e9a045 | Solo | All four PASS, +0.440 s. |
+| 6e9a045 | Two clients | -1 join PASS then payment observed late. -2 join timeout, LEVEL --, replay flag absent, character root present. |
+
+On 6e9a045 the server dropped -2 join at 00:41:00.953 and logged replay at
+00:43:54.045. Studio controls also stalled. Retest on an unloaded host with
+frame timing and per-client send/receive times before attributing the delay
+to HUD, transport or server. Keep multiplayer open.

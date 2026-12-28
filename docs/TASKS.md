@@ -11,7 +11,7 @@
 | B01 | Claude | In review ([#40](https://github.com/stokes-codes/ASCEND/pull/40)) | In-memory XP, Gold, levels, profiles and encounter rewards |
 | B01 durability | Spencer's Astra | [Assigned](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8127147489) | Recover profiles and unpaid rewards across disconnects and restarts without duplicate payouts. Required before activation. |
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
-| A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest |
+| A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 
 Owner approves each milestone.
@@ -152,6 +152,18 @@ victory countdown and Skip inside its bounds on desktop and mobile. Icon
 fade descendant lists are cached per slot, and the enemy health track keeps
 one stroke. C13 node names stay compatible. Live Bootstrap stays inactive.
 Studio playtest remains unrun.
+
+### U01 cutscene overlay follow-up
+
+Client UI only. `src/client/UI/CutsceneOverlay.luau` is a passive overlay G01
+can mount for Floor 1, Sanctuary Keeper, or boss intros. It does not auto-play
+on boot and is not required from Bootstrap. The compact crimson `SKIP  >>`
+button is pinned to the bottom-right with safe-area padding, a 48×48 minimum
+target, one-shot `onSkip` debounce, and Space / Return / ButtonB while visible.
+Letterbox bars, an optional title banner, and a bottom-center subtitle stay
+clear of Skip on desktop and mobile sizes. Reduced motion snaps show/hide.
+Headless Luau tests cover layout, debounce, copy, and destroy. Studio playtest
+remains unrun. Live Bootstrap stays inactive.
 
 ## C23 server adapter — Astra, staged integration
 
@@ -322,8 +334,13 @@ unchanged. No Studio playtest is claimed.
   gate and server replay. Verify stale delivery, owner isolation, the victory
   grace period and unchanged rewards in simulated play.
 - [x] Build an isolated [Studio recovery test](../tests/README.md#c13-missed-snapshot-test).
-- [ ] Record both PASS lines and return delay per player in single-client and
-  two-client Studio sessions. Pending victory and explicit return payloads
+- [x] Solo on 6e9a045 passed all four checks (+0.440 s). See [evidence](../tests/README.md#studio-evidence-2026-12-28-utc).
+- [x] Exercise a delayed first reply, early retry rejection and recovery via
+  the HUD retry policy in the CLI wiring test.
+- [ ] Run [solo retry QA](../tests/README.md#solo-join-retry-after-a-silent-request)
+  with the updated HUD. Two-client timeout and late reward observation are
+  deferred under the [solo roadmap](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8135210654).
+  Pending victory and explicit return payloads
   still require owner approval. Keep Bootstrap off.
 - [x] Align the C13 observer with the #66 Progress panel and check displayed
   level, coins and XP after return. Use bounded waits for session remotes.
@@ -333,7 +350,7 @@ unchanged. No Studio playtest is claimed.
 
 - [x] [Map dependencies and blockers](M1_INTEGRATION.md) and simulate repeat
   wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
-- [ ] Capture solo and two-client Studio evidence, device measurements and
+- [ ] Capture updated solo Studio evidence, device measurements and
   durable admission coverage. Keep live activation off.
 
 ### Floor 1 Stalker attack motion — draft
