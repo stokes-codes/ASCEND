@@ -55,6 +55,8 @@ export type Controller = {
 }
 type Body = { character: Model, root: BasePart, humanoid: Humanoid }
 type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
+-- The kill that cleared the floor, while its impact frame is on screen.
+type Finish = { root: BasePart, blocks: { ImpactFrame.Block }, from: CFrame, startedAt: number, stage: string }
 type Threat = { position: Vector3, blocks: { ImpactFrame.Block }, notedAt: number }
 type Defeat = { character: Model, startedAt: number, stage: string }
 type Playing = { name: string, startedAt: number, seconds: number, holds: boolean }
@@ -114,6 +116,7 @@ function CombatController.new(): Controller
     local flourish = PowerFlourish.new()
     local threat: Threat? = nil
     local defeat: Defeat? = nil
+    local finish: Finish? = nil
     local posedCharacter: Model? = nil
     local snapshotHealth = math.huge
     local powerId: string? = nil
@@ -422,6 +425,14 @@ function CombatController.new(): Controller
         release("Block")
     end
 
+    local function addBlocks(blocks: { ImpactFrame.Block }, model: Model)
+        for _, part in model:GetChildren() do
+            if part:IsA("BasePart") and part.Transparency < 1 then
+                table.insert(blocks, { size = part.Size, frame = part.CFrame })
+            end
+        end
+    end
+
     -- Before each physics step: the next part of a dodge, the turn toward the aim and the pose.
     local function noteThreat(body: Body, now: number)
         if threat and now - threat.notedAt < THREAT_SECONDS then
@@ -441,12 +452,54 @@ function CombatController.new(): Controller
             return
         end
         local blocks: { ImpactFrame.Block } = {}
-        for _, part in nearest:GetChildren() do
-            if part:IsA("BasePart") and part.Transparency < 1 then
-                table.insert(blocks, { size = part.Size, frame = part.CFrame })
+        addBlocks(blocks, nearest)
+        threat = { position = root.Position, blocks = blocks, notedAt = now }
+    end
+
+    -- The kill that clears the floor gets the same drawn frame as a defeat, over the game as it plays on.
+    local function noteFinish(kills: { HitFeed.Hit }, body: Body?)
+        if #kills == 0 or not body or defeat then
+            return
+        end
+        local blocks: { ImpactFrame.Block } = {}
+        local at: Vector3? = nil
+        for _, kill in kills do
+            local model = findEnemy(kill.enemyId)
+            if model then
+                addBlocks(blocks, model)
+                at = if model.PrimaryPart then model.PrimaryPart.Position else at
             end
         end
-        threat = { position = root.Position, blocks = blocks, notedAt = now }
+        -- The body can be gone before the news arrives. Its last known place is close enough for one frame.
+        if #blocks == 0 and threat then
+            blocks, at = threat.blocks, threat.position
+        end
+        local eye = Workspace.CurrentCamera
+        if not eye then
+            return
+        end
+        local hero = body.root.Position
+        local from = ImpactFrame.sideView(hero, at or hero, eye.CFrame)
+        finish = { root = body.root, blocks = blocks, from = from, startedAt = os.clock(), stage = "" }
+    end
+
+    local function showFinish(body: Body?, now: number)
+        local current = finish
+        if not current then
+            return
+        end
+        local stage = DefeatMotion.stage(now - current.startedAt, GuiService.ReducedMotionEnabled, DefeatMotion.FINISH)
+        -- A reset or a new body ends it early: the drawing shows the old one.
+        local isGone = not body or body.root ~= current.root
+        if stage == "Limp" or defeat or isGone then
+            finish = nil
+            if not defeat then
+                ImpactFrame.hide()
+            end
+        elseif stage ~= "Hold" and stage ~= current.stage then
+            ImpactFrame.show(stage, current.root, current.blocks, current.from)
+        end
+        current.stage = stage
     end
 
     -- Holds the killing hit for an instant and then lets the body drop. True while a defeat is on screen.
@@ -493,6 +546,7 @@ function CombatController.new(): Controller
             send(due)
         end
         local body = getBody()
+        showFinish(body, now)
         if showDefeat(body, now) then
             dash, facing, playing = nil, nil, nil
             PowerFlourish.leave(flourish)
@@ -732,7 +786,9 @@ function CombatController.new(): Controller
         end
         local body = getBody()
         local attacked = os.clock() - lastAttackAt < 0.7
-        for _, hit in HitFeed.run(feed, update) do
+        local hits = HitFeed.run(feed, update)
+        noteFinish(HitFeed.finalKills(update, hits), body)
+        for _, hit in hits do
             StalkerAnimator.flinch(hit.enemyId)
             CombatEffects.hit(findEnemy(hit.enemyId), hit.damage, hit.killed, if body and attacked then body.humanoid else nil)
         end

@@ -3,6 +3,8 @@
 -- Plain numbers, no Roblox instances. ImpactFrame draws the hit and Ragdoll moves the body.
 local WHITE_SECONDS = 0.08
 local IMPACT = 0.16
+-- The kill that clears the floor stays on screen longer. Nobody has to fall, and it is the last thing seen.
+local FINISH = 0.32
 -- Studs per second, over the floor and upwards.
 local PUSH = 20
 local LIFT = 12
@@ -12,8 +14,9 @@ local REDUCED_PUSH = 6
 export type Stage = "White" | "Black" | "Hold" | "Limp"
 
 -- One white and one black frame are a single flash. With reduced motion the hit only holds still.
-local function stage(age: number, reduced: boolean): Stage
-    if age >= IMPACT then
+-- `seconds` is how long all of it lasts. Only the black part grows, because a long white screen is hard on the eyes.
+local function stage(age: number, reduced: boolean, seconds: number?): Stage
+    if age >= (seconds or IMPACT) then
         return "Limp"
     elseif reduced then
         return "Hold"
@@ -33,4 +36,4 @@ local function push(awayX: number, awayZ: number, lookX: number, lookZ: number, 
     return x / length * speed, if reduced then 0 else LIFT, z / length * speed
 end
 
-return table.freeze({ IMPACT = IMPACT, PUSH = PUSH, stage = stage, push = push })
+return table.freeze({ IMPACT = IMPACT, FINISH = FINISH, PUSH = PUSH, stage = stage, push = push })
