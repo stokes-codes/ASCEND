@@ -21,6 +21,7 @@ local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
+local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 
 local REMOTE_TIMEOUT = 60
 -- Above the default camera and shift lock bindings, so Left Shift always dodges during a fight.
@@ -552,6 +553,7 @@ function CombatController.new(): Controller
         UserInputService.WindowFocusReleased:Connect(letGo)
         RunService.PreSimulation:Connect(step)
         StalkerAnimator.start()
+        WorldModels.start()
     end
 
     local controller: Controller = {
