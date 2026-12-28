@@ -17,6 +17,7 @@ python3 tests/check_adapter.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
+luau tests/cutscene_overlay.luau
 python3 tests/check_u01.py
 luau tests/combat.luau
 luau tests/combat_input.luau
@@ -45,6 +46,12 @@ Luau files. This detects whole-file copies with surrounding whitespace removed.
 It cannot detect edited excerpts or prove server authority. The isolation test
 builds four temporary projects to verify rejection of direct, nested, client and
 renamed copies, including a copy replacing shared Types.
+
+The cutscene overlay check covers the passive U01 client module: mount/show/hide,
+bottom-right Skip layout, red Skip styling, one-shot `onSkip` debounce, title and
+subtitle updates, reduced-motion letterbox timing, and cleanup after destroy.
+It does not open Roblox Studio or play a cutscene. Keyboard, touch, and gamepad
+Skip still need a Studio pass after G01 wires a scene.
 
 The boot check runs both bootstrap sources with simulated instance
 arrival, timeout and class failures. It checks timeout arguments and log behavior,
