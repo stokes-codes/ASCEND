@@ -25,6 +25,7 @@ local LockedSkillPose = require(script.Parent.Parent.Effects.LockedSkillPose)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
+local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 
@@ -99,6 +100,8 @@ function CombatController.new(): Controller
     local dash: Dash? = nil
     local facing: { direction: Vector3, endsAt: number }? = nil
     local playing: Playing? = nil
+    -- Stops the last effect of each skill, when the server refuses it or a stun breaks it.
+    local stopSkill: { [string]: (onlyWindup: boolean?) -> () } = {}
     local lowerGuard: (() -> ())? = nil
     local blockHeld = false
     local serverBlocking = false
@@ -314,6 +317,7 @@ function CombatController.new(): Controller
                 local seconds = LockedSkillPose.seconds(clip)
                 face(aim, seconds)
                 play(clip, seconds)
+                stopSkill[id] = SkillEffects.play(clip, body.character, root, aim, getTargets())
             end
         elseif id == "Dodge" then
             dash = { root = root, direction = aim :: any, position = root.Position :: any, elapsed = 0 }
@@ -644,6 +648,13 @@ function CombatController.new(): Controller
         if (stunned or snapshotDead) and playing and LockedSkillPose.owns(playing.name) then
             playing = nil
         end
+        if snapshotDead then
+            SkillEffects.stopAll()
+        elseif stunned then
+            for _, stop in stopSkill do
+                stop(true)
+            end
+        end
         local result = HitFeed.state(feed, update, os.clock())
         local body = getBody()
         if body and fighting then
@@ -709,6 +720,7 @@ function CombatController.new(): Controller
             ImpactFrame.prepare(body.character)
         elseif not fighting then
             letGo()
+            SkillEffects.stopAll()
             gate.queued = nil
             -- A leftover attack pose would sit on top of the floor-cleared flourish.
             playing = nil
@@ -724,8 +736,14 @@ function CombatController.new(): Controller
             stopDash()
         elseif update.actionId == "Block" then
             stopGuard()
-        elseif LockedSkillPose.locked(update.actionId) and playing and LockedSkillPose.owns(playing.name) then
-            playing = nil
+        elseif LockedSkillPose.locked(update.actionId) then
+            if playing and LockedSkillPose.owns(playing.name) then
+                playing = nil
+            end
+            local stop = stopSkill[update.actionId]
+            if stop then
+                stop()
+            end
         end
     end
 

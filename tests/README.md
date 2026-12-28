@@ -25,6 +25,7 @@ luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
 luau tests/animation.luau
+luau tests/skill_look.luau
 luau tests/hero_models.luau
 luau tests/audio.luau
 luau tests/tower_service.luau
@@ -33,7 +34,7 @@ luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau tests/animation.luau
+luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
