@@ -2,6 +2,7 @@
 -- AshCantor behavior: keep range, warn, cast, recover, wait. Decides only, like HollowStalker. Nothing spawns it yet.
 -- A bolt and a hymn ring live on after the cast, so they step on their own clock and a stagger does not remove them.
 local FloorScaling = require("./FloorScaling")
+local Reach = require("./Reach")
 local Tuning = require("./FutureTuning").AshCantor
 
 export type Pose = { position: vector, facing: vector }
@@ -46,11 +47,6 @@ export type Cantor = {
     boltDamage: number,
     hymnDamage: number,
 }
-
-local function flatDirection(from: vector, to: vector, fallback: vector): vector
-    local flat = vector.create(to.x - from.x, 0, to.z - from.z)
-    return if vector.magnitude(flat) >= 1e-3 then vector.normalize(flat) else fallback
-end
 
 local function wait(cantor: Cantor, senses: Senses, now: number)
     cantor.phase = "Idle"
@@ -110,7 +106,7 @@ local function hunt(cantor: Cantor, senses: Senses, pose: Pose, now: number)
         return
     end
 
-    cantor.aim = flatDirection(pose.position, target, cantor.aim)
+    cantor.aim = Reach.flatDirection(pose.position, target, cantor.aim)
     if distance > Tuning.maxRange then
         cantor.closing = true
     elseif distance <= Tuning.preferredRange then
@@ -197,7 +193,7 @@ local function advance(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     body.pose(cantor.id, "CantorRecover")
 end
 
--- Moves the bolt and says whether it reached the player. Checks the whole path, so a slow frame cannot skip past.
+-- Moves the bolt and says whether it reached the player.
 local function boltHits(cantor: Cantor, senses: Senses, now: number): boolean
     local bolt = cantor.bolt
     if not bolt then
@@ -207,11 +203,7 @@ local function boltHits(cantor: Cantor, senses: Senses, now: number): boolean
     local from, target = bolt.position, senses.target
     local to = from + bolt.direction * length
     bolt.position, bolt.steppedAt, bolt.left = to, now, bolt.left - length
-    local reached = false
-    if target then
-        local along = math.clamp(vector.dot(target - from, bolt.direction), 0, length)
-        reached = vector.magnitude(target - (from + bolt.direction * along)) <= Tuning.Bolt.hitRadius
-    end
+    local reached = target ~= nil and Reach.passes(from, to, target, Tuning.Bolt.hitRadius)
     if not senses.body.isPathClear(from, to) then
         reached = false
         bolt.left = 0
@@ -239,7 +231,7 @@ local function step(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     cantor.meleeSince = if inMelee then cantor.meleeSince or now else nil
     -- The bolt leaves toward where the player is at release, so the hands follow them until then.
     if cantor.phase == "Bolt" and target then
-        cantor.aim = flatDirection(pose.position, target, cantor.aim)
+        cantor.aim = Reach.flatDirection(pose.position, target, cantor.aim)
         senses.body.face(cantor.id, cantor.aim)
     end
     local hitByBolt = boltHits(cantor, senses, now)

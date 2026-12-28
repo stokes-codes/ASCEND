@@ -1,8 +1,9 @@
 --!strict
--- AshCantor and VaultWarden with a hand-driven clock. Neither is spawned by the game yet.
+-- AshCantor, VaultWarden and HollowSentinel with a hand-driven clock. The game spawns none of them yet.
 -- Expected values come from docs/MILESTONE_1_FIVE_FLOOR.md and the telegraph brief, not from FutureTuning.
 local AshCantor = require("../src/server/Enemies/AshCantor") :: any
 local FloorScaling = require("../src/server/Enemies/FloorScaling") :: any
+local HollowSentinel = require("../src/server/Enemies/HollowSentinel") :: any
 local VaultWarden = require("../src/server/Enemies/VaultWarden") :: any
 
 local failures: { string } = {}
@@ -313,8 +314,140 @@ test("later floors scale damage and keep the warnings the same length", function
     equal(warden.hits[1].amount, 28)
 end)
 
+-- Runs a Sentinel whose health is already at `share`, past the kneel that starts the phase.
+local function sentinel(share: number, target: vector, options: any?): any
+    local s = stage(HollowSentinel, target, options)
+    if share < 1 then
+        HollowSentinel.setHealth(s.enemy, share * HollowSentinel.maxHealth)
+        s.run(1.5)
+    end
+    return s
+end
+
+test("the Sentinel has 900 health and starts in phase 1", function()
+    equal(HollowSentinel.maxHealth, 900)
+    equal(HollowSentinel.phase(sentinel(1, at(0, -8)).enemy), 1)
+end)
+
+test("phase 1 only cleaves and pulses, and rests 0.90 s after each", function()
+    local s = sentinel(1, at(0, -8))
+    s.run(20, function()
+        s.roll = 1 - s.roll
+        return false
+    end)
+    local seen: { [string]: number } = {}
+    for _, tell in s.tells do
+        seen[tell.id] = tell.duration
+    end
+    equal(seen.SentinelCleave, 0.80)
+    equal(seen.SentinelPulse, 1.10)
+    equal(seen.SentinelRecover, 0.90)
+    equal(seen.SentinelGlyph, nil)
+    equal(seen.SentinelRush, nil)
+end)
+
+test("a cleave covers 120 degrees and 12 studs for 20", function()
+    for _, case in { { 59, 11.9, 1 }, { 61, 11.9, 0 }, { 0, 12.1, 0 } } do
+        local s = sentinel(1, at(0, -8))
+        s.untilTell("SentinelCleave")
+        s.target = at(math.sin(math.rad(case[1])) * case[2], -math.cos(math.rad(case[1])) * case[2])
+        s.run(0.85)
+        equal(#s.hits, case[3], `hits at {case[1]} degrees, {case[2]} studs`)
+        if case[3] == 1 then
+            equal(s.hits[1].amount, 20)
+        end
+    end
+end)
+
+test("a pulse reaches 14 studs on every side for 22", function()
+    for _, case in { { 13.9, 1 }, { 14.1, 0 } } do
+        local s = sentinel(1, at(0, -8), { roll = 0.999 })
+        s.untilTell("SentinelPulse")
+        s.target = at(0, case[1])
+        s.run(1.15)
+        equal(#s.hits, case[2], `hits {case[1]} studs behind it`)
+        if case[2] == 1 then
+            equal(s.hits[1].amount, 22)
+        end
+    end
+end)
+
+test("health thresholds start a 1.50 s kneel that takes and deals no damage", function()
+    local s = stage(HollowSentinel, at(0, -8))
+    s.untilTell("SentinelCleave")
+    HollowSentinel.setHealth(s.enemy, 0.66 * 900 + 1)
+    equal(HollowSentinel.phase(s.enemy), 1, "just above 66%")
+    HollowSentinel.setHealth(s.enemy, 0.66 * 900)
+    local tells = #s.tells
+    s.run(1.45)
+    equal(HollowSentinel.phase(s.enemy), 2)
+    equal(HollowSentinel.damageTaken(s.enemy), 0, "invulnerable")
+    equal(#s.hits, 0, "the cleave was dropped")
+    equal(#s.tells, tells, "no tell while kneeling")
+    s.run(0.1)
+    equal(HollowSentinel.damageTaken(s.enemy), 1, "up again")
+end)
+
+test("one huge hit cannot skip phase 2", function()
+    local s = stage(HollowSentinel, at(0, -8))
+    HollowSentinel.setHealth(s.enemy, 100)
+    s.run(0.1)
+    equal(HollowSentinel.phase(s.enemy), 2)
+    s.run(1.6)
+    equal(HollowSentinel.phase(s.enemy), 3, "then phase 3")
+    equal(HollowSentinel.damageTaken(s.enemy), 0, "with its own kneel")
+end)
+
+test("a glyph marks the player's feet and bursts 0.50 s after its warning", function()
+    for _, case in { { 9.9, 1 }, { 10.1, 0 } } do
+        local s = sentinel(0.5, at(0, -20), { roll = 0.999 })
+        local tell = s.untilTell("SentinelGlyph")
+        equal(tell.duration, 1.20)
+        equal(tell.center, at(0, -20))
+        s.target = at(case[1], -20)
+        s.run(1.75)
+        equal(#s.hits, case[2], `hits {case[1]} studs out`)
+        if case[2] == 1 then
+            equal(s.hits[1].amount, 24)
+            equal(s.hits[1].canParry, false)
+            near(s.hits[1].at - tell.at, 1.70, 2 * FRAME, "burst time")
+        end
+    end
+end)
+
+test("phase 2 rests 0.65 s and phase 3 cleaves after 0.60 s", function()
+    local two = sentinel(0.5, at(0, -8))
+    equal(two.untilTell("SentinelCleave").duration, 0.80)
+    equal(two.untilTell("SentinelRecover").duration, 0.65)
+    local three = stage(HollowSentinel, at(0, -8))
+    HollowSentinel.setHealth(three.enemy, 200)
+    equal(three.untilTell("SentinelCleave", 12).duration, 0.60)
+end)
+
+test("a phase 3 rush covers 18 studs, hits once for 26, then rests 1.10 s", function()
+    local s = stage(HollowSentinel, at(0, -16), { roll = 0.999 })
+    HollowSentinel.setHealth(s.enemy, 200)
+    local tell = s.untilTell("SentinelRush", 12)
+    equal(tell.duration, 0.70)
+    local from = s.position
+    local rest = s.untilTell("SentinelRecover")
+    equal(rest.duration, 1.10)
+    near(vector.magnitude(s.position - from), 18, 0.5, "distance")
+    equal(#s.hits, 1, "hits")
+    equal(s.hits[1].amount, 26)
+end)
+
+test("stepping aside avoids the rush", function()
+    local s = stage(HollowSentinel, at(0, -16), { roll = 0.999 })
+    HollowSentinel.setHealth(s.enemy, 200)
+    s.untilTell("SentinelRush", 12)
+    s.target = s.target + at(8, 0)
+    s.untilTell("SentinelRecover")
+    equal(#s.hits, 0, "hits")
+end)
+
 test("no player means no tells, and a blocked tell slot waits", function()
-    for _, kind in { AshCantor, VaultWarden } do
+    for _, kind in { AshCantor, VaultWarden, HollowSentinel } do
         local alone = stage(kind, nil)
         alone.run(5)
         equal(#alone.tells, 0, "tells without a player")
@@ -325,7 +458,7 @@ test("no player means no tells, and a blocked tell slot waits", function()
 end)
 
 test("a long frame never skips a warning", function()
-    for _, kind in { AshCantor, VaultWarden } do
+    for _, kind in { AshCantor, VaultWarden, HollowSentinel } do
         local s = stage(kind, at(0, -8))
         s.run(6, function() return #s.tells > 0 end)
         s.now += 5

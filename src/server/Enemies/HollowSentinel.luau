@@ -1,0 +1,257 @@
+--!strict
+-- HollowSentinel behavior: three phases by health, a kneel between them, and one warned attack at a time. Decides
+-- only, like HollowStalker. Nothing spawns it yet. An attack keeps the direction it had when its tell started.
+local HitShape = require("../Combat/HitShape")
+local Reach = require("./Reach")
+local Tuning = require("./FutureTuning").HollowSentinel
+
+export type Pose = { position: vector, facing: vector }
+export type AttackId = "SentinelCleave" | "SentinelPulse" | "SentinelGlyph" | "SentinelRush"
+export type TellId = AttackId | "SentinelRecover"
+export type PoseId = TellId | "Idle" | "SentinelKneel"
+export type Body = {
+    isPathClear: (from: vector, to: vector) -> boolean,
+    chase: (enemyId: string, position: vector, speed: number) -> (),
+    halt: (enemyId: string) -> (),
+    face: (enemyId: string, direction: vector) -> (),
+    lunge: (enemyId: string, direction: vector, distance: number, duration: number) -> (),
+    pose: (enemyId: string, poseId: PoseId) -> (),
+}
+export type Senses = {
+    body: Body,
+    target: vector?,
+    random: (min: number, max: number) -> number,
+    canTell: (tellId: TellId) -> boolean,
+    -- `center` is the middle of the glyph.
+    tell: (enemyId: string, tellId: TellId, duration: number, center: vector?) -> (),
+    hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+}
+type Stage = "Waiting" | "Hunting" | "Warning" | "Rushing" | "Recover" | "Kneel"
+export type Sentinel = {
+    id: string,
+    -- 1 to 3. `duePhase` is the phase its health calls for, reached one kneel at a time.
+    phase: number,
+    duePhase: number,
+    stage: Stage,
+    stageEndsAt: number,
+    attack: AttackId?,
+    aim: vector,
+    glyph: vector?,
+    burstsAt: number?,
+    -- Where the rush was on the last step, until it hits.
+    sweepFrom: vector?,
+}
+
+local function new(id: string, senses: Senses, now: number): Sentinel
+    senses.body.pose(id, "Idle")
+    return {
+        id = id,
+        phase = 1,
+        duePhase = 1,
+        stage = "Waiting",
+        stageEndsAt = now + Tuning.firstWait,
+        attack = nil,
+        aim = vector.create(0, 0, -1),
+        glyph = nil,
+        burstsAt = nil,
+        sweepFrom = nil,
+    }
+end
+
+-- Call after every hit it takes. A phase never goes back down.
+local function setHealth(sentinel: Sentinel, health: number)
+    local share = health / Tuning.maxHealth
+    local phase = if share <= Tuning.phaseAt[2] then 3 elseif share <= Tuning.phaseAt[1] then 2 else 1
+    sentinel.duePhase = math.max(sentinel.duePhase, phase)
+end
+
+local function phase(sentinel: Sentinel): number
+    return sentinel.phase
+end
+
+-- The share of a hit that gets through. It takes nothing from the moment a kneel is due until the kneel ends.
+local function damageTaken(sentinel: Sentinel): number
+    return if sentinel.stage == "Kneel" or sentinel.duePhase > sentinel.phase then 0 else 1
+end
+
+-- Provisional: the docs do not say what a Parry does to it, so it is negated without a stagger, like a Warden hit.
+local function stagger(): boolean
+    return false
+end
+
+local function kneel(sentinel: Sentinel, body: Body, now: number)
+    body.halt(sentinel.id)
+    sentinel.phase += 1
+    sentinel.stage = "Kneel"
+    sentinel.stageEndsAt = now + Tuning.kneel
+    sentinel.attack = nil
+    sentinel.glyph, sentinel.burstsAt = nil, nil
+    sentinel.sweepFrom = nil
+    body.pose(sentinel.id, "SentinelKneel")
+end
+
+-- Attacks that reach the player from here. The same one never comes twice in a row while there is another.
+local function choices(sentinel: Sentinel, senses: Senses, position: vector, target: vector): { AttackId }
+    local distance = vector.magnitude(target - position)
+    local found: { AttackId } = {}
+    if distance <= Tuning.Cleave.reach then
+        table.insert(found, "SentinelCleave" :: AttackId)
+    end
+    if distance <= Tuning.Pulse.radius then
+        table.insert(found, "SentinelPulse" :: AttackId)
+    end
+    if sentinel.phase >= 2 and distance <= Tuning.Glyph.range then
+        table.insert(found, "SentinelGlyph" :: AttackId)
+    end
+    if sentinel.phase >= 3 and distance <= Tuning.Rush.distance and senses.body.isPathClear(position, target) then
+        table.insert(found, "SentinelRush" :: AttackId)
+    end
+    local last = sentinel.attack
+    local repeated = if last then table.find(found, last) else nil
+    if repeated and #found > 1 then
+        table.remove(found, repeated)
+    end
+    return found
+end
+
+local function windup(sentinel: Sentinel, attack: AttackId): number
+    if attack == "SentinelCleave" then
+        return Tuning.Cleave.windup[sentinel.phase]
+    elseif attack == "SentinelPulse" then
+        return Tuning.Pulse.windup
+    elseif attack == "SentinelGlyph" then
+        return Tuning.Glyph.windup
+    end
+    return Tuning.Rush.windup
+end
+
+local function hunt(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
+    local target, body = senses.target, senses.body
+    if not target then
+        body.halt(sentinel.id)
+        return
+    end
+    sentinel.aim = Reach.flatDirection(pose.position, target, sentinel.aim)
+    local found = choices(sentinel, senses, pose.position, target)
+    if #found == 0 then
+        body.chase(sentinel.id, target, Tuning.moveSpeed)
+        return
+    end
+    local attack = found[math.min(math.floor(senses.random(0, 1) * #found) + 1, #found)]
+    body.halt(sentinel.id)
+    if not senses.canTell(attack) then
+        return
+    end
+    body.face(sentinel.id, sentinel.aim)
+    local seconds = windup(sentinel, attack)
+    sentinel.attack = attack
+    sentinel.stage = "Warning"
+    sentinel.stageEndsAt = now + seconds
+    sentinel.glyph = if attack == "SentinelGlyph" then target else nil
+    body.pose(sentinel.id, attack)
+    senses.tell(sentinel.id, attack, seconds, sentinel.glyph)
+end
+
+local function recover(sentinel: Sentinel, senses: Senses, seconds: number, now: number)
+    sentinel.stage = "Recover"
+    sentinel.stageEndsAt = now + seconds
+    senses.body.pose(sentinel.id, "SentinelRecover")
+    senses.tell(sentinel.id, "SentinelRecover", seconds)
+end
+
+local function advance(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
+    if sentinel.stage == "Warning" and sentinel.attack == "SentinelRush" then
+        sentinel.stage = "Rushing"
+        sentinel.stageEndsAt = now + Tuning.Rush.duration
+        sentinel.sweepFrom = pose.position
+        senses.body.lunge(sentinel.id, sentinel.aim, Tuning.Rush.distance, Tuning.Rush.duration)
+    elseif sentinel.stage == "Warning" then
+        if sentinel.attack == "SentinelGlyph" then
+            sentinel.burstsAt = now + Tuning.Glyph.hold
+        end
+        recover(sentinel, senses, Tuning.recover[sentinel.phase], now)
+    elseif sentinel.stage == "Rushing" then
+        senses.body.halt(sentinel.id)
+        sentinel.sweepFrom = nil
+        recover(sentinel, senses, Tuning.Rush.recover, now)
+    else
+        if sentinel.stage ~= "Hunting" then
+            sentinel.stage = "Hunting"
+            senses.body.pose(sentinel.id, "Idle")
+        end
+        hunt(sentinel, senses, pose, now)
+    end
+end
+
+local function strikeDamage(sentinel: Sentinel, target: vector, position: vector): number?
+    local cleave, pulse = Tuning.Cleave, Tuning.Pulse
+    if sentinel.attack == "SentinelCleave" then
+        return if HitShape.inArc(position, sentinel.aim, target, cleave.reach, cleave.arcDegrees) then cleave.damage else nil
+    elseif sentinel.attack == "SentinelPulse" then
+        return if vector.magnitude(target - position) <= pulse.radius then pulse.damage else nil
+    end
+    return nil
+end
+
+local function rushHits(sentinel: Sentinel, target: vector?, position: vector): boolean
+    local from = sentinel.sweepFrom
+    if not from then
+        return false
+    end
+    sentinel.sweepFrom = position
+    if not target or not Reach.passes(from, position, target, Tuning.Rush.hitRadius) then
+        return false
+    end
+    sentinel.sweepFrom = nil
+    return true
+end
+
+local function glyphHits(sentinel: Sentinel, target: vector?, now: number): boolean
+    local glyph, burstsAt = sentinel.glyph, sentinel.burstsAt
+    if not glyph or not burstsAt or now < burstsAt then
+        return false
+    end
+    sentinel.glyph, sentinel.burstsAt = nil, nil
+    return target ~= nil and vector.magnitude(target - glyph) <= Tuning.Glyph.radius
+end
+
+-- Moves through at most one stage per step, so a stall can never skip a tell.
+local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
+    if sentinel.duePhase > sentinel.phase and sentinel.stage ~= "Kneel" then
+        kneel(sentinel, senses.body, now)
+        return
+    end
+    local target = senses.target
+    local isDue = now >= sentinel.stageEndsAt
+    local damage: number? = nil
+    if sentinel.stage == "Rushing" and rushHits(sentinel, target, pose.position) then
+        damage = Tuning.Rush.damage
+    elseif sentinel.stage == "Warning" and isDue and target then
+        damage = strikeDamage(sentinel, target, pose.position)
+    end
+    local hitByGlyph = glyphHits(sentinel, target, now)
+    if isDue then
+        if sentinel.stage == "Kneel" and sentinel.duePhase > sentinel.phase then
+            kneel(sentinel, senses.body, now)
+        else
+            advance(sentinel, senses, pose, now)
+        end
+    end
+    -- Last, because a hit can end the encounter and remove it.
+    if damage then
+        senses.hit(sentinel.id, damage, true)
+    end
+    if hitByGlyph then
+        senses.hit(sentinel.id, Tuning.Glyph.damage, false)
+    end
+end
+
+return table.freeze({
+    maxHealth = Tuning.maxHealth,
+    new = new,
+    setHealth = setHealth,
+    phase = phase,
+    damageTaken = damageTaken,
+    stagger = stagger,
+    step = step,
+})

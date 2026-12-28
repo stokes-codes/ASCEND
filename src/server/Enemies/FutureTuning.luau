@@ -1,5 +1,5 @@
 --!strict
--- AshCantor and VaultWarden values from docs/MILESTONE_1_FIVE_FLOOR.md. Not used by the running game yet.
+-- AshCantor, VaultWarden and HollowSentinel values from docs/MILESTONE_1_FIVE_FLOOR.md. Not used by the running game yet.
 -- Times are seconds, distances are studs, arcs are full angles in degrees.
 -- "Provisional" marks a number the docs do not give. Joshua has not approved those.
 return table.freeze({
@@ -31,5 +31,21 @@ return table.freeze({
         Sweep = table.freeze({ windup = 0.75, reach = 9, arcDegrees = 140, damage = 18 }),
         -- Provisional: cooldown.
         Guard = table.freeze({ windup = 0.50, duration = 1.20, damageMultiplier = 0.40, cooldown = 6 }),
+    }),
+    -- Authored for Floor 5, so these do not scale.
+    HollowSentinel = table.freeze({
+        maxHealth = 900,
+        -- Health share where phase 2 and phase 3 begin.
+        phaseAt = table.freeze({ 0.66, 0.33 }),
+        kneel = 1.50,
+        moveSpeed = 12, -- Provisional.
+        firstWait = 1.0, -- Provisional. Before its first attack.
+        recover = table.freeze({ 0.90, 0.65, 0.65 }),
+        Cleave = table.freeze({ windup = table.freeze({ 0.80, 0.80, 0.60 }), reach = 12, arcDegrees = 120, damage = 20 }),
+        Pulse = table.freeze({ windup = 1.10, radius = 14, damage = 22 }),
+        -- Provisional: range, the arena's half diagonal would be 64.
+        Glyph = table.freeze({ windup = 1.20, hold = 0.50, radius = 10, damage = 24, range = 40 }),
+        -- Provisional: duration (the Stalker's lunge speed) and hitRadius (the Stalker's).
+        Rush = table.freeze({ windup = 0.70, distance = 18, duration = 0.36, hitRadius = 3, damage = 26, recover = 1.10 }),
     }),
 })

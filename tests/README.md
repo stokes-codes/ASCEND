@@ -119,7 +119,7 @@ checked. Bodies, walking, pathfinding, collision groups, lunge distance, floor
 markings and how the poses look need Studio.
 
 The future enemy and ability checks cover code that nothing in the game calls yet:
-AshCantor, VaultWarden, floor scaling, skill shapes and Chill. They prove the
+AshCantor, VaultWarden, HollowSentinel, floor scaling, skill shapes and Chill. They prove the
 decisions only. Bodies, warnings, bolts, balance and feel are not tested.
 
 The tower check drives TowerService with recorded calls: starting, clear, rewards

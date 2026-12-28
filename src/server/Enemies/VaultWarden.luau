@@ -3,6 +3,7 @@
 -- HollowStalker. Nothing spawns it yet. An attack keeps the direction it had when its tell started.
 local FloorScaling = require("./FloorScaling")
 local HitShape = require("../Combat/HitShape")
+local Reach = require("./Reach")
 local Tuning = require("./FutureTuning").VaultWarden
 
 export type Pose = { position: vector, facing: vector }
@@ -98,10 +99,7 @@ local function hunt(warden: Warden, senses: Senses, pose: Pose, now: number)
         body.halt(warden.id)
         return
     end
-    local flat = vector.create(target.x - pose.position.x, 0, target.z - pose.position.z)
-    if vector.magnitude(flat) >= 1e-3 then
-        warden.aim = vector.normalize(flat)
-    end
+    warden.aim = Reach.flatDirection(pose.position, target, warden.aim)
 
     if warden.pressured and now >= warden.guardReadyAt and warden.lastTell ~= "WardenGuard" and senses.canTell("WardenGuard") then
         warden.pressured = false
