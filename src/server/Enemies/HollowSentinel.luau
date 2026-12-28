@@ -137,7 +137,7 @@ local function hunt(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
         body.chase(sentinel.id, target, Tuning.moveSpeed)
         return
     end
-    local attack = found[math.min(math.floor(senses.random(0, 1) * #found) + 1, #found)]
+    local attack: AttackId = found[math.min(math.floor(senses.random(0, 1) * #found) + 1, #found)] :: any
     body.halt(sentinel.id)
     if not senses.canTell(attack) then
         return
@@ -223,10 +223,11 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     end
     local target = senses.target
     local isDue = now >= sentinel.stageEndsAt
+    local stage: Stage = sentinel.stage
     local damage: number? = nil
-    if sentinel.stage == "Rushing" and rushHits(sentinel, target, pose.position) then
+    if stage == "Rushing" and rushHits(sentinel, target, pose.position) then
         damage = Tuning.Rush.damage
-    elseif sentinel.stage == "Warning" and isDue and target then
+    elseif stage == "Warning" and isDue and target then
         damage = strikeDamage(sentinel, target, pose.position)
     end
     local hitByGlyph = glyphHits(sentinel, target, now)

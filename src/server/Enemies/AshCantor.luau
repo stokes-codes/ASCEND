@@ -166,9 +166,12 @@ end
 local function advance(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     local body = senses.body
     if cantor.phase == "Bolt" then
-        local bolt = Tuning.Bolt
-        cantor.bolt = { position = pose.position, direction = cantor.aim, left = bolt.range, steppedAt = now }
-        body.bolt(cantor.id, { position = pose.position, direction = cantor.aim, speed = bolt.speed, range = bolt.range })
+        local bolt, target = Tuning.Bolt, senses.target
+        -- Not `aim`, which is level: floors have daises and galleries, and a level bolt passes over the player.
+        local offset = if target then target - pose.position else cantor.aim
+        local direction = if vector.magnitude(offset) >= 1e-3 then vector.normalize(offset) else cantor.aim
+        cantor.bolt = { position = pose.position, direction = direction, left = bolt.range, steppedAt = now }
+        body.bolt(cantor.id, { position = pose.position, direction = direction, speed = bolt.speed, range = bolt.range })
     elseif cantor.phase == "Hymn" then
         cantor.burstsAt = now + Tuning.Hymn.hold
     elseif cantor.phase == "Retreat" then

@@ -122,6 +122,19 @@ test("a bolt has a 0.70 s wind-up, travels, and hits for 14", function()
     equal(s.bolts[#s.bolts], "gone", "the bolt is removed")
 end)
 
+-- Floor 2 has a dais 2 studs up and Floor 4 has galleries 3 studs up.
+test("a bolt reaches a player standing higher or lower", function()
+    for _, height in { 2, 3, -3 } do
+        local s = stage(AshCantor, vector.create(0, -height, 22), { roll = 1 })
+        s.untilTell("CantorBolt")
+        s.run(2, function() return #s.hits > 0 end)
+        equal(#s.hits, 1, `hits from {height} studs up`)
+        near(s.bolts[1].direction.y, -height / math.sqrt(22 * 22 + height * height), 1e-4, "the shown bolt has the same slope")
+        near(vector.magnitude(s.bolts[1].direction), 1, 1e-4, "direction length")
+        equal(s.facing.y, 0, "the body stays upright")
+    end
+end)
+
 test("walking sideways avoids a bolt", function()
     local s = stage(AshCantor, at(0, -22), { roll = 1 })
     s.untilTell("CantorBolt")
