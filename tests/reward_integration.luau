@@ -175,4 +175,51 @@ assert(#destination.published == 1 and destination.published[1] == newPlayer)
 assert(#destination.timers == 0 and #destination.reports == 0)
 scanner.runtime.stop()
 destination.runtime.stop()
+
+-- Crash before the first commit. Drop the suspended server entirely.
+-- Restart from storage alone cannot distinguish this clear from no clear.
+local function resetStore()
+    record, version, updates, reads = nil, 0, 0, 0
+end
+resetStore()
+local crashed = server()
+crashed.flags.pause = true
+local firstWrite = coroutine.create(function()
+    crashed.runtime.grantEncounterRewards(oldPlayer, id, 48, 40)
+end)
+assert(coroutine.resume(firstWrite) and coroutine.status(firstWrite) == "suspended")
+assert(record == nil and version == 0 and updates == 1)
+assert(coroutine.close(firstWrite))
+crashed.runtime.stop()
+local current = server()
+assert(current.runtime.join(newPlayer))
+current.tick()
+local empty = current.runtime.service.GetProfile(newPlayer)
+assert(empty and empty.gold == 0 and empty.xp == 0 and empty.level == 1)
+assert(version == 0 and #current.timers == 0 and #current.published == 1)
+
+-- Counterfactual: an external source retained the original entitlement.
+-- Supply it explicitly, lose the first commit reply, then stop before payout.
+-- This injection is NOT a durable source implemented by the game.
+local replaySource = server()
+replaySource.flags.loseReply = true
+local lost = replaySource.runtime.grantEncounterRewards(oldPlayer, id, 48, 40)
+assert(not lost.ok and lost.reason == "Unavailable" and version == 1)
+assert(not record.encounters[id].xpDone and not record.encounters[id].goldDone)
+replaySource.runtime.stop()
+local restarted = server()
+assert(restarted.runtime.admitOffline(17))
+restarted.tick()
+assert(version == 2 and record.profile.gold == 40 and #restarted.published == 0)
+-- Settlement elsewhere does not push into this session's existing snapshot.
+local cached = current.runtime.service.GetProfile(newPlayer)
+assert(cached and cached.gold == 0 and #current.published == 1)
+assert(current.runtime.recover(17))
+current.tick()
+local caughtUp = current.runtime.service.GetProfile(newPlayer)
+assert(caughtUp and caughtUp.gold == 40 and caughtUp.level == 2 and caughtUp.xp == 8)
+assert(#current.published == 2 and current.published[2] == newPlayer and version == 2)
+assert(#current.timers == 0 and #restarted.timers == 0)
+restarted.runtime.stop()
+current.runtime.stop()
 print("Reward integration checks passed")
