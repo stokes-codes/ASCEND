@@ -123,11 +123,16 @@ COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, flo
     ("Proxy_ReliquaryPost_NE", (10.2, 10.2, 1.1), (2.2, 2.2, 2.2)),
     ("Proxy_ReliquaryPost_SW", (-10.2, -10.2, 1.1), (2.2, 2.2, 2.2)),
     ("Proxy_ReliquaryPost_SE", (10.2, -10.2, 1.1), (2.2, 2.2, 2.2)),
-    # Outer perimeter walls closing the 4 bridge ends (72 x 72 envelope).
-    ("Proxy_NorthWall", (0.0, 37.0, 12.0), (76.0, 2.0, 24.0)),
-    ("Proxy_SouthWall", (0.0, -37.0, 12.0), (76.0, 2.0, 24.0)),
-    ("Proxy_WestWall", (-37.0, 0.0, 12.0), (2.0, 76.0, 24.0)),
-    ("Proxy_EastWall", (37.0, 0.0, 12.0), (2.0, 76.0, 24.0)),
+    # 4 ReliquaryBier cover boxes (rotated 90/270 deg -> 2.0 x 4.6 x 2.2; Claude 8144736303).
+    ("Proxy_ReliquaryBier_WestNorth", (-33.0, 7.5, 1.1), (2.0, 4.6, 2.2)),
+    ("Proxy_ReliquaryBier_WestSouth", (-33.0, -7.5, 1.1), (2.0, 4.6, 2.2)),
+    ("Proxy_ReliquaryBier_EastNorth", (33.0, 7.5, 1.1), (2.0, 4.6, 2.2)),
+    ("Proxy_ReliquaryBier_EastSouth", (33.0, -7.5, 1.1), (2.0, 4.6, 2.2)),
+    # Outer perimeter walls aligned flush with end arches (+/-33.8) and SouthGate (-33.6).
+    ("Proxy_NorthWall", (0.0, 34.8, 12.0), (72.0, 2.0, 24.0)),   # inner Y = +33.8
+    ("Proxy_SouthWall", (0.0, -34.6, 12.0), (72.0, 2.0, 24.0)),  # inner Y = -33.6
+    ("Proxy_WestWall", (-34.8, 0.0, 12.0), (2.0, 72.0, 24.0)),   # inner X = -33.8
+    ("Proxy_EastWall", (34.8, 0.0, 12.0), (2.0, 72.0, 24.0)),    # inner X = +33.8
 )
 
 

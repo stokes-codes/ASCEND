@@ -66,12 +66,35 @@ def main() -> None:
             fail(f"Bridge rail exceeds 1.5-stud visual cap: {mod['sizeStuds'][2]}")
 
     # Verify all 8 solid bridge-edge containment proxies exist at >= 4.0 studs height (Claude 8142026400).
+    proxies_by_name = {p["name"]: p for p in summary["collisionProxies"]}
     edge_proxies = [p for p in summary["collisionProxies"] if p["name"].startswith("Proxy_BridgeEdge_")]
     if len(edge_proxies) != 8:
         fail(f"Expected 8 bridge-edge collision proxies, got {len(edge_proxies)}")
     for ep in edge_proxies:
         if ep["sizeRoblox"][1] < 4.0:
             fail(f"Collision edge proxy {ep['name']} height {ep['sizeRoblox'][1]} < 4.0 studs")
+
+    # Verify all 4 ReliquaryBier cover boxes and flush outer wall inner faces (Claude 8144736303).
+    for bname in (
+        "Proxy_ReliquaryBier_WestNorth",
+        "Proxy_ReliquaryBier_WestSouth",
+        "Proxy_ReliquaryBier_EastNorth",
+        "Proxy_ReliquaryBier_EastSouth",
+    ):
+        if bname not in proxies_by_name:
+            fail(f"Missing ReliquaryBier collision proxy: {bname}")
+    nw = proxies_by_name["Proxy_NorthWall"]
+    sw = proxies_by_name["Proxy_SouthWall"]
+    ww = proxies_by_name["Proxy_WestWall"]
+    ew = proxies_by_name["Proxy_EastWall"]
+    if round(nw["centerBlender"][1] - nw["sizeBlender"][1] * 0.5, 3) != 33.8:
+        fail(f"Proxy_NorthWall inner face must be +33.8 (got {nw})")
+    if round(sw["centerBlender"][1] + sw["sizeBlender"][1] * 0.5, 3) != -33.6:
+        fail(f"Proxy_SouthWall inner face must be -33.6 (got {sw})")
+    if round(ww["centerBlender"][0] + ww["sizeBlender"][0] * 0.5, 3) != -33.8:
+        fail(f"Proxy_WestWall inner face must be -33.8 (got {ww})")
+    if round(ew["centerBlender"][0] - ew["sizeBlender"][0] * 0.5, 3) != 33.8:
+        fail(f"Proxy_EastWall inner face must be +33.8 (got {ew})")
 
     # Verify raw glTF orientation: south entry at +Z Roblox, Cantors at X = +/-22.
     markers = summary["provisionalMarkers"]
