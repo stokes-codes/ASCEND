@@ -24,6 +24,8 @@ export type Hooks = {
     getSpawnPoints: (encounterId: string, floor: number) -> { Vector3 },
     -- Both come from CombatRuntime. Pass functions that look it up when called: CombatRuntime is created after this.
     getEncounterPlayer: (encounterId: string) -> Player?,
+    -- Optional. Without it, only walking wakes distant enemies.
+    hasPlayerActed: ((encounterId: string) -> boolean)?,
     hitPlayer: (player: Player, amount: number, sourceId: string) -> (),
     onTell: (encounterId: string, tell: EnemyService.Tell) -> (),
     onCleared: (encounterId: string) -> (),
@@ -217,6 +219,7 @@ local function create(hooks: Hooks): Runtime
             local player = hooks.getEncounterPlayer(encounterId)
             return if player then getRootPosition(player) :: any else nil
         end,
+        hasTargetActed = hooks.hasPlayerActed,
         hitTarget = function(encounterId: string, amount: number, sourceId: string)
             local player = hooks.getEncounterPlayer(encounterId)
             if player then

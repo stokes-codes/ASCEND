@@ -16,6 +16,8 @@ export type Tell = { sourceId: string, tellId: string, duration: number, started
 export type Hooks = {
     -- Position of the living player bound to this encounter.
     getTargetPosition: (encounterId: string) -> vector?,
+    -- Whether that player used a combat action in this encounter. Without it, only walking wakes distant enemies.
+    hasTargetActed: ((encounterId: string) -> boolean)?,
     hitTarget: (encounterId: string, amount: number, sourceId: string) -> (),
     onTell: (encounterId: string, tell: Tell) -> (),
     -- C18: fires once, after the last wave has spawned and every enemy is dead. It may clear the encounter.
@@ -32,6 +34,9 @@ type Encounter = {
     enemies: { Enemy },
     enemiesSpawned: number,
     senses: HollowStalker.Senses,
+    -- Where the player was first seen, and on the last step.
+    stoodAt: vector?,
+    seenAt: vector?,
     random: (min: number, max: number) -> number,
 }
 
@@ -108,6 +113,7 @@ local function new(world: World, hooks: Hooks)
         return {
             body = world,
             target = nil,
+            awake = false,
             random = random,
             canTell = function(tellId: string): boolean
                 return world.now() >= (tellReadyAt[tellId] or -math.huge)
@@ -123,12 +129,36 @@ local function new(world: World, hooks: Hooks)
         }
     end
 
+    local function flatDistance(from: vector, to: vector): number
+        return vector.magnitude(vector.create(to.x - from.x, 0, to.z - from.z))
+    end
+
+    -- Once the player walks or acts, every enemy of the encounter hunts, including later waves.
+    local function watchTarget(encounter: Encounter)
+        local target = hooks.getTargetPosition(encounter.id)
+        encounter.senses.target = target
+        if not target then
+            encounter.senses.awake, encounter.stoodAt, encounter.seenAt = false, nil, nil
+            return
+        end
+        local stoodAt, seenAt = encounter.stoodAt, encounter.seenAt
+        encounter.seenAt = target
+        if not stoodAt or not seenAt or flatDistance(seenAt, target) > Tuning.placedDistance then
+            encounter.stoodAt = target
+        elseif flatDistance(stoodAt, target) >= Tuning.wakeDistance then
+            encounter.senses.awake = true
+        end
+        if hooks.hasTargetActed and hooks.hasTargetActed(encounter.id) then
+            encounter.senses.awake = true
+        end
+    end
+
     local function stepEncounter(encounter: Encounter, now: number)
         local nextWave = encounter.waves[encounter.wavesSpawned + 1]
         if nextWave and (#encounter.enemies == 0 or now >= encounter.startedAt + nextWave.spawnAfter) then
             spawnWave(encounter)
         end
-        encounter.senses.target = hooks.getTargetPosition(encounter.id)
+        watchTarget(encounter)
         for _, enemy in table.clone(encounter.enemies) do
             -- A callback may have cleared this encounter or killed this enemy.
             if encounterOf[enemy.id] == encounter then

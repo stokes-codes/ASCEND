@@ -23,6 +23,9 @@ local function create(deps: Dependencies)
         getEncounterPlayer = function(id)
             return combat.getEncounterPlayer(id)
         end,
+        hasPlayerActed = function(id)
+            return combat.hasActed(id)
+        end,
         hitPlayer = function(player, amount, sourceId)
             combat.service.ApplyIncomingDamage(player, amount, sourceId)
         end,
