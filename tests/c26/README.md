@@ -125,3 +125,13 @@ left arm, which turns to the game right. Alternate rigs need review. Test
 actual kneeling, weapon motion and tint in Studio. With this revision the
 three actor packs and Nave, Choir and Well pass, with 32 rejected manifest
 mutations across those six packs. Use pack.py to see the separate Span hold.
+
+### Corrected Span v6
+
+For #106 f7f09c9 use reliquary_span_v6. The exported proxies span Y 0–24
+on all eight edges. The checker accepts v6 and still rejects v5. Rechecking
+the seven current packs passed with 39 rejected synthetic mutations.
+[Claude's Studio repeat](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8148922306)
+recorded no exits in six targeted and 45 random jump-dodges on anchored
+collision copies. Retain the check when binding the final room. Enemy
+retreats, physical devices and two real clients still need testing.
