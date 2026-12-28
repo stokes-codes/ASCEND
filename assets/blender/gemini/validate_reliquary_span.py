@@ -43,8 +43,8 @@ def main() -> None:
         fail(f"Bridge width must be >= 16 studs (got {bounds['bridgeWidth']})")
     if bounds["visualRailHeight"] > 1.5:
         fail(f"Visual rail height must be <= 1.5 studs (got {bounds['visualRailHeight']})")
-    if bounds["collisionEdgeWallHeight"] < 4.0:
-        fail(f"Collision bridge edge wall height must be >= 4.0 studs (got {bounds['collisionEdgeWallHeight']})")
+    if bounds["collisionEdgeWallHeight"] < 24.0:
+        fail(f"Collision bridge edge wall height must be >= 24.0 studs (got {bounds['collisionEdgeWallHeight']})")
     if bounds["clearHeight"] < 24.0:
         fail(f"Clear height must be >= 24 studs (got {bounds['clearHeight']})")
     if bounds["fallHazards"] is not False:
@@ -71,8 +71,8 @@ def main() -> None:
     if len(edge_proxies) != 8:
         fail(f"Expected 8 bridge-edge collision proxies, got {len(edge_proxies)}")
     for ep in edge_proxies:
-        if ep["sizeRoblox"][1] < 4.0:
-            fail(f"Collision edge proxy {ep['name']} height {ep['sizeRoblox'][1]} < 4.0 studs")
+        if ep["sizeRoblox"][1] < 24.0:
+            fail(f"Collision edge proxy {ep['name']} height {ep['sizeRoblox'][1]} < 24.0 studs")
 
     # Verify all 4 ReliquaryBier cover boxes and flush outer wall inner faces (Claude 8144736303).
     for bname in (
@@ -116,7 +116,7 @@ def main() -> None:
     print(
         f"ART-04 Reliquary Span checks passed: {summary['uniqueModularMeshCount']} modular pieces, "
         f"{summary['placedInstanceCount']} instances, {len(summary['collisionProxies'])} collision proxies "
-        f"(incl. 8 x 4.5-stud bridge edge walls), ~{summary['estimatedTotalTriangles']} tris (Blender NOT run)"
+        f"(incl. 8 x 24-stud bridge edge walls), ~{summary['estimatedTotalTriangles']} tris (Blender NOT run)"
     )
 
 

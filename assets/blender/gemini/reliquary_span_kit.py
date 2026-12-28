@@ -69,7 +69,7 @@ ROOM_BOUNDS = {
     "clearHeight": 24.0,
     "vaultPeakHeight": 28.0,
     "visualRailHeight": 1.4,        # Strictly <= 1.5 studs per PR #94
-    "collisionEdgeWallHeight": 4.5, # >= 4.0 studs per Claude 8142026400 CantorRetreat ray check
+    "collisionEdgeWallHeight": 24.0, # Full wall height so normal 7-stud jumps cannot clear bridge rails (Claude 8148189659)
     "maxLowCoverHeight": 2.5,
     "southGateClearWidth": 10.0,
     "southGateClearHeight": 12.0,
@@ -109,15 +109,15 @@ COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, flo
     # Continuous walkable cross floor (North-South arm + East-West arm, zero pits).
     ("Proxy_Floor_NS", (0.0, 0.0, -1.0), (24.0, 72.0, 2.0)),
     ("Proxy_Floor_EW", (0.0, 0.0, -1.0), (72.0, 24.0, 2.0)),
-    # 4.5-stud-high invisible bridge-edge containment walls (>= 4.0 studs for Claude CantorRetreat ray).
-    ("Proxy_BridgeEdge_NorthWest", (-12.5, 24.0, 2.25), (1.0, 24.0, 4.5)),
-    ("Proxy_BridgeEdge_NorthEast", (12.5, 24.0, 2.25), (1.0, 24.0, 4.5)),
-    ("Proxy_BridgeEdge_SouthWest", (-12.5, -24.0, 2.25), (1.0, 24.0, 4.5)),
-    ("Proxy_BridgeEdge_SouthEast", (12.5, -24.0, 2.25), (1.0, 24.0, 4.5)),
-    ("Proxy_BridgeEdge_WestNorth", (-24.0, 12.5, 2.25), (24.0, 1.0, 4.5)),
-    ("Proxy_BridgeEdge_WestSouth", (-24.0, -12.5, 2.25), (24.0, 1.0, 4.5)),
-    ("Proxy_BridgeEdge_EastNorth", (24.0, 12.5, 2.25), (24.0, 1.0, 4.5)),
-    ("Proxy_BridgeEdge_EastSouth", (24.0, -12.5, 2.25), (24.0, 1.0, 4.5)),
+    # 24-stud-high invisible bridge-edge containment walls (blocks normal ~7-stud jump + CantorRetreat; Claude 8148189659).
+    ("Proxy_BridgeEdge_NorthWest", (-12.5, 24.0, 12.0), (1.0, 24.0, 24.0)),
+    ("Proxy_BridgeEdge_NorthEast", (12.5, 24.0, 12.0), (1.0, 24.0, 24.0)),
+    ("Proxy_BridgeEdge_SouthWest", (-12.5, -24.0, 12.0), (1.0, 24.0, 24.0)),
+    ("Proxy_BridgeEdge_SouthEast", (12.5, -24.0, 12.0), (1.0, 24.0, 24.0)),
+    ("Proxy_BridgeEdge_WestNorth", (-24.0, 12.5, 12.0), (24.0, 1.0, 24.0)),
+    ("Proxy_BridgeEdge_WestSouth", (-24.0, -12.5, 12.0), (24.0, 1.0, 24.0)),
+    ("Proxy_BridgeEdge_EastNorth", (24.0, 12.5, 12.0), (24.0, 1.0, 24.0)),
+    ("Proxy_BridgeEdge_EastSouth", (24.0, -12.5, 12.0), (24.0, 1.0, 24.0)),
     # 4 low reliquary cover posts on central dais corners (2.2 studs tall <= 2.5 max).
     ("Proxy_ReliquaryPost_NW", (-10.2, 10.2, 1.1), (2.2, 2.2, 2.2)),
     ("Proxy_ReliquaryPost_NE", (10.2, 10.2, 1.1), (2.2, 2.2, 2.2)),
