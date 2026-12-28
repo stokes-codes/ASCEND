@@ -149,10 +149,17 @@ end)
 
 test("a hit jolts the Stalker for a moment and never bends a tell", function()
     for _, tell in { "StalkerSwipe", "StalkerLunge" } do
-        local state = StalkerMotion.new(1)
-        play(state, 0.4, { pose = tell })
-        StalkerMotion.flinch(state)
-        local inTell = play(state, 0.4, { pose = tell })
+        local hit, quiet = StalkerMotion.new(1), StalkerMotion.new(1)
+        play(hit, 1, { speed = SPEED })
+        play(quiet, 1, { speed = SPEED })
+        StalkerMotion.flinch(hit)
+        local hitOpen = play(hit, 0.1, { pose = tell, speed = SPEED })
+        local quietOpen = play(quiet, 0.1, { pose = tell, speed = SPEED })
+        for index, frame in hitOpen do
+            near(frame.pitch, quietOpen[index].pitch, 1e-6, `{tell} opening pitch after a hit`)
+        end
+        play(hit, 0.3, { pose = tell })
+        local inTell = play(hit, 0.4, { pose = tell })
         for _, frame in inTell do
             for _, part in STALKER_PARTS do
                 near(frame[part], 0, 1e-6, `{tell} {part} during a hit`)
@@ -331,18 +338,20 @@ test("holding Block raises a braced guard above the fight-ready hands", function
 end)
 
 test("a blocked hit absorbs in the guard instead of an open flinch", function()
-    local open, guarded = PlayerMotion.new(), PlayerMotion.new()
+    local open, guarded, held = PlayerMotion.new(), PlayerMotion.new(), PlayerMotion.new()
     move(open, 0.3, { fighting = true })
+    local rest = move(held, 0.3, { fighting = true, blocking = true })
     move(guarded, 0.3, { fighting = true, blocking = true })
     PlayerMotion.hurt(open, false)
     PlayerMotion.hurt(guarded, true)
     local flinch = move(open, 0.06, { fighting = true })
     local absorb = move(guarded, 0.06, { fighting = true, blocking = true })
     check(flinch.Waist.pitch > 8, "an open hit still jolts")
-    check(absorb.Neck.pitch > flinch.Neck.pitch - 20, "the head stays with the absorb")
-    check(math.abs(absorb.Waist.pitch) < math.abs(flinch.Waist.pitch) + 12, "absorb stays smaller than an open hit")
-    check(absorb.Root.pitch < -1, "the brace dips on the blocked hit")
-    near(move(guarded, 0.5, { fighting = true, blocking = true }).Root.pitch, -3, 1.5, "absorb ends in the held guard")
+    check(absorb.Root.pitch < rest.Root.pitch - 1, "the held guard dips on the blocked hit")
+    check(absorb.Neck.pitch > rest.Neck.pitch + 1, "the neck nods with the absorb")
+    check(absorb.Waist.pitch > rest.Waist.pitch + 1, "the waist rocks with the absorb")
+    check(absorb.Waist.pitch - rest.Waist.pitch < flinch.Waist.pitch - 4, "absorb stays smaller than an open hit")
+    near(move(guarded, 0.5, { fighting = true, blocking = true }).Root.pitch, rest.Root.pitch, 0.4, "absorb ends in the held guard")
 end)
 
 test("a Parry window lifts the guard and a successful Parry flourishes", function()

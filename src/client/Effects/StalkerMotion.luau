@@ -1,7 +1,7 @@
 --!strict
 -- The movement a Stalker shows between and on top of the server's poses: breathing, walking, follow-through, stagger,
 -- hits, rising and falling. Plain numbers, no Roblox instances. StalkerAnimator puts them on the body.
--- A tell belongs to the server: everything here, including a hit flinch, fades to 0 while one is shown.
+-- A tell belongs to the server: a hit flinch stops at once, and the other added motion fades to 0 while one is shown.
 local MotionMath = require("./MotionMath")
 
 local TAU = math.pi * 2

@@ -282,10 +282,11 @@ the new server waits. Use disposable places with Rojo disconnected for fault tes
 ### Floor 1 Block and hit-reaction motion
 
 Client-only presentation on `cursor/floor1-block-hit-anims-a4fe`. Player Block brace, blocked-hit absorb, Parry
-window and successful deflection, plus player and Stalker hit flinches. Stalker wind-ups suppress every added
-motion, including a hit, so the tell stays the server pose. Reduced Motion halves those angles. Server combat
-timing, damage, hitboxes, tells, Types, remotes, StalkerBody, Bootstrap and Slice0UI are unchanged. Headless
-`tests/animation.luau` covers the cues. Studio visual preview and playtest remain open.
+window and successful deflection, plus player and Stalker hit flinches. During a Stalker wind-up the hit flinch
+stops immediately, and walking, idle, recovery and stagger motion fade out over 0.18 s so the tell can settle on
+the server pose. Reduced Motion halves those angles. Server combat timing, damage, hitboxes, tells, Types, remotes,
+StalkerBody, Bootstrap and Slice0UI are unchanged. Headless `tests/animation.luau` covers the cues. Studio visual
+preview and playtest remain open.
 
 ### G01 follow-up after #53
 
