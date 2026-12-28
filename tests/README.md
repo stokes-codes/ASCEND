@@ -25,6 +25,7 @@ luau tests/combat_service.luau
 luau tests/enemy_service.luau
 luau tests/animation.luau
 luau tests/hero_models.luau
+luau tests/audio.luau
 luau tests/tower_service.luau
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
@@ -32,6 +33,7 @@ luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.lua
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
 luau-analyze src/client/Effects/*Motion*.luau tests/animation.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
+luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
@@ -303,6 +305,12 @@ after a Sanctuary reset, reduced-motion scaling and reused player pose tables. A
 an impact frame, then a limp body thrown away from the attacker. It does not cover joints, welds or how the result
 looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
 a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.
+
+The audio check covers the client cue table, event-to-cue routing, volume and mute math, rapid-trigger
+suppression, voice caps, playbackSpeed/pitchJitter bounds and teardown. It also fails if combat cues
+reuse the rejected engine clips such as `impact_water.mp3`. It does not play Sound instances or prove
+mix, latency or device output. Those need Studio. Sanctuary ambience stays silent until an original
+bed is assigned.
 
 ### C13 missed snapshot test
 
