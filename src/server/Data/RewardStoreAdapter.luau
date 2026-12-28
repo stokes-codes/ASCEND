@@ -6,14 +6,21 @@
 -- shared Journal.new(adapter.update, nil, adapter.read) per server so live
 -- grants and recovery use the same per-user reservations.
 type Budget = ("StandardRead" | "StandardWrite") -> number
+-- Private identity distinguishes a shared budget denial from a per-key
+-- backend failure. Unknown errors must not suppress unrelated receipts.
+local DENIED = table.freeze({})
+local function isBudgetDenied(reason: any): boolean
+    return rawequal(reason, DENIED)
+end
+
 local function new(store: any, create: (string) -> any, budget: Budget)
     assert(type(budget) == "function", "reward store requires a request budget probe")
     -- A snapshot is advisory, not a reservation. Backend throttles can still
     -- race us. Denial and probe errors follow the journal's Unavailable path.
     local function requireBudget(kind: "StandardRead" | "StandardWrite")
-        local available = budget(kind)
-        if not (available >= 1 and available < math.huge) then
-            error("reward store budget unavailable: " .. kind)
+        local ok, available = pcall(budget, kind)
+        if not ok or type(available) ~= "number" or not (available >= 1 and available < math.huge) then
+            error(DENIED)
         end
     end
 
@@ -65,4 +72,4 @@ local function new(store: any, create: (string) -> any, budget: Budget)
     return table.freeze({ read = read, update = update })
 end
 
-return table.freeze({ new = new })
+return table.freeze({ new = new, isBudgetDenied = isBudgetDenied })

@@ -147,7 +147,9 @@ end
 local batchCalls, batchWrites = calls, writes
 for index = 1, 3 do
     local startReads, startCalls = reads, calls
+    local probes = 0
     local metered = Adapter.new(store, function() return {} end, function(kind)
+        probes += 1
         local updates = calls - startCalls
         if kind == "StandardRead" then
             -- The scan costs one read. Each update needs both pools.
@@ -161,9 +163,28 @@ for index = 1, 3 do
     else
         assert(attempt.ok)
     end
+    -- One initial read, one update, then at most one denied request.
+    assert(probes == (if index == 1 then 5 elseif index == 2 then 4 else 3))
     assert(reads == startReads + 1 and calls == batchCalls + index and writes == batchWrites + index)
     local status, view = journal.load(17)
     assert(status.ok and view and view.gold == 80 + index * 10 and view.xp == 1 + index)
 end
 assert(restarted.resume(17).ok and calls == batchCalls + 3 and writes == batchWrites + 3)
+-- A backend failure is local to an attempt. Later receipts must still run.
+for _, id in {"fault-a", "fault-b", "fault-c"} do
+    assert(journal.enqueue(17, id, 1, 10).ok)
+end
+local attempts = 0
+local isolated = Journal.new(function(k, edit)
+    attempts += 1
+    if attempts == 1 then error("backend unavailable") end
+    return adapter.update(k, edit)
+end, nil, adapter.read)
+local partial = isolated.resume(17)
+assert(not partial.ok and partial.reason == "Unavailable" and attempts == 3)
+local _, partialView = journal.load(17)
+assert(partialView and partialView.gold == 130)
+assert(isolated.resume(17).ok and attempts == 4)
+local _, completeView = journal.load(17)
+assert(completeView and completeView.gold == 140)
 print("Reward store adapter checks passed")
