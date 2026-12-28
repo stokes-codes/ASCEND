@@ -576,7 +576,7 @@ Do not use red-versus-green as the only success/fail pair. Parry success versus 
 - `CantorBolt` heads stay visible against nave and choir floors.
 - `CantorHymn` rings stay visible under the player’s feet even when the camera is close.
 - Chill pips sit beside enemy health, inside the safe area.
-- HUD health, mana, cooldowns, and tell timer stay inside the safe area.
+- HUD health, mana, and cooldowns stay inside the safe area. The text tell timer stays hidden; tells read from pose and floor shape.
 - No timing cue may exist only as a color change on a tiny icon.
 - Lightning hop arcs and Frost bolts must remain visible when three enemies overlap on Floor 4.
 

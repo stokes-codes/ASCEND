@@ -23,6 +23,7 @@ D01 is a docs/design proposal. Joshua approves or overrides before implementatio
 - [Slice 0 vertical slice](SLICE_0_VERTICAL_SLICE.md) — one floor, Flame, HollowStalker, combat, death, Sanctuary respawn
 - [Milestone 1 five-floor specification](MILESTONE_1_FIVE_FLOOR.md) — three powers, three archetypes, HollowSentinel, balance tables
 - [A01 contract decision sheet](A01_CONTRACT_DECISIONS.md) — recorded decisions C01–C23
+- [Future attack library](FUTURE_ATTACK_LIBRARY.md) — idea backlog for higher floors, kept at Joshua's request; nothing in it is approved for building
 - [GitHub coordination](GITHUB_COORDINATION.md) — task tracking, labels, review routing
 - [Digest and handoff protocol](DIGEST_AND_HANDOFF.md) — proposal only; no scheduled automation
 - Pull request: https://github.com/stokes-codes/ASCEND/pull/6
@@ -110,6 +111,47 @@ U01 follow-ups, not built in this change:
 - C18 pending victory copy stays blocked until the payload and Joshua's 10 s
   scope ruling land. Do not show a confirmed reward after a timeout return
   until that contract exists.
+
+### Stokes Grok Bot 2 U01 HUD animation follow-up
+
+Client UI only. Tabs, power cards, menu buttons, HUD ability buttons, Skip,
+and the Sanctuary close control use UIScale press/hover motion. Sanctuary and
+result panels scale in on open and shrink/fade out before hiding. Rapid
+open/close bumps a generation token so a stale tween cannot leave a panel
+invisible or half-scaled. After Flame is chosen, Sanctuary can collapse with
+a 48×48 `X` and reopen from a Sanctuary chip. Choose Flame stays on screen
+until a power is bound. Victory still keeps Skip and the countdown; result
+screens do not gain a dismiss `X`. Joshua's 27 Dec combat HUD declutter stays
+in place. Headless Luau tests cover the motion helpers without TweenService.
+QA follow-up: Sanctuary stats sit below the 48×48 close header, and returning
+to Sanctuary hides the reject panel through the motion runtime so a stale
+open/close cannot flash it back. Studio click/open/close play remains unrun.
+Live Bootstrap stays inactive.
+
+### U01 obsidian HUD craft follow-up
+
+Client UI only. HUD and Shop chrome drop bright lilac/violet outlines for
+obsidian plates, recessed charcoal tracks, and subtle white/silver edges.
+Purple stays as a dark mist on the Sanctuary and Shop modal. The gold XP bar
+is replaced with a pearl/silver fill. HP/MP bars use tagged readouts, ability
+slots use keybind pills, and `Shop.tabs` entries are frozen. Defeat-screen
+violet tokens stay intact for `DefeatScreen.luau`. C13 node names and
+`LEVEL` / coin / XP text formats stay compatible. Live Bootstrap stays
+inactive. Studio playtest remains unrun.
+Follow-up: ability slots use drawn sword, dash, shield, diamond, and cross
+icons, and the compact Shop tab strip sits below the 48×48 close button.
+
+### U01 Floor 1 HUD polish follow-up
+
+Client UI only. Ability slots now map `Parry` (`F`) to a ring and `Block`
+(`Q`) to the gothic shield, matching the D04 frontal-ring and shield glyphs.
+Missed join snapshots retry the existing C13 `RequestSnapshot` after the
+3-second wait, on the client cooldown, until the first state arrives, the
+retry bound is reached, or the HUD tears down. The Result panel keeps the
+victory countdown and Skip inside its bounds on desktop and mobile. Icon
+fade descendant lists are cached per slot, and the enemy health track keeps
+one stroke. C13 node names stay compatible. Live Bootstrap stays inactive.
+Studio playtest remains unrun.
 
 ## C23 server adapter — Astra, staged integration
 
@@ -273,3 +315,43 @@ unchanged. No Studio playtest is claimed.
 - Missing `CombatAction` warns once, retries, and tells the HUD `Waiting`.
 - `groundDash.luau` stays: EnemyRuntime still uses it for Stalker lunges.
 
+
+### C13 recovery QA — Original Astra
+
+- [x] Exercise missing join and return snapshots with the real HUD revision
+  gate and server replay. Verify stale delivery, owner isolation, the victory
+  grace period and unchanged rewards in simulated play.
+- [x] Build an isolated [Studio recovery test](../tests/README.md#c13-missed-snapshot-test).
+- [ ] Record both PASS lines and return delay per player in single-client and
+  two-client Studio sessions. Pending victory and explicit return payloads
+  still require owner approval. Keep Bootstrap off.
+- [x] Align the C13 observer with the #66 Progress panel and check displayed
+  level, coins and XP after return. Use bounded waits for session remotes.
+  Mock HUD checks passed. Studio timing evidence remains open.
+
+### A02 integration — Original Astra
+
+- [x] [Map dependencies and blockers](M1_INTEGRATION.md) and simulate repeat
+  wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
+- [ ] Capture solo and two-client Studio evidence, device measurements and
+  durable admission coverage. Keep live activation off.
+
+### Floor 1 Stalker attack motion — draft
+
+Client-only `Weld.C1` follow-through for HollowStalker swipe and lunge. Player
+attack swings, `PlayerMotion.luau`, server tell timing, `StalkerPose` shapes,
+`StalkerBody.luau`, Bootstrap and Slice0UI stay unchanged. Headless
+`tests/animation.luau` covers tell cleanliness, distinct recover arcs, reduced
+motion, interrupt continuity and table reuse. Studio visual preview and
+playtest remain open. Live Bootstrap stays inactive.
+
+### Client floor-cleared flourish — draft
+
+Client-only `Motor6D.Transform` overhaul of the next-floor / floor-cleared cue.
+The flourish waits for `Cleared` / `Conquest`, plays a three-beat brace, surge
+and ascent settle, and uses distinct 25-floor checkpoint poses. Sanctuary
+reset and character replacement clear the cue and do not replay it. Death
+animation, attack swings, Stalker motion, remotes, Types and live Bootstrap
+are unchanged. Headless animation tests cover the beats, checkpoints, reduced
+motion and pose-table reuse. Studio visual preview and playtest remain open.
+Live Bootstrap stays inactive.

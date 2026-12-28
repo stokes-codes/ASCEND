@@ -1,0 +1,401 @@
+{
+  "schemaVersion": 1,
+  "taskId": "ART-02",
+  "agent": "ASCEND Art & World Builder",
+  "title": "Approved Blender Slice 0 hero pack and v1 gothic kit",
+  "baseCommit": "827b59519ae7212e341f5a322d15c568ce984351",
+  "approval": {
+    "owner": "Joshua Stokes",
+    "scope": "Commit approved Blender Slice 0 hero pack and v1 gothic kit as source assets for a later Roblox Studio import."
+  },
+  "verification": {
+    "previews": "Blender Cycles renders only",
+    "robloxStudioImport": false,
+    "studioPlaytest": false,
+    "runtimeGameplayChanges": false,
+    "rojoMapped": false,
+    "notes": [
+      "default.project.json maps only src/shared, src/server, and src/client. assets/blender is outside Rojo sync.",
+      "Repository .gitignore does not ignore .glb, .fbx, .blend, .png, .json, or .md files. No .gitattributes is present.",
+      "No MeshId or TextureId uploads have been performed."
+    ]
+  },
+  "units": {
+    "blenderUnit": "1 Roblox stud",
+    "blenderUp": "Z",
+    "gltfUp": "Y",
+    "fbx": "Y-up, -Z forward",
+    "robloxFromBlender": "(X, Z, -Y)",
+    "studioImporterScale": 1.0
+  },
+  "surfaceAppearanceDefaults": {
+    "maps": ["Color", "Normal", "Roughness", "Metalness"],
+    "normalConvention": "OpenGL tangent space, +Y up",
+    "meshPartColor": "white unless a pack README says otherwise",
+    "preferImport": "glb"
+  },
+  "visualOverlayRule": {
+    "artMeshesAreVisualOnly": true,
+    "canCollide": false,
+    "canQuery": false,
+    "canTouch": false,
+    "doNotAlter": [
+      "server combat",
+      "rewards",
+      "arena dimensions",
+      "spawn markers",
+      "collision bounds",
+      "greybox part sizes"
+    ]
+  },
+  "sanctuaryOrigin": [0, 100, 0],
+  "assets": [
+    {
+      "id": "stalker_v2_1",
+      "displayName": "HollowStalker v2.1",
+      "directory": "assets/blender/stalker_v2_1",
+      "sourceReadme": "assets/blender/stalker_v2_1/README-ROBLOX-IMPORT.txt",
+      "role": "Slice 0 melee enemy visual overlay",
+      "triangles": {
+        "total": 3460,
+        "budget": 3500,
+        "parts": {
+          "Torso": 980,
+          "Head": 602,
+          "LeftArm": 466,
+          "RightArm": 466,
+          "LeftLeg": 430,
+          "RightLeg": 430,
+          "Chest": 86
+        }
+      },
+      "meshParts": ["Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Chest"],
+      "facingBlender": "-Y",
+      "feetLowestVertexZ": 0.011,
+      "pivotsBlender": {
+        "Torso": [0.0, 0.0, 3.0],
+        "Head": [0.0, -0.2, 4.5],
+        "LeftArm": [-1.45, 0.0, 4.1],
+        "RightArm": [1.45, 0.0, 4.1],
+        "LeftLeg": [-0.43, 0.0, 2.0],
+        "RightLeg": [0.43, 0.0, 2.0],
+        "Chest": [0.0, -0.34, 3.48]
+      },
+      "pivotNotes": {
+        "Torso": "torso / pelvis-spine root, root reference height 3",
+        "Head": "neck base",
+        "LeftArm": "shoulder joint",
+        "RightArm": "shoulder joint",
+        "LeftLeg": "hip joint",
+        "RightLeg": "hip joint",
+        "Chest": "shard center (recessed; v2 ChestCore was at Y -0.50)"
+      },
+      "boundingBoxesBlender": {
+        "Torso": {
+          "size": [2.331, 1.164, 3.015],
+          "min": [-1.165, -0.506, 1.7],
+          "max": [1.166, 0.658, 4.715],
+          "center": [0.0, 0.076, 3.207]
+        },
+        "Head": {
+          "size": [1.688, 1.736, 1.448],
+          "min": [-0.844, -0.794, 4.477],
+          "max": [0.844, 0.942, 5.925],
+          "center": [0.0, 0.074, 5.201]
+        },
+        "LeftArm": {
+          "size": [0.98, 0.953, 3.481],
+          "min": [-1.88, -0.553, 1.019],
+          "max": [-0.9, 0.4, 4.5],
+          "center": [-1.39, -0.077, 2.759]
+        },
+        "RightArm": {
+          "size": [0.98, 0.953, 3.481],
+          "min": [0.9, -0.553, 1.019],
+          "max": [1.88, 0.4, 4.5],
+          "center": [1.39, -0.077, 2.759]
+        },
+        "LeftLeg": {
+          "size": [0.72, 0.824, 2.349],
+          "min": [-0.76, -0.462, 0.011],
+          "max": [-0.04, 0.361, 2.36],
+          "center": [-0.4, -0.051, 1.185]
+        },
+        "RightLeg": {
+          "size": [0.72, 0.824, 2.349],
+          "min": [0.04, -0.462, 0.011],
+          "max": [0.76, 0.361, 2.36],
+          "center": [0.4, -0.051, 1.185]
+        },
+        "Chest": {
+          "size": [0.175, 0.074, 0.64],
+          "min": [-0.087, -0.371, 3.16],
+          "max": [0.087, -0.297, 3.8],
+          "center": [0.0, -0.334, 3.48]
+        }
+      },
+      "stalkerBodyWeldOffsetsRoblox": {
+        "caveat": "StalkerBody.luau welds each greybox part by its CENTER. These meshes use JOINT pivots, so they will not drop in without an offset. Offset = mesh center minus joint pivot, in Roblox axes (X, Y up, Z), studs.",
+        "Torso": [0.0, 0.207, -0.076],
+        "Head": [0.0, 0.701, -0.274],
+        "LeftArm": [0.06, -1.341, 0.077],
+        "RightArm": [-0.06, -1.341, 0.077],
+        "LeftLeg": [0.03, -0.815, 0.051],
+        "RightLeg": [-0.03, -0.815, 0.051],
+        "Chest": [0.0, 0.0, -0.006]
+      },
+      "materials": {
+        "StalkerPBR": "body, uses the 4 baked maps",
+        "Forearm": "forearm, gauntlet and claw faces on LeftArm/RightArm, same 4 maps; kept as its own slot so code can tint or glow the forearms gold during the StalkerSwipe wind-up",
+        "EmberEyes": {
+          "texture": false,
+          "studioMaterial": "Neon",
+          "color": "#FFB347"
+        },
+        "EmberCore": {
+          "appliesTo": "Chest",
+          "texture": false,
+          "studioMaterial": "Neon",
+          "color": "#FFB040",
+          "alternateColor": "#EBC86E"
+        }
+      },
+      "surfaceAppearance": {
+        "applyTo": ["Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg"],
+        "ColorMap": "assets/blender/stalker_v2_1/textures/stalker_v2_1_Color.png",
+        "NormalMap": "assets/blender/stalker_v2_1/textures/stalker_v2_1_Normal.png",
+        "RoughnessMap": "assets/blender/stalker_v2_1/textures/stalker_v2_1_Roughness.png",
+        "MetalnessMap": "assets/blender/stalker_v2_1/textures/stalker_v2_1_Metalness.png",
+        "alphaMode": ["Overlay", "Opaque"],
+        "chest": "no SurfaceAppearance, Material = Neon"
+      },
+      "collision": "Keep collision on the existing greybox parts or simple hulls; the art meshes should be visual only so hitboxes and arena logic stay unchanged.",
+      "files": {
+        "glb": "assets/blender/stalker_v2_1/exports/stalker_v2_1.glb",
+        "fbx": "assets/blender/stalker_v2_1/exports/stalker_v2_1.fbx",
+        "blend": "assets/blender/stalker_v2_1/exports/stalker_v2_1.blend",
+        "chestGlb": "assets/blender/stalker_v2_1/exports/stalker_v2_1_Chest.glb",
+        "chestFbx": "assets/blender/stalker_v2_1/exports/stalker_v2_1_Chest.fbx",
+        "preview": "assets/blender/stalker_v2_1/renders/stalker_v2_1_preview.png",
+        "sheet": "assets/blender/stalker_v2_1/renders/stalker_v2_1_sheet.png"
+      },
+      "openOwnerChoice": "Joshua's ART-01 lean-vs-chunky choice is still open. This pack is the lean high-detail prototype."
+    },
+    {
+      "id": "sanctuary_tower_gate_v1",
+      "displayName": "Sanctuary Tower Gate v1",
+      "directory": "assets/blender/sanctuary_tower_gate_v1",
+      "sourceReadme": "assets/blender/sanctuary_tower_gate_v1/README-ROBLOX-IMPORT.txt",
+      "role": "Sanctuary north-wall tower gate visual overlay",
+      "triangles": {
+        "total": 2342,
+        "budget": 2500,
+        "meshObject": "sanctuary_tower_gate_v1"
+      },
+      "materialSlots": ["GateSlate", "GateGold"],
+      "dimensionsStuds": {
+        "overallWidth": 11.94,
+        "overallDepth": 2.17,
+        "overallHeight": 17.82,
+        "clearOpeningWidth": 6.5,
+        "clearOpeningHeight": 10.95,
+        "postCenterToCenter": 8.0
+      },
+      "glbBoundsStuds": {
+        "x": [-5.97, 5.97],
+        "yUp": [0.0, 17.82],
+        "z": [-1.05, 1.12]
+      },
+      "pivot": {
+        "localOrigin": "bottom-center",
+        "blender": [0, 0, 0]
+      },
+      "facingBlender": "-Y",
+      "surfaceAppearance": {
+        "applyTo": ["sanctuary_tower_gate_v1"],
+        "ColorMap": "assets/blender/sanctuary_tower_gate_v1/textures/sanctuary_tower_gate_v1_Color.png",
+        "NormalMap": "assets/blender/sanctuary_tower_gate_v1/textures/sanctuary_tower_gate_v1_Normal.png",
+        "RoughnessMap": "assets/blender/sanctuary_tower_gate_v1/textures/sanctuary_tower_gate_v1_Roughness.png",
+        "MetalnessMap": "assets/blender/sanctuary_tower_gate_v1/textures/sanctuary_tower_gate_v1_Metalness.png",
+        "alphaMode": "Opaque",
+        "doNotSetNeon": true
+      },
+      "placement": {
+        "sanctuaryOrigin": [0, 100, 0],
+        "bottomCenter": "origin + (0, 0, -19)",
+        "worldBottomCenterIfOriginIsSanctuary": [0, 100, -19],
+        "frontFaces": "south toward the spawn pad",
+        "yawFix": "Rotate 180 degrees about Y if the carved front faces the wall.",
+        "greyboxKeep": {
+          "posts": "origin + (+/-4, 5.5, -19)",
+          "lintel": "origin + (0, 11.7, -19)",
+          "instruction": "Keep the existing greybox TowerGate parts for collision. Set Transparency = 1 and keep CanCollide = true if hiding the gold greybox. Parent this mesh as a non-colliding visual overlay (CanCollide = false, CanQuery = false, CanTouch = false). Do not change post size, lintel size, the clear opening, or collision bounds."
+        }
+      },
+      "files": {
+        "glb": "assets/blender/sanctuary_tower_gate_v1/exports/sanctuary_tower_gate_v1.glb",
+        "fbx": "assets/blender/sanctuary_tower_gate_v1/exports/sanctuary_tower_gate_v1.fbx",
+        "blend": "assets/blender/sanctuary_tower_gate_v1/exports/sanctuary_tower_gate_v1.blend",
+        "preview": "assets/blender/sanctuary_tower_gate_v1/renders/sanctuary_tower_gate_v1_preview.png",
+        "sheet": "assets/blender/sanctuary_tower_gate_v1/renders/sanctuary_tower_gate_v1_sheet.png"
+      }
+    },
+    {
+      "id": "keeper_npc_v1",
+      "displayName": "Hooded Sanctuary Keeper v1",
+      "directory": "assets/blender/keeper_npc_v1",
+      "sourceReadme": "assets/blender/keeper_npc_v1/README-ROBLOX-IMPORT.txt",
+      "role": "Static Sanctuary Keeper visual prototype",
+      "triangles": {
+        "total": 2441,
+        "budget": 2500,
+        "parts": {
+          "Keeper": 2385,
+          "LanternCore": 56
+        }
+      },
+      "meshParts": ["Keeper", "LanternCore"],
+      "dimensionsStuds": {
+        "combined": [1.92, 1.85, 5.986],
+        "keeper": [1.92, 1.85, 5.986],
+        "lanternCore": [0.217, 0.25, 0.47]
+      },
+      "combinedBoundsBlender": {
+        "x": [-0.96, 0.96],
+        "y": [-0.925, 0.925],
+        "z": [0.0, 5.986]
+      },
+      "lanternCoreBoundsBlender": {
+        "x": [-0.108, 0.108],
+        "y": [-0.835, -0.585],
+        "z": [2.38, 2.85]
+      },
+      "pivot": {
+        "Keeper": [0, 0, 0],
+        "LanternCore": [0, 0, 0],
+        "note": "Local origin is bottom-center on the floor: lowest vertex Z = 0.000."
+      },
+      "facingBlender": "-Y",
+      "materials": {
+        "KeeperPBR": "Keeper mesh",
+        "LanternCore": "separate lantern glass mesh"
+      },
+      "surfaceAppearance": {
+        "applyTo": ["Keeper"],
+        "lanternCore": "LanternCore can use the same SurfaceAppearance, or skip it and use Neon.",
+        "ColorMap": "assets/blender/keeper_npc_v1/textures/keeper_npc_v1_Color.png",
+        "NormalMap": "assets/blender/keeper_npc_v1/textures/keeper_npc_v1_Normal.png",
+        "RoughnessMap": "assets/blender/keeper_npc_v1/textures/keeper_npc_v1_Roughness.png",
+        "MetalnessMap": "assets/blender/keeper_npc_v1/textures/keeper_npc_v1_Metalness.png",
+        "alphaMode": ["Overlay", "Opaque"],
+        "doNotUpload": "textures/_keeper_npc_v1_Height.png is an intermediate height bake and is not included in this pack."
+      },
+      "lanternCoreNeon": {
+        "optional": true,
+        "colors": ["#C3A2F0", "#C9A06A"],
+        "avoid": ["#FFB040", "ember tell colors"],
+        "note": "Keep it dim. Do not use bright combat-tell gold so the Keeper is never read as an attack cue."
+      },
+      "placement": {
+        "sanctuaryOrigin": [0, 100, 0],
+        "visualBottomCenter": "origin + (-9, 0, -8)",
+        "worldBottomCenterIfOriginIsSanctuary": [-9, 100, -8],
+        "markerCenter": "origin + (-9, 3, -8)",
+        "markerSize": [2, 6, 2],
+        "instruction": "Place as a visual-only overlay for the existing purple 2 x 6 x 2 marker. Do not change the marker's size, collision, or any gameplay binding. If the imported model faces the wrong way, rotate it 180 degrees about Y. Turn collision off on the art meshes if the marker should keep its collision."
+      },
+      "limitations": [
+        "Static visual prototype only: no rig, no ProximityPrompt, no remotes, no gameplay logic.",
+        "Joshua's ART-01 choice between keeping the purple marker and using a hooded Keeper is still open."
+      ],
+      "files": {
+        "glb": "assets/blender/keeper_npc_v1/exports/keeper_npc_v1.glb",
+        "fbx": "assets/blender/keeper_npc_v1/exports/keeper_npc_v1.fbx",
+        "blend": "assets/blender/keeper_npc_v1/exports/keeper_npc_v1.blend",
+        "preview": "assets/blender/keeper_npc_v1/renders/keeper_npc_v1_preview.png",
+        "sheet": "assets/blender/keeper_npc_v1/renders/keeper_npc_v1_sheet.png"
+      }
+    },
+    {
+      "id": "gothic_kit_v1",
+      "displayName": "v1 Gothic Architectural Kit",
+      "directory": "assets/blender/gothic_kit_v1",
+      "sourceReadme": null,
+      "sourceReadmeMissing": true,
+      "sourceReadmeNote": "The uploaded gothic_kit_v1 pack did not contain README-ROBLOX-IMPORT.txt. Triangle counts below match the approved pack brief and the GLB index counts. Dimensions, pivots, and material slots below were measured from the packed GLB POSITION accessors and glTF materials. No Studio placement coordinates were present in the pack.",
+      "role": "Reusable gothic architectural dressing",
+      "excludes": ["stalker_v1"],
+      "pbrMapsIncluded": false,
+      "surfaceAppearance": {
+        "bakedMapsInPack": false,
+        "instruction": "The gothic kit GLBs contain no embedded images. Materials are constant glTF PBR factors: WeatheredSlate, CarvedTrimStone, CorrodedIron, and EmberCoals on the brazier. Do not invent Color/Normal/Roughness/Metalness maps that are not in this pack."
+      },
+      "pieces": [
+        {
+          "id": "gothic_pillar_v1",
+          "triangles": 772,
+          "meshObject": "gothic_pillar_v1",
+          "materialSlots": ["WeatheredSlate", "CarvedTrimStone", "CorrodedIron"],
+          "glbBoundsStudsYUp": {
+            "min": [-3.0, 0.0, -3.0],
+            "max": [3.0, 4.5, 3.0],
+            "size": [6.0, 4.5, 6.0]
+          },
+          "pivot": "GLB node translation is identity; mesh origin is at the bottom of the Y-up bounds (Y min = 0).",
+          "files": {
+            "glb": "assets/blender/gothic_kit_v1/exports/gothic_pillar_v1.glb",
+            "fbx": "assets/blender/gothic_kit_v1/exports/gothic_pillar_v1.fbx",
+            "blend": "assets/blender/gothic_kit_v1/exports/gothic_pillar_v1.blend"
+          }
+        },
+        {
+          "id": "gothic_brazier_v1",
+          "triangles": 728,
+          "meshObject": "gothic_brazier_v1",
+          "materialSlots": ["WeatheredSlate", "CorrodedIron", "EmberCoals"],
+          "emberCoals": {
+            "emissive": true,
+            "note": "glTF EmberCoals uses an emissive factor. In Studio this may be treated as a dim hearth glow. It must not read as a combat tell."
+          },
+          "glbBoundsStudsYUp": {
+            "min": [-1.5777, 0.0, -1.3658],
+            "max": [1.5777, 3.5, 1.3658],
+            "size": [3.1555, 3.5, 2.7317]
+          },
+          "pivot": "GLB node translation is identity; mesh origin is at the bottom of the Y-up bounds (Y min = 0).",
+          "files": {
+            "glb": "assets/blender/gothic_kit_v1/exports/gothic_brazier_v1.glb",
+            "fbx": "assets/blender/gothic_kit_v1/exports/gothic_brazier_v1.fbx",
+            "blend": "assets/blender/gothic_kit_v1/exports/gothic_brazier_v1.blend"
+          }
+        },
+        {
+          "id": "gothic_arch_bay_v1",
+          "triangles": 744,
+          "meshObject": "gothic_arch_bay_v1",
+          "materialSlots": ["WeatheredSlate", "CarvedTrimStone", "CorrodedIron"],
+          "glbBoundsStudsYUp": {
+            "min": [-5.0, 0.0, -1.25],
+            "max": [5.0, 14.0, 1.25],
+            "size": [10.0, 14.0, 2.5]
+          },
+          "pivot": "GLB node translation is identity; mesh origin is at the bottom of the Y-up bounds (Y min = 0).",
+          "files": {
+            "glb": "assets/blender/gothic_kit_v1/exports/gothic_arch_bay_v1.glb",
+            "fbx": "assets/blender/gothic_kit_v1/exports/gothic_arch_bay_v1.fbx",
+            "blend": "assets/blender/gothic_kit_v1/exports/gothic_arch_bay_v1.blend"
+          }
+        }
+      ],
+      "kitBlend": "assets/blender/gothic_kit_v1/exports/gothic_kit_v1.blend",
+      "preview": "assets/blender/gothic_kit_v1/renders/gothic_kit_preview.png",
+      "collision": "No pack README specified collision. Import as visual dressing only. Do not replace or resize greybox collision, arena pillars, spawn markers, or walkable bounds.",
+      "placement": null
+    }
+  ],
+  "packGaps": [
+    "gothic_kit_v1 zip contained no README-ROBLOX-IMPORT.txt, no baked PBR PNGs, and no second sheet render.",
+    "Pack READMEs mention build/bake/export scripts that were not included in the uploaded zips.",
+    "No temporary _* or *.blend1 files were present in the unpacked trees."
+  ]
+}

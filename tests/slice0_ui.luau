@@ -1,8 +1,17 @@
 --!strict
 local UIState = require("../src/client/UI/Slice0UIState")
 local Theme = require("../src/client/UI/Slice0UITheme")
+local TowerTuning = require("../src/server/Tower/Tuning") :: any
+local Shop = require("../src/client/UI/Slice0Shop")
 
-local function state(revision: number, health: number, mana: number, xp: number, gold: number, level: number?): UIState.VictoryStateView
+local function state(
+    revision: number,
+    health: number,
+    mana: number,
+    xp: number,
+    gold: number,
+    level: number?
+): UIState.VictoryStateView
     return {
         revision = revision,
         health = health,
@@ -48,9 +57,9 @@ assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, paidFull, combatFull, 
 assert(not UIState.isVictoryReturnSnapshot("Cleared", 15, returnedFull, paidFull, 5, 16, false))
 
 -- Skip RequestRejected is recognized; other request rejections are not.
-assert(UIState.isSkipRequestRejected({request = "SkipReturn", reason = "WrongPhase"}))
-assert(not UIState.isSkipRequestRejected({request = "StartRun", reason = "WrongPhase"}))
-assert(not UIState.isSkipRequestRejected({reason = "WrongPhase"}))
+assert(UIState.isSkipRequestRejected({ request = "SkipReturn", reason = "WrongPhase" }))
+assert(not UIState.isSkipRequestRejected({ request = "StartRun", reason = "WrongPhase" }))
+assert(not UIState.isSkipRequestRejected({ reason = "WrongPhase" }))
 
 -- Lost post-return recovery may use existing C13 RequestSnapshot only when present.
 assert(UIState.shouldRequestVictorySnapshot("Cleared", 15, 16, false, true))
@@ -64,6 +73,23 @@ assert(UIState.snapshotRequestCooldown() >= 3)
 assert(not UIState.canSendSnapshotRequest(10, 8))
 assert(UIState.canSendSnapshotRequest(10, 7))
 assert(UIState.canSendSnapshotRequest(13, 10))
+
+-- Missed join snapshots retry after the C13 3 s wait, then stop on state or teardown.
+assert(UIState.initialSnapshotDelay() >= 3)
+assert(UIState.initialSnapshotRetryLimit() >= 2)
+assert(UIState.initialSnapshotRetryDeadline() > UIState.initialSnapshotDelay())
+assert(not UIState.shouldRequestInitialSnapshot(false, 2.9, 10, 0, true, 0))
+assert(UIState.shouldRequestInitialSnapshot(false, 3, 10, 0, true, 0))
+assert(not UIState.shouldRequestInitialSnapshot(true, 3, 10, 0, true, 0))
+assert(not UIState.shouldRequestInitialSnapshot(false, 3, 10, 0, false, 0))
+assert(not UIState.shouldRequestInitialSnapshot(false, 6, 10, 8, true, 1))
+assert(UIState.shouldRequestInitialSnapshot(false, 6, 11, 8, true, 1))
+assert(not UIState.shouldRequestInitialSnapshot(false, 21, 30, 0, true, UIState.initialSnapshotRetryLimit()))
+assert(UIState.shouldKeepInitialSnapshotRetry(false, true, 3, 0))
+assert(not UIState.shouldKeepInitialSnapshotRetry(true, true, 3, 1))
+assert(not UIState.shouldKeepInitialSnapshotRetry(false, false, 3, 1))
+assert(not UIState.shouldKeepInitialSnapshotRetry(false, true, UIState.initialSnapshotRetryDeadline(), 1))
+assert(not UIState.shouldKeepInitialSnapshotRetry(false, true, 4, UIState.initialSnapshotRetryLimit()))
 
 -- After a return there is no run, so C13 answers StateChanged only.
 assert(not UIState.victoryRecoveryReturned(true, true, true, 1.5))
@@ -110,24 +136,50 @@ assert(Theme.cooldownSweep(2, 1) == 1)
 assert(Theme.cooldownSweep(1, 0) == 0)
 assert(Theme.countUpValue(0, 40, 0.4, 0.8) == 20)
 assert(Theme.countUpValue(0, 40, 1, 0.8) == 40)
-assert(Theme.vitalsTopOffset() >= 80)
-assert(Theme.vitalsTopOffset(390) >= 64)
+assert(Theme.vitalsTopOffset() >= 8)
+assert(Theme.vitalsTopOffset(390) >= 8)
+assert(Theme.floorLabel(1) == "FLOOR 1")
+assert(Theme.floorLabel(nil) == Theme.copy.sanctuary)
+assert(Theme.floorChipText(1) == "F L O O R   1")
+assert(Theme.vitalReadout(78, 100) == "78 / 100")
 
 local function assertLayoutFits(width: number, height: number)
     local layout = Theme.hudLayout(width, height)
-    for _, name in ipairs({"vitals", "run", "enemies", "sanctuary", "actions", "result"}) do
+    for _, name in ipairs({
+        "progress",
+        "floor",
+        "vitals",
+        "run",
+        "enemies",
+        "sanctuary",
+        "shop",
+        "actions",
+        "menu",
+        "result",
+    }) do
         local rect = layout[name]
         assert(rect ~= nil, name .. " missing")
         assert(Theme.rectInside(rect, width, height), name .. " leaves the viewport")
     end
+    assert(layout.progress.x > width * 0.5, "Coin and level cluster stays on the top-right")
+    assert(layout.vitals.y > height * 0.7, "HP and mana sit on the bottom band")
+    assert(layout.actions.y > height * 0.7, "Ability slots sit on the bottom band")
+    assert(layout.menu.x > width * 0.5, "Menu chip stays on the bottom-right")
     assert(not Theme.rectsOverlap(layout.sanctuary, layout.vitals), "Sanctuary overlaps vitals")
-    assert(not Theme.rectsOverlap(layout.sanctuary, layout.run), "Sanctuary overlaps the run label")
-    assert(layout.sanctuary.y >= layout.vitals.y + layout.vitals.h, "Sanctuary starts above the vitals")
     assert(not Theme.rectsOverlap(layout.actions, layout.vitals), "Actions overlap vitals")
-    assert(layout.actions.y >= layout.vitals.y + layout.vitals.h + 24, "Actions sit too close to vitals")
-    assert(layout.actions.h <= 48, "Ability bar is taller than the compact combat size")
-    assert(layout.actions.w <= 280, "Ability bar is wider than the compact combat size")
+    assert(not Theme.rectsOverlap(layout.actions, layout.menu), "Actions overlap the menu chip")
+    assert(not Theme.rectsOverlap(layout.progress, layout.floor), "Progress overlaps the floor label")
+    assert(layout.actions.h >= 40, "Ability slots stay touch-sized")
     assert(not Theme.rectsOverlap(layout.result, layout.vitals), "Result overlaps vitals")
+    assert(layout.result.h >= Theme.resultPanelMinHeight(), "Result panel is shorter than countdown and Skip")
+    local resultMaxW, resultMaxH = Theme.resultPanelMaxSize()
+    local resultW = math.min(layout.result.w, resultMaxW)
+    local resultH = math.min(layout.result.h, resultMaxH)
+    assert(Theme.resultChromeFits(resultW, resultH), "Countdown or Skip leaves the Result panel")
+    assert(layout.sanctuary.h >= 180, "Sanctuary is too short for the close header")
+    assert(Theme.hudKeepsPlayfieldClear(width, height), "Combat HUD enters the middle 70%")
+    local _, cardBand = Theme.sanctuaryCardBand(layout.sanctuary.h)
+    assert(cardBand >= 64, "Power cards stay cramped on a short Sanctuary")
 end
 
 assertLayoutFits(1920, 1080)
@@ -170,6 +222,179 @@ assert(Theme.enemyDisplayName("HollowStalker") == "Hollow Stalker")
 assert(Theme.fallbackEnemyLabel("HollowStalker", 2, "30", "60") == "Hollow Stalker 2  30/60")
 assert(Theme.needsEnemyFallback(0, 0) == false)
 assert(Theme.actionGlyphs.Basic == "*")
+assert(Theme.actionIconKinds.Basic == "sword")
+assert(Theme.actionIconKinds.Dodge == "dash")
+assert(Theme.actionIconKinds.Parry == "ring")
+assert(Theme.actionIconKinds.Block == "shield")
+assert(Theme.actionIconKinds.Skill1 == "cross")
+assert(Theme.actionGlyphs.Parry == "O")
+assert(Theme.actionGlyphs.Block == "#")
+assert(Theme.shopTabsTop(260) >= 64)
+assert(Theme.shopTabsTop(460) >= 64)
+assert(Theme.shopBodyTop(260) > Theme.shopTabsTop(260))
 assert(Theme.powerGlyphs.Lightning == "/")
+
+-- Click and panel motion helpers stay engine-free and keep rest/press scales readable.
+assert(Theme.clickPressScale() < Theme.clickRestScale())
+assert(Theme.clickHoverScale() > Theme.clickRestScale())
+assert(Theme.clickBounceScale() > Theme.clickRestScale())
+assert(Theme.panelOpenFromScale() < Theme.panelRestScale())
+assert(Theme.panelCloseToScale() == 0)
+assert(Theme.panelOpenDuration() > 0 and Theme.panelOpenDuration() <= 0.25)
+assert(Theme.panelCloseDuration() > 0 and Theme.panelCloseDuration() <= 0.25)
+local closeMinW, closeMinH = Theme.closeButtonMinSize()
+assert(closeMinW >= 48 and closeMinH >= 48)
+
+-- Rapid open/close must ignore stale completions so a panel never sticks hidden or half-scaled.
+local motion = Theme.createPanelMotion(false)
+assert(Theme.panelMotionIsHidden(motion))
+motion = Theme.requestPanelOpen(motion)
+local firstOpen = motion.generation
+assert(motion.visible and motion.phase == "opening")
+motion = Theme.requestPanelClose(motion)
+local firstClose = motion.generation
+assert(firstClose ~= firstOpen)
+assert(motion.visible and motion.phase == "closing")
+motion = Theme.completePanelMotion(motion, firstOpen, "opening")
+assert(motion.visible and motion.phase == "closing", "stale open must not settle during close")
+motion = Theme.requestPanelOpen(motion)
+local secondOpen = motion.generation
+assert(motion.visible and motion.phase == "opening")
+motion = Theme.completePanelMotion(motion, firstClose, "closing")
+assert(motion.visible and motion.phase == "opening", "stale close must not hide a reopened panel")
+assert(motion.scale == Theme.panelOpenFromScale())
+motion = Theme.completePanelMotion(motion, secondOpen, "opening")
+assert(motion.visible and motion.phase == "open" and motion.scale == Theme.panelRestScale())
+assert(Theme.panelMotionIsSettledVisible(motion))
+motion = Theme.requestPanelClose(motion)
+local lastClose = motion.generation
+motion = Theme.completePanelMotion(motion, lastClose, "closing")
+assert(Theme.panelMotionIsHidden(motion))
+assert(motion.scale == Theme.panelRestScale(), "closed panels reset scale for the next open")
+
+-- Immediate hide must cancel an in-flight open so a later close cannot flash the panel back.
+motion = Theme.requestPanelOpen(Theme.createPanelMotion(false))
+local interruptedOpen = motion.generation
+motion = Theme.forcePanelHidden(motion)
+assert(Theme.panelMotionIsHidden(motion))
+motion = Theme.completePanelMotion(motion, interruptedOpen, "opening")
+assert(Theme.panelMotionIsHidden(motion), "stale open must not revive an immediately hidden panel")
+assert(not Theme.closeButtonOverlapsStats(Theme.sanctuaryStatsTop(), Theme.sanctuaryStatsHeight()))
+assert(Theme.closeButtonOverlapsStats(43, 21), "legacy Gold row still overlaps the close header")
+assert(Theme.sanctuaryHeaderReserve() >= 56)
+assert(Theme.reducedMotionEnabled() == false)
+
+-- Headless close/open helpers must not throw when TweenService and Instances are missing.
+Theme.playPanelOpen(nil :: any)
+Theme.playPanelClose(nil :: any)
+Theme.hidePanelNow(nil :: any)
+Theme.cancelTween(nil)
+assert(Theme.getTweenService() == nil)
+
+-- Defeat screen: starts from nothing, shows the title, and is dark before the new body arrives.
+local function defeatLook(age: number, reduced: boolean?): any
+    return Theme.defeatLook(age, reduced == true)
+end
+do
+    local start = defeatLook(0)
+    assert(start.shade == 0 and start.title == 0 and start.rule == 0 and start.close == 0, "nothing at the first moment")
+    for step = 0, 40 do
+        local age = step / 40 * TowerTuning.defeatDelay
+        local look = defeatLook(age)
+        for _, name in ipairs({"shade", "title", "rule", "close"}) do
+            local value = (look :: any)[name]
+            assert(value >= 0 and value <= 1, name .. " leaves 0 to 1")
+        end
+        -- The body has to stay in view while it falls and lies still.
+        assert(age > 1.5 or look.close == 0, "closes too early at " .. age)
+        assert(age < 0.8 or look.title == 1, "title late at " .. age)
+    end
+    assert(defeatLook(TowerTuning.defeatDelay).close == 1, "dark when the new body arrives")
+    assert(defeatLook(0.3).titleScale > 1 and math.abs(defeatLook(1.5).titleScale - 1) < 0.01, "the title settles")
+    assert(defeatLook(0.6).ash == true)
+end
+
+-- Reduced motion keeps the fades and drops everything that moves.
+for step = 0, 40 do
+    local look = defeatLook(step / 20, true)
+    assert(look.titleScale == 1 and look.ash == false, "moves with reduced motion")
+    assert(look.title == 0 or look.rule == 1, "the line does not grow")
+end
+assert(defeatLook(1, true).title == 1 and defeatLook(2, true).close == 1)
+
+-- The way out starts dark and ends clear.
+assert(Theme.defeatLift(0) == 1 and Theme.defeatLift(10) == 0)
+assert(Theme.defeatLift(0.1) > Theme.defeatLift(0.2))
+
+-- The middle of the screen belongs to the body, on phones and on desktops.
+for _, size in ipairs({{375, 667}, {667, 375}, {812, 375}, {1009, 418}, {1280, 720}, {1920, 1080}, {3440, 1440}}) do
+    local width, height = size[1], size[2]
+    local layout = Theme.defeatLayout(width, height)
+    for _, name in ipairs({"title", "rule", "note"}) do
+        local rect = layout[name]
+        assert(Theme.rectInside(rect, width, height), name .. " outside at " .. width)
+        assert(rect.y + rect.h <= height * 0.4 or rect.y >= height * 0.8, name .. " covers the body at " .. width)
+    end
+    assert(not Theme.rectsOverlap(layout.title, layout.rule), "the line crosses the title at " .. width)
+    -- About 0.72 of the height per capital letter in this font.
+    assert(layout.title.h * 0.8 * 0.72 * #Theme.copy.fallen <= layout.title.w, "the title does not fit at " .. width)
+end
+
+-- Dark and purple, and still easy to read.
+local function brightness(rgb: any): number
+    local function channel(value: number): number
+        local c = value / 255
+        return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+    end
+    return 0.2126 * channel(rgb[1]) + 0.7152 * channel(rgb[2]) + 0.0722 * channel(rgb[3])
+end
+do
+    local void, violet, lilac = Theme.paletteRgb.void, Theme.paletteRgb.violet, Theme.paletteRgb.lilac
+    assert(brightness(void) < 0.01, "the shade is not dark")
+    for _, rgb in ipairs({void, violet, lilac}) do
+        assert(rgb[3] > rgb[1] and rgb[1] > rgb[2], "not purple")
+    end
+    for _, rgb in ipairs({violet, lilac}) do
+        assert((brightness(rgb) + 0.05) / (brightness(void) + 0.05) >= 4.5, "hard to read")
+    end
+end
+
+-- Shop mockup stays deterministic, priced in Gold, and non-monetized.
+assert(Shop.isKnownTab("PowerChests"))
+assert(Shop.isKnownTab("Cosmetics"))
+assert(Shop.isKnownTab("Inventory"))
+assert(Shop.isKnownTab("BuyCoins"))
+assert(not Shop.isKnownTab("Robux"))
+local chests = Shop.offersForTab("PowerChests")
+assert(#chests >= 2)
+assert(chests[1].selectable == false)
+assert(#chests[1].contents >= 1)
+assert(chests[2].selectable == true)
+local cosmetics = Shop.offersForTab("Cosmetics")
+assert(#cosmetics >= 2)
+assert(cosmetics[1].cosmetic == true)
+assert(Shop.formatPrice(40) == "40 Gold")
+assert(string.find(Shop.contentsLine(chests[2]), "Choose one:", 1, true) ~= nil)
+assert(string.find(Shop.buyCoinsCopy().body, "Concept mockup", 1, true) ~= nil)
+assert(Shop.buyCoinsCopy().action == "Unavailable")
+assert(string.find(Shop.previewOnlyCopy(), "not open yet", 1, true) ~= nil)
+assert(Shop.canOpenDuringCombat() == false)
+assert(table.isfrozen(chests[1]))
+assert(table.isfrozen(chests[1].contents))
+assert(table.isfrozen(Shop.tabs))
+assert(table.isfrozen(Shop.tabs[1]))
+assert(Shop.tabs[1].id == "PowerChests")
+local frozenOk = pcall(function()
+    chests[1].priceGold = 1
+end)
+assert(not frozenOk, "shop offers must stay frozen")
+
+assert(Theme.paletteRgb.void[1] == 12 and Theme.paletteRgb.violet[2] == 112)
+assert(Theme.paletteRgb.lilac[3] == 248)
+assert(Theme.paletteRgb.xp[1] > 180 and Theme.paletteRgb.xp[2] > 180)
+assert(Theme.paletteRgb.pearl[1] > 220)
+assert(Theme.panelCornerRadius() >= 16)
+assert(Theme.buttonCornerRadius() >= 12)
+assert(Theme.tabCornerRadius() >= 18)
 
 print("Slice 0 UI checks passed")

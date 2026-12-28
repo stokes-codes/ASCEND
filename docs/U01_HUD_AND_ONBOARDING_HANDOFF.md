@@ -2,7 +2,9 @@
 
 Status: **D04 handoff for Copilot U01**, updated with Joshua’s 27 Dec 2026 **Approved owner decisions** for victory countdown and Skip. Docs only. Not implemented. No Studio playtest has been run.
 
-**27 Dec 2026 combat HUD ruling (Joshua):** keep the compact ability bar and hide the Foes list, text attack-tell box, flag chips, missed-billboard HP rows, and combat Run label during normal Floor 1 fights. Stalker HP stays on world BillboardGui bars. Attack tells stay on pose and the server floor shape. A Boss phase may still show a top-center boss bar. Stunned combat buttons still dim so the disabled state stays readable. This ruling overrides the combat tell-timer, flag, enemy-list, and Run-label HUD rows below until a later owner decision restores them.
+**27 Dec 2026 combat HUD ruling (Joshua):** keep the ability bar and hide the Foes list, text attack-tell box, flag chips, missed-billboard HP rows, and combat Run label during normal Floor 1 fights. Stalker HP stays on world BillboardGui bars. Attack tells stay on pose and the server floor shape. A Boss phase may still show a top-center boss bar. Stunned combat buttons still dim so the disabled state stays readable. This ruling overrides the older combat tell-timer, flag, enemy-list, and Run-label HUD rows.
+
+**27 Dec 2026 owner-approved HUD layout (Joshua):** middle 70% stays clear. Top-right holds coins, LEVEL, and XP. Bottom-left holds HP over mana. Bottom-center holds equipped ability slots only. Top-center holds an understated floor label. Bottom-right holds compact menu / Sanctuary access. Shop opens only on request.
 
 This file tells U01 how to present Slice 0 (Sanctuary + Floor 1) from contracts that already exist on `main` (`d366633`). It does **not** add remotes, state fields, rejection codes, or gameplay rules. It does **not** edit [API_CONTRACTS.md](API_CONTRACTS.md) or Luau. Astra owns the shared run / victory-deadline / Skip contract. U01 binds to that contract after it exists and must not invent a parallel remote.
 
@@ -30,35 +32,34 @@ C16 `released` is on `CombatAction` and `Network/BlockRelease.isValid`. Remotes 
 
 ## 1. HUD wireframe (Slice 0)
 
-Landscape. Keep every combat read inside the device safe area (`GuiService:GetGuiInset()` plus a small margin). Charcoal panels, gold labels, purple accents. Contrast must hold on charcoal / purple / gold.
+Landscape. Keep every combat read inside the device safe area (`GuiService:GetGuiInset()` plus a small margin). Obsidian and charcoal panels, subtle white/silver edges, recessed black tracks, and a restrained black-and-purple mist on the Shop / Sanctuary modal. Purple stays atmospheric. Bright lilac outlines and a flat gold XP bar are out. Contrast must hold on obsidian, ivory, crimson, sapphire, and pearl.
 
 ### Desktop / keyboard
 
 ```text
 +------------------------------------------------------------------+
-| [HP ##########]  Flame     F1  Combat          [Stalker 60/60]   |
-| [MP ######----]  Lv 1      F1-Stalkers         [Stalker 60/60]   |
-|  XP ####------   Gold 0                         tell: Swipe 0.4s |
+|                         FLOOR 1                    40 +          |
+|                                                    LEVEL 1       |
+|                                                    XP ####----   |
 |                                                                  |
-|                         (playfield / tells)                      |
+|                    (playfield / world tells)                     |
 |                                                                  |
-|  [DODGE] [PARRY] [BLOCK] [BASIC] [SWEEP]   flags: DODGE PARRY    |
-|   1.1s     1.4s    HOLD    0.28s   5.0s            BLOCK STUN    |
-|  reject line (one short reason, lower-left, not over the tell)   |
+| [HP ##########]     [BAS][DOD][PAR][BLK][SWP]            [Menu]  |
+| [MP ######----]                                                  |
 +------------------------------------------------------------------+
 ```
 
 | Region | Anchor | Contents |
 |---|---|---|
-| Vitals | Top-left | `health`/`maxHealth`, `mana`/`maxMana`, `powerId`, `level`, `xp`/`xpToNextLevel`, `gold` |
-| Run | Top-center | `floor`, `phase`, `encounterId` when present |
-| Enemies + tell | Top-right | Living `EnemySnapshot` rows; active `CombatTell` |
-| Actions | Bottom-center | Cooldown pips for `Basic`, `Dodge`, `Parry`, `Block`, `Skill1` |
-| Flags | Bottom-right of actions | `isDodging`, `isParrying`, `isBlocking`, `isStunned` as text + shape |
-| Reject | Lower-left | One `ActionRejected` or C12 `RequestRejected` line |
-| Result | Center | Terminal `Cleared` / `Defeat` / `Conquest` only. On `Cleared`: 5-second decreasing/sliding progress bar, remaining countdown, and **Skip** |
+| Progress | Top-right | Dark-obsidian plate: coin badge, `gold`, bold `LEVEL`, pearl/silver XP bar, Sanctuary `+` |
+| Floor | Top-center | Dark-glass `FLOOR n` pill with ivory letter-spaced text |
+| Vitals | Bottom-left | Recessed HP over MP housings; `HP`/`MP` tags and `78 / 100` readouts |
+| Actions | Bottom-center | Recessed ability tiles with keybind pills for `Basic`, `Dodge`, `Parry`, `Block`, `Skill1`. Drawn icons: `Parry` (`F`) is a ring, `Block` (`Q`) is a gothic shield |
+| Menu | Bottom-right | Compact obsidian menu / Sanctuary reopen chip |
+| Reject | Top-center under the floor label | One `ActionRejected` or C12 `RequestRejected` line |
+| Result | Center | Terminal `Cleared` / `Defeat` / `Conquest` only. On `Cleared`: 5-second decreasing/sliding progress bar, remaining countdown, and **Skip**. The countdown and Skip stay inside the Result panel on desktop and mobile |
 
-Sanctuary hides combat action chrome, enemy list, and tell timer. It shows vitals, chosen power, starter cards, and the tower-gate prompt.
+Hidden during normal fights: Foes list, text attack-tell box, flag chips, backup enemy HP rows, and the combat floor/phase Run label. Enemy health stays on world BillboardGui bars. Sanctuary hides combat action chrome. It shows vitals, chosen power, starter cards, and the tower-gate prompt.
 
 ### Mobile / touch (landscape)
 
@@ -66,14 +67,12 @@ Thumbs own the bottom corners. Do not put timing text under the sticks.
 
 ```text
 +------------------------------------------------------------------+
-| HP/MP/power          F1 Combat           enemies + tell timer    |
-|                                                                  |
+|                         FLOOR 1                    coins +       |
+|                                                    LEVEL / XP    |
 |                         (playfield)                              |
 |                                                                  |
-| (move stick)                                      [PARRY] [DODGE]|
-|                                                   [BLOCK] [SWEEP]|
-|                                                   [ BASIC  tap ] |
-| reject line sits above the stick, never on the tell timer        |
+| (move stick)     HP/MP     ability slots                 [Menu]  |
+| reject line sits under the floor label, never over world tells   |
 +------------------------------------------------------------------+
 ```
 
@@ -104,7 +103,7 @@ Connect `StateChanged` and `RunChanged` listeners **before** sending `ChoosePowe
 
 Handshake: the server pushes full `StateChanged` on join and again after a successful `ChoosePower` or `StartRun`. After `StartRun`, the server also pushes `RunChanged`. Join may have `powerId = nil` and no active run.
 
-If listeners are connected and no snapshot arrives after **3 seconds**, C13 allows `RequestSnapshot` (empty or version-only). Rate limit: **1** request per **2** seconds per player. Until that remote exists on the branch, show a waiting state. Do not fill bars from defaults.
+If listeners are connected and no snapshot arrives after **3 seconds**, C13 allows `RequestSnapshot` (empty or version-only). Rate limit: **1** request per **2** seconds per player. The client waits those 3 seconds, then retries the existing `ASCEND.Network.RequestSnapshot` remote on the client cooldown until the first `StateChanged` arrives, the retry bound is reached, or the HUD tears down. Do not spam the remote, invent state, or change the request payload. Until that remote exists on the branch, show a waiting state. Do not fill bars from defaults.
 
 ### `StateChanged` → vitals and flags
 
@@ -152,16 +151,18 @@ On `Cleared`, show the approved 5-second victory countdown and Skip. Remaining t
 
 Drop the row when that `enemyId` leaves `enemies`. Do not keep a client-side corpse bar.
 
-### `CombatTell` → tell timer
+### `CombatTell` → world tell
 
-| Field | HUD widget |
+The text attack-tell box stays hidden. Tells read from pose and the server floor shape.
+
+| Field | Presentation |
 |---|---|
 | `sourceId` | Which enemy (match `enemyId`) |
 | `tellId` | Tell name. Slice 0: `StalkerSwipe`, `StalkerLunge`, `StalkerRecover` |
-| `duration` | Wind-up length the timer counts down |
+| `duration` | Wind-up length of the world tell |
 | `startedAt` | Absolute server start. Remaining = `duration - (workspace:GetServerTimeNow() - startedAt)` |
 
-Presentation clocks follow `startedAt`. Recover tells use pose and a missing damage shape; the HUD may still name `StalkerRecover` so the punish window is obvious.
+Presentation clocks follow `startedAt`. Recover tells use pose and a missing damage shape so the punish window stays obvious.
 
 ### Client → server (U01 sends, never trusts)
 
@@ -180,7 +181,7 @@ Block: press omits `released` or sends `false`; release sends `released = true`.
 
 ## 3. Rejection and error feedback copy
 
-Show **one** short local line. Do not queue a toast backlog. C02: at most **4** `ActionRejected` events per second per player; extras drop. Rejection text must not cover the tell timer. Pair every line with a non-color cue (icon/shape + optional audio). Color is support.
+Show **one** short local line. Do not queue a toast backlog. C02: at most **4** `ActionRejected` events per second per player; extras drop. Rejection text must not cover world tell shapes. Pair every line with a non-color cue (icon/shape + optional audio). Color is support.
 
 ### `ActionRejected`
 
@@ -258,7 +259,7 @@ Rules:
 - Reduced-effects may thin particles. Shapes, poses, pips, and timings stay.
 - Do not use red-versus-green as the only success/fail pair.
 
-Flag glyphs (text required): `DODGE` dash chevron, `PARRY` ring, `BLOCK` shield, `STUN` burst. Health and mana bars also print numbers.
+Flag glyphs (text required): `DODGE` dash chevron, `PARRY` ring, `BLOCK` shield, `STUN` burst. Ability-slot icons use the same defensive language: `Parry` (`F`) is a ring and `Block` (`Q`) is a shield, so the two actions cannot be confused. Health and mana bars also print numbers.
 
 ---
 
@@ -271,7 +272,7 @@ Session power is chosen once. Death and Sanctuary respawn **keep** it. Rejoin or
 1. **Spawn.** Server places the player in Sanctuary. Client already listening. First `StateChanged` may have `powerId = nil`. Show vitals. Hide combat chrome.
 2. **Choose Flame.** Cards: Flame selectable; Lightning and Frost visible as locked Milestone 1 silhouettes, not selectable. Confirm sends `ChoosePower` with `powerId = "Flame"`. Success: next `StateChanged` has `powerId = "Flame"`. Second `ChoosePower` is rejected.
 3. **Enter Floor 1.** Tower gate sends `StartRun` with `modeId = "Solo"`. Success: `RunChanged` with `floor = 1`, `phase = "Combat"`, `encounterId`, `enemies`. Slice 0 `boss` stays empty. Encounter `F1-Stalkers`.
-4. **Fight.** Show enemy bars, tell timer, cooldowns, flags. Two HollowStalkers, then two more. No clear banner while wave 2 has not spawned.
+4. **Fight.** Show world enemy bars, ability cooldowns, HP, mana, floor label, and coins/level. Keep the Foes list, text tell box, flag chips, backup HP rows, and combat Run label hidden. Two HollowStalkers, then two more. No clear banner while wave 2 has not spawned.
 5. **Clear.** `phase = "Cleared"`. Combat chrome clears. Short result. Show a 5-second decreasing/sliding progress bar, the remaining countdown from the server deadline, and **Skip**. At zero, the server returns to Sanctuary. Skip returns immediately. Floor 1 grants **48 XP** and **40 Gold** once, independently of countdown, Skip, and arena lifetime. No shop. No paid Skip.
 6. **Death.** `phase = "Defeat"`. Combat chrome clears. No victory countdown. After **2.0 s** the server respawns in Sanctuary at full health and mana. Flame stays chosen. Failed floor grants **0** XP and **0** Gold. No purchase UI. Target: controllable Sanctuary under 3 seconds from death.
 7. **Retry.** Gate is available again. Same session Flame. `StartRun` `"Solo"`.
@@ -283,7 +284,7 @@ When Milestone 1 is the active gate, Flame, Lightning, and Frost are all selecta
 
 ### First-run prompts (short, skippable)
 
-Keep prompts to one line, lower-center, never over the tell timer:
+Keep prompts to one line, lower-center, never over world tell shapes:
 
 1. Sanctuary, no power: `Choose Flame`.
 2. Flame chosen: `Enter the tower`.

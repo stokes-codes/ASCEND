@@ -5,13 +5,14 @@ root = Path(__file__).resolve().parents[1]
 ui = (root / "src/client/Controllers/Slice0UI.luau").read_text()
 state = (root / "src/client/UI/Slice0UIState.luau").read_text()
 theme = (root / "src/client/UI/Slice0UITheme.luau").read_text()
+shop = (root / "src/client/UI/Slice0Shop.luau").read_text()
 
 assert 'skipButton.Size = UDim2.new(0, 108, 0, 52)' in ui, "Skip target is not at least 48px tall"
 assert "skipConstraint.MinSize = Vector2.new(48, 48)" in ui, "Skip minimum size is missing"
 assert "findCanonicalNetworkRemote" in ui, "Canonical Network remote lookup is missing"
 assert "network:FindFirstChild(name)" in ui, "Canonical remotes are not read from ASCEND.Network"
 assert 'skipReturnRemote = findAscendRemote("SkipReturn")' not in ui, "SkipReturn still uses the root fallback"
-assert 'if fromNetwork and parent.Name == "SkipReturn" then skipReturnRemote = parent end' in ui
+assert 'parent.Name == "SkipReturn"' in ui and "skipReturnRemote = parent" in ui
 assert "UIState.isSkipRequestRejected(snapshot)" in ui
 assert "skipPendingRunId = nil" in ui
 assert "isRewardSettlementSnapshot" in state
@@ -20,7 +21,7 @@ assert 'return "ASCEND.Network.SkipReturn"' in state
 assert 'return "ASCEND.Network.RequestSnapshot"' in state
 assert 'findCanonicalNetworkRemote("RequestSnapshot")' in ui
 assert 'findCanonicalNetworkRemote("SkipReturn")' in ui
-assert 'if fromNetwork and parent.Name == "RequestSnapshot" then requestSnapshotRemote = parent end' in ui
+assert 'parent.Name == "RequestSnapshot"' in ui and "requestSnapshotRemote = parent" in ui
 assert "UIState.canSendSnapshotRequest" in ui
 assert "UIState.victoryRecoveryReturned" in ui
 assert "UIState.isVictoryRecoveryState" in ui
@@ -62,7 +63,42 @@ assert 'run.phase == "Boss"' in ui
 assert "progressLabel" in ui
 assert "Emblem" in ui
 assert "StarterBadge" in ui
-assert 'Theme.styleButton(gate, "ember")' in ui
+assert 'Theme.styleButton(gate, "violet")' in ui
+assert "void" in theme and "violetDeep" in theme and "lilac" in theme
+assert "pearl" in theme and "edge" in theme and "mist" in theme
+assert 'xp = table.freeze({ 214, 216, 220 })' in theme
+assert "function Theme.styleMistPanel" in theme
+assert "function Theme.styleGlassPill" in theme
+assert "function Theme.vitalReadout" in theme
+assert 'name .. "Tag"' in ui
+assert '"HP"' in ui and '"MP"' in ui
+assert "KeybindPill" in ui
+assert "Theme.paintActionIcon" in ui
+assert "function Theme.paintActionIcon" in theme
+assert 'Parry = "ring"' in theme
+assert 'Block = "shield"' in theme
+assert 'kind == "ring"' in theme
+assert "function Theme.rememberActionIconFadeTargets" in theme
+assert "Theme.rememberActionIconFadeTargets(icon)" in theme
+assert "icon:GetDescendants()" not in theme.split("function Theme.setActionIconFade", 1)[1].split("function Theme.shopTabsTop", 1)[0]
+assert 'Theme.applyStroke(track, "silverDeep", 1)' not in ui
+assert "trackStroke.Color = silver" in ui
+assert "function UIState.shouldRequestInitialSnapshot" in state
+assert "function UIState.shouldKeepInitialSnapshotRetry" in state
+assert "UIState.shouldRequestInitialSnapshot" in ui
+assert "UIState.shouldKeepInitialSnapshotRetry" in ui
+assert "task.delay(3, function()" not in ui
+assert 'snapshotRemote:FireServer({ version = 1 })' in ui
+assert "function Theme.resultChromeLayout" in theme
+assert "function Theme.resultChromeFits" in theme
+assert "Theme.resultChromeLayout" in ui
+assert "resultConstraint.MinSize" in ui
+assert "function Theme.shopTabsTop" in theme
+assert "Theme.shopTabsTop(layout.shop.h)" in ui
+assert "function Theme.playTabSwap" in theme
+assert "function Theme.styleTab" in theme
+assert 'Theme.styleButton(shopAction, "violet")' in ui
+assert 'Theme.styleButton(shopAction, "ember")' not in ui
 assert "BillboardGui" in ui
 assert "ASCENDEnemyBar" in ui
 assert "enemyPanel.AutomaticSize" in ui
@@ -74,12 +110,38 @@ assert "card.Selectable = false" in ui
 assert "refreshEnemyFallback" in ui
 assert "Theme.foeTitle" in ui
 assert "actions.BackgroundTransparency = 1" in ui
-assert "actionsConstraint.MaxSize = Vector2.new(280, 48)" in ui
+assert "actionsConstraint.MaxSize = Vector2.new(340, 64)" in ui
 assert "flags.Visible = false" in ui
 assert "paintStun(state.isStunned)" in ui
 assert "enemyPanel.Visible = inCombat and bossLabel.Visible" in ui
 assert 'parent.Name == "CombatTell"' not in ui
 assert "runPanel.Visible = false" in ui
+assert "CooldownRadial" in ui
+assert 'shopPlus.Name = "ShopPlus"' in ui
+assert 'shopPanel.Name = "Shop"' not in ui
+assert 'createPanel(gui, "Shop"' in ui
+assert "PowerChests" in shop
+assert "BuyCoins" in shop
+assert "MarketplaceService" not in ui
+assert "MarketplaceService" not in shop
+assert "ProcessReceipt" not in ui
+assert "ProcessReceipt" not in shop
+assert "reject.Visible = true" not in ui
+assert "selectShopOffer" in ui
+assert "restyleShopCards" in ui
+assert "shopOfferCards[offer.id] = card" in ui
+assert "if latestRun ~= nil or isActiveCombat() then" in ui
+assert "function Shop.canOpenDuringCombat" in shop
+assert "shopPlus.Visible = inSanctuary" in ui
+assert "table.freeze(OFFERS)" in shop
+assert "Nothing is random." in shop
+assert "The shop is not open yet." in shop
+assert "MouseButton1Down:Connect" not in theme
+assert "MouseButton1Up:Connect" not in theme
+assert "GuiService.SelectedObject = if powerChosen then gate else flame" in ui
+assert "layout.menu" in ui
+assert "Theme.sanctuaryCardBand" in ui
+assert "FLOOR" in theme
 assert "LastInputTypeChanged" in ui
 assert "Theme.keybindLabel" in ui
 assert "CooldownSweep" in ui
@@ -106,4 +168,31 @@ assert "function Theme.rectsOverlap" in theme
 assert "function Theme.rectInside" in theme
 assert "Choose Flame" in theme
 assert "Enter the tower" in theme
+
+# Click, open, and shrink-close motion stay on the client UI helpers.
+assert "function Theme.bindClickMotion" in theme
+assert "function Theme.playPanelOpen" in theme
+assert "function Theme.playPanelClose" in theme
+assert "function Theme.hidePanelNow" in theme
+assert "function Theme.forcePanelHidden" in theme
+assert "function Theme.cancelTween" in theme
+assert "Theme.hidePanelNow(reject)" in ui
+assert "function Theme.closeButtonOverlapsStats" in theme
+assert "function Theme.hudKeepsPlayfieldClear" in theme
+assert "function Theme.sanctuaryCardBand" in theme
+assert "require(script.Parent.Parent.UI.Slice0Shop)" in ui
+assert "function Theme.reducedMotionEnabled" in theme
+assert "function Theme.requestPanelOpen" in theme
+assert "function Theme.requestPanelClose" in theme
+assert "function Theme.completePanelMotion" in theme
+assert "Theme.panelCloseToScale()" in theme
+assert "Theme.bindClickMotion(button)" in ui
+assert "Theme.playPanelOpen(sanctuary)" in ui
+assert "Theme.playPanelClose(sanctuary)" in ui
+assert "Theme.playPanelClose(resultPanel)" in ui
+assert 'sanctuaryClose.Name = "Close"' in ui
+assert 'sanctuaryClose.Text = "X"' in ui
+assert "sanctuaryCloseConstraint.MinSize = Vector2.new(48, 48)" in ui
+assert 'sanctuaryReopen.Name = "SanctuaryReopen"' in ui
+assert "skipButton.Visible = hasReturnDeadline" in ui
 print("U01 source checks passed")
