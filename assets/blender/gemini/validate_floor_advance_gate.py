@@ -61,6 +61,15 @@ def main() -> None:
     s = fg.blockout_summary()
     if s["feetMinZ"] != 0.0:
         fail(f"feetMinZ={s['feetMinZ']} != 0.0")
+    if s.get("robloxModelName") != "Gate" or s.get("veilPartName") != "Veil":
+        fail("expected robloxModelName='Gate' and veilPartName='Veil' for v30 portal animation")
+    veil = s["parts"].get("Veil")
+    if veil is None:
+        fail("missing required 'Veil' part")
+    if veil["bboxMinBlender"][2] != 0.0:
+        fail(f"Veil must start at Z=0.0 ground, got {veil['bboxMinBlender'][2]}")
+    if veil["textured"]:
+        fail("Veil must stay untextured for clean runtime tinting/fading")
     if s["openingWidthStuds"] < 6.5 or s["openingHeightStuds"] < 10.0:
         fail("walkable opening too small")
     if s["plannedTriangles"] > fg.TRIANGLE_BUDGET:

@@ -5,8 +5,8 @@ readable gothic stone archway tuned around the server's 4-stud ground trigger ra
   - Walkable clear opening: 7.2 studs wide x 10.6 studs tall (no snagging on approach or jump).
   - Grounded stepped plinth resting strictly at Z = 0.000.
   - Pure-Python deterministic 256x256 PBR PNGs packed inside .blend/.glb (4 maps total).
-  - Separate untextured pure-white GateSealGlow and GateThreshold meshes so runtime/VFX can show
-    locked, open, and crossed states cleanly without touching tellGold (#F5C542).
+  - Separate untextured pure-white GateSealGlow and flat ground-starting Veil meshes so runtime/VFX can
+    show locked, open, crossing, and crossed states cleanly without touching tellGold (#F5C542).
 
 Self-contained: zero third-party deps, zero use_auto_smooth, zero recalc_face_normals.
 
@@ -118,14 +118,14 @@ PART_SPECS: tuple[GatePartSpec, ...] = (
         note="untextured inner rune-band trim; tint/dim per locked/open/crossed state",
     ),
     GatePartSpec(
-        "GateThreshold",
-        (-3.55, -0.06, 0.48),
-        (3.55, 0.06, 10.55),
+        "Veil",
+        (-3.55, -0.04, 0.00),
+        (3.55, 0.04, 10.55),
         24,
         False,
         True,
         "#C3A2F0",
-        note="thin non-colliding translucent portal sheet (hide on locked/replay)",
+        note="thin flat portal sheet named Veil inside Gate model; faces entrance (-Y), starts at Z=0.000 ground",
     ),
 )
 
@@ -158,6 +158,8 @@ def blockout_summary() -> dict[str, Any]:
     return {
         "assetId": "floor_advance_gate_v1",
         "displayName": "Gothic Floor-Advance Gate v1 (Floors 1-4)",
+        "robloxModelName": "Gate",
+        "veilPartName": "Veil",
         "status": "EXECUTABLE_SCRIPT_UNTESTED_IN_BLENDER",
         "facingBlender": "-Y",
         "units": "1 Blender unit = 1 Roblox stud (Z up)",
@@ -436,10 +438,10 @@ def _build_gate(mats: dict[str, Any], col: Any) -> list[Any]:
         _add_box(bm, (side * 1.98, 0.0, 11.18), (3.55, 0.16, 0.14), (0.0, side * 0.46, 0.0), mat_idx=0)
     objs.append(_finalize_obj("GateSealGlow", bm, (mats["seal_glow"],), col))
 
-    # GateThreshold (thin translucent sheet)
+    # Veil (thin flat portal sheet facing entrance -Y, starting strictly at Z=0.000 ground)
     bm = bmesh.new()
-    _add_box(bm, (0.0, 0.0, 5.50), (7.05, 0.08, 10.05), mat_idx=0)
-    objs.append(_finalize_obj("GateThreshold", bm, (mats["threshold"],), col))
+    _add_box(bm, (0.0, 0.0, 5.275), (7.10, 0.08, 10.55), mat_idx=0)
+    objs.append(_finalize_obj("Veil", bm, (mats["threshold"],), col))
     return objs
 
 
