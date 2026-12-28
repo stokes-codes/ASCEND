@@ -50,3 +50,20 @@ collar normals, arch orientation, lectern and vault attachments. After owner
 approval for private Studio import, check facing, pivots, individual warning
 tints, ramp traversal without jumping, rail blocking at retreat height, camera
 clearance, spawn visibility, reset and two independent clients.
+
+## Rebuilt pack comparison
+
+On the subsequent local outputs, AshCantor v4 had 2,836 placed triangles
+and VaultWarden v4 had 3,160. Both passed. The room count is the sum of
+indexed triangles over each placed node in the room and roof GLBs. Every
+placement must also match its individual kit module's triangle count.
+
+| Local room | Room + roof | One copy of each kit module | Manifest estimate |
+|---|---:|---:|---:|
+| Muted Nave v4 | 2,552 + 252 = 2,804 | 656 | 9,380 |
+| Reliquary Span v3 | 1,968 + 180 = 2,148 | 516 | 6,664 |
+
+Use the room plus roof total against the 18,000 cap. The estimate uses
+planned module weights. A module count match cannot prove identical topology.
+All 16 synthetic mutations of the four rebuilt manifests were rejected,
+including unknown module IDs. No imports or renderer performance tests.

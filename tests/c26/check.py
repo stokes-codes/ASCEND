@@ -45,6 +45,7 @@ for arg in sys.argv[1:]:
     files = data.get("files", data.get("exports"))
     failures = [(files, "blend", "missing.blend")]
     if "roomGlb" in files:
+        failures.append((data["placements"][0], "moduleId", "unknown"))
         failures.extend([(data, "collisionProxies", []), (files, "roofGlb", files["roomGlb"]),
                          (data, "measuredTotalTriangles", 1)])
     else:

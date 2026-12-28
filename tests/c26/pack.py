@@ -173,6 +173,7 @@ def validate(path):
     m = json.loads(path.read_text())
     key = m["assetId"]
     budget = LIMIT[key]
+    detail = ""
     files = m["exports"] if key == WARDEN else m["files"]
     with export(root, files["blend"], ".blend").open("rb") as blend:
         require(blend.read(8).startswith((b"BLENDER", b"\x28\xb5\x2f\xfd")), "blend header")
@@ -191,8 +192,16 @@ def validate(path):
             counts.update(pieces)
         require(len(counts) == len(m["placements"]) == m["placedInstanceCount"]
                 and sum(counts.values()) == m["measuredTotalTriangles"], "room totals")
+        kit = {}
         for module in m["modules"]:
-            glb(export(root, files["kit"][module["moduleId"]], ".glb"))
+            mid = module["moduleId"]
+            require(mid not in kit, "duplicate module")
+            piece, _ = glb(export(root, files["kit"][mid], ".glb"))
+            kit[mid] = sum(piece.values())
+        require(kit.keys() == files["kit"].keys(), "kit membership")
+        for row in m["placements"]:
+            require(counts[row["instanceName"]] == kit[row["moduleId"]], "placed mesh vs kit")
+        detail = f", {sum(kit.values())} triangles for one of each kit module"
     else:
         counts, origins = glb(export(root, files["glb"], ".glb"))
         actor(m, counts, origins)
@@ -203,7 +212,7 @@ def validate(path):
                 require(png.read(8) == b"\x89PNG\r\n\x1a\n", "PNG header")
     total = sum(counts.values())
     require(total <= budget, "triangle budget")
-    return f"{key} {len(counts)} mesh instances, {total}/{budget} triangles"
+    return f"{key} {len(counts)} mesh instances, {total}/{budget} placed triangles{detail}"
 
 
 def inspect(path):

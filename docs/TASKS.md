@@ -13,6 +13,7 @@
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
+| C26 asset QA | Original Astra | Draft | [Pack checks](../tests/c26/README.md) passed four rebuilt exports and rejected 16 synthetic mutations. Studio and texture checks pending. |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
 
 Owner approves each milestone.
@@ -464,9 +465,3 @@ the locked actions as `Unavailable`; no new combat keys were bound. Headless
 `tests/animation.luau` covers every new clip, flourish, reduced motion, table
 reuse, and regression of the unlocked poses. Studio visual preview and
 playtest remain open. Live Bootstrap stays inactive.
-
-### C26 asset staging — Original Astra
-
-[Offline export checks](../tests/c26/README.md) passed on four local Blender
-packs and rejected 14 synthetic mutations. Visual corrections, baked maps and
-authorized Studio import, collision and device checks remain pending.
