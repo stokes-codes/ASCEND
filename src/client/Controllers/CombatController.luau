@@ -480,13 +480,15 @@ function CombatController.new(): Controller
         finish = { root = body.root, blocks = blocks, from = from, startedAt = os.clock(), stage = "" }
     end
 
-    local function showFinish(now: number)
+    local function showFinish(body: Body?, now: number)
         local current = finish
         if not current then
             return
         end
-        local stage = DefeatMotion.stage(now - current.startedAt, GuiService.ReducedMotionEnabled)
-        if stage == "Limp" or defeat then
+        local stage = DefeatMotion.stage(now - current.startedAt, GuiService.ReducedMotionEnabled, DefeatMotion.FINISH)
+        -- A reset or a new body ends it early: the drawing shows the old one.
+        local isGone = not body or body.root ~= current.root
+        if stage == "Limp" or defeat or isGone then
             finish = nil
             if not defeat then
                 ImpactFrame.hide()
@@ -541,7 +543,7 @@ function CombatController.new(): Controller
             send(due)
         end
         local body = getBody()
-        showFinish(now)
+        showFinish(body, now)
         if showDefeat(body, now) then
             dash, facing, playing = nil, nil, nil
             PowerFlourish.leave(flourish)
