@@ -128,6 +128,19 @@ to Sanctuary hides the reject panel through the motion runtime so a stale
 open/close cannot flash it back. Studio click/open/close play remains unrun.
 Live Bootstrap stays inactive.
 
+### U01 obsidian HUD craft follow-up
+
+Client UI only. HUD and Shop chrome drop bright lilac/violet outlines for
+obsidian plates, recessed charcoal tracks, and subtle white/silver edges.
+Purple stays as a dark mist on the Sanctuary and Shop modal. The gold XP bar
+is replaced with a pearl/silver fill. HP/MP bars use tagged readouts, ability
+slots use keybind pills, and `Shop.tabs` entries are frozen. Defeat-screen
+violet tokens stay intact for `DefeatScreen.luau`. C13 node names and
+`LEVEL` / coin / XP text formats stay compatible. Live Bootstrap stays
+inactive. Studio playtest remains unrun.
+Follow-up: ability slots use drawn sword, dash, shield, diamond, and cross
+icons, and the compact Shop tab strip sits below the 48×48 close button.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
@@ -313,3 +326,30 @@ unchanged. No Studio playtest is claimed.
 - [x] Align the C13 observer with the #66 Progress panel and check displayed
   level, coins and XP after return. Use bounded waits for session remotes.
   Mock HUD checks passed. Studio timing evidence remains open.
+
+### A02 integration — Original Astra
+
+- [x] [Map dependencies and blockers](M1_INTEGRATION.md) and simulate repeat
+  wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
+- [ ] Capture solo and two-client Studio evidence, device measurements and
+  durable admission coverage. Keep live activation off.
+
+### Floor 1 Stalker attack motion — draft
+
+Client-only `Weld.C1` follow-through for HollowStalker swipe and lunge. Player
+attack swings, `PlayerMotion.luau`, server tell timing, `StalkerPose` shapes,
+`StalkerBody.luau`, Bootstrap and Slice0UI stay unchanged. Headless
+`tests/animation.luau` covers tell cleanliness, distinct recover arcs, reduced
+motion, interrupt continuity and table reuse. Studio visual preview and
+playtest remain open. Live Bootstrap stays inactive.
+
+### Client floor-cleared flourish — draft
+
+Client-only `Motor6D.Transform` overhaul of the next-floor / floor-cleared cue.
+The flourish waits for `Cleared` / `Conquest`, plays a three-beat brace, surge
+and ascent settle, and uses distinct 25-floor checkpoint poses. Sanctuary
+reset and character replacement clear the cue and do not replay it. Death
+animation, attack swings, Stalker motion, remotes, Types and live Bootstrap
+are unchanged. Headless animation tests cover the beats, checkpoints, reduced
+motion and pose-table reuse. Studio visual preview and playtest remain open.
+Live Bootstrap stays inactive.

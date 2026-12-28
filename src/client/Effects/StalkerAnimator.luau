@@ -24,19 +24,12 @@ type Actor = {
     position: Vector3,
     speed: number,
     fall: Fall?,
+    input: StalkerMotion.Input,
 }
 
 local actors: { [Model]: Actor } = {}
 local seeds = 0
 local started = false
--- Reused every PreRender so each Stalker step does not allocate a new input table.
-local motionInput: StalkerMotion.Input = {
-    deltaTime = 0,
-    speed = 0,
-    pose = "Idle",
-    age = 100,
-    reduced = false,
-}
 
 -- Nil until every limb has arrived from the server.
 local function newActor(model: Model): Actor?
@@ -55,7 +48,13 @@ local function newActor(model: Model): Actor?
     end
     seeds += 1
     return {
-        root = root, limbs = limbs, state = StalkerMotion.new(seeds), position = root.Position, speed = 0, fall = nil,
+        root = root,
+        limbs = limbs,
+        state = StalkerMotion.new(seeds),
+        position = root.Position,
+        speed = 0,
+        fall = nil,
+        input = { deltaTime = 0, speed = 0, pose = "Idle", age = 100, reduced = false },
     }
 end
 
@@ -68,22 +67,22 @@ local function upperBody(motion: StalkerMotion.Motion): CFrame
 end
 
 -- Turns a limb around the end that joins the body.
-local function swing(part: BasePart, degrees: number, fromTop: boolean): CFrame
+local function swing(part: BasePart, pitch: number, yaw: number, roll: number, fromTop: boolean): CFrame
     local joint = CFrame.new(0, part.Size.Y / 2 * (if fromTop then 1 else -1), 0)
-    return joint * CFrame.Angles(math.rad(degrees), 0, 0) * joint:Inverse()
+    return joint * CFrame.Angles(math.rad(pitch), math.rad(yaw), math.rad(roll)) * joint:Inverse()
 end
 
 local function limbSwing(name: string, part: BasePart, motion: StalkerMotion.Motion): CFrame
     if name == "Head" then
-        return swing(part, motion.head, false)
+        return swing(part, motion.head, motion.headYaw, motion.headRoll, false)
     elseif name == "LeftArm" then
-        return swing(part, motion.leftArm, true)
+        return swing(part, motion.leftArm, motion.leftArmYaw, motion.leftArmRoll, true)
     elseif name == "RightArm" then
-        return swing(part, motion.rightArm, true)
+        return swing(part, motion.rightArm, motion.rightArmYaw, motion.rightArmRoll, true)
     elseif name == "LeftLeg" then
-        return swing(part, motion.leftLeg, true)
+        return swing(part, motion.leftLeg, 0, 0, true)
     elseif name == "RightLeg" then
-        return swing(part, motion.rightLeg, true)
+        return swing(part, motion.rightLeg, 0, 0, true)
     end
     return CFrame.identity
 end
@@ -150,12 +149,14 @@ local function step(deltaTime: number)
         local speed = moved.Magnitude / math.max(deltaTime, 1e-3)
         -- The server's updates arrive unevenly, so the speed is averaged over about a tenth of a second.
         actor.speed += ((if speed > MAX_SPEED then 0 else speed) - actor.speed) * math.min(deltaTime * 10, 1)
-        motionInput.deltaTime = deltaTime
-        motionInput.speed = actor.speed
-        motionInput.pose = tostring(model:GetAttribute("Pose") or "Idle")
-        motionInput.age = serverNow - (tonumber(model:GetAttribute("SpawnedAt")) or -math.huge)
-        motionInput.reduced = GuiService.ReducedMotionEnabled
-        show(actor, StalkerMotion.step(actor.state, motionInput))
+        local input = actor.input
+        input.deltaTime = deltaTime
+        input.speed = actor.speed
+        local pose = model:GetAttribute("Pose")
+        input.pose = if type(pose) == "string" then pose else "Idle"
+        input.age = serverNow - (tonumber(model:GetAttribute("SpawnedAt")) or -math.huge)
+        input.reduced = GuiService.ReducedMotionEnabled
+        show(actor, StalkerMotion.step(actor.state, input))
     end
 end
 

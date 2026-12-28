@@ -2,6 +2,7 @@
 -- The movement a Stalker shows between and on top of the server's poses: breathing, walking, follow-through, stagger,
 -- hits, rising and falling. Plain numbers, no Roblox instances. StalkerAnimator puts them on the body.
 -- A tell belongs to the server: a hit flinch stops at once, and the other added motion fades to 0 while one is shown.
+-- The strike itself is the server's blend into StalkerRecover. This file draws the slash or slam on top of that.
 local MotionMath = require("./MotionMath")
 
 local TAU = math.pi * 2
@@ -16,19 +17,27 @@ local FADE_OUT, FADE_IN = 0.18, 0.25
 local START_WALKING = 0.2
 local RISE_SECONDS, RISE_DEPTH = 0.6, 3.4
 local FLINCH = 16
+-- Recover lasts 0.45 s on the server. The slash or slam lives in that window, then settles.
+local STRIKE = 0.12
+local SETTLE_AT = 0.24
+local SETTLE = 0.21
+local STAND_AT = 0.16
+local STAND = 0.29
 
 export type Motion = {
     -- Upper body in degrees. Positive pitch leans back, like `lean` in StalkerPose.
     pitch: number, roll: number, yaw: number,
     -- Studs the upper body sinks, and studs the whole body is moved up.
     drop: number, rise: number,
-    -- Degrees each limb swings forward.
-    head: number, leftArm: number, rightArm: number, leftLeg: number, rightLeg: number,
+    -- Degrees each limb swings. Pitch is forward. Yaw and roll turn a shoulder or the neck.
+    head: number, headYaw: number, headRoll: number,
+    leftArm: number, rightArm: number, leftArmYaw: number, rightArmYaw: number, leftArmRoll: number, rightArmRoll: number,
+    leftLeg: number, rightLeg: number,
     -- 0 is the server's chest light, 1 is invisible.
     dim: number,
 }
 export type State = {
-    time: number, stride: number, walk: number, pose: string, before: string,
+    time: number, stride: number, walk: number, pose: string, before: string, attack: string,
     free: number, recover: number, recoverAge: number, stagger: number, staggerAge: number, flinchAge: number,
     motion: Motion,
 }
@@ -37,13 +46,15 @@ export type Input = { deltaTime: number, speed: number, pose: string, age: numbe
 local function blank(): Motion
     return {
         pitch = 0, roll = 0, yaw = 0, drop = 0, rise = 0,
-        head = 0, leftArm = 0, rightArm = 0, leftLeg = 0, rightLeg = 0, dim = 0,
+        head = 0, headYaw = 0, headRoll = 0,
+        leftArm = 0, rightArm = 0, leftArmYaw = 0, rightArmYaw = 0, leftArmRoll = 0, rightArmRoll = 0,
+        leftLeg = 0, rightLeg = 0, dim = 0,
     }
 end
 
 local function new(seed: number): State
     return {
-        time = seed * 1.3, stride = seed * 2.4, walk = 0, pose = "Idle", before = "Idle",
+        time = seed * 1.3, stride = seed * 2.4, walk = 0, pose = "Idle", before = "Idle", attack = "",
         free = 1, recover = 0, recoverAge = 0, stagger = 0, staggerAge = 0, flinchAge = math.huge,
         motion = blank(),
     }
@@ -53,12 +64,59 @@ local function flinch(state: State)
     state.flinchAge = 0
 end
 
+-- How far through the slash or slam, and how far into standing back up. Both stay in 0..1.
+local function recoverShape(age: number): (number, number)
+    local strike = MotionMath.smooth(age / STRIKE)
+    local settle = MotionMath.smooth((age - SETTLE_AT) / SETTLE)
+    local live = strike * (1 - settle)
+    local stand = MotionMath.smooth((age - STAND_AT) / STAND)
+    return live, stand
+end
+
+-- Cross-body claw slash. The right arm is the cut; the left arm counters.
+local function swipe(motion: Motion, live: number, stand: number, scale: number)
+    motion.yaw += 40 * live * scale
+    motion.roll -= 12 * live * scale
+    motion.pitch += (-7 * live + 14 * stand) * scale
+    motion.drop += 0.32 * live * scale
+    motion.head += 10 * live * scale
+    motion.headYaw += 18 * live * scale
+    motion.headRoll -= 6 * live * scale
+    motion.rightArm += 26 * live * scale
+    motion.rightArmYaw -= 52 * live * scale
+    motion.rightArmRoll -= 16 * live * scale
+    motion.leftArm -= 14 * live * scale
+    motion.leftArmYaw += 24 * live * scale
+    motion.leftArmRoll += 10 * live * scale
+    motion.leftLeg += 16 * live * scale
+    motion.rightLeg -= 14 * live * scale
+end
+
+-- Two-armed pounce and slam. Distinct from the swipe: little yaw, deep pitch, both arms rake.
+local function lunge(motion: Motion, live: number, stand: number, scale: number)
+    motion.pitch += (-24 * live + 12 * stand) * scale
+    motion.drop += 0.62 * live * scale
+    motion.yaw += 5 * live * scale
+    motion.roll += 6 * live * scale
+    motion.head -= 14 * live * scale
+    motion.headYaw += 4 * live * scale
+    motion.leftArm += 32 * live * scale
+    motion.rightArm += 34 * live * scale
+    motion.leftArmYaw -= 30 * live * scale
+    motion.rightArmYaw += 30 * live * scale
+    motion.leftArmRoll -= 8 * live * scale
+    motion.rightArmRoll += 8 * live * scale
+    motion.leftLeg += 12 * live * scale
+    motion.rightLeg += 12 * live * scale
+end
+
 local function step(state: State, input: Input): Motion
     local deltaTime = input.deltaTime
     if input.pose ~= state.pose then
         state.before, state.pose = state.pose, input.pose
         if input.pose == "StalkerRecover" then
             state.recover, state.recoverAge = 1, 0
+            state.attack = if state.before == "StalkerLunge" then "StalkerLunge" else "StalkerSwipe"
         elseif input.pose == "Stagger" then
             state.stagger, state.staggerAge = 1, 0
         end
@@ -67,7 +125,9 @@ local function step(state: State, input: Input): Motion
     local isTell = state.pose == "StalkerSwipe" or state.pose == "StalkerLunge"
     local fade = deltaTime / FADE_OUT
     state.time += deltaTime
-    state.recoverAge += deltaTime
+    if state.pose == "StalkerRecover" then
+        state.recoverAge += deltaTime
+    end
     state.staggerAge += deltaTime
     state.flinchAge += deltaTime
     state.free = MotionMath.approach(state.free, if idle then 1 else 0, if idle then deltaTime / FADE_IN else fade)
@@ -94,18 +154,27 @@ local function step(state: State, input: Input): Motion
     motion.rise = 0
     -- Low while it waits, up while it hunts.
     motion.head = free * MotionMath.mix(-10 + breath * 1.5, 5, walk)
+    motion.headYaw = 0
+    motion.headRoll = 0
     motion.leftArm = -swing * LEFT_ARM
     motion.rightArm = swing * RIGHT_ARM
+    motion.leftArmYaw = 0
+    motion.rightArmYaw = 0
+    motion.leftArmRoll = 0
+    motion.rightArmRoll = 0
     motion.leftLeg = swing * LEFT_STEP
     motion.rightLeg = -swing * RIGHT_STEP
     motion.dim = free * (1 - walk) * 0.15 * (1 + breath)
 
-    -- The swing carries the body round. After that it pushes itself up, but stays bent until the opening ends.
+    -- The server's recover pose is the strike. This is the slash or slam that rides on it, then the stand-up.
     if state.recover > 0 then
-        if state.before == "StalkerSwipe" then
-            motion.yaw += state.recover * 22 * math.sin(math.pi * math.min(state.recoverAge / 0.3, 1))
+        local live, stand = recoverShape(state.recoverAge)
+        local scale = state.recover * (if input.reduced then 0.5 else 1)
+        if state.attack == "StalkerLunge" then
+            lunge(motion, live, stand, scale)
+        else
+            swipe(motion, live, stand, scale)
         end
-        motion.pitch += state.recover * 14 * MotionMath.smooth((state.recoverAge - 0.15) / 0.3)
     end
     if state.stagger > 0 and not input.reduced then
         local age = state.staggerAge
@@ -124,13 +193,29 @@ local function step(state: State, input: Input): Motion
     return motion
 end
 
+local fallen = blank()
+
 -- A dead Stalker folds forward. `progress` runs from 0 to 1 over the server's fade.
 local function collapse(progress: number): Motion
     local part = math.clamp(progress, 0, 1) ^ 2
-    return {
-        pitch = -70 * part, roll = 0, yaw = 0, drop = 1.5 * part, rise = 0,
-        head = -20 * part, leftArm = 40 * part, rightArm = 40 * part, leftLeg = 0, rightLeg = 0, dim = 0,
-    }
+    fallen.pitch = -70 * part
+    fallen.roll = 0
+    fallen.yaw = 0
+    fallen.drop = 1.5 * part
+    fallen.rise = 0
+    fallen.head = -20 * part
+    fallen.headYaw = 0
+    fallen.headRoll = 0
+    fallen.leftArm = 40 * part
+    fallen.rightArm = 40 * part
+    fallen.leftArmYaw = 0
+    fallen.rightArmYaw = 0
+    fallen.leftArmRoll = 0
+    fallen.rightArmRoll = 0
+    fallen.leftLeg = 0
+    fallen.rightLeg = 0
+    fallen.dim = 0
+    return fallen
 end
 
 return table.freeze({ new = new, step = step, flinch = flinch, collapse = collapse })

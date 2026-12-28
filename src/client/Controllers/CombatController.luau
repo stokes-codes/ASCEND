@@ -96,8 +96,8 @@ function CombatController.new(): Controller
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance } }? = nil
     local motion = PlayerMotion.new()
-    local motionCharacter: Model? = nil
-    -- Reused every pose frame so Block, Parry and hit cues do not allocate a new input table.
+    local posedCharacter: Model? = nil
+    -- Reused every pose frame so the flourish does not allocate a new input table.
     local motionInput: PlayerMotion.Input = {
         deltaTime = 0,
         forward = 0,
@@ -367,17 +367,15 @@ function CombatController.new(): Controller
         if not body then
             dash, facing, playing = nil, nil, nil
             poseCache = nil
-            motion = PlayerMotion.new()
-            motionCharacter = nil
-            table.clear(layers)
+            posedCharacter = nil
+            PlayerMotion.leaveRun(motion)
             stopGuard()
             return
         end
-        if motionCharacter ~= body.character then
-            motion = PlayerMotion.new()
-            motionCharacter = body.character
-            table.clear(layers)
-            poseCache = nil
+        if posedCharacter ~= body.character then
+            -- A replacement character, including the Sanctuary respawn, must not keep a leftover floor cue.
+            PlayerMotion.leaveRun(motion)
+            posedCharacter = body.character
         end
         local root, humanoid = body.root, body.humanoid
         local current = dash
@@ -494,6 +492,7 @@ function CombatController.new(): Controller
         if type(update) ~= "table" or type(update.enemies) ~= "table" then
             return
         end
+        PlayerMotion.watchRun(motion, update)
         if update.runId ~= runId then
             runId = update.runId
             gate = ActionGate.new()
@@ -516,6 +515,8 @@ function CombatController.new(): Controller
         elseif not fighting then
             letGo()
             gate.queued = nil
+            -- A leftover attack pose would sit on top of the floor-cleared flourish.
+            playing = nil
         end
     end
 
