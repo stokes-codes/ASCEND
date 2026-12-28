@@ -464,3 +464,9 @@ the locked actions as `Unavailable`; no new combat keys were bound. Headless
 `tests/animation.luau` covers every new clip, flourish, reduced motion, table
 reuse, and regression of the unlocked poses. Studio visual preview and
 playtest remain open. Live Bootstrap stays inactive.
+
+### C26 readiness — Original Astra
+
+[Release matrix](C26_READINESS.md) records dependency heads, owner decisions,
+Studio evidence and device checks. Activation remains off. Claude's #85 rerun
+passed gables, bars and reset. Aim and extreme corner zoom need paired repeats.
