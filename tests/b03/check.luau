@@ -191,4 +191,52 @@ local rawDisk: Profile = disk
 rawDisk.claims.r1.ticket.price = 1
 disk.permanent.placeholder = false
 assert(migrated.claims.r1.ticket.price==60 and migrated.permanent.placeholder)
+-- Independent earned claims and the provisional overlap policy. Interrupt
+-- the outer claim after a rival commits, then retry both after reconnect.
+local function checkRaces()
+    local bundle = ticket("bundle", "bundle-cloak", 60, "placeholder")
+    issued.bundle = bundle
+    catalog.bundle = bundle
+    issued.other = ticket("other", "other-badge", 0, "other-unlock")
+    issued.shared = ticket("shared", "bundle-cloak", 0, "other-unlock")
+    local cases = 0
+    for _, pair in {{"r3","other"}, {"r3","bundle"}, {"shared","bundle"}} do
+        for _, reversed in {false,true} do
+            local first = pair[if reversed then 2 else 1]
+            local second = pair[if reversed then 1 else 2]
+            for _, fault in {"before","lost"} do
+                disk = fresh(60)
+                local count = writes
+                local result = commit(second,fault,function()
+                    assert(commit(first)=="Granted")
+                end)
+                assert(result=="Unknown")
+                reboot()
+                assert(disk.claims[first].result=="Granted")
+                assert((disk.claims[second]~=nil)==(fault=="lost"))
+                local blocked = second=="bundle"
+                local replay = if blocked then "Owned" else "Duplicate"
+                local expected = if fault=="before" and not blocked then "Granted" else replay
+                assert(commit(second)==expected)
+                reboot()
+                assert(commit(first)=="Duplicate")
+                assert(commit(second)==replay and writes==count+2)
+                assert(disk.gold==(if first=="bundle" then 0 else 60))
+                assert(disk.owned.legacy and disk.owned[issued[first].cosmetic])
+                assert(disk.permanent[assert(issued[first].unlock)])
+                if blocked then
+                    -- Refusing a paid bundle must not grant its missing half.
+                    if first=="r3" then assert(not disk.owned[bundle.cosmetic])
+                    else assert(not disk.permanent.placeholder) end
+                else
+                    assert(disk.owned[issued[second].cosmetic])
+                    assert(disk.permanent[assert(issued[second].unlock)])
+                end
+                cases += 1
+            end
+        end
+    end
+    assert(cases==12)
+end
+checkRaces()
 print("B03 fake chest checks passed")

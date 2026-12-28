@@ -24,4 +24,4 @@ luau-analyze --solver=old tests/b03/*.luau
 luau-compile --null tests/b03/*.luau
 ```
 
-Expect `B03 fake chest checks passed`. Cases include failed commits, lost replies, stale and substituted offers, owner mismatch, replay after new earnings, partial ownership and three interleaved claim races. Studio and real storage remain untested.
+Expect `B03 fake chest checks passed`. Cases include failed commits, lost replies, stale and substituted offers, owner mismatch, replay after new earnings, partial ownership and three interleaved claim races. Another 12 cases combine three pairs of claims, both commit orders and two interruptions. The pairs cover independent free grants, a shared unlock and a shared cosmetic. After the first commit, the second loses either its write or its reply. Two reloads verify one receipt per ID and no extra debit. Under the provisional policy a paid bundle that commits first costs 60 sample Gold. If the overlapping free grant commits first, the paid bundle is refused and costs zero. Studio and real storage remain untested.
