@@ -630,6 +630,22 @@ test("a player is fighting from the start of an encounter until it ends", functi
     equal(a.service.IsFighting(a.player), false, "after dying")
 end)
 
+test("every encounter starts at full health and mana, and keeps running cooldowns", function()
+    local a = arena()
+    accepted(a.act("Skill1"))
+    a.service.ApplyIncomingDamage(a.player, 30, "s1")
+    a.run(100.5)
+    equal(a.state().health, 70)
+    equal(a.state().mana < 100, true)
+    local ready = a.service.GetCooldownEndsAt(a.player).Skill1
+    accepted(a.service.UnbindEncounter(a.player, "run1"))
+    equal(a.state().health, 70, "after the fight")
+    accepted(a.service.BindEncounter(a.player, "run2"))
+    equal(a.state().health, 100)
+    equal(a.state().mana, 100)
+    equal(a.service.GetCooldownEndsAt(a.player).Skill1, ready)
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} combat service checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end

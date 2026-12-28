@@ -378,6 +378,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
         record.encounterId = encounterId
         record.hasActed = nil
+        PlayerCombat.refill(record.state)
         return { ok = true }
     end
 

@@ -36,20 +36,25 @@ local audioModule = controllers:WaitForChild("AudioController", 10)
 assert(audioModule and audioModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.AudioController")
 local cutsceneModule = controllers:WaitForChild("CutsceneController", 10)
 assert(cutsceneModule and cutsceneModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.CutsceneController")
+local floorModule = controllers:WaitForChild("FloorController", 10)
+assert(floorModule and floorModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.FloorController")
 
 local Slice0UI = require(script.Parent.Controllers.Slice0UI)
 local CombatController = require(script.Parent.Controllers.CombatController)
 local AudioController = require(script.Parent.Controllers.AudioController)
 local CutsceneController = require(script.Parent.Controllers.CutsceneController)
+local FloorController = require(script.Parent.Controllers.FloorController)
 local combat = CombatController.new()
 local ui = Slice0UI.new(combat)
 local audio = AudioController.new()
 local cutscene = CutsceneController.new()
+local floors = FloorController.new()
 
 Lifecycle.boot({
     {name = "CombatController", init = combat.init, start = combat.start},
     {name = "Slice0UI", init = ui.init, start = ui.start},
     {name = "AudioController", init = audio.init, start = audio.start},
     {name = "CutsceneController", init = cutscene.init, start = cutscene.start},
+    {name = "FloorController", init = floors.init, start = floors.start},
 })
 print(("[ASCEND] Client ready: %s"):format(Config.GameName))

@@ -11,7 +11,21 @@ local floorOne: Encounter = {
         table.freeze({ count = 2, spawnAfter = 8 }),
     }) :: any,
 }
-local encounters: { [number]: Encounter } = { [1] = table.freeze(floorOne) :: any }
+-- Stand-ins until AshCantor, VaultWarden and HollowSentinel can fight.
+local function stalkers(...: number): Encounter
+    local waves: { Wave } = {}
+    for index, count in { ... } do
+        table.insert(waves, table.freeze({ count = count, spawnAfter = 8 * (index - 1) }) :: any)
+    end
+    return table.freeze({ waves = table.freeze(waves) }) :: any
+end
+local encounters: { [number]: Encounter } = {
+    [1] = table.freeze(floorOne) :: any,
+    [2] = stalkers(2, 2),
+    [3] = stalkers(3),
+    [4] = stalkers(3, 2),
+    [5] = stalkers(3, 3),
+}
 
 return table.freeze({
     encounters = table.freeze(encounters),

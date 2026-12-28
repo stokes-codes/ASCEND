@@ -39,6 +39,8 @@ local function tower(options: any?): any
         now = 100, calls = {}, sent = {}, grants = {}, returned = {}, failed = {}, enemies = {}, ids = 0,
         onGrant = function() end, afterReturn = function() end,
         power = "Flame", loaded = true, combatReady = true,
+        -- Slice 0 ends after Floor 1.
+        lastFloor = 1,
         bindResult = { ok = true }, spawnResult = { ok = true }, grantResult = { ok = true },
     }
     for key, value in options or {} :: any do
@@ -99,7 +101,7 @@ local function tower(options: any?): any
         onGrantFailed = function(_player: any, transactionId: string, reason: string)
             table.insert(t.failed, `{transactionId} {reason}`)
         end,
-    })
+    }, t.lastFloor)
     function t.begin(player: any?): string
         accepted(t.service.BeginRun(player or t.player, "Solo"))
         return t.sent[#t.sent].encounterId
@@ -669,6 +671,126 @@ test("leaving without a run is harmless", function()
     local t = tower()
     t.service.HandlePlayerLeaving(t.player)
     equal(#t.calls, 0)
+end)
+
+-- Going up (docs/MILESTONE_1_FIVE_FLOOR.md, provisional)
+test("a win below the last floor leads to the next one after 4 seconds, in the same run", function()
+    local t = tower({ lastFloor = 5 })
+    local first = t.begin()
+    t.service.OnEncounterCleared(first)
+    equal(last(t).phase, "Cleared")
+    -- No countdown to Sanctuary, so the HUD offers no Skip.
+    equal(last(t).returnsAt, nil)
+    t.play(103.9)
+    equal(last(t).phase, "Cleared")
+    equal(t.count("open"), 1)
+    t.calls = {}
+    t.play(104.1)
+    local second = last(t).encounterId
+    equal(table.concat(t.calls, "; "),
+        `open {second} 2; enter Ada {second}; bind Ada {second}; enemies {second} 2 7; close {first}`)
+    equal(last(t).phase, "Combat")
+    equal(last(t).floor, 2)
+    equal(last(t).runId, "run1")
+    equal(second ~= first, true)
+    equal(#t.returned, 0)
+end)
+test("each floor pays its own reward once, and the last one goes home", function()
+    local t = tower({ lastFloor = 5 })
+    t.begin()
+    local xp, gold = { 48, 57, 72, 110, 120 }, { 40, 55, 75, 95, 100 }
+    for floor = 1, 5 do
+        equal(last(t).phase, "Combat")
+        equal(last(t).floor, floor)
+        t.service.OnEncounterCleared(last(t).encounterId)
+        equal(last(t).returnsAt, if floor == 5 then t.now + 5 else nil)
+        t.play(t.now + 5.1)
+        equal(#t.grants, floor)
+        equal(t.grants[floor].xp, xp[floor])
+        equal(t.grants[floor].gold, gold[floor])
+    end
+    equal(t.count("spawn Ada"), 1)
+    equal(t.count("open"), 5)
+    equal(t.count("close"), 5)
+    equal(#t.returned, 1)
+end)
+test("Skip is refused between floors", function()
+    local t = tower({ lastFloor = 5 })
+    t.service.OnEncounterCleared(t.begin())
+    refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
+    t.play(104.1)
+    equal(last(t).floor, 2)
+    equal(t.count("spawn"), 0)
+end)
+test("a defeat on a later floor ends the run, keeps earlier rewards and starts over at Floor 1", function()
+    local t = tower({ lastFloor = 5 })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(104.1)
+    t.service.OnPlayerDefeated(t.player, last(t).encounterId)
+    equal(last(t).phase, "Defeat")
+    equal(last(t).floor, 2)
+    t.play(106.2)
+    equal(t.count("spawn Ada"), 1)
+    equal(t.count("close"), 2)
+    equal(#t.grants, 1)
+    t.begin()
+    equal(last(t).floor, 1)
+end)
+-- A win without a time of return never leaves the screen, so the HUD has to be told before the player goes home.
+local function goesHome(t: any)
+    local cleared = last(t)
+    equal(cleared.phase, "Cleared")
+    equal(cleared.returnsAt ~= nil and cleared.returnsAt <= t.now, true, "time of return")
+    equal(t.count("spawn Ada"), 1)
+    equal(t.count("open"), t.count("close"))
+    equal(#t.returned, 1)
+    accepted(t.service.BeginRun(t.player, "Solo"))
+    equal(last(t).floor, 1)
+end
+test("an unpaid win does not lead further up, and the reward stays owed", function()
+    local t = tower({ lastFloor = 5, grantResult = { ok = false, reason = "Unavailable" } })
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    t.play(104.1)
+    equal(t.count("open"), 1)
+    goesHome(t)
+    t.grantResult = { ok = true }
+    t.play(140)
+    equal(t.grants[#t.grants].id, id)
+end)
+test("a player whose character is gone between floors goes home", function()
+    local t = tower({ lastFloor = 5 })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(103)
+    t.loaded = false
+    t.play(104.1)
+    equal(t.count("bind"), 1)
+    t.loaded = true
+    goesHome(t)
+end)
+test("a next floor that cannot start sends the player home", function()
+    for _, broken in { "bindResult", "spawnResult" } do
+        local t = tower({ lastFloor = 5 })
+        t.service.OnEncounterCleared(t.begin())
+        t.play(103)
+        t[broken] = { ok = false, reason = "Unavailable" }
+        t.play(104.1)
+        equal(t.count("unbind"), if broken == "spawnResult" then 2 else 1, broken)
+        t[broken] = { ok = true }
+        goesHome(t)
+    end
+end)
+test("leaving between floors or on a later one closes every arena", function()
+    for _, at in { 102, 104.1 } do
+        local t = tower({ lastFloor = 5 })
+        t.service.OnEncounterCleared(t.begin())
+        t.play(at)
+        t.service.HandlePlayerLeaving(t.player)
+        t.play(120)
+        equal(t.count("open"), t.count("close"))
+        equal(t.count("spawn"), 0)
+        equal(#t.grants, 1)
+    end
 end)
 
 -- With the real CombatService and EnemyService

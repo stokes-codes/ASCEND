@@ -279,7 +279,7 @@ test("SpawnEncounter rejects bad input, unknown floors, repeats and missing spaw
     equal(reason("run1", "1", 7), "Invalid")
     equal(reason("run1", 1, 0 / 0), "Invalid")
     equal(reason("run1", 1, math.huge), "Invalid")
-    equal(reason("run1", 2, 7), "Unavailable")
+    equal(reason("run1", 6, 7), "Unavailable")
     a.spawn()
     equal(reason("run1", 1, 7), "Duplicate")
     a.points = { vector.zero }

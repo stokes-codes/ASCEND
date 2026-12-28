@@ -1,6 +1,8 @@
 --!strict
 -- The uploaded rooms have to be complete and have solid ground, or a player would see holes or fall.
 local Layout = require("../src/client/Art/FloorLayout") :: any
+local Plans = require("../src/server/Tower/FloorPlans") :: any
+local Enemies = require("../src/server/Enemies/Tuning") :: any
 
 local titles = { [2] = "Muted Nave", [3] = "Reliquary Span", [4] = "Hollow Choir", [5] = "Sentinel Well" }
 local placedCounts = { [2] = 205, [3] = 138, [4] = 132, [5] = 129 }
@@ -37,16 +39,41 @@ for number, title in titles do
         assert(seen[name], `floor {number} never shows {name}`)
     end
 
-    -- Solid ground at height 0 under the entrance.
-    local ground = false
-    for _, solid in floor.solids do
-        local at, size = solid.at, solid.size
-        assert(size[1] > 0 and size[2] > 0 and size[3] > 0, solid.name .. " is flat")
-        if math.abs(at[2] + size[2] / 2) < 0.001 then
-            ground = ground or (math.abs(floor.entry[1] - at[1]) < size[1] / 2 and math.abs(floor.entry[3] - at[3]) < size[3] / 2)
+    -- The top of the block under a point, and how far the nearest other block is at body height.
+    local plan = Plans[number]
+    local function look(point: { number }): (number?, number)
+        local ground: number?, clear = nil, math.huge
+        for _, solid in plan.solids do
+            local at, size, turn = solid.at, solid.size, math.rad(solid.turn)
+            assert(size[1] > 0 and size[2] > 0 and size[3] > 0, solid.name .. " is flat")
+            local dx, dz = point[1] - at[1], point[3] - at[3]
+            local x = math.abs(dx * math.cos(turn) - dz * math.sin(turn)) - size[1] / 2
+            local z = math.abs(dx * math.sin(turn) + dz * math.cos(turn)) - size[3] / 2
+            local top = at[2] + size[2] / 2
+            if top > point[2] + 0.001 then
+                clear = math.min(clear, math.sqrt(math.max(x, 0) ^ 2 + math.max(z, 0) ^ 2))
+            elseif x < 0 and z < 0 then
+                ground = math.max(ground or -math.huge, top)
+            end
         end
+        return ground, clear
     end
-    assert(ground, `nothing to stand on at the entrance of floor {number}`)
+    local ground, clear = look(plan.entry)
+    assert(ground and math.abs(ground - plan.entry[2]) < 0.001, `nothing to stand on at the entrance of floor {number}`)
+    assert(clear >= 3, `the entrance of floor {number} is {clear} studs from a block`)
+
+    -- Every enemy of a wave needs its own free spot, away from the arriving player.
+    for _, wave in Enemies.encounters[number].waves do
+        assert(#plan.spawns >= wave.count, `floor {number} has too few places for {wave.count} enemies`)
+    end
+    for index, spawn in plan.spawns do
+        local label = `floor {number} spawn {index}`
+        local under, free = look(spawn)
+        assert(under and math.abs(under - spawn[2]) < 0.001, label .. " is not on the ground")
+        assert(free >= 3, `{label} is {free} studs from a block`)
+        local away = math.sqrt((spawn[1] - plan.entry[1]) ^ 2 + (spawn[3] - plan.entry[3]) ^ 2)
+        assert(away >= Enemies.minSpawnDistance, `{label} is {away} studs from the entrance`)
+    end
     assert(#floor.lamps == 5, `floor {number} has {#floor.lamps} lamps`)
 end
 

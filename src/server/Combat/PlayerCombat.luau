@@ -164,6 +164,12 @@ local function stop(state: State, now: number)
     state.parryOpen = false
 end
 
+-- For the start of a fight. Cooldowns keep running.
+local function refill(state: State)
+    state.health = Tuning.Player.maxHealth
+    state.mana = Tuning.Player.maxMana
+end
+
 local function kill(state: State)
     state.health = 0
     state.dead = true
@@ -291,6 +297,7 @@ end
 
 return table.freeze({
     new = new,
+    refill = refill,
     advance = advance,
     tryAction = tryAction,
     stop = stop,

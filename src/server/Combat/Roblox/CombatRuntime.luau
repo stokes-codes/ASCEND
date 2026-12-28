@@ -63,8 +63,8 @@ local function create(
         end
         applyMoveSpeed(player)
         humanoid.Died:Once(function()
-            -- Tower alone returns this character on Skip or timeout.
-            if victoryCharacter[player] == character then return end
+            -- Tower alone returns this character on Skip or timeout. On the next floor it can die like any other.
+            if victoryCharacter[player] == character and not isFighting(player) then return end
             -- A replaced character must not defeat the player who already respawned.
             if player.Character == character and characterConnections[player] then
                 onCharacterLost(player)

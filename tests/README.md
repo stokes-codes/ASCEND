@@ -437,3 +437,17 @@ The test exercises CutsceneOverlay without a GUI and inspects Result wiring
 in source. When VictoryScreen exists it also runs the cinematic checks.
 A base-only result does not verify the cinematic. Real phase timing, wave
 spawns, display order, input, and return still need an integrated Studio run.
+
+## Floors 2 to 5 in one run
+
+`src/server/Tower/Tuning.luau` has `lastFloor`. At 1 the game is Slice 0: a win on Floor 1 returns to the Sanctuary.
+At 5 a win leads to the next floor after `nextFloorDelay`, and only Floor 5 has the countdown and Skip. The between-floors
+policy still needs the owner's approval, and Hollow Stalkers stand in for the other enemies.
+
+In Studio, on a copy with `lastFloor = 5`, check that:
+
+- every room appears on arrival, and the plain blocks underneath are hidden but solid;
+- a character that dies between floors goes to the Sanctuary, keeps the paid reward and can start again;
+- a death on a later floor is a defeat;
+- a Stalker takes the ramp to a player on the Floor 4 gallery;
+- the Sanctuary has its own light again after the run.

@@ -16,6 +16,10 @@ local groundDash = require("../../Combat/Roblox/groundDash")
 
 local ENEMY_GROUP = "AscendEnemies"
 local PLAYER_GROUP = "AscendPlayers"
+-- Walls that exist on one screen only, to stop the camera (client/Art/FloorRooms).
+local CAMERA_GROUP = "CameraWalls"
+-- From the middle of a body to just above its feet.
+local LOW = Vector3.new(0, 2.4, 0)
 local REPATH_SECONDS = 0.5
 local WAYPOINT_REACHED = 2
 
@@ -115,7 +119,8 @@ local function create(hooks: Hooks): Runtime
 
     local function nextStep(enemyId: string, actor: Actor, goal: Vector3): Vector3
         local position = actor.body.root.Position
-        if isPathClear(position, goal) then
+        -- The low line finds a ledge that the high one passes over. The way up is a ramp.
+        if isPathClear(position, goal) and isPathClear(position - LOW, goal - LOW) then
             table.clear(actor.waypoints)
             return goal
         end
@@ -251,7 +256,9 @@ local function create(hooks: Hooks): Runtime
             init = function()
                 PhysicsService:RegisterCollisionGroup(ENEMY_GROUP)
                 PhysicsService:RegisterCollisionGroup(PLAYER_GROUP)
+                PhysicsService:RegisterCollisionGroup(CAMERA_GROUP)
                 PhysicsService:CollisionGroupSetCollidable(ENEMY_GROUP, PLAYER_GROUP, false)
+                PhysicsService:CollisionGroupSetCollidable(CAMERA_GROUP, PLAYER_GROUP, false)
                 folder.Parent = Workspace
             end,
             start = function()

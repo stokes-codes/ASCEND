@@ -88,7 +88,7 @@ local function player()
         IsA = function(_, class) return class == "BasePart" end}
     return {
         GetNetworkPing = function() return 0.05 end, Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
-        Character = {FindFirstChild = function() return root end, FindFirstChildOfClass = function() return nil end},
+        Character = {FindFirstChild = function() return root end, FindFirstChildOfClass = function() return {Health = 100} end},
     }
 end
 local a, b = player(), player()
@@ -325,20 +325,25 @@ services.HttpService = {GenerateGUID = function()
     return string.format("%036d", serial)
 end}
 local function loadTowerRuntime()
-    local Instance = {new = function() return {} end}
+    local function setAttribute(self, name, value) self[name] = value end
+    local Instance = {new = function() return {SetAttribute = setAttribute} end}
     local Vector3 = {new = vector.create, xAxis = vector.create(1,0,0)}
     local Random = {new = function() return {NextInteger = function() return 4 end} end}
     local task = {delay = function(_, fn) fn() end}
     local greybox = {
         createSanctuary = function() return "pad" end,
         createArena = function(origin)
-            return {spawnPoints = {origin}, entrance = origin, model = {Destroy = function() end}}
+            return {spawnPoints = {origin}, entrance = origin, model = {Destroy = function() end, SetAttribute = setAttribute}}
         end,
     }
     local import = require
     local function require(path)
         if path == "./Greybox" then return greybox end
-        if path == "../TowerService" then return import("../../Tower/TowerService") end
+        -- Floors 2 to 5 are off, so nothing builds their rooms here.
+        if path == "./RoomBuilder" then return {create = function() error("Slice 0 opened a later floor") end} end
+        for _, name in {"TowerService", "FloorPlans", "Tuning"} do
+            if path == "../" .. name then return import("../../Tower/" .. name) end
+        end
         return import(path)
     end
     -- INSERT TOWER_RUNTIME
@@ -492,6 +497,15 @@ alice.Character = player().Character
 local resetInSanctuary = attachDeath(alice)
 resetInSanctuary()
 assert(loads[alice] == 3 and #grants == 1, "Ordinary Sanctuary reset must still load once")
+-- A character that died cannot enter: Tower would leave it lying in the arena.
+do
+    alice.Character.IsDescendantOf = function() return true end
+    alice.Character.PivotTo = function() error("moved a dead character") end
+    alice.Character.FindFirstChildOfClass = function() return {Health = 0} end
+    local refused = stack.tower.BeginRun(alice, "Solo")
+    assert(not refused.ok and refused.reason == "Unavailable")
+    alice.Character.FindFirstChildOfClass = function() return {Health = 100} end
+end
 -- Exercise the opposite order and an early Skip through the real adapter.
 for round = 1, 2 do
     now += 1

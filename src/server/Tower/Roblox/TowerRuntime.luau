@@ -7,8 +7,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Greybox = require("./Greybox")
+local FloorPlans = require("../FloorPlans")
+local RoomBuilder = require("./RoomBuilder")
 local ServiceTypes = require("../../ServiceTypes")
 local TowerService = require("../TowerService")
+local Tuning = require("../Tuning")
 
 -- High enough to stay clear of a test place's own baseplate.
 local SANCTUARY = Vector3.new(0, 100, 0)
@@ -48,6 +51,8 @@ type Slot = { index: number, arena: Greybox.Arena }
 local function create(hooks: Hooks): Runtime
     local folder = Instance.new("Folder")
     folder.Name = "Tower"
+    -- For the client, which loads the next room ahead of time.
+    folder:SetAttribute("LastFloor", Tuning.lastFloor)
     local slots: { [string]: Slot } = {}
     local taken: { [number]: boolean } = {}
 
@@ -62,19 +67,27 @@ local function create(hooks: Hooks): Runtime
             return Random.new():NextInteger(1, 2 ^ 31 - 2)
         end,
         -- Every run gets its own arena, so two players never share a fight.
-        openArena = function(encounterId: string, _floor: number)
+        openArena = function(encounterId: string, floor: number)
             local index = 0
             while taken[index] do
                 index += 1
             end
             taken[index] = true
             local origin = FIRST_ARENA + Vector3.xAxis * index * ARENA_SPACING
-            slots[encounterId] = { index = index, arena = Greybox.createArena(origin, folder) }
+            local arena = if FloorPlans[floor]
+                then RoomBuilder.create(floor, origin, folder)
+                else Greybox.createArena(origin, folder)
+            -- The client finds its own room by this.
+            arena.model:SetAttribute("EncounterId", encounterId)
+            slots[encounterId] = { index = index, arena = arena }
         end,
         enterArena = function(player: Player, encounterId: string): boolean
             local character = player.Character
             local root = character and character:FindFirstChild("HumanoidRootPart")
-            if not character or not root or not character:IsDescendantOf(Workspace) then
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            -- A dead character would never respawn: only the Sanctuary replaces it.
+            if not character or not root or not humanoid or humanoid.Health <= 0
+                or not character:IsDescendantOf(Workspace) then
                 return false
             end
             character:PivotTo(slots[encounterId].arena.entrance)

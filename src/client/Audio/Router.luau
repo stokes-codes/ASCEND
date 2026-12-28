@@ -409,14 +409,16 @@ local function onRun(state: State, result: Result, snapshot: any, now: number)
 	state.floor = if type(snapshot.floor) == "number" then snapshot.floor else state.floor
 	state.fighting = snapshot.phase == "Combat" or snapshot.phase == "Boss"
 
-	if snapshot.phase == "Cleared" and state.victoryRunId ~= snapshot.runId then
-		state.victoryRunId = snapshot.runId
+	-- Every floor of a run is its own win.
+	local won = `{snapshot.runId}:{snapshot.floor}`
+	if snapshot.phase == "Cleared" and state.victoryRunId ~= won then
+		state.victoryRunId = won
 		tryPlay(state, result, "VictoryStinger", now)
 	elseif snapshot.phase == "Defeat" and state.defeatRunId ~= snapshot.runId then
 		state.defeatRunId = snapshot.runId
 		tryPlay(state, result, "DefeatStinger", now)
-	elseif snapshot.phase == "Conquest" and state.victoryRunId ~= snapshot.runId then
-		state.victoryRunId = snapshot.runId
+	elseif snapshot.phase == "Conquest" and state.victoryRunId ~= won then
+		state.victoryRunId = won
 		tryPlay(state, result, "VictoryStinger", now)
 	end
 

@@ -283,6 +283,12 @@ test("victory and defeat stingers fire once per run", function()
 	releaseAll(state, win, 1)
 	local again = Router.route(state, { kind = "Run", snapshot = runSnap(3, "Cleared", {}) }, 1.2)
 	check(not hasPlay(again, "VictoryStinger"), "replayed Cleared does not restinger")
+	local nextFloor = runSnap(4, "Combat", { { enemyId = "s5", health = 10 } })
+	nextFloor.floor = 2
+	Router.route(state, { kind = "Run", snapshot = nextFloor }, 5)
+	local nextClear = runSnap(5, "Cleared", {})
+	nextClear.floor = 2
+	check(hasPlay(Router.route(state, { kind = "Run", snapshot = nextClear }, 20), "VictoryStinger"), "every floor of a run has its own")
 
 	local lost = Router.new()
 	Router.route(lost, { kind = "Run", snapshot = runSnap(1, "Combat", { { enemyId = "s1", health = 10 } }) }, 0)

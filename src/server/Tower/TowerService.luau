@@ -1,5 +1,5 @@
 --!strict
--- Owns solo runs: start, floor clear, rewards, defeat and the return to Sanctuary.
+-- Owns solo runs: start, floor clear, rewards, the way up, defeat and the return to Sanctuary.
 -- Arenas, clock and the other services are passed in, so this file has no Roblox instances.
 -- Step runs once per server frame. Only the reward grant may yield.
 local Tuning = require("./Tuning")
@@ -69,8 +69,10 @@ type Run = {
     -- Also the reward transaction ID.
     encounterId: string,
     phase: "Combat" | "Cleared" | "Defeat",
-    -- Set when the run ends.
-    returnsAt: number,
+    -- When the player leaves this floor. Set by a win or a defeat.
+    leavesAt: number,
+    -- The next stop is the Sanctuary, not another floor.
+    goesHome: boolean,
     enemies: { EnemySnapshot },
     -- Set by a win.
     reward: Reward?,
@@ -92,7 +94,8 @@ local function sameEnemies(a: { EnemySnapshot }, b: { EnemySnapshot }): boolean
     return true
 end
 
-local function new(world: World, deps: Dependencies)
+local function new(world: World, deps: Dependencies, lastFloor: number?)
+    local top = lastFloor or Tuning.lastFloor
     local runs: { [Player]: Run } = {}
     local revisions: { [Player]: number } = {}
     -- Rewards that are not granted yet, oldest first.
@@ -110,7 +113,7 @@ local function new(world: World, deps: Dependencies)
             phase = run.phase,
             encounterId = run.encounterId,
             enemies = run.enemies,
-            returnsAt = if run.phase == "Cleared" then run.returnsAt else nil,
+            returnsAt = if run.phase == "Cleared" and run.goesHome then run.leavesAt else nil,
         })
     end
 
@@ -123,7 +126,11 @@ local function new(world: World, deps: Dependencies)
     local function endCombat(player: Player, run: Run, phase: "Cleared" | "Defeat")
         local now = world.now()
         run.phase = phase
-        run.returnsAt = now + (if phase == "Cleared" then Tuning.victoryDelay else Tuning.defeatDelay)
+        run.goesHome = phase == "Defeat" or run.floor >= top
+        run.leavesAt = now
+            + (if phase == "Defeat" then Tuning.defeatDelay
+                elseif run.goesHome then Tuning.victoryDelay
+                else Tuning.nextFloorDelay)
         if phase == "Cleared" then
             local floor = Tuning.floors[run.floor]
             local reward: Reward = {
@@ -148,6 +155,43 @@ local function new(world: World, deps: Dependencies)
         deps.combat.SpawnPlayer(player)
         world.closeArena(run.encounterId)
         deps.onReturned(player)
+    end
+
+    -- Opens a floor, moves the player in and starts its fight. After a refusal the caller closes the arena, and brings
+    -- the player home if they were moved.
+    local function enterFloor(player: Player, encounterId: string, floor: number): (Result, boolean)
+        world.openArena(encounterId, floor)
+        if not world.enterArena(player, encounterId) then
+            return fail("Unavailable"), false
+        end
+        -- Bound before the enemies spawn, so they can keep their distance from the player.
+        local result = deps.combat.BindEncounter(player, encounterId)
+        if result.ok then
+            result = deps.enemies.SpawnEncounter(encounterId, floor, world.newSeed())
+            if not result.ok then
+                deps.combat.UnbindEncounter(player, encounterId)
+            end
+        end
+        return result, true
+    end
+
+    local function goUp(player: Player, run: Run)
+        local floor, left = run.floor + 1, run.encounterId
+        local reward = run.reward
+        if reward and reward.state == "Granted" then
+            local encounterId = `{run.id}:{Tuning.floors[floor].encounter}`
+            if enterFloor(player, encounterId, floor).ok then
+                world.closeArena(left)
+                run.floor, run.encounterId, run.phase, run.reward = floor, encounterId, "Combat", nil
+                publish(player, run)
+                return
+            end
+            world.closeArena(encounterId)
+        end
+        -- The HUD keeps a win on screen until it has a time of return.
+        run.goesHome = true
+        publish(player, run)
+        returnToSanctuary(player, run)
     end
 
     -- The only call that may yield. Repeating it never grants twice.
@@ -195,21 +239,11 @@ local function new(world: World, deps: Dependencies)
         local id = world.newRunId()
         local encounterId = `{id}:{Tuning.floors[floor].encounter}`
 
-        world.openArena(encounterId, floor)
-        if not world.enterArena(player, encounterId) then
-            world.closeArena(encounterId)
-            return fail("Unavailable")
-        end
-        -- Bound before the enemies spawn, so they can keep their distance from the player.
-        local result = deps.combat.BindEncounter(player, encounterId)
-        if result.ok then
-            result = deps.enemies.SpawnEncounter(encounterId, floor, world.newSeed())
-            if not result.ok then
-                deps.combat.UnbindEncounter(player, encounterId)
-            end
-        end
+        local result, moved = enterFloor(player, encounterId, floor)
         if not result.ok then
-            deps.combat.SpawnPlayer(player)
+            if moved then
+                deps.combat.SpawnPlayer(player)
+            end
             world.closeArena(encounterId)
             return result
         end
@@ -219,7 +253,8 @@ local function new(world: World, deps: Dependencies)
             floor = floor,
             encounterId = encounterId,
             phase = "Combat",
-            returnsAt = 0,
+            leavesAt = 0,
+            goesHome = false,
             enemies = {},
             reward = nil,
         }
@@ -247,7 +282,7 @@ local function new(world: World, deps: Dependencies)
         local run = runs[player]
         if not run or run.id ~= runId then
             return fail("Invalid")
-        elseif run.phase ~= "Cleared" then
+        elseif run.phase ~= "Cleared" or not run.goesHome then
             return fail("WrongPhase")
         end
         returnToSanctuary(player, run)
@@ -298,8 +333,12 @@ local function new(world: World, deps: Dependencies)
             if runs[player] ~= run then
                 continue
             elseif run.phase ~= "Combat" then
-                if world.now() >= run.returnsAt then
+                if world.now() < run.leavesAt then
+                    continue
+                elseif run.goesHome then
                     returnToSanctuary(player, run)
+                else
+                    goUp(player, run)
                 end
             elseif not sameEnemies(run.enemies, deps.getSnapshots(run.encounterId)) then
                 publish(player, run)
