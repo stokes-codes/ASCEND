@@ -5,7 +5,7 @@
 -- Queued means accepted by the worker, never proof of payment. Repeat sweeps
 -- from the beginning after restart to revisit newly added or interrupted work.
 local PAGE_SIZE = 32
-type Status = "Queued" | "More" | "Done" | "Busy" | "Blocked" | "Unavailable"
+type Status = "Queued" | "More" | "Done" | "Busy" | "ListBlocked" | "WorkerBlocked" | "CursorCycle" | "Unavailable"
 
 local function userId(key: string): number?
     local uid = tonumber(string.match(key, "^profile/(%-?%d+)$") or "")
@@ -16,6 +16,10 @@ end
 
 local function new(store: any, listBudget: () -> number, admit: (number) -> boolean)
     local cursor = ""
+    -- Track successful page transitions only. A cycle aborts this sweep.
+    -- The coordinator must back off before constructing another sweep.
+    local visited: {[string]: boolean} = {}
+    local aborted = false
     local finished = false
     local busy = false
     local pending: {number} = {}
@@ -25,26 +29,30 @@ local function new(store: any, listBudget: () -> number, admit: (number) -> bool
     -- leaves the current user at the front for a later attempt.
     local function advance(): Status
         if index > #pending then
+            if aborted then return "CursorCycle" end
             if finished then return "Done" end
             local budget = listBudget()
-            if not (budget >= 1 and budget < math.huge) then return "Blocked" end
+            if not (budget >= 1 and budget < math.huge) then return "ListBlocked" end
             local page = store:ListKeysAsync("profile/", PAGE_SIZE, cursor, true)
             local nextCursor = page.Cursor
-            if type(nextCursor) ~= "string" or (nextCursor ~= "" and nextCursor == cursor) then
-                return "Unavailable"
+            if type(nextCursor) ~= "string" then return "Unavailable" end
+            if nextCursor ~= "" and visited[nextCursor] then
+                aborted = true
+                return "CursorCycle"
             end
             local batch: {number} = {}
             for _, item in ipairs(page:GetCurrentPage()) do
                 local uid = userId(item.KeyName)
                 if uid then table.insert(batch, uid) end
             end
+            if nextCursor ~= "" then visited[nextCursor] = true end
             pending, index = batch, 1
             cursor = nextCursor
             finished = cursor == ""
             -- Excluding deleted keys can produce an empty nonterminal page.
             if #pending == 0 then return if finished then "Done" else "More" end
         end
-        if not admit(pending[index]) then return "Blocked" end
+        if not admit(pending[index]) then return "WorkerBlocked" end
         index += 1
         return "Queued"
     end

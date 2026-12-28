@@ -59,7 +59,7 @@ local function sweep()
     end)
 end
 local scan = sweep()
-assert(scan.step() == "Blocked" and listings == 0)
+assert(scan.step() == "ListBlocked" and listings == 0)
 budget = 1
 assert(scan.step() == "Unavailable")
 fail = false
@@ -67,13 +67,16 @@ local reader = coroutine.create(function() assert(scan.step() == "More") end)
 assert(coroutine.resume(reader) and coroutine.status(reader) == "suspended")
 assert(scan.step() == "Busy" and listings == 2)
 assert(coroutine.resume(reader) and coroutine.status(reader) == "dead")
-assert(scan.step() == "Unavailable")
+assert(scan.step() == "CursorCycle")
+assert(scan.step() == "CursorCycle" and listings == 3)
 stuck = false
-assert(scan.step() == "Blocked" and seen[1] == 1)
+scan = sweep()
+assert(scan.step() == "More")
+assert(scan.step() == "WorkerBlocked" and seen[1] == 1)
 accept = true
-assert(scan.step() == "Queued" and seen[2] == 1 and listings == 4)
+assert(scan.step() == "Queued" and seen[2] == 1 and listings == 5)
 assert(scan.step() == "Queued" and seen[3] == -2)
-assert(scan.step() == "Done" and listings == 4 and #timers == 2)
+assert(scan.step() == "Done" and listings == 5 and #timers == 2)
 -- Stop after only one queued job settles. A fresh sweep must pick up the
 -- second one, without duplicating the first reward or publishing offline.
 timers[1]()
@@ -93,4 +96,25 @@ for _, key in {"profile/1", "profile/-2"} do
     assert(profile.level == 2 and profile.xp == 8 and profile.gold == 40)
 end
 worker.stop()
+-- A longer loop must stop before admitting a repeated page. A failed page
+-- decode can retry the same transition without a false cycle.
+local calls, admitted = 0, 0
+local looping = {}
+function looping:ListKeysAsync(_: string, _: number, cursor: string, _: boolean)
+    calls += 1
+    if calls == 1 then return { Cursor = "A", GetCurrentPage = function(): {{KeyName: string}} error("decode") end } end
+    if cursor == "" then return page("A", {"profile/1"}) end
+    if cursor == "A" then return page("B", {}) end
+    assert(cursor == "B")
+    return page("A", {"profile/1"})
+end
+local cycle = Discovery.new(looping, function() return 1 end, function(_)
+    admitted += 1
+    return true
+end)
+assert(cycle.step() == "Unavailable")
+assert(cycle.step() == "Queued")
+assert(cycle.step() == "More")
+assert(cycle.step() == "CursorCycle")
+assert(cycle.step() == "CursorCycle" and calls == 4 and admitted == 1)
 print("Reward discovery checks passed")
