@@ -14,46 +14,65 @@ export type ElementPalette = {
 	scorch: Rgb,
 }
 
+export type ElementTable = {
+	Flame: ElementPalette,
+	Lightning: ElementPalette,
+	Frost: ElementPalette,
+}
+
 local function rgb(r: number, g: number, b: number): Rgb
-	return table.freeze({ r = r, g = g, b = b })
+	local color: Rgb = { r = r, g = g, b = b }
+	table.freeze(color)
+	return color
 end
 
 -- Built-in Roblox engine particle textures only (no external Creator Hub uploads).
-local TEXTURES = table.freeze({
+local TEXTURES = {
 	sparks = "rbxasset://textures/particles/fire_sparks_main.dds",
 	smoke = "rbxasset://textures/particles/smoke_main.dds",
-})
+}
+table.freeze(TEXTURES)
 
 -- Distinct elemental visual identities per D02 / D03:
 --   Flame:     warmer ember orange-gold, body-attached (never confused with pale-gold tells)
 --   Lightning: cold white-violet angular arcs (prototype palette; active only when ability exists)
 --   Frost:     pale ice-white geometric rime (prototype palette; active only when ability exists)
-local ELEMENTS: { [ElementId]: ElementPalette } = table.freeze({
-	Flame = table.freeze({
-		core = rgb(255, 212, 152),
-		primary = rgb(255, 108, 38),
-		deep = rgb(198, 56, 22),
-		ash = rgb(88, 38, 28),
-		scorch = rgb(36, 24, 24),
-	}),
-	Lightning = table.freeze({
-		core = rgb(244, 238, 255),
-		primary = rgb(176, 148, 255),
-		deep = rgb(98, 72, 198),
-		ash = rgb(58, 48, 92),
-		scorch = rgb(38, 32, 62),
-	}),
-	Frost = table.freeze({
-		core = rgb(244, 252, 255),
-		primary = rgb(184, 228, 246),
-		deep = rgb(112, 174, 212),
-		ash = rgb(138, 166, 184),
-		scorch = rgb(56, 82, 102),
-	}),
-})
+local FLAME_PALETTE: ElementPalette = {
+	core = rgb(255, 212, 152),
+	primary = rgb(255, 108, 38),
+	deep = rgb(198, 56, 22),
+	ash = rgb(88, 38, 28),
+	scorch = rgb(36, 24, 24),
+}
+table.freeze(FLAME_PALETTE)
+
+local LIGHTNING_PALETTE: ElementPalette = {
+	core = rgb(244, 238, 255),
+	primary = rgb(176, 148, 255),
+	deep = rgb(98, 72, 198),
+	ash = rgb(58, 48, 92),
+	scorch = rgb(38, 32, 62),
+}
+table.freeze(LIGHTNING_PALETTE)
+
+local FROST_PALETTE: ElementPalette = {
+	core = rgb(244, 252, 255),
+	primary = rgb(184, 228, 246),
+	deep = rgb(112, 174, 212),
+	ash = rgb(138, 166, 184),
+	scorch = rgb(56, 82, 102),
+}
+table.freeze(FROST_PALETTE)
+
+local ELEMENTS: ElementTable = {
+	Flame = FLAME_PALETTE,
+	Lightning = LIGHTNING_PALETTE,
+	Frost = FROST_PALETTE,
+}
+table.freeze(ELEMENTS)
 
 -- Shared defensive, hostile tell, and progression colors aligned with Theme.luau and D02/D03.
-local DEFENSE = table.freeze({
+local DEFENSE = {
 	parryGold = rgb(255, 216, 114),
 	parryPeak = rgb(255, 250, 232),
 	blockGold = rgb(214, 174, 92),
@@ -63,24 +82,27 @@ local DEFENSE = table.freeze({
 	dodgeEmber = rgb(255, 154, 72),
 	hurtEdge = rgb(190, 24, 24),
 	hurtText = rgb(255, 96, 86),
-})
+}
+table.freeze(DEFENSE)
 
-local TELL = table.freeze({
+local TELL = {
 	-- #EBC86E on #48454C arena floor = 5.84:1 contrast (passes >= 4.5:1 floor).
 	gold = rgb(235, 200, 110),
 	peak = rgb(255, 233, 168),
 	outline = rgb(26, 20, 8),
 	arenaFloor = rgb(72, 69, 76),
 	recoverAsh = rgb(124, 114, 136),
-})
+}
+table.freeze(TELL)
 
-local PROGRESSION = table.freeze({
+local PROGRESSION = {
 	spawnAsh = rgb(96, 80, 118),
 	deathAsh = rgb(59, 57, 68),
 	victoryPearl = rgb(236, 232, 246),
 	victoryGold = rgb(218, 182, 104),
 	defeatEmber = rgb(216, 76, 44),
-})
+}
+table.freeze(PROGRESSION)
 
 local TELL_CONTRAST_FLOOR = 4.5
 
@@ -122,7 +144,7 @@ local function element(id: string?): ElementPalette
 	return ELEMENTS.Flame
 end
 
-return table.freeze({
+local Presets = {
 	TEXTURES = TEXTURES,
 	ELEMENTS = ELEMENTS,
 	DEFENSE = DEFENSE,
@@ -134,4 +156,6 @@ return table.freeze({
 	colorDistance = colorDistance,
 	isBuiltinTexture = isBuiltinTexture,
 	element = element,
-})
+}
+table.freeze(Presets)
+return Presets

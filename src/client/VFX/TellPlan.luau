@@ -1,6 +1,7 @@
 --!strict
 -- Pure CombatTell validation, deduplication, and non-color-only visual progress planner.
 -- Strictly reads authoritative server startedAt + duration; never invents or alters combat timing.
+-- Geometry matches src/server/Enemies/TellShape.luau (including StalkerLunge width = 6, from = -3, to = 17).
 -- Enemy attack warnings stay readable at Low quality, Reduced Motion, and Reduced Flashing.
 
 local Settings = require("./Settings")
@@ -11,6 +12,8 @@ export type TellSpec = {
 	tellId: string,
 	kind: TellKind,
 	damaging: boolean,
+	from: number,
+	to: number,
 	reach: number,
 	arcDegrees: number,
 	width: number,
@@ -41,46 +44,64 @@ export type Tracker = {
 	lastSignature: { [string]: string },
 }
 
--- Floor 1 HollowStalker specs matching D01 / D02 / TellShape geometry without modifying server rules.
-local SPECS: { [string]: TellSpec } = table.freeze({
-	StalkerSwipe = table.freeze({
-		tellId = "StalkerSwipe",
-		kind = "fan" :: TellKind,
-		damaging = true,
-		reach = 7,
-		arcDegrees = 90,
-		width = 0,
-		outlinePadding = 0.22,
-		readableInReducedMotion = true,
-	}),
-	StalkerLunge = table.freeze({
-		tellId = "StalkerLunge",
-		kind = "lane" :: TellKind,
-		damaging = true,
-		reach = 14,
-		arcDegrees = 0,
-		width = 3.2,
-		outlinePadding = 0.22,
-		readableInReducedMotion = true,
-	}),
-	StalkerRecover = table.freeze({
-		tellId = "StalkerRecover",
-		kind = "recover" :: TellKind,
-		damaging = false,
-		reach = 0,
-		arcDegrees = 0,
-		width = 0,
-		outlinePadding = 0,
-		readableInReducedMotion = true,
-	}),
-})
+-- Floor 1 HollowStalker specs matching src/server/Enemies/TellShape.luau without modifying server rules.
+-- StalkerLunge server hitRadius = 3, distance = 14 -> width = 6, from = -3, to = 17.
+local STALKER_SWIPE: TellSpec = {
+	tellId = "StalkerSwipe",
+	kind = "fan",
+	damaging = true,
+	from = 0,
+	to = 7,
+	reach = 7,
+	arcDegrees = 90,
+	width = 0,
+	outlinePadding = 0.22,
+	readableInReducedMotion = true,
+}
+table.freeze(STALKER_SWIPE)
+
+local STALKER_LUNGE: TellSpec = {
+	tellId = "StalkerLunge",
+	kind = "lane",
+	damaging = true,
+	from = -3,
+	to = 17,
+	reach = 14,
+	arcDegrees = 0,
+	width = 6,
+	outlinePadding = 0.22,
+	readableInReducedMotion = true,
+}
+table.freeze(STALKER_LUNGE)
+
+local STALKER_RECOVER: TellSpec = {
+	tellId = "StalkerRecover",
+	kind = "recover",
+	damaging = false,
+	from = 0,
+	to = 0,
+	reach = 0,
+	arcDegrees = 0,
+	width = 0,
+	outlinePadding = 0,
+	readableInReducedMotion = true,
+}
+table.freeze(STALKER_RECOVER)
+
+local SPECS: { [string]: TellSpec } = {
+	StalkerSwipe = STALKER_SWIPE,
+	StalkerLunge = STALKER_LUNGE,
+	StalkerRecover = STALKER_RECOVER,
+}
+table.freeze(SPECS)
 
 local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
 local function getSpec(tellId: string): TellSpec?
-	return SPECS[tellId]
+	local spec: TellSpec? = SPECS[tellId]
+	return spec
 end
 
 local function newTracker(): Tracker
@@ -110,7 +131,7 @@ local function ingest(tracker: Tracker, payload: any): (ActiveTell?, string?)
 	if type(startedAt) ~= "number" or not isFinite(startedAt) then
 		return nil, "invalid-startedAt"
 	end
-	local spec = SPECS[tellId]
+	local spec: TellSpec? = SPECS[tellId]
 	if spec == nil then
 		return nil, "unknown-tell"
 	end
@@ -182,7 +203,7 @@ local function sample(entry: ActiveTell, serverNow: number, caps: Settings.Effec
 	}
 end
 
-return table.freeze({
+local TellPlan = {
 	SPECS = SPECS,
 	getSpec = getSpec,
 	newTracker = newTracker,
@@ -190,4 +211,6 @@ return table.freeze({
 	clearSource = clearSource,
 	clearAll = clearAll,
 	sample = sample,
-})
+}
+table.freeze(TellPlan)
+return TellPlan

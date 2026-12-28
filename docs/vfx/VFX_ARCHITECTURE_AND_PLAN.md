@@ -87,7 +87,7 @@ The five core logic modules (`Settings`, `Presets`, `Budget`, `Pool`, `TellPlan`
 
 - **Immediate (no edits required to `CombatController.luau`):** Because `CombatEffects.luau` preserves every existing function signature (`swing`, `slam`, `sweep`, `prepare`, `dodge`, `hit`, `parry`, `parried`, `guard`, `hurt`), Floor 1 combat automatically uses pooled trails, impacts, scorch discs, parry rings, dodge takeoff bursts, and quality/accessibility scaling.
 - **Follow-up wiring for Claude (G01) once `#85` / `#90` settle:**
-  - On `CombatTell` remote receipt: call `CombatEffects.showTell(tell, enemyModel)` (and `CombatEffects.clearAllTells()` when leaving combat).
+  - **Do NOT wire `CombatEffects.showTell` yet:** the server (`StalkerBody.luau`) currently draws Stalker floor warnings, so wiring `showTell` now would double-draw markings. `TellPlan.luau` / `TellVfx.luau` match `TellShape.luau` (`StalkerLunge`: width `6`, from `-3` to `17`) and stay passive until server-drawn strips are handed over.
   - On blocked hit (`isBlocking` absorb): call `CombatEffects.blockedHit(body.root)`.
   - On 0-mana guard break: call `CombatEffects.guardBreak(body.root)`.
   - On run cleared / defeat / arena teardown: call `CombatEffects.playerVictory(body.root)`, `CombatEffects.playerDefeat(body.root)`, and `CombatEffects.cleanup()`.

@@ -69,13 +69,37 @@ def check_strict_and_assets() -> None:
 
 def check_combat_effects_exports() -> None:
     text = COMBAT_EFFECTS.read_text(encoding="utf-8")
-    match = re.search(r"return\s+table\.freeze\(\{(.*)\}\)\s*$", text, re.S)
+    match = re.search(r"local\s+CombatEffects\s*=\s*\{(.*?)\n\}\s*\ntable\.freeze\(CombatEffects\)\s*\nreturn\s+CombatEffects\s*$", text, re.S)
     if not match:
-        fail("CombatEffects.luau must return table.freeze({...})")
+        fail("CombatEffects.luau must freeze and return CombatEffects table")
     body = match.group(1)
     for export_name in REQUIRED_COMBAT_EFFECTS_EXPORTS:
         if not re.search(rf"\b{export_name}\s*=", body):
             fail(f"CombatEffects.luau missing backward-compatible export: {export_name}")
+
+
+def check_solver_hygiene_and_tell_bounds() -> None:
+    # Guard against legacy-solver union-key dictionary annotations and V2 frozen-return patterns.
+    union_key_re = re.compile(r"\{\s*\[\s*(?:QualityPreset|ElementId|ResourceKind)\s*\]\s*:")
+    frozen_return_re = re.compile(r"^\s*return\s+table\.freeze\(")
+    for name in (*PURE_MODULES, *ROBLOX_MODULES):
+        path = VFX_DIR / name
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            code = line.split("--", 1)[0]
+            if union_key_re.search(code):
+                fail(f"{path.relative_to(ROOT)}:{lineno} uses union-key map type rejected by legacy Luau solver")
+            if frozen_return_re.search(code):
+                fail(f"{path.relative_to(ROOT)}:{lineno} returns table.freeze(...) directly (use statement freeze)")
+
+    # Verify StalkerLunge matches src/server/Enemies/TellShape.luau (width 6, from -3, to 17).
+    tell_plan = (VFX_DIR / "TellPlan.luau").read_text(encoding="utf-8")
+    lunge_match = re.search(r"local\s+STALKER_LUNGE\s*:\s*TellSpec\s*=\s*\{(.*?)\}", tell_plan, re.S)
+    if not lunge_match:
+        fail("TellPlan.luau missing STALKER_LUNGE TellSpec")
+    lunge_block = lunge_match.group(1)
+    for field, expected in (("from", "-3"), ("to", "17"), ("width", "6")):
+        if not re.search(rf"\b{field}\s*=\s*{re.escape(expected)}\b", lunge_block):
+            fail(f"TellPlan.luau STALKER_LUNGE must set {field} = {expected} to match TellShape.luau")
 
 
 def check_rojo_sourcemap() -> None:
@@ -112,8 +136,9 @@ def run_optional_luau() -> None:
 def main() -> None:
     check_strict_and_assets()
     check_combat_effects_exports()
+    check_solver_hygiene_and_tell_bounds()
     check_rojo_sourcemap()
-    print("VFX static, export-compatibility, and Rojo sourcemap checks passed")
+    print("VFX static, solver-hygiene, tell-bounds, export-compatibility, and Rojo sourcemap checks passed")
     run_optional_luau()
 
 

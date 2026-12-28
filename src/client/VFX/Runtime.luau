@@ -1,7 +1,7 @@
 --!strict
 -- Pooled client-side Roblox VFX runtime.
 -- Pre-allocates Parts, ParticleEmitters, PointLights, Trails, and BillboardGuis to avoid
--- runtime Instance.new spikes during combos, with automatic TTL sweeping and teardown.
+-- runtime allocation spikes during combos, with automatic TTL sweeping and teardown.
 -- Presentation only: never touches damage, hitboxes, cooldowns, or server state.
 
 local GuiService = game:GetService("GuiService")
@@ -36,6 +36,15 @@ export type BurstOptions = {
 	drag: number?,
 	lightEmission: number?,
 	priority: Budget.Priority?,
+}
+
+export type PoolSummary = {
+	parts: Pool.Stats?,
+	emitters: Pool.Stats?,
+	lights: Pool.Stats?,
+	trails: Pool.Stats?,
+	rings: Pool.Stats?,
+	texts: Pool.Stats?,
 }
 
 type EmitterSlot = {
@@ -97,7 +106,7 @@ end
 
 local function distanceToCamera(position: Vector3): number
 	local camera = Workspace.CurrentCamera
-	if camera == nil then
+	if not camera then
 		return 0
 	end
 	return (camera.CFrame.Position - position).Magnitude
@@ -105,11 +114,11 @@ end
 
 local function getFolder(): Folder
 	local current = folder
-	if current ~= nil and current.Parent ~= nil then
+	if current and current.Parent then
 		return current
 	end
 	local existing = Workspace:FindFirstChild(FOLDER_NAME)
-	if existing ~= nil and existing:IsA("Folder") then
+	if existing and existing:IsA("Folder") then
 		folder = existing
 		return existing
 	end
@@ -138,7 +147,7 @@ local function makeBasePart(name: string): Part
 end
 
 local function resetPart(part: Part)
-	if part.Parent == nil then
+	if not part.Parent then
 		return
 	end
 	part.Transparency = 1
@@ -149,7 +158,7 @@ local function resetPart(part: Part)
 end
 
 local function destroyInstance(instance: Instance)
-	if instance.Parent ~= nil then
+	if instance.Parent then
 		instance:Destroy()
 	end
 end
@@ -167,39 +176,46 @@ local function ensureLoop()
 			anim.step(alpha)
 			if alpha >= 1 then
 				table.remove(activeAnims, index)
-				if anim.done ~= nil then
-					anim.done()
+				local doneFn = anim.done
+				if doneFn ~= nil then
+					doneFn()
 				end
 			else
 				index += 1
 			end
 		end
-		if partPool ~= nil then
-			Pool.sweep(partPool, now)
+		local parts = partPool
+		if parts ~= nil then
+			Pool.sweep(parts, now)
 		end
-		if emitterPool ~= nil then
-			local swept = Pool.sweep(emitterPool, now)
+		local emitters = emitterPool
+		if emitters ~= nil then
+			local swept = Pool.sweep(emitters, now)
 			for _ = 1, swept do
 				Budget.release(tracker, "emitter")
 			end
 		end
-		if lightPool ~= nil then
-			local swept = Pool.sweep(lightPool, now)
+		local lights = lightPool
+		if lights ~= nil then
+			local swept = Pool.sweep(lights, now)
 			for _ = 1, swept do
 				Budget.release(tracker, "light")
 			end
 		end
-		if trailPool ~= nil then
-			local swept = Pool.sweep(trailPool, now)
+		local trails = trailPool
+		if trails ~= nil then
+			local swept = Pool.sweep(trails, now)
 			for _ = 1, swept do
 				Budget.release(tracker, "trail")
 			end
 		end
-		if ringPool ~= nil then
-			Pool.sweep(ringPool, now)
+		local rings = ringPool
+		if rings ~= nil then
+			Pool.sweep(rings, now)
 		end
-		if textPool ~= nil then
-			Pool.sweep(textPool, now)
+		local texts = textPool
+		if texts ~= nil then
+			Pool.sweep(texts, now)
 		end
 	end)
 end
@@ -208,13 +224,15 @@ local function ensurePools()
 	getFolder()
 	ensureLoop()
 
-	if partPool == nil or partPool.closed then
+	local curParts = partPool
+	if curParts == nil or curParts.closed then
 		partPool = Pool.new(PART_POOL_SIZE, function(i: number): Part
 			return makeBasePart("VfxPart_" .. tostring(i))
 		end, resetPart, destroyInstance)
 	end
 
-	if emitterPool == nil or emitterPool.closed then
+	local curEmitters = emitterPool
+	if curEmitters == nil or curEmitters.closed then
 		emitterPool = Pool.new(EMITTER_POOL_SIZE, function(i: number): EmitterSlot
 			local holder = makeBasePart("VfxEmitter_" .. tostring(i))
 			local emitter = Instance.new("ParticleEmitter")
@@ -233,7 +251,8 @@ local function ensurePools()
 		end)
 	end
 
-	if lightPool == nil or lightPool.closed then
+	local curLights = lightPool
+	if curLights == nil or curLights.closed then
 		lightPool = Pool.new(LIGHT_POOL_SIZE, function(i: number): LightSlot
 			local holder = makeBasePart("VfxLight_" .. tostring(i))
 			local light = Instance.new("PointLight")
@@ -252,7 +271,8 @@ local function ensurePools()
 		end)
 	end
 
-	if trailPool == nil or trailPool.closed then
+	local curTrails = trailPool
+	if curTrails == nil or curTrails.closed then
 		trailPool = Pool.new(TRAIL_POOL_SIZE, function(i: number): TrailSlot
 			local carrier = makeBasePart("VfxTrail_" .. tostring(i))
 			local inner = Instance.new("Attachment")
@@ -279,7 +299,8 @@ local function ensurePools()
 		end)
 	end
 
-	if ringPool == nil or ringPool.closed then
+	local curRings = ringPool
+	if curRings == nil or curRings.closed then
 		ringPool = Pool.new(RING_POOL_SIZE, function(i: number): RingSlot
 			local holder = makeBasePart("VfxRing_" .. tostring(i))
 			local billboard = Instance.new("BillboardGui")
@@ -311,7 +332,8 @@ local function ensurePools()
 		end)
 	end
 
-	if textPool == nil or textPool.closed then
+	local curTexts = textPool
+	if curTexts == nil or curTexts.closed then
 		textPool = Pool.new(TEXT_POOL_SIZE, function(i: number): TextSlot
 			local holder = makeBasePart("VfxText_" .. tostring(i))
 			local billboard = Instance.new("BillboardGui")
@@ -359,25 +381,31 @@ end
 
 local function acquirePart(ttl: number?): (Part?, Pool.Handle?)
 	ensurePools()
-	if partPool == nil then
+	local pool = partPool
+	if pool == nil then
 		return nil, nil
 	end
-	return Pool.acquire(partPool, os.clock(), ttl)
+	return Pool.acquire(pool, os.clock(), ttl)
 end
 
 local function releasePart(handle: Pool.Handle?)
-	if partPool ~= nil and handle ~= nil then
-		Pool.release(partPool, handle)
+	local pool = partPool
+	if pool ~= nil and handle ~= nil then
+		Pool.release(pool, handle)
 	end
 end
 
 local function burst(position: Vector3, options: BurstOptions)
 	ensurePools()
+	local pool = emitterPool
+	if pool == nil then
+		return
+	end
 	local caps = effectiveCaps()
 	local priority: Budget.Priority = options.priority or "Combat"
 	local lod = Budget.evaluateLod(distanceToCamera(position), caps, priority)
 	local count = Budget.scaleParticles(options.count, caps, lod, priority)
-	if count <= 0 or emitterPool == nil then
+	if count <= 0 then
 		return
 	end
 	if not Budget.tryAcquire(tracker, "emitter", caps.maxEmitters) then
@@ -386,7 +414,7 @@ local function burst(position: Vector3, options: BurstOptions)
 	local lifeMin = math.max(0.02, options.lifetimeMin or 0.2)
 	local lifeMax = math.max(lifeMin, options.lifetimeMax or 0.45)
 	local ttl = lifeMax + 0.12
-	local slot, handle = Pool.acquire(emitterPool, os.clock(), ttl)
+	local slot, handle = Pool.acquire(pool, os.clock(), ttl)
 	if slot == nil or handle == nil then
 		Budget.release(tracker, "emitter")
 		return
@@ -415,9 +443,13 @@ end
 
 local function flashLight(position: Vector3, color: Color3, range: number, brightness: number, duration: number, priority: Budget.Priority?)
 	ensurePools()
+	local pool = lightPool
+	if pool == nil then
+		return
+	end
 	local caps = effectiveCaps()
 	local safeBrightness = Budget.safeLightBrightness(brightness, caps)
-	if safeBrightness <= 0 or lightPool == nil then
+	if safeBrightness <= 0 then
 		return
 	end
 	local lod = Budget.evaluateLod(distanceToCamera(position), caps, priority or "Combat")
@@ -427,7 +459,7 @@ local function flashLight(position: Vector3, color: Color3, range: number, brigh
 	if not Budget.tryAcquire(tracker, "light", caps.maxLights) then
 		return
 	end
-	local slot, handle = Pool.acquire(lightPool, os.clock(), duration + 0.05)
+	local slot, handle = Pool.acquire(pool, os.clock(), duration + 0.05)
 	if slot == nil or handle == nil then
 		Budget.release(tracker, "light")
 		return
@@ -438,13 +470,12 @@ local function flashLight(position: Vector3, color: Color3, range: number, brigh
 	slot.light.Brightness = safeBrightness
 	slot.light.Enabled = true
 
-	local poolRef = lightPool
 	addAnim(duration, function(alpha: number)
-		if poolRef ~= nil and Pool.isAlive(poolRef, handle) then
+		if Pool.isAlive(pool, handle) then
 			slot.light.Brightness = safeBrightness * (1 - alpha)
 		end
 	end, function()
-		if poolRef ~= nil and Pool.release(poolRef, handle) then
+		if Pool.release(pool, handle) then
 			Budget.release(tracker, "light")
 		end
 	end)
@@ -463,9 +494,13 @@ local function trailArc(
 	tiltDegrees: number?
 )
 	ensurePools()
+	local pool = trailPool
+	if pool == nil then
+		return
+	end
 	local caps = effectiveCaps()
 	local lod = Budget.evaluateLod(distanceToCamera(root.Position), caps, "Combat")
-	if lod == "culled" or trailPool == nil then
+	if lod == "culled" then
 		return
 	end
 	if not Budget.tryAcquire(tracker, "trail", caps.maxTrails) then
@@ -474,18 +509,17 @@ local function trailArc(
 	local sweepDuration = math.max(0.06, windup * 0.5 + active)
 	local trailLife = if caps.reducedMotion then 0.1 else 0.17
 	local totalTtl = windup * 0.5 + sweepDuration + trailLife + 0.1
-	local slot, handle = Pool.acquire(trailPool, os.clock(), totalTtl)
+	local slot, handle = Pool.acquire(pool, os.clock(), totalTtl)
 	if slot == nil or handle == nil then
 		Budget.release(tracker, "trail")
 		return
 	end
-	local poolRef = trailPool
 	local side = if fromLeft then 1 else -1
 	local half = math.rad(degrees / 2)
 	local tilt = math.rad(tiltDegrees or (side * 7))
 
 	local function placeCarrier(alpha: number)
-		if root.Parent == nil then
+		if not root.Parent then
 			return
 		end
 		local eased = 1 - (1 - alpha) * (1 - alpha)
@@ -496,8 +530,8 @@ local function trailArc(
 	end
 
 	task.delay(windup * 0.5, function()
-		if poolRef == nil or not Pool.isAlive(poolRef, handle) or root.Parent == nil then
-			if poolRef ~= nil and Pool.release(poolRef, handle) then
+		if not Pool.isAlive(pool, handle) or not root.Parent then
+			if Pool.release(pool, handle) then
 				Budget.release(tracker, "trail")
 			end
 			return
@@ -522,15 +556,15 @@ local function trailArc(
 		slot.trail.Enabled = true
 
 		addAnim(sweepDuration, function(alpha: number)
-			if Pool.isAlive(poolRef, handle) then
+			if Pool.isAlive(pool, handle) then
 				placeCarrier(alpha)
 			end
 		end, function()
-			if Pool.isAlive(poolRef, handle) then
+			if Pool.isAlive(pool, handle) then
 				slot.trail.Enabled = false
 			end
 			task.delay(trailLife, function()
-				if Pool.release(poolRef, handle) then
+				if Pool.release(pool, handle) then
 					Budget.release(tracker, "trail")
 				end
 			end)
@@ -549,14 +583,18 @@ local function groundDisc(
 	priority: Budget.Priority?
 )
 	ensurePools()
+	local pool = partPool
+	if pool == nil then
+		return
+	end
 	local caps = effectiveCaps()
 	local prio: Budget.Priority = priority or "Combat"
 	local lod = Budget.evaluateLod(distanceToCamera(position), caps, prio)
-	if lod == "culled" or partPool == nil then
+	if lod == "culled" then
 		return
 	end
-	local part, handle = Pool.acquire(partPool, os.clock(), duration + 0.05)
-	if part == nil or handle == nil then
+	local part, handle = Pool.acquire(pool, os.clock(), duration + 0.05)
+	if not part or handle == nil then
 		return
 	end
 	local targetRadius = endRadius or radius
@@ -569,18 +607,15 @@ local function groundDisc(
 	-- Cylinder axis is X, so rotate 90 deg around Z to lay flat on the floor.
 	part.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
 
-	local poolRef = partPool
 	addAnim(duration, function(alpha: number)
-		if poolRef ~= nil and Pool.isAlive(poolRef, handle) then
+		if Pool.isAlive(pool, handle) then
 			local eased = 1 - (1 - alpha) * (1 - alpha)
 			local currentR = radius + (targetRadius - radius) * eased
 			part.Size = Vector3.new(0.06, currentR * 2, currentR * 2)
 			part.Transparency = safeStart + (1 - safeStart) * alpha
 		end
 	end, function()
-		if poolRef ~= nil then
-			Pool.release(poolRef, handle)
-		end
+		Pool.release(pool, handle)
 	end)
 end
 
@@ -594,13 +629,17 @@ local function ring(
 	priority: Budget.Priority?
 )
 	ensurePools()
+	local pool = ringPool
+	if pool == nil then
+		return
+	end
 	local caps = effectiveCaps()
 	local prio: Budget.Priority = priority or "Defense"
 	local lod = Budget.evaluateLod(distanceToCamera(position), caps, prio)
-	if lod == "culled" or ringPool == nil then
+	if lod == "culled" then
 		return
 	end
-	local slot, handle = Pool.acquire(ringPool, os.clock(), duration + 0.05)
+	local slot, handle = Pool.acquire(pool, os.clock(), duration + 0.05)
 	if slot == nil or handle == nil then
 		return
 	end
@@ -613,9 +652,8 @@ local function ring(
 	slot.billboard.Size = UDim2.fromScale(fromSize, fromSize)
 	slot.billboard.Enabled = true
 
-	local poolRef = ringPool
 	addAnim(duration, function(alpha: number)
-		if poolRef ~= nil and Pool.isAlive(poolRef, handle) then
+		if Pool.isAlive(pool, handle) then
 			local eased = 1 - (1 - alpha) * (1 - alpha)
 			local size = fromSize + (toSize - fromSize) * eased
 			slot.billboard.Size = UDim2.fromScale(size, size)
@@ -623,20 +661,22 @@ local function ring(
 			slot.stroke.Thickness = math.max(1, startThickness * (1 - alpha * 0.75))
 		end
 	end, function()
-		if poolRef ~= nil then
-			Pool.release(poolRef, handle)
-		end
+		Pool.release(pool, handle)
 	end)
 end
 
 local function floatText(position: Vector3, text: string, color: Color3, size: number)
 	ensurePools()
-	local caps = effectiveCaps()
-	local lod = Budget.evaluateLod(distanceToCamera(position), caps, "Combat")
-	if lod == "culled" or textPool == nil then
+	local pool = textPool
+	if pool == nil then
 		return
 	end
-	local slot, handle = Pool.acquire(textPool, os.clock(), 0.78)
+	local caps = effectiveCaps()
+	local lod = Budget.evaluateLod(distanceToCamera(position), caps, "Combat")
+	if lod == "culled" then
+		return
+	end
+	local slot, handle = Pool.acquire(pool, os.clock(), 0.78)
 	if slot == nil or handle == nil then
 		return
 	end
@@ -650,9 +690,8 @@ local function floatText(position: Vector3, text: string, color: Color3, size: n
 	slot.billboard.StudsOffset = Vector3.new(sideways, 0, 0)
 	slot.billboard.Enabled = true
 
-	local poolRef = textPool
 	addAnim(0.72, function(alpha: number)
-		if poolRef ~= nil and Pool.isAlive(poolRef, handle) then
+		if Pool.isAlive(pool, handle) then
 			local popAlpha = math.min(alpha / 0.18, 1)
 			slot.label.TextSize = math.floor(size * (1.35 - 0.35 * popAlpha))
 			local rise = if caps.reducedMotion then 1.2 * alpha else 2.5 * (1 - (1 - alpha) * (1 - alpha))
@@ -664,14 +703,12 @@ local function floatText(position: Vector3, text: string, color: Color3, size: n
 			end
 		end
 	end, function()
-		if poolRef ~= nil then
-			Pool.release(poolRef, handle)
-		end
+		Pool.release(pool, handle)
 	end)
 end
 
 local function shake(humanoid: Humanoid?, baseStrength: number)
-	if humanoid == nil then
+	if not humanoid then
 		return
 	end
 	local strength = Budget.scaleShake(baseStrength, effectiveCaps())
@@ -682,13 +719,13 @@ local function shake(humanoid: Humanoid?, baseStrength: number)
 	shakeToken += 1
 	local myToken = shakeToken
 	addAnim(0.16, function(alpha: number)
-		if shakeToken ~= myToken or humanoid.Parent == nil then
+		if shakeToken ~= myToken or not humanoid.Parent then
 			return
 		end
 		local left = strength * (1 - alpha)
 		humanoid.CameraOffset = Vector3.new((math.random() - 0.5) * left, (math.random() - 0.5) * left, 0)
 	end, function()
-		if shakeToken == myToken and humanoid.Parent ~= nil then
+		if shakeToken == myToken and humanoid.Parent then
 			humanoid.CameraOffset = Vector3.zero
 		end
 	end)
@@ -697,23 +734,29 @@ end
 local function cleanup()
 	table.clear(activeAnims)
 	shakeToken += 1
-	if partPool ~= nil then
-		Pool.releaseAll(partPool)
+	local parts = partPool
+	if parts ~= nil then
+		Pool.releaseAll(parts)
 	end
-	if emitterPool ~= nil then
-		Pool.releaseAll(emitterPool)
+	local emitters = emitterPool
+	if emitters ~= nil then
+		Pool.releaseAll(emitters)
 	end
-	if lightPool ~= nil then
-		Pool.releaseAll(lightPool)
+	local lights = lightPool
+	if lights ~= nil then
+		Pool.releaseAll(lights)
 	end
-	if trailPool ~= nil then
-		Pool.releaseAll(trailPool)
+	local trails = trailPool
+	if trails ~= nil then
+		Pool.releaseAll(trails)
 	end
-	if ringPool ~= nil then
-		Pool.releaseAll(ringPool)
+	local rings = ringPool
+	if rings ~= nil then
+		Pool.releaseAll(rings)
 	end
-	if textPool ~= nil then
-		Pool.releaseAll(textPool)
+	local texts = textPool
+	if texts ~= nil then
+		Pool.releaseAll(texts)
 	end
 	Budget.resetTracker(tracker)
 end
@@ -743,27 +786,24 @@ local function getSettings(): Settings.Config
 	return Settings.snapshot(config)
 end
 
-export type PoolSummary = {
-	parts: Pool.Stats?,
-	emitters: Pool.Stats?,
-	lights: Pool.Stats?,
-	trails: Pool.Stats?,
-	rings: Pool.Stats?,
-	texts: Pool.Stats?,
-}
-
 local function getPoolStats(): PoolSummary
+	local parts = partPool
+	local emitters = emitterPool
+	local lights = lightPool
+	local trails = trailPool
+	local rings = ringPool
+	local texts = textPool
 	return {
-		parts = if partPool ~= nil then Pool.stats(partPool) else nil,
-		emitters = if emitterPool ~= nil then Pool.stats(emitterPool) else nil,
-		lights = if lightPool ~= nil then Pool.stats(lightPool) else nil,
-		trails = if trailPool ~= nil then Pool.stats(trailPool) else nil,
-		rings = if ringPool ~= nil then Pool.stats(ringPool) else nil,
-		texts = if textPool ~= nil then Pool.stats(textPool) else nil,
+		parts = if parts ~= nil then Pool.stats(parts) else nil,
+		emitters = if emitters ~= nil then Pool.stats(emitters) else nil,
+		lights = if lights ~= nil then Pool.stats(lights) else nil,
+		trails = if trails ~= nil then Pool.stats(trails) else nil,
+		rings = if rings ~= nil then Pool.stats(rings) else nil,
+		texts = if texts ~= nil then Pool.stats(texts) else nil,
 	}
 end
 
-return table.freeze({
+local Runtime = {
 	toColor3 = toColor3,
 	getFolder = getFolder,
 	effectiveCaps = effectiveCaps,
@@ -787,4 +827,6 @@ return table.freeze({
 	setEffectIntensity = setEffectIntensity,
 	getSettings = getSettings,
 	getPoolStats = getPoolStats,
-})
+}
+table.freeze(Runtime)
+return Runtime

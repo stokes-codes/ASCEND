@@ -225,14 +225,18 @@ test("TellPlan validates payloads, deduplicates tells, and preserves non-color-o
 	local lowCaps = Settings.resolve(Settings.create({ quality = "Low", reducedMotion = true, reducedFlashing = true }), true)
 	local early = TellPlan.sample(swipe, 100.0, lowCaps)
 	local mid = TellPlan.sample(swipe, 100.275, lowCaps)
-	local late = TellPlan.sample(swipe, 100.55, lowCaps)
+	local beforeEnd = TellPlan.sample(swipe, 100.54, lowCaps)
+	-- Sample cleanly past 100 + 0.55 to avoid IEEE-754 rounding (100.55 - 100 < 0.55).
+	local late = TellPlan.sample(swipe, 100.56, lowCaps)
 	near(early.progress, 0)
 	near(mid.progress, 0.5)
+	equal(beforeEnd.expired, false, "not expired before wind-up finishes")
 	near(late.progress, 1)
-	equal(late.expired, true)
+	equal(late.expired, true, "expired past wind-up duration")
 	check(early.fillScale < mid.fillScale and mid.fillScale < late.fillScale, "progress fill grows monotonically")
 	check(early.outlineTransparency < 0.3 and late.outlineTransparency < 0.3, "outline remains crisp at Low/Reduced")
 
+	-- Lunge bounds must match src/server/Enemies/TellShape.luau (width 6, from -3 to 17).
 	local lunge = TellPlan.ingest(tracker, {
 		sourceId = "s1",
 		tellId = "StalkerLunge",
@@ -242,6 +246,10 @@ test("TellPlan validates payloads, deduplicates tells, and preserves non-color-o
 	check(lunge ~= nil, "lunge tell")
 	equal(lunge.spec.kind, "lane")
 	equal(lunge.spec.reach, 14)
+	equal(lunge.spec.width, 6, "lunge width matches TellShape hitRadius * 2")
+	equal(lunge.spec.from, -3, "lunge starts hitRadius behind Stalker")
+	equal(lunge.spec.to, 17, "lunge extends hitRadius past 14-stud travel")
+	equal(lunge.spec.to - lunge.spec.from, 20, "lunge total lane length")
 
 	local recover = TellPlan.ingest(tracker, {
 		sourceId = "s1",

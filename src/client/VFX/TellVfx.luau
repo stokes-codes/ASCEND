@@ -1,7 +1,7 @@
 --!strict
 -- Passive client-side enemy attack warning presenter synchronized to authoritative CombatTell.
--- Guarantees readability at Low, Medium, High, Reduced Motion, and Reduced Flashing:
--- non-color-only shape growth + dark #1A1408 contrast outline + #EBC86E pale-gold progress sweep.
+-- Keep unwired while server StalkerBody draws Stalker markings to avoid double-drawn tells.
+-- Geometry matches src/server/Enemies/TellShape.luau (StalkerLunge width = 6, from = -3, to = 17).
 -- Never modifies damage, hitboxes, or server tell timing.
 
 local RunService = game:GetService("RunService")
@@ -35,7 +35,7 @@ local renderConn: RBXScriptConnection? = nil
 
 local function getFolder(): Folder
 	local current = folder
-	if current ~= nil and current.Parent ~= nil then
+	if current and current.Parent then
 		return current
 	end
 	local created = Instance.new("Folder")
@@ -63,12 +63,12 @@ end
 
 local function destroyVisual(visual: Visual)
 	for _, part in visual.outlines do
-		if part.Parent ~= nil then
+		if part.Parent then
 			part:Destroy()
 		end
 	end
 	for _, part in visual.fills do
-		if part.Parent ~= nil then
+		if part.Parent then
 			part:Destroy()
 		end
 	end
@@ -78,7 +78,7 @@ end
 
 local function findEnemyModel(sourceId: string): Model?
 	local enemies = Workspace:FindFirstChild("Enemies")
-	if enemies == nil then
+	if not enemies then
 		return nil
 	end
 	for _, child in enemies:GetChildren() do
@@ -108,14 +108,14 @@ local function updateFan(visual: Visual, base: CFrame, sample: TellPlan.FrameSam
 	for index = 1, FAN_SLICES do
 		local angle = (index - 0.5) * sliceDeg - spec.arcDegrees / 2
 		local rot = CFrame.Angles(0, math.rad(angle), 0)
-		local outline = visual.outlines[index]
-		if outline ~= nil then
+		local outline: Part? = visual.outlines[index]
+		if outline then
 			outline.Size = Vector3.new(fullWidth + spec.outlinePadding, 0.04, spec.reach + spec.outlinePadding)
 			outline.CFrame = base * rot * CFrame.new(0, index * 0.001, -spec.reach / 2)
 			outline.Transparency = sample.outlineTransparency
 		end
-		local fill = visual.fills[index]
-		if fill ~= nil then
+		local fill: Part? = visual.fills[index]
+		if fill then
 			fill.Size = Vector3.new(fillWidth, 0.06, fillReach)
 			fill.CFrame = base * rot * CFrame.new(0, 0.02 + index * 0.001, -fillReach / 2)
 			fill.Color = fillColor
@@ -124,20 +124,24 @@ local function updateFan(visual: Visual, base: CFrame, sample: TellPlan.FrameSam
 	end
 end
 
+-- Lane spans spec.from..spec.to (for StalkerLunge: -3..17, width 6), matching TellShape.luau.
 local function updateLane(visual: Visual, base: CFrame, sample: TellPlan.FrameSample)
 	local spec = visual.entry.spec
-	local outline = visual.outlines[1]
-	local fill = visual.fills[1]
-	local fillLength = math.max(0.5, spec.reach * sample.fillScale)
+	local outline: Part? = visual.outlines[1]
+	local fill: Part? = visual.fills[1]
+	local totalLength = math.max(0.5, spec.to - spec.from)
+	local centerZ = -(spec.from + spec.to) / 2
+	local fillLength = math.max(0.5, totalLength * sample.fillScale)
+	local fillCenterZ = -(spec.from + fillLength / 2)
 	local fillColor = TELL_GOLD:Lerp(TELL_PEAK, sample.peakBlend)
-	if outline ~= nil then
-		outline.Size = Vector3.new(spec.width + spec.outlinePadding * 2, 0.04, spec.reach + spec.outlinePadding * 2)
-		outline.CFrame = base * CFrame.new(0, 0, -spec.reach / 2)
+	if outline then
+		outline.Size = Vector3.new(spec.width + spec.outlinePadding * 2, 0.04, totalLength + spec.outlinePadding * 2)
+		outline.CFrame = base * CFrame.new(0, 0, centerZ)
 		outline.Transparency = sample.outlineTransparency
 	end
-	if fill ~= nil then
+	if fill then
 		fill.Size = Vector3.new(spec.width, 0.06, fillLength)
-		fill.CFrame = base * CFrame.new(0, 0.025, -fillLength / 2)
+		fill.CFrame = base * CFrame.new(0, 0.025, fillCenterZ)
 		fill.Color = fillColor
 		fill.Transparency = sample.fillTransparency
 	end
@@ -145,7 +149,7 @@ end
 
 local function clearTell(sourceId: string)
 	TellPlan.clearSource(tracker, sourceId)
-	local existing = visuals[sourceId]
+	local existing: Visual? = visuals[sourceId]
 	if existing ~= nil then
 		visuals[sourceId] = nil
 		destroyVisual(existing)
@@ -170,16 +174,17 @@ local function ensureStep()
 		local expiredIds: { string } = {}
 		for sourceId, visual in visuals do
 			local model = visual.model
-			if model == nil or model.Parent == nil then
+			if not model or not model.Parent then
 				model = findEnemyModel(sourceId)
 				visual.model = model
 			end
-			local root = if model ~= nil then model.PrimaryPart else nil
-			if root ~= nil then
+			local root = if model then model.PrimaryPart else nil
+			if root then
 				visual.origin = groundFrame(root)
 			end
 			local sample = TellPlan.sample(visual.entry, serverNow, caps)
-			if sample.expired or (visual.model ~= nil and visual.model.Parent == nil) then
+			local currentModel = visual.model
+			if sample.expired or (currentModel and not currentModel.Parent) then
 				table.insert(expiredIds, sourceId)
 			elseif visual.entry.spec.kind == "fan" then
 				updateFan(visual, visual.origin, sample)
@@ -198,16 +203,15 @@ local function showTell(payload: any, modelHint: Model?)
 	if entry == nil then
 		return
 	end
-	-- Replace any prior tell visual for the same source cleanly.
-	local old = visuals[entry.sourceId]
+	local old: Visual? = visuals[entry.sourceId]
 	if old ~= nil then
 		destroyVisual(old)
 		visuals[entry.sourceId] = nil
 	end
 
 	local model = modelHint or findEnemyModel(entry.sourceId)
-	local root = if model ~= nil then model.PrimaryPart else nil
-	if root == nil then
+	local root = if model then model.PrimaryPart else nil
+	if not root then
 		return
 	end
 
@@ -261,8 +265,10 @@ local function showTell(payload: any, modelHint: Model?)
 	end
 end
 
-return table.freeze({
+local TellVfx = {
 	showTell = showTell,
 	clearTell = clearTell,
 	clearAll = clearAll,
-})
+}
+table.freeze(TellVfx)
+return TellVfx

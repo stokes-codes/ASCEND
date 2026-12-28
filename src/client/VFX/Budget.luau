@@ -9,28 +9,30 @@ export type LodLevel = "full" | "reduced" | "minimal" | "readable" | "culled"
 export type ResourceKind = "emitter" | "trail" | "light" | "decal" | "highlight"
 
 export type Tracker = {
-	active: { [ResourceKind]: number },
-	dropped: { [ResourceKind]: number },
+	active: { [string]: number },
+	dropped: { [string]: number },
 }
 
 local MAX_SINGLE_BURST = 40
 
 local function newTracker(): Tracker
+	local active: { [string]: number } = {
+		emitter = 0,
+		trail = 0,
+		light = 0,
+		decal = 0,
+		highlight = 0,
+	}
+	local dropped: { [string]: number } = {
+		emitter = 0,
+		trail = 0,
+		light = 0,
+		decal = 0,
+		highlight = 0,
+	}
 	return {
-		active = {
-			emitter = 0,
-			trail = 0,
-			light = 0,
-			decal = 0,
-			highlight = 0,
-		},
-		dropped = {
-			emitter = 0,
-			trail = 0,
-			light = 0,
-			decal = 0,
-			highlight = 0,
-		},
+		active = active,
+		dropped = dropped,
 	}
 end
 
@@ -154,7 +156,7 @@ local function safeLightBrightness(baseBrightness: number, caps: Settings.Effect
 	return math.clamp(scaled, 0, 4)
 end
 
-return table.freeze({
+local Budget = {
 	MAX_SINGLE_BURST = MAX_SINGLE_BURST,
 	newTracker = newTracker,
 	tryAcquire = tryAcquire,
@@ -168,4 +170,6 @@ return table.freeze({
 	scaleShake = scaleShake,
 	safeTransparency = safeTransparency,
 	safeLightBrightness = safeLightBrightness,
-})
+}
+table.freeze(Budget)
+return Budget

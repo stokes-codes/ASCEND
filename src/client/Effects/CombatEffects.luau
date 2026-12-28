@@ -12,7 +12,6 @@ local CloneGuard = require(script.Parent.CloneGuard)
 local Budget = require(script.Parent.Parent.VFX.Budget)
 local Presets = require(script.Parent.Parent.VFX.Presets)
 local Runtime = require(script.Parent.Parent.VFX.Runtime)
-local Settings = require(script.Parent.Parent.VFX.Settings)
 local TellVfx = require(script.Parent.Parent.VFX.TellVfx)
 
 local FLAME = Presets.ELEMENTS.Flame
@@ -79,7 +78,7 @@ local function fadeAll(parts: { Part }, seconds: number)
 	end
 	task.delay(seconds + 0.02, function()
 		for _, part in parts do
-			if part.Parent ~= nil then
+			if part.Parent then
 				part:Destroy()
 			end
 		end
@@ -92,7 +91,7 @@ local function swing(root: BasePart, aim: Vector3, reach: number, degrees: numbe
 	local caps = Runtime.effectiveCaps()
 	-- Brief mid-swing spark flick and warm hand glow on Medium / High.
 	task.delay(windup, function()
-		if root.Parent == nil then
+		if not root.Parent then
 			return
 		end
 		local tip = root.Position + aim * (reach * 0.65)
@@ -115,7 +114,7 @@ end
 -- Basic 3 heavy finisher: bright ember arc, ground scorch disc, directional burst, and shockwave ring.
 local function slam(root: BasePart, aim: Vector3, reach: number, degrees: number, windup: number)
 	task.delay(windup, function()
-		if root.Parent == nil then
+		if not root.Parent then
 			return
 		end
 		local caps = Runtime.effectiveCaps()
@@ -170,7 +169,7 @@ local function sweep(root: BasePart, aim: Vector3, reach: number, degrees: numbe
 	end
 
 	task.delay(windup, function()
-		if root.Parent == nil then
+		if not root.Parent then
 			fadeAll(outline, 0.15)
 			return
 		end
@@ -195,7 +194,7 @@ local function sweep(root: BasePart, aim: Vector3, reach: number, degrees: numbe
 			for _, side in sides do
 				local direction = CFrame.Angles(0, math.rad(side * degrees / 2), 0):VectorToWorldSpace(aim)
 				task.delay(active * distance / reach, function()
-					if root.Parent == nil then
+					if not root.Parent then
 						return
 					end
 					Runtime.burst(root.Position + direction * distance - Vector3.yAxis * 2, {
@@ -228,7 +227,7 @@ local function prepare(character: Model)
 	if old ~= nil then
 		for _, set in old.sets do
 			for _, ghost in set do
-				if ghost.part.Parent ~= nil then
+				if ghost.part.Parent then
 					ghost.part:Destroy()
 				end
 			end
@@ -266,12 +265,12 @@ local function prepare(character: Model)
 	ghosts = { character = character, sets = sets }
 end
 
--- Dodge: crisp takeoff dust/ember burst + speed ring + quality-scaled charcoal-gold afterimages.
+-- Dodge: crisp takeoff dust/ember burst + quality-scaled charcoal-gold afterimages.
 local function dodge(character: Model, seconds: number)
 	prepare(character)
 	local caps = Runtime.effectiveCaps()
 	local root = character:FindFirstChild("HumanoidRootPart")
-	if root ~= nil and root:IsA("BasePart") then
+	if root and root:IsA("BasePart") then
 		local footPos = root.Position - Vector3.yAxis * (FEET - 0.15)
 		Runtime.groundDisc(footPos, 1.4, CHARCOAL, 0.45, 0.24, 3.2, Enum.Material.SmoothPlastic, "Defense")
 		Runtime.burst(footPos + Vector3.yAxis * 0.4, {
@@ -296,7 +295,7 @@ local function dodge(character: Model, seconds: number)
 		local set = current.sets[index]
 		task.delay(seconds * (index - 1) / math.max(countToShow, 1), function()
 			for _, ghost in set do
-				if ghost.source.Parent ~= nil and ghost.part.Parent ~= nil then
+				if ghost.source.Parent and ghost.part.Parent then
 					ghost.part.CFrame = ghost.source.CFrame
 					ghost.part.Transparency = ghostStartTrans
 					tween(ghost.part, 0.28, { Transparency = 1 })
@@ -308,8 +307,8 @@ end
 
 -- Connected hit reported by authoritative RunChanged health loss.
 local function hit(model: Model?, damage: number, killed: boolean, humanoid: Humanoid?)
-	local root = if model ~= nil then model.PrimaryPart else nil
-	if model == nil or root == nil then
+	local root = if model then model.PrimaryPart else nil
+	if not model or not root then
 		return
 	end
 	local caps = Runtime.effectiveCaps()
@@ -326,7 +325,7 @@ local function hit(model: Model?, damage: number, killed: boolean, humanoid: Hum
 		flash.Parent = Runtime.getFolder()
 		tween(flash, 0.2, { FillTransparency = 1, OutlineTransparency = 1 })
 		task.delay(0.22, function()
-			if flash.Parent ~= nil then
+			if flash.Parent then
 				flash:Destroy()
 			end
 		end)
@@ -342,8 +341,23 @@ local function hit(model: Model?, damage: number, killed: boolean, humanoid: Hum
 		lifetimeMax = if killed then 0.45 else 0.34,
 		priority = "Combat",
 	})
-	Runtime.ring(center, if killed then EMBER else HOT, if killed then 2.2 else 1.1, if killed then 11.5 else 4.2, if killed then 0.36 else 0.18, if killed then 5 else 3, "Combat")
-	Runtime.flashLight(center, if killed then EMBER else HOT, if killed then 16 else 10, if killed then 2.6 else 1.5, if killed then 0.28 else 0.15, "Combat")
+	Runtime.ring(
+		center,
+		if killed then EMBER else HOT,
+		if killed then 2.2 else 1.1,
+		if killed then 11.5 else 4.2,
+		if killed then 0.36 else 0.18,
+		if killed then 5 else 3,
+		"Combat"
+	)
+	Runtime.flashLight(
+		center,
+		if killed then EMBER else HOT,
+		if killed then 16 else 10,
+		if killed then 2.6 else 1.5,
+		if killed then 0.28 else 0.15,
+		"Combat"
+	)
 
 	if killed then
 		-- Non-gore ash dissipation matching D02 visual language.
@@ -424,7 +438,7 @@ local function guard(root: BasePart): () -> ()
 	tween(shield, 0.08, { Transparency = targetTrans })
 
 	local follow = RunService.PreRender:Connect(function()
-		if root.Parent ~= nil and shield.Parent ~= nil then
+		if root.Parent and shield.Parent then
 			shield.CFrame = root.CFrame * CFrame.new(0, 0, -2.2)
 		end
 	end)
@@ -438,7 +452,7 @@ local function guard(root: BasePart): () -> ()
 		tween(shield, 0.12, { Transparency = 1 })
 		task.delay(0.14, function()
 			follow:Disconnect()
-			if shield.Parent ~= nil then
+			if shield.Parent then
 				shield:Destroy()
 			end
 		end)
@@ -552,7 +566,8 @@ end
 local hurtGui: ScreenGui? = nil
 local hurtEdges: { Frame } = {}
 local function getHurtEdges(): { Frame }
-	if hurtGui ~= nil and hurtGui.Parent ~= nil then
+	local currentGui = hurtGui
+	if currentGui and currentGui.Parent then
 		return hurtEdges
 	end
 	local gui = Instance.new("ScreenGui")
@@ -601,7 +616,7 @@ local function cleanup()
 	Runtime.cleanup()
 end
 
-return table.freeze({
+local CombatEffects = {
 	-- Legacy CombatController-compatible API (signatures unchanged):
 	swing = swing,
 	slam = slam,
@@ -614,6 +629,7 @@ return table.freeze({
 	guard = guard,
 	hurt = hurt,
 	-- Additive Phase 1 / Phase 2 hooks for follow-up G01 / U01 wiring:
+	-- Note: keep showTell unwired while server StalkerBody draws Stalker markings.
 	blockedHit = blockedHit,
 	guardBreak = guardBreak,
 	enemySpawn = enemySpawn,
@@ -631,4 +647,6 @@ return table.freeze({
 	getSettings = Runtime.getSettings,
 	getPoolStats = Runtime.getPoolStats,
 	cleanup = cleanup,
-})
+}
+table.freeze(CombatEffects)
+return CombatEffects

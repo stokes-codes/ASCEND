@@ -1,6 +1,6 @@
 --!strict
 -- Pure reusable effect pool with generation-token guards and automatic TTL expiration.
--- Prevents runtime Instance.new spikes during combos and blocks stale delayed releases.
+-- Prevents runtime allocation spikes during combos and blocks stale delayed releases.
 
 export type Handle = {
 	index: number,
@@ -120,7 +120,7 @@ local function release<T>(pool: Pool<T>, handle: Handle?): boolean
 	if pool.closed or handle == nil then
 		return false
 	end
-	local slot = pool.slots[handle.index]
+	local slot: Slot<T>? = pool.slots[handle.index]
 	if slot == nil or not slot.busy or slot.generation ~= handle.generation then
 		return false
 	end
@@ -132,7 +132,7 @@ local function isAlive<T>(pool: Pool<T>, handle: Handle?): boolean
 	if pool.closed or handle == nil then
 		return false
 	end
-	local slot = pool.slots[handle.index]
+	local slot: Slot<T>? = pool.slots[handle.index]
 	return slot ~= nil and slot.busy and slot.generation == handle.generation
 end
 
@@ -161,7 +161,7 @@ local function destroy<T>(pool: Pool<T>)
 end
 
 local function stats<T>(pool: Pool<T>): Stats
-	return table.freeze({
+	local result: Stats = {
 		capacity = pool.capacity,
 		active = pool.activeCount,
 		idle = math.max(0, #pool.slots - pool.activeCount),
@@ -169,10 +169,12 @@ local function stats<T>(pool: Pool<T>): Stats
 		droppedTotal = pool.droppedTotal,
 		sweptTotal = pool.sweptTotal,
 		closed = pool.closed,
-	})
+	}
+	table.freeze(result)
+	return result
 end
 
-return table.freeze({
+local Pool = {
 	new = new,
 	acquire = acquire,
 	release = release,
@@ -181,4 +183,6 @@ return table.freeze({
 	releaseAll = releaseAll,
 	destroy = destroy,
 	stats = stats,
-})
+}
+table.freeze(Pool)
+return Pool
