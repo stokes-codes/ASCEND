@@ -8,6 +8,7 @@
 | D03 | Grok | Done | Milestone 1 telegraphs and planned playtest matrix ([#11](https://github.com/stokes-codes/ASCEND/pull/11)) |
 | D04 | Grok | Done | HUD and onboarding handoff ([#12](https://github.com/stokes-codes/ASCEND/pull/12)) |
 | G01 | Claude | Ready | Combat and three powers |
+| Backend readiness | Spencer's Astra | [Checklist](BACKEND_READINESS.md) in review | Four offline test groups passed separately. Durable proof before admission and integrated validation remain open. |
 | B01 | Claude | In review ([#40](https://github.com/stokes-codes/ASCEND/pull/40)) | In-memory XP, Gold, levels, profiles and encounter rewards |
 | B01 durability | Spencer's Astra | [Assigned](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8127147489) | Recover profiles and unpaid rewards across disconnects and restarts without duplicate payouts. Required before activation. |
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
