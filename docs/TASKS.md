@@ -464,3 +464,12 @@ the locked actions as `Unavailable`; no new combat keys were bound. Headless
 `tests/animation.luau` covers every new clip, flourish, reduced motion, table
 reuse, and regression of the unlocked poses. Studio visual preview and
 playtest remain open. Live Bootstrap stays inactive.
+
+### Sanctuary and Cinder Landing roofs — Original Astra #85
+
+- Preserved main 71ddd7d animation and aiming. Dash casts exclude tagged
+  camera vaults. Hide old flat ceiling bars locally while vaulted.
+- Claude reported gables and arena replacement passed on d131b4c.
+- Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
+  for late bars, reset, camera zoom, wall dash, aiming and animation polish.
+  Keep live Bootstrap unchanged.

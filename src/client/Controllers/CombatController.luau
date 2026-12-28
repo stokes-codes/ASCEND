@@ -144,8 +144,7 @@ function CombatController.new(): Controller
     local wallParams = RaycastParams.new()
     wallParams.FilterType = Enum.RaycastFilterType.Exclude
     wallParams.RespectCanCollide = true
-    local wallCharacter: Model? = nil
-    local wallEnemies: Instance? = nil
+    local collection = game:GetService("CollectionService")
 
     local function findEnemy(enemyId: string): Model?
         local enemies = Workspace:FindFirstChild("Enemies")
@@ -275,12 +274,12 @@ function CombatController.new(): Controller
     end
 
     local function refreshWallFilter(character: Model)
+        -- A streamed vault can change even when the character and enemies do not.
+        local excluded = collection:GetTagged("ASCENDCameraVault")
+        table.insert(excluded, character)
         local enemies = Workspace:FindFirstChild("Enemies")
-        if wallCharacter ~= character or wallEnemies ~= enemies then
-            wallParams.FilterDescendantsInstances = { character, enemies } :: { any }
-            wallCharacter = character
-            wallEnemies = enemies
-        end
+        if enemies then table.insert(excluded, enemies) end
+        wallParams.FilterDescendantsInstances = excluded
     end
 
     local function castWalls(body: Body): DashCurve.Cast
