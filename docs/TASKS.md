@@ -13,6 +13,7 @@
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
+| C25 | Original Astra | Draft | [Offline staging and Floors 3–5](../tests/c25/README.md). Synthetic metadata and CLI tests passed. Resolve #103 registration and validator conflict. Blender and Studio pending. |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
 
 Owner approves each milestone.
