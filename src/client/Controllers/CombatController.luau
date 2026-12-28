@@ -448,7 +448,12 @@ function CombatController.new(): Controller
                 result = result:Lerp(turned(target.pitch, target.yaw, 0), weight)
             end
             motor.Transform = result
-            layers[joint] = { base = base, written = result }
+            if layer then
+                layer.base = base
+                layer.written = result
+            else
+                layers[joint] = { base = base, written = result }
+            end
         end
     end
 
@@ -468,7 +473,11 @@ function CombatController.new(): Controller
         if body and fighting then
             if result.damage > 0 then
                 CombatEffects.hurt(body.root, body.humanoid, result.damage)
-                PlayerMotion.hurt(motion, serverBlocking or blockHeld)
+                -- Absorb only when the server says Block is up, or was up on the previous snapshot.
+                -- The server can judge a hit as blocked at hit time and still publish isBlocking false
+                -- if mana ran out before this snapshot. Local blockHeld is not enough: a refused or
+                -- unconfirmed Block must still show the open flinch.
+                PlayerMotion.hurt(motion, serverBlocking or update.isBlocking == true)
             elseif result.parried and lastAction == "Parry" then
                 CombatEffects.parried(body.root, body.humanoid)
                 PlayerMotion.parried(motion)

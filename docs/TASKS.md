@@ -286,7 +286,8 @@ window and successful deflection, plus player and Stalker hit flinches. During a
 stops immediately, and walking, idle, recovery and stagger motion fade out over 0.18 s so the tell can settle on
 the server pose. Reduced Motion halves those angles. Server combat timing, damage, hitboxes, tells, Types, remotes,
 StalkerBody, Bootstrap and Slice0UI are unchanged. Headless `tests/animation.luau` covers the cues. Studio visual
-preview and playtest remain open.
+preview and playtest remain open. Blocked-hit absorb follows the server `isBlocking` snapshots, not the local
+Block key. Rear-hit flinch while Blocking is still a proposal for Joshua.
 
 ### G01 follow-up after #53
 

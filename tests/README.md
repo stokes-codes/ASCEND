@@ -288,6 +288,8 @@ to 0 during a tell, a hit flinch stops as soon as the tell starts, steps follow 
 short and nothing jumps between frames. Player checks cover the fight-ready guard, a held Block brace, a blocked-hit
 absorb against the held guard, a Parry window and successful deflection, an open hit flinch, Reduced Motion,
 pose-table reuse and a clean reset. It does not cover joints, welds or how the result looks. Those need Studio.
+Studio should also confirm a Basic or Cinder Sweep hit still reads during a `StalkerSwipe` wind-up, and that Block
+and Parry stay visually distinct, including with Reduced Motion.
 
 ### C13 missed snapshot test
 
