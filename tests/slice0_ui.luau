@@ -389,6 +389,14 @@ local frozenOk = pcall(function()
 end)
 assert(not frozenOk, "shop offers must stay frozen")
 
+-- Floor-cleared cinematic helpers stay engine-free and keep Skip inside the Result container.
+assert(Theme.victoryTitle(1) == "FLOOR CLEARED")
+assert(Theme.victoryLayoutFits(1280, 720))
+assert(Theme.victoryLayoutFits(844, 390))
+assert(Theme.victoryLook(0, false).title == 0)
+assert(Theme.victoryLook(1, true).titleScale == 1)
+assert(Theme.victoryLift(0) == 1)
+
 assert(Theme.paletteRgb.void[1] == 12 and Theme.paletteRgb.violet[2] == 112)
 assert(Theme.paletteRgb.lilac[3] == 248)
 assert(Theme.paletteRgb.xp[1] > 180 and Theme.paletteRgb.xp[2] > 180)

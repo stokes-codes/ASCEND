@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 local DefeatScreen = require(script.Parent.Parent.UI.DefeatScreen)
+local VictoryScreen = require(script.Parent.Parent.UI.VictoryScreen)
 local Shop = require(script.Parent.Parent.UI.Slice0Shop)
 
 export type StateChanged = {
@@ -206,6 +207,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
     gui.IgnoreGuiInset = false
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     local defeatScreen = DefeatScreen.new()
+    local victoryScreen = VictoryScreen.new()
+    local victoryCinematic = false
 
     local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.12), UDim2.fromScale(0.02, 0.86))
     local vitalsConstraint = Instance.new("UISizeConstraint")
@@ -581,10 +584,17 @@ function Slice0UI.new(combat: CombatInput?): Controller
     resultLabel.Size = UDim2.new(1, -32, 0, 30)
     resultLabel.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(resultLabel, 24, "ivory", true)
+    local floorCaption = createText(resultPanel, "FloorCaption", "", 16)
+    floorCaption.Size = UDim2.new(1, -32, 0, 20)
+    floorCaption.TextXAlignment = Enum.TextXAlignment.Center
+    Theme.styleLabel(floorCaption, 16, "silver", true)
+    floorCaption.Visible = false
     local rewardXp = createText(resultPanel, "RewardXP", "", 14, UDim2.new(0, 20, 0, 46))
     rewardXp.Size = UDim2.new(1, -40, 0, 18)
+    rewardXp.TextXAlignment = Enum.TextXAlignment.Center
     local rewardGold = createText(resultPanel, "RewardGold", "", 14, UDim2.new(0, 20, 0, 66))
     rewardGold.Size = UDim2.new(1, -40, 0, 18)
+    rewardGold.TextXAlignment = Enum.TextXAlignment.Center
     local levelUpLabel = createText(resultPanel, "LevelUp", "", 16, UDim2.new(0, 20, 0, 86))
     levelUpLabel.Size = UDim2.new(1, -40, 0, 20)
     levelUpLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -919,8 +929,91 @@ function Slice0UI.new(combat: CombatInput?): Controller
         shopPlus.Active = inSanctuary
     end
 
+    local function restResultChrome()
+        victoryCinematic = false
+        gui.DisplayOrder = 0
+        resultConstraint.MaxSize = Vector2.new(Theme.resultPanelMaxSize())
+        resultConstraint.MinSize = Vector2.new(240, Theme.resultPanelMinHeight())
+        Theme.stylePanel(resultPanel)
+        local stroke = resultPanel:FindFirstChildOfClass("UIStroke")
+        if stroke ~= nil then
+            stroke.Enabled = true
+        end
+        local bevel = resultPanel:FindFirstChild("BevelInset")
+        if bevel ~= nil and bevel:IsA("GuiObject") then
+            bevel.Visible = true
+        end
+        resultLabel.TextTransparency = 0
+        resultLabel.Visible = true
+        floorCaption.Visible = false
+        rewardXp.TextXAlignment = Enum.TextXAlignment.Left
+        rewardGold.TextXAlignment = Enum.TextXAlignment.Left
+        Theme.styleLabel(rewardXp, 14, "parchment", false)
+        Theme.styleLabel(rewardGold, 14, "parchment", false)
+        Theme.styleLabel(countdownText, 13, "parchment", false)
+    end
+
+    local function applyVictoryResultLayout(width: number, height: number)
+        local layout = Theme.victoryLayout(width, height)
+        resultPanel.AnchorPoint = Vector2.new(0, 0)
+        resultPanel.Position = UDim2.fromScale(0, 0)
+        resultPanel.Size = UDim2.fromScale(1, 1)
+        resultConstraint.MaxSize = Vector2.new(100000, 100000)
+        resultConstraint.MinSize = Vector2.new(240, Theme.resultPanelMinHeight())
+        resultPanel.BackgroundTransparency = 1
+        local stroke = resultPanel:FindFirstChildOfClass("UIStroke")
+        if stroke ~= nil then
+            stroke.Enabled = false
+        end
+        local bevel = resultPanel:FindFirstChild("BevelInset")
+        if bevel ~= nil and bevel:IsA("GuiObject") then
+            bevel.Visible = false
+        end
+        -- The cinematic title lives on ASCENDVictory; ResultLabel stays named for observers.
+        resultLabel.Visible = true
+        resultLabel.TextTransparency = 1
+        resultLabel.Position = UDim2.fromOffset(layout.title.x, layout.title.y)
+        resultLabel.Size = UDim2.fromOffset(layout.title.w, layout.title.h)
+        floorCaption.Visible = false
+        rewardXp.Position = UDim2.fromOffset(layout.xp.x, layout.xp.y)
+        rewardXp.Size = UDim2.fromOffset(layout.xp.w, layout.xp.h)
+        rewardXp.TextXAlignment = Enum.TextXAlignment.Center
+        Theme.styleLabel(rewardXp, 16, "pearl", true)
+        rewardGold.Position = UDim2.fromOffset(layout.gold.x, layout.gold.y)
+        rewardGold.Size = UDim2.fromOffset(layout.gold.w, layout.gold.h)
+        rewardGold.TextXAlignment = Enum.TextXAlignment.Center
+        Theme.styleLabel(rewardGold, 16, "pearl", true)
+        levelUpLabel.Position = UDim2.fromOffset(layout.levelUp.x, layout.levelUp.y)
+        levelUpLabel.Size = UDim2.fromOffset(layout.levelUp.w, layout.levelUp.h)
+        countdownTrack.Position = UDim2.fromOffset(layout.countdown.x, layout.countdown.y)
+        countdownTrack.Size = UDim2.fromOffset(layout.countdown.w, layout.countdown.h)
+        countdownText.Position = UDim2.fromOffset(layout.countdownText.x, layout.countdownText.y)
+        countdownText.Size = UDim2.fromOffset(layout.countdownText.w, layout.countdownText.h)
+        Theme.styleLabel(countdownText, 14, "silver", false)
+        skipButton.Position = UDim2.fromOffset(layout.skip.x, layout.skip.y)
+        skipButton.Size = UDim2.fromOffset(layout.skip.w, layout.skip.h)
+    end
+
+    local function showVictoryCinematic(floor: number?)
+        victoryCinematic = true
+        gui.DisplayOrder = VictoryScreen.displayOrder() + 1
+        vitals.Visible = false
+        progress.Visible = false
+        floorChip.Visible = false
+        victoryScreen.show({ floor = floor, title = Theme.copy.floorClear })
+        applyVictoryResultLayout(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
+    end
+
+    local function hideVictoryCinematic()
+        if victoryCinematic or victoryScreen.isVisible() then
+            victoryScreen.hide()
+        end
+        restResultChrome()
+    end
+
     local function setSanctuary()
         defeatScreen.hide()
+        hideVictoryCinematic()
         sanctuaryCollapsed = false
         actions.Visible = false
         enemyPanel.Visible = false
@@ -952,6 +1045,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         rewardAnimStartedAt = nil
         levelUpLabel.Visible = false
         levelUpLabel.Text = ""
+        hideVictoryCinematic()
         Theme.playPanelClose(resultPanel)
         setSanctuary()
         if currentInputKind() ~= "gamepad" then
@@ -961,6 +1055,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local function setCombat()
         defeatScreen.hide()
+        hideVictoryCinematic()
         sanctuaryCollapsed = false
         sanctuaryReopen.Visible = false
         sanctuaryClose.Visible = false
@@ -1065,17 +1160,29 @@ function Slice0UI.new(combat: CombatInput?): Controller
         place(sanctuaryReopen, layout.menu)
         sanctuaryReopen.AnchorPoint = Vector2.new(0, 0)
         place(actions, layout.actions)
-        place(resultPanel, layout.result)
-        local resultMaxWidth, resultMaxHeight = Theme.resultPanelMaxSize()
-        local resultW = math.min(layout.result.w, resultMaxWidth)
-        local resultH = math.min(math.max(layout.result.h, Theme.resultPanelMinHeight()), resultMaxHeight)
-        local chrome = Theme.resultChromeLayout(resultW, resultH)
-        countdownTrack.Position = UDim2.fromOffset(chrome.countdown.x, chrome.countdown.y)
-        countdownTrack.Size = UDim2.fromOffset(chrome.countdown.w, chrome.countdown.h)
-        countdownText.Position = UDim2.fromOffset(chrome.countdownText.x, chrome.countdownText.y)
-        countdownText.Size = UDim2.fromOffset(chrome.countdownText.w, chrome.countdownText.h)
-        skipButton.Position = UDim2.fromOffset(chrome.skip.x, chrome.skip.y)
-        skipButton.Size = UDim2.fromOffset(chrome.skip.w, chrome.skip.h)
+        if victoryCinematic then
+            applyVictoryResultLayout(width, height)
+        else
+            place(resultPanel, layout.result)
+            local resultMaxWidth, resultMaxHeight = Theme.resultPanelMaxSize()
+            local resultW = math.min(layout.result.w, resultMaxWidth)
+            local resultH = math.min(math.max(layout.result.h, Theme.resultPanelMinHeight()), resultMaxHeight)
+            local chrome = Theme.resultChromeLayout(resultW, resultH)
+            resultLabel.Position = UDim2.new(0, 16, 0, 10)
+            resultLabel.Size = UDim2.new(1, -32, 0, 30)
+            rewardXp.Position = UDim2.new(0, 20, 0, 46)
+            rewardXp.Size = UDim2.new(1, -40, 0, 18)
+            rewardGold.Position = UDim2.new(0, 20, 0, 66)
+            rewardGold.Size = UDim2.new(1, -40, 0, 18)
+            levelUpLabel.Position = UDim2.new(0, 20, 0, 86)
+            levelUpLabel.Size = UDim2.new(1, -40, 0, 20)
+            countdownTrack.Position = UDim2.fromOffset(chrome.countdown.x, chrome.countdown.y)
+            countdownTrack.Size = UDim2.fromOffset(chrome.countdown.w, chrome.countdown.h)
+            countdownText.Position = UDim2.fromOffset(chrome.countdownText.x, chrome.countdownText.y)
+            countdownText.Size = UDim2.fromOffset(chrome.countdownText.w, chrome.countdownText.h)
+            skipButton.Position = UDim2.fromOffset(chrome.skip.x, chrome.skip.y)
+            skipButton.Size = UDim2.fromOffset(chrome.skip.w, chrome.skip.h)
+        end
     end
 
     local function paintVitals(state: StateChanged, animate: boolean)
@@ -1413,13 +1520,30 @@ function Slice0UI.new(combat: CombatInput?): Controller
                 or previousRun.runId ~= run.runId
             if run.phase == "Defeat" then
                 -- A defeat owns the whole screen and has no panel.
+                hideVictoryCinematic()
                 Theme.hidePanelNow(resultPanel)
                 vitals.Visible = false
                 progress.Visible = false
                 if enteringResult then
                     defeatScreen.show()
                 end
+            elseif run.phase == "Cleared" then
+                defeatScreen.hide()
+                if enteringResult then
+                    showVictoryCinematic(run.floor)
+                    resultPanel.Visible = true
+                    resultScale.Scale = Theme.panelRestScale()
+                else
+                    if not victoryScreen.isVisible() then
+                        showVictoryCinematic(run.floor)
+                    else
+                        victoryCinematic = true
+                        applyVictoryResultLayout(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
+                    end
+                    resultPanel.Visible = true
+                end
             elseif enteringResult then
+                hideVictoryCinematic()
                 defeatScreen.hide()
                 Theme.playEntrance(resultPanel)
             else
@@ -1466,6 +1590,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     local currentRun = latestRun
                     if currentRun ~= nil and currentRun.runId == run.runId and currentRun.phase == run.phase then
                         latestRun = nil
+                        hideVictoryCinematic()
                         Theme.playPanelClose(resultPanel)
                         setSanctuary()
                         GuiService.SelectedObject = nil

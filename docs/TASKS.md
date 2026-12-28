@@ -165,6 +165,16 @@ clear of Skip on desktop and mobile sizes. Reduced motion snaps show/hide.
 Headless Luau tests cover layout, debounce, copy, and destroy. Studio playtest
 remains unrun. Live Bootstrap stays inactive.
 
+### U01 cinematic floor-cleared screen follow-up
+
+Client UI only. Floor Cleared now uses a full-screen obsidian veil with a
+subtle dark-purple mist, pearl/silver triumph glow, gothic `FLOOR CLEARED`
+title, and a thin ornamental divider, inspired by the DefeatScreen timing.
+Gold, XP, level-up, the auto-return countdown, and Skip stay inside the
+existing `Result` container. C13 still observes `ASCENDSlice0.Result`.
+Reduced motion snaps the reveal. DefeatScreen, remotes, server code, Types,
+and live Bootstrap stay unchanged. Studio playtest remains unrun.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
