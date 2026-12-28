@@ -17,8 +17,8 @@ remains inactive. Keep the [integration checklist](M1_INTEGRATION.md) and
 | Boundary and owner | Evidence available | Remaining gate |
 |---|---|---|
 | Boot and first run · Astra and Claude | Main maps server scripts through [Rojo](../default.project.json). C13 and wiring tests simulate join, replay and return. | In a disposable integrated build, verify exactly one character, owner-only initial state, selection of each starter, two waves, defeat, victory countdown and Skip. Keep the extra skill slots locked. |
-| Durable clears · B01 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) `6df9173` is draft. [#108](https://github.com/stokes-codes/ASCEND/pull/108) `21d8629` models five defeat/retry pairs and ten disconnect windows with fake receipts. | B01 must demonstrate durable win evidence, bounded recovery, replay without double credit and refreshed profiles after reconnect. The model assumes atomic settlement. Test process loss before the first write separately. |
-| Encounter lifecycle · Claude | [#100](https://github.com/stokes-codes/ASCEND/pull/100) `bbe32ae` contains provisional rules. [#101](https://github.com/stokes-codes/ASCEND/pull/101) `278a0e3` and [#104](https://github.com/stokes-codes/ASCEND/pull/104) `733504f` are offline room and adapter checks. | Bind Body.hasFloor on Floor 4 to reject drops and allow connected ramps. Review mixed spawns, wave timers, phase transitions, cleanup and settlement before binding. Confirm earlier wins survive defeat. No Floor 5 checkpoint. |
+| Durable clears · B01 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) `6df9173` is draft. [#108](https://github.com/stokes-codes/ASCEND/pull/108) `b6683d1` models five defeat/retry pairs and ten disconnect windows with fake receipts. | B01 must demonstrate durable win evidence, bounded recovery, replay without double credit and refreshed profiles after reconnect. The model assumes atomic settlement. Test process loss before the first write separately. |
+| Encounter lifecycle · Claude | [#100](https://github.com/stokes-codes/ASCEND/pull/100) `bbe32ae` contains provisional rules. [#101](https://github.com/stokes-codes/ASCEND/pull/101) `278a0e3` and [#104](https://github.com/stokes-codes/ASCEND/pull/104) `37d43af` are offline room and adapter checks. | Bind Body.hasFloor on Floor 4 to reject drops and allow connected ramps. Review mixed spawns, wave timers, phase transitions, cleanup and settlement before binding. Confirm earlier wins survive defeat. No Floor 5 checkpoint. |
 | Owner decisions · Joshua | Existing solo rules cover Floor 1. | Confirm inter-floor transition and Skip behavior, receipt admission, boss tuning, Cantor hazard lifetime on death and Warden guard treatment of ongoing damage. Approve the integrated candidate separately. |
 
 The offline test PRs are review evidence. They do not need to ship to players.
@@ -31,10 +31,10 @@ The offline test PRs are review evidence. They do not need to ship to players.
 | Enemy motion | [#56](https://github.com/stokes-codes/ASCEND/pull/56) `fadd737` and merged [#91](https://github.com/stokes-codes/ASCEND/pull/91) | Main uses Effects/StalkerAnimator and Effects/StalkerMotion. Claude cleared his own overlap. Wait for Animator to confirm ownership before editing. Preserve player motion, pose timing and hitboxes. |
 | Combat and environment effects | [#95](https://github.com/stokes-codes/ASCEND/pull/95) `624b83a` and [#97](https://github.com/stokes-codes/ASCEND/pull/97) `e28bd1f` | Claude tested #95 without the roof and #97 with it. Cleanup and quality switches worked. Review the reward ring, choose combat visuals and test both together on device. |
 | Audio | [#93](https://github.com/stokes-codes/ASCEND/pull/93) `4e499e7` | Recheck both solvers on the candidate. Main has three older-solver audio diagnostics. Verify mute, one cue per event and no lingering sounds after death. |
-| Floor 2 | [#102](https://github.com/stokes-codes/ASCEND/pull/102) `df6b7b6` and [#103](https://github.com/stokes-codes/ASCEND/pull/103) `cccc1c2` | Blender rebuild passed. Check warning tints and ramp traversal without jumping in Studio. Rush the dais before wave B and verify fallback visibility and sloped bolts. |
-| Floor 3 | [#105](https://github.com/stokes-codes/ASCEND/pull/105) `d423c96` and [#106](https://github.com/stokes-codes/ASCEND/pull/106) `5417cfe` | Blender rebuild passed. Prior Warden import covered `6785511`. Recheck new glow surfaces, approved shield side, vault attachment, bridge rails at ray height and retreat clearance. |
-| Floors 4–5 | [#109](https://github.com/stokes-codes/ASCEND/pull/109) `655a52c` and #104 | Sentinel rebuilt in Blender. Compare its silhouette with Warden. Check [#112](https://github.com/stokes-codes/ASCEND/pull/112) `77d2a00` ramp orientation and perimeter gaps. Well kit pending verification. Check gallery casts, mixed tells, boss kneel transitions, lethal phase crossings, rush lanes and single Conquest. |
-| Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `33c1743` | Four earlier local packs passed structural checks. Repeat on the rebuilt outputs. The harness covers Cantor, Warden, Nave and Span only. Inspect normals, joins and textures separately. No further uploads without Joshua. |
+| Floor 2 | [#102](https://github.com/stokes-codes/ASCEND/pull/102) `df6b7b6` and [#103](https://github.com/stokes-codes/ASCEND/pull/103) `47f7a98` | Blender rebuild passed. Check warning tints and ramp traversal without jumping in Studio. Rush the dais before wave B and verify fallback visibility and sloped bolts. |
+| Floor 3 | [#105](https://github.com/stokes-codes/ASCEND/pull/105) `d423c96` and [#106](https://github.com/stokes-codes/ASCEND/pull/106) `150f43e` | Blender rebuild passed. Prior Warden import covered `6785511`. Recheck new glow surfaces, approved shield side, vault attachment, bridge rails at ray height and retreat clearance. |
+| Floors 4–5 | [#109](https://github.com/stokes-codes/ASCEND/pull/109) `8865143` and #104 | Claude rebuilt [#112](https://github.com/stokes-codes/ASCEND/pull/112) `75e0aaf` with gallery support restored. [#115](https://github.com/stokes-codes/ASCEND/pull/115) `e7f5c5d` supplies the Well. Test ramp joins and perimeter collision in Studio. Check gallery casts, mixed tells, boss kneel transitions, lethal phase crossings, rush lanes and single Conquest. |
+| Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `b994501` | Four rooms plus Cantor and Warden passed offline checks. All 18 spawn and entry points passed. Sentinel character remains outside the harness. Inspect normals, joins and textures separately. No further uploads without Joshua. |
 
 ## Additional draft interactions
 
@@ -50,8 +50,14 @@ On c9cc72d a detached source and test overlay of #93, #95, #97, #100,
 included the audio draft. It did not test a Git merge or Studio playthrough.
 
 [Claude’s Studio and Blender report](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8144110781)
-covers five rebuilt exports. Reconcile room counts on the exported files
-before relying on a unique-mesh estimate for a placed-scene budget.
+covers five rebuilt exports. Later GLB counts include all placed instances and the
+roof. Check the Nave exit with 2.9 studs of clearance and Cantor retreat
+endpoints with 1.8 studs on Span and 2 on Choir in Studio.
+
+[Claude’s single-client follow-up](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8147078022)
+confirmed Skip restored camera and HUD without waking the Stalkers. The
+reduced motion case used a forced setting and the tap used desktop simulation.
+Keep actual phone, controller, two-client and U01 overlay checks open.
 
 ## Studio rerun and device sign-off
 
