@@ -34,7 +34,7 @@ local function new()
     local playing: Playing? = nil
     local fighting = false
     -- The server's number. Hits in a fight never change Humanoid.Health.
-    local health = math.huge
+    local health: number? = nil
     -- Once per visit to the game. A retry goes straight to the fight.
     local seen = false
 
@@ -166,7 +166,7 @@ local function new()
         if type(update) ~= "table" or type(update.health) ~= "number" then
             return
         end
-        if update.health < health then
+        if health and update.health < health then
             finish()
         end
         health = update.health
