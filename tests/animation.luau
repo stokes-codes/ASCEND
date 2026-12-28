@@ -949,7 +949,7 @@ test("a stunned player sways the head and torso and slumps the shoulders", funct
         yawLow, yawHigh = math.min(yawLow, frame.Neck.yaw), math.max(yawHigh, frame.Neck.yaw)
         rollLow, rollHigh = math.min(rollLow, frame.Waist.roll), math.max(rollHigh, frame.Waist.roll)
     end
-    yawRange, rollRange = yawHigh - yawLow, rollHigh - rollLow
+    yawRange, rollRange = (yawHigh :: number) - (yawLow :: number), (rollHigh :: number) - (rollLow :: number)
     check(yawRange > 6, `stunned head sway of {yawRange}`)
     check(rollRange > 2, `stunned torso sway of {rollRange}`)
     local recovered = move(stunned, 0.4, { fighting = true, stunned = false })
@@ -1053,7 +1053,7 @@ test("reduced motion halves stun, guard-break, ready-up and attune angles and re
     for _, frame in swaySoft do
         yawLow, yawHigh = math.min(yawLow, frame.Neck.yaw), math.max(yawHigh, frame.Neck.yaw)
     end
-    near(yawHigh - yawLow, 0, 0.4, "reduced motion removes stunned sway")
+    near((yawHigh :: number) - (yawLow :: number), 0, 0.4, "reduced motion removes stunned sway")
 
     local brk, brkSoft = PlayerMotion.new(), PlayerMotion.new()
     local heldFull = move(brk, 0.3, { fighting = true, blocking = true }).Waist.pitch
