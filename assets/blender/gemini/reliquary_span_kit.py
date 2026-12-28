@@ -215,7 +215,7 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
     ModuleDef(
         module_id="span_south_gate",
         category="Room",
-        size_studs=(14.0, 2.4, 16.0),
+        size_studs=(24.0, 2.52, 24.0),
         collidable_proxy=True,
         planned_tris=260,
         note="South entrance gothic gate with 10x12 stud clear opening looking straight north across the central dais.",
@@ -488,11 +488,16 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.0, 0.0, 23.4), (24.0, 2.2, 1.2), mat_idx=1)
     meshes["span_outer_corner_wall"] = _finalize_mesh("span_outer_corner_wall", bm, [mats["basalt"], mats["edge"]])
 
-    # 8. South entrance gothic gate (14 x 2.4 x 16, clear 10 x 12 opening).
+    # 8. Full 24-stud closed south bridge-end wall & gothic gate (24 x 2.52 x 24, clear 10 x 12 opening).
+    # Flanks close empty space on both sides of the gate; staggered depths eliminate coplanar Z-fighting.
     bm = bmesh.new()
-    _add_box(bm, (-6.0, 0.0, 8.0), (2.0, 2.4, 16.0), mat_idx=0)
-    _add_box(bm, (6.0, 0.0, 8.0), (2.0, 2.4, 16.0), mat_idx=0)
-    _add_box(bm, (0.0, 0.0, 14.0), (14.0, 2.4, 4.0), mat_idx=1)
+    _add_box(bm, (-9.5, -0.2, 12.0), (5.0, 1.60, 24.0), mat_idx=0)     # West flank X in [-12, -7]
+    _add_box(bm, (9.5, -0.2, 12.0), (5.0, 1.60, 24.0), mat_idx=0)      # East flank X in [+7, +12]
+    _add_box(bm, (0.0, -0.2, 20.0), (14.2, 1.52, 8.0), mat_idx=0)      # Upper spandrel Z in [16, 24]
+    _add_box(bm, (-6.0, 0.0, 7.96), (2.0, 2.40, 15.92), mat_idx=0)     # Inner Y_world = -33.6
+    _add_box(bm, (6.0, 0.0, 7.96), (2.0, 2.40, 15.92), mat_idx=0)      # Inner Y_world = -33.6
+    _add_box(bm, (0.0, 0.0, 14.0), (14.16, 2.52, 4.0), mat_idx=1)      # Proud lintel (zero Z-fight)
+    _add_box(bm, (0.0, 0.0, 23.2), (24.16, 2.0, 1.6), mat_idx=1)       # Continuous top cornice
     meshes["span_south_gate"] = _finalize_mesh("span_south_gate", bm, [mats["basalt"], mats["edge"]])
 
     # 9. Empty stone reliquary niche & bier (PR #92/PR #94 set dressing, strictly NOT a loot chest).
