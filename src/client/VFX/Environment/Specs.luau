@@ -61,9 +61,7 @@ export type PortalSample = {
 }
 
 local function rgb(r: number, g: number, b: number): Rgb
-	local color: Rgb = { r = r, g = g, b = b }
-	table.freeze(color)
-	return color
+	return { r = r, g = g, b = b }
 end
 
 -- Built-in Roblox engine particle textures only (zero external Creator Hub uploads).
@@ -142,7 +140,6 @@ local CUE_FLOOR_TRANSITION: CueSpec = {
 	secondaryColor = PALETTE.sanctuaryGold,
 	texture = TEXTURES.sparks,
 }
-table.freeze(CUE_FLOOR_TRANSITION)
 
 local CUE_SANCTUARY_PORTAL: CueSpec = {
 	id = "SanctuaryPortal",
@@ -157,7 +154,6 @@ local CUE_SANCTUARY_PORTAL: CueSpec = {
 	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
-table.freeze(CUE_SANCTUARY_PORTAL)
 
 local CUE_LEVEL_UP: CueSpec = {
 	id = "LevelUp",
@@ -172,7 +168,6 @@ local CUE_LEVEL_UP: CueSpec = {
 	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
-table.freeze(CUE_LEVEL_UP)
 
 local CUE_REWARD_COLLECT: CueSpec = {
 	id = "RewardCollect",
@@ -187,7 +182,6 @@ local CUE_REWARD_COLLECT: CueSpec = {
 	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
-table.freeze(CUE_REWARD_COLLECT)
 
 local CUE_CHEST_PROTOTYPE: CueSpec = {
 	id = "ChestOpenPrototype",
@@ -202,7 +196,6 @@ local CUE_CHEST_PROTOTYPE: CueSpec = {
 	secondaryColor = PALETTE.levelPearl,
 	texture = TEXTURES.sparks,
 }
-table.freeze(CUE_CHEST_PROTOTYPE)
 
 local CUE_BOSS_ENTRANCE: CueSpec = {
 	id = "BossEntranceAtmosphere",
@@ -217,7 +210,6 @@ local CUE_BOSS_ENTRANCE: CueSpec = {
 	secondaryColor = PALETTE.bossAsh,
 	texture = TEXTURES.smoke,
 }
-table.freeze(CUE_BOSS_ENTRANCE)
 
 local CUES: { [string]: CueSpec } = {
 	FloorTransition = CUE_FLOOR_TRANSITION,
@@ -227,6 +219,9 @@ local CUES: { [string]: CueSpec } = {
 	ChestOpenPrototype = CUE_CHEST_PROTOTYPE,
 	BossEntranceAtmosphere = CUE_BOSS_ENTRANCE,
 }
+for _, cue in CUES do
+	table.freeze(cue)
+end
 table.freeze(CUES)
 
 local DEFAULTS: Options = {
@@ -258,8 +253,8 @@ local function createOptions(patch: OptionsPatch?): Options
 		mobileSafe = DEFAULTS.mobileSafe,
 	}
 	if patch ~= nil then
-		local q = patch.quality
-		if q ~= nil and isQuality(q) then
+		local q: QualityPreset? = patch.quality
+		if q == "Low" or q == "Medium" or q == "High" then
 			opts.quality = q
 		end
 		local intensity = patch.effectIntensity
@@ -283,8 +278,8 @@ local function createOptions(patch: OptionsPatch?): Options
 end
 
 local function applyOptions(opts: Options, patch: OptionsPatch): Options
-	local q = patch.quality
-	if q ~= nil and isQuality(q) then
+	local q: QualityPreset? = patch.quality
+	if q == "Low" or q == "Medium" or q == "High" then
 		opts.quality = q
 	end
 	local intensity = patch.effectIntensity
@@ -321,7 +316,7 @@ local function qualityFactor(opts: Options, systemReducedMotion: boolean?): numb
 	if reduced then
 		return 0.3
 	end
-	local q = opts.quality
+	local q: QualityPreset = opts.quality
 	if opts.mobileSafe and q == "High" then
 		q = "Medium"
 	end
