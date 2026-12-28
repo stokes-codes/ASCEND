@@ -71,7 +71,7 @@ export type RunChanged = {
     -- Cleared only. Absolute server seconds, unchanged on snapshot replay.
     returnsAt: number?,
     floor: number,
-    phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
+    phase: "Combat" | "Boss" | "Securing" | "Returned" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,
     enemies: { EnemySnapshot },
     boss: { name: string, health: number, maxHealth: number }?,

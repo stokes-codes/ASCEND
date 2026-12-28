@@ -46,7 +46,7 @@ export type RunChanged = {
     runId: string,
     returnsAt: number?,
     floor: number,
-    phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
+    phase: "Combat" | "Boss" | "Securing" | "Returned" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,
     enemies: { EnemySnapshot },
     boss: { name: string, health: number, maxHealth: number }?,
@@ -1456,6 +1456,28 @@ function Slice0UI.new(combat: CombatInput?): Controller
         local run = snapshot :: RunChanged
         if victoryRecoveryAsked then
             victoryRecoveryGotRun = true
+        end
+        runPanel.Visible = false
+        if run.phase == "Returned" then
+            finishVictoryReturn()
+            return
+        elseif run.phase == "Securing" then
+            latestRun = run
+            hideVictoryCinematic()
+            Theme.hidePanelNow(resultPanel)
+            Theme.hidePanelNow(sanctuary)
+            actions.Visible = false
+            enemyPanel.Visible = false
+            floorChip.Visible = false
+            clearEnemyBars()
+            skipButton.Active = false
+            skipButton.Visible = false
+            countdownTrack.Visible = false
+            countdownText.Visible = false
+            runLabel.Text = "Securing rewards…"
+            runLabel.TextScaled = true
+            runPanel.Visible = true
+            return
         end
         local previousRun = latestRun
         if run.phase == "Cleared" then

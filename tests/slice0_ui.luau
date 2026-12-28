@@ -1,5 +1,12 @@
 --!strict
 local UIState = require("../src/client/UI/Slice0UIState")
+for _, phase in { "Securing", "Returned" } do
+    local snapshot: any = { version = 1, runId = "run1", floor = 1, phase = phase, enemies = {} }
+    assert(UIState.isRunSnapshot(snapshot))
+    snapshot.returnsAt = 105
+    assert(not UIState.isRunSnapshot(snapshot))
+end
+
 local Theme = require("../src/client/UI/Slice0UITheme")
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
 local Shop = require("../src/client/UI/Slice0Shop")

@@ -120,7 +120,21 @@ guarantees until the matching handlers exist.
 
 ## Victory return
 
-Tower sets v1 RunChanged.returnsAt only in Cleared, once at victory plus
+Proposed v1 RunChanged additions for coordinated client and server review.
+A final kill ends combat and publishes `Securing` with no deadline or Skip.
+Use the same encounter ID for every attempt. The server-only
+`commitEncounterRewards(player, encounterId, xp, gold)` adapter must confirm
+full settlement with `ok = true` or an explicit `ok = false, reason = "Duplicate"`
+for an already settled transaction. Recording a pending claim alone cannot
+confirm payment. Only Studio may substitute the in-memory grant fixture.
+Keep Bootstrap inactive until the B01 journal and recovery are wired and tested.
+
+After ten seconds in Securing, publish `Returned` without a deadline, close
+the arena and restore Sanctuary. Keep retrying separately. A late result
+cannot reopen that run or affect a subsequent one. Before the first durable
+write, retries exist only in the current server process.
+
+Tower sets v1 RunChanged.returnsAt only in Cleared, once at confirmation plus
 five seconds in workspace:GetServerTimeNow() time. Replays retain the same
 deadline. Clamp remaining seconds to [0, 5]. Missing deadlines never start
 a local timer. Defeat retains its separate two-second return.

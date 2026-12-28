@@ -2,6 +2,7 @@
 
 | ID | Owner | Status | Acceptance |
 |---|---|---|---|
+| C18 victory integration | Original Astra 6.3 | Draft | Gate victory on confirmed settlement. Fake-store restart matrix passed with #45 ad5f574. Review Securing and Returned with UI and B01. Studio with fake storage must verify delayed success, blocked Skip, five-second countdown, ten-second timeout, retry after rejoin and no stale victory on a new run. Bootstrap stays off. |
 | A01 | Astra | In review | Rojo sync, clean boot, contracts |
 | D01 | Grok | In review | Design and balance proposal; see D01 docs below |
 | D02 | Grok | Done | Slice 0 visual brief, planned playtest matrix and floor variations ([#9](https://github.com/stokes-codes/ASCEND/pull/9)) |
@@ -473,3 +474,53 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### C18 optional restart test
+
+In a disposable copy of #124, overlay only the six `src/server/Data/Reward*.luau`
+modules from #45 at `ad5f57411b8c8033a45562295de8a767343a196f`. Run
+`luau tests/integration/victory_restart.luau` from that copy. No live services
+are used. The test discards Tower and its pending callbacks, then boots two
+fresh sessions against the same fake store. Expect no award before admission
+and one after admission, partial settlement or lost payment acknowledgement.
+The replacement session alone receives the queued profile refresh. Check real
+HUD timing separately in Studio with fake storage.
+
+### C18 advance eligibility proposal
+
+Original Astra 6.3 owns server checks. Claude owns the separate room play copy.
+Run `luau tests/advance/check.luau` for the isolated decision model and #124
+settlement boundary. This fixture assumes first crossing per floor per session,
+then four seconds from settlement on replay. A pending choice blocks advance.
+The v30 model starts a 1.2-second crossing once at gate entry. Stepping back
+does not cancel it. Only server-confirmed entry into the next floor enables replay.
+A failed or superseded handoff cannot unlock the timer. Visual asset delays
+alone do not count as entry failure if the playable room was entered.
+Reset, fall, missing character or replacement releases the room even at the
+crossing deadline. CLI tests cover interruptions before and during crossing. Floor 5
+delegates to the existing terminal flow. Discard the session on disconnect.
+
+No runtime binding or shared snapshot change. Owner review still needed for
+the replay scope, idle and choice timing, and HUD transition. Before binding,
+verify gate proximity on the server, stale character cleanup, room-load failure,
+and the paid transition with real controls in an isolated Studio play copy.
+
+### C18 delayed profile refresh
+
+Original Astra 6.3 · #124. In the optional #45 checkout described above, run
+`python3 tests/check_wiring.py --reward-refresh`. The fake server binds
+`SessionWiring.publishProfile` before joining reward sessions and forwards
+its boolean result. A lost admission reply, timeout, late settlement and
+same-user reconnect must produce one paid snapshot for the replacement
+without a manual snapshot request. The isolated test passed. Pending Studio
+checks include real event order, reconnect and HUD rendering. Production
+Bootstrap and the shared network contract remain unchanged.
+
+### C18 replay and gate hint handoff
+
+Run `luau tests/advance/handoff.luau`. The isolated replay test replaces the
+character before, at and after the timer deadline. The proposed HUD rule
+separates uncovering the room from announcing a matching gate. It allows late
+replication and rejects stale, duplicate or already-crossing gates. Both
+solvers and CLI checks passed. Claude and U01 still need to verify the actual
+room loader, character identity and delayed replication in Studio.

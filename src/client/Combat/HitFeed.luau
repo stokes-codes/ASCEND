@@ -44,10 +44,10 @@ local function run(feed: Feed, update: Run): { Hit }
     return hits
 end
 
--- The kills that ended the floor, from the update that says it is cleared. Empty for every other update.
+-- The kills that ended the floor, from the first update after combat. Empty for every other update.
 local function finalKills(update: Run, hits: { Hit }): { Hit }
     local last: { Hit } = {}
-    if update.phase == "Cleared" then
+    if update.phase == "Securing" or update.phase == "Cleared" then
         for _, hit in hits do
             if hit.killed then
                 table.insert(last, hit)

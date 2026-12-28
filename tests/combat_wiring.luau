@@ -34,7 +34,7 @@ local players = {PlayerRemoving = signal(), CharacterAutoLoads = true}
 local heartbeat = signal()
 local rayHit = nil
 local services = {
-    Players = players, RunService = {Heartbeat = heartbeat},
+    Players = players, RunService = {Heartbeat = heartbeat, IsStudio = function() return true end},
     Workspace = {
         GetServerTimeNow = function() return now end,
         FindFirstChild = function() return nil end,
@@ -395,6 +395,11 @@ for _, key in {"CombatTell", "RunChanged", "SkipReturn", "grantEncounterRewards"
     bad[key] = nil
     assert(not pcall(TowerWiring.create, bad) and heartbeat.empty())
 end
+services.RunService.IsStudio = function() return false end
+assert(not pcall(TowerWiring.create, config), "Memory grants must not enable live victory")
+services.RunService.IsStudio = function() return true end
+config.commitEncounterRewards = config.grantEncounterRewards
+config.grantEncounterRewards = function() error("Unexpected fallback") end
 local swapped = table.clone(config)
 swapped.CombatTell = runs
 assert(not pcall(TowerWiring.create, swapped))
@@ -458,9 +463,13 @@ assert(stack.publishRun(alice) and runs.messages[3].value.revision == 2)
 hooks.hitPlayer(alice, 10000, "enemy1")
 hooks.onCleared(firstId)
 assert(not hooks.getEncounterPlayer(firstId) and #grants == 0)
-assert(runs.messages[4].value.phase == "Cleared" and runs.messages[4].owner == alice)
+assert(runs.messages[4].value.phase == "Securing" and not runs.messages[4].value.returnsAt)
+skipRemote.OnServerEvent.fire(alice, {runId = runs.messages[4].value.runId})
+assert(loads[alice] == 1)
+assert(stack.tower.CompleteFloor(alice,firstId).ok)
+assert(runs.messages[5].value.phase == "Cleared" and runs.messages[5].owner == alice)
 local skipFire = skipRemote.OnServerEvent.fire
-local won = runs.messages[4].value
+local won = runs.messages[5].value
 assert(won.returnsAt == now + 5)
 skipFire(bob, {runId = won.runId})
 assert(loads[bob] == 1 and loads[alice] == 1 and hooks.getEncounterPlayer(secondId) == bob)
@@ -475,8 +484,8 @@ assert(grants[1][3] == 48 and grants[1][4] == 40)
 assert(#states.messages == 1 and states.messages[1].owner == alice, "Missing paid snapshot before return")
 local paid = states.messages[1].value
 assert(paid.level == 2 and paid.xp == 8 and paid.xpToNextLevel == 55 and paid.gold == 40)
-assert(runs.messages[5].owner == bob and runs.messages[5].value.phase == "Defeat")
-local lost = runs.messages[5].value
+assert(runs.messages[6].owner == bob and runs.messages[6].value.phase == "Defeat")
+local lost = runs.messages[6].value
 assert(not lost.returnsAt)
 skipFire(bob, {runId = lost.runId})
 assert(stack.publishRun(bob) and loads[bob] == 1 and runs.messages[#runs.messages].value.phase == "Defeat")
@@ -502,14 +511,6 @@ for round = 1, 2 do
     skipFire(alice, {runId = active.runId})
     assert(hooks.getEncounterPlayer(active.encounterId) == alice)
     hooks.onCleared(active.encounterId)
-    local clear = runs.messages[#runs.messages].value
-    now += 0.2
-    assert(stack.publishRun(alice) and runs.messages[#runs.messages].value.returnsAt == clear.returnsAt)
-    skipFire(alice, {runId = won.runId})
-    assert(loads[alice] == 2 + round)
-    now = if round == 1 then clear.returnsAt else now + 0.2
-    skipFire(alice, {runId = active.runId})
-    assert(loads[alice] == 3 + round and not stack.publishRun(alice))
     -- A failed late HUD send must never turn a successful grant into a retry.
     local send = states.FireClient
     local attempted = false
@@ -518,6 +519,14 @@ for round = 1, 2 do
     heartbeat.fire()
     states.FireClient = send
     if round == 1 then assert(attempted) else assert(#states.messages == beforePayment + 1) end
+    local clear = runs.messages[#runs.messages].value
+    now += 0.2
+    assert(stack.publishRun(alice) and runs.messages[#runs.messages].value.returnsAt == clear.returnsAt)
+    skipFire(alice, {runId = won.runId})
+    assert(loads[alice] == 2 + round)
+    now = if round == 1 then clear.returnsAt else now + 0.2
+    skipFire(alice, {runId = active.runId})
+    assert(loads[alice] == 3 + round and not stack.publishRun(alice))
     now += 6
     heartbeat.fire()
     skipFire(alice, {runId = active.runId})
@@ -549,6 +558,7 @@ for _, mode in {"Defeat", "Timeout", "Skip"} do
         now += 2.1
     else
         hooks.onCleared(active.encounterId)
+        heartbeat.fire()
         if mode == "Skip" then
             skipFire(alice, {runId = active.runId})
         else
@@ -742,6 +752,7 @@ do
         end
         -- INSERT SESSION_WIRING
     end
+    -- OPTIONAL REWARD REFRESH
     local store = require("../../Data/DataService").new()
     local progression = require("../../Progression/ProgressionService").new(store.applyGrant)
     local economy = require("../../Economy/EconomyService").new(store.applyGrant)
@@ -899,6 +910,7 @@ do
         hooks.onCleared(cleared.encounterId)
         assert(hooks.getEncounterPlayer(aRun.encounterId) == one, "old clear ended a new run")
         hooks.onCleared(aRun.encounterId)
+        heartbeat.fire()
         local win = runs[#runs].value
         assert(win.runId == aRun.runId and win.returnsAt == now + 5)
         hooks.hitPlayer(two, 10000, "enemy2")

@@ -266,6 +266,7 @@ test("winning Floor 1 pays 48 XP and 40 Gold once, and a second win pays again",
     g.has(g.ada, 2, 8, 40)
     g.start(g.ada)
     g.tower.OnEncounterCleared(g.run.encounterId)
+    g.tower.Step()
     accepted(g.tower.SkipReturn(g.ada, g.run.runId))
     g.wait(60)
     g.has(g.ada, 3, 1, 80)
