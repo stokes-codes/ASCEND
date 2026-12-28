@@ -286,13 +286,16 @@ for _, split in {false, true} do
         b={xp=1,gold=1,xpDone=false,goldDone=false},
     }}
     info = version({17}, {})
-    local remaining, broken = 0, true
+    local remaining, broken, injectedThrows = 0, true, 0
     local limitedStore = {GetAsync = store.GetAsync}
     function limitedStore:UpdateAsync(key: string, edit: any)
         remaining -= 1
         return store:UpdateAsync(key, function(old: any, meta: any)
             local value, users, metadata = edit(old, meta)
-            if broken and value and value.encounters.a ~= old.encounters.a then error("a unavailable") end
+            if broken and value and value.encounters.a ~= old.encounters.a then
+                injectedThrows += 1
+                error("a unavailable")
+            end
             return value, users, metadata
         end)
     end
@@ -307,6 +310,7 @@ for _, split in {false, true} do
         local pass = if split then retry.recover(17, exp.GrantExperience, coins.GrantGold) else retry.resume(17)
         assert(not pass.ok and pass.reason == "Unavailable" and remaining == 0)
     end
+    assert(injectedThrows == 1)
     assert(stored.encounters.b.goldDone and not stored.encounters.a.xpDone)
     broken, remaining = false, 1
     local freshJournal = Journal.new(limited.update, nil, limited.read)
@@ -314,4 +318,28 @@ for _, split in {false, true} do
     assert(freshJournal.resume(17).ok)
     assert(stored.profile.gold == 2 and stored.profile.xp == 2 and remaining == 0)
 end
+-- Injected recovery: XP commits, then the Gold callback throws. The
+-- next pass must start at the fifth receipt and wrap without repeating XP.
+stored = {schema=1, profile={version=1,level=1,xp=0,gold=0}, encounters={}}
+for i = 1, 5 do
+    stored.encounters[tostring(i)] = {xp=1,gold=1,xpDone=false,goldDone=false}
+end
+info = version({17}, {})
+local splitJournal = Journal.new(adapter.update, nil, adapter.read)
+local splitXp = Progression.new(splitJournal.applyGrant)
+local splitGold = Economy.new(splitJournal.applyGrant)
+local rejected: {string} = {}
+local function rejectGold(_: any, _: number, id: string): never
+    table.insert(rejected, id)
+    error("Gold outage")
+end
+for _, expected in {"1234", "5123"} do
+    table.clear(rejected)
+    local pass = splitJournal.recover(17, splitXp.GrantExperience, rejectGold)
+    assert(not pass.ok and pass.reason == "Unavailable" and table.concat(rejected) == expected)
+    assert(stored.profile.xp == (if expected == "1234" then 4 else 5) and stored.profile.gold == 0)
+end
+assert(splitJournal.recover(17, splitXp.GrantExperience, splitGold.GrantGold).ok)
+assert(Journal.new(adapter.update, nil, adapter.read).resume(17).ok)
+assert(stored.profile.xp == 5 and stored.profile.gold == 5)
 print("Reward store adapter checks passed")
