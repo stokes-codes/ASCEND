@@ -4,6 +4,7 @@
 local Cues = require("../src/client/Audio/Cues") :: any
 local Pool = require("../src/client/Audio/Pool") :: any
 local Router = require("../src/client/Audio/Router") :: any
+local Presets = require("../src/client/Audio/Presets") :: any
 
 local failures: { string } = {}
 local count = 0
@@ -37,6 +38,14 @@ local function hasPlay(result: any, cueId: string): boolean
 		end
 	end
 	return false
+end
+local function playSpeed(result: any, cueId: string): number?
+	for _, play in result.plays do
+		if play.cueId == cueId then
+			return play.playbackSpeed
+		end
+	end
+	return nil
 end
 local function dropReason(result: any, cueId: string): string?
 	for _, drop in result.drops do
@@ -105,6 +114,13 @@ test("the cue table contains every SFX-01 cue and labels placeholders", function
 	equal(Cues.tellCue("StalkerLunge"), "StalkerLungeTell")
 	equal(Cues.tellCue("StalkerRecover"), "StalkerRecoverTell")
 	equal(Cues.tellCue("Unknown"), nil)
+	for _, id in Cues.planned() do
+		check(seen[id] == true, "planned cue missing: " .. id)
+		local cue = Cues.get(id)
+		equal(cue.assetId, "", id .. " stays empty until a licensed ID is assigned")
+		equal(cue.placeholder, true, id .. " is a placeholder hook")
+		equal(Cues.assetPlayable(cue.assetId), false)
+	end
 end)
 
 test("empty and invalid asset IDs are not playable", function()
@@ -479,6 +495,194 @@ test("combo resets after the presentation window", function()
 	releaseAll(state, first, 1)
 	local reset = Router.route(state, { kind = "LocalAction", actionId = "Basic" }, 1.8)
 	check(hasPlay(reset, "BasicSwing1"), "late basic restarts the combo")
+end)
+
+test("cleanup teardown is idempotent and leave stays closed", function()
+	local pool = Pool.new()
+	equal(Pool.acquire(pool, "HitImpact", 3), true)
+	equal(Pool.acquire(pool, "UiClick", 2), true)
+	equal(Pool.teardown(pool), 2)
+	equal(Pool.liveCount(pool), 0)
+	equal(Pool.teardown(pool), 0, "second pool teardown drops nothing")
+	equal(pool.generation, 3)
+
+	local state = Router.new()
+	Router.route(state, { kind = "Run", snapshot = runSnap(1, "Combat", { { enemyId = "s1", health = 60 } }) }, 0)
+	Router.route(state, { kind = "LocalAction", actionId = "Basic" }, 1)
+	local torn = Router.teardown(state, "ArenaTeardown")
+	check(torn.cleanup, "direct teardown cleans up")
+	equal(Pool.liveCount(state.pool), 0)
+	local again = Router.teardown(state, "ArenaTeardown")
+	check(again.cleanup, "repeat teardown stays safe")
+	equal(Pool.liveCount(state.pool), 0)
+
+	local left = Router.route(state, { kind = "PlayerLeave" }, 2)
+	equal(state.closed, true)
+	equal(left.ambient, "none")
+	local leaked = Router.route(state, { kind = "PlayCue", cueId = "HitImpact" }, 2.1)
+	equal(#leaked.plays, 0)
+	check(leaked.cleanup, "closed router does not play planned or combat cues")
+end)
+
+test("voice pooling caps overlap and reuses a released slot", function()
+	local pool = Pool.new()
+	equal(Pool.acquire(pool, "HitImpact", 3), true)
+	equal(Pool.acquire(pool, "HitImpact", 3), true)
+	equal(Pool.acquire(pool, "HitImpact", 3), true)
+	equal(Pool.acquire(pool, "HitImpact", 3), false, "cap blocks a fourth live voice")
+	equal(Pool.liveCount(pool, "HitImpact"), 3)
+	equal(Pool.release(pool, "HitImpact"), true)
+	equal(Pool.liveCount(pool, "HitImpact"), 2)
+	equal(Pool.acquire(pool, "HitImpact", 3), true, "released slot is reusable")
+	equal(Pool.liveCount(pool, "HitImpact"), 3)
+	equal(Pool.release(pool, "Missing"), false)
+
+	local state = Router.new()
+	Router.route(state, { kind = "Run", snapshot = runSnap(1, "Combat", {
+		{ enemyId = "a", health = 30 },
+		{ enemyId = "b", health = 30 },
+		{ enemyId = "c", health = 30 },
+		{ enemyId = "d", health = 30 },
+	}) }, 0)
+	local hits = Router.route(state, { kind = "Run", snapshot = runSnap(2, "Combat", {
+		{ enemyId = "a", health = 20 },
+		{ enemyId = "b", health = 20 },
+		{ enemyId = "c", health = 20 },
+		{ enemyId = "d", health = 20 },
+	}) }, 0.3)
+	local hitPlays = 0
+	for _, play in hits.plays do
+		if play.cueId == "HitImpact" then
+			hitPlays += 1
+		end
+	end
+	equal(hitPlays, 3, "HitImpact maxVoices is 3")
+	releaseAll(state, hits, 0.3)
+	equal(Pool.liveCount(state.pool, "HitImpact"), 0)
+	local reuse = Router.route(state, { kind = "Run", snapshot = runSnap(3, "Combat", {
+		{ enemyId = "a", health = 10 },
+		{ enemyId = "b", health = 20 },
+		{ enemyId = "c", health = 20 },
+		{ enemyId = "d", health = 20 },
+	}) }, 0.5)
+	check(hasPlay(reuse, "HitImpact"), "a later hit reuses the freed voice slot")
+end)
+
+test("missing empty and invalid assets skip without throwing", function()
+	equal(Cues.assetPlayable(""), false)
+	equal(Cues.assetPlayable("rbxassetid://0"), false)
+	equal(Cues.assetPlayable("rbxassetid://"), false)
+	equal(Cues.assetPlayable("http://example.invalid/sound.mp3"), false)
+	equal(Cues.get("NoSuchCue"), nil)
+
+	local state = Router.new()
+	local missing = Router.route(state, { kind = "PlayCue", cueId = "NoSuchCue" }, 1)
+	equal(#missing.plays, 0)
+	equal(dropReason(missing, "NoSuchCue"), "unknown-cue")
+
+	for _, id in Cues.planned() do
+		local skipped = Router.route(state, { kind = "PlayCue", cueId = id }, 2)
+		equal(#skipped.plays, 0, id .. " must no-op while the asset is empty")
+		equal(dropReason(skipped, id), "empty-asset")
+		equal(Pool.liveCount(state.pool, id), 0, id .. " must not reserve a voice")
+	end
+
+	local sanctuary = Router.route(state, { kind = "PlayCue", cueId = "SanctuaryAmbience" }, 3)
+	equal(#sanctuary.plays, 0)
+	equal(dropReason(sanctuary, "SanctuaryAmbience"), "empty-asset")
+end)
+
+test("volume mix presets apply the existing bus model", function()
+	equal(Presets.defaultId(), "Default")
+	local names = Router.presetIds()
+	local seen: { [string]: boolean } = {}
+	for _, name in names do
+		seen[name] = true
+		check(Presets.get(name) ~= nil, "preset " .. name)
+	end
+	check(seen.Default and seen.CombatFocus and seen.LowAmbience and seen.CutsceneDuck, "named presets exist")
+
+	local state = Router.new()
+	equal(Router.currentPreset(state), "Default")
+	near(state.volumes.ui, 0.85)
+	near(state.volumes.ambience, 0.7)
+	equal(Router.applyPreset(state, "CombatFocus"), true)
+	equal(Router.currentPreset(state), "CombatFocus")
+	near(state.volumes.sfx, 1)
+	near(state.volumes.ambience, 0.35)
+	near(Router.effectiveVolume(state, "HitImpact"), Cues.get("HitImpact").volume)
+	near(Router.effectiveVolume(state, "Floor1Ambience"), 0.35 * Cues.get("Floor1Ambience").volume)
+
+	equal(Router.applyPreset(state, "LowAmbience"), true)
+	near(state.volumes.ambience, 0.25)
+	equal(Router.applyPreset(state, "CutsceneDuck"), true)
+	near(state.volumes.sfx, 0.35)
+	near(state.volumes.ui, 0.9)
+	near(Router.effectiveVolume(state, "UiClick"), 0.9 * Cues.get("UiClick").volume)
+
+	equal(Router.applyPreset(state, "Nope"), false)
+	equal(Router.currentPreset(state), "CutsceneDuck")
+	Router.setVolume(state, "sfx", 0.5)
+	equal(Router.currentPreset(state), "Custom")
+	equal(Router.applyPreset(state, "Default"), true)
+	near(state.volumes.master, 1)
+	near(state.volumes.sfx, 1)
+	near(state.volumes.ui, 0.85)
+	near(state.volumes.ambience, 0.7)
+end)
+
+test("reduced repetition avoids identical back-to-back speeds and stays deterministic", function()
+	local cue = Cues.get("HitImpact")
+	local first, step = Cues.nextPlaybackRate(cue, nil, 0, nil)
+	local second = Cues.nextPlaybackRate(cue, first, step + 1, nil)
+	check(math.abs(second - first) >= 1e-4, "consecutive HitImpact speeds differ")
+	local again, againStep = Cues.nextPlaybackRate(cue, nil, 0, nil)
+	near(again, first, "same start step is deterministic")
+	equal(againStep, step)
+
+	local forced = Cues.nextPlaybackRate(cue, first, 4, 0)
+	near(forced, Cues.playbackRate(cue, 0), "forced unit freezes the rate")
+
+	local function swingSpeeds(): { number }
+		local state = Router.new()
+		Router.route(state, { kind = "Run", snapshot = runSnap(1, "Combat", { { enemyId = "s1", health = 60 } }) }, 0)
+		local speeds: { number } = {}
+		local firstSwing = Router.route(state, { kind = "LocalAction", actionId = "Basic" }, 1)
+		table.insert(speeds, playSpeed(firstSwing, "BasicSwing1") :: number)
+		releaseAll(state, firstSwing, 1)
+		local later = Router.route(state, { kind = "LocalAction", actionId = "Basic" }, 1.8)
+		table.insert(speeds, playSpeed(later, "BasicSwing1") :: number)
+		return speeds
+	end
+	local a = swingSpeeds()
+	local b = swingSpeeds()
+	near(a[1], b[1], "first swing speed repeats across fresh routers")
+	near(a[2], b[2], "second swing speed repeats across fresh routers")
+	check(math.abs(a[1] - a[2]) >= 1e-4, "rapid consecutive BasicSwing1 plays change speed")
+
+	local frozen = Router.new()
+	Router.setVariationUnit(frozen, 0)
+	Router.route(frozen, { kind = "Run", snapshot = runSnap(1, "Combat", { { enemyId = "s1", health = 60 } }) }, 0)
+	local frozenFirst = Router.route(frozen, { kind = "LocalAction", actionId = "Basic" }, 1)
+	releaseAll(frozen, frozenFirst, 1)
+	local frozenLater = Router.route(frozen, { kind = "LocalAction", actionId = "Basic" }, 1.8)
+	near(playSpeed(frozenFirst, "BasicSwing1"), Cues.playbackRate(Cues.get("BasicSwing1"), 0))
+	near(playSpeed(frozenLater, "BasicSwing1"), Cues.playbackRate(Cues.get("BasicSwing1"), 0))
+end)
+
+test("forbidden water and engine combat clips stay rejected", function()
+	local banned = Cues.forbiddenCombat()
+	for _, id in Cues.ids() do
+		local cue = Cues.get(id)
+		if cue.bus ~= "ui" then
+			for _, clip in banned do
+				check(string.find(cue.assetId, clip, 1, true) == nil, id .. " still uses " .. clip)
+			end
+		end
+	end
+	check(string.find(Cues.get("HitImpact").assetId, "impact_water.mp3", 1, true) == nil, "HitImpact is not water")
+	check(string.find(Cues.get("HitKill").assetId, "impact_water.mp3", 1, true) == nil, "HitKill is not water")
+	check(string.find(Cues.get("PlayerHurt").assetId, "impact_water.mp3", 1, true) == nil, "PlayerHurt is not water")
 end)
 
 if #failures > 0 then

@@ -5,6 +5,7 @@
 
 local Cues = require("./Cues")
 local Pool = require("./Pool")
+local Presets = require("./Presets")
 
 local PARRY_USED = 0.15
 local PARRY_MANA = 5
@@ -71,6 +72,10 @@ export type State = {
 	generation: number,
 	tornDown: boolean,
 	closed: boolean,
+	preset: string,
+	lastPlaybackSpeed: { [string]: number },
+	variationStep: { [string]: number },
+	forcedVariationUnit: number?,
 }
 
 local function clamp01(value: any): number
@@ -114,6 +119,10 @@ local function new(): State
 		generation = 1,
 		tornDown = false,
 		closed = false,
+		preset = Presets.defaultId(),
+		lastPlaybackSpeed = {},
+		variationStep = {},
+		forcedVariationUnit = nil,
 	}
 end
 
@@ -145,6 +154,7 @@ local function setVolume(state: State, bus: Bus, value: number): number
 	elseif bus == "ambience" then
 		state.volumes.ambience = nextValue
 	end
+	state.preset = "Custom"
 	return nextValue
 end
 
@@ -252,6 +262,11 @@ local function tryPlay(state: State, result: Result, cueId: string, now: number)
 		return
 	end
 	state.lastPlayedAt[cueId] = now
+	local lastRate = state.lastPlaybackSpeed[cueId]
+	local step = state.variationStep[cueId] or 0
+	local playbackSpeed, usedStep = Cues.nextPlaybackRate(cue, lastRate, step, state.forcedVariationUnit)
+	state.lastPlaybackSpeed[cueId] = playbackSpeed
+	state.variationStep[cueId] = usedStep + 1
 	table.insert(result.plays, {
 		cueId = cueId,
 		bus = cue.bus,
@@ -259,14 +274,14 @@ local function tryPlay(state: State, result: Result, cueId: string, now: number)
 		looped = cue.looped,
 		assetId = cue.assetId,
 		spatial = cue.spatial,
-		playbackSpeed = cue.playbackSpeed,
+		playbackSpeed = playbackSpeed,
 		pitchJitter = cue.pitchJitter,
 		generation = state.generation,
 	})
 end
 
 local function applyAmbient(state: State, result: Result)
-	local nextAmbient = ambientFor(state.phase, state.floor, state.fighting)
+	local nextAmbient: AmbientId = ambientFor(state.phase, state.floor, state.fighting)
 	if nextAmbient ~= state.ambient then
 		state.ambient = nextAmbient
 		result.ambient = nextAmbient
@@ -468,6 +483,8 @@ local function resetCombat(state: State)
 	table.clear(state.seenTells)
 	state.comboStep = 1
 	Pool.teardown(state.pool)
+	table.clear(state.lastPlaybackSpeed)
+	table.clear(state.variationStep)
 	state.generation += 1
 end
 
@@ -527,6 +544,9 @@ local function route(state: State, event: any, now: number): Result
 		onTell(state, result, event.snapshot, now)
 	elseif event.kind == "Ui" then
 		onUi(state, result, event, now)
+	elseif event.kind == "PlayCue" and type(event.cueId) == "string" then
+		-- Additive hook for planned mute-safe cues. Empty IDs drop without throwing.
+		tryPlay(state, result, event.cueId, now)
 	elseif event.kind == "VoiceEnded" and type(event.cueId) == "string" then
 		if event.generation == nil or event.generation == state.generation then
 			Pool.release(state.pool, event.cueId)
@@ -559,6 +579,44 @@ local function ambientCue(ambient: AmbientId): string?
 	return nil
 end
 
+local function applyPreset(state: State, name: string): boolean
+	if type(name) ~= "string" then
+		return false
+	end
+	local preset = Presets.get(name)
+	if preset == nil then
+		return false
+	end
+	state.volumes.master = preset.volumes.master
+	state.volumes.sfx = preset.volumes.sfx
+	state.volumes.ui = preset.volumes.ui
+	state.volumes.ambience = preset.volumes.ambience
+	state.preset = preset.id
+	return true
+end
+
+local function currentPreset(state: State): string
+	return state.preset
+end
+
+local function presetIds(): { string }
+	return Presets.ids()
+end
+
+-- Tests pass a unit in [-1, 1] to freeze variation. Pass nil to restore cycling.
+local function setVariationUnit(state: State, unit: number?): number?
+	if unit == nil then
+		state.forcedVariationUnit = nil
+		return nil
+	end
+	if type(unit) ~= "number" or unit ~= unit then
+		state.forcedVariationUnit = 0
+		return 0
+	end
+	state.forcedVariationUnit = math.clamp(unit, -1, 1)
+	return state.forcedVariationUnit
+end
+
 return table.freeze({
 	new = new,
 	route = route,
@@ -572,5 +630,9 @@ return table.freeze({
 	ambientFor = ambientFor,
 	ambientCue = ambientCue,
 	crossfade = crossfade,
+	applyPreset = applyPreset,
+	currentPreset = currentPreset,
+	presetIds = presetIds,
+	setVariationUnit = setVariationUnit,
 	CROSSFADE_SECONDS = CROSSFADE_SECONDS,
 })
