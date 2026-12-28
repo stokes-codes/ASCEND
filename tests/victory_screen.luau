@@ -116,13 +116,21 @@ assert(shown.floorLabel == "FLOOR 1")
 assert(shown.reducedMotion == false)
 assert(shown.animated == true)
 assert(shown.destroyed == false)
+assert(shown.hiding == false)
+assert(shown.rewards >= 0 and shown.rewards <= 1)
 
 screen.hide()
 assert(not screen.isVisible())
 local hidden = screen.inspect()
 assert(hidden.visible == false)
+assert(hidden.hiding == false)
 assert(hidden.connections == 0)
 assert(hidden.motes == false)
+
+-- A second hide after reset stays clean and does not revive the veil.
+screen.hide()
+assert(not screen.isVisible())
+assert(screen.inspect().connections == 0)
 
 -- A second show starts a new clear and can carry a different floor.
 screen.show({ floor = 2 })

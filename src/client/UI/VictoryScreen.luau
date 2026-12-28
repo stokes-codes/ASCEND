@@ -35,6 +35,7 @@ export type VictoryInspect = {
 	rule: number,
 	rewards: number,
 	motes: boolean,
+	hiding: boolean,
 	connections: number,
 }
 
@@ -159,6 +160,7 @@ function VictoryScreen.new(parent: any?): VictoryScreenHandle
 			rule = look.rule * lift,
 			rewards = look.rewards * lift,
 			motes = look.motes and visible and lift > 0,
+			hiding = hiddenAt ~= nil and visible,
 			connections = connectionCount(),
 		}
 	end
@@ -275,7 +277,8 @@ function VictoryScreen.new(parent: any?): VictoryScreenHandle
 		local created = Instance.new("ScreenGui")
 		created.Name = "ASCENDVictory"
 		created.ResetOnSpawn = false
-		created.IgnoreGuiInset = true
+		-- Match ASCENDSlice0 so the Result spoils share the same inset as the veil.
+		created.IgnoreGuiInset = false
 		created.DisplayOrder = DISPLAY_ORDER
 		created.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		created.Enabled = false
@@ -497,11 +500,15 @@ function VictoryScreen.new(parent: any?): VictoryScreenHandle
 		if destroyed then
 			return
 		end
-		if not visible and hiddenAt == nil then
+		-- A second hide during the return fade must not cut the 0.4 s lift.
+		if hiddenAt ~= nil then
+			return
+		end
+		if not visible then
 			stopMotion()
 			return
 		end
-		if shownAt ~= nil and hiddenAt == nil then
+		if shownAt ~= nil then
 			hiddenAt = os.clock()
 			held = os.clock() - shownAt
 			if reduced or gui == nil then

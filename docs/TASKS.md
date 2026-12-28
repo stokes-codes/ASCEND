@@ -172,8 +172,12 @@ subtle dark-purple mist, pearl/silver triumph glow, gothic `FLOOR CLEARED`
 title, and a thin ornamental divider, inspired by the DefeatScreen timing.
 Gold, XP, level-up, the auto-return countdown, and Skip stay inside the
 existing `Result` container. C13 still observes `ASCENDSlice0.Result`.
-Reduced motion snaps the reveal. DefeatScreen, remotes, server code, Types,
-and live Bootstrap stay unchanged. Studio playtest remains unrun.
+Reduced motion snaps the reveal. A second hide during the Sanctuary return
+keeps the 0.4 s fade. Result chrome restores boxed child layout after victory
+so a later Conquest is not drawn at cinematic coordinates. Spoils fade in with
+the reveal. The veil shares ASCENDSlice0's GUI inset. DefeatScreen, remotes,
+server code, Types, and live Bootstrap stay unchanged. Studio playtest remains
+unrun.
 
 ## C23 server adapter — Astra, staged integration
 

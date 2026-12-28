@@ -929,6 +929,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         shopPlus.Active = inSanctuary
     end
 
+    local applyHudLayout: () -> ()
+
     local function restResultChrome()
         victoryCinematic = false
         gui.DisplayOrder = 0
@@ -945,12 +947,24 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
         resultLabel.TextTransparency = 0
         resultLabel.Visible = true
+        resultLabel.Position = UDim2.new(0, 16, 0, 10)
+        resultLabel.Size = UDim2.new(1, -32, 0, 30)
         floorCaption.Visible = false
+        rewardXp.Position = UDim2.new(0, 20, 0, 46)
+        rewardXp.Size = UDim2.new(1, -40, 0, 18)
+        rewardGold.Position = UDim2.new(0, 20, 0, 66)
+        rewardGold.Size = UDim2.new(1, -40, 0, 18)
+        levelUpLabel.Position = UDim2.new(0, 20, 0, 86)
+        levelUpLabel.Size = UDim2.new(1, -40, 0, 20)
         rewardXp.TextXAlignment = Enum.TextXAlignment.Left
         rewardGold.TextXAlignment = Enum.TextXAlignment.Left
+        rewardXp.TextTransparency = 0
+        rewardGold.TextTransparency = 0
+        levelUpLabel.TextTransparency = 0
         Theme.styleLabel(rewardXp, 14, "parchment", false)
         Theme.styleLabel(rewardGold, 14, "parchment", false)
         Theme.styleLabel(countdownText, 13, "parchment", false)
+        countdownText.TextTransparency = 0
     end
 
     local function applyVictoryResultLayout(width: number, height: number)
@@ -992,6 +1006,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
         Theme.styleLabel(countdownText, 14, "silver", false)
         skipButton.Position = UDim2.fromOffset(layout.skip.x, layout.skip.y)
         skipButton.Size = UDim2.fromOffset(layout.skip.w, layout.skip.h)
+        local fade = 1 - victoryScreen.inspect().rewards
+        rewardXp.TextTransparency = fade
+        rewardGold.TextTransparency = fade
+        levelUpLabel.TextTransparency = fade
     end
 
     local function showVictoryCinematic(floor: number?)
@@ -1005,10 +1023,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function hideVictoryCinematic()
-        if victoryCinematic or victoryScreen.isVisible() then
+        local state = victoryScreen.inspect()
+        if victoryCinematic or state.visible or state.hiding then
             victoryScreen.hide()
         end
         restResultChrome()
+        applyHudLayout()
     end
 
     local function setSanctuary()
@@ -1113,7 +1133,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
     end
 
-    local function applyHudLayout()
+    applyHudLayout = function()
         local view = gui.AbsoluteSize
         if view.X <= 1 or view.Y <= 1 then
             local camera = Workspace.CurrentCamera
@@ -2077,6 +2097,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             GuiService.SelectedObject = nil
                         end
                     end
+                    local spoilFade = 1 - victoryScreen.inspect().rewards
+                    rewardXp.TextTransparency = spoilFade
+                    rewardGold.TextTransparency = spoilFade
+                    levelUpLabel.TextTransparency = spoilFade
                     local animStart = rewardAnimStartedAt
                     if animStart ~= nil then
                         local elapsed = os.clock() - animStart

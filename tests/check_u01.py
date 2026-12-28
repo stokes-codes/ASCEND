@@ -230,6 +230,8 @@ assert "VictoryScreen.mount = VictoryScreen.new" in victory
 assert 'created.Name = "ASCENDVictory"' in victory
 assert "created.DisplayOrder = DISPLAY_ORDER" in victory
 assert "local DISPLAY_ORDER = 48" in victory
+assert "created.IgnoreGuiInset = false" in victory
+assert "if hiddenAt ~= nil then" in victory
 assert "Theme.reducedMotionEnabled" in victory
 assert "Theme.victoryLook" in victory
 assert "Theme.victoryLayout" in victory
@@ -239,6 +241,10 @@ assert "victoryScreen.show" in ui
 assert "hideVictoryCinematic" in ui
 assert "showVictoryCinematic" in ui
 assert "Theme.victoryLayout" in ui
+assert "resultLabel.Position = UDim2.new(0, 16, 0, 10)" in ui
+assert "rewardXp.TextTransparency = fade" in ui
+assert "spoilFade" in ui
+assert "applyHudLayout()" in ui
 assert 'createText(resultPanel, "RewardXP"' in ui
 assert 'createText(resultPanel, "RewardGold"' in ui
 assert 'skipButton.Name = "SkipReturn"' in ui
