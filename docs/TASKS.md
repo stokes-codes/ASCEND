@@ -153,6 +153,18 @@ fade descendant lists are cached per slot, and the enemy health track keeps
 one stroke. C13 node names stay compatible. Live Bootstrap stays inactive.
 Studio playtest remains unrun.
 
+### U01 cutscene overlay follow-up
+
+Client UI only. `src/client/UI/CutsceneOverlay.luau` is a passive overlay G01
+can mount for Floor 1, Sanctuary Keeper, or boss intros. It does not auto-play
+on boot and is not required from Bootstrap. The compact crimson `SKIP  >>`
+button is pinned to the bottom-right with safe-area padding, a 48×48 minimum
+target, one-shot `onSkip` debounce, and Space / Return / ButtonB while visible.
+Letterbox bars, an optional title banner, and a bottom-center subtitle stay
+clear of Skip on desktop and mobile sizes. Reduced motion snaps show/hide.
+Headless Luau tests cover layout, debounce, copy, and destroy. Studio playtest
+remains unrun. Live Bootstrap stays inactive.
+
 ## C23 server adapter — Astra, staged integration
 
 `feature/c23-server-adapter` adds a server-only CombatAction boundary and tests
