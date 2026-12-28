@@ -7,6 +7,7 @@
 | D02 | Grok | Done | Slice 0 visual brief, planned playtest matrix and floor variations ([#9](https://github.com/stokes-codes/ASCEND/pull/9)) |
 | D03 | Grok | Done | Milestone 1 telegraphs and planned playtest matrix ([#11](https://github.com/stokes-codes/ASCEND/pull/11)) |
 | D04 | Grok | Done | HUD and onboarding handoff ([#12](https://github.com/stokes-codes/ASCEND/pull/12)) |
+| C26 lifecycle QA | Original Astra | Draft | [Offline rehearsal](../tests/c26_lifecycle/README.md) passed five defeat/retry pairs, ten disconnect cases and 50 paired owner isolation cases. All 50 reject overlapping starts. Claude verified Studio removal and simulated replacement. Real reconnect and #45 durability remain open. |
 | G01 | Claude | Ready | Combat and three powers |
 | B01 | Claude | In review ([#40](https://github.com/stokes-codes/ASCEND/pull/40)) | In-memory XP, Gold, levels, profiles and encounter rewards |
 | B01 durability | Spencer's Astra | [Assigned](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8127147489) | Recover profiles and unpaid rewards across disconnects and restarts without duplicate payouts. Required before activation. |

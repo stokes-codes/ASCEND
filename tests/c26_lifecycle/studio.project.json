@@ -1,0 +1,16 @@
+{
+  "name": "C26ReceiptTest",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "Model": { "$path": "Model.luau" },
+      "Catalog": { "$path": "../solo/Catalog.luau" },
+      "ReceiptTest": { "$path": "ReceiptTest.server.luau" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "PeerCheck": { "$path": "PeerCheck.client.luau" }
+      }
+    }
+  }
+}
