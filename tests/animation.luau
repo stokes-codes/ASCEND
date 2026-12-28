@@ -2,6 +2,9 @@
 -- How bodies move on the player's own screen. Angles in degrees, distances in studs, no Roblox instances.
 -- The server's poses, tells and timing stay in charge: these tests fail when an animation would hide or bend one.
 local PlayerMotion = require("../src/client/Effects/PlayerMotion") :: any
+local CombatPose = require("../src/client/Effects/CombatPose") :: any
+local LockedSkillPose = require("../src/client/Effects/LockedSkillPose") :: any
+local PowerFlourish = require("../src/client/Effects/PowerFlourish") :: any
 local StalkerMotion = require("../src/client/Effects/StalkerMotion") :: any
 local DefeatMotion = require("../src/client/Effects/DefeatMotion") :: any
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
@@ -1188,6 +1191,423 @@ test("new player and Stalker tables stay reused through the polish beats", funct
     local a = StalkerMotion.step(stalker, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 2, reduced = false })
     local b = StalkerMotion.step(stalker, { deltaTime = FRAME, speed = SPEED, pose = "Idle", age = 2, reduced = false })
     check(a == b, "the alert still writes into the reused motion table")
+end)
+
+-- Locked Skill2 / Skill3 / Ultimate poses, power-up flourishes, and unlocked-pose regression.
+local LOCKED_JOINTS = { "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder" }
+local LOCKED_AXES = { "pitch", "yaw", "roll" }
+
+local function lockedSignature(pose: any): string
+    local parts: { string } = {}
+    for _, name in LOCKED_JOINTS do
+        local joint = pose[name]
+        if joint then
+            for _, axis in LOCKED_AXES do
+                table.insert(parts, string.format("%.2f", joint[axis] or 0))
+            end
+        end
+    end
+    return table.concat(parts, ",")
+end
+
+local function lockedDistance(a: any, b: any): number
+    local total = 0
+    for _, name in LOCKED_JOINTS do
+        local left, right = a[name], b[name]
+        if left and right then
+            for _, axis in LOCKED_AXES do
+                total += math.abs((left[axis] or 0) - (right[axis] or 0))
+            end
+        end
+    end
+    return total
+end
+
+local function copyLocked(pose: any): any
+    local copy: { [string]: any } = {}
+    for name, joint in pose do
+        copy[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll or 0 }
+    end
+    return copy
+end
+
+local function peakLocked(name: string, reduced: boolean?): (any, number)
+    local best, bestReach = nil, -1
+    for step = 0, 20 do
+        local pose = LockedSkillPose.sample(name, step / 20, reduced == true, false)
+        local reach = 0
+        for _, jointName in LOCKED_JOINTS do
+            local joint = pose[jointName]
+            if joint then
+                reach = math.max(reach, math.abs(joint.pitch), math.abs(joint.yaw), math.abs(joint.roll))
+            end
+        end
+        if reach > bestReach then
+            best, bestReach = copyLocked(pose), reach
+        end
+    end
+    return best, bestReach
+end
+
+test("CombatPose Basic, Skill1, Dodge, Block and Parry stay exactly as they were", function()
+    local expected = {
+        Basic1 = {
+            [0.00] = { weight = 0, RightShoulder = { 95, -75 }, Waist = { 0, -30 } },
+            [0.12] = { weight = 1, RightShoulder = { 91.616, -43.416 }, Waist = { -1.8048, -16.464 } },
+            [0.50] = { weight = 1, RightShoulder = { 83.75, 30 }, Waist = { -6, 15 } },
+            [1.00] = { weight = 0, RightShoulder = { 80, 65 }, Waist = { -8, 30 } },
+        },
+        Basic2 = {
+            [0.00] = { weight = 0, LeftShoulder = { 95, 75 }, Waist = { 0, 30 } },
+            [0.50] = { weight = 1, LeftShoulder = { 83.75, -30 }, Waist = { -6, -15 } },
+            [1.00] = { weight = 0, LeftShoulder = { 80, -65 }, Waist = { -8, -30 } },
+        },
+        Basic3 = {
+            [0.50] = { weight = 1, LeftShoulder = { 75, 25 }, RightShoulder = { 75, -25 }, Waist = { -17.5, 0 } },
+        },
+        Skill1 = {
+            [0.00] = { weight = 0, LeftShoulder = { 90, -40 }, RightShoulder = { 90, -80 }, Waist = { 6, -40 } },
+            [0.50] = { weight = 1, LeftShoulder = { 90, 50 }, RightShoulder = { 90, 10 }, Waist = { -9, 20 } },
+            [1.00] = { weight = 0, LeftShoulder = { 90, 80 }, RightShoulder = { 90, 40 }, Waist = { -14, 40 } },
+        },
+        Dodge = {
+            [0.50] = { weight = 1, LeftShoulder = { -45, 0 }, RightShoulder = { -45, 0 }, Waist = { -38, 0 } },
+        },
+        Parry = {
+            [0.50] = { weight = 1, LeftShoulder = { 105, -35 }, Waist = { 0, -18 } },
+        },
+        Block = {
+            [0.50] = { weight = 1, LeftShoulder = { 95, -35 }, RightShoulder = { 95, 35 }, Waist = { -6, 0 } },
+        },
+    }
+    for _, name in { "Basic1", "Basic2", "Basic3", "Skill1", "Dodge", "Parry", "Block" } do
+        local marks = (expected :: any)[name]
+        for _, progress in { 0.00, 0.12, 0.50, 1.00 } do
+            local want = marks[progress]
+            if want then
+                local pose, weight = CombatPose.sample(name, progress)
+                near(weight, want.weight, 1e-6, `{name} weight at {progress}`)
+                for _, joint in { "LeftShoulder", "RightShoulder", "Waist" } do
+                    local angles = want[joint]
+                    if angles then
+                        near(pose[joint].pitch, angles[1], 1e-4, `{name} {joint} pitch at {progress}`)
+                        near(pose[joint].yaw, angles[2], 1e-4, `{name} {joint} yaw at {progress}`)
+                        check(pose[joint].roll == nil, `{name} {joint} gained a roll`)
+                    end
+                end
+            end
+        end
+        for _, edge in { 0, 1, 2 } do
+            local _, weight = CombatPose.sample(name, edge)
+            near(weight, 0, 1e-6, `{name} hands the body back at {edge}`)
+        end
+    end
+    local unknown, unknownWeight = CombatPose.sample("FlameSkill2", 0.5)
+    check(next(unknown) == nil and unknownWeight == 0, "CombatPose still ignores locked skill names")
+end)
+
+test("PlayerMotion Block, Parry and Dodge signatures stay unchanged", function()
+    local function signature(pose: any): string
+        local parts = {}
+        for _, name in PLAYER_JOINTS do
+            local joint = pose[name]
+            table.insert(parts, string.format("%s:%.6f,%.6f,%.6f", name, joint.pitch, joint.yaw, joint.roll))
+        end
+        return table.concat(parts, " | ")
+    end
+    check(
+        signature(move(PlayerMotion.new(), 0.4, { fighting = true, blocking = true }))
+            == "Root:-3.000000,0.000000,0.000000 | Waist:-8.000000,-8.000000,0.000000 | Neck:4.000000,8.000000,0.000000 | LeftShoulder:42.000000,-8.000000,0.000000 | RightShoulder:40.000000,8.000000,0.000000",
+        "Block motion changed"
+    )
+    check(
+        signature(move(PlayerMotion.new(), 0.2, { fighting = true, parrying = true }))
+            == "Root:0.000000,0.000000,0.000000 | Waist:-2.458138,-19.168000,0.287179 | Neck:-0.252869,13.168000,0.000000 | LeftShoulder:41.296000,-17.168000,0.000000 | RightShoulder:25.920000,11.168000,0.000000",
+        "Parry motion changed"
+    )
+    check(
+        signature(move(PlayerMotion.new(), 0.14, { fighting = true, dodge = 0.5 }))
+            == "Root:-28.000000,0.000000,0.000000 | Waist:0.000000,-4.399407,0.000000 | Neck:19.600000,4.399407,0.000000 | LeftShoulder:14.298074,-4.399407,0.000000 | RightShoulder:10.998519,4.399407,0.000000",
+        "Dodge motion changed"
+    )
+end)
+
+test("every locked Skill2, Skill3 and Ultimate clip is named, timed and distinct", function()
+    local names = LockedSkillPose.names()
+    check(#names == 9, `expected 9 locked clips, got {#names}`)
+    local peaks: { [string]: any } = {}
+    for _, name in names do
+        check(LockedSkillPose.owns(name), name .. " is owned")
+        check(LockedSkillPose.seconds(name) > 0.3, name .. " has a presentation time")
+        local _, weight = LockedSkillPose.sample(name, 0.5, false, false)
+        check(weight > 0.9, name .. " is fully posed at the middle")
+        local peak, reach = peakLocked(name, false)
+        check(reach > 24, `{name} only moved {reach} degrees`)
+        peaks[name] = peak
+        local _, startWeight = LockedSkillPose.sample(name, 0, false, false)
+        local _, endWeight = LockedSkillPose.sample(name, 1, false, false)
+        near(startWeight, 0, 1e-6, name .. " starts by handing the body back")
+        near(endWeight, 0, 1e-6, name .. " ends by handing the body back")
+        local power = if string.sub(name, 1, 5) == "Flame" then "Flame" elseif string.sub(name, 1, 9) == "Lightning" then "Lightning" else "Frost"
+        local action = if string.find(name, "Ultimate") then "Ultimate" elseif string.find(name, "Skill3") then "Skill3" else "Skill2"
+        check(LockedSkillPose.clipName(power, action) == name, name .. " maps from power and action")
+    end
+    for i = 1, #names do
+        for j = i + 1, #names do
+            local apart = lockedDistance(peaks[names[i]], peaks[names[j]])
+            check(apart > 28, `{names[i]} and {names[j]} look too alike ({apart})`)
+            check(lockedSignature(peaks[names[i]]) ~= lockedSignature(peaks[names[j]]), `{names[i]} and {names[j]} share a pose`)
+        end
+    end
+    check(LockedSkillPose.locked("Skill2") and LockedSkillPose.locked("Skill3") and LockedSkillPose.locked("Ultimate"), "locked slots")
+    check(not LockedSkillPose.locked("Basic") and not LockedSkillPose.locked("Skill1") and not LockedSkillPose.locked("Dodge"), "unlocked slots stay unlocked")
+    check(LockedSkillPose.clipName("Lightning", "Skill2") == "LightningSkill2", "Lightning Skill2 clip")
+    check(LockedSkillPose.clipName(nil, "Ultimate") == "FlameUltimate", "unknown power falls back to Flame")
+    check(LockedSkillPose.seconds("FlameUltimate") > 1.2, "Ashen Verdict keeps the 1.0 s delay readable")
+end)
+
+test("Flame, Lightning and Frost locked skills keep their combat identities", function()
+    local hearth = peakLocked("FlameSkill2", false)
+    check(hearth.Waist.pitch < -16, "Hearthstep leans into the burst")
+    check(hearth.RightShoulder.pitch > 80, "Hearthstep thrusts the weapon hand")
+    local dodge = CombatPose.sample("Dodge", 0.5)
+    check(hearth.RightShoulder.pitch > dodge.RightShoulder.pitch + 80, "Hearthstep is not a Dodge")
+
+    local ring = peakLocked("FlameSkill3", false)
+    check(math.abs(ring.LeftShoulder.yaw) > 40 and math.abs(ring.RightShoulder.yaw) > 40, "Pyre Ring opens both arms")
+    check(ring.LeftShoulder.yaw * ring.RightShoulder.yaw < 0, "Pyre Ring arms sweep opposite ways")
+
+    local verdict = peakLocked("FlameUltimate", false)
+    check(verdict.RightShoulder.pitch > 120, "Ashen Verdict raises the strike")
+    check(verdict.Neck.pitch > 10, "Ashen Verdict looks up through the delay")
+
+    local needle = peakLocked("LightningSkill2", false)
+    check(needle.RightShoulder.yaw < -40 or needle.RightShoulder.pitch > 80, "Static Needle draws or snaps a thin line")
+
+    local chain = peakLocked("LightningSkill3", false)
+    check(chain.LeftShoulder.pitch > 70 and chain.RightShoulder.pitch > 70, "Chain Flash brings both hands up")
+
+    local stride = peakLocked("LightningUltimate", false)
+    check(stride.Root.pitch > -12, "Stormstride stays more upright than a Dodge")
+    check(math.abs(stride.Waist.yaw) > 6 or math.abs(stride.Root.roll) > 3, "Stormstride coils before the stride")
+
+    local field = peakLocked("FrostSkill2", false)
+    check(field.Waist.pitch < -18, "Rime Field plants toward the ground")
+    check(field.Neck.pitch < -6, "Rime Field looks down at the lattice")
+
+    local guard = peakLocked("FrostSkill3", false)
+    check(guard.LeftShoulder.yaw < -40 and guard.RightShoulder.yaw > 40, "Iceguard crosses the arms")
+    local block = CombatPose.sample("Block", 0.5)
+    check(math.abs(guard.LeftShoulder.yaw) > math.abs(block.LeftShoulder.yaw) + 10, "Iceguard is not Block")
+
+    local heart = peakLocked("FrostUltimate", false)
+    check(heart.LeftShoulder.pitch > 90 and heart.RightShoulder.pitch > 90, "Stillheart opens the nova")
+end)
+
+test("locked skill poses stay smooth, reuse tables, and shrink with reduced motion", function()
+    for _, name in LockedSkillPose.names() do
+        local seconds = LockedSkillPose.seconds(name)
+        local previous = copyLocked(LockedSkillPose.sample(name, 0, false, false))
+        local first = LockedSkillPose.sample(name, 0.2, false, false)
+        local second = LockedSkillPose.sample(name, 0.3, false, false)
+        check(first == second, name .. " reuses its pose table")
+        local frames = math.max(1, math.round(seconds / FRAME))
+        for step = 1, frames do
+            local pose = copyLocked(LockedSkillPose.sample(name, step / frames, false, false))
+            local jump = 0
+            for _, jointName in LOCKED_JOINTS do
+                for _, axis in LOCKED_AXES do
+                    jump = math.max(jump, math.abs(pose[jointName][axis] - previous[jointName][axis]))
+                end
+            end
+            check(jump <= 20, `{name} jumped {jump} at frame {step}`)
+            previous = pose
+        end
+        local _, fullReach = peakLocked(name, false)
+        local _, softReach = peakLocked(name, true)
+        check(softReach > 10 and softReach < fullReach, `{name} reduced reach {softReach} against {fullReach}`)
+        near(softReach, fullReach * 0.5, 1.5, name .. " reduced motion halves the pose")
+    end
+end)
+
+test("dead and stunned states suppress locked skill poses", function()
+    for _, name in LockedSkillPose.names() do
+        local pose, weight = LockedSkillPose.sample(name, 0.5, false, true)
+        near(weight, 0, 1e-6, name .. " suppressed weight")
+        for _, jointName in LOCKED_JOINTS do
+            near(pose[jointName].pitch, 0, 1e-6, name .. " " .. jointName .. " suppressed")
+        end
+    end
+end)
+
+local function playFlourish(state: any, seconds: number, input: any): { any }
+    local frames: { any } = {}
+    for _ = 1, math.round(seconds / FRAME) do
+        local full = { deltaTime = FRAME, reduced = false, busy = false, suppressed = false }
+        for key, value in input do
+            (full :: any)[key] = value
+        end
+        table.insert(frames, copyLocked(PowerFlourish.step(state, full)))
+    end
+    return frames
+end
+
+local function flourishPeak(frames: { any }): (any, number)
+    local best, bestReach = frames[1], 0
+    for _, frame in frames do
+        local reach = 0
+        for _, name in LOCKED_JOINTS do
+            reach = math.max(reach, math.abs(frame[name].pitch), math.abs(frame[name].yaw), math.abs(frame[name].roll))
+        end
+        if reach > bestReach then
+            best, bestReach = frame, reach
+        end
+    end
+    return best, bestReach
+end
+
+test("power-up and elemental surge flourishes are distinct and readable", function()
+    local kinds = { "Relic", "FlameSurge", "LightningSurge", "FrostSurge", "Stormstride", "Iceguard" }
+    local peaks: { [string]: any } = {}
+    for _, kind in kinds do
+        local state = PowerFlourish.new()
+        PowerFlourish.acquire(state, kind)
+        check(PowerFlourish.kindOf(state) == kind, kind .. " starts")
+        local frames = playFlourish(state, 0.4, {})
+        local peak, reach = flourishPeak(frames)
+        check(reach > 12, `{kind} only moved {reach} degrees`)
+        peaks[kind] = peak
+    end
+    for i = 1, #kinds do
+        for j = i + 1, #kinds do
+            local apart = lockedDistance(peaks[kinds[i]], peaks[kinds[j]])
+            check(apart > 16, `{kinds[i]} and {kinds[j]} look too alike ({apart})`)
+        end
+    end
+    local idle = PowerFlourish.new()
+    local rest = playFlourish(idle, 0.2, {})
+    local _, restReach = flourishPeak(rest)
+    check(restReach <= 1e-6, "an idle flourish stays at rest")
+end)
+
+test("a power picked in the Sanctuary leaves the motion to the attune", function()
+    local state = PowerFlourish.new()
+    local flame = { health = 100, powerId = "Flame", isStunned = false, activeStatuses = {} }
+    PowerFlourish.watchState(state, flame, true)
+    check(PowerFlourish.kindOf(state) == "None", "no surge on top of the attune")
+    PowerFlourish.watchState(state, flame, false)
+    check(PowerFlourish.kindOf(state) == "None", "and none when the run starts")
+end)
+
+test("empowerment follows powerId and new statuses without replaying", function()
+    local state = PowerFlourish.new()
+    PowerFlourish.watchState(state, { health = 100, powerId = "Flame", isStunned = false, activeStatuses = {} })
+    check(PowerFlourish.kindOf(state) == "FlameSurge", "choosing Flame attunes")
+    playFlourish(state, PowerFlourish.SURGE_SECONDS + 0.3, {})
+    check(PowerFlourish.kindOf(state) == "None", "the Flame surge ends")
+    PowerFlourish.watchState(state, { health = 100, powerId = "Flame", isStunned = false, activeStatuses = {} })
+    check(PowerFlourish.kindOf(state) == "None", "the same powerId does not replay")
+    PowerFlourish.watchState(state, { health = 100, powerId = "Lightning", isStunned = false, activeStatuses = {} })
+    check(PowerFlourish.kindOf(state) == "LightningSurge", "changing power attunes again")
+    PowerFlourish.watchState(state, { health = 100, powerId = "Frost", isStunned = false, activeStatuses = { "Iceguard" } })
+    check(PowerFlourish.kindOf(state) == "Iceguard", "a new Iceguard status takes the flourish")
+    PowerFlourish.watchState(state, { health = 100, powerId = "Frost", isStunned = false, activeStatuses = { "Iceguard" } })
+    check(PowerFlourish.kindOf(state) == "Iceguard", "the same status does not restart from a repeated snapshot")
+    PowerFlourish.watchState(state, { health = 100, powerId = "Frost", isStunned = false, activeStatuses = { "CinderRelic" } })
+    check(PowerFlourish.kindOf(state) == "Relic", "an unknown relic still plays the acquisition flourish")
+end)
+
+test("flourishes layer under combat, shrink with reduced motion, and stop when dead or stunned", function()
+    local busy = PowerFlourish.new()
+    PowerFlourish.acquire(busy, "Relic")
+    playFlourish(busy, 0.2, {})
+    local _, held = flourishPeak(playFlourish(busy, 0.05, {}))
+    playFlourish(busy, 0.2, { busy = true })
+    local _, faded = flourishPeak(playFlourish(busy, 0.05, { busy = true }))
+    check(faded < held, "a busy combat pose fades the flourish")
+
+    local full = PowerFlourish.new()
+    PowerFlourish.empower(full, "Flame")
+    local _, fullReach = flourishPeak(playFlourish(full, 0.4, {}))
+    local soft = PowerFlourish.new()
+    PowerFlourish.empower(soft, "Flame")
+    local _, softReach = flourishPeak(playFlourish(soft, 0.4, { reduced = true }))
+    check(softReach > 6 and softReach < fullReach, `reduced surge {softReach} against {fullReach}`)
+
+    local dead = PowerFlourish.new()
+    PowerFlourish.acquire(dead, "Relic")
+    playFlourish(dead, 0.1, {})
+    PowerFlourish.watchState(dead, { health = 0, powerId = "Flame", isStunned = false, activeStatuses = {} })
+    check(PowerFlourish.kindOf(dead) == "None", "death clears the flourish")
+    local _, deadReach = flourishPeak(playFlourish(dead, 0.1, { suppressed = true }))
+    check(deadReach <= 1e-6, "a dead body stays unposed")
+
+    local stunned = PowerFlourish.new()
+    PowerFlourish.watchState(stunned, { health = 80, powerId = "Frost", isStunned = false, activeStatuses = {} })
+    check(PowerFlourish.kindOf(stunned) == "FrostSurge", "Frost attune starts")
+    PowerFlourish.watchState(stunned, { health = 80, powerId = "Frost", isStunned = true, activeStatuses = {} })
+    check(PowerFlourish.kindOf(stunned) == "None", "stun clears the flourish")
+
+    local respawn = PowerFlourish.new()
+    PowerFlourish.watchState(respawn, { health = 100, powerId = "Flame", isStunned = false, activeStatuses = {} })
+    playFlourish(respawn, 0.2, {})
+    PowerFlourish.leave(respawn)
+    check(PowerFlourish.kindOf(respawn) == "None", "leave clears the pose")
+    PowerFlourish.watchState(respawn, { health = 100, powerId = "Flame", isStunned = false, activeStatuses = {} })
+    check(PowerFlourish.kindOf(respawn) == "None", "respawn does not replay the same empowerment")
+end)
+
+test("PowerFlourish reuses one pose table", function()
+    local state = PowerFlourish.new()
+    local input = { deltaTime = FRAME, reduced = false, busy = false, suppressed = false }
+    local first = PowerFlourish.step(state, input)
+    local second = PowerFlourish.step(state, input)
+    check(first == second, "step reuses the flourish pose")
+    PowerFlourish.acquire(state, "Stormstride")
+    local posed = PowerFlourish.step(state, input)
+    check(posed == first, "a surge still writes into the reused table")
+end)
+
+test("a skill pose flows through its middle beats instead of stopping at each one", function()
+    -- Beats where a joint keeps turning the same way, so nothing should bring it to a halt.
+    local rows: { any } = {
+        { "FlameSkill2", 0.22, "RightShoulder", 0.52 },
+        { "FlameSkill2", 0.78, "RightShoulder", 1 },
+        { "FlameSkill3", 0.82, "RightShoulder", 1 },
+        { "FlameUltimate", 0.82, "RightShoulder", 0.90 },
+        { "FrostUltimate", 0.82, "RightShoulder", 1 },
+    }
+    for _, row in rows do
+        local name, at, joint, nextAt = row[1], row[2], row[3], row[4]
+        local function pitch(progress: number): number
+            return LockedSkillPose.sample(name, progress, false, false)[joint].pitch
+        end
+        local speed = math.abs(pitch(at + 0.005) - pitch(at - 0.005)) / 0.01
+        local average = math.abs(pitch(nextAt) - pitch(at)) / (nextAt - at)
+        check(speed >= average * 0.4, `{name} {joint} drops to {speed} at {at}, average {average}`)
+    end
+end)
+
+test("smoothing keeps the approved arm positions and never swings past them", function()
+    local rows: { any } = {
+        { "FlameSkill2", 0.52, 118 }, { "FlameUltimate", 0.74, 168 }, { "FlameUltimate", 0.90, 22 }, { "FrostUltimate", 0.58, 132 },
+    }
+    for _, row in rows do
+        local pose = LockedSkillPose.sample(row[1], row[2], false, false)
+        check(math.abs(pose.RightShoulder.pitch - row[3]) < 0.01, `{row[1]} at {row[2]} is {pose.RightShoulder.pitch}`)
+    end
+    for step = 0, 200 do
+        local pitch = LockedSkillPose.sample("FlameUltimate", step / 200, false, false).RightShoulder.pitch
+        check(pitch >= -0.01 and pitch <= 168.01, `Ashen Verdict swings to {pitch}`)
+    end
+end)
+
+test("a skill pose eases in and out of the normal animation", function()
+    for _, name in LockedSkillPose.names() do
+        local _, first = LockedSkillPose.sample(name, 0.01, false, false)
+        local _, last = LockedSkillPose.sample(name, 0.99, false, false)
+        check(first < 0.04 and last < 0.02, `{name} starts with {first} and ends with {last}`)
+    end
 end)
 
 if #failures > 0 then
