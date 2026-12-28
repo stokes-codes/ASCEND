@@ -32,9 +32,9 @@ The offline test PRs are review evidence. They do not need to ship to players.
 | Combat and environment effects | [#95](https://github.com/stokes-codes/ASCEND/pull/95) `624b83a` and [#97](https://github.com/stokes-codes/ASCEND/pull/97) `e28bd1f` | Claude tested #95 without the roof and #97 with it. Cleanup and quality switches worked. Review the reward ring, choose combat visuals and test both together on device. |
 | Audio | [#93](https://github.com/stokes-codes/ASCEND/pull/93) `4e499e7` | Recheck both solvers on the candidate. Main has three older-solver audio diagnostics. Verify mute, one cue per event and no lingering sounds after death. |
 | Floor 2 | [#102](https://github.com/stokes-codes/ASCEND/pull/102) `df6b7b6` and [#103](https://github.com/stokes-codes/ASCEND/pull/103) `47f7a98` | Blender rebuild passed. Check warning tints and ramp traversal without jumping in Studio. Rush the dais before wave B and verify fallback visibility and sloped bolts. |
-| Floor 3 | [#105](https://github.com/stokes-codes/ASCEND/pull/105) `d423c96` and [#106](https://github.com/stokes-codes/ASCEND/pull/106) `150f43e` | Blender rebuild passed. Prior Warden import covered `6785511`. Recheck new glow surfaces, approved shield side, vault attachment, bridge rails at ray height and retreat clearance. |
+| Floor 3 | [#105](https://github.com/stokes-codes/ASCEND/pull/105) `d423c96` and [#106](https://github.com/stokes-codes/ASCEND/pull/106) `150f43e` | **Hold for jump escape.** Prior Warden import covered `6785511`. Recheck new glow surfaces, approved shield side, vault attachment, bridge rails at ray height and retreat clearance. |
 | Floors 4–5 | [#109](https://github.com/stokes-codes/ASCEND/pull/109) `8865143` and #104 | Claude rebuilt [#112](https://github.com/stokes-codes/ASCEND/pull/112) `75e0aaf` with gallery support restored. [#115](https://github.com/stokes-codes/ASCEND/pull/115) `e7f5c5d` supplies the Well. Test ramp joins and perimeter collision in Studio. Check gallery casts, mixed tells, boss kneel transitions, lethal phase crossings, rush lanes and single Conquest. |
-| Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `b994501` | Four rooms plus Cantor and Warden passed offline checks. All 18 spawn and entry points passed. Sentinel character remains outside the harness. Inspect normals, joins and textures separately. No further uploads without Joshua. |
+| Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `c74bcf0` | Three actors and three rooms passed. All 18 spawn and entry points passed, but the Span fails jump containment. Inspect normals, joins and textures separately. No further uploads without Joshua. |
 
 ## Additional draft interactions
 
@@ -43,6 +43,14 @@ The offline test PRs are review evidence. They do not need to ship to players.
 | [#111](https://github.com/stokes-codes/ASCEND/pull/111) `1980962` | EnemyRuntime forwards hasPlayerActed to EnemyService.hasTargetActed. Compare stationary, walking and parry starts. Confirm Stalkers can engage beyond normal detection after activity without changing Cantor logic. |
 | [#113](https://github.com/stokes-codes/ASCEND/pull/113) `d158a2f` | Confirm a single final-kill flash, reduced motion behavior and no overlap with the result panel. |
 | [#114](https://github.com/stokes-codes/ASCEND/pull/114) `0186ee3` | Client bootstrap registers CutsceneController. Test Skip, movement, death and camera restoration. U01 should retest the overlay findings from Claude’s report. |
+| [#118](https://github.com/stokes-codes/ASCEND/pull/118) `c35dd17` | Dodge fixes need paired wall and ramp tests on the integrated candidate. |
+
+[Claude’s Studio movement report](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8148189659)
+used anchored proxy copies. Floor 2 and 4 ramp walks passed. A normal jump
+cleared Floor 3’s 4.5-stud edges and caused an unintended defeat. Keep the
+shaft visual only per the floor proposal. After correction, retest jumping
+and dodging along all eight edges, seams and corners. Enemy backsteps and
+device coverage remain open.
 
 On c9cc72d a detached source and test overlay of #93, #95, #97, #100,
 #111, #113 and #114 passed 39 baseline commands, 36 future enemy, 13 ability,
