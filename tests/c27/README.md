@@ -25,7 +25,7 @@ rojo build tests/c27/studio.project.json -o /tmp/C27TowerRehearsal.rbxlx
    Check for a Stalker and Cantor on the dais. Clear both and wait before
    confirming. The room must remain until confirmation.
 4. Clear three markers on the cross-shaped Span. In Choir clear two, then
-   jump onto both side galleries to reach the Cantors and clear the Warden.
+   walk the four side ramps onto the galleries to reach the Cantors and clear the Warden.
    Confirm the Well's single test boss. Expect Conquest and Sanctuary in
    Output. Retry starts on Floor 1.
 5. Check red is out of reach on arrival. Walk 12 studs to the right on Floor 2 and try red. Expect Defeat and Sanctuary with no Floor 2 confirmation.
@@ -38,7 +38,7 @@ rojo build tests/c27/studio.project.json -o /tmp/C27TowerRehearsal.rbxlx
 [Claude’s Studio test](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8160802649)
 found that the engine could overwrite the first move on 52d972c. The stage
 now waits for Workspace parenting and one scheduler step, then rechecks
-character ownership. On first join, reset and falling off the Span, verify
+character ownership. On first join and after resetting on the Span, verify
 the avatar lands at Floor 1 and stays there. Repeat with
 two clients. Confirm a player below the Choir gallery cannot clear its
 marker from the ground. The earlier Studio pass used a patched copy.
@@ -54,13 +54,13 @@ No other draft needs to be checked out.
 | Room | Marker source and fallback | Gate |
 |---|---|---|
 | Cinder Landing | Layout.arena entrance and first four offsets | Manual pairing only. Keep live Floor 1 untouched. |
-| Muted Nave | #101 at 278a0e3, 52 × 96, entry (0,0,36), 14 collision shapes including the ramp | Gemini #103 at 9d1f396 uses Blender (x,y,z) → Roblox (x,z,-y). Verify wedge orientation, clearance and light with ART-02 in Studio. |
-| Reliquary Span | #104 at 37d43af, cross with three slots | #106 requires real rail and retreat checks. No containment claim for this open proxy. |
-| Hollow Choir | #104 gallery feet at ±28,3,0, simplified stone cover | #112 requires ramp support and Claude's hasFloor binding. |
-| Sentinel Well | #104 single marker at (0,0,-18) | #115 geometry and #109 boss remain proposals. No checkpoint. |
+| Muted Nave | #101 at 278a0e3, 52 × 96, entry (0,0,36), 14 collision shapes including the ramp | Gemini #103 at 50942d2 uses Blender (x,y,z) → Roblox (x,z,-y). Verify wedge orientation, clearance and light with ART-02 in Studio. |
+| Reliquary Span | #104 at 37d43af, cross with three slots | #106 at 33b48c0 uses 22 proxies. Try all eight bridge edges and check retreat clearance. |
+| Hollow Choir | #104 gallery feet at ±28,3,0, four ramps and stone cover | #112 at 050aa92 uses 15 proxies. Check both ramp directions before binding hasFloor. |
+| Sentinel Well | #104 single marker at (0,0,-18) | #115 at 0f0e945 uses nine proxies. Check walls and corners. #109 boss remains a proposal. No checkpoint. |
 
 All rooms always use primitive stand-ins. The last three entry locations are
-fixture-only. Missing marker slots or out-of-bounds spawns stop startup.
+fixture-only. Each entrance and actor marker needs three studs of flat support in every horizontal direction and six studs of headroom. The check uses conservative ramp bounding boxes. Missing slots, blocked positions and unsupported spawns stop startup. The stage keeps the geometry in place between clears.
 The fixture takes the prior-wave-clear route only. The eight-second overlap,
 live countdown and Skip are outside this rehearsal.
 

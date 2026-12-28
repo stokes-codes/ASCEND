@@ -40,17 +40,19 @@ local function join(player: Player)
         if player.Character ~= character or not stage.Parent or not character:IsDescendantOf(workspace)
             or not root:IsDescendantOf(character) then return end
         local body: BasePart = root
-        local function block(pos: Vector3, size: Vector3, color: Color3, name: string, wedge: boolean?): BasePart
-            local part: BasePart = if wedge then Instance.new("WedgePart") else Instance.new("Part")
-            if wedge then part.Orientation = v(0,180,0) end
+        local function block(pos: Vector3, size: Vector3, color: Color3, name: string, yaw: number?): BasePart
+            local part: BasePart = if yaw then Instance.new("WedgePart") else Instance.new("Part")
+            if yaw then part.Orientation = v(0,yaw,0) end
             part.Name, part.Anchored, part.Color = name, true, color
             part.Size, part.Position = size, origin + pos
             part.Material = Enum.Material.Slate
             part.Parent = stage
             return part
         end
+        local controls: {BasePart} = {}
         local function button(pos: Vector3, color: Color3, label: string, action: string, callback: () -> ())
             local p = block(pos+v(0,1.5,0),v(3,3,3),color,label)
+            table.insert(controls,p)
             p.Material = Enum.Material.Neon
             p.CanCollide = false
             local sign = Instance.new("BillboardGui")
@@ -88,7 +90,12 @@ local function join(player: Player)
             attempt += 1
             local run = newRun(`{player.UserId}:{attempt}`,catalog.floors,rooms)
             local function render(reposition: boolean, last: Vector3)
-                stage:ClearAllChildren()
+                -- Keep floors and ramps in place while clearing markers.
+                for _, control in controls do
+                    if control.Parent then control:Destroy() end
+                end
+                table.clear(controls)
+                if reposition then stage:ClearAllChildren() end
                 if not run.active() then
                     stage:SetAttribute("Room","Sanctuary")
                     stage:SetAttribute("Wave",0)
@@ -103,18 +110,14 @@ local function join(player: Player)
                 local room = rooms[index]
                 local title = `{index} · {catalog.floors[index].name}`
                 local entry = point(room.entry)
-                if index == 3 then
-                    block(v(0,-1,0),v(24,2,72),stone,"Span")
-                    for _, side in {-1,1} do
-                        block(v(side*24,-1,0),v(24,2,24),stone,"Arm")
+                if reposition then
+                    for i, b in room.blocks do
+                        local floor = b[2] < 0
+                        block(point(b),v(b[4],b[5],b[6]),if floor then stone else Color3.fromRGB(105,95,90),
+                            if floor then "Floor" else `Proxy_{i}`,b[7])
                     end
-                else
-                    block(v(0,-1,0),v(room.size[1],2,room.size[2]),stone,"Floor")
+                    move(entry)
                 end
-                for _, b in room.blocks do
-                    block(point(b),v(b[4],b[5],b[6]),Color3.fromRGB(105,95,90),"Proxy",b[7] == 1)
-                end
-                if reposition then move(entry) end
                 local id = run.pending()
                 if id then
                     button(last,gold,title,"Confirm fake clear",function()

@@ -5,14 +5,32 @@ type Event = {run: string, floor: number, phase: string, settled: boolean?}
 type Marker = {id: string, kind: string, feet: {number}}
 type Room = {size: {number}, entry: {number}, waves: {{{number}}}, blocks: {{number}}}
 
+-- Require flat support and six studs of headroom at each marker.
+local function checkFeet(room: Room, point: {number})
+    local supported = false
+    for _, b in room.blocks do
+        local dx = math.abs(point[1]-b[1]) - b[4]/2
+        local dz = math.abs(point[3]-b[3]) - b[6]/2
+        local top = b[2]+b[5]/2
+        if not b[7] and top == point[2] and dx <= -3 and dz <= -3 then
+            supported = true
+        elseif top > point[2] and b[2]-b[5]/2 < point[2]+6 then
+            assert(math.max(dx,0)^2 + math.max(dz,0)^2 >= 9, "blocked marker")
+        end
+    end
+    assert(supported, "unsupported marker")
+end
+
 local function new(run: string, floors: {Floor}, rooms: {Room})
     assert(run ~= "" and #floors == 5 and #rooms == #floors)
     for n, floor in floors do
         local room = rooms[n]
+        checkFeet(room, room.entry)
         assert(#room.waves == #floor.waves and (floor.temporaryBoss == true) == (n == 5))
         for w, wave in floor.waves do
             assert(#wave > 0 and #room.waves[w] == #wave)
             for _, point in room.waves[w] do
+                checkFeet(room, point)
                 assert(math.abs(point[1])+3 <= room.size[1]/2 and math.abs(point[3])+3 <= room.size[2]/2)
             end
         end

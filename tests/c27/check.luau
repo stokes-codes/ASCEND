@@ -49,14 +49,28 @@ local function exercise(loss: number)
 end
 
 assert(rooms[2].entry[3] == 36 and rooms[2].waves[2][2][2] == 2)
-assert(#rooms[2].blocks == 13) -- plus floor
-local ramp = rooms[2].blocks[8]
-assert(ramp[7] == 1 and ramp[3] - ramp[6]/2 == -28 and ramp[2] + ramp[5]/2 == 2)
+for n, expected in {1,14,22,15,9} do assert(#rooms[n].blocks == expected) end
+for i = 4, 7 do
+    local slope = rooms[4].blocks[i]
+    assert(slope[7] == (if slope[1] < 0 then -90 else 90))
+    assert(math.abs(slope[1])+slope[4]/2 == 24 and slope[2]+slope[5]/2 == 3)
+end
+local ramp = rooms[2].blocks[9]
+assert(ramp[7] == 180 and ramp[3] - ramp[6]/2 == -28 and ramp[2] + ramp[5]/2 == 2)
 local bad = build(arena)
 table.remove(bad[2].waves[2])
 assert(not pcall(new,"missing",catalog.floors,bad))
 bad = build(arena)
 bad[2].waves[1][1][1] = 30
 assert(not pcall(new,"outside",catalog.floors,bad))
+bad = build(arena)
+bad[3].entry = {20,0,20}
+assert(not pcall(new,"chasm",catalog.floors,bad))
+bad = build(arena)
+bad[4].waves[2][1] = {-28,0,0}
+assert(not pcall(new,"under-gallery",catalog.floors,bad))
+bad = build(arena)
+bad[5].waves[1][1] = {42,0,0}
+assert(not pcall(new,"wall",catalog.floors,bad))
 for loss = 0, 5 do exercise(loss) end
-print("C27 passed: full run, defeat on each floor, two invalid layouts, receipt and peer checks")
+print("C27 passed: full run, defeat on each floor, five invalid layouts, receipt and peer checks")
