@@ -17,7 +17,9 @@ local MAX_SPEED = 60
 local LIMBS = { "Torso", "Chest", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
 
 type Limb = { part: BasePart, weld: Weld, isLeg: boolean }
-type Fall = { startedAt: number, root: CFrame, parts: { [BasePart]: CFrame } }
+-- `limb` is the limb the part is or hangs on. Both offsets are from the root, at the moment of death.
+type Fallen = { offset: CFrame, name: string, limb: Limb?, limbOffset: CFrame }
+type Fall = { startedAt: number, root: CFrame, parts: { [BasePart]: Fallen } }
 type Actor = {
     root: BasePart,
     limbs: { [string]: Limb },
@@ -104,10 +106,18 @@ end
 local function fall(actor: Actor, model: Model, now: number)
     local current = actor.fall
     if not current then
-        local parts: { [BasePart]: CFrame } = {}
+        local parts: { [BasePart]: Fallen } = {}
         for _, part in model:GetChildren() do
             if part:IsA("BasePart") and part ~= actor.root then
-                parts[part] = actor.root.CFrame:ToObjectSpace(part.CFrame)
+                -- Decor names its limb in LookLimb. Decor without it follows the body only.
+                local tag = part:GetAttribute("LookLimb")
+                local name = if type(tag) == "string" then tag else part.Name
+                local limb = actor.limbs[name]
+                local offset = actor.root.CFrame:ToObjectSpace(part.CFrame)
+                parts[part] = {
+                    offset = offset, name = name, limb = limb,
+                    limbOffset = if limb then actor.root.CFrame:ToObjectSpace(limb.part.CFrame) else offset,
+                }
             end
         end
         current = { startedAt = now, root = actor.root.CFrame, parts = parts }
@@ -116,10 +126,14 @@ local function fall(actor: Actor, model: Model, now: number)
     local falling = current :: Fall
     local motion = StalkerMotion.collapse((now - falling.startedAt) / FALL_SECONDS)
     local upper = upperBody(motion)
-    for part, offset in falling.parts do
-        local limb = actor.limbs[part.Name]
-        if not limb or not limb.isLeg then
-            part.CFrame = falling.root * upper * offset * limbSwing(part.Name, part, motion)
+    for part, fallen in falling.parts do
+        local limb, limbOffset = fallen.limb, fallen.limbOffset
+        if not limb then
+            part.CFrame = falling.root * upper * fallen.offset
+        elseif not limb.isLeg then
+            -- The limb swings, and whatever hangs on it keeps its place on the limb.
+            part.CFrame = falling.root * upper * limbOffset * limbSwing(fallen.name, limb.part, motion)
+                * limbOffset:Inverse() * fallen.offset
         end
     end
 end
