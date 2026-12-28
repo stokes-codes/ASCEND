@@ -153,4 +153,63 @@ tick()
 assert(#timers == 0 and published[6] == new and writes == 12)
 delayed.leave(nil)
 delayed.stop()
+
+-- Two joins behind four suspended offline reads. Model callback ordering,
+-- not Studio timing. Reconnect the first user before its reserved slot runs.
+local firstJoin, secondJoin, rejoin = {UserId = 41}, {UserId = 42}, {UserId = 41}
+assert(journal.enqueue(41, "pending", 48, 40).ok)
+assert(journal.enqueue(42, "pending", 10, 5).ok)
+local priorWrites, priorReports = writes, #reports
+local delivered: {any} = {}
+local occupied: {thread} = {}
+local saturated = Runtime.new({
+    resume = function(uid: number): DataService.Result
+        if uid >= 100 then coroutine.yield() end
+        return journal.resume(uid)
+    end,
+    load = journal.load,
+    grantEncounterRewards = journal.grantEncounterRewards,
+}, function(_, run) table.insert(timers, run) end, function(player)
+    table.insert(delivered, player)
+    return true
+end, function(_, reason) table.insert(reports, reason) end)
+local view = saturated.service.GetProfile
+for uid = 100, 103 do
+    assert(saturated.admitOffline(uid))
+    local blocked = coroutine.create(tick)
+    assert(coroutine.resume(blocked) and coroutine.status(blocked) == "suspended")
+    table.insert(occupied, blocked)
+end
+assert(saturated.join(firstJoin) and saturated.join(secondJoin))
+local staleTimer = timers[1]
+tick()
+tick()
+assert(#timers == 0 and #delivered == 0 and writes == priorWrites)
+assert(view(firstJoin) == nil and view(secondJoin) == nil)
+finishRead(occupied[1])
+local reserved = timers[1]
+saturated.leave(firstJoin)
+assert(saturated.join(rejoin))
+saturated.leave(firstJoin)
+staleTimer()
+assert(#timers == 1 and view(rejoin) == nil)
+finishRead(occupied[2])
+assert(#timers == 2)
+-- Run the second reservation first. A stalled peer cannot receive its data.
+local secondSlot = table.remove(timers, 2)
+assert(secondSlot)
+secondSlot()
+local secondView = view(secondJoin)
+assert(secondView and secondView.gold == 5 and secondView.xp == 10)
+assert(view(rejoin) == nil and #delivered == 1 and delivered[1] == secondJoin)
+tick()
+reserved()
+secondSlot()
+local firstView = view(rejoin)
+assert(firstView and firstView.gold == 40 and firstView.level == 2 and firstView.xp == 8)
+assert(view(firstJoin) == nil and #delivered == 2 and delivered[2] == rejoin)
+finishRead(occupied[3])
+finishRead(occupied[4])
+assert(#timers == 0 and #reports == priorReports and writes == priorWrites + 2)
+saturated.stop()
 print("Reward runtime checks passed")
