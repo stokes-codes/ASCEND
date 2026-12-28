@@ -223,6 +223,21 @@ throwProbe = false
 probes = 0
 local goldOnly = full.recover(17, xp.GrantExperience, gold.GrantGold)
 assert(not goldOnly.ok and goldOnly.reason == "Unavailable" and probes == 3 and calls == noUpdates)
+-- Repeated component contention is retryable too. Rotate even when
+-- each attempt conflicts before reaching the storage adapter.
+local conflicts: {string} = {}
+local function contested(_: any, _: number, id: string): {ok: false, reason: string}
+    table.insert(conflicts, id)
+    return {ok=false, reason="Conflict"}
+end
+local lastConflict = ""
+for _ = 1, 2 do
+    table.clear(conflicts)
+    local pass = full.recover(17, xp.GrantExperience, contested)
+    assert(not pass.ok and pass.reason == "Conflict")
+    assert(#conflicts == 4 and conflicts[1] > lastConflict and calls == noUpdates)
+    lastConflict = conflicts[4]
+end
 -- Positive budget snapshots do not preclude a backend outage. Bound
 -- failed requests even if all 12,288 pending receipts are affected.
 local failedCalls = 0

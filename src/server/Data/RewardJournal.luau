@@ -28,6 +28,12 @@ local SCHEMA_1_MAX = 1000
 local RECEIPT_LIMIT = 12288
 local MAX_FAILED_RECEIPTS = 4
 
+-- A busy grant can conflict before reaching storage. Bound that work
+-- alongside outages while preserving the reason for worker backoff.
+local function retryable(answer: Result): boolean
+    return not answer.ok and (answer.reason == "Unavailable" or answer.reason == "Conflict")
+end
+
 local function freeSlots(r: Record): number
     local remaining = RECEIPT_LIMIT
     for _ in r.encounters do
@@ -272,7 +278,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
             end
             if answer.ok == true or (answer.ok == false and answer.reason == "Duplicate") then return true end
             result = if answer.ok == false and answer.reason then answer else fail("Unavailable")
-            if not result.ok and result.reason == "Unavailable" then failures += 1 end
+            if retryable(result) then failures += 1 end
             return false
         end
         -- Stable ordering survives a reshuffled read. This cursor is only
@@ -298,7 +304,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
             else
                 local settled = settle(uid, id, e.xp, e.gold)
                 if not settled.ok then
-                    if settled.reason == "Unavailable" then failures += 1 end
+                    if retryable(settled) then failures += 1 end
                     result = settled
                 end
             end
