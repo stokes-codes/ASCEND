@@ -33,7 +33,7 @@ luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/*Motion*.luau tests/animation.luau
+luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau tests/animation.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
@@ -325,7 +325,12 @@ three-beat floor-cleared flourish, distinct 25-floor checkpoint poses, waiting f
 after a Sanctuary reset, reduced-motion scaling and reused player pose tables. It also covers stunned sway and
 slumped shoulders, a held-Block guard-break recoil, idle breathing, combat-enter ready-up, Sanctuary power-attune
 silhouettes, a Stalker idle-to-hunt alert that fades out during swipe and lunge tells, and suppression of the
-floor-cleared flourish on a dead player. A defeat is shown once:
+floor-cleared flourish on a dead player.
+Locked `Skill2`, `Skill3` and
+`Ultimate` clips for Flame, Lightning and Frost are distinct, smooth, halved by Reduced Motion, and suppressed
+when dead or stunned. Power-up, relic and elemental surge flourishes layer over idle motion, yield while a combat
+pose is busy, and do not replay after a respawn or on top of the Sanctuary attune. Regression assertions keep `Basic`, `Skill1`, `Dodge`, `Block`
+and `Parry` poses and PlayerMotion signatures unchanged. A defeat is shown once:
 an impact frame, then a limp body thrown away from the attacker. It does not cover joints, welds or how the result
 looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
 a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.

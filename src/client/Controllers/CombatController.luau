@@ -21,7 +21,9 @@ local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
 local DefeatMotion = require(script.Parent.Parent.Effects.DefeatMotion)
 local ImpactFrame = require(script.Parent.Parent.Effects.ImpactFrame)
+local LockedSkillPose = require(script.Parent.Parent.Effects.LockedSkillPose)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
+local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
@@ -106,11 +108,14 @@ function CombatController.new(): Controller
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance }, scannedAt: number }? = nil
     local motion = PlayerMotion.new()
+    local flourish = PowerFlourish.new()
     local threat: Threat? = nil
     local defeat: Defeat? = nil
     local posedCharacter: Model? = nil
     local snapshotHealth = math.huge
+    local powerId: string? = nil
     local stunned = false
+    local snapshotDead = false
     -- Reused every pose frame so the flourish does not allocate a new input table.
     local motionInput: PlayerMotion.Input = {
         deltaTime = 0,
@@ -124,6 +129,12 @@ function CombatController.new(): Controller
         busy = false :: boolean?,
         stunned = false :: boolean?,
         dead = false :: boolean?,
+    }
+    local flourishInput: PowerFlourish.Input = {
+        deltaTime = 0,
+        reduced = false,
+        busy = false :: boolean?,
+        suppressed = false :: boolean?,
     }
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
@@ -293,6 +304,17 @@ function CombatController.new(): Controller
             face(aim, seconds)
             play("Skill1", seconds)
             CombatEffects.sweep(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active)
+        elseif LockedSkillPose.locked(id) then
+            -- Slice 0 still rejects these actions. The pose is ready for Milestone 1 and stays off while stunned or dead.
+            if stunned or snapshotDead then
+                return
+            end
+            local clip = LockedSkillPose.clipName(powerId, id)
+            if clip then
+                local seconds = LockedSkillPose.seconds(clip)
+                face(aim, seconds)
+                play(clip, seconds)
+            end
         elseif id == "Dodge" then
             dash = { root = root, direction = aim :: any, position = root.Position :: any, elapsed = 0 }
             face(aim, Timing.Dodge.duration)
@@ -329,9 +351,11 @@ function CombatController.new(): Controller
             local direction = if move.Magnitude >= 1e-3 then move else flat(body.root.CFrame.LookVector)
             aim = if direction.Magnitude >= 1e-3 then direction.Unit else -Vector3.zAxis
         else
+            local lockedClip = LockedSkillPose.clipName(powerId, id)
             aim = aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
                 elseif id == "Skill1" then Timing.Skill1.reach
-                else GUARD_RANGE, id == "Skill1" and hasFreeMouse())
+                elseif lockedClip then LockedSkillPose.reach(lockedClip)
+                else GUARD_RANGE, (id == "Skill1" or lockedClip ~= nil) and hasFreeMouse())
         end
         combatAction:FireServer({ actionId = id, aim = aim, released = if id == "Block" then false else nil })
         lastAction = id
@@ -448,6 +472,8 @@ function CombatController.new(): Controller
         local body = getBody()
         if showDefeat(body, now) then
             dash, facing, playing = nil, nil, nil
+            PowerFlourish.leave(flourish)
+            snapshotDead = true
             return
         end
         if not body then
@@ -465,12 +491,16 @@ function CombatController.new(): Controller
             if knownDead then
                 PlayerMotion.noteDead(motion, true)
             end
+            PowerFlourish.leave(flourish)
+            snapshotDead = true
             stopGuard()
             return
         end
+        snapshotDead = body.humanoid.Health <= 0
         if posedCharacter ~= body.character then
             -- A replacement character, including the Sanctuary respawn, must not keep a leftover floor cue.
             PlayerMotion.leaveRun(motion)
+            PowerFlourish.leave(flourish)
             posedCharacter = body.character
         end
         if fighting then
@@ -507,7 +537,9 @@ function CombatController.new(): Controller
         end
 
         local action = playing
-        local pose: CombatPose.Pose, weight, dodging = {}, 0, nil :: number?
+        local pose: { [string]: any }, weight, dodging = {}, 0, nil :: number?
+        local reduced = GuiService.ReducedMotionEnabled
+        local lockedPlaying = false
         if action then
             local progress = (now - action.startedAt) / action.seconds
             if action.holds then
@@ -515,7 +547,17 @@ function CombatController.new(): Controller
             elseif progress >= 1 then
                 playing = nil
             end
-            pose, weight = CombatPose.sample(action.name, progress)
+            if LockedSkillPose.owns(action.name) then
+                lockedPlaying = true
+                if stunned or snapshotDead then
+                    playing = nil
+                    pose, weight = {}, 0
+                else
+                    pose, weight = LockedSkillPose.sample(action.name, progress, reduced, false)
+                end
+            else
+                pose, weight = CombatPose.sample(action.name, progress)
+            end
             dodging = if action.name == "Dodge" then progress else nil
         end
         local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
@@ -525,15 +567,29 @@ function CombatController.new(): Controller
         motionInput.side = walk.X
         motionInput.fighting = fighting
         motionInput.dodge = dodging
-        motionInput.reduced = GuiService.ReducedMotionEnabled
+        motionInput.reduced = reduced
         motionInput.blocking = blockHeld or serverBlocking
         motionInput.parrying = actionName == "Parry"
         motionInput.busy = actionName == "Dodge"
             or actionName == "Skill1"
             or string.sub(actionName, 1, 5) == "Basic"
+            or lockedPlaying
         motionInput.stunned = stunned
         motionInput.dead = snapshotHealth <= 0 or humanoid.Health <= 0
         local moved = PlayerMotion.step(motion, motionInput)
+        flourishInput.deltaTime = deltaTime
+        flourishInput.reduced = reduced
+        flourishInput.busy = motionInput.busy
+        flourishInput.suppressed = stunned or snapshotDead
+        local extra = PowerFlourish.step(flourish, flourishInput)
+        for name, joint in extra do
+            local layered = moved[name]
+            if layered then
+                layered.pitch += joint.pitch
+                layered.yaw += joint.yaw
+                layered.roll += joint.roll
+            end
+        end
         -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
         for _, joint in poseJoints(body.character) do
             local motor = joint :: any
@@ -544,7 +600,8 @@ function CombatController.new(): Controller
             local added, target = moved[joint.Name], pose[joint.Name]
             local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
             if target then
-                result = result:Lerp(turned(target.pitch, target.yaw, 0), weight)
+                -- Unlocked CombatPose joints have no roll, so this stays 0 and keeps Basic, Skill1, Dodge, Block and Parry unchanged.
+                result = result:Lerp(turned(target.pitch, target.yaw, target.roll or 0), weight)
             end
             motor.Transform = result
             if layer then
@@ -578,6 +635,14 @@ function CombatController.new(): Controller
         PlayerMotion.watchState(motion, update, sanctuary)
         if update.health <= 0 then
             PlayerMotion.noteDead(motion, true)
+        end
+        if type(update.powerId) == "string" then
+            powerId = update.powerId
+        end
+        snapshotDead = update.health <= 0
+        PowerFlourish.watchState(flourish, update, sanctuary)
+        if (stunned or snapshotDead) and playing and LockedSkillPose.owns(playing.name) then
+            playing = nil
         end
         local result = HitFeed.state(feed, update, os.clock())
         local body = getBody()
@@ -659,6 +724,8 @@ function CombatController.new(): Controller
             stopDash()
         elseif update.actionId == "Block" then
             stopGuard()
+        elseif LockedSkillPose.locked(update.actionId) and playing and LockedSkillPose.owns(playing.name) then
+            playing = nil
         end
     end
 
