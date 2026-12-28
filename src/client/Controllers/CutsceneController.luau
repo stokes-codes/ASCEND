@@ -24,7 +24,7 @@ local WALKED = 1
 local HUD = "ASCENDSlice0"
 
 type Playing = {
-    character: Model, root: BasePart, humanoid: Humanoid, health: number, frame: CFrame, startedAt: number,
+    character: Model, root: BasePart, humanoid: Humanoid, frame: CFrame, startedAt: number,
     hud: ScreenGui?,
     camera: Camera, cameraType: Enum.CameraType, connections: { RBXScriptConnection },
 }
@@ -33,6 +33,8 @@ local function new()
     local overlay: CutsceneOverlay.CutsceneOverlayHandle? = nil
     local playing: Playing? = nil
     local fighting = false
+    -- The server's number. Hits in a fight never change Humanoid.Health.
+    local health = math.huge
     -- Once per visit to the game. A retry goes straight to the fight.
     local seen = false
 
@@ -68,7 +70,7 @@ local function new()
         local at, look = CutsceneShots.sample(CutsceneShots.CinderLanding, age)
         local moved = (current.root.Position - current.frame.Position) * Vector3.new(1, 0, 1)
         local walks = age > INPUT_GRACE and (humanoid.MoveDirection.Magnitude > 0.1 or moved.Magnitude > WALKED)
-        if not at or not look or walks or not fighting or humanoid.Health < current.health
+        if not at or not look or walks or not fighting or humanoid.Health <= 0
             or Players.LocalPlayer.Character ~= current.character
             or Workspace.CurrentCamera ~= current.camera then
             finish()
@@ -90,7 +92,7 @@ local function new()
         local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
         local hud = playerGui and playerGui:FindFirstChild(HUD)
         local current: Playing = {
-            character = character, root = root, humanoid = humanoid, health = humanoid.Health,
+            character = character, root = root, humanoid = humanoid,
             frame = CFrame.lookAlong(root.Position, facing), startedAt = os.clock(),
             camera = camera, cameraType = camera.CameraType, connections = {},
             hud = if hud and hud:IsA("ScreenGui") and hud.Enabled then hud else nil,
@@ -160,22 +162,37 @@ local function new()
         end
     end
 
+    local function onState(update: any)
+        if type(update) ~= "table" or type(update.health) ~= "number" then
+            return
+        end
+        if update.health < health then
+            finish()
+        end
+        health = update.health
+    end
+
+    local function listen(name: string, handle: (update: any) -> ())
+        task.spawn(function()
+            while true do
+                local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
+                local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
+                local event = network and network:WaitForChild(name, REMOTE_TIMEOUT)
+                if event and event:IsA("RemoteEvent") then
+                    event.OnClientEvent:Connect(handle)
+                    return
+                end
+                task.wait(5)
+            end
+        end)
+    end
+
     return {
         init = function() end,
         start = function()
             overlay = CutsceneOverlay.new(Players.LocalPlayer:WaitForChild("PlayerGui"))
-            task.spawn(function()
-                while true do
-                    local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
-                    local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
-                    local event = network and network:WaitForChild("RunChanged", REMOTE_TIMEOUT)
-                    if event and event:IsA("RemoteEvent") then
-                        event.OnClientEvent:Connect(onRun)
-                        return
-                    end
-                    task.wait(5)
-                end
-            end)
+            listen("RunChanged", onRun)
+            listen("StateChanged", onState)
         end,
     }
 end
