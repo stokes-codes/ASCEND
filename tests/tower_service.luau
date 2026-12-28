@@ -913,3 +913,6 @@ if #failures > 0 then
     error(`{#failures} of {count} tower checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end
 print(`Tower checks passed ({count})`)
+
+-- Reuse the deterministic Tower fixture in the optional B01 integration suite.
+return { tower = tower, equal = equal, last = last }

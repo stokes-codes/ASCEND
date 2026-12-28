@@ -2,7 +2,7 @@
 
 | ID | Owner | Status | Acceptance |
 |---|---|---|---|
-| C18 victory integration | Original Astra 6.3 | Draft | Gate victory on confirmed settlement. Review Securing and Returned with UI and B01. Studio with fake storage must verify delayed success, blocked Skip, five-second countdown, ten-second timeout, retry after rejoin and no stale victory on a new run. Bootstrap stays off. |
+| C18 victory integration | Original Astra 6.3 | Draft | Gate victory on confirmed settlement. Fake-store restart matrix passed with #45 ad5f574. Review Securing and Returned with UI and B01. Studio with fake storage must verify delayed success, blocked Skip, five-second countdown, ten-second timeout, retry after rejoin and no stale victory on a new run. Bootstrap stays off. |
 | A01 | Astra | In review | Rojo sync, clean boot, contracts |
 | D01 | Grok | In review | Design and balance proposal; see D01 docs below |
 | D02 | Grok | Done | Slice 0 visual brief, planned playtest matrix and floor variations ([#9](https://github.com/stokes-codes/ASCEND/pull/9)) |
@@ -474,3 +474,14 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### C18 optional restart test
+
+In a disposable copy of #124, overlay only the six `src/server/Data/Reward*.luau`
+modules from #45 at `ad5f57411b8c8033a45562295de8a767343a196f`. Run
+`luau tests/integration/victory_restart.luau` from that copy. No live services
+are used. The test discards Tower and its pending callbacks, then boots two
+fresh sessions against the same fake store. Expect no award before admission
+and one after admission, partial settlement or lost payment acknowledgement.
+The replacement session alone receives the queued profile refresh. Check real
+HUD timing separately in Studio with fake storage.
