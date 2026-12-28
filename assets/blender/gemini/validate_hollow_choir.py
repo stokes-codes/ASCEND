@@ -102,6 +102,21 @@ def main() -> None:
             fail(f"Proxy_PipeGroup_{i:02d} inner radius {r_inner:.3f} > 38.0")
     if "Proxy_CenterFloor" not in px:
         fail("missing center floor proxy")
+    # Every visible walkable gallery point (up to |X|=40.2, Y in [-20, 20]) must have solid floor at Z=3.0.
+    for side, gname in ((-1.0, "Proxy_WestGallery"), (1.0, "Proxy_EastGallery")):
+        gp = px.get(gname)
+        if not gp:
+            fail(f"missing {gname}")
+        gx, gy, gz = gp["centerBlender"]
+        sx, sy, sz = gp["sizeBlender"]
+        if abs((gz + sz * 0.5) - 3.0) > 0.1:
+            fail(f"{gname} top height {gz + sz * 0.5} != 3.0")
+        min_x, max_x = gx - sx * 0.5, gx + sx * 0.5
+        lo, hi = (min(side * 24.0, side * 40.2), max(side * 24.0, side * 40.2))
+        if min_x > lo or max_x < hi:
+            fail(f"{gname} X range [{min_x}, {max_x}] fails to cover visible gallery [{lo}, {hi}]")
+        if gy - sy * 0.5 > -20.0 or gy + sy * 0.5 < 20.0:
+            fail(f"{gname} Y range does not cover [-20, 20]")
     print(
         f"ART-04 Hollow Choir checks passed: {s['uniqueModularMeshCount']} modules, {s['placedInstanceCount']} instances, "
         f"{len(s['collisionProxies'])} proxies, ~{s['estimatedTotalTriangles']} tris (Blender NOT run)"

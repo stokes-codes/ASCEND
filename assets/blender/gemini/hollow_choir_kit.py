@@ -78,8 +78,9 @@ PROVISIONAL_MARKERS = {
 # Inner gallery edges at |X| = 24 remain OPEN (no edge wall) so bolts pass and Body.hasFloor handles Cantor containment.
 COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float], str], ...] = (
     ("Proxy_CenterFloor", (0.0, 0.0, -1.0), (84.0, 84.0, 2.0), "box"),
-    ("Proxy_WestGallery", (-30.0, 0.0, 1.5), (12.0, 40.0, 3.0), "box"),
-    ("Proxy_EastGallery", (30.0, 0.0, 1.5), (12.0, 40.0, 3.0), "box"),
+    # Invisible gallery floor proxies cover the full chamfered slab (up to |X|=40.2) and Cantor step-backs (+/-38).
+    ("Proxy_WestGallery", (-33.0, 0.0, 1.5), (18.0, 40.0, 3.0), "box"),
+    ("Proxy_EastGallery", (33.0, 0.0, 1.5), (18.0, 40.0, 3.0), "box"),
     ("Proxy_WestRamp_N", (-18.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
     ("Proxy_WestRamp_S", (-18.0, -12.0, 1.5), (12.0, 12.0, 3.0), "wedge_west_up"),
     ("Proxy_EastRamp_N", (18.0, 12.0, 1.5), (12.0, 12.0, 3.0), "wedge_east_up"),
