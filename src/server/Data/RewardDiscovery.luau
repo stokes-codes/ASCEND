@@ -36,21 +36,25 @@ local function new(store: any, listBudget: () -> number, admit: (number) -> bool
             local page = store:ListKeysAsync("profile/", PAGE_SIZE, cursor, true)
             local nextCursor = page.Cursor
             if type(nextCursor) ~= "string" then return "Unavailable" end
-            if nextCursor ~= "" and visited[nextCursor] then
-                aborted = true
-                return "CursorCycle"
-            end
             local batch: {number} = {}
             for _, item in ipairs(page:GetCurrentPage()) do
                 local uid = userId(item.KeyName)
                 if uid then table.insert(batch, uid) end
             end
-            if nextCursor ~= "" then visited[nextCursor] = true end
+            -- The continuation can loop even when this page contains new
+            -- debt. Drain it under normal backpressure, then stop listing.
+            if nextCursor ~= "" then
+                aborted = visited[nextCursor] == true
+                visited[nextCursor] = true
+            end
             pending, index = batch, 1
             cursor = nextCursor
             finished = cursor == ""
             -- Excluding deleted keys can produce an empty nonterminal page.
-            if #pending == 0 then return if finished then "Done" else "More" end
+            if #pending == 0 then
+                if aborted then return "CursorCycle" end
+                return if finished then "Done" else "More"
+            end
         end
         if not admit(pending[index]) then return "WorkerBlocked" end
         index += 1

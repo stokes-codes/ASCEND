@@ -96,7 +96,7 @@ for _, key in {"profile/1", "profile/-2"} do
     assert(profile.level == 2 and profile.xp == 8 and profile.gold == 40)
 end
 worker.stop()
--- A longer loop must stop before admitting a repeated page. A failed page
+-- Drain the last unique page before refusing to revisit a cursor. A failed page
 -- decode can retry the same transition without a false cycle.
 local calls, admitted = 0, 0
 local looping = {}
@@ -106,15 +106,22 @@ function looping:ListKeysAsync(_: string, _: number, cursor: string, _: boolean)
     if cursor == "" then return page("A", {"profile/1"}) end
     if cursor == "A" then return page("B", {}) end
     assert(cursor == "B")
-    return page("A", {"profile/1"})
+    return page("A", {"profile/2", "profile/3"})
 end
-local cycle = Discovery.new(looping, function() return 1 end, function(_)
+local ready = false
+local cycle = Discovery.new(looping, function() return 1 end, function(uid)
+    if uid == 2 and not ready then return false end
+    assert(uid == admitted + 1)
     admitted += 1
     return true
 end)
 assert(cycle.step() == "Unavailable")
 assert(cycle.step() == "Queued")
 assert(cycle.step() == "More")
+assert(cycle.step() == "WorkerBlocked" and calls == 4 and admitted == 1)
+ready = true
+assert(cycle.step() == "Queued" and admitted == 2)
+assert(cycle.step() == "Queued" and admitted == 3)
 assert(cycle.step() == "CursorCycle")
-assert(cycle.step() == "CursorCycle" and calls == 4 and admitted == 1)
+assert(cycle.step() == "CursorCycle" and calls == 4 and admitted == 3)
 print("Reward discovery checks passed")
