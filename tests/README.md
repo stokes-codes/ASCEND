@@ -23,12 +23,14 @@ luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
 luau tests/animation.luau
+luau tests/hero_models.luau
 luau tests/tower_service.luau
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
 luau-analyze src/client/Effects/*Motion*.luau tests/animation.luau
+luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
