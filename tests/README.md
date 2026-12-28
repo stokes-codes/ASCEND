@@ -286,8 +286,9 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
 during a tell, swipe and lunge recovers draw distinct slash and slam follow-through, reduced motion halves those
 angles, recover interruptions stay continuous, steps follow the distance covered, reactions are short and nothing
-jumps between frames. Motion tables are reused. It does not cover joints, welds or how the result looks. Those need
-Studio.
+jumps between frames. Motion tables are reused. It also covers the three-beat floor-cleared flourish, distinct
+25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay after a Sanctuary reset, reduced-motion
+scaling and reused player pose tables. It does not cover joints, welds or how the result looks. Those need Studio.
 
 ### C13 missed snapshot test
 
