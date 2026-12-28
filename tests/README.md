@@ -25,6 +25,8 @@ luau tests/combat.luau
 luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
+luau tests/future_enemies.luau
+luau tests/future_abilities.luau
 luau tests/animation.luau
 luau tests/skill_look.luau
 luau tests/hero_models.luau
@@ -41,10 +43,10 @@ luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
-luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
+luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
-luau-analyze src/server/Powers/*.luau
+luau-analyze src/server/Powers/*.luau tests/future_abilities.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
 luau tests/art02.luau
@@ -120,6 +122,10 @@ clear signal, tells, poses, swipe and lunge hits, seeded waits, stagger and lost
 Its last tests join them to the real CombatService. `Enemies/Roblox` is only type
 checked. Bodies, walking, pathfinding, collision groups, lunge distance, floor
 markings and how the poses look need Studio.
+
+The future enemy and ability checks cover code that nothing in the game calls yet:
+AshCantor, VaultWarden, HollowSentinel, floor scaling, skill shapes and Chill. They prove the
+decisions only. Bodies, warnings, bolts, balance and feel are not tested.
 
 The tower check drives TowerService with recorded calls: starting, clear, rewards
 and their retries, defeat, the Sanctuary return and leaving at any point. Its last
