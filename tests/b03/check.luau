@@ -18,14 +18,17 @@ local function fresh(gold: number): Profile
     return upgraded
 end
 
--- One fake atomic profile key. A changed base forces a fresh transform.
+-- The hook models the only possible interruption. Discard speculative
+-- work across that boundary, even if the profile identity did not change.
+-- The final transform and disk swap cannot yield in this fixture.
 local disk = fresh(60)
 local writes = 0
 local function commit(id: string, fault: string?, interleave: (() -> ())?): string
-    local base = disk
-    local candidate, result = C.claim(base,17,id,issued,catalog)
-    if interleave then interleave() end
-    if disk ~= base then candidate, result = C.claim(disk,17,id,issued,catalog) end
+    if interleave then
+        C.claim(disk,17,id,issued,catalog)
+        interleave()
+    end
+    local candidate, result = C.claim(disk,17,id,issued,catalog)
     if candidate == disk then return result end
     if fault == "before" then return "Unknown" end
     disk = candidate
@@ -114,4 +117,39 @@ local swapped = table.clone(paid)
 swapped.cosmetic = trim.cosmetic
 catalog.cloak = swapped
 assert(commit("r1")=="Stale" and disk.gold==60)
+-- Catalog changes do not require a profile write. A speculative grant
+-- must be discarded even if the same profile is still on disk.
+for _, change in {"revision", "price", "remove", "unlock", "both"} do
+    disk = fresh(60)
+    catalog.cloak = table.clone(paid)
+    local prior = writes
+    local outcome = commit("r1",nil,function()
+        if change=="revision" then catalog.cloak.revision += 1
+        elseif change=="price" then catalog.cloak.price = 90
+        elseif change=="unlock" then catalog.cloak.unlock = "other"
+        elseif change=="both" then
+            catalog.cloak.revision += 1
+            catalog.cloak.price = 90
+        else catalog = {trim=trim} end
+    end)
+    assert(outcome=="Stale" and disk.gold==60 and not disk.owned[paid.cosmetic],change)
+    assert(writes==prior+1 and (disk :: Profile).claims.r1.result=="Stale")
+    catalog.cloak = paid
+    reboot()
+    assert(commit("r1")=="Stale" and writes==prior+1)
+    assert(commit("r4")=="Granted" and disk.gold==0)
+end
+
+-- Even if a rival changes the same table, evaluate the latest state.
+disk = fresh(60)
+local function applyRival(target: Profile, rival: Profile)
+    target.gold, target.owned, target.claims = rival.gold, rival.owned, rival.claims
+end
+local raced = commit("r1",nil,function()
+    local rival, status = C.claim(disk,17,"r2",issued,catalog)
+    assert(status=="Granted")
+    applyRival(disk, rival)
+end)
+assert(raced=="InsufficientGold" and disk.gold==15 and disk.claims.r2.result=="Granted")
+assert(disk.owned[trim.cosmetic] and not disk.owned[paid.cosmetic])
 print("B03 fake chest checks passed")
