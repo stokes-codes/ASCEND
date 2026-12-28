@@ -335,8 +335,12 @@ unchanged. No Studio playtest is claimed.
   grace period and unchanged rewards in simulated play.
 - [x] Build an isolated [Studio recovery test](../tests/README.md#c13-missed-snapshot-test).
 - [x] Solo on 6e9a045 passed all four checks (+0.440 s). See [evidence](../tests/README.md#studio-evidence-2026-12-28-utc).
-- [ ] Resolve join timeout and late reward observation, then repeat in
-  two-client Studio sessions. Pending victory and explicit return payloads
+- [x] Exercise a delayed first reply, early retry rejection and recovery via
+  the HUD retry policy in the CLI wiring test.
+- [ ] Run [solo retry QA](../tests/README.md#solo-join-retry-after-a-silent-request)
+  with the updated HUD. Two-client timeout and late reward observation are
+  deferred under the [solo roadmap](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8135210654).
+  Pending victory and explicit return payloads
   still require owner approval. Keep Bootstrap off.
 - [x] Align the C13 observer with the #66 Progress panel and check displayed
   level, coins and XP after return. Use bounded waits for session remotes.
@@ -346,7 +350,7 @@ unchanged. No Studio playtest is claimed.
 
 - [x] [Map dependencies and blockers](M1_INTEGRATION.md) and simulate repeat
   wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
-- [ ] Capture solo and two-client Studio evidence, device measurements and
+- [ ] Capture updated solo Studio evidence, device measurements and
   durable admission coverage. Keep live activation off.
 
 ### Floor 1 Stalker attack motion — draft

@@ -1,8 +1,14 @@
 """Build a disposable Studio fault-injection place. Never patch the working source tree."""
+import argparse
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--miss-first-request", action="store_true",
+                    help="Consume the first join request without replying in the disposable place")
+args = parser.parse_args()
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
@@ -46,6 +52,24 @@ with tempfile.TemporaryDirectory() as tmp:
                     player:SetAttribute("QA" .. missed .. "Recovered", true)
                     player:SetAttribute("QAMissed", nil)
                 end""")
+    if args.miss_first_request:
+        # Consume a real cooldown slot. Never ask for recovery on the observer's behalf.
+        replace(server / "Network/SnapshotRequestAdapter.luau", "nextAllowed[player] = time + WAIT", """
+        nextAllowed[player] = time + WAIT
+        print("[C13 QA] Request accepted", player.UserId, workspace:GetServerTimeNow())
+        if player:GetAttribute("QAMissed") == "Join" and not player:GetAttribute("QASilent") then
+            player:SetAttribute("QASilent", true)
+            print("[C13 QA] Silent join request", player.UserId)
+            return
+        end""")
+        replace(place / "src/client/Controllers/Slice0UI.luau", "attempts += 1", """attempts += 1
+                        print("[C13 QA] Join sent", attempts, workspace:GetServerTimeNow())""")
+        replace(place / "src/client/RecoveryQA.client.luau", "state = value", """
+    if not state then print("[C13 QA] State received", value.revision, workspace:GetServerTimeNow()) end
+    state = value""")
+        replace(place / "src/client/RecoveryQA.client.luau", 'print("[C13 QA] PASS join recovery", player.UserId)', """
+assert(player:GetAttribute("QASilent"), "[C13 QA] Silent request not exercised")
+print("[C13 QA] PASS join recovery", player.UserId, workspace:GetServerTimeNow())""")
     # Defeat the real spawned enemies server-side. No client damage or reward controls.
     replace(server / "EncounterWiring.luau", "enemies = enemies.service,", "enemies = enemies.service, qa = enemies.enemies,")
     replace(server / "TowerWiring.luau", "deps.RunChanged:FireClient(player, snapshot)", """deps.RunChanged:FireClient(player, snapshot)
@@ -69,4 +93,5 @@ with tempfile.TemporaryDirectory() as tmp:
                         end
                     end)
                 end""")
-    subprocess.run(["rojo", "build", str(place / "default.project.json"), "-o", "ASCEND-C13-QA.rbxlx"], check=True)
+    output = "ASCEND-Solo-Retry.rbxlx" if args.miss_first_request else "ASCEND-C13-QA.rbxlx"
+    subprocess.run(["rojo", "build", str(place / "default.project.json"), "-o", output], check=True)
