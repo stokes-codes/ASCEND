@@ -1,6 +1,6 @@
 # C26 · Five-floor release readiness
 
-**Hold activation.** Snapshot of main [c9cc72d](https://github.com/stokes-codes/ASCEND/commit/c9cc72d37ecd4dbec881a23e0ab39911cfee0b94)
+**Hold activation.** Snapshot of main [c1947ef](https://github.com/stokes-codes/ASCEND/commit/c1947ef2d61f976bef944ba6bb4c539735e5b79b)
 and the reviewed PR heads on 28 December 2026. Recheck changed heads before
 using this evidence. Joshua owns merge, upload and activation decisions.
 
@@ -36,14 +36,26 @@ The offline test PRs are review evidence. They do not need to ship to players.
 | Floors 4–5 | [#109](https://github.com/stokes-codes/ASCEND/pull/109) `8865143` and #104 | Claude rebuilt [#112](https://github.com/stokes-codes/ASCEND/pull/112) `75e0aaf` with gallery support restored. [#115](https://github.com/stokes-codes/ASCEND/pull/115) `e7f5c5d` supplies the Well. Test ramp joins and perimeter collision in Studio. Check gallery casts, mixed tells, boss kneel transitions, lethal phase crossings, rush lanes and single Conquest. |
 | Export handoff | [#107](https://github.com/stokes-codes/ASCEND/pull/107) `682d5e7` | Three actors and four rooms passed. All 18 spawn and entry points passed, but the old Span v5 fails jump containment. Inspect normals, joins and textures separately. No further uploads without Joshua. |
 
-## Additional draft interactions
+## Main regression checks and remaining drafts
+
+[Claude reported](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8159670465)
+a Studio pass on the combined candidate for #111, #114 and #118. All three
+are now merged. #113 remains a draft. Retest the requested longer flash
+and reset cleanup before sign-off.
+
+On a detached snapshot of c1947ef all 41 commands in tests/README.md and
+the Rojo build passed. The full Roblox source analysis passed with the new
+solver. The old solver reported three type errors in Router (271–272) and
+AudioController (460). With only the five Luau files from #93 at 4e499e7
+overlaid, the same 41 commands and both Roblox solvers passed, including
+30 audio tests. This checks compatibility only. Listening tests remain open.
 
 | Change | Evidence and remaining checks |
 |---|---|
-| [#111](https://github.com/stokes-codes/ASCEND/pull/111) `1980962` | EnemyRuntime forwards hasPlayerActed to EnemyService.hasTargetActed. Compare stationary, walking and parry starts. Confirm Stalkers can engage beyond normal detection after activity without changing Cantor logic. |
-| [#113](https://github.com/stokes-codes/ASCEND/pull/113) `d158a2f` | Confirm a single final-kill flash, reduced motion behavior and no overlap with the result panel. |
-| [#114](https://github.com/stokes-codes/ASCEND/pull/114) `8268ae8` | The controller checks nearby Floor parts across same-name rooms. Damage uses StateChanged. A late first snapshot now sets the baseline. U01 should retest the overlay findings from Claude’s report. |
-| [#118](https://github.com/stokes-codes/ASCEND/pull/118) `c35dd17` | Claude confirmed the character-lifetime scope. In Studio ordinary falls and defeat worked before and after dodge. Reset and respawn restored both states. |
+| Merged [#111](https://github.com/stokes-codes/ASCEND/pull/111) `1980962` | EnemyRuntime forwards hasPlayerActed to EnemyService.hasTargetActed. Compare stationary, walking and parry starts. Confirm Stalkers can engage beyond normal detection after activity without changing Cantor logic. |
+| Draft [#113](https://github.com/stokes-codes/ASCEND/pull/113) `d158a2f` | Confirm a single final-kill flash, reduced motion behavior and no overlap with the result panel. |
+| Merged [#114](https://github.com/stokes-codes/ASCEND/pull/114) `8268ae8` | The controller checks nearby Floor parts across same-name rooms. Damage uses StateChanged. A late first snapshot now sets the baseline. U01 should retest the overlay findings from Claude’s report. |
+| Merged [#118](https://github.com/stokes-codes/ASCEND/pull/118) `c35dd17` | Claude confirmed the character-lifetime scope. In Studio ordinary falls and defeat worked before and after dodge. Reset and respawn restored both states. |
 
 [Claude’s Studio movement report](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8148189659)
 used anchored proxy copies. Floor 2 and 4 ramp walks passed. A normal jump
