@@ -62,3 +62,27 @@ review. This fixture tests slots, stale timers, fallback, cleanup and order
 only. Studio still needs actual movement, gallery ramps, bridge edges, pillar
 clearance, two-client isolation and departure during casts. No progression
 writes, balance decisions or authorization to activate.
+
+## Before Blender
+
+In the respective isolated generator checkouts run these Python commands.
+Use the resulting JSON files as inputs to the third command in this branch.
+
+```sh
+python3 assets/blender/gemini/generate_ash_cantor.py --print-blockout-json > actor.json
+python3 assets/blender/gemini/muted_nave_kit.py --print-layout-json > room.json
+python3 -B tests/c25/compare_plans.py actor.json room.json
+```
+
+At #102 fc0690a and #103 b681af1 expect a hold. A 180-degree yaw puts
+the focus on the game's left and the east column on the west. The wave B
+Stalker lands at (12, 0, -18) instead of (-8, 2, -35). Agree on the room
+transform independently of the enemy facing. The table uses exact proposed
+anchors in #101, in slot order, and compares cover footprints in XZ only.
+It does not measure physical overlap. The generated room gate assumes the
+final exported coordinates already match #101 without another rotation.
+
+Claude confirmed whole-part tinting. Require separate LeftForearm and
+RightForearm parts under their corresponding source arms for this draft.
+Other naming needs explicit mapping review. A material slot alone cannot
+isolate a warning color. Verify tint, casting hand and facing in Studio.

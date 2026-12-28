@@ -16,14 +16,16 @@ def reject(m, path, value):
     raise AssertionError(path)
 
 
+parents = {**{k:k for k in LIMBS}, "LeftForearm":"LeftArm", "RightForearm":"RightArm"}
 actor = dict(assetId="ash_cantor_v1", status="PROPOSED_GENERATED_ASSET",
              units=dict(blenderUnit="1 Roblox stud", blenderUp="Z"),
-             triangles=dict(parts=dict.fromkeys(LIMBS, 10), total=70),
-             feetLowestVertexZ=0, parentLimb={k:k for k in LIMBS},
-             pivotsBlender=dict.fromkeys(LIMBS, [0,1,2]),
-             boundingBoxesBlender=dict.fromkeys(LIMBS, dict(center=[1,3,5])),
-             weldOffsetsRoblox=dict.fromkeys(LIMBS, [1,3,-2]))
+             triangles=dict(parts=dict.fromkeys(parents, 10), total=90),
+             feetLowestVertexZ=0, parentLimb=parents,
+             pivotsBlender=dict.fromkeys(parents, [0,1,2]),
+             boundingBoxesBlender=dict.fromkeys(parents, dict(center=[1,3,5])),
+             weldOffsetsRoblox=dict.fromkeys(parents, [1,3,-2]))
 validate(actor)
+reject(actor, ["parentLimb","LeftForearm"], "RightArm")
 reject(actor, ["triangles", "total"], 3501)
 reject(actor, ["parentLimb","Head"], "Chest")
 reject(actor, ["weldOffsetsRoblox","Torso"], [1,3,2])
@@ -47,3 +49,20 @@ reject(room, ["provisionalMarkers","playerSouthEntranceBlender"], [0,42,0])
 reject(room, ["placements",0], dict(room["placements"][0],
        locationBlender=[0,-39,0], locationRoblox=[0,0,39]))
 print("C25 synthetic staging checks passed")
+
+# Plans are checked separately from measured manifests.
+from compare_plans import compare, turned
+
+spec = dict(assetId="ash_cantor_v1", status="PROPOSED_BLOCKOUT_SPEC", facingBlender="-Y",
+            parts={k: dict(parentLimb=v) for k, v in parents.items()})
+plan = deepcopy(room)
+plan["status"] = "PROPOSED_ROOM_LAYOUT"
+plan["placements"][0]["locationBlender"] = [0,38,0]
+plan["placements"].append(dict(instanceName="EastCollapsedColumn", locationBlender=[16,13,0]))
+assert turned([16,4,2]) == [-16,2,4]
+assert not compare(spec, plan)
+plan["placements"][-1]["locationBlender"] = [16.5,4,0]
+assert len(compare(spec, plan)) == 1
+del spec["parts"]["RightForearm"]
+assert len(compare(spec, plan)) == 2
+print("C25 plan comparison checks passed")

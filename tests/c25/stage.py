@@ -27,6 +27,12 @@ def near(a, b):
     return all(abs(x-y) <= 0.001 for x, y in zip(point(a), point(b)))
 
 
+def forearms(parents):
+    missing = [side + "Forearm" for side in ("Left", "Right")
+               if parents.get(side + "Forearm") != side + "Arm"]
+    check(not missing, "missing separate forearms or wrong parents: " + ", ".join(missing))
+
+
 def actor(m):
     check(m["status"] == "PROPOSED_GENERATED_ASSET", "need generated actor")
     check(m["units"]["blenderUnit"] == "1 Roblox stud" and
@@ -35,6 +41,7 @@ def actor(m):
     check(LIMBS <= set(parts) and all(type(t) is int and t > 0 for t in parts.values()),
           "rig or triangle count")
     check(sum(parts.values()) == m["triangles"]["total"] <= 3500, "actor budget")
+    forearms({name: m["parentLimb"][name] for name in parts})
     check(abs(m["feetLowestVertexZ"]) <= 0.001, "feet")
     for name in parts:
         parent = m["parentLimb"][name]
@@ -43,6 +50,16 @@ def actor(m):
         center = point(m["boundingBoxesBlender"][name]["center"])
         offset = roblox([x-y for x, y in zip(center, pivot)])
         check(near(offset, m["weldOffsetsRoblox"][name]), f"{name} weld")
+
+
+# Snapshot of tests/c24/Nave.luau in #101 at 121db0f, in wave/slot order.
+EXPECTED = [[0,0,36], [-6,0,14], [6,0,14], [-8,2,-35], [6,2,-35]]
+
+
+def spawn_points(m):
+    markers = m["provisionalMarkers"]
+    return [markers["playerSouthEntranceBlender"], *markers["waveAStalkerSpawnsBlender"],
+            markers["waveBStalkerSpawnBlender"], markers["waveBAshCantorDaisSpawnBlender"]]
 
 
 def room(m):
@@ -64,10 +81,8 @@ def room(m):
             roof += 1
     check(roof > 0, "missing vault")
     check(by_name["NorthDais"]["locationRoblox"][2] < 0, "dais faces wrong end for #101")
-    markers = m["provisionalMarkers"]
-    slots = [markers["playerSouthEntranceBlender"], *markers["waveAStalkerSpawnsBlender"],
-             markers["waveBStalkerSpawnBlender"], markers["waveBAshCantorDaisSpawnBlender"]]
-    expected = [[0,0,36], [-6,0,14], [6,0,14], [-8,2,-35], [6,2,-35]]
+    slots = spawn_points(m)
+    expected = EXPECTED
     check(len(slots) == len(expected) and all(near(roblox(p), q) for p, q in zip(slots, expected)),
           "reconcile #101 entry and slots")
 
