@@ -303,3 +303,10 @@ unchanged. No Studio playtest is claimed.
 - [x] Align the C13 observer with the #66 Progress panel and check displayed
   level, coins and XP after return. Use bounded waits for session remotes.
   Mock HUD checks passed. Studio timing evidence remains open.
+
+### A02 integration — Original Astra
+
+- [x] [Map dependencies and blockers](M1_INTEGRATION.md) and simulate repeat
+  wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
+- [ ] Capture solo and two-client Studio evidence, device measurements and
+  durable admission coverage. Keep live activation off.
