@@ -32,7 +32,7 @@ C16 `released` is on `CombatAction` and `Network/BlockRelease.isValid`. Remotes 
 
 ## 1. HUD wireframe (Slice 0)
 
-Landscape. Keep every combat read inside the device safe area (`GuiService:GetGuiInset()` plus a small margin). Charcoal panels, gold labels, purple accents. Contrast must hold on charcoal / purple / gold.
+Landscape. Keep every combat read inside the device safe area (`GuiService:GetGuiInset()` plus a small margin). Obsidian and charcoal panels, subtle white/silver edges, recessed black tracks, and a restrained black-and-purple mist on the Shop / Sanctuary modal. Purple stays atmospheric. Bright lilac outlines and a flat gold XP bar are out. Contrast must hold on obsidian, ivory, crimson, sapphire, and pearl.
 
 ### Desktop / keyboard
 
@@ -51,11 +51,11 @@ Landscape. Keep every combat read inside the device safe area (`GuiService:GetGu
 
 | Region | Anchor | Contents |
 |---|---|---|
-| Progress | Top-right | `gold`, `level`, `xp`/`xpToNextLevel`, shop `+` |
-| Floor | Top-center | Understated `FLOOR n` during a run |
-| Vitals | Bottom-left | `health`/`maxHealth`, `mana`/`maxMana` |
-| Actions | Bottom-center | Equipped slots for `Basic`, `Dodge`, `Parry`, `Block`, `Skill1` |
-| Menu | Bottom-right | Compact menu / Sanctuary reopen chip |
+| Progress | Top-right | Dark-obsidian plate: coin badge, `gold`, bold `LEVEL`, pearl/silver XP bar, Sanctuary `+` |
+| Floor | Top-center | Dark-glass `FLOOR n` pill with ivory letter-spaced text |
+| Vitals | Bottom-left | Recessed HP over MP housings; `HP`/`MP` tags and `78 / 100` readouts |
+| Actions | Bottom-center | Recessed ability tiles with keybind pills for `Basic`, `Dodge`, `Parry`, `Block`, `Skill1` |
+| Menu | Bottom-right | Compact obsidian menu / Sanctuary reopen chip |
 | Reject | Top-center under the floor label | One `ActionRejected` or C12 `RequestRejected` line |
 | Result | Center | Terminal `Cleared` / `Defeat` / `Conquest` only. On `Cleared`: 5-second decreasing/sliding progress bar, remaining countdown, and **Skip** |
 

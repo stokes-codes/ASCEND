@@ -8,34 +8,43 @@ local Theme = {}
 export type Rgb = { number }
 
 local PALETTE_RGB = table.freeze({
-	obsidian = table.freeze({ 12, 10, 14 }),
-	charcoal = table.freeze({ 24, 22, 28 }),
-	slate = table.freeze({ 38, 34, 44 }),
-	panel = table.freeze({ 28, 24, 34 }),
-	panelRaised = table.freeze({ 42, 36, 50 }),
-	gold = table.freeze({ 218, 180, 88 }),
+	obsidian = table.freeze({ 10, 9, 12 }),
+	charcoal = table.freeze({ 22, 20, 24 }),
+	slate = table.freeze({ 36, 33, 40 }),
+	panel = table.freeze({ 18, 16, 20 }),
+	panelRaised = table.freeze({ 32, 28, 36 }),
+	gold = table.freeze({ 206, 168, 78 }),
 	ember = table.freeze({ 232, 122, 48 }),
 	parchment = table.freeze({ 238, 232, 220 }),
 	ivory = table.freeze({ 246, 240, 228 }),
-	muted = table.freeze({ 168, 158, 176 }),
-	crimson = table.freeze({ 176, 48, 52 }),
-	crimsonDeep = table.freeze({ 112, 28, 34 }),
-	sapphire = table.freeze({ 62, 112, 186 }),
-	sapphireDeep = table.freeze({ 32, 62, 118 }),
-	xp = table.freeze({ 196, 154, 72 }),
+	muted = table.freeze({ 156, 152, 160 }),
+	crimson = table.freeze({ 168, 36, 44 }),
+	crimsonDeep = table.freeze({ 92, 18, 26 }),
+	crimsonSheen = table.freeze({ 214, 86, 88 }),
+	sapphire = table.freeze({ 46, 92, 172 }),
+	sapphireDeep = table.freeze({ 20, 44, 92 }),
+	sapphireSheen = table.freeze({ 96, 150, 214 }),
+	xp = table.freeze({ 214, 216, 220 }),
+	xpDeep = table.freeze({ 148, 152, 160 }),
+	xpSheen = table.freeze({ 246, 246, 248 }),
 	purple = table.freeze({ 135, 92, 170 }),
 	locked = table.freeze({ 86, 80, 96 }),
-	stroke = table.freeze({ 196, 158, 78 }),
+	stroke = table.freeze({ 196, 200, 208 }),
 	shadow = table.freeze({ 8, 6, 10 }),
 	silver = table.freeze({ 186, 190, 198 }),
 	silverDeep = table.freeze({ 92, 96, 108 }),
-	inset = table.freeze({ 16, 14, 20 }),
-	bevel = table.freeze({ 214, 196, 142 }),
-	-- Shared by the defeat screen, the HUD and the shop.
+	inset = table.freeze({ 12, 11, 14 }),
+	bevel = table.freeze({ 210, 214, 220 }),
+	-- Defeat-screen tokens stay intact for DefeatScreen.luau.
 	void = table.freeze({ 12, 6, 20 }),
 	violetDeep = table.freeze({ 38, 15, 68 }),
 	violet = table.freeze({ 168, 112, 232 }),
 	lilac = table.freeze({ 218, 194, 248 }),
+	mist = table.freeze({ 26, 18, 32 }),
+	plum = table.freeze({ 36, 24, 44 }),
+	pearl = table.freeze({ 236, 234, 228 }),
+	edge = table.freeze({ 214, 216, 222 }),
+	recess = table.freeze({ 6, 5, 8 }),
 })
 
 Theme.paletteRgb = PALETTE_RGB
@@ -198,6 +207,28 @@ function Theme.floorLabel(floor: number?): string
 		return Theme.copy.sanctuary
 	end
 	return Theme.copy.floorPrefix .. " " .. tostring(math.max(1, math.floor(floor)))
+end
+
+function Theme.floorChipText(floor: number?): string
+	local label = Theme.floorLabel(floor)
+	local spaced = ""
+	for index = 1, #label do
+		if index > 1 then
+			spaced ..= " "
+		end
+		spaced ..= string.sub(label, index, index)
+	end
+	return spaced
+end
+
+function Theme.vitalReadout(current: number, maximum: number): string
+	local function whole(value: number): string
+		if type(value) ~= "number" or value ~= value then
+			return "0"
+		end
+		return tostring(math.max(0, math.floor(value + 0.5)))
+	end
+	return whole(current) .. " / " .. whole(maximum)
 end
 
 function Theme.rectInside(rect: LayoutRect, width: number, height: number): boolean
@@ -402,7 +433,7 @@ function Theme.defeatLift(age: number): number
 end
 
 -- Title and line sit above the middle and the note below it, so the body is never covered.
-function Theme.defeatLayout(width: number, height: number): {[string]: LayoutRect}
+function Theme.defeatLayout(width: number, height: number): { [string]: LayoutRect }
 	local titleW = width * 0.94
 	local titleH = math.min(height * 0.2, titleW / 4.7, 190)
 	local titleY = height * 0.33 - titleH
@@ -832,6 +863,11 @@ function Theme.applyVerticalGradient(parent: Instance, topName: string, bottomNa
 	if top == nil or bottom == nil then
 		return
 	end
+	for _, child in ipairs(parent:GetChildren()) do
+		if child:IsA("UIGradient") then
+			child:Destroy()
+		end
+	end
 	local gradient = Instance.new("UIGradient")
 	gradient.Rotation = 90
 	gradient.Color = ColorSequence.new(top, bottom)
@@ -872,7 +908,7 @@ function Theme.applyBevel(panel: GuiObject)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	Theme.applyStroke(panel, "violet", 1.6)
+	Theme.applyStroke(panel, "edge", 1.1)
 	local inner = Instance.new("Frame")
 	inner.Name = "BevelInset"
 	inner.BackgroundTransparency = 1
@@ -882,37 +918,130 @@ function Theme.applyBevel(panel: GuiObject)
 	inner.Active = false
 	inner.Parent = panel
 	Theme.applyCorner(inner, 12)
-	Theme.applyStroke(inner, "lilac", 1)
+	Theme.applyStroke(inner, "recess", 1)
+end
+
+function Theme.applyBarSheen(fill: Frame, topName: string, bottomName: string)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	Theme.applyVerticalGradient(fill, topName, bottomName)
+	local gloss = Instance.new("Frame")
+	gloss.Name = "Sheen"
+	gloss.BackgroundColor3 = Theme.color("pearl") or Color3.fromRGB(236, 234, 228)
+	gloss.BackgroundTransparency = 0.72
+	gloss.BorderSizePixel = 0
+	gloss.Size = UDim2.new(1, 0, 0.38, 0)
+	gloss.Active = false
+	gloss.ZIndex = fill.ZIndex + 1
+	gloss.Parent = fill
+	Theme.applyCorner(gloss, 6)
+end
+
+function Theme.styleBarHousing(track: Frame)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local fill = Theme.color("recess")
+	if fill ~= nil then
+		track.BackgroundColor3 = fill
+	end
+	track.BorderSizePixel = 0
+	Theme.applyCorner(track, 8)
+	Theme.applyStroke(track, "shadow", 1.2)
+	Theme.applyVerticalGradient(track, "inset", "recess")
 end
 
 function Theme.stylePanel(panel: Frame)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("void")
+	local fill = Theme.color("charcoal")
+	if fill ~= nil then
+		panel.BackgroundColor3 = fill
+	end
+	panel.BackgroundTransparency = 0.06
+	panel.BorderSizePixel = 0
+	Theme.applyCorner(panel, Theme.panelCornerRadius())
+	Theme.applyBevel(panel)
+	Theme.applyVerticalGradient(panel, "slate", "obsidian")
+end
+
+function Theme.styleMistPanel(panel: Frame)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local fill = Theme.color("obsidian")
 	if fill ~= nil then
 		panel.BackgroundColor3 = fill
 	end
 	panel.BackgroundTransparency = 0.04
+	Theme.applyVerticalGradient(panel, "plum", "obsidian")
+	local mist = Instance.new("Frame")
+	mist.Name = "MistWash"
+	mist.BackgroundColor3 = Theme.color("mist") or Color3.fromRGB(26, 18, 32)
+	mist.BackgroundTransparency = 0.55
+	mist.BorderSizePixel = 0
+	mist.Size = UDim2.fromScale(1, 1)
+	mist.Active = false
+	mist.ZIndex = 0
+	mist.Parent = panel
+	Theme.applyCorner(mist, Theme.panelCornerRadius())
+	Theme.applyVerticalGradient(mist, "plum", "obsidian")
+end
+
+function Theme.styleGlassPill(panel: Frame)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	local fill = Theme.color("obsidian")
+	if fill ~= nil then
+		panel.BackgroundColor3 = fill
+	end
+	panel.BackgroundTransparency = 0.18
 	panel.BorderSizePixel = 0
-	Theme.applyCorner(panel, Theme.panelCornerRadius())
-	Theme.applyBevel(panel)
-	Theme.applyVerticalGradient(panel, "violetDeep", "void")
+	Theme.applyCorner(panel, 14)
+	local stroke = panel:FindFirstChildOfClass("UIStroke")
+	if stroke ~= nil then
+		local color = Theme.color("edge")
+		if color ~= nil then
+			stroke.Color = color
+		end
+		stroke.Thickness = 1
+	else
+		Theme.applyStroke(panel, "edge", 1)
+	end
+	local bevel = panel:FindFirstChild("BevelInset")
+	if bevel ~= nil and bevel:IsA("GuiObject") then
+		bevel.Visible = false
+	end
+	Theme.applyVerticalGradient(panel, "charcoal", "obsidian")
 end
 
 function Theme.styleOrnateSlot(slot: GuiObject)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("void")
+	local fill = Theme.color("obsidian")
 	if fill ~= nil then
 		slot.BackgroundColor3 = fill
 	end
-	slot.BackgroundTransparency = 0.04
+	slot.BackgroundTransparency = 0.02
 	slot.BorderSizePixel = 0
-	Theme.applyCorner(slot, 14)
+	Theme.applyCorner(slot, 12)
 	Theme.applyBevel(slot)
-	Theme.applyVerticalGradient(slot, "violetDeep", "void")
+	Theme.applyVerticalGradient(slot, "charcoal", "recess")
+	local shade = Instance.new("Frame")
+	shade.Name = "InnerShadow"
+	shade.BackgroundColor3 = Theme.color("recess") or Color3.fromRGB(6, 5, 8)
+	shade.BackgroundTransparency = 0.45
+	shade.BorderSizePixel = 0
+	shade.Position = UDim2.fromOffset(4, 4)
+	shade.Size = UDim2.new(1, -8, 1, -8)
+	shade.Active = false
+	shade.ZIndex = 1
+	shade.Parent = slot
+	Theme.applyCorner(shade, 8)
 end
 
 function Theme.styleButton(button: TextButton, accentName: string?)
@@ -921,7 +1050,7 @@ function Theme.styleButton(button: TextButton, accentName: string?)
 	end
 	local primary = accentName == "violet" or accentName == "ember"
 	local locked = accentName == "locked"
-	local fill = Theme.color(if locked then "locked" elseif primary then "violetDeep" else "void")
+	local fill = Theme.color(if locked then "locked" elseif primary then "pearl" else "charcoal")
 	if fill ~= nil then
 		button.BackgroundColor3 = fill
 	end
@@ -929,16 +1058,16 @@ function Theme.styleButton(button: TextButton, accentName: string?)
 	button.AutoButtonColor = false
 	button.Font = Enum.Font.GothamBold
 	button.TextSize = 14
-	local text = Theme.color("ivory")
+	local text = Theme.color(if primary then "obsidian" else "ivory")
 	if text ~= nil then
 		button.TextColor3 = text
 	end
 	Theme.applyCorner(button, Theme.buttonCornerRadius())
-	Theme.applyStroke(button, if locked then "locked" elseif primary then "lilac" else "violet", 1.4)
+	Theme.applyStroke(button, if locked then "locked" elseif primary then "edge" else "silverDeep", 1.2)
 end
 
 function Theme.styleTab(button: TextButton)
-	Theme.styleButton(button, "violet")
+	Theme.styleButton(button, "lilac")
 	if not Theme.hasRobloxVisuals() then
 		return
 	end

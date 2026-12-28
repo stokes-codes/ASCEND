@@ -65,6 +65,14 @@ assert "Emblem" in ui
 assert "StarterBadge" in ui
 assert 'Theme.styleButton(gate, "violet")' in ui
 assert "void" in theme and "violetDeep" in theme and "lilac" in theme
+assert "pearl" in theme and "edge" in theme and "mist" in theme
+assert 'xp = table.freeze({ 214, 216, 220 })' in theme
+assert "function Theme.styleMistPanel" in theme
+assert "function Theme.styleGlassPill" in theme
+assert "function Theme.vitalReadout" in theme
+assert 'name .. "Tag"' in ui
+assert '"HP"' in ui and '"MP"' in ui
+assert "KeybindPill" in ui
 assert "function Theme.playTabSwap" in theme
 assert "function Theme.styleTab" in theme
 assert 'Theme.styleButton(shopAction, "violet")' in ui
