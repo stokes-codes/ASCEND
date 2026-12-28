@@ -515,3 +515,12 @@ same-user reconnect must produce one paid snapshot for the replacement
 without a manual snapshot request. The isolated test passed. Pending Studio
 checks include real event order, reconnect and HUD rendering. Production
 Bootstrap and the shared network contract remain unchanged.
+
+### C18 replay and gate hint handoff
+
+Run `luau tests/advance/handoff.luau`. The isolated replay test replaces the
+character before, at and after the timer deadline. The proposed HUD rule
+separates uncovering the room from announcing a matching gate. It allows late
+replication and rejects stale, duplicate or already-crossing gates. Both
+solvers and CLI checks passed. Claude and U01 still need to verify the actual
+room loader, character identity and delayed replication in Studio.
