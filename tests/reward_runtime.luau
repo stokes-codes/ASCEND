@@ -402,4 +402,45 @@ for uid = 95, 97 do
     assert(writes == baseline + 3 and #timers == 0)
     interrupted.stop()
 end
+-- A live offline retry keeps its place. A rejected timer or stopped
+-- worker releases the hint even when the last write returns after stop.
+for _, mode in {"leave", "reject", "stop", "yield"} do
+    local uid = 123
+    local player = {UserId=uid}
+    local record: any = {schema=1, profile={version=1,level=1,xp=0,gold=0}, encounters={}}
+    for i = 1, 5 do
+        record.encounters[tostring(i)] = {xp=1,gold=1,xpDone=false,goldDone=false}
+    end
+    local attempts: {string} = {}
+    local outage = Journal.new(function(_, edit)
+        local candidate = assert(edit(record))
+        for id, receipt in candidate.encounters do
+            if receipt.goldDone then table.insert(attempts, id) end
+        end
+        if mode == "yield" and #attempts == 4 then coroutine.yield() end
+        error("write failed")
+    end, nil, function() return record end)
+    local worker = Runtime.new(outage, function(delay, run)
+        if mode == "reject" and delay > 0 then error("retry rejected") end
+        table.insert(timers, run)
+    end, function() error("unexpected publish") end, function() end)
+    assert(worker.join(player))
+    local thread = coroutine.create(tick)
+    assert(coroutine.resume(thread))
+    assert(table.concat(attempts) == "1234")
+    worker.leave(player)
+    if mode == "leave" then
+        tick()
+        assert(attempts[5] == "5")
+    elseif mode == "reject" then
+        assert(#timers == 0)
+    end
+    worker.stop()
+    if mode == "yield" then assert(coroutine.resume(thread)) end
+    assert(coroutine.status(thread) == "dead")
+    while #timers > 0 do tick() end
+    local count = #attempts
+    assert(not outage.resume(uid).ok)
+    assert(attempts[count+1] == "1", mode)
+end
 print("Reward runtime checks passed")

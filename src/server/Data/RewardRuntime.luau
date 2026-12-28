@@ -10,6 +10,7 @@ local Recovery = require("./RewardRecovery")
 type Result = DataService.Result
 type Journal = {
     resume: (number) -> Result,
+    forgetCursor: ((number) -> ())?,
     load: (number) -> (Result, DataService.Profile?),
     grantEncounterRewards: (any, string, number, number) -> Result,
 }
@@ -26,6 +27,11 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     -- A later grant normally refreshes without scanning the journal.
     local missedScan: {[number]: boolean} = {}
     local stopped = false
+
+    local function retireScan(uid: number)
+        local forget = journal.forgetCursor
+        if forget then forget(uid) end
+    end
 
     local function invalidate(uid: number)
         reading[uid] = nil
@@ -73,7 +79,11 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
             scanning[uid] = true
             local ok, result = pcall(journal.resume, uid)
             scanning[uid] = nil
-            if stopped then return { ok = true } end
+            if stopped then
+                -- A yielding write may recreate the hint after stop.
+                retireScan(uid)
+                return { ok = true }
+            end
             if not ok then
                 needsScan[uid] = true
                 return { ok = false, reason = "Unavailable" }
@@ -107,6 +117,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         -- Retire offline flags before reporting can re-enter. Preserve an
         -- unfinished scan for the next grant in this same session.
         if reason == "ScheduleFailed" then
+            retireScan(uid)
             if players[uid] and needsScan[uid] then missedScan[uid] = true end
             needsScan[uid] = nil
         end
@@ -179,6 +190,8 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         stop = function()
             stopped = true
             worker.stop()
+            for uid in needsScan do retireScan(uid) end
+            for uid in scanning do retireScan(uid) end
             for _, player in players do sessions.leave(player) end
             table.clear(publishing)
             table.clear(scanning)

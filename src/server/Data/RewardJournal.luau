@@ -353,6 +353,11 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
     end
 
     return {
+        -- Only retire a stopped or abandoned scan. Leaving the game
+        -- does not end an offline retry. No persisted receipt is removed.
+        forgetCursor = (function(uid: number)
+            resumeAfter[uid] = nil
+        end) :: ((number) -> ())?,
         remainingSlots = remainingSlots,
         enqueue = enqueue, applyGrant = applyGrant, load = load, recover = recover,
         grantEncounterRewards = grantEncounterRewards,
