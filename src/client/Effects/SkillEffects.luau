@@ -174,6 +174,7 @@ local function fadeAll(parts: { Part }, seconds: number)
     end
 end
 
+-- A see-through glow that lies under the enemy warnings, so it never hides one.
 local function disc(cast: Cast, center: Vector3, radius: number, color: Color3, transparency: number): Part
     local part = addPart(cast, Vector3.new(0.05, radius * 2, radius * 2), CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2), color, transparency)
     part.Shape = Enum.PartType.Cylinder
@@ -193,18 +194,19 @@ end
 
 -- An ice spike that shoots up out of the floor, stands for `seconds`, then sinks.
 local function spike(cast: Cast, base: Vector3, height: number, lean: Vector3, seconds: number)
-    local up = (Vector3.yAxis * 2 + lean).Unit
+    local up = (Vector3.yAxis * 3 + lean).Unit
     local frame = CFrame.lookAt(base, base + up) * CFrame.Angles(-math.pi / 2, math.random() * math.pi, 0)
-    local part = Instance.new("WedgePart")
+    local part = Instance.new("CornerWedgePart")
     part.Anchored = true
     part.CanCollide = false
     part.CanQuery = false
     part.CanTouch = false
     part.CastShadow = false
-    part.Material = Enum.Material.Glass
+    part.Material = Enum.Material.SmoothPlastic
+    part.Reflectance = 0.15
     part.Color = if math.random() < 0.5 then cast.core else cast.main
-    part.Transparency = 0.15
-    part.Size = Vector3.new(height * 0.22, height, height * 0.3)
+    part.Transparency = 0.05
+    part.Size = Vector3.new(height * 0.32, height, height * 0.32)
     part.CFrame = frame * CFrame.new(0, -height * 0.6, 0)
     part.Parent = cast.folder
     tween(part, 0.12, { CFrame = frame * CFrame.new(0, height * 0.42, 0) }, Enum.EasingStyle.Back)
@@ -268,7 +270,7 @@ local function pyreRing(cast: Cast)
     after(cast, look.strikeAt, function()
         fadeAll(outline, 0.45)
         flash(cast, center + Vector3.yAxis * 2, 28, 4, 0.45)
-        local glow = disc(cast, center + Vector3.yAxis * 0.05, 1, cast.main, 0.45)
+        local glow = disc(cast, center, 1, cast.main, 0.68)
         tween(glow, 0.28, { Size = Vector3.new(0.05, look.size * 2, look.size * 2) })
         fade(glow, 0.5)
         for wave = 1, 3 do
@@ -310,7 +312,7 @@ local function ashenVerdict(cast: Cast, center: Vector3)
                 fade(column, 0.4)
             end)
         end
-        local scorch = disc(cast, floor + Vector3.yAxis * 0.05, 2, cast.main, 0.3)
+        local scorch = disc(cast, floor, 2, cast.main, 0.68)
         tween(scorch, 0.25, { Size = Vector3.new(0.05, look.size * 2, look.size * 2) })
         fade(scorch, 0.8)
         flash(cast, floor + Vector3.yAxis * 4, 50, 6, 0.7)
@@ -394,12 +396,12 @@ local function stormstride(cast: Cast)
         bolt(cast, cast.root.Position + Vector3.yAxis * 9, floor + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 4, 0.16, 1, 0.25)
     end
     local spin = if cast.reduced then 2 else 7
-    local arcs = aura(cast, 6, function()
-        return addPart(cast, Vector3.new(0.12, 0.12, 1.7), cast.root.CFrame, cast.core, 0.1)
+    local arcs = aura(cast, 6, function(index)
+        return addPart(cast, Vector3.new(0.18, 0.18, 2.3), cast.root.CFrame, if index % 2 == 0 then cast.core else cast.main, 0)
     end, function(index, age)
         local height = -2 + (index - 1) * 0.85
         local turn = age * spin * (if index % 2 == 0 then -1 else 1) + index * 1.9
-        return CFrame.Angles(0, turn, 0) * CFrame.new(2.2, height, 0) * CFrame.Angles(math.sin(age * 9 + index) * 0.5, 0, 0)
+        return CFrame.Angles(0, turn, 0) * CFrame.new(2.7, height, 0) * CFrame.Angles(math.sin(age * 9 + index) * 0.5, 0, 0)
     end)
     stream(cast, arcs[3], look.lasts, 40, { texture = GLINT, count = 0, size = 0.8, speed = 5, life = 0.4 })
     stream(cast, arcs[4], look.lasts, 40, { texture = GLINT, count = 0, size = 0.8, speed = 5, life = 0.4 })
@@ -424,7 +426,7 @@ local function rimeField(cast: Cast, center: Vector3)
             table.insert(lines, line)
         end
     end
-    local frost = disc(cast, floor + Vector3.yAxis * 0.02, 1, cast.main, 0.72)
+    local frost = disc(cast, floor, 1, cast.main, 0.78)
     tween(frost, 0.25, { Size = Vector3.new(0.05, look.size * 2, look.size * 2) })
     table.insert(lines, frost)
     for index = 1, 12 do
@@ -451,7 +453,7 @@ local function iceguard(cast: Cast)
     burst(cast, cast.root.Position, { texture = GLINT, count = 26, size = 1, speed = 20, life = 0.5 })
     flash(cast, cast.root.Position, 18, 3, 0.35)
     local plates = aura(cast, 10, function(index)
-        local plate = addPart(cast, Vector3.new(1.35, 2.1, 0.16), cast.root.CFrame, if index % 2 == 0 then cast.core else cast.main, 0.5, Enum.Material.Glass)
+        local plate = addPart(cast, Vector3.new(1.5, 2.4, 0.14), cast.root.CFrame, if index % 2 == 0 then cast.core else cast.main, 0.74)
         return plate
     end, function(index, age)
         local upper = index > 5
@@ -470,10 +472,10 @@ end
 -- A wave of ice that runs out from the player and throws up spikes.
 local function stillheart(cast: Cast)
     local look, floor = cast.look, floorUnder(cast, cast.root.Position)
-    flash(cast, floor + Vector3.yAxis * 3, 40, 5, 0.6)
-    burst(cast, floor + Vector3.yAxis * 1.5, { texture = SMOKE, count = 40, size = 5, speed = 46, life = 0.8, glow = 0.4 })
-    burst(cast, floor + Vector3.yAxis * 2, { texture = GLINT, count = 60, size = 1.2, speed = 50, life = 0.7 })
-    local wave = disc(cast, floor + Vector3.yAxis * 0.05, 1, cast.main, 0.4)
+    flash(cast, floor + Vector3.yAxis * 3, 40, 2.5, 0.6)
+    burst(cast, floor + Vector3.yAxis * 1.5, { texture = SMOKE, count = 26, size = 4, speed = 60, life = 0.7, glow = 0.1, spread = 180 })
+    burst(cast, floor + Vector3.yAxis * 2, { texture = GLINT, count = 45, size = 1, speed = 64, life = 0.7 })
+    local wave = disc(cast, floor, 1, cast.main, 0.7)
     tween(wave, 0.35, { Size = Vector3.new(0.05, look.size * 2, look.size * 2) })
     fade(wave, 0.8)
     local ring = floorRing(cast, floor, look.size, 32, 0.6, cast.core, 0)
