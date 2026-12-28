@@ -13,6 +13,7 @@
 | U01 | Copilot | In progress | Starter selection, combat HUD, approved victory countdown and Skip UI; Studio validation remains |
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
+| ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
 
 Owner approves each milestone.
 
@@ -325,6 +326,26 @@ the server pose. Reduced Motion halves those angles. Server combat timing, damag
 StalkerBody, Bootstrap and Slice0UI are unchanged. Headless `tests/animation.luau` covers the cues. Studio visual
 preview and playtest remain open. Blocked-hit absorb follows the server `isBlocking` snapshots, not the local
 Block key. Rear-hit flinch while Blocking is still a proposal for Joshua.
+## ART-02 — Sanctuary and Floor 1 art prototype
+
+Art-only staged prototype. Greybox collision, spawn pad, Keeper marker, Tower Gate,
+Floor 1 pillars, south gate, entrance and five Stalker spawn offsets stay on the
+existing contract. Decorative gothic dressing is non-colliding. Palette, lighting
+and owner look toggles live in `src/server/Art/Theme.luau`. Live Bootstrap stays
+inactive. ART-01 concept images are references only and are not committed.
+
+Static checks: `luau tests/art02.luau`, `python3 tests/check_art02.py`, existing
+Python/Luau suites, `luau-compile`, `rojo build`. Construction counts from the
+mock after the review fixes: Sanctuary 104 BaseParts, 1 shadowed / 2
+unshadowed lights, 6 emitters; Floor 1 140 BaseParts, 1 shadowed / 4 unshadowed
+lights, 4 room emitters. These are not Studio measurements.
+
+Not run: Roblox Studio playtest, before/after screenshots S1–S8, mobile device
+budget measurement, tell readability with bloom reduced. Open owner picks remain
+`stalkerSilhouette` (`chunky` default, `lean` optional) and `keeperStyle`
+(`marker` default, `hooded` optional). Stalker look plates are welded to the
+animated limbs and tagged with `LookLimb` so G01 death collapse can follow them.
+`StalkerAnimator.fall()` still needs a G01 change before Slice 0 sign-off.
 
 ### G01 follow-up after #53
 
