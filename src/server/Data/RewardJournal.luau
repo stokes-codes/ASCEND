@@ -87,6 +87,11 @@ local function fail(reason: string): Result
     return { ok = false, reason = reason }
 end
 
+-- Preserve the public failure reason through the component services.
+-- Identity distinguishes shared budget exhaustion from a backend error.
+local budgetDenied = fail("Unavailable")
+table.freeze(budgetDenied)
+
 -- Optional read must bypass stale caches, return nil only for absence and throw
 -- on failure. All grant decisions still use the atomic transform's latest base.
 local function new(update: Update, admissionLimit: number?, read: ((string) -> any)?)
@@ -120,7 +125,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
             else
                 -- A bad stored record needs intervention, not a timed retry.
                 -- Keep load and live-grant failures closed as Unavailable.
-                if recoveryScan and not edit then result = fail("Invalid") end
+                if recoveryScan then result = fail("Invalid") end
                 return nil
             end
             -- A read or unchanged pending replay cancels without committing.
@@ -146,9 +151,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
         end
         local ok, saved = pcall(execute)
         busy[uid] = nil
-        -- During a recovery pass runJob catches this signal, releases the
-        -- reservation and returns Unavailable for normal worker backoff.
-        if not ok and recoveryScan and StoreAdapter.isBudgetDenied(saved) then error(saved) end
+        if not ok and StoreAdapter.isBudgetDenied(saved) then return budgetDenied, nil end
         if not ok then return fail("Unavailable"), nil end
         if observed then return result, observed end
         if result.ok and saved == nil then
@@ -227,7 +230,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
 
     -- XP and Gold keep distinct receipts and run in order through the existing
     -- services. No nested storage operation or external effect in the transform.
-    local function settle(uid: number, id: string, xp: number, gold: number, recoveryScan: boolean?): Result
+    local function settle(uid: number, id: string, xp: number, gold: number): Result
         local result = transact(uid, function(r): Result?
             local e = r.encounters[id]
             if not e or e.xp ~= xp or e.gold ~= gold then return fail("Invalid") end
@@ -237,7 +240,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
             end
             local pay = Rewards.new(Progression.new(stage), Economy.new(stage))
             return pay({ UserId = uid }, id, if e.xpDone then 0 else xp, if e.goldDone then 0 else gold)
-        end, recoveryScan)
+        end)
         return result
     end
 
@@ -270,9 +273,10 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
                     paid(gold, e.gold, id)
                 end
             else
-                local settled = settle(uid, id, e.xp, e.gold, true)
+                local settled = settle(uid, id, e.xp, e.gold)
                 if not settled.ok then result = settled end
             end
+            if rawequal(result, budgetDenied) then break end
         end
         return result
     end

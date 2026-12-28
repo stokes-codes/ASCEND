@@ -187,4 +187,40 @@ assert(partialView and partialView.gold == 130)
 assert(isolated.resume(17).ok and attempts == 4)
 local _, completeView = journal.load(17)
 assert(completeView and completeView.gold == 140)
+-- A full pending ledger must not repeat a shared budget failure for each
+-- receipt. Exercise the real component services as well as combined resume.
+local Progression = require("../src/server/Progression/ProgressionService")
+local Economy = require("../src/server/Economy/EconomyService")
+local pending: {[string]: any} = {}
+for i = 1, Journal.receiptLimit do
+    pending[tostring(i)] = { xp = 1, gold = 1, xpDone = false, goldDone = false }
+end
+stored = {schema = 1, profile = {version = 1, level = 1, xp = 0, gold = 0}, encounters = pending}
+local noUpdates = calls
+local probes, throwProbe = 0, false
+local blocked = Adapter.new(store, function() return {} end, function(kind)
+    probes += 1
+    if kind == "StandardRead" then return 1 end
+    if throwProbe then error("budget probe outage") end
+    return 0
+end)
+local full = Journal.new(blocked.update, nil, blocked.read)
+local xp = Progression.new(full.applyGrant)
+local gold = Economy.new(full.applyGrant)
+for _, throws in {false, true} do
+    throwProbe = throws
+    probes = 0
+    local combined = full.resume(17)
+    assert(not combined.ok and combined.reason == "Unavailable" and probes == 3)
+    probes = 0
+    local injected = full.recover(17, xp.GrantExperience, gold.GrantGold)
+    assert(not injected.ok and injected.reason == "Unavailable" and probes == 3)
+    assert(calls == noUpdates)
+end
+-- Historical partial grants may start directly at Gold.
+for _, receipt in pending do receipt.xpDone = true end
+throwProbe = false
+probes = 0
+local goldOnly = full.recover(17, xp.GrantExperience, gold.GrantGold)
+assert(not goldOnly.ok and goldOnly.reason == "Unavailable" and probes == 3 and calls == noUpdates)
 print("Reward store adapter checks passed")
