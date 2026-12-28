@@ -101,13 +101,17 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     end
 
     local worker = Recovery.new(process, schedule, report)
-    local function recover(uid: number): boolean
+    local function requestScan(uid: number, discovery: boolean): boolean
         if stopped or type(uid) ~= "number" or uid == 0 or uid % 1 ~= 0 or math.abs(uid) > 9007199254740991 then
             return false
         end
         needsScan[uid] = true
         invalidate(uid)
-        return worker.request(uid)
+        return worker.request(uid, discovery)
+    end
+
+    local function recover(uid: number): boolean
+        return requestScan(uid, false)
     end
 
     -- A listing is a hint, not evidence of new debt. Local sessions already
@@ -117,7 +121,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         if stopped then return false end
         if players[uid] or scanning[uid] then return true end
         if not worker.canDiscover(uid) then return false end
-        return recover(uid)
+        return requestScan(uid, true)
     end
 
     local function join(player: any): boolean

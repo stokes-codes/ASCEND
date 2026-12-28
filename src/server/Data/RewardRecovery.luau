@@ -4,7 +4,7 @@
 -- Share the same journal with live grants. Only shutdown stops this worker:
 -- leave, Skip and run cleanup must not discard a scheduled recovery.
 local DataService = require("./DataService")
-type Job = { delaySeconds: number, running: boolean, rescan: boolean, lastReason: string? }
+type Job = { discovered: boolean, delaySeconds: number, running: boolean, rescan: boolean, lastReason: string? }
 type Schedule = (seconds: number, callback: () -> ()) -> ()
 type Resume = (uid: number) -> DataService.Result
 
@@ -18,18 +18,18 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
     local jobs: { [number]: Job } = {}
     local stopped = false
     local active = 0
-    local outstanding = 0
+    local discoveredJobs = 0
     local function retire(uid: number, job: Job)
         if jobs[uid] ~= job then return end
         jobs[uid] = nil
-        outstanding -= 1
+        if job.discovered then discoveredJobs -= 1 end
     end
 
-    -- Count sleeping retries and scheduled callbacks too. Only background
-    -- discovery consults this gate. A join or an explicit recovery can still
-    -- enqueue immediately and uses the normal execution limit.
+    -- Track job origin through retries. Continuous join traffic must not
+    -- prevent discovery from ever entering the shared FIFO. A joining user
+    -- already under discovery retains the same job and backoff.
     local function canDiscover(uid: number): boolean
-        return not stopped and (jobs[uid] ~= nil or outstanding < DISCOVERY_CEILING)
+        return not stopped and (jobs[uid] ~= nil or discoveredJobs < DISCOVERY_CEILING)
     end
     local function jitter(seconds: number): number
         local sample = if random then random() else math.random()
@@ -128,7 +128,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         return true
     end
 
-    local function request(uid: number): boolean
+    local function request(uid: number, discovery: boolean?): boolean
         if stopped or type(uid) ~= "number" or uid == 0 or uid % 1 ~= 0 or math.abs(uid) > 9007199254740991 then
             return false
         end
@@ -137,9 +137,12 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
             if existing.running then existing.rescan = true end
             return true
         end
-        local job: Job = { delaySeconds = 1, running = false, rescan = false, lastReason = nil }
+        if discovery and not canDiscover(uid) then return false end
+        local job: Job = {
+            discovered = discovery == true, delaySeconds = 1, running = false, rescan = false, lastReason = nil,
+        }
         jobs[uid] = job
-        outstanding += 1
+        if job.discovered then discoveredJobs += 1 end
         return queue(uid, job, 0, false)
     end
 
@@ -148,7 +151,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
         canDiscover = canDiscover,
         stop = function()
             stopped = true
-            outstanding = 0
+            discoveredJobs = 0
             table.clear(jobs)
             table.clear(waiting)
         end,

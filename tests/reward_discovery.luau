@@ -216,14 +216,27 @@ assert(bounded.step() == "WorkerBlocked" and pages == 1)
 assert(limited.join(player) and #timers == 3)
 denied = false
 runNext()
-assert(bounded.step() == "WorkerBlocked")
-runNext()
 rejectTimer = true
 assert(bounded.step() == "WorkerBlocked")
 rejectTimer = false
 assert(bounded.step() == "Queued" and bounded.step() == "Done" and pages == 1)
-for _ = 1, 2 do runNext() end
+for _ = 1, 3 do runNext() end
 assert(#timers == 0 and attempts[5] == 1 and attempts[6] == 5)
 assert(limited.service.GetProfile(player))
+-- Even with a continuous foreground backlog, two discovered jobs can
+-- enter the queue. Completing a foreground job must not free a third slot.
+assert(prior.enqueue(91, "waiting", 48, 40).ok)
+assert(limited.recover(81) and limited.recover(82))
+assert(limited.admitOffline(91) and limited.admitOffline(92))
+for uid = 83, 84 do
+    runNext()
+    assert(limited.recover(uid))
+    assert(not limited.admitOffline(93))
+end
+runNext()
+assert(disk["profile/91"].profile.gold == 40)
+assert(limited.admitOffline(93))
+for _ = 1, 4 do runNext() end
+assert(#timers == 0)
 limited.stop()
 print("Reward discovery checks passed")
