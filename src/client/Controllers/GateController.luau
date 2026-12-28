@@ -22,6 +22,8 @@ local COVER_SECONDS, COVER_LONGEST = 0.25, 1.5
 local GIVE_UP = 3
 -- Where the camera waits before it is pulled in, and where it ends, from the ground in the middle of the gate.
 local EYE_FROM, EYE_TO, EYE_AT = Vector3.new(0, 5.5, 11), Vector3.new(0, 5, 1), Vector3.new(0, 5, -6)
+-- Sparks when the gate opens, and how many times more of them fly while someone goes through.
+local BURST, RUSH = 90, 5
 -- Degrees the view opens up by on arrival.
 local WIDER = 16
 
@@ -34,7 +36,7 @@ type Crossing = {
     character: Model, root: BasePart, humanoid: Humanoid, fades: { Fade }, outline: Highlight, motes: ParticleEmitter,
     camera: Camera, cameraType: Enum.CameraType, eye: CFrame, field: number,
     gui: ScreenGui, cover: Frame, hud: ScreenGui?,
-    veil: BasePart?, light: PointLight?, rings: { Frame }, ringGui: SurfaceGui?,
+    gate: Model, light: PointLight?, pull: ParticleEmitter?, pullRate: number, rings: { Frame }, ringGui: SurfaceGui?,
 }
 
 local function makeMotes(root: BasePart): ParticleEmitter
@@ -83,6 +85,21 @@ local function makeRings(veil: BasePart): (SurfaceGui, { Frame })
     end
     gui.Parent = veil
     return gui, rings
+end
+
+-- The gate's own effects, once this screen has it: a burst as it opens, or stillness for reduced motion.
+local function greet(gate: Model)
+    local reduced = Theme.reducedMotionEnabled()
+    for _, emitter in gate:GetDescendants() do
+        if emitter:IsA("ParticleEmitter") and emitter.Name ~= "Flame" then
+            if reduced then
+                emitter.Enabled = false
+                emitter:Clear()
+            elseif emitter.Name == "Pull" then
+                emitter:Emit(BURST)
+            end
+        end
+    end
 end
 
 local function new(onEnter: (() -> ())?)
@@ -189,8 +206,13 @@ local function new(onEnter: (() -> ())?)
             local inside = CFrame.lookAt(now.ground + EYE_TO, now.ground + EYE_AT)
             now.camera.CFrame = now.eye:Lerp(behind, math.min(look.pull * 2, 1)):Lerp(inside, math.max(look.pull * 2 - 1, 0))
         end
-        if now.veil and now.veil.Parent then
-            now.veil.Transparency = 0.35 * (1 - look.glow)
+        for _, sheet in now.gate:GetChildren() do
+            if sheet:IsA("BasePart") and (sheet.Name == "Veil" or sheet.Name == "VeilPoint") then
+                sheet.Transparency = 0.35 * (1 - look.glow)
+            end
+        end
+        if now.pull then
+            now.pull.Rate = now.pullRate * (1 + (RUSH - 1) * look.glow)
         end
         if now.light then
             now.light.Brightness = 2 + 5 * look.glow
@@ -249,6 +271,7 @@ local function new(onEnter: (() -> ())?)
         if not reduced then
             ringGui, rings = makeRings(veil)
         end
+        local pull = gate:FindFirstChild("Pull", true)
         local now: Crossing = {
             from = encounterId, seconds = seconds, startedAt = os.clock(),
             floor = nil, movedAt = nil, shownAt = nil,
@@ -256,7 +279,10 @@ local function new(onEnter: (() -> ())?)
             character = character, root = root, humanoid = humanoid, fades = fades, outline = outline, motes = motes,
             camera = camera, cameraType = camera.CameraType, eye = camera.CFrame, field = camera.FieldOfView,
             gui = gui, cover = cover, hud = if hud and hud:IsA("ScreenGui") and hud.Enabled then hud else nil,
-            veil = veil, light = veil:FindFirstChildOfClass("PointLight"), rings = rings, ringGui = ringGui,
+            gate = gate,
+            pull = if pull and pull:IsA("ParticleEmitter") then pull else nil,
+            pullRate = if pull and pull:IsA("ParticleEmitter") then pull.Rate else 0,
+            light = veil:FindFirstChildOfClass("PointLight"), rings = rings, ringGui = ringGui,
         }
         crossing = now
         local sign = veil:FindFirstChildOfClass("BillboardGui")
@@ -279,11 +305,18 @@ local function new(onEnter: (() -> ())?)
 
     -- The server marks the gate of this player's room when they step into it.
     local function watch(encounterId: string)
+        local greeted = false
         while watching == encounterId do
             local tower = Workspace:FindFirstChild("Tower")
             for _, room in if tower then tower:GetChildren() else {} do
                 local gate = if room:GetAttribute("EncounterId") == encounterId then room:FindFirstChild("Gate") else nil
                 local seconds = gate and gate:GetAttribute("Crossing")
+                if gate and gate:IsA("Model") and not greeted
+                    and gate:FindFirstChild("Pull", true) and gate:FindFirstChild("Mist", true) then
+                    -- The gate itself arrives before its parts.
+                    greeted = true
+                    greet(gate)
+                end
                 if gate and gate:IsA("Model") and type(seconds) == "number" then
                     watching = nil
                     begin(encounterId, gate, seconds)

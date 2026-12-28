@@ -30,6 +30,7 @@ luau tests/skill_look.luau
 luau tests/hero_models.luau
 luau tests/floor_rooms.luau
 luau tests/portal_look.luau
+luau tests/gate_layout.luau
 luau tests/vault.luau
 luau-analyze src/client/Art/VaultLayout.luau tests/vault.luau
 luau tests/audio.luau
@@ -43,6 +44,8 @@ luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
 luau-analyze src/client/Effects/PortalLook.luau tests/portal_look.luau
+luau-analyze src/server/Tower/GateLayout.luau tests/gate_layout.luau
+luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
@@ -453,6 +456,8 @@ In Studio, on a copy with `lastFloor = 5`, check that:
 - the win screen clears itself and the gate can be seen and reached on Floors 1 to 4;
 - stepping into a gate draws the player in, covers the screen with light and shows them forming in the next room, and the
   camera, HUD and body are normal again after it;
+- the gate has torches, dust, mist and sparks that fly into the light, more of them while the player goes through, and
+  only the torches with reduced motion;
 - a second climb uses the timer and shows no gate;
 - a character that dies at a gate goes to the Sanctuary, keeps the paid reward and can start again;
 - a death on a later floor is a defeat;
