@@ -94,4 +94,92 @@ rejected(historical,cloak,0,"r4","Duplicate")
 local rollback = table.clone(historical)
 rollback.lastConfirmation = 3
 assert(not P.migrate(rollback))
+-- A fake trusted issuer per profile session. Keep the lookup outside the
+-- requester and reject old session handles even if a serial is reused.
+type Intent = {item: string, revision: number, request: string}
+local function issuer(snapshot: P.Profile)
+    local counter = snapshot.lastConfirmation
+    local closed = false
+    local issued: {[Intent]: boolean} = {}
+    local function issue(item: string, revision: number): Intent
+        assert(not closed)
+        counter += 1
+        local intent: Intent = {item=item, revision=revision, request="r"..tostring(counter)}
+        local handle = intent
+        table.freeze(handle)
+        issued[intent] = true
+        return intent
+    end
+    local function submit(latest: P.Profile, intent: Intent, item: string, revision: number): (P.Profile, string)
+        if not issued[intent] or item ~= intent.item or revision ~= intent.revision then
+            return latest, "Unbound"
+        end
+        return P.purchase(latest, intent.item, intent.revision, intent.request)
+    end
+    local function close()
+        closed = true
+        table.clear(issued)
+    end
+    return issue, submit, close
+end
+
+local function checkBinding()
+    local base = fresh(105)
+    local issue, submit = issuer(base)
+    local old = issue(cloak, 0)
+    local unchanged, stale = submit(base, old, cloak, 0)
+    assert(stale=="StaleOffer" and unchanged==base and base.lastConfirmation==0)
+    local function unbound(intent: Intent, item: string, revision: number)
+        local after, status = submit(base, intent, item, revision)
+        assert(after==base and status=="Unbound")
+    end
+    unbound(old, cloak, 1)
+    local a, b = issue(cloak, 1), issue(trim, 1)
+    assert(table.isfrozen(a) and a.request=="r2" and b.request=="r3")
+    unbound(a, trim, 1)
+    unbound(table.clone(a), cloak, 1)
+    local otherIssue = issuer(base)
+    unbound(otherIssue(cloak, 1), cloak, 1)
+
+    -- Two handlers observe the same snapshot. Retry the losing intent
+    -- against the winner's committed state in both possible orders.
+    local left, leftStatus = submit(base, a, cloak, 1)
+    local right, rightStatus = submit(base, b, trim, 1)
+    assert(leftStatus=="Purchased" and rightStatus=="Purchased")
+    local both, bought = submit(left, b, trim, 1)
+    assert(bought=="Purchased" and both.gold==0 and both.owned[cloak] and both.owned[trim])
+    local onlyTrim, expired = submit(right, a, cloak, 1)
+    assert(expired=="Expired" and onlyTrim==right and right.gold==60 and not right.owned[cloak])
+    local retry, duplicate = submit(both, b, trim, 1)
+    assert(duplicate=="Duplicate" and retry==both)
+end
+checkBinding()
+
+local function checkMigration(legacy: P.Profile)
+    local issue, submit, close = issuer(legacy)
+    local pending = issue(trim, 1)
+    assert(pending.request=="r5")
+    local copy = table.clone(legacy)
+    copy.gold += 15
+    local reloaded = assert(P.migrate(copy))
+    close()
+    local oldState, late = submit(reloaded, pending, trim, 1)
+    assert(late=="Unbound" and oldState==reloaded)
+    local reissue, resubmit = issuer(reloaded)
+    local replacement = reissue(trim, 1)
+    assert(replacement.request==pending.request)
+    local same, status = resubmit(reloaded, pending, trim, 1)
+    assert(status=="Unbound" and same==reloaded)
+    local untouched, cross = submit(legacy, replacement, trim, 1)
+    assert(cross=="Unbound" and untouched==legacy)
+    local paid, accepted = resubmit(reloaded, replacement, trim, 1)
+    assert(accepted=="Purchased" and paid.gold==0)
+    local dressed = P.equip(paid, "trim", trim)
+    local saved = assert(P.migrate(dressed))
+    assert(saved.equipped.cloak==cloak and saved.equipped.trim==trim)
+    assert(saved.owned[cloak].paid==50 and saved.owned[cloak].catalogVersion==0)
+    assert(saved.owned[trim].paid==45 and saved.lastConfirmation==5)
+    assert(saved.level==legacy.level and saved.xp==legacy.xp and saved.gold==0)
+end
+checkMigration(historical)
 print("B01 cosmetic preview checks passed")

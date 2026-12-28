@@ -21,6 +21,12 @@ Flat v1 contains version, level, XP and Gold. Flat v2 adds ownership keyed by im
 
 These are **fixture versions only**. Never feed the journal or its profile directly to this module. Do not replace the journal or write a second balance. Production would require owner approval, compatible readers and writers, server validation, per-user atomic updates preserving reward receipts, storage limits and a rollback plan. Ship compatible readers before writers and retain a compatible rollback build. The existing GrantGold interface cannot debit funds. A debit requires separate approval from Joshua. A real transaction must re-evaluate against the latest committed state after contention. This model assumes the caller provides that state. No new shared interface is defined.
 
+## Confirmation tests
+
+The test-only issuer in `check.luau` represents a trusted session with frozen in-memory handles. An issued handle binds one item and catalog revision. Substituting a new revision after a stale offer requires a fresh handle. The fixture rejects copied handles, handles from another issuer and late submissions after closing a session. It tries both commit orders against the latest snapshot. A newer committed serial expires a lower outstanding serial.
+
+The migration case retains a revision-zero cloak and adds a current trim. A fresh session can reuse an uncommitted serial because the prior issuer was closed and object identities are distinct. This relies on one trusted issuer per profile and explicit retirement. Table identity cannot authenticate a network request or coordinate separate servers. A real implementation still needs a trusted owner and session binding across servers. No runtime protocol is proposed here.
+
 ## Reproduce from repository root
 
 ```sh
