@@ -1,6 +1,6 @@
 # Backend release checklist
 
-**Hold activation.** Recovery can settle a saved entitlement. A crash before the first successful write can still erase all evidence of an earned clear. Joshua, Claude and Original Astra need to agree on the authoritative evidence that survives that crash. A unique run ID alone cannot distinguish victory from defeat.
+**Hold activation pending integration evidence.** Under the [owner decision relayed by Original Astra](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8162380240), a final kill is provisional until the first durable entitlement write. That write commits the clear. Only full payment confirms victory and starts the countdown. [Tower draft #124](https://github.com/stokes-codes/ASCEND/pull/124) implements the gate separately from persistence.
 
 This checklist covers persistence only. See [the wider readiness matrix](https://github.com/stokes-codes/ASCEND/pull/110) for the five-floor candidate. The [reconnect rehearsal](https://github.com/stokes-codes/ASCEND/pull/108) starts with fake receipts. A successful return to Sanctuary cannot establish payment.
 
@@ -11,7 +11,7 @@ Each link pins a separate draft. These are standalone Luau results with fake dat
 | Draft | Tested revision | Scope and limits |
 | --- | --- | --- |
 | [#45](https://github.com/stokes-codes/ASCEND/pull/45) | [`ad5f574`](https://github.com/stokes-codes/ASCEND/blob/ad5f57411b8c8033a45562295de8a767343a196f/docs/B01_PERSISTENCE_ACCEPTANCE.md) | Eight CLI suites cover journal recovery, contention, dropped replies, offline retries and cursor retirement. No real service timing or durability evidence. |
-| [#119](https://github.com/stokes-codes/ASCEND/pull/119) | [`48c7b63`](https://github.com/stokes-codes/ASCEND/blob/48c7b63dd4f5e19d37031b39964de138ab1cbbcf/tests/b02/admission.luau) | Six crash cases, four interrupted recoveries and 20 two-server orderings. Atomic single-key model. The pre-write loss case passes by reproducing the defect. |
+| [#119](https://github.com/stokes-codes/ASCEND/pull/119) | [`48c7b63`](https://github.com/stokes-codes/ASCEND/blob/48c7b63dd4f5e19d37031b39964de138ab1cbbcf/tests/b02/admission.luau) | Six crash cases, four interrupted recoveries and 20 two-server orderings. Atomic single-key model. A pre-write crash leaves no committed entitlement. |
 | [#96](https://github.com/stokes-codes/ASCEND/pull/96) | [`0dd3005`](https://github.com/stokes-codes/ASCEND/blob/0dd30051320e54dd2e6a39194235e8faa85666eb/tests/b01_preview/check.luau) | Fake earned-Gold confirmations, stale terms, refusal replay and equipment migration. Handles depend on local object identity. |
 | [#122](https://github.com/stokes-codes/ASCEND/pull/122) | [`f755be7`](https://github.com/stokes-codes/ASCEND/blob/f755be770895cf7bad46ceb28687ed2f8fde8688/tests/inventory_reconciliation/check.luau) | 216 replay combinations across XP, Gold and purchases. Compares final totals with a trusted synthetic history. Cannot establish transaction order or infer a missing win. |
 
@@ -21,7 +21,7 @@ Record a reviewer, candidate SHA, isolated environment, reproduction steps and r
 
 ### Clear and payment
 
-- [ ] **P0 · Joshua, Tower and B01.** Define the durable evidence for a clear. Interrupt just before the first admission commit, discard server memory and reconnect. The earned case must settle exactly once. The no-clear control must pay nothing. Injecting an entitlement after restart invalidates this test.
+- [ ] **P0 · Tower and B01.** Interrupt immediately before the first admission commit, discard server memory and reconnect. Expect no payment or confirmed victory, as in the no-clear control. Repeat after commit with a lost reply. Recover the saved entitlement once across two reconnects without injecting a replacement. Include the XP-only case and verify the missing Gold is paid once.
 - [ ] **Tower and B01.** Resolve simultaneous final-enemy and player defeat as victory. Preserve one server-owned encounter ID and both original amounts across retries. A new win on the same floor gets a distinct ID. Reject changed amounts.
 - [ ] **B01 and QA.** Race two independent test servers on one receipt. Drop each reply after commit and repeat recovery after another restart. Confirm profile metadata, one XP grant and one Gold grant. A pending XP grant must hold Gold. Verify the combined payment path separately from older partial receipts.
 - [ ] **Tower and UI.** Follow the [victory decision](A01_CONTRACT_DECISIONS.md) and [grant contract](API_CONTRACTS.md). Verify advancement once after both grants and start the decreasing five-second bar only on confirmed payment. Exercise a save beyond the prototype ten-second wait. Sanctuary return must leave unpaid work recoverable. Skip, timeout and late snapshots must never trigger payment again.
