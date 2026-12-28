@@ -92,3 +92,13 @@ along the outside of the Floor 3 cross. The test samples both axes, exposed
 edges, bridge mouths and 10-stud outward retreats from ±22. These are proposed
 dimensions only. Claude and ART-02 should verify server ray height, query
 filters, corner clearance, camera and traversal in Studio.
+
+### Floor 4 registration with #112 at 77d2a00
+
+Reserve three studs on every side of each proposed spawn center. The previous
+east Stalker at (6,0,12) had only 1.4 studs to the southeast stone along X.
+The previous Cantors at X ±24 stood on the inner gallery edges. Use (±5,0,17)
+and (±28,3,0) respectively for this rehearsal. The Warden stays at (0,0,-12).
+The footprint test uses the four stone boxes and excludes ramp and gallery
+edges. It does not establish live player spacing or wall continuity. Verify
+in Studio after collision proxy orientation and ramp joins are reviewed.

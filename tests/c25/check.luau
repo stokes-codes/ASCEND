@@ -4,15 +4,33 @@ local catalog = require("../solo/Catalog")
 local v = vector.create
 local slots: {[number]: {{vector}}} = {
     [3] = {{v(-22,0,0), v(22,0,0), v(0,0,0)}},
-    [4] = {{v(-6,0,12), v(6,0,12)}, {v(-24,3,0), v(24,3,0), v(0,0,-12)}},
+    [4] = {{v(-5,0,17), v(5,0,17)}, {v(-28,3,0), v(28,3,0), v(0,0,-12)}},
     [5] = {{v(0,0,-18)}},
 }
+-- #112 at 77d2a00, Blender (x,y,z) converted to Roblox (x,z,-y).
+local stones = {v(-9,0,-11), v(11,0,-8), v(-11,0,8), v(9,0,11)}
+local function choirSlot(p: vector): boolean
+    local x, z = math.abs(p.x), math.abs(p.z)
+    if x*x + z*z > 39*39 then return false end
+    -- Require a three-stud footprint inside a level surface, away from ramps.
+    if p.y == 3 then return x >= 27 and z <= 17 end
+    if p.y ~= 0 or (x > 21 and z < 23) or (x > 12 and z > 3 and z < 21) then
+        return false
+    end
+    for _, stone in stones do
+        if math.abs(p.x-stone.x) < 4.6 and math.abs(p.z-stone.z) < 4.6 then return false end
+    end
+    return true
+end
+assert(not choirSlot(v(6,0,12)) and not choirSlot(v(24,3,0)))
+assert(not choirSlot(v(-21,0,12)) and not choirSlot(v(28,3,19)))
+
 local function fits(floor: number, p: vector): boolean
     local x, z = math.abs(p.x), math.abs(p.z)
     if floor == 3 then
         return math.max(x,z) <= 33 and math.min(x,z) <= 9 and p.y == 0
     elseif floor == 4 then
-        return x*x + z*z <= 39*39 and p.y == (if x >= 22 then 3 else 0)
+        return choirSlot(p)
     end
     return floor == 5 and math.max(x,z) <= 42 and p.y == 0
 end
