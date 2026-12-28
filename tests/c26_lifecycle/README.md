@@ -18,8 +18,15 @@ For each floor it also detaches the session after a simulated durable win,
 both before settlement and after a lost acknowledgement. Pending records
 are found by owner. A prior session cannot advance or remove a new one.
 Disconnects are checked separately because the trace grammar requires a
-complete Sanctuary return. The expected 65 fake settlements count 35 across
+complete Sanctuary return. The first 65 fake settlements count 35 across
 defeat/retry pairs and 30 across interrupted attempts including earlier floors.
+
+The paired rehearsal keeps a second owner waiting for confirmation during
+the first owner's disconnect and rejoin. All 25 floor combinations run in
+both failure windows. Cross-owner calls and late callbacks must leave the
+peer pending and the replacement on Floor 1. Only the peer's own confirmation
+can advance or finish its run. These 50 cases add 300 simulated settlements
+including earlier floors, for 365 total. The calls are sequential.
 
 ## Limits and handoff
 

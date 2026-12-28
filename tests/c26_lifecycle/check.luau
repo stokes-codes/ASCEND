@@ -138,4 +138,38 @@ local fresh = start(30)
 assert(not resolve(abandoned, stale, true) and not records[stale])
 assert(not reconcile(30, stale, false) and fresh.floor == 1)
 assert(writes == 65)
-print("C26 passed: five defeat/retry pairs, ten disconnect windows, 65 unique fake settlements")
+
+-- Keep a second owner mid-receipt while the first disconnects and rejoins.
+local pairedStart = writes
+local cases = 0
+for _, afterCommit in {false, true} do
+    for left = 1, #catalog.floors do
+        for right = 1, #catalog.floors do
+            local old, peer = start(41), start(42)
+            for _ = 2, left do win(old) end
+            for _ = 2, right do win(peer) end
+            local x, y = key(old), key(peer)
+            local before = writes
+            assert(resolve(old, x, true) and resolve(peer, y, true))
+            assert(not reconcile(peer.owner, x, false) and not reconcile(old.owner, y, false))
+            assert(not records[x].confirmed and not records[y].confirmed)
+            if afterCommit then assert(not reconcile(old.owner, x, true)) end
+            detach(old)
+            if not afterCommit then assert(not pcall(start, old.owner)) end
+            assert(reconcile(old.owner, x, false))
+            local replacement = start(old.owner)
+            assert(not acknowledge(old, x) and not acknowledge(peer, x) and not acknowledge(replacement, x))
+            detach(old)
+            assert(sessions[old.owner] == replacement and replacement.floor == 1)
+            assert(peer.live and peer.pending == y and peer.floor == right and not records[y].confirmed)
+            assert(reconcile(peer.owner, y, false) and acknowledge(peer, y))
+            assert(writes == before + 2 and not acknowledge(peer, y))
+            assert(if catalog.floors[right].temporaryBoss then not peer.live else peer.live and peer.floor == right + 1)
+            detach(peer)
+            detach(replacement)
+            cases += 1
+        end
+    end
+end
+assert(cases == 50 and writes - pairedStart == 300)
+print("C26 passed five defeat/retry pairs, ten disconnect windows and 50 paired cases (365 fake settlements)")
