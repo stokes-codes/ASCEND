@@ -3,6 +3,8 @@
 -- The server's poses, tells and timing stay in charge: these tests fail when an animation would hide or bend one.
 local PlayerMotion = require("../src/client/Effects/PlayerMotion") :: any
 local StalkerMotion = require("../src/client/Effects/StalkerMotion") :: any
+local DefeatMotion = require("../src/client/Effects/DefeatMotion") :: any
+local TowerTuning = require("../src/server/Tower/Tuning") :: any
 local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
 local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
 local CombatTiming = require("../src/client/Combat/Timing") :: any
@@ -688,6 +690,69 @@ test("Stalker death collapse is unchanged by the player sequences", function()
     near(startPitch, 0, 1e-6, "Stalker collapse still starts at rest")
     near(startDrop, 0, 1e-6, "Stalker collapse still starts on the floor")
     check(finish.pitch < -50 and finish.drop > 1, "Stalker still folds forward and sinks")
+end)
+
+test("each defeat is shown once, also when it is reported again to a new body", function()
+    local state = PlayerMotion.new()
+    local function report(runId: string, phase: string): boolean
+        return PlayerMotion.watchRun(state, { runId = runId, phase = phase, floor = 1 })
+    end
+    check(report("run", "Combat") == false, "a fight is no defeat")
+    check(report("run", "Defeat") == true, "the first report")
+    check(report("run", "Defeat") == false, "the same report")
+    PlayerMotion.leaveRun(state)
+    check(report("run", "Defeat") == false, "the same report to a new body")
+    check(report("run", "Cleared") == false, "a win is no defeat")
+    check(report("next run", "Defeat") == true, "the next run")
+    check(PlayerMotion.watchRun(state, nil) == false, "a broken report")
+end)
+
+-- Defeat: an impact frame, then a limp body
+test("the impact frame flashes white and then black before the body goes limp", function()
+    local order, last = {}, nil
+    for frame = 0, 60 do
+        local age = frame * FRAME
+        local stage = DefeatMotion.stage(age, false)
+        if stage ~= last then
+            table.insert(order, stage)
+            last = stage
+        end
+    end
+    check(table.concat(order, " ") == "White Black Limp", table.concat(order, " "))
+    -- Long enough to see at 30 frames a second, short enough to feel like a hit and leave time to fall.
+    check(DefeatMotion.IMPACT >= 4 / 30 and DefeatMotion.IMPACT <= 0.25, `lasts {DefeatMotion.IMPACT}`)
+    check(DefeatMotion.IMPACT < TowerTuning.defeatDelay - 1.5, "over a second and a half left to fall")
+end)
+
+test("reduced motion shows no flash and still holds the hit", function()
+    for frame = 0, 60 do
+        local stage = DefeatMotion.stage(frame * FRAME, true)
+        check(stage == (if frame * FRAME < DefeatMotion.IMPACT then "Hold" else "Limp"), stage)
+    end
+end)
+
+test("the last hit throws the body away from the attacker and a little up", function()
+    local x, y, z = DefeatMotion.push(3, 4, 0, -1, false)
+    near(math.sqrt(x * x + z * z), DefeatMotion.PUSH, 1e-6, "speed over the floor")
+    near(x / z, 3 / 4, 1e-6, "straight away from the attacker")
+    check(x > 0 and z > 0 and y > 5 and y < DefeatMotion.PUSH, "away, and up less than sideways")
+end)
+
+test("reduced motion lets the body sink instead of throwing it", function()
+    local x, y, z = DefeatMotion.push(3, 4, 0, -1, true)
+    local speed = math.sqrt(x * x + z * z)
+    check(speed > 2 and speed < DefeatMotion.PUSH / 2, `speed {speed}`)
+    near(x / speed, 0.6, 1e-6, "still away from the attacker")
+    near(y, 0, 1e-6, "not lifted")
+end)
+
+test("without a known attacker the body falls backwards", function()
+    -- Looking along -Z, so backwards is +Z.
+    for _, unknown in { { 0, 0 }, { 0 / 0, 0 }, { 1e-9, 0 } } do
+        local x, _, z = DefeatMotion.push(unknown[1], unknown[2], 0, -1, false)
+        near(x, 0, 1e-6, "sideways")
+        near(z, DefeatMotion.PUSH, 1e-6, "backwards")
+    end
 end)
 
 if #failures > 0 then

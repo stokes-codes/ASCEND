@@ -9,6 +9,11 @@ local NAMES = table.freeze({
     Root = true,
 })
 
+local count = 0
+for _ in NAMES :: { [string]: boolean } do
+    count += 1
+end
+
 local function wanted(name: string): boolean
     return (NAMES :: { [string]: boolean })[name] == true
 end
@@ -18,4 +23,4 @@ local function usable(name: string, className: string, isMotor: boolean): boolea
     return wanted(name) and (isMotor or className == "AnimationConstraint")
 end
 
-return table.freeze({ wanted = wanted, usable = usable })
+return table.freeze({ wanted = wanted, usable = usable, count = count })

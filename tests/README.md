@@ -295,7 +295,8 @@ during a tell, swipe and lunge recovers draw distinct slash and slam follow-thro
 angles, recover interruptions stay continuous, steps follow the distance covered, reactions are short and nothing
 jumps between frames. Motion tables are reused. It also covers the three-beat floor-cleared flourish, distinct
 25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay after a Sanctuary reset, reduced-motion
-scaling and reused player pose tables. It does not cover joints, welds or how the result looks. Those need Studio.
+scaling and reused player pose tables. A defeat is shown once: an impact frame, then a limp body thrown away from the
+attacker. It does not cover joints, welds or how the result looks. Those need Studio.
 
 ### C13 missed snapshot test
 
