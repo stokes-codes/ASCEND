@@ -223,4 +223,59 @@ throwProbe = false
 probes = 0
 local goldOnly = full.recover(17, xp.GrantExperience, gold.GrantGold)
 assert(not goldOnly.ok and goldOnly.reason == "Unavailable" and probes == 3 and calls == noUpdates)
+-- Positive budget snapshots do not preclude a backend outage. Bound
+-- failed requests even if all 12,288 pending receipts are affected.
+local failedCalls = 0
+local outage = Journal.new(function()
+    failedCalls += 1
+    error("backend outage")
+end, nil, adapter.read)
+local failedPass = outage.resume(17)
+assert(not failedPass.ok and failedPass.reason == "Unavailable" and failedCalls == 4)
+
+-- Rebuild the map in alternating order as a backend might. Eight failing
+-- IDs must not keep the remaining four from settling on a later pass.
+local entries: {[string]: any} = {}
+for i = 1, 12 do
+    entries[string.format("r%02d", i)] = {xp=1, gold=1, xpDone=false, goldDone=false}
+end
+local record: any = {schema=1, profile={version=1,level=1,xp=0,gold=0}, encounters=entries}
+local reverse, down = false, true
+local settledCount = 0
+local function shuffled(_: string)
+    reverse = not reverse
+    local snapshot = table.clone(record)
+    snapshot.encounters = {}
+    for i = 1, 12 do
+        local id = string.format("r%02d", if reverse then 13-i else i)
+        snapshot.encounters[id] = record.encounters[id]
+    end
+    return snapshot
+end
+local function flaky(k: string, edit: (any) -> any)
+    local base = shuffled(k)
+    local candidate = edit(base)
+    if candidate then
+        for id, receipt in candidate.encounters do
+            if receipt ~= base.encounters[id] and down and id <= "r08" then
+                failedCalls += 1
+                error("isolated backend failure")
+            end
+        end
+        record = candidate
+        settledCount += 1
+    end
+    return candidate
+end
+local rotating = Journal.new(flaky, nil, shuffled)
+for _ = 1, 3 do
+    local before = failedCalls
+    local pass = rotating.resume(17)
+    assert(not pass.ok and pass.reason == "Unavailable" and failedCalls-before == 4)
+end
+assert(settledCount==4 and record.profile.gold==4)
+down = false
+local recovered = Journal.new(flaky, nil, shuffled)
+assert(recovered.resume(17).ok)
+assert(recovered.resume(17).ok and settledCount==12 and record.profile.gold==12)
 print("Reward store adapter checks passed")

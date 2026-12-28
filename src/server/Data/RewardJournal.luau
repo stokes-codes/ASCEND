@@ -26,6 +26,7 @@ local SCHEMA_1_MAX = 1000
 -- Verify actual encoded sizes in Studio before activation. Never age out a
 -- GUID: a delayed server could then replay it as a new payment.
 local RECEIPT_LIMIT = 12288
+local MAX_FAILED_RECEIPTS = 4
 
 local function freeSlots(r: Record): number
     local remaining = RECEIPT_LIMIT
@@ -100,6 +101,7 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
     assert(integer(cap, SCHEMA_1_MAX) and cap >= 1, "invalid admission cap")
     local jobs: { [number]: boolean } = {}
     local busy: { [number]: boolean } = {}
+    local resumeAfter: {[number]: string} = {}
 
     -- Serialize this server's writes before yielding. Other servers must compete
     -- on the same key. Never write a cached profile back on leave.
@@ -254,30 +256,58 @@ local function new(update: Update, admissionLimit: number?, read: ((string) -> a
     -- One pass on join or worker retry. A failed entry must not starve later ones.
     local function recoverPass(uid: number, experience: Grant?, gold: Grant?): Result
         local result, r = transact(uid, nil, true)
-        if not r then return result end
+        if not r then
+            if not result.ok and result.reason == "Invalid" then resumeAfter[uid] = nil end
+            return result
+        end
         local player = { UserId = uid }
+        local failures = 0
         local function paid(grant: Grant, amount: number, id: string): boolean
+            -- Preserve the original result object for shared denial detection.
             local ok, answer = pcall(grant, player, amount, id)
             if not ok or type(answer) ~= "table" then
+                failures += 1
                 result = fail("Unavailable")
                 return false
             end
             if answer.ok == true or (answer.ok == false and answer.reason == "Duplicate") then return true end
             result = if answer.ok == false and answer.reason then answer else fail("Unavailable")
+            if not result.ok and result.reason == "Unavailable" then failures += 1 end
             return false
         end
+        -- Stable ordering survives a reshuffled read. This cursor is only
+        -- a fairness hint. Every pass wraps and rechecks durable receipts.
+        local pending: {string} = {}
         for id, e in r.encounters do
-            if e.xpDone and e.goldDone then continue end
+            if not (e.xpDone and e.goldDone) then table.insert(pending, id) end
+        end
+        table.sort(pending)
+        local after = resumeAfter[uid]
+        local start = 1
+        if after then
+            while start <= #pending and pending[start] <= after do start += 1 end
+        end
+        for offset = 0, #pending - 1 do
+            local id = pending[(start - 1 + offset) % #pending + 1]
+            local e = r.encounters[id]
             if experience and gold then
                 if (e.xpDone or paid(experience, e.xp, id)) and not e.goldDone then
                     paid(gold, e.gold, id)
                 end
             else
                 local settled = settle(uid, id, e.xp, e.gold)
-                if not settled.ok then result = settled end
+                if not settled.ok then
+                    if settled.reason == "Unavailable" then failures += 1 end
+                    result = settled
+                end
             end
-            if rawequal(result, budgetDenied) then break end
+            if rawequal(result, budgetDenied) then return result end
+            if failures >= MAX_FAILED_RECEIPTS then
+                resumeAfter[uid] = id
+                return result
+            end
         end
+        resumeAfter[uid] = nil
         return result
     end
 
