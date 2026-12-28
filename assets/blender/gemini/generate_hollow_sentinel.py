@@ -466,8 +466,8 @@ def build_materials() -> dict[str, Any]:
         "PlateDark": create_pbr_material("Sentinel_PlateDark_Iron", PALETTE["plate_dark"], roughness=0.64, metallic=0.58, accent_hex="#23202D"),
         "EdgeTrim": create_pbr_material("Sentinel_EdgeTrim_Rock", PALETTE["edge_trim"], roughness=0.42, metallic=0.72, accent_hex="#696373"),
         "GoldInlay": create_pbr_material("Sentinel_CeremonialRim", PALETTE["gold_inlay"], roughness=0.44, metallic=0.76, accent_hex="#6E562C"),
-        "Chest": create_neon_material("Sentinel_ChestSlit_Neon", PALETTE["chest_slit"], strength=3.0),
-        "WeaponGlow": create_neon_material("WeaponGlow", PALETTE["weapon_glow_rest"], strength=0.0),
+        "Chest": create_neon_material("Sentinel_ChestSlit_Neon", "#FFFFFF", strength=0.0),
+        "WeaponGlow": create_neon_material("WeaponGlow", "#FFFFFF", strength=0.0),
     }
 
 
@@ -766,10 +766,12 @@ def build_sentinel_bar(
     piv = pivot if pivot is not None else (side * 2.15, 0.0, 6.95)
     bar_obj = _finalize_mesh_object("SentinelBar", bm, piv, part_mats, col)
 
-    # Separate untextured dark-at-rest WeaponGlow collar bands (tinted gold only on active tells).
+    # Separate untextured pure-white WeaponGlow mesh (tinted dark at rest & gold on tells in Roblox).
+    # Includes front (-Y) face rune bar + wraparound collar bands so front-facing players clearly see tells!
     bm_glow = bmesh.new()
-    _add_box(bm_glow, (wx, -0.06, 1.84), (0.64, 0.72, 0.10), mat_idx=0, bevel=0.015)
-    _add_box(bm_glow, (wx, -0.06, 2.26), (0.48, 0.54, 0.10), mat_idx=0, bevel=0.015)
+    _add_box(bm_glow, (wx, -0.06, 1.84), (0.98, 1.18, 0.14), mat_idx=0, bevel=0.02)
+    _add_box(bm_glow, (wx, -0.74, 0.98), (0.64, 0.12, 1.28), mat_idx=0, bevel=0.02)
+    _add_box(bm_glow, (wx, -0.06, 2.26), (0.52, 0.58, 0.12), mat_idx=0, bevel=0.015)
     glow_obj = _finalize_mesh_object("WeaponGlow", bm_glow, piv, [mats["WeaponGlow"]], col)
 
     return bar_obj, glow_obj
