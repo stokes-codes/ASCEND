@@ -403,3 +403,17 @@ animation, attack swings, Stalker motion, remotes, Types and live Bootstrap
 are unchanged. Headless animation tests cover the beats, checkpoints, reduced
 motion and pose-table reuse. Studio visual preview and playtest remain open.
 Live Bootstrap stays inactive.
+
+### Client procedural cutscene animations — draft
+
+Client-only procedural cutscene motion on `cursor/cutscene-animations-fe2e`.
+`CutsceneMotion` is pure Luau: Sanctuary hooded-lantern Keeper intro, Floor 1
+gate / Stalker reveal, and skippable ≤ 3 s intros for Cinderlock, Glasscrown,
+Riftmason and The Uncrowned. `CutsceneAnimator` applies `Motor6D.Transform`,
+`Weld.C1` and optional camera offsets, then restores every saved value on skip
+or completion. Reduced Motion halves joint and camera angles and cuts shake
+and roll. Types, remotes, `StalkerBody`, `Slice0UI`, Bootstrap, combat timing
+and existing attack / Stalker swings stay unchanged. Headless
+`tests/cutscene_animation.luau` covers the six sequences. Studio visual preview
+and playtest remain open. Live Bootstrap stays inactive. Early sequences do
+not reveal the false summit.

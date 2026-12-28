@@ -18,6 +18,7 @@ rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
 luau tests/cutscene_overlay.luau
+luau tests/cutscene_animation.luau
 python3 tests/check_u01.py
 luau tests/combat.luau
 luau tests/combat_input.luau
@@ -32,6 +33,7 @@ luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.l
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
 luau-analyze src/client/Effects/*Motion*.luau tests/animation.luau
+luau-analyze src/client/Effects/CutsceneMotion.luau tests/cutscene_animation.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
@@ -59,6 +61,14 @@ bottom-right Skip layout, red Skip styling, one-shot `onSkip` debounce, title an
 subtitle updates, reduced-motion letterbox timing, and cleanup after destroy.
 It does not open Roblox Studio or play a cutscene. Keyboard, touch, and gamepad
 Skip still need a Studio pass after G01 wires a scene.
+
+The cutscene animation check covers the client-only procedural sequences in
+`CutsceneMotion` and the thin `CutsceneAnimator` presenter: Sanctuary Keeper,
+Floor 1 gate / Stalker reveal, and the Floor 25 / 50 / 75 / 100 boss intros
+(Cinderlock, Glasscrown, Riftmason, The Uncrowned). It checks beat progression,
+skip/cancel clean rest, `ReducedMotionEnabled` scaling, Stalker rise proportions,
+and per-frame table reuse. It does not open Studio, pose a real rig, or judge
+camera framing. Those need a Studio visual preview.
 
 The boot check runs both bootstrap sources with simulated instance
 arrival, timeout and class failures. It checks timeout arguments and log behavior,
