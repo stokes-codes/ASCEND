@@ -18,6 +18,7 @@ rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
 luau tests/cutscene_overlay.luau
+luau tests/victory_screen.luau
 python3 tests/check_u01.py
 luau tests/combat.luau
 luau tests/combat_input.luau
@@ -61,6 +62,11 @@ Space and ButtonB must not skip; Return and Activated/`requestSkip` fire once.
 An erroring `onSkip` must not crash hide/destroy cleanup. It does not open
 Roblox Studio or play a cutscene. Keyboard, touch, and gamepad Skip still need
 a Studio pass after G01 wires a scene.
+
+The victory screen check covers the cinematic floor-cleared veil: reveal timing,
+reduced-motion snap, reward / countdown / Skip layout inside the Result container
+on desktop and mobile sizes, hide/reset, and destroy cleanup. It does not open
+Roblox Studio. C13 still looks for `ASCENDSlice0.Result`.
 
 The boot check runs both bootstrap sources with simulated instance
 arrival, timeout and class failures. It checks timeout arguments and log behavior,
