@@ -239,4 +239,32 @@ assert(delivered[3] == waitingPlayer and view(waitingPlayer))
 finishRead(blockedScans[2])
 assert(#timers == 0 and #delivered == 3 and writes == priorWrites + 2)
 saturated.stop()
+-- A join can inherit a longer retry delay than the client's initial
+-- request window. Profile readiness must publish without another request.
+local latePlayer = {UserId = 71}
+assert(journal.enqueue(71, "late", 48, 40).ok)
+local beforeLate = writes
+local delay, pushes = 0, 0
+local late = Runtime.new(journal, function(seconds, run)
+    delay = seconds
+    table.insert(timers, run)
+end, function(recipient)
+    assert(recipient == latePlayer)
+    pushes += 1
+    return true
+end, function(_, reason) table.insert(reports, reason) end)
+offline = true
+assert(late.admitOffline(71))
+for _ = 1, 6 do tick() end
+assert(delay >= 22.5 and delay <= 30 and #timers == 1)
+local sleeping = timers[1]
+assert(late.join(latePlayer) and #timers == 1 and timers[1] == sleeping)
+assert(not late.service.GetProfile(latePlayer) and pushes == 0)
+offline = false
+tick()
+sleeping()
+local recovered = late.service.GetProfile(latePlayer)
+assert(recovered and recovered.gold == 40 and recovered.xp == 8 and recovered.level == 2)
+assert(writes == beforeLate + 1 and pushes == 1 and #timers == 0)
+late.stop()
 print("Reward runtime checks passed")
