@@ -4,7 +4,7 @@ import json
 import struct
 import tempfile
 from clearance import clearance
-from pack import export, glb, inspect, match, ref, require, xyz
+from pack import bridge_jump, export, glb, inspect, match, ref, require, xyz
 
 
 def rejects(fn, *args):
@@ -23,6 +23,13 @@ require(clearance([floor,wall], (3,0,3)) == (3, (0, "wall")), "rotated wall")
 require(clearance([floor,wall], (3,0,-3))[1][0] > 3, "clear diagonal")
 require(clearance([floor], (6,0,0))[0] == 0, "edge")
 require(clearance([floor], (0,3,0))[0] < 0, "wrong elevation")
+
+edges = [dict(name=f"Proxy_BridgeEdge_{i}", centerRoblox=[0,12,0],
+              sizeRoblox=[1,24,24]) for i in range(8)]
+bridge_jump(edges)
+for y, height in ((2.25, 4.5), (3.5, 7), (12.5, 24)):
+    rejects(bridge_jump, edges[:-1] + [dict(edges[-1], centerRoblox=[0,y,0],
+                                          sizeRoblox=[1,height,24])])
 
 source = Path(__file__).resolve().parents[2] / "assets/blender/stalker_v2_1/exports/stalker_v2_1.glb"
 counts, _ = glb(source)

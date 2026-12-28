@@ -37,7 +37,7 @@ only to declared maps. A geometry pass does not certify texture readiness.
 
 ## Limits
 
-This targets the current flat indexed GLBs, two actor schemas and four room
+This targets the current flat indexed GLBs, three actor profiles and four room
 layouts. It checks declared buffer ranges and references, scene origins,
 reported bounds-to-pivot offsets, handedness, material references, separate
 roof and kit files, and selected collision footprint samples. It does not
@@ -105,3 +105,23 @@ The exit and retreat endpoints are movement targets, outside this spawn
 gate. The Nave exit is 2.9 studs from the north wall. The two 10-stud Cantor
 retreats on each floor leave 1.8 studs on Span and 2 on Choir. Test those
 with actual body extents, steering and dash collision in Studio.
+
+## Floor 3 jump regression and Sentinel rig
+
+The earlier six-pack results above predate [Claude’s player movement
+test](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8148189659).
+**Hold Reliquary Span v5** from #106 at 150f43e. Its eight 4.5-stud collision
+rails pass the old walk and spawn checks but allow a normal jump into the
+shaft. The [floor proposal](../../docs/MILESTONE_1_FLOOR_VARIATIONS.md)
+calls for a visual shaft only. The new screen requires each edge proxy to
+begin at or below floor height and extend above the observed 7-stud jump.
+This is a minimum regression check. It does not determine the final height.
+After a corrected export passes, jump and dodge at every edge, seam and
+corner in Studio. Verify camera and hit queries still work across the span.
+
+Hollow Sentinel v2 passed the nine-part hip-crouch rig check at 2,896 triangles
+against the proposed 8,000 cap. Its bar and warning glow attach to the source
+left arm, which turns to the game right. Alternate rigs need review. Test
+actual kneeling, weapon motion and tint in Studio. With this revision the
+three actor packs and Nave, Choir and Well pass, with 32 rejected manifest
+mutations across those six packs. Use pack.py to see the separate Span hold.

@@ -10,7 +10,8 @@ from clearance import check_slots
 NAVE, SPAN = "muted_nave_v1", "reliquary_span_v1"
 CANTOR, WARDEN = "ash_cantor_v1", "vault_warden_v1"
 CHOIR, WELL = "hollow_choir_v1", "sentinel_well_v1"
-LIMIT = {CHOIR: 18000, WELL: 20000, NAVE: 18000, SPAN: 18000, CANTOR: 3500, WARDEN: 5000}
+SENTINEL = "hollow_sentinel_v1"
+LIMIT = {SENTINEL: 8000, CHOIR: 18000, WELL: 20000, NAVE: 18000, SPAN: 18000, CANTOR: 3500, WARDEN: 5000}
 
 
 def require(ok, reason):
@@ -108,15 +109,23 @@ def actor(m, counts, origins):
             require(side+"Forearm" in counts and parents[side+"Forearm"] == side+"Arm", "forearm")
     else:
         require(m["status"] == "MEASURED_IN_BLENDER_PROVISIONAL_IMPORT_CANDIDATE" and
-                m["facingBlender"] == "-Y" and m["handedness"] == "game-accurate", "Warden facing")
+                m["facingBlender"] == "-Y" and m["handedness"] == "game-accurate", "enemy facing")
         parents = {name: part["parentLimb"] for name, part in m["parts"].items()}
         require(len(counts) == m["partCount"] <= 11 and sum(counts.values()) == m["measuredTriangles"]
-                and counts == {k:v["triangles"] for k,v in m["parts"].items()}, "Warden triangles")
-        for name, limb in (("VaultShield", "RightArm"), ("VaultMaul", "LeftArm")):
-            if name in counts:
-                require(parents[name] == limb, name+" handedness")
-        require(parents["ShieldGlow"] == "RightArm" and parents["WeaponGlow"] == "LeftArm",
-                "game left shield after yaw")
+                and counts == {k:v["triangles"] for k,v in m["parts"].items()}, "enemy triangles")
+        if m["assetId"] == SENTINEL:
+            require(m["kneelMode"] == "standard_hip_crouch_9_parts" and len(counts) == 9,
+                    "review Sentinel rig mode")
+            require(parents["SentinelBar"] == parents["WeaponGlow"] == "LeftArm",
+                    "Sentinel weapon side after yaw")
+            require({"Chest", "WeaponGlow"} <= set(m["untexturedRecolorableParts"]),
+                    "Sentinel tint targets")
+        else:
+            for name, limb in (("VaultShield", "RightArm"), ("VaultMaul", "LeftArm")):
+                if name in counts:
+                    require(parents[name] == limb, name+" handedness")
+            require(parents["ShieldGlow"] == "RightArm" and parents["WeaponGlow"] == "LeftArm",
+                    "game left shield after yaw")
     require(set("Torso Head Chest LeftArm RightArm LeftLeg RightLeg".split()) <= counts.keys(), "rig")
     for name in counts:
         if name in ("LeftArm", "RightArm", "LeftLeg", "RightLeg"):
@@ -207,6 +216,16 @@ def collision(m):
                     covers("Proxy_BridgeEdge_"+ew+ns, [offset*side,4,12.5*sign])
 
 
+def bridge_jump(proxies):
+    # Studio observation on #106 150f43e. This is a lower bound, not a physics test.
+    edges = [p for p in proxies if p["name"].startswith("Proxy_BridgeEdge_")]
+    require(len(edges) == 8, "expected eight bridge edges")
+    for edge in edges:
+        center, half = edge["centerRoblox"][1], edge["sizeRoblox"][1] / 2
+        require(center-half <= 0 and center+half > 7,
+                f'{edge["name"]} fails observed 7-stud jump envelope')
+
+
 def validate(path):
     root = path.resolve().parent
     m = json.loads(path.read_text())
@@ -218,7 +237,7 @@ def validate(path):
         files = {"blend": f"exports/{key}.blend", "roomGlb": f"exports/{key}.glb",
                  "roofGlb": f"exports/{key}_roof.glb"}
     else:
-        files = m["exports"] if key == WARDEN else m["files"]
+        files = m["exports"] if key in (WARDEN, SENTINEL) else m["files"]
     with export(root, files["blend"], ".blend").open("rb") as blend:
         require(blend.read(8).startswith((b"BLENDER", b"\x28\xb5\x2f\xfd")), "blend header")
     if key in (NAVE, SPAN, CHOIR, WELL):
@@ -263,6 +282,8 @@ def validate(path):
                 require(png.read(8) == b"\x89PNG\r\n\x1a\n", "PNG header")
     total = sum(counts.values())
     require(total <= budget, "triangle budget")
+    if key == SPAN:
+        bridge_jump(m["collisionProxies"])
     return f"{key} {len(counts)} mesh instances, {total}/{budget} placed triangles{detail}"
 
 
