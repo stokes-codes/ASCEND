@@ -1,0 +1,165 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "aged_arch_limestone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119983597992399",
+        "RoughnessMap": "rbxassetid://93316315146660"
+      }
+    },
+    {
+      "name": "forged_dark_iron",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://77133637391108",
+        "RoughnessMap": "rbxassetid://130550832182821"
+      }
+    },
+    {
+      "name": "old_choir_wood",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://123885534349856",
+        "RoughnessMap": "rbxassetid://122109621457105"
+      }
+    },
+    {
+      "name": "sooted_basalt_wall",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://96340871933436",
+        "RoughnessMap": "rbxassetid://86426946433910"
+      }
+    },
+    {
+      "name": "worn_slate_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://109647482586984",
+        "RoughnessMap": "rbxassetid://107049211246150"
+      }
+    },
+    {
+      "name": "bridge_paver_slate",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://130912241310246",
+        "RoughnessMap": "rbxassetid://113834045353704"
+      }
+    },
+    {
+      "name": "chasm_basalt_masonry",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://83383743293850",
+        "RoughnessMap": "rbxassetid://85593502730455"
+      }
+    },
+    {
+      "name": "forged_iron_reliquary",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125581968943171",
+        "RoughnessMap": "rbxassetid://91601879966617"
+      }
+    },
+    {
+      "name": "ossuary_violet_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://82445425879434",
+        "RoughnessMap": "rbxassetid://132685185846017"
+      }
+    },
+    {
+      "name": "tarnished_bronze_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108953864774852",
+        "RoughnessMap": "rbxassetid://96511953802499"
+      }
+    },
+    {
+      "name": "choir_carved_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90414483169401",
+        "RoughnessMap": "rbxassetid://108825497701530"
+      }
+    },
+    {
+      "name": "choir_forged_iron",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://105596326245265",
+        "RoughnessMap": "rbxassetid://108176107975069"
+      }
+    },
+    {
+      "name": "choir_obsidian_wall",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://92928995128373",
+        "RoughnessMap": "rbxassetid://125388093019024"
+      }
+    },
+    {
+      "name": "choir_rotunda_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104384224214547",
+        "RoughnessMap": "rbxassetid://106114423859007"
+      }
+    },
+    {
+      "name": "organ_pewter_pipe",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://129455221732549",
+        "RoughnessMap": "rbxassetid://135873561255215"
+      }
+    },
+    {
+      "name": "sentinel_basalt_wall",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://138878267440779",
+        "RoughnessMap": "rbxassetid://115824516485505"
+      }
+    },
+    {
+      "name": "sentinel_burnished_bronze",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://77251198872885",
+        "RoughnessMap": "rbxassetid://115325586446534"
+      }
+    },
+    {
+      "name": "sentinel_forged_iron",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://109543516647773",
+        "RoughnessMap": "rbxassetid://131785931702468"
+      }
+    },
+    {
+      "name": "sentinel_pillar_granite",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://112600020914765",
+        "RoughnessMap": "rbxassetid://134099006357157"
+      }
+    },
+    {
+      "name": "well_sanctum_slate",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://88635101929354",
+        "RoughnessMap": "rbxassetid://75815486452478"
+      }
+    }
+  ]
+}
