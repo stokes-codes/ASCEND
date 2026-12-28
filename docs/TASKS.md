@@ -138,6 +138,8 @@ slots use keybind pills, and `Shop.tabs` entries are frozen. Defeat-screen
 violet tokens stay intact for `DefeatScreen.luau`. C13 node names and
 `LEVEL` / coin / XP text formats stay compatible. Live Bootstrap stays
 inactive. Studio playtest remains unrun.
+Follow-up: ability slots use drawn sword, dash, shield, diamond, and cross
+icons, and the compact Shop tab strip sits below the 48×48 close button.
 
 ## C23 server adapter — Astra, staged integration
 

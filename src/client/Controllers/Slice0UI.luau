@@ -492,11 +492,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         local aspect = Instance.new("UIAspectRatioConstraint")
         aspect.AspectRatio = 1
         aspect.Parent = button
-        local glyph = createText(button, "Icon", Theme.actionGlyphs[actionId], 18, UDim2.fromScale(0, 0.06))
-        glyph.Size = UDim2.fromScale(1, 0.50)
-        glyph.TextXAlignment = Enum.TextXAlignment.Center
-        glyph.ZIndex = 4
-        Theme.styleLabel(glyph, 18, "ivory", true)
+        Theme.paintActionIcon(button, actionId)
         local nameLabel = createText(button, "ActionName", Theme.actionNames[actionId], 10, UDim2.fromScale(0, 0.54))
         nameLabel.Size = UDim2.fromScale(1, 0.22)
         nameLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -650,7 +646,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local shopTabs = Instance.new("Frame")
     shopTabs.Name = "Tabs"
     shopTabs.BackgroundTransparency = 1
-    shopTabs.Position = UDim2.fromOffset(12, 60)
+    shopTabs.Position = UDim2.fromOffset(12, 68)
     shopTabs.Size = UDim2.new(1, -24, 0, 36)
     shopTabs.Parent = shopPanel
     local shopTabLayout = Instance.new("UIListLayout")
@@ -674,8 +670,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
     local shopBody = Instance.new("Frame")
     shopBody.Name = "Body"
     shopBody.BackgroundTransparency = 1
-    shopBody.Position = UDim2.fromOffset(12, 104)
-    shopBody.Size = UDim2.new(1, -24, 1, -116)
+    shopBody.Position = UDim2.fromOffset(12, 108)
+    shopBody.Size = UDim2.new(1, -24, 1, -120)
     shopBody.Parent = shopPanel
     local shopBodyScale = Instance.new("UIScale")
     shopBodyScale.Parent = shopBody
@@ -797,6 +793,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     child.Transparency = fade
                 end
             end
+            Theme.setActionIconFade(button:FindFirstChild("Icon") :: GuiObject?, fade)
         end
     end
 
@@ -1051,15 +1048,11 @@ function Slice0UI.new(combat: CombatInput?): Controller
         cardRow.Position = UDim2.new(0.04, 0, 0, cardTop)
         cardRow.Size = UDim2.new(0.92, 0, 0, cardH)
         place(shopPanel, layout.shop)
-        if layout.shop.h < 300 then
-            shopTabs.Position = UDim2.fromOffset(12, 52)
-            shopBody.Position = UDim2.fromOffset(12, 90)
-            shopBody.Size = UDim2.new(1, -24, 1, -100)
-        else
-            shopTabs.Position = UDim2.fromOffset(12, 60)
-            shopBody.Position = UDim2.fromOffset(12, 104)
-            shopBody.Size = UDim2.new(1, -24, 1, -116)
-        end
+        local tabsTop = Theme.shopTabsTop(layout.shop.h)
+        local bodyTop = Theme.shopBodyTop(layout.shop.h)
+        shopTabs.Position = UDim2.fromOffset(12, tabsTop)
+        shopBody.Position = UDim2.fromOffset(12, bodyTop)
+        shopBody.Size = UDim2.new(1, -24, 1, -(bodyTop + 12))
         place(sanctuaryReopen, layout.menu)
         sanctuaryReopen.AnchorPoint = Vector2.new(0, 0)
         place(actions, layout.actions)
@@ -1843,8 +1836,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             if pill ~= nil and pill:IsA("GuiObject") and pill.Name == "KeybindPill" then
                                 pill.Visible = false
                             end
-                            if glyph ~= nil and glyph:IsA("TextLabel") then
+                            if glyph ~= nil and glyph:IsA("GuiObject") then
                                 glyph.Visible = true
+                                Theme.setActionIconFade(glyph, if state.isStunned then 0.5 else 0.42)
                             end
                             if sweep ~= nil then
                                 sweep.Visible = true
@@ -1868,8 +1862,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
                             if pill ~= nil and pill:IsA("GuiObject") and pill.Name == "KeybindPill" then
                                 pill.Visible = keyBadge.Visible
                             end
-                            if glyph ~= nil and glyph:IsA("TextLabel") then
+                            if glyph ~= nil and glyph:IsA("GuiObject") then
                                 glyph.Visible = true
+                                Theme.setActionIconFade(glyph, if state.isStunned then 0.5 else 0)
                             end
                             if sweep ~= nil then
                                 sweep.Visible = false

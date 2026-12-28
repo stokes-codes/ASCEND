@@ -114,6 +114,14 @@ Theme.actionGlyphs = table.freeze({
 	Skill1 = "+",
 } :: { [string]: string })
 
+Theme.actionIconKinds = table.freeze({
+	Basic = "sword",
+	Dodge = "dash",
+	Parry = "shield",
+	Block = "diamond",
+	Skill1 = "cross",
+} :: { [string]: string })
+
 Theme.powerGlyphs = table.freeze({
 	Flame = "*",
 	Lightning = "/",
@@ -1016,6 +1024,122 @@ function Theme.styleGlassPill(panel: Frame)
 		bevel.Visible = false
 	end
 	Theme.applyVerticalGradient(panel, "charcoal", "obsidian")
+end
+
+local function paintIconPart(
+	parent: GuiObject,
+	name: string,
+	size: UDim2,
+	position: UDim2,
+	rotation: number,
+	colorName: string,
+	radius: number?
+): Frame?
+	if not Theme.hasRobloxVisuals() then
+		return nil
+	end
+	local part = Instance.new("Frame")
+	part.Name = name
+	part.AnchorPoint = Vector2.new(0.5, 0.5)
+	part.Size = size
+	part.Position = position
+	part.Rotation = rotation
+	part.BorderSizePixel = 0
+	part.BackgroundTransparency = 0
+	part.Active = false
+	part.ZIndex = parent.ZIndex + 1
+	local color = Theme.color(colorName)
+	if color ~= nil then
+		part.BackgroundColor3 = color
+	end
+	part.Parent = parent
+	if radius ~= nil then
+		Theme.applyCorner(part, radius)
+	end
+	return part
+end
+
+function Theme.paintActionIcon(parent: any, actionId: string)
+	if not Theme.hasRobloxVisuals() or parent == nil then
+		return
+	end
+	local existing = parent:FindFirstChild("Icon")
+	if existing ~= nil then
+		existing:Destroy()
+	end
+	local icon = Instance.new("Frame")
+	icon.Name = "Icon"
+	icon.BackgroundTransparency = 1
+	icon.BorderSizePixel = 0
+	icon.Position = UDim2.fromScale(0.12, 0.06)
+	icon.Size = UDim2.fromScale(0.76, 0.52)
+	icon.Active = false
+	icon.ZIndex = 4
+	icon.Parent = parent
+	local kind = Theme.actionIconKinds[actionId]
+	if kind == "sword" then
+		paintIconPart(icon, "Blade", UDim2.fromScale(0.16, 0.72), UDim2.fromScale(0.54, 0.40), 38, "ivory", 2)
+		paintIconPart(icon, "Tip", UDim2.fromScale(0.16, 0.16), UDim2.fromScale(0.70, 0.16), 45, "pearl", 1)
+		paintIconPart(icon, "Guard", UDim2.fromScale(0.46, 0.10), UDim2.fromScale(0.42, 0.62), 38, "silver", 2)
+		paintIconPart(icon, "Grip", UDim2.fromScale(0.10, 0.22), UDim2.fromScale(0.30, 0.78), 38, "silverDeep", 2)
+		paintIconPart(icon, "Pommel", UDim2.fromScale(0.14, 0.14), UDim2.fromScale(0.22, 0.90), 0, "pearl", 99)
+	elseif kind == "dash" then
+		paintIconPart(icon, "DashA", UDim2.fromScale(0.62, 0.10), UDim2.fromScale(0.46, 0.28), 0, "ivory", 3)
+		paintIconPart(icon, "DashB", UDim2.fromScale(0.50, 0.10), UDim2.fromScale(0.54, 0.50), 0, "pearl", 3)
+		paintIconPart(icon, "DashC", UDim2.fromScale(0.38, 0.10), UDim2.fromScale(0.60, 0.72), 0, "silver", 3)
+		paintIconPart(icon, "ChevronA", UDim2.fromScale(0.10, 0.28), UDim2.fromScale(0.78, 0.28), 38, "ivory", 2)
+		paintIconPart(icon, "ChevronB", UDim2.fromScale(0.10, 0.28), UDim2.fromScale(0.78, 0.28), -38, "ivory", 2)
+	elseif kind == "shield" then
+		local body =
+			paintIconPart(icon, "Body", UDim2.fromScale(0.62, 0.70), UDim2.fromScale(0.50, 0.46), 0, "ivory", 8)
+		if body ~= nil then
+			Theme.applyStroke(body, "silver", 1.2)
+		end
+		paintIconPart(icon, "Point", UDim2.fromScale(0.34, 0.34), UDim2.fromScale(0.50, 0.72), 45, "ivory", 2)
+		paintIconPart(icon, "Boss", UDim2.fromScale(0.18, 0.18), UDim2.fromScale(0.50, 0.44), 0, "obsidian", 99)
+		paintIconPart(icon, "Ridge", UDim2.fromScale(0.08, 0.42), UDim2.fromScale(0.50, 0.46), 0, "silverDeep", 2)
+	elseif kind == "diamond" then
+		paintIconPart(icon, "Outer", UDim2.fromScale(0.46, 0.46), UDim2.fromScale(0.50, 0.50), 45, "ivory", 3)
+		paintIconPart(icon, "Inner", UDim2.fromScale(0.24, 0.24), UDim2.fromScale(0.50, 0.50), 45, "obsidian", 2)
+		paintIconPart(icon, "Core", UDim2.fromScale(0.12, 0.12), UDim2.fromScale(0.50, 0.50), 45, "pearl", 2)
+		paintIconPart(icon, "North", UDim2.fromScale(0.08, 0.16), UDim2.fromScale(0.50, 0.16), 0, "silver", 2)
+		paintIconPart(icon, "South", UDim2.fromScale(0.08, 0.16), UDim2.fromScale(0.50, 0.84), 0, "silver", 2)
+	else
+		paintIconPart(icon, "Vertical", UDim2.fromScale(0.12, 0.72), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
+		paintIconPart(icon, "Horizontal", UDim2.fromScale(0.72, 0.12), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
+		paintIconPart(icon, "Core", UDim2.fromScale(0.20, 0.20), UDim2.fromScale(0.50, 0.50), 45, "pearl", 2)
+		paintIconPart(icon, "Spark", UDim2.fromScale(0.10, 0.10), UDim2.fromScale(0.74, 0.26), 45, "silver", 2)
+	end
+end
+
+function Theme.setActionIconFade(icon: any, fade: number)
+	if icon == nil then
+		return
+	end
+	local clamped = math.clamp(fade, 0, 1)
+	if icon:IsA("TextLabel") then
+		icon.TextTransparency = clamped
+	end
+	for _, child in ipairs(icon:GetDescendants()) do
+		local node = child :: any
+		if node:IsA("GuiObject") then
+			node.BackgroundTransparency = clamped
+		end
+		if node:IsA("UIStroke") then
+			node.Transparency = clamped
+		end
+	end
+end
+
+function Theme.shopTabsTop(shopHeight: number): number
+	if type(shopHeight) == "number" and shopHeight < 300 then
+		return 64
+	end
+	return 68
+end
+
+function Theme.shopBodyTop(shopHeight: number): number
+	return Theme.shopTabsTop(shopHeight) + 40
 end
 
 function Theme.styleOrnateSlot(slot: GuiObject)

@@ -73,6 +73,10 @@ assert "function Theme.vitalReadout" in theme
 assert 'name .. "Tag"' in ui
 assert '"HP"' in ui and '"MP"' in ui
 assert "KeybindPill" in ui
+assert "Theme.paintActionIcon" in ui
+assert "function Theme.paintActionIcon" in theme
+assert "function Theme.shopTabsTop" in theme
+assert "Theme.shopTabsTop(layout.shop.h)" in ui
 assert "function Theme.playTabSwap" in theme
 assert "function Theme.styleTab" in theme
 assert 'Theme.styleButton(shopAction, "violet")' in ui
