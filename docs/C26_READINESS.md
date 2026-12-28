@@ -42,7 +42,7 @@ The offline test PRs are review evidence. They do not need to ship to players.
 |---|---|
 | [#111](https://github.com/stokes-codes/ASCEND/pull/111) `1980962` | EnemyRuntime forwards hasPlayerActed to EnemyService.hasTargetActed. Compare stationary, walking and parry starts. Confirm Stalkers can engage beyond normal detection after activity without changing Cantor logic. |
 | [#113](https://github.com/stokes-codes/ASCEND/pull/113) `d158a2f` | Confirm a single final-kill flash, reduced motion behavior and no overlap with the result panel. |
-| [#114](https://github.com/stokes-codes/ASCEND/pull/114) `e294a77` | The controller checks nearby Floor parts across same-name rooms. Claude verified simulated room offsets. Retest with two real clients. U01 should retest the overlay findings from Claude’s report. |
+| [#114](https://github.com/stokes-codes/ASCEND/pull/114) `b63e1fa` | The controller checks nearby Floor parts across same-name rooms. Damage uses StateChanged. Verify the first health snapshot arrives before playback. U01 should retest the overlay findings from Claude’s report. |
 | [#118](https://github.com/stokes-codes/ASCEND/pull/118) `c35dd17` | Claude confirmed the character-lifetime scope. In Studio ordinary falls and defeat worked before and after dodge. Reset and respawn restored both states. |
 
 [Claude’s Studio movement report](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8148189659)
@@ -69,7 +69,15 @@ endpoints with 1.8 studs on Span and 2 on Choir in Studio.
 [Claude’s single-client follow-up](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8147078022)
 confirmed Skip restored camera and HUD without waking the Stalkers. The
 reduced motion case used a forced setting and the tap used desktop simulation.
-Keep actual phone, controller, two-client and U01 overlay checks open.
+[Claude’s two-client test](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8150313303)
+covered simultaneous and staggered entry and isolated defeat. He repeated
+simultaneous entry after the damage fix and confirmed an accelerated hit
+ended playback. The joined offline checks above passed again on b63e1fa.
+A local callback test found an ordering risk. If playback starts before
+the first health snapshot, even full health ends the scene because the
+initial value is math.huge. Check that ordering in Studio. Leave a scene
+mid-playback and clear a floor with two clients. Keep physical phone,
+controller, U01 overlay and delayed acknowledgement checks open.
 
 ## Studio rerun and device sign-off
 
