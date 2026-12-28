@@ -336,6 +336,9 @@ function CombatController.new(): Controller
                 end)
             end
         elseif id == "Dodge" then
+            -- Without this, hitting a wall in mid-air could drop the player on their back for three seconds.
+            body.humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+            body.humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
             dash = { root = root, direction = aim :: any, position = root.Position :: any, elapsed = 0 }
             face(aim, Timing.Dodge.duration)
             play("Dodge", Timing.Dodge.duration)
@@ -531,7 +534,9 @@ function CombatController.new(): Controller
         if current and (current.root ~= root or current.elapsed >= Timing.Dodge.duration) then
             stopDash()
         elseif current then
-            current.position += DashCurve.step(current.position, current.direction, current.elapsed, deltaTime, castWalls(body))
+            current.position += DashCurve.step(
+                current.position, root.Position.Y, current.direction, current.elapsed, deltaTime, castWalls(body)
+            )
             current.elapsed += deltaTime
             -- Aiming for a position and not for a speed keeps the distance right at any frame rate.
             local velocity = flat((current.position :: any) - root.Position) / math.max(deltaTime, 1e-3)
