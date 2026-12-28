@@ -99,14 +99,19 @@ PROVISIONAL_MARKERS = {
 COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float], str], ...] = (
     ("Proxy_Floor", (0.0, 0.0, -1.0), (52.0, 96.0, 2.0), "box"),
     ("Proxy_WestPew", (-16.0, 0.0, 1.0), (12.0, 4.0, 2.0), "box"),
+    ("Proxy_WestPew_2", (-16.0, -18.0, 1.0), (12.0, 4.0, 2.0), "box"),
+    ("Proxy_WestPew_3", (-16.0, 13.0, 1.0), (12.0, 4.0, 2.0), "box"),
     ("Proxy_EastPew", (16.0, 0.0, 1.0), (12.0, 4.0, 2.0), "box"),
+    ("Proxy_EastPew_2", (16.0, -18.0, 1.0), (12.0, 4.0, 2.0), "box"),
     ("Proxy_EastCollapsedColumn", (16.0, 13.0, 2.0), (8.0, 10.0, 4.0), "box"),
+    ("Proxy_DaisLectern", (0.0, 31.0, 3.05), (2.0, 1.8, 2.1), "box"),
     ("Proxy_DaisRamp", (0.0, 24.0, 1.0), (24.0, 8.0, 2.0), "wedge_north_up"),
     ("Proxy_NorthDais", (0.0, 38.0, 1.0), (52.0, 20.0, 2.0), "box"),
-    ("Proxy_WestWall", (-27.0, 0.0, 12.0), (2.0, 96.0, 24.0), "box"),
-    ("Proxy_EastWall", (27.0, 0.0, 12.0), (2.0, 96.0, 24.0), "box"),
-    ("Proxy_NorthWall", (0.0, 49.0, 12.0), (56.0, 2.0, 24.0), "box"),
-    ("Proxy_SouthWall", (0.0, -49.0, 12.0), (56.0, 2.0, 24.0), "box"),
+    # Inner wall faces aligned flush (or <= 0.3 stud inside) visible piers/pilasters/gate (Claude 8144736303).
+    ("Proxy_WestWall", (-24.2, 0.0, 12.0), (2.0, 96.0, 24.0), "box"),   # inner X = -23.2
+    ("Proxy_EastWall", (24.2, 0.0, 12.0), (2.0, 96.0, 24.0), "box"),    # inner X = +23.2
+    ("Proxy_NorthWall", (0.0, 46.9, 12.0), (50.4, 2.0, 24.0), "box"),   # inner Y = +45.9
+    ("Proxy_SouthWall", (0.0, -46.6, 12.0), (50.4, 2.0, 24.0), "box"),  # inner Y = -45.6
 )
 
 

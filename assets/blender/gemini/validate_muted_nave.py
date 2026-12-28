@@ -97,13 +97,30 @@ def main() -> None:
     for req_proxy in (
         "Proxy_Floor",
         "Proxy_WestPew",
+        "Proxy_WestPew_2",
+        "Proxy_WestPew_3",
         "Proxy_EastPew",
+        "Proxy_EastPew_2",
         "Proxy_EastCollapsedColumn",
+        "Proxy_DaisLectern",
         "Proxy_DaisRamp",
         "Proxy_NorthDais",
     ):
         if req_proxy not in proxies_by_name:
-            fail(f"Missing required #101 collision proxy: {req_proxy}")
+            fail(f"Missing required #101/cover collision proxy: {req_proxy}")
+    # Verify wall inner faces match innermost visual pier/pilaster/gate faces (Claude 8144736303).
+    wx = proxies_by_name["Proxy_WestWall"]
+    ex = proxies_by_name["Proxy_EastWall"]
+    nw = proxies_by_name["Proxy_NorthWall"]
+    sw = proxies_by_name["Proxy_SouthWall"]
+    if round(wx["centerBlender"][0] + wx["sizeBlender"][0] * 0.5, 3) != -23.2:
+        fail(f"Proxy_WestWall inner face must be -23.2 (got {wx})")
+    if round(ex["centerBlender"][0] - ex["sizeBlender"][0] * 0.5, 3) != 23.2:
+        fail(f"Proxy_EastWall inner face must be +23.2 (got {ex})")
+    if round(nw["centerBlender"][1] - nw["sizeBlender"][1] * 0.5, 3) != 45.9:
+        fail(f"Proxy_NorthWall inner face must be +45.9 (got {nw})")
+    if round(sw["centerBlender"][1] + sw["sizeBlender"][1] * 0.5, 3) != -45.6:
+        fail(f"Proxy_SouthWall inner face must be -45.6 (got {sw})")
     if proxies_by_name["Proxy_DaisRamp"].get("shape") != "wedge_north_up":
         fail("Proxy_DaisRamp must be a rising wedge ('wedge_north_up'), not a flat vertical box")
 
