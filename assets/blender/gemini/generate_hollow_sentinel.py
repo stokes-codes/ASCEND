@@ -496,7 +496,16 @@ def _add_box(
         f.material_index = mat_idx
     if bevel > 0.0:
         edges = list({e for f in faces for e in f.edges})
-        bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, profile=0.5, affect="EDGES", clamp_overlap=True)
+        res_bev = bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=1, profile=0.5, affect="EDGES", clamp_overlap=True)
+        all_box_faces = list({*faces, *res_bev.get("faces", [])})
+    else:
+        all_box_faces = faces
+    c_vec = Vector(center)
+    for f in all_box_faces:
+        if f.is_valid:
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - c_vec) < 0.0:
+                f.normal_flip()
     return verts
 
 
@@ -517,8 +526,12 @@ def _add_prism(
     verts = res["verts"]
     for v in verts:
         v.co = mat @ v.co
+    c_vec = Vector(center)
     for f in {f for v in verts for f in v.link_faces}:
         f.material_index = mat_idx
+        f.normal_update()
+        if f.normal.dot(f.calc_center_median() - c_vec) < 0.0:
+            f.normal_flip()
     return verts
 
 
@@ -538,7 +551,7 @@ def _finalize_mesh_object(
     materials: Sequence[Any],
     collection: Any,
 ) -> Any:
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # Per-primitive convex outward normals are enforced in _add_box / _add_prism; avoid global multi-island inversion.
     px, py, pz = pivot
     shift = Vector((px, py, pz))
     for v in bm.verts:
@@ -632,37 +645,73 @@ def build_torso(mats: dict[str, Any], col: Any, rng: random.Random) -> Any:
 
 
 def build_head(mats: dict[str, Any], col: Any, rng: random.Random) -> Any:
-    """Tall austere notched gothic monolith helm (reaches Z = 9.60; zero crown motifs)."""
+    """Tall narrow mitred gothic monolith spire-helm (reaches Z = 9.60; distinct from VaultWarden bucket helm, zero crown)."""
     bm = bmesh.new()
     part_mats = [mats["Plate"], mats["PlateDark"], mats["EdgeTrim"], mats["Husk"], mats["GoldInlay"]]
 
-    _add_prism(bm, (0.0, -0.06, 7.92), 0.46, 0.42, 0.58, segments=8, mat_idx=3)
-    _add_box(bm, (0.0, -0.06, 8.64), (1.32, 1.38, 1.48), mat_idx=0, bevel=0.09, taper_top=(0.88, 0.88))
-    # Flanking recessed cheek guards & flat vertical monolith faceplate
+    _add_prism(bm, (0.0, -0.06, 7.88), 0.42, 0.36, 0.56, segments=8, mat_idx=3)
+    # Narrow tapered inner mitre-helm core
+    _add_box(bm, (0.0, -0.06, 8.52), (1.04, 1.18, 1.24), mat_idx=0, bevel=0.07, taper_top=(0.68, 0.72))
+    # Tall swept cathedral spire peak reaching exact 9.60 studs
+    _add_box(bm, (0.0, -0.02, 9.24), (0.64, 0.88, 0.72), mat_idx=2, bevel=0.05, taper_top=(0.28, 0.42))
+    # Twin swept vertical cheek-blades framing the austere vertical obsidian visor groove
     for side in (-1.0, 1.0):
-        _add_box(bm, (side * 0.42, -0.60, 8.58), (0.48, 0.34, 1.24), mat_idx=2, bevel=0.04, rot_euler=(0.06, 0.0, side * -0.10))
-    # Dark vertical visor groove down center face (no eyes, eerie sentinel monolith)
-    _add_box(bm, (0.0, -0.72, 8.60), (0.20, 0.16, 1.04), mat_idx=3, bevel=0.015)
-    # Heavy brow lintel + austere notched central crest reaching exact 9.60 studs
-    _add_box(bm, (0.0, -0.54, 9.02), (1.46, 0.46, 0.36), mat_idx=1, bevel=0.04)
-    _add_box(bm, (0.0, -0.02, 9.42), (0.32, 1.28, 0.36), mat_idx=2, bevel=0.035, taper_top=(0.64, 0.86))
-    _add_box(bm, (0.0, -0.62, 9.22), (0.24, 0.16, 0.24), mat_idx=4, bevel=0.02)
+        _add_box(
+            bm,
+            (side * 0.44, -0.52, 8.56),
+            (0.28, 0.36, 1.38),
+            mat_idx=2,
+            bevel=0.03,
+            rot_euler=(0.08, side * -0.10, side * -0.18),
+            taper_top=(0.60, 0.80),
+        )
+    # Deep narrow vertical monolith visor groove (no eyes, distinct tall spire read)
+    _add_box(bm, (0.0, -0.66, 8.56), (0.16, 0.16, 1.12), mat_idx=3, bevel=0.015)
+    # Subtle bronze/gold center brow seam accent
+    _add_box(bm, (0.0, -0.54, 9.10), (0.18, 0.16, 0.36), mat_idx=4, bevel=0.02)
 
-    _apply_wear(bm, rng, amplitude=0.010)
+    _apply_wear(bm, rng, amplitude=0.008)
     return _finalize_mesh_object("Head", bm, (0.0, -0.08, 7.75), part_mats, col)
 
 
 def build_arm(name: str, side: float, mats: dict[str, Any], col: Any, rng: random.Random) -> Any:
-    """Monumental triple-tiered gothic pauldron & heavy armored arm hanging straight down."""
+    """Tall upward-flared gothic cathedral-buttress shoulder wings & heavy armored arm (distinct vs VaultWarden)."""
     bm = bmesh.new()
     part_mats = [mats["Plate"], mats["PlateDark"], mats["EdgeTrim"], mats["Husk"], mats["GoldInlay"]]
     sx = side * 2.15
 
-    # Triple-tiered sweeping gothic pauldron (gives unmistakable wide boss silhouette!)
-    _add_box(bm, (sx + side * 0.14, 0.0, 7.12), (1.36, 1.38, 0.96), mat_idx=0, bevel=0.08, rot_euler=(0.0, side * -0.18, 0.0), taper_top=(0.82, 0.86))
-    _add_box(bm, (sx + side * 0.28, 0.0, 6.46), (1.18, 1.22, 0.56), mat_idx=1, bevel=0.06, rot_euler=(0.0, side * -0.10, 0.0))
-    _add_box(bm, (sx + side * 0.22, 0.0, 7.52), (0.32, 1.26, 0.22), mat_idx=2, bevel=0.03)
-    _add_box(bm, (sx + side * 0.46, 0.0, 6.84), (0.24, 1.12, 0.18), mat_idx=4, bevel=0.02)
+    # Anchored base shoulder collar
+    _add_box(bm, (sx + side * 0.10, 0.0, 6.86), (1.18, 1.24, 0.76), mat_idx=1, bevel=0.06, taper_top=(0.88, 0.88))
+    # Tall angled cathedral-buttress shoulder wing rising to Z = 8.15 (unmistakable elite silhouette from the front!)
+    _add_box(
+        bm,
+        (sx + side * 0.32, 0.0, 7.56),
+        (0.58, 1.16, 1.26),
+        mat_idx=0,
+        bevel=0.05,
+        rot_euler=(0.0, side * 0.24, 0.0),
+        taper_top=(0.48, 0.78),
+    )
+    # Inner stepped stone fin anchoring the wing cleanly to the upper collar
+    _add_box(
+        bm,
+        (sx + side * 0.02, 0.0, 7.42),
+        (0.42, 0.92, 0.88),
+        mat_idx=2,
+        bevel=0.04,
+        rot_euler=(0.0, side * 0.14, 0.0),
+        taper_top=(0.56, 0.82),
+    )
+    # Outer vertical gold ridge strip along wing edge for dramatic distant readability
+    _add_box(
+        bm,
+        (sx + side * 0.56, 0.0, 7.46),
+        (0.18, 0.34, 1.04),
+        mat_idx=4,
+        bevel=0.02,
+        rot_euler=(0.0, side * 0.24, 0.0),
+        taper_top=(0.55, 0.72),
+    )
 
     # Upper arm husk + rerebrace
     _add_prism(bm, (sx, 0.0, 5.52), 0.44, 0.48, 1.88, segments=8, mat_idx=3)
@@ -742,36 +791,42 @@ def build_sentinel_bar(
     side: float = -1.0,
     pivot: tuple[float, float, float] | None = None,
 ) -> tuple[Any, Any]:
-    """Monumental ceremonial gothic bar-weapon + separate untextured dark-at-rest WeaponGlow bands."""
+    """Tall two-pronged gothic tuning-fork / halberd-bar blade + pure-white front-visible WeaponGlow channel."""
     bm = bmesh.new()
     part_mats = [mats["PlateDark"], mats["Plate"], mats["EdgeTrim"], mats["GoldInlay"]]
     wx = side * 2.72
 
-    # Long octagonal ceremonial iron shaft (Z = 0.65..7.60)
-    _add_prism(bm, (wx, -0.06, 4.12), 0.16, 0.16, 6.90, segments=8, mat_idx=0)
-    # Heavy sculpted upper finial counterweight at Z = 7.45..7.82
-    _add_box(bm, (wx, -0.06, 7.62), (0.48, 0.48, 0.40), mat_idx=2, bevel=0.04)
-    _add_box(bm, (wx, -0.06, 7.18), (0.40, 0.40, 0.20), mat_idx=3, bevel=0.025)
-    # Grip guard collars bracketing the gauntlet hold (Z = 2.05..2.85)
+    # Long octagonal ceremonial iron shaft (Z = 2.00..7.60)
+    _add_prism(bm, (wx, -0.06, 4.80), 0.15, 0.15, 5.60, segments=8, mat_idx=0)
+    # Tall sculpted upper finial counterweight reaching Z = 7.82
+    _add_box(bm, (wx, -0.06, 7.62), (0.42, 0.42, 0.40), mat_idx=2, bevel=0.04, taper_top=(0.60, 0.60))
+    _add_box(bm, (wx, -0.06, 7.18), (0.38, 0.38, 0.18), mat_idx=3, bevel=0.02)
+    # Grip guard collars bracketing gauntlet hold
     _add_box(bm, (wx, -0.06, 2.95), (0.44, 0.44, 0.22), mat_idx=2, bevel=0.025)
-    _add_box(bm, (wx, -0.06, 1.95), (0.44, 0.44, 0.22), mat_idx=2, bevel=0.025)
-
-    # Massive double-flanged monumental ceremonial striking bar head (Z = 0.12..1.85)
-    _add_box(bm, (wx, -0.06, 0.98), (0.94, 1.12, 1.66), mat_idx=1, bevel=0.07)
-    _add_box(bm, (wx, -0.64, 0.98), (0.76, 0.22, 1.44), mat_idx=2, bevel=0.03)
-    _add_box(bm, (wx, 0.52, 0.98), (0.76, 0.22, 1.44), mat_idx=2, bevel=0.03)
-    _add_box(bm, (wx, -0.06, 0.22), (0.86, 0.98, 0.20), mat_idx=2, bevel=0.025)
+    # Wide forged crossbar yoke splitting into twin ceremonial prongs (distinct from VaultWarden's cube maul!)
+    _add_box(bm, (wx, -0.06, 2.16), (0.96, 0.54, 0.28), mat_idx=2, bevel=0.03)
+    # Twin parallel tapered gothic iron prongs descending to Z = 0.12
+    for offset in (-0.34, 0.34):
+        _add_box(
+            bm,
+            (wx + offset, -0.06, 1.12),
+            (0.24, 0.46, 2.00),
+            mat_idx=1,
+            bevel=0.035,
+            taper_top=(1.08, 1.05),
+        )
+        # Bevelled front (-Y) edge flange on each prong
+        _add_box(bm, (wx + offset, -0.32, 1.12), (0.14, 0.12, 1.88), mat_idx=2, bevel=0.015)
 
     _apply_wear(bm, rng, amplitude=0.008)
     piv = pivot if pivot is not None else (side * 2.15, 0.0, 6.95)
     bar_obj = _finalize_mesh_object("SentinelBar", bm, piv, part_mats, col)
 
-    # Separate untextured pure-white WeaponGlow mesh (tinted dark at rest & gold on tells in Roblox).
-    # Includes front (-Y) face rune bar + wraparound collar bands so front-facing players clearly see tells!
+    # Separate untextured pure-white WeaponGlow energy core seated BETWEEN the twin prongs + front crossbar strip
+    # (dark in Studio at rest; glows gold clearly from the front on active tells).
     bm_glow = bmesh.new()
-    _add_box(bm_glow, (wx, -0.06, 1.84), (0.98, 1.18, 0.14), mat_idx=0, bevel=0.02)
-    _add_box(bm_glow, (wx, -0.74, 0.98), (0.64, 0.12, 1.28), mat_idx=0, bevel=0.02)
-    _add_box(bm_glow, (wx, -0.06, 2.26), (0.52, 0.58, 0.12), mat_idx=0, bevel=0.015)
+    _add_box(bm_glow, (wx, -0.06, 1.24), (0.28, 0.24, 1.54), mat_idx=0, bevel=0.02)
+    _add_box(bm_glow, (wx, -0.36, 2.16), (0.88, 0.12, 0.16), mat_idx=0, bevel=0.015)
     glow_obj = _finalize_mesh_object("WeaponGlow", bm_glow, piv, [mats["WeaponGlow"]], col)
 
     return bar_obj, glow_obj
