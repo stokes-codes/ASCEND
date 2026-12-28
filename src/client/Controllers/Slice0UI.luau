@@ -845,7 +845,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         billboard.Name = "ASCENDEnemyBar"
         billboard.AlwaysOnTop = true
         billboard.Size = UDim2.fromOffset(118, 34)
-        billboard.StudsOffset = Vector3.new(0, 3.4, 0)
+        -- The adornee is the head. A Stalker of height 3 gets 3.4, as before.
+        billboard.StudsOffset = Vector3.new(0, 3.4 * (tonumber(model:GetAttribute("BodyHeight")) or 3) / 3, 0)
         billboard.Adornee = adornee
         billboard.Parent = gui
         local nameLabel = createText(billboard, "Name", Theme.enemyDisplayName(enemy.archetypeId), 11)
@@ -1628,7 +1629,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         setCombat()
         if run.boss ~= nil then
             bossLabel.Text = "[BOSS] "
-                .. run.boss.name
+                .. Theme.enemyDisplayName(run.boss.name)
                 .. " "
                 .. UIState.formatNumber(run.boss.health)
                 .. "/"

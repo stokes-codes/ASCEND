@@ -1,36 +1,45 @@
 --!strict
--- HollowStalker body: server-owned Humanoid, readable tells, and ART-02 visual dressing.
+-- The body of every enemy, built from its BodyPlan: server-owned Humanoid, readable tells, and visual dressing.
 -- TellShape geometry, pose welds, fade time and combat collision stay on the greybox contract.
 local TweenService = game:GetService("TweenService")
 
 local StalkerLook = require("../../Art/StalkerLook")
 local Theme = require("../../Art/Theme")
 local VfxPool = require("../../Art/VfxPool")
+local BodyPlans = require("../BodyPlans")
 local StalkerPose = require("../StalkerPose")
+local TellParts = require("./TellParts")
 local TellShape = require("../TellShape")
 
-local ROOT_HEIGHT = 3
 local FADE_SECONDS = Theme.deathFadeSeconds
-local CHARCOAL = Color3.fromRGB(Theme.palette.stalkerBody.r, Theme.palette.stalkerBody.g, Theme.palette.stalkerBody.b)
 local GOLD = Color3.fromRGB(Theme.palette.tellGold.r, Theme.palette.tellGold.g, Theme.palette.tellGold.b)
 local OUTLINE = Color3.fromRGB(Theme.palette.tellOutline.r, Theme.palette.tellOutline.g, Theme.palette.tellOutline.b)
-local CHEST_SIZE = Vector3.new(0.7, 0.7, 0.2)
 local pools: { [Instance]: VfxPool.Pool } = {}
--- Both relative to the root.
-local HIP_HEIGHT = -1
-local SHOULDER = Vector3.new(1.45, 1.1, 0)
-local ARM_LENGTH = 3
-local LEG_LENGTH = 2
-local LEG_OFFSET = 0.43
 
 type Limb = { part: Part, weld: Weld }
 export type StalkerBody = {
     model: Model,
     root: Part,
     humanoid: Humanoid,
+    plan: BodyPlans.Plan,
     limbs: { [string]: Limb },
+    -- Pieces that a tell can light, with their look at rest.
+    lights: { [string]: { part: Part, color: Color3, material: Enum.Material } },
+    seal: Highlight?,
     markings: { BasePart },
 }
+
+local function vector(p: { number }): Vector3
+    return Vector3.new(p[1], p[2], p[3])
+end
+
+local function rgb(p: { number }): Color3
+    return Color3.fromRGB(p[1], p[2], p[3])
+end
+
+local function material(name: string): Enum.Material
+    return (Enum.Material :: any)[name]
+end
 
 local function addPart(model: Model, name: string, size: Vector3, offset: Vector3, color: Color3): Part
     local part = Instance.new("Part")
@@ -40,7 +49,6 @@ local function addPart(model: Model, name: string, size: Vector3, offset: Vector
     part.TopSurface = Enum.SurfaceType.Smooth
     part.BottomSurface = Enum.SurfaceType.Smooth
     part.CanCollide = false
-    part.Material = Enum.Material.Basalt
     part.CFrame = CFrame.new(offset)
     part.Parent = model
     return part
@@ -59,23 +67,45 @@ local function poolFor(parent: Instance): VfxPool.Pool
 	return created
 end
 
+-- Hangs on the limb, so the player's screen can move both together. LookLimb is for its fall.
+local function addDecor(model: Model, limb: Part, root: Part, piece: BodyPlans.Decor, collisionGroup: string): Part
+    local part = addPart(model, piece.name, vector(piece.size), Vector3.zero, rgb(piece.color))
+    local turn = piece.turn or { 0, 0, 0 }
+    part.Material = material(piece.material)
+    part.CollisionGroup = collisionGroup
+    part.CanQuery = false
+    part.CanTouch = false
+    part.Massless = true
+    part.CFrame = root.CFrame * CFrame.new(vector(piece.at)) * CFrame.Angles(math.rad(turn[1]), math.rad(turn[2]), math.rad(turn[3]))
+    part:SetAttribute("LookLimb", limb.Name)
+    local weld = Instance.new("Weld")
+    weld.Name = "LookWeld"
+    weld.Part0 = limb
+    weld.Part1 = part
+    weld.C0 = limb.CFrame:Inverse() * part.CFrame
+    weld.Parent = part
+    return part
+end
+
 local function create(enemyId: string, archetypeId: string, floorPosition: Vector3, collisionGroup: string, parent: Instance): StalkerBody
+    local plan = BodyPlans[archetypeId]
+    local color = rgb(plan.color)
     local model = Instance.new("Model")
     model.Name = archetypeId
     model:SetAttribute("EnemyId", enemyId)
     model:SetAttribute("ArchetypeId", archetypeId)
 
-    local root = addPart(model, "HumanoidRootPart", Vector3.new(2, 2, 1), Vector3.zero, CHARCOAL)
+    -- For the player's screen, which moves the limbs around the same hip.
+    model:SetAttribute("HipHeight", plan.hip)
+    model:SetAttribute("BodyHeight", plan.height)
+
+    local root = addPart(model, "HumanoidRootPart", vector(plan.root), Vector3.zero, color)
     root.Transparency = 1
     root.CanCollide = true
-    addPart(model, "Torso", Vector3.new(2, 2.4, 1), Vector3.new(0, 0.2, 0), CHARCOAL)
-    addPart(model, "Head", Vector3.new(1.1, 1.2, 1.1), Vector3.new(0, 2.1, -0.2), CHARCOAL)
-    addPart(model, "LeftArm", Vector3.new(0.7, 3, 0.7), Vector3.new(-1.45, -0.4, 0), CHARCOAL)
-    addPart(model, "RightArm", Vector3.new(0.7, 3, 0.7), Vector3.new(1.45, -0.4, 0), CHARCOAL)
-    addPart(model, "LeftLeg", Vector3.new(0.75, LEG_LENGTH, 0.9), Vector3.new(-LEG_OFFSET, -2, 0), CHARCOAL)
-    addPart(model, "RightLeg", Vector3.new(0.75, LEG_LENGTH, 0.9), Vector3.new(LEG_OFFSET, -2, 0), CHARCOAL)
-    local chest = addPart(model, "Chest", CHEST_SIZE, Vector3.new(0, 0.5, -0.5), GOLD)
-    chest.Material = Enum.Material.Neon
+    for name, limb in plan.limbs do
+        local part = addPart(model, name, vector(limb.size), vector(limb.at), if name == "Chest" then rgb(plan.chestColor) else color)
+        part.Material = if name == "Chest" then Enum.Material.Neon else material(plan.material)
+    end
     local limbs: { [string]: Limb } = {}
     for _, part in model:GetChildren() do
         if part:IsA("Part") then
@@ -94,7 +124,7 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
 
     local humanoid = Instance.new("Humanoid")
     humanoid.RigType = Enum.HumanoidRigType.R15
-    humanoid.HipHeight = ROOT_HEIGHT - root.Size.Y / 2
+    humanoid.HipHeight = plan.height - root.Size.Y / 2
     humanoid.RequiresNeck = false
     humanoid.BreakJointsOnDeath = false
     humanoid.WalkSpeed = 0
@@ -106,58 +136,94 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     humanoid.Parent = model
 
     model.PrimaryPart = root
-    model:PivotTo(CFrame.new(floorPosition + Vector3.yAxis * ROOT_HEIGHT))
+    model:PivotTo(CFrame.new(floorPosition + Vector3.yAxis * plan.height))
     model.Parent = parent
-    StalkerLook.apply(model, root, collisionGroup)
+    local lights = {}
+    if archetypeId == "HollowStalker" then
+        StalkerLook.apply(model, root, collisionGroup)
+    else
+        for _, piece in plan.decor do
+            local part = addDecor(model, limbs[piece.limb].part, root, piece, collisionGroup)
+            lights[piece.name] = { part = part, color = part.Color, material = part.Material }
+        end
+    end
     StalkerLook.playMaterialize(model)
     poolFor(parent).playSpawnAsh(floorPosition)
     root:SetNetworkOwner(nil)
-    return { model = model, root = root, humanoid = humanoid, limbs = limbs, markings = {} }
+    return {
+        model = model, root = root, humanoid = humanoid, plan = plan, limbs = limbs, lights = lights, seal = nil, markings = {},
+    }
 end
 
 -- Where each part sits relative to the root.
-local function getOffsets(pose: StalkerPose.Pose): { [string]: CFrame }
-    local hip = CFrame.new(0, HIP_HEIGHT, 0)
+local function getOffsets(plan: BodyPlans.Plan, pose: StalkerPose.Pose): { [string]: CFrame }
+    local hip = CFrame.new(0, plan.hip, 0)
     local upper = hip * CFrame.new(0, -pose.drop, 0) * CFrame.Angles(math.rad(pose.lean), 0, 0) * hip:Inverse()
-    local function arm(side: number): CFrame
+    local function arm(side: number, own: StalkerPose.Arm?): CFrame
+        local raise = if own then own.raise else pose.armRaise
+        local spread = if own then own.spread else pose.armSpread
         return upper
-            * CFrame.new(SHOULDER.X * side, SHOULDER.Y, 0)
-            * CFrame.Angles(math.rad(pose.armRaise), 0, math.rad(pose.armSpread) * side)
-            * CFrame.new(0, -ARM_LENGTH / 2, 0)
+            * CFrame.new(plan.shoulder[1] * side, plan.shoulder[2], 0)
+            * CFrame.Angles(math.rad(raise), 0, math.rad(spread) * side)
+            * CFrame.new(0, -plan.armLength / 2, 0)
     end
     -- A spread leg reaches less far down, so its top sinks until the foot is back on the floor.
     local spread = math.rad(pose.legSpread)
-    local legTop = HIP_HEIGHT - LEG_LENGTH * (1 - math.cos(spread))
+    local legTop = plan.hip - plan.legLength * (1 - math.cos(spread))
     local function leg(side: number): CFrame
-        return CFrame.new(LEG_OFFSET * side, legTop, 0)
+        return CFrame.new(plan.legOffset * side, legTop, 0)
             * CFrame.Angles(0, 0, spread * side)
-            * CFrame.new(0, -LEG_LENGTH / 2, 0)
+            * CFrame.new(0, -plan.legLength / 2, 0)
     end
     return {
-        Torso = upper * CFrame.new(0, 0.2, 0),
-        Head = upper * CFrame.new(0, 2.1, -0.2),
-        Chest = upper * CFrame.new(0, 0.5, -0.5),
-        LeftArm = arm(-1),
-        RightArm = arm(1),
+        Torso = upper * CFrame.new(vector(plan.limbs.Torso.at)),
+        Head = upper * CFrame.new(vector(plan.limbs.Head.at)),
+        Chest = upper * CFrame.new(vector(plan.limbs.Chest.at)),
+        LeftArm = arm(-1, pose.left),
+        RightArm = arm(1, pose.right),
         LeftLeg = leg(-1),
         RightLeg = leg(1),
     }
 end
 
+local function setSeal(body: StalkerBody, sealed: boolean)
+    if sealed and not body.seal then
+        local seal = Instance.new("Highlight")
+        seal.Name = "Sealed"
+        seal.FillColor = rgb(body.plan.chestColor)
+        seal.FillTransparency = 0.72
+        seal.OutlineColor = rgb(body.plan.chestColor)
+        seal.OutlineTransparency = 0.1
+        seal.DepthMode = Enum.HighlightDepthMode.Occluded
+        seal.Parent = body.model
+        body.seal = seal
+    elseif body.seal and not sealed then
+        body.seal:Destroy()
+        body.seal = nil
+    end
+end
+
 local function pose(body: StalkerBody, poseId: StalkerPose.PoseId)
-    local target = StalkerPose[poseId]
+    local plan, target = body.plan, StalkerPose[poseId]
     local blend = TweenInfo.new(target.blend, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-    for name, offset in getOffsets(target) do
+    for name, offset in getOffsets(plan, target) do
         TweenService:Create(body.limbs[name].weld, blend, { C0 = offset }):Play()
     end
+    local color = rgb(plan.color)
     for _, name in { "LeftArm", "RightArm" } do
         local arm = body.limbs[name].part
-        arm.Color = if target.armsGlow then GOLD else CHARCOAL
-        arm.Material = if target.armsGlow then Enum.Material.Neon else Enum.Material.Basalt
+        arm.Color = if target.armsGlow then GOLD else color
+        arm.Material = if target.armsGlow then Enum.Material.Neon else material(plan.material)
     end
+    for name, light in body.lights do
+        local isOn = target.glow ~= nil and table.find(target.glow, name) ~= nil
+        light.part.Color = if isOn then GOLD else light.color
+        light.part.Material = if isOn then Enum.Material.Neon else light.material
+    end
+    setSeal(body, target.sealed == true)
     TweenService:Create(body.limbs.Chest.part, blend, {
-        Color = CHARCOAL:Lerp(GOLD, target.chestGlow),
-        Size = CHEST_SIZE * target.chestScale,
+        Color = color:Lerp(rgb(plan.chestColor), target.chestGlow),
+        Size = vector(plan.limbs.Chest.size) * target.chestScale,
     }):Play()
 end
 
@@ -171,7 +237,7 @@ end
 local function addStrip(body: StalkerBody, shape: TellShape.Strip)
     local cf = body.root.CFrame
         * CFrame.Angles(0, math.rad(shape.degrees), 0)
-        * CFrame.new(0, 0.1 - ROOT_HEIGHT, -(shape.from + shape.to) / 2)
+        * CFrame.new(0, 0.1 - body.plan.height, -(shape.from + shape.to) / 2)
     -- Dark outline sits under the gold strip. TellShape width, reach and arc stay unchanged.
     local outline = Instance.new("Part")
     outline.Name = "TellOutline"
@@ -204,7 +270,8 @@ local function addStrip(body: StalkerBody, shape: TellShape.Strip)
     table.insert(body.markings, strip)
 end
 
-local function showTell(body: StalkerBody, tellId: string)
+-- `duration` is the time until the attack lands.
+local function showTell(body: StalkerBody, tellId: string, duration: number)
 	-- Cancel spawn fade tweens before a tell so pose and arm glow stay readable.
 	StalkerLook.finishMaterialize(body.model)
 	StalkerLook.startIdle(body.model)
@@ -212,10 +279,19 @@ local function showTell(body: StalkerBody, tellId: string)
     for _, shape in TellShape.strips(tellId) do
         addStrip(body, shape)
     end
+    local radius = TellShape.circle(tellId)
+    local parent = body.model.Parent
+    if radius and parent then
+        local ground = body.root.Position - Vector3.yAxis * body.plan.height
+        for _, part in TellParts.ring(ground, radius, duration, parent) do
+            table.insert(body.markings, part)
+        end
+    end
 end
 
 local function remove(body: StalkerBody, died: boolean)
     clearMarkings(body)
+    setSeal(body, false)
     if not died then
         StalkerLook.cleanup(body.model)
         body.model:Destroy()

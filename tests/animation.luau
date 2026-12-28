@@ -188,6 +188,50 @@ test("a tell stays the server pose, with no leftover slash or slam", function()
     end
 end)
 
+local NEW_ATTACKS: { [string]: string } = {
+    CantorBolt = "CantorRecover", CantorHymn = "CantorRecover", WardenSlam = "WardenRecover", WardenSweep = "WardenRecover",
+    SentinelCleave = "SentinelRecover", SentinelPulse = "SentinelRecover", SentinelGlyph = "SentinelRecover", SentinelRush = "SentinelRecover",
+}
+test("the other enemies hold their wind-ups, guard and kneel as still as the Stalker does", function()
+    local poses = { "WardenGuard", "SentinelKneel", "CantorRetreat" }
+    for tell in NEW_ATTACKS do
+        table.insert(poses, tell)
+    end
+    for _, tell in poses do
+        local state = StalkerMotion.new(1)
+        play(state, 1, { speed = SPEED })
+        play(state, math.max(StalkerPose[tell].blend, 0.19), { pose = tell })
+        StalkerMotion.flinch(state)
+        for _, frame in play(state, 0.5, { pose = tell, speed = 30 }) do
+            for _, part in STALKER_PARTS do
+                near(frame[part], 0, 1e-6, `{tell} {part}`)
+            end
+        end
+    end
+end)
+
+test("every new attack strikes when it lands, then comes to rest without a jump", function()
+    for tell, recover in NEW_ATTACKS do
+        local state = StalkerMotion.new(1)
+        play(state, 0.7, { pose = tell })
+        local frames = play(state, 0.12, { pose = recover })
+        local most = 0
+        for _, part in STALKER_PARTS do
+            most = math.max(most, peak(frames, part))
+        end
+        check(most > 15, `{tell} strikes with {most} degrees`)
+        for _, frame in play(state, 0.9, { pose = recover }) do
+            table.insert(frames, frame)
+        end
+        for index = 2, #frames do
+            for _, part in STALKER_PARTS do
+                local change = math.abs(frames[index][part] - frames[index - 1][part])
+                check(change <= 14, `{tell} {part} jumped {change}`)
+            end
+        end
+    end
+end)
+
 test("reduced motion halves the swipe and lunge follow-through", function()
     local function recover(tell: string, reduced: boolean): { any }
         local state = StalkerMotion.new(1)

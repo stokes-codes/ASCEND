@@ -1,5 +1,5 @@
 --!strict
--- Puts StalkerMotion on every Stalker, on this screen only. The server moves Weld.C0 for its poses and this moves
+-- Puts StalkerMotion on every enemy, on this screen only. The server moves Weld.C0 for its poses and this moves
 -- Weld.C1, so neither overwrites the other. It never moves the root, which is what hits are measured from.
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
@@ -8,8 +8,8 @@ local Workspace = game:GetService("Workspace")
 local StalkerSkin = require(script.Parent.Parent.Art.StalkerSkin)
 local StalkerMotion = require(script.Parent.StalkerMotion)
 
--- Height of the hip above the root, as in StalkerBody.
-local HIP = CFrame.new(0, -1, 0)
+-- The motion is drawn for a Stalker, whose root floats this high. A taller body moves in proportion.
+local STALKER_HEIGHT = 3
 -- The server fades a dead body over this time.
 local FALL_SECONDS = 0.4
 -- Faster than any walk is a teleport.
@@ -22,6 +22,9 @@ type Fallen = { offset: CFrame, name: string, limb: Limb?, limbOffset: CFrame }
 type Fall = { startedAt: number, root: CFrame, parts: { [BasePart]: Fallen } }
 type Actor = {
     root: BasePart,
+    -- Where the hip is from the root, and how many times taller than a Stalker the body is. Both from BodyPlans.
+    hip: CFrame,
+    scale: number,
     limbs: { [string]: Limb },
     state: StalkerMotion.State,
     position: Vector3,
@@ -52,6 +55,8 @@ local function newActor(model: Model): Actor?
     seeds += 1
     return {
         root = root,
+        hip = CFrame.new(0, tonumber(model:GetAttribute("HipHeight")) or -1, 0),
+        scale = (tonumber(model:GetAttribute("BodyHeight")) or STALKER_HEIGHT) / STALKER_HEIGHT,
         limbs = limbs,
         state = StalkerMotion.new(seeds),
         position = root.Position,
@@ -61,12 +66,12 @@ local function newActor(model: Model): Actor?
     }
 end
 
-local function upperBody(motion: StalkerMotion.Motion): CFrame
-    return CFrame.new(0, motion.rise - motion.drop, 0)
-        * HIP
+local function upperBody(actor: Actor, motion: StalkerMotion.Motion): CFrame
+    return CFrame.new(0, (motion.rise - motion.drop) * actor.scale, 0)
+        * actor.hip
         * CFrame.Angles(0, math.rad(motion.yaw), 0)
         * CFrame.Angles(math.rad(motion.pitch), 0, math.rad(motion.roll))
-        * HIP:Inverse()
+        * actor.hip:Inverse()
 end
 
 -- Turns a limb around the end that joins the body.
@@ -91,7 +96,7 @@ local function limbSwing(name: string, part: BasePart, motion: StalkerMotion.Mot
 end
 
 local function show(actor: Actor, model: Model, motion: StalkerMotion.Motion)
-    local upper, lower = upperBody(motion), CFrame.new(0, motion.rise, 0)
+    local upper, lower = upperBody(actor, motion), CFrame.new(0, motion.rise * actor.scale, 0)
     for name, limb in actor.limbs do
         local pose = limb.weld.C0
         -- Part = Root * C0 * C1:Inverse(), and the part should end up at Root * body * C0 * swing.
@@ -125,7 +130,7 @@ local function fall(actor: Actor, model: Model, now: number)
     end
     local falling = current :: Fall
     local motion = StalkerMotion.collapse((now - falling.startedAt) / FALL_SECONDS)
-    local upper = upperBody(motion)
+    local upper = upperBody(actor, motion)
     for part, fallen in falling.parts do
         local limb, limbOffset = fallen.limb, fallen.limbOffset
         if not limb then
@@ -168,7 +173,7 @@ local function step(deltaTime: number)
         actor.speed += ((if speed > MAX_SPEED then 0 else speed) - actor.speed) * math.min(deltaTime * 10, 1)
         local input = actor.input
         input.deltaTime = deltaTime
-        input.speed = actor.speed
+        input.speed = actor.speed / actor.scale
         local pose = model:GetAttribute("Pose")
         input.pose = if type(pose) == "string" then pose else "Idle"
         input.age = serverNow - (tonumber(model:GetAttribute("SpawnedAt")) or -math.huge)

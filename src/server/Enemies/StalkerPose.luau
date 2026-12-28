@@ -1,7 +1,9 @@
 --!strict
--- Greybox poses for each thing a Stalker does, from docs/SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md.
+-- Greybox poses for each thing an enemy does, from docs/SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md and
+-- docs/MILESTONE_1_FIVE_FLOOR.md.
 -- The brief describes them in words. The numbers here are placeholders until real animation exists.
-export type PoseId = "Idle" | "StalkerSwipe" | "StalkerLunge" | "StalkerRecover" | "Stagger"
+export type PoseId = string
+export type Arm = { raise: number, spread: number }
 export type Pose = {
     -- Upper body tilt in degrees. Positive leans back, negative bends forward.
     lean: number,
@@ -13,6 +15,13 @@ export type Pose = {
     -- Degrees each leg swings out to its side. The feet stay on the floor.
     legSpread: number,
     armsGlow: boolean,
+    -- One arm that differs from armRaise and armSpread. The right one holds the weapon, the left one the shield.
+    left: Arm?,
+    right: Arm?,
+    -- Parts of BodyPlans that light up in tell gold.
+    glow: { string }?,
+    -- Nothing gets through. The body shows an outline.
+    sealed: boolean?,
     -- 1 is the resting chest light, 0 is out.
     chestGlow: number,
     chestScale: number,
@@ -42,6 +51,77 @@ local poses: { [PoseId]: Pose } = {
     Stagger = {
         lean = -30, drop = 0.4, armRaise = 30, armSpread = 0, legSpread = 37,
         armsGlow = false, chestGlow = 0.3, chestScale = 0.8, blend = 0.1,
+    },
+
+    -- Hands together in front, gathering the bolt.
+    CantorBolt = {
+        lean = 6, drop = 0, armRaise = 78, armSpread = -14, legSpread = 0,
+        armsGlow = true, chestGlow = 1, chestScale = 1.2, blend = 0.25,
+    },
+    CantorHymn = {
+        lean = 14, drop = 0, armRaise = 158, armSpread = 24, legSpread = 0,
+        armsGlow = true, chestGlow = 1, chestScale = 1.5, blend = 0.3,
+    },
+    CantorRetreat = {
+        lean = -18, drop = 0.4, armRaise = 45, armSpread = 34, legSpread = 14,
+        armsGlow = false, chestGlow = 0.5, chestScale = 1, blend = 0.2,
+    },
+    CantorRecover = {
+        lean = -14, drop = 0.2, armRaise = 92, armSpread = 6, legSpread = 0,
+        armsGlow = false, chestGlow = 0.2, chestScale = 1, blend = 0.12,
+    },
+
+    WardenSlam = {
+        lean = 18, drop = 0, armRaise = 0, armSpread = 0, legSpread = 10,
+        left = { raise = 38, spread = 22 }, right = { raise = 168, spread = 6 }, glow = { "WeaponGlow" },
+        armsGlow = false, chestGlow = 1, chestScale = 1.2, blend = 0.3,
+    },
+    WardenSweep = {
+        lean = -4, drop = 0.3, armRaise = 0, armSpread = 0, legSpread = 20,
+        left = { raise = 24, spread = 10 }, right = { raise = 40, spread = 84 }, glow = { "WeaponGlow" },
+        armsGlow = false, chestGlow = 1, chestScale = 1, blend = 0.25,
+    },
+    WardenGuard = {
+        lean = -8, drop = 0.35, armRaise = 0, armSpread = 0, legSpread = 12,
+        left = { raise = 82, spread = -28 }, right = { raise = -12, spread = 12 }, glow = { "ShieldGlow" },
+        armsGlow = false, chestGlow = 0.4, chestScale = 0.8, blend = 0.2,
+    },
+    WardenRecover = {
+        lean = -30, drop = 0.5, armRaise = 0, armSpread = 0, legSpread = 12,
+        left = { raise = 12, spread = 16 }, right = { raise = 52, spread = -18 },
+        armsGlow = false, chestGlow = 0.2, chestScale = 1, blend = 0.14,
+    },
+
+    SentinelCleave = {
+        lean = 10, drop = 0, armRaise = 0, armSpread = 0, legSpread = 10,
+        left = { raise = 12, spread = 16 }, right = { raise = 96, spread = 58 }, glow = { "WeaponGlow" },
+        armsGlow = false, chestGlow = 1, chestScale = 1.1, blend = 0.3,
+    },
+    SentinelPulse = {
+        lean = 16, drop = 0, armRaise = 0, armSpread = 0, legSpread = 14,
+        left = { raise = 124, spread = 20 }, right = { raise = 166, spread = 4 }, glow = { "WeaponGlow" },
+        armsGlow = false, chestGlow = 1, chestScale = 1.4, blend = 0.35,
+    },
+    -- It points at the spot.
+    SentinelGlyph = {
+        lean = 2, drop = 0, armRaise = 0, armSpread = 0, legSpread = 6,
+        left = { raise = 104, spread = 4 }, right = { raise = 22, spread = 12 }, glow = { "WeaponGlow" },
+        armsGlow = false, chestGlow = 1, chestScale = 1.6, blend = 0.3,
+    },
+    SentinelRush = {
+        lean = -32, drop = 0.9, armRaise = 0, armSpread = 0, legSpread = 8,
+        left = { raise = 46, spread = 8 }, right = { raise = -34, spread = 14 }, glow = { "WeaponGlow" },
+        armsGlow = false, chestGlow = 1, chestScale = 0.8, blend = 0.25,
+    },
+    SentinelRecover = {
+        lean = -28, drop = 0.6, armRaise = 0, armSpread = 0, legSpread = 10,
+        left = { raise = 14, spread = 14 }, right = { raise = 56, spread = -20 },
+        armsGlow = false, chestGlow = 0.2, chestScale = 1, blend = 0.12,
+    },
+    SentinelKneel = {
+        lean = -28, drop = 1.7, armRaise = 0, armSpread = 0, legSpread = 26,
+        left = { raise = 34, spread = 6 }, right = { raise = 62, spread = 4 }, sealed = true,
+        armsGlow = false, chestGlow = 0.15, chestScale = 0.7, blend = 0.35,
     },
 }
 for _, pose in poses do

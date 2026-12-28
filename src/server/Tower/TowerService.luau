@@ -116,14 +116,21 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         local revision = (revisions[player] or 0) + 1
         revisions[player] = revision
         run.enemies = deps.getSnapshots(run.encounterId)
+        local boss: EnemySnapshot? = nil
+        for _, enemy in run.enemies do
+            if enemy.isBoss and run.phase == "Combat" then
+                boss = enemy
+            end
+        end
         deps.onRunChanged(player, {
             version = 1,
             revision = revision,
             runId = run.id,
             floor = run.floor,
-            phase = run.phase,
+            phase = if boss then "Boss" else run.phase,
             encounterId = run.encounterId,
             enemies = run.enemies,
+            boss = if boss then { name = boss.archetypeId, health = boss.health, maxHealth = boss.maxHealth } else nil,
             returnsAt = if run.phase == "Cleared" and run.goesHome then run.leavesAt else nil,
         })
     end

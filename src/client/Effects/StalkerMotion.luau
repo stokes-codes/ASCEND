@@ -1,8 +1,8 @@
 --!strict
--- The movement a Stalker shows between and on top of the server's poses: breathing, walking, an idle-to-hunt alert,
+-- The movement an enemy shows between and on top of the server's poses: breathing, walking, an idle-to-hunt alert,
 -- follow-through, stagger, hits, rising and falling. Plain numbers, no Roblox instances. StalkerAnimator puts them
 -- on the body. A tell belongs to the server: a hit flinch stops at once, and the other added motion fades to 0
--- while one is shown. The strike itself is the server's blend into StalkerRecover. This file draws the slash or
+-- while one is shown. The strike itself is the server's blend into the recover pose. This file draws the slash or
 -- slam on top of that.
 local MotionMath = require("./MotionMath")
 
@@ -28,6 +28,18 @@ local ALERT_SECONDS = 0.32
 local ALERT_IN = 0.08
 local HUNT_SPEED = 2
 local STILL_WALK = 0.22
+
+-- What rides on the recover pose after each tell. Anything else gets the swipe.
+local STRIKES: { [string]: string } = {
+    StalkerLunge = "lunge", SentinelRush = "lunge",
+    WardenSlam = "slam", SentinelPulse = "slam",
+    CantorBolt = "cast", CantorHymn = "cast", SentinelGlyph = "cast",
+}
+-- The poses in which a body may move on its own. In all others it holds what the server shows.
+local LOOSE: { [string]: boolean } = {
+    Idle = true, Stagger = true, StalkerRecover = true, CantorRecover = true, WardenRecover = true, SentinelRecover = true,
+}
+local RECOVER = "Recover$"
 
 export type Motion = {
     -- Upper body in degrees. Positive pitch leans back, like `lean` in StalkerPose.
@@ -117,28 +129,55 @@ local function lunge(motion: Motion, live: number, stand: number, scale: number)
     motion.rightLeg += 12 * live * scale
 end
 
+-- One weapon arm comes down from above and the body goes with it.
+local function slam(motion: Motion, live: number, stand: number, scale: number)
+    motion.pitch += (-20 * live + 12 * stand) * scale
+    motion.drop += 0.5 * live * scale
+    motion.yaw += 10 * live * scale
+    motion.head -= 8 * live * scale
+    motion.rightArm -= 30 * live * scale
+    motion.rightArmYaw += 12 * live * scale
+    motion.leftArm -= 22 * live * scale
+    motion.leftArmRoll -= 12 * live * scale
+    motion.leftLeg += 12 * live * scale
+    motion.rightLeg -= 10 * live * scale
+end
+
+-- Both hands push forward and the body gives a little.
+local function cast(motion: Motion, live: number, stand: number, scale: number)
+    motion.pitch += (-12 * live + 8 * stand) * scale
+    motion.head += 8 * live * scale
+    motion.leftArm += 22 * live * scale
+    motion.rightArm += 22 * live * scale
+    motion.leftArmRoll -= 10 * live * scale
+    motion.rightArmRoll += 10 * live * scale
+    motion.leftLeg += 8 * live * scale
+    motion.rightLeg -= 8 * live * scale
+end
+
 local function step(state: State, input: Input): Motion
     local deltaTime = input.deltaTime
     if input.pose ~= state.pose then
         state.before, state.pose = state.pose, input.pose
-        if input.pose == "StalkerRecover" then
+        if string.find(input.pose, RECOVER) then
             state.recover, state.recoverAge = 1, 0
-            state.attack = if state.before == "StalkerLunge" then "StalkerLunge" else "StalkerSwipe"
+            state.attack = if STRIKES[state.before] then state.before else "StalkerSwipe"
         elseif input.pose == "Stagger" then
             state.stagger, state.staggerAge = 1, 0
         end
     end
     local idle = state.pose == "Idle"
-    local isTell = state.pose == "StalkerSwipe" or state.pose == "StalkerLunge"
+    local isRecover = string.find(state.pose, RECOVER) ~= nil
+    local isTell = not LOOSE[state.pose]
     local fade = deltaTime / FADE_OUT
     state.time += deltaTime
-    if state.pose == "StalkerRecover" then
+    if isRecover then
         state.recoverAge += deltaTime
     end
     state.staggerAge += deltaTime
     state.flinchAge += deltaTime
     state.free = MotionMath.approach(state.free, if idle then 1 else 0, if idle then deltaTime / FADE_IN else fade)
-    if state.pose ~= "StalkerRecover" then
+    if not isRecover then
         state.recover = math.max(0, state.recover - fade)
     end
     if state.pose ~= "Stagger" then
@@ -205,8 +244,13 @@ local function step(state: State, input: Input): Motion
     if state.recover > 0 then
         local live, stand = recoverShape(state.recoverAge)
         local scale = state.recover * (if input.reduced then 0.5 else 1)
-        if state.attack == "StalkerLunge" then
+        local strike = STRIKES[state.attack]
+        if strike == "lunge" then
             lunge(motion, live, stand, scale)
+        elseif strike == "slam" then
+            slam(motion, live, stand, scale)
+        elseif strike == "cast" then
+            cast(motion, live, stand, scale)
         else
             swipe(motion, live, stand, scale)
         end

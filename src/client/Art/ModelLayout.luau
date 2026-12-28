@@ -24,6 +24,17 @@ local meshes: { [string]: number } = {
     Stalker_RightForearm = 86885841387682,
     Stalker_RightLeg = 74252152613415,
     Stalker_Torso = 92560675224764,
+    Warden_Chest = 77440651162493,
+    Warden_Head = 118299772627195,
+    Warden_LeftArm = 105675205834376,
+    Warden_LeftLeg = 74759972572124,
+    Warden_RightArm = 114881272327538,
+    Warden_RightLeg = 97309920059234,
+    Warden_ShieldGlow = 130133275018498,
+    Warden_Torso = 70926380247435,
+    Warden_VaultMaul = 113077306521638,
+    Warden_VaultShield = 79668890388472,
+    Warden_WeaponGlow = 120607656880089,
 }
 
 -- The rest places from StalkerBody, from its root, which is `rootHeight` above the floor.
@@ -51,6 +62,37 @@ local stalker: { [string]: StalkerPiece } = {
     RightForearm = { limb = "RightArm", offset = { 0.145, -0.54, -0.162 }, glows = true },
     LeftLeg = { limb = "LeftLeg", offset = { 0.03, 0.185, -0.051 }, glows = false },
     RightLeg = { limb = "RightLeg", offset = { -0.03, 0.185, -0.051 }, glows = false },
+}
+
+-- The artist's sides are swapped here as well: the maul is in the right hand and the shield on the left arm.
+-- `limb` names a part of BodyPlans, which may be a piece that hangs on a limb.
+local warden: { [string]: StalkerPiece } = {
+    Torso = { limb = "Torso", offset = { 0.005, -0.165, 0.041 }, glows = false },
+    Head = { limb = "Head", offset = { 0.002, 0, -0.057 }, glows = false },
+    Chest = { limb = "Chest", offset = { 0, 0, 0 }, glows = false },
+    LeftArm = { limb = "RightArm", offset = { 0.09, 0.25, 0.003 }, glows = false },
+    RightArm = { limb = "LeftArm", offset = { -0.088, 0.25, 0.001 }, glows = false },
+    LeftLeg = { limb = "RightLeg", offset = { 0.003, 0.061, -0.088 }, glows = false },
+    RightLeg = { limb = "LeftLeg", offset = { -0.001, 0.061, -0.089 }, glows = false },
+    VaultMaul = { limb = "Weapon", offset = { 0, -0.375, -0.004 }, glows = false },
+    VaultShield = { limb = "Shield", offset = { 0.005, 0, -0.001 }, glows = false },
+    WeaponGlow = { limb = "WeaponGlow", offset = { 0, 0, 0.01 }, glows = true },
+    ShieldGlow = { limb = "ShieldGlow", offset = { -0.08, 0, 0 }, glows = true },
+}
+
+-- Every enemy with a model, by archetype. The others show the parts from BodyPlans.
+-- `prefix` starts the mesh names. `looks` names the pieces that do not have the look of `look`.
+-- `chestHeight` is the chest light at rest, which a tell makes larger.
+export type Enemy = { prefix: string, look: string, looks: { [string]: string }, chestHeight: number, pieces: { [string]: StalkerPiece } }
+local enemies: { [string]: Enemy } = {
+    HollowStalker = {
+        prefix = "Stalker_", look = "Stalker", looks = { Eyes = "Eyes", Chest = "Chest" }, chestHeight = 0.7, pieces = stalker,
+    },
+    -- Its colors are in the mesh.
+    VaultWarden = {
+        prefix = "Warden_", look = "Painted", looks = { Chest = "ColdLight", WeaponGlow = "Unlit", ShieldGlow = "Unlit" },
+        chestHeight = 0.94, pieces = warden,
+    },
 }
 
 -- `look` is a set of textures or one of the plain materials in ModelLibrary.
@@ -105,5 +147,5 @@ end
 
 return table.freeze({
     meshes = meshes, rootHeight = rootHeight, limbRest = limbRest,
-    stalker = stalker, kinds = kinds, world = world, isReplaced = isReplaced,
+    stalker = stalker, enemies = enemies, kinds = kinds, world = world, isReplaced = isReplaced,
 })
