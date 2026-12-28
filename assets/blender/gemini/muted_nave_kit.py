@@ -95,17 +95,18 @@ PROVISIONAL_MARKERS = {
 }
 
 # Authoritative server-owned collision proxy volumes aligned with #101 solids + perimeter walls.
-COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float]], ...] = (
-    ("Proxy_Floor", (0.0, 0.0, -1.0), (52.0, 96.0, 2.0)),
-    ("Proxy_WestPew", (-16.0, 0.0, 1.0), (12.0, 4.0, 2.0)),
-    ("Proxy_EastPew", (16.0, 0.0, 1.0), (12.0, 4.0, 2.0)),
-    ("Proxy_EastCollapsedColumn", (16.0, 13.0, 2.0), (8.0, 10.0, 4.0)),
-    ("Proxy_DaisRamp", (0.0, 24.0, 1.0), (24.0, 8.0, 2.0)),
-    ("Proxy_NorthDais", (0.0, 38.0, 1.0), (52.0, 20.0, 2.0)),
-    ("Proxy_WestWall", (-27.0, 0.0, 12.0), (2.0, 96.0, 24.0)),
-    ("Proxy_EastWall", (27.0, 0.0, 12.0), (2.0, 96.0, 24.0)),
-    ("Proxy_NorthWall", (0.0, 49.0, 12.0), (56.0, 2.0, 24.0)),
-    ("Proxy_SouthWall", (0.0, -49.0, 12.0), (56.0, 2.0, 24.0)),
+# Tuple format: (name, centerBlender, sizeBlender, shape) where shape is "box" or "wedge_north_up".
+COLLISION_PROXIES: tuple[tuple[str, tuple[float, float, float], tuple[float, float, float], str], ...] = (
+    ("Proxy_Floor", (0.0, 0.0, -1.0), (52.0, 96.0, 2.0), "box"),
+    ("Proxy_WestPew", (-16.0, 0.0, 1.0), (12.0, 4.0, 2.0), "box"),
+    ("Proxy_EastPew", (16.0, 0.0, 1.0), (12.0, 4.0, 2.0), "box"),
+    ("Proxy_EastCollapsedColumn", (16.0, 13.0, 2.0), (8.0, 10.0, 4.0), "box"),
+    ("Proxy_DaisRamp", (0.0, 24.0, 1.0), (24.0, 8.0, 2.0), "wedge_north_up"),
+    ("Proxy_NorthDais", (0.0, 38.0, 1.0), (52.0, 20.0, 2.0), "box"),
+    ("Proxy_WestWall", (-27.0, 0.0, 12.0), (2.0, 96.0, 24.0), "box"),
+    ("Proxy_EastWall", (27.0, 0.0, 12.0), (2.0, 96.0, 24.0), "box"),
+    ("Proxy_NorthWall", (0.0, 49.0, 12.0), (56.0, 2.0, 24.0), "box"),
+    ("Proxy_SouthWall", (0.0, -49.0, 12.0), (56.0, 2.0, 24.0), "box"),
 )
 
 
@@ -135,7 +136,7 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
         size_studs=(52.0, 96.0, 2.0),
         collidable_proxy=True,
         planned_tris=180,
-        note="Matte #48454C Slate floor with low-contrast cracked plates & thin broken #C4963E aisle inlay; solid, zero pits.",
+        note="Matte #48454C Slate floor with low-contrast flagstone reliefs & continuous worn #C4963E aisle border; solid, zero pits.",
     ),
     ModuleDef(
         module_id="nave_arch_bay",
@@ -201,6 +202,14 @@ MODULAR_CATALOG: tuple[ModuleDef, ...] = (
         planned_tris=140,
         note="PR #92 storytelling prop: empty stone choir lectern + fallen split song-board beside dais steps.",
     ),
+    ModuleDef(
+        module_id="nave_north_wall",
+        category="Room",
+        size_studs=(52.0, 2.4, 24.0),
+        collidable_proxy=True,
+        planned_tris=320,
+        note="Closed gothic north choir apse wall behind the dais with three tall recessed blind lancet arches.",
+    ),
 )
 
 
@@ -209,6 +218,7 @@ def build_room_placements() -> list[Placement]:
     placements: list[Placement] = [
         Placement("NaveFloor", "nave_floor_slab", (0.0, 0.0, 0.0), 0.0, "VisualRoom"),
         Placement("NorthDais", "nave_dais_platform", (0.0, 38.0, 0.0), 0.0, "VisualRoom"),
+        Placement("NorthApseWall", "nave_north_wall", (0.0, 47.0, 0.0), 0.0, "VisualRoom"),
         Placement("SouthGate", "nave_south_gate", (0.0, -46.8, 0.0), 0.0, "VisualRoom"),
         Placement("EastCollapsedColumn", "nave_collapsed_column", (16.0, 13.0, 0.0), 0.0, "VisualRoom"),
         Placement("DaisLectern", "nave_empty_lectern", (0.0, 31.0, 2.0), 180.0, "LoreProps"),
@@ -264,12 +274,13 @@ def layout_summary() -> dict[str, Any]:
         "collisionProxies": [
             {
                 "name": name,
+                "shape": shape,
                 "centerBlender": list(center),
                 "sizeBlender": list(size),
                 "centerRoblox": blender_to_roblox_pos(center),
                 "sizeRoblox": [size[0], size[2], size[1]],
             }
-            for name, center, size in COLLISION_PROXIES
+            for name, center, size, shape in COLLISION_PROXIES
         ],
         "modules": [
             {
@@ -330,6 +341,35 @@ def _add_box(bm: Any, center: tuple[float, float, float], size: tuple[float, flo
             f.material_index = mat_idx
 
 
+def _add_wedge_north_up(
+    bm: Any,
+    center: tuple[float, float, float],
+    size: tuple[float, float, float],
+    mat_idx: int = 0,
+) -> None:
+    """Create a smooth walkable wedge rising from Z = z0 at south (-Y) to Z = z1 at north (+Y / Roblox -Z)."""
+    cx, cy, cz = center
+    hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+    z0, z1 = cz - hz, cz + hz
+    y0, y1 = cy - hy, cy + hy
+    v0 = bm.verts.new((cx - hx, y0, z0))
+    v1 = bm.verts.new((cx + hx, y0, z0))
+    v2 = bm.verts.new((cx + hx, y1, z0))
+    v3 = bm.verts.new((cx - hx, y1, z0))
+    v4 = bm.verts.new((cx + hx, y1, z1))
+    v5 = bm.verts.new((cx - hx, y1, z1))
+    faces = (
+        (v0, v3, v2, v1),  # bottom
+        (v0, v1, v4, v5),  # walkable north-rising slope
+        (v2, v3, v5, v4),  # north back vertical face (flush against dais)
+        (v0, v5, v3),      # west side triangle
+        (v1, v2, v4),      # east side triangle
+    )
+    for fv in faces:
+        f = bm.faces.new(fv)
+        f.material_index = mat_idx
+
+
 def _finalize_mesh(name: str, bm: Any, mats: Sequence[Any]) -> Any:
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(name + "_Mesh")
@@ -346,13 +386,19 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     """Construct all 9 reusable modular gothic meshes with bottom-center Z=0 origin."""
     meshes: dict[str, Any] = {}
 
-    # 1. Floor slab with subtle cracked plate reliefs and thin broken matte gold aisle inlay.
+    # 1. Floor slab with subtle flagstone reliefs and a continuous worn matte-gold gothic aisle border
+    #    (replaces center road-marking dashes per Claude 8142364873).
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, -1.0), (52.0, 96.0, 2.0), mat_idx=0)
-    for y in (-24.0, -8.0, 8.0, 24.0):
-        _add_box(bm, (0.0, y, 0.015), (0.38, 7.5, 0.03), mat_idx=2)
-    for x, y in ((-12.0, -6.0), (11.0, 14.0), (-8.0, 22.0), (9.0, -16.0)):
-        _add_box(bm, (x, y, 0.01), (4.8, 3.6, 0.02), (0.0, 0.0, 0.25), mat_idx=1)
+    # Continuous thin matte-gold runner borders framing the 20-stud central aisle (X = +/-9.6, Y = -40..+20).
+    for bx in (-9.6, 9.6):
+        _add_box(bm, (bx, -10.0, 0.012), (0.24, 60.0, 0.024), mat_idx=2)
+    # Subtle transverse threshold bars at south entry & ramp base.
+    _add_box(bm, (0.0, -40.0, 0.012), (19.44, 0.24, 0.024), mat_idx=2)
+    _add_box(bm, (0.0, 20.0, 0.012), (19.44, 0.24, 0.024), mat_idx=2)
+    # Low-contrast worn flagstone plates (subtle value shift, never tell-bright).
+    for x, y in ((-12.0, -6.0), (11.0, 14.0), (-8.0, 22.0), (9.0, -16.0), (-4.0, -28.0), (5.0, 6.0)):
+        _add_box(bm, (x, y, 0.008), (4.8, 3.6, 0.016), (0.0, 0.0, 0.12), mat_idx=1)
     meshes["nave_floor_slab"] = _finalize_mesh("nave_floor_slab", bm, [mats["floor"], mats["crack"], mats["gold"]])
 
     # 2. Pointed gothic wall arch bay (2.4 x 12.0 x 24.0).
@@ -399,13 +445,10 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     meshes["nave_collapsed_column"] = _finalize_mesh("nave_collapsed_column", bm, [mats["column"], mats["edge"]])
 
     # 7. North Cantor dais platform (52 x 20 x 2.0 centered at placement Y=+38 -> Y in [28, 48]
-    #    plus broad 24 x 8 south ramp centered at Y=+24 -> local Y in [-18, -10] climbing toward +Y / Roblox -Z).
+    #    plus smooth walkable 24 x 8 wedge ramp centered at Y=+24 -> local Y in [-18, -10] rising toward +Y / Roblox -Z).
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, 1.0), (52.0, 20.0, 2.0), mat_idx=0)
-    # Broad walkable south ramp (local Y = -18..-10 rising smoothly from Z=0 to Z=2.0).
-    for step in range(4):
-        frac = (step + 1) / 4.0
-        _add_box(bm, (0.0, -17.0 + step * 2.0, frac), (24.0, 2.0, frac * 2.0), mat_idx=1)
+    _add_wedge_north_up(bm, (0.0, -14.0, 1.0), (24.0, 8.0, 2.0), mat_idx=1)
     _add_box(bm, (0.0, -9.85, 2.01), (51.6, 0.30, 0.04), mat_idx=2)  # Thin matte dais rim inlay
     meshes["nave_dais_platform"] = _finalize_mesh("nave_dais_platform", bm, [mats["floor"], mats["edge"], mats["gold"]])
 
@@ -424,6 +467,21 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     # Fallen split song-board lying flat beside lectern.
     _add_box(bm, (2.2, 1.4, 0.08), (1.6, 1.1, 0.12), (0.0, 0.0, 0.35), mat_idx=1)
     meshes["nave_empty_lectern"] = _finalize_mesh("nave_empty_lectern", bm, [mats["lectern"], mats["edge"]])
+
+    # 10. Closed gothic north choir apse wall behind dais (52 x 2.4 x 24, 3 recessed tall blind lancet arches).
+    bm = bmesh.new()
+    _add_box(bm, (0.0, 0.6, 12.0), (52.0, 1.2, 24.0), mat_idx=0)  # Solid outer basalt enclosure
+    # Four heavy vertical buttress pilasters framing 3 tall choir lancet recesses.
+    for px in (-22.0, -8.0, 8.0, 22.0):
+        _add_box(bm, (px, -0.35, 12.0), (2.4, 1.4, 24.0), mat_idx=1)
+    # Pointed gothic arch heads over the 3 blind lancet bays.
+    for cx, span in ((-15.0, 11.0), (0.0, 13.0), (15.0, 11.0)):
+        half = span * 0.25
+        _add_box(bm, (cx - half, -0.4, 19.6), (span * 0.56, 1.2, 1.3), (0.0, 0.42, 0.0), mat_idx=1)
+        _add_box(bm, (cx + half, -0.4, 19.6), (span * 0.56, 1.2, 1.3), (0.0, -0.42, 0.0), mat_idx=1)
+    _add_box(bm, (0.0, -0.4, 23.2), (52.0, 1.6, 1.6), mat_idx=1)  # Continuous top cornice
+    _add_box(bm, (0.0, -0.45, 2.2), (50.0, 0.5, 0.4), mat_idx=2)  # Subtle matte gold dais-back trim
+    meshes["nave_north_wall"] = _finalize_mesh("nave_north_wall", bm, [mats["wall"], mats["edge"], mats["gold"]])
 
     return meshes
 
@@ -490,11 +548,18 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
         bpy.ops.object.mode_set(mode="OBJECT")
 
     # Separate simple greybox collision proxy volumes (all #101 solids + perimeter walls).
-    for pname, center, size in COLLISION_PROXIES:
+    # Hidden in renders and viewport so Proxy_Floor never Z-fights / turns the visual floor black!
+    cols["CollisionProxies"].hide_render = True
+    for pname, center, size, shape in COLLISION_PROXIES:
         bm = bmesh.new()
-        _add_box(bm, center, size)
+        if shape == "wedge_north_up":
+            _add_wedge_north_up(bm, center, size)
+        else:
+            _add_box(bm, center, size)
         pmesh = _finalize_mesh(pname, bm, [])
         pobj = bpy.data.objects.new(pname, pmesh)
+        pobj.hide_render = True
+        pobj.hide_viewport = True
         cols["CollisionProxies"].objects.link(pobj)
 
     if total_tris > BUDGET["maxEnvironmentTriangles"]:

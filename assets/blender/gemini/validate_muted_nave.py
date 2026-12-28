@@ -92,8 +92,8 @@ def main() -> None:
         if got != expected_r:
             fail(f"{label} Roblox marker {got} != expected {expected_r}")
 
-    # Verify full #101 collision proxy coverage (floor, pews, column, ramp, dais, walls).
-    proxy_names = {p["name"] for p in summary["collisionProxies"]}
+    # Verify full #101 collision proxy coverage (floor, pews, column, smooth wedge ramp, dais, walls).
+    proxies_by_name = {p["name"]: p for p in summary["collisionProxies"]}
     for req_proxy in (
         "Proxy_Floor",
         "Proxy_WestPew",
@@ -102,8 +102,14 @@ def main() -> None:
         "Proxy_DaisRamp",
         "Proxy_NorthDais",
     ):
-        if req_proxy not in proxy_names:
+        if req_proxy not in proxies_by_name:
             fail(f"Missing required #101 collision proxy: {req_proxy}")
+    if proxies_by_name["Proxy_DaisRamp"].get("shape") != "wedge_north_up":
+        fail("Proxy_DaisRamp must be a rising wedge ('wedge_north_up'), not a flat vertical box")
+
+    # Verify visual north apse wall encloses the room behind the dais (Claude 8142364873).
+    if "NorthApseWall" not in by_name:
+        fail("Missing visual NorthApseWall behind NorthDais")
 
     # Verify RoofVisual vault ribs are isolated at Z >= 24 for PR #85 camera fade compatibility.
     roof_items = [p for p in summary["placements"] if p["collection"] == "RoofVisual"]

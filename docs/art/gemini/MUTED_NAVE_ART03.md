@@ -8,11 +8,11 @@
 - **Owner:** ASCEND Gemini (`ART-03` / `ART-04`)
 - **Branch:** `feature/gemini-blender-art03-muted-nave` (updated with `main` @ `71ddd7d`)
 - **Isolated paths:** `assets/blender/gemini/muted_nave_kit.py`, `assets/blender/gemini/validate_muted_nave.py`, `docs/art/gemini/MUTED_NAVE_ART03.md`
-- **Reconciliation Updates (Astra C25 `8141903875` / `8142049629` & Claude `8141947381`):**
-  1. **Exact `#101` Room Registration (zero 180° room yaw):** North dais sits at Blender `(0, +38, 0)` → Roblox `(0, 0, -38)`, south entry sits at Blender `(0, -36, 0)` → Roblox `(0, 0, +36)`, East collapsed column sits at Blender `(16, +13, 0)` → Roblox `(16, 0, -13)`, and Wave A/B provisional markers match `tests/c24/Nave.luau` under raw glTF `(X, Z, -Y)`.
-  2. **Complete `CollisionProxies` Coverage:** Includes all six `#101` solids (`Proxy_Floor`, `Proxy_WestPew`, `Proxy_EastPew`, `Proxy_EastCollapsedColumn`, `Proxy_DaisRamp`, `Proxy_NorthDais`) plus 4 outer walls.
-  3. **Physical Roof Separation:** `exports/muted_nave_v1.glb` contains `VisualRoom + LoreProps` only, while `RoofVisual` vault ribs (`Z = 24..28`) export separately to `exports/muted_nave_v1_roof.glb` for PR #85 camera-fade & dash-cast exclusion.
-  4. **AST-based Blender 4.x Validator:** `validate_muted_nave.py` uses `ast.Attribute` inspection instead of string scans.
+- **Reconciliation & Blender 5.3.1 Visual Fixes (Astra `8141903875` / `8142527487` & Claude `8142364873`):**
+  1. **Exact `#101` Room Registration (zero 180° room yaw):** North dais at `(0, 0, -38)`, south entry `(0, 0, +36)`, East collapsed column `(16, 0, -13)`, and Wave A/B markers pass `tests/c25/compare_plans.py` with zero holds.
+  2. **Hidden Render Proxies & Smooth Wedge Ramp:** `CollisionProxies` are hidden in renders/viewports so `Proxy_Floor` never Z-fights / turns the floor black, and `Proxy_DaisRamp` (plus the visual dais ramp) is now a true rising wedge (`shape = "wedge_north_up"`) with zero vertical step!
+  3. **Enclosed North Apse Wall & Refined Aisle Border:** Added `NorthApseWall` (`nave_north_wall`, 3 tall blind lancet arches closing the north end behind the dais, `10 / 12` modular pieces) and replaced center road-marking dashes with a continuous worn thin matte-gold gothic aisle border.
+  4. **Physical Roof Separation & AST Guard:** `exports/muted_nave_v1_roof.glb` isolates `RoofVisual` (`Z = 24..28`) from `exports/muted_nave_v1.glb`; `validate_muted_nave.py` uses `ast.Attribute` inspection.
 
 ---
 
