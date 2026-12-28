@@ -323,3 +323,14 @@ unchanged. No Studio playtest is claimed.
   wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
 - [ ] Capture solo and two-client Studio evidence, device measurements and
   durable admission coverage. Keep live activation off.
+
+### Client floor-cleared flourish — draft
+
+Client-only `Motor6D.Transform` overhaul of the next-floor / floor-cleared cue.
+The flourish waits for `Cleared` / `Conquest`, plays a three-beat brace, surge
+and ascent settle, and uses distinct 25-floor checkpoint poses. Sanctuary
+reset and character replacement clear the cue and do not replay it. Death
+animation, attack swings, Stalker motion, remotes, Types and live Bootstrap
+are unchanged. Headless animation tests cover the beats, checkpoints, reduced
+motion and pose-table reuse. Studio visual preview and playtest remain open.
+Live Bootstrap stays inactive.

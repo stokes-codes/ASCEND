@@ -284,8 +284,10 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
    player sees and whether controls recover after removing the fault.
 
 The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
-during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. It does not
-cover joints, welds or how the result looks. Those need Studio.
+during a tell, steps follow the distance covered, reactions are short and nothing jumps between frames. It also
+covers the three-beat floor-cleared flourish, distinct 25-floor checkpoint poses, waiting for `Cleared` / `Conquest`,
+no replay after a Sanctuary reset, reduced-motion scaling and reused pose tables. It does not cover joints, welds
+or how the result looks. Those need Studio.
 
 ### C13 missed snapshot test
 

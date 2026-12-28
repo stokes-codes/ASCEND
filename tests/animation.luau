@@ -6,6 +6,7 @@ local StalkerMotion = require("../src/client/Effects/StalkerMotion") :: any
 local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
 local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
 local CombatTiming = require("../src/client/Combat/Timing") :: any
+local Config = require("../src/shared/Config") :: any
 
 local FRAME = 1 / 60
 local SPEED = EnemyTuning.HollowStalker.moveSpeed
@@ -266,6 +267,314 @@ test("a hit throws the player back for a moment, but not behind a raised guard",
     check(move(open, 0.06, {}).Waist.pitch > 8, "a clear jolt")
     near(move(open, 0.5, {}).Waist.pitch, 0, 1e-6, "over quickly")
     near(move(guarded, 0.06, {}).Waist.pitch, 0, 1e-6, "no body reaction behind Block")
+end)
+
+local PLAYER_JOINTS = { "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder" }
+local PLAYER_AXES = { "pitch", "yaw", "roll" }
+
+local function runSnapshot(runId: string, floor: number, phase: string): any
+    return { runId = runId, floor = floor, phase = phase, enemies = {} }
+end
+
+local function copyPose(pose: any): any
+    local copy: { [string]: any } = {}
+    for _, name in PLAYER_JOINTS do
+        local joint = pose[name]
+        copy[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+    end
+    return copy
+end
+
+local function playCue(state: any, seconds: number, reduced: boolean?): { any }
+    local frames: { any } = {}
+    for _ = 1, math.round(seconds / FRAME) do
+        local frame = copyPose(PlayerMotion.step(state, {
+            deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = reduced == true,
+        }))
+        table.insert(frames, frame)
+    end
+    return frames
+end
+
+local function jointPeak(frames: { any }, name: string, axis: string): number
+    local most = 0
+    for _, frame in frames do
+        most = math.max(most, math.abs(frame[name][axis]))
+    end
+    return most
+end
+
+local function signature(pose: any): string
+    local parts: { string } = {}
+    for _, name in PLAYER_JOINTS do
+        for _, axis in PLAYER_AXES do
+            table.insert(parts, string.format("%.2f", pose[name][axis]))
+        end
+    end
+    return table.concat(parts, ",")
+end
+
+local function poseDistance(a: any, b: any): number
+    local total = 0
+    for _, name in PLAYER_JOINTS do
+        for _, axis in PLAYER_AXES do
+            total += math.abs(a[name][axis] - b[name][axis])
+        end
+    end
+    return total
+end
+
+local function maxJump(frames: { any }): number
+    local most = 0
+    for index = 2, #frames do
+        for _, name in PLAYER_JOINTS do
+            for _, axis in PLAYER_AXES do
+                most = math.max(most, math.abs(frames[index][name][axis] - frames[index - 1][name][axis]))
+            end
+        end
+    end
+    return most
+end
+
+test("the checkpoint interval matches the shared tower config", function()
+    check(PlayerMotion.CHECKPOINT == Config.CheckpointInterval, "PlayerMotion and Config disagree on the 25-floor checkpoint")
+    check(PlayerMotion.isCheckpoint(25) and PlayerMotion.isCheckpoint(50), "25 and 50 are checkpoints")
+    check(PlayerMotion.isCheckpoint(75) and PlayerMotion.isCheckpoint(100), "75 and 100 are checkpoints")
+    check(PlayerMotion.isCheckpoint(125) and PlayerMotion.isCheckpoint(200), "later multiples of 25 stay checkpoints")
+    check(not PlayerMotion.isCheckpoint(1) and not PlayerMotion.isCheckpoint(24), "ordinary floors are not checkpoints")
+    check(not PlayerMotion.isCheckpoint(26) and not PlayerMotion.isCheckpoint(5), "the floor after a checkpoint is ordinary")
+end)
+
+test("the next-floor flourish waits for Cleared or Conquest and never starts in a fight", function()
+    local cleared = PlayerMotion.new()
+    PlayerMotion.watchRun(cleared, runSnapshot("run-a", 1, "Combat"))
+    check(PlayerMotion.cueKind(cleared) == "None", "entering floor 1 does not play a transition")
+    playCue(cleared, 0.4, false)
+    check(PlayerMotion.cueKind(cleared) == "None", "combat frames do not start the flourish")
+    PlayerMotion.watchRun(cleared, runSnapshot("run-a", 1, "Cleared"))
+    check(PlayerMotion.cueKind(cleared) == "Floor", "Cleared on a normal floor starts the next-floor motion")
+
+    local conquest = PlayerMotion.new()
+    PlayerMotion.watchRun(conquest, runSnapshot("run-b", 5, "Boss"))
+    check(PlayerMotion.cueKind(conquest) == "None", "a boss fight does not gesture")
+    PlayerMotion.watchRun(conquest, runSnapshot("run-b", 5, "Conquest"))
+    check(PlayerMotion.cueKind(conquest) == "Floor", "Conquest starts the next-floor motion")
+
+    local advanced = PlayerMotion.new()
+    PlayerMotion.watchRun(advanced, runSnapshot("run-c", 1, "Combat"))
+    PlayerMotion.watchRun(advanced, runSnapshot("run-c", 2, "Combat"))
+    check(PlayerMotion.cueKind(advanced) == "None", "a floor rise into Combat waits so tells stay readable")
+    PlayerMotion.watchRun(advanced, runSnapshot("run-c", 2, "Cleared"))
+    check(PlayerMotion.cueKind(advanced) == "Floor", "clearing the new floor starts the next-floor motion")
+end)
+
+test("the next-floor flourish is a three-beat heroic arc, not a tiny look-up", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-d", 3, "Combat"))
+    PlayerMotion.watchRun(state, runSnapshot("run-d", 3, "Cleared"))
+    local brace = playCue(state, PlayerMotion.FLOOR_BRACE, false)
+    check(PlayerMotion.cueBeat(state) == "Brace" or PlayerMotion.cueBeat(state) == "Surge", "brace leads into the surge")
+    local braced = brace[#brace]
+    check(braced.Waist.pitch < -8, `brace waist only dropped to {braced.Waist.pitch}`)
+    check(braced.Root.pitch < -4, `brace root only dropped to {braced.Root.pitch}`)
+    check(braced.LeftShoulder.pitch < -6 and braced.RightShoulder.pitch < -6, "shoulders pull back in the brace")
+
+    local surge = playCue(state, PlayerMotion.FLOOR_SURGE, false)
+    check(PlayerMotion.cueBeat(state) == "Surge" or PlayerMotion.cueBeat(state) == "Settle", "the flourish reaches the surge")
+    local peak = surge[#surge]
+    check(peak.RightShoulder.pitch > 120, `weapon hand only rose to {peak.RightShoulder.pitch}`)
+    check(peak.LeftShoulder.pitch < peak.RightShoulder.pitch - 60, "the off-hand counterbalances the skyward thrust")
+    check(peak.Neck.pitch > 18, `head only looked up {peak.Neck.pitch}`)
+    check(peak.Waist.pitch > 10, `chest only opened to {peak.Waist.pitch}`)
+    check(math.abs(peak.Waist.yaw) > 8, "the torso twists through the flourish")
+    check(peak.RightShoulder.pitch > braced.RightShoulder.pitch + 80, "the surge is far larger than the brace")
+
+    local settle = playCue(state, PlayerMotion.FLOOR_SETTLE, false)
+    check(PlayerMotion.cueBeat(state) == "Hold", "the flourish settles and holds")
+    local held = settle[#settle]
+    check(held.RightShoulder.pitch < peak.RightShoulder.pitch - 40, "the settle lowers the weapon hand from the peak")
+    check(held.RightShoulder.pitch > 20, "the ascent stance stays composed instead of snapping to idle")
+    check(math.abs(held.Neck.pitch) < math.abs(peak.Neck.pitch) - 8, "the head comes back toward the next floor")
+    check(math.abs(held.Waist.yaw) < math.abs(peak.Waist.yaw), "the torso untwists into a forward stance")
+    local later = playCue(state, 0.4, false)
+    near(later[#later].RightShoulder.pitch, held.RightShoulder.pitch, 0.6, "the ascent stance holds without snapping to idle")
+end)
+
+test("every 25-floor checkpoint is distinct, grander than a regular clear, and ordinary floors never use that motion", function()
+    local peaks: { [number]: any } = {}
+    for _, floor in { 25, 50, 75, 100 } do
+        local state = PlayerMotion.new()
+        PlayerMotion.cueAdvance(state, floor)
+        check(PlayerMotion.cueKind(state) == "Checkpoint", `{floor} starts checkpoint motion`)
+        local frames = playCue(state, PlayerMotion.CHECKPOINT_SECONDS * 0.62, false)
+        peaks[floor] = frames[#frames]
+        local reach = 0
+        for _, name in PLAYER_JOINTS do
+            reach = math.max(reach, math.abs(peaks[floor][name].pitch), math.abs(peaks[floor][name].yaw), math.abs(peaks[floor][name].roll))
+        end
+        check(reach > 40, `{floor} checkpoint only moved {reach} degrees`)
+    end
+    local marks = { 25, 50, 75, 100 }
+    for i = 1, #marks do
+        for j = i + 1, #marks do
+            local apart = poseDistance(peaks[marks[i]], peaks[marks[j]])
+            check(apart > 40, `{marks[i]} and {marks[j]} look too alike ({apart})`)
+            check(signature(peaks[marks[i]]) ~= signature(peaks[marks[j]]), `{marks[i]} and {marks[j]} share a pose`)
+        end
+    end
+
+    local later = PlayerMotion.new()
+    PlayerMotion.cueAdvance(later, 125)
+    check(PlayerMotion.cueKind(later) == "Checkpoint", "125 is still a checkpoint")
+    local high = playCue(later, PlayerMotion.CHECKPOINT_SECONDS * 0.62, false)
+    check(poseDistance(high[#high], peaks[25]) > 4, "a later multiple of 25 is not a copy of floor 25")
+    local later150 = PlayerMotion.new()
+    PlayerMotion.cueAdvance(later150, 150)
+    local high150 = playCue(later150, PlayerMotion.CHECKPOINT_SECONDS * 0.62, false)
+    check(poseDistance(high150[#high150], peaks[50]) > 4, "150 is yaw-shifted from floor 50")
+
+    for _, floor in { 1, 2, 5, 24, 26, 49, 51, 99 } do
+        local state = PlayerMotion.new()
+        PlayerMotion.watchRun(state, runSnapshot("run-e", math.max(floor - 1, 1), "Combat"))
+        if floor == 1 then
+            PlayerMotion.watchRun(state, runSnapshot("run-e", 1, "Cleared"))
+        else
+            PlayerMotion.watchRun(state, runSnapshot("run-e", floor, "Combat"))
+            check(PlayerMotion.cueKind(state) == "None", `{floor} does not gesture during Combat`)
+            PlayerMotion.watchRun(state, runSnapshot("run-e", floor, "Cleared"))
+        end
+        check(PlayerMotion.cueKind(state) == "Floor", `{floor} must use the ordinary next-floor motion`)
+        check(PlayerMotion.cueKind(state) ~= "Checkpoint", `{floor} triggered checkpoint motion`)
+    end
+
+    local cleared = PlayerMotion.new()
+    PlayerMotion.watchRun(cleared, runSnapshot("run-f", 25, "Combat"))
+    PlayerMotion.watchRun(cleared, runSnapshot("run-f", 25, "Cleared"))
+    check(PlayerMotion.cueKind(cleared) == "Checkpoint", "clearing floor 25 plays the checkpoint")
+end)
+
+test("a checkpoint lasts longer and reads larger than a regular next-floor transition", function()
+    local floor = PlayerMotion.new()
+    PlayerMotion.cueAdvance(floor, 2)
+    local floorFrames = playCue(floor, PlayerMotion.FLOOR_SECONDS, false)
+    local checkpoint = PlayerMotion.new()
+    PlayerMotion.cueAdvance(checkpoint, 100)
+    local checkpointFrames = playCue(checkpoint, PlayerMotion.CHECKPOINT_SECONDS, false)
+    check(PlayerMotion.CHECKPOINT_SECONDS > PlayerMotion.FLOOR_SECONDS, "the checkpoint holds longer")
+    check(jointPeak(checkpointFrames, "LeftShoulder", "pitch") > jointPeak(floorFrames, "LeftShoulder", "pitch") + 40, "checkpoint arms rise higher")
+    check(jointPeak(checkpointFrames, "RightShoulder", "pitch") > jointPeak(floorFrames, "RightShoulder", "pitch") + 8, "checkpoint weapon hand rises higher")
+end)
+
+test("a repeated clear, an unchanged floor, and a Sanctuary reset never replay the flourish", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-g", 4, "Combat"))
+    PlayerMotion.watchRun(state, runSnapshot("run-g", 4, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "Floor", "the first clear starts the flourish")
+    playCue(state, 0.4, false)
+    local age = state.cueAge
+    PlayerMotion.watchRun(state, runSnapshot("run-g", 4, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "Floor", "a repeated Cleared snapshot keeps the current flourish")
+    near(state.cueAge, age, 1e-9, "a repeated snapshot does not restart the flourish")
+    playCue(state, PlayerMotion.FLOOR_SECONDS, false)
+    check(PlayerMotion.cueBeat(state) == "Hold", "the settle holds after the three beats")
+    PlayerMotion.watchRun(state, runSnapshot("run-g", 4, "Cleared"))
+    check(PlayerMotion.cueBeat(state) == "Hold", "a later snapshot does not replay a finished flourish")
+
+    PlayerMotion.leaveRun(state)
+    check(PlayerMotion.cueKind(state) == "None", "leaving the run clears the flourish")
+    local reset = playCue(state, 0.2, false)
+    for _, name in PLAYER_JOINTS do
+        near(reset[#reset][name].pitch, 0, 1e-6, name .. " still posed after Sanctuary reset")
+        near(reset[#reset][name].yaw, 0, 1e-6, name .. " yaw after Sanctuary reset")
+    end
+    PlayerMotion.watchRun(state, runSnapshot("run-g", 4, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "None", "a stale Cleared snapshot after Sanctuary reset does not replay")
+
+    local respawn = PlayerMotion.new()
+    PlayerMotion.watchRun(respawn, runSnapshot("run-h", 1, "Combat"))
+    PlayerMotion.watchRun(respawn, runSnapshot("run-h", 1, "Cleared"))
+    playCue(respawn, 0.5, false)
+    PlayerMotion.leaveRun(respawn)
+    PlayerMotion.watchRun(respawn, runSnapshot("run-h", 1, "Cleared"))
+    check(PlayerMotion.cueKind(respawn) == "None", "respawn does not replay the floor flourish")
+    playCue(respawn, 0.2, false)
+    check(PlayerMotion.cueKind(respawn) == "None", "respawn without a new clear stays idle")
+
+    local nextRun = PlayerMotion.new()
+    PlayerMotion.watchRun(nextRun, runSnapshot("run-h", 1, "Combat"))
+    PlayerMotion.watchRun(nextRun, runSnapshot("run-h", 1, "Cleared"))
+    PlayerMotion.leaveRun(nextRun)
+    PlayerMotion.watchRun(nextRun, runSnapshot("run-j", 1, "Combat"))
+    PlayerMotion.watchRun(nextRun, runSnapshot("run-j", 1, "Cleared"))
+    check(PlayerMotion.cueKind(nextRun) == "Floor", "a later run can play its own clear")
+end)
+
+test("a checkpoint waits until the floor is cleared, then does not replay", function()
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 24, "Combat"))
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 25, "Combat"))
+    check(PlayerMotion.cueKind(state) == "None", "entering floor 25 during Combat does not gesture")
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 25, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "Checkpoint", "clearing floor 25 plays the checkpoint")
+    playCue(state, PlayerMotion.CHECKPOINT_SECONDS + FRAME, false)
+    check(PlayerMotion.cueBeat(state) == "Hold", "the checkpoint settle holds")
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 25, "Cleared"))
+    check(PlayerMotion.cueKind(state) == "Checkpoint", "a repeated Cleared snapshot keeps the held checkpoint")
+    local heldAge = state.cueAge
+    PlayerMotion.watchRun(state, runSnapshot("run-i", 25, "Conquest"))
+    near(state.cueAge, heldAge, 1e-9, "Conquest on the same cleared floor does not restart the checkpoint")
+end)
+
+test("floor and checkpoint motion stay smooth from frame to frame", function()
+    local floor = PlayerMotion.new()
+    PlayerMotion.cueAdvance(floor, 3)
+    check(maxJump(playCue(floor, PlayerMotion.FLOOR_SECONDS + 0.2, false)) <= 10, "next-floor motion jumped")
+    for _, mark in { 25, 50, 75, 100, 125 } do
+        local state = PlayerMotion.new()
+        PlayerMotion.cueAdvance(state, mark)
+        check(maxJump(playCue(state, PlayerMotion.CHECKPOINT_SECONDS + 0.2, false)) <= 12, `{mark} checkpoint jumped`)
+    end
+end)
+
+test("reduced motion keeps floor and checkpoint readable with smaller angles", function()
+    local floor = PlayerMotion.new()
+    PlayerMotion.cueAdvance(floor, 4)
+    local full = jointPeak(playCue(floor, PlayerMotion.FLOOR_SECONDS, false), "RightShoulder", "pitch")
+    local reducedState = PlayerMotion.new()
+    PlayerMotion.cueAdvance(reducedState, 4)
+    local reduced = jointPeak(playCue(reducedState, PlayerMotion.FLOOR_SECONDS, true), "RightShoulder", "pitch")
+    check(reduced > 40 and reduced < full, `reduced next-floor thrust of {reduced} against {full}`)
+    near(reduced, full * 0.5, 8, "reduced motion halves the flourish")
+
+    local checkpoint = PlayerMotion.new()
+    PlayerMotion.cueAdvance(checkpoint, 100)
+    local high = jointPeak(playCue(checkpoint, PlayerMotion.CHECKPOINT_SECONDS, false), "LeftShoulder", "pitch")
+    local quiet = PlayerMotion.new()
+    PlayerMotion.cueAdvance(quiet, 100)
+    local low = jointPeak(playCue(quiet, PlayerMotion.CHECKPOINT_SECONDS, true), "LeftShoulder", "pitch")
+    check(low > 40 and low < high, `reduced checkpoint arms of {low} against {high}`)
+end)
+
+test("pose and cue tables are reused every frame", function()
+    local state = PlayerMotion.new()
+    local input = { deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false }
+    local first = PlayerMotion.step(state, input)
+    local second = PlayerMotion.step(state, input)
+    check(first == second, "step must return the same pose table")
+    check(first.Waist == second.Waist, "joint tables must be reused")
+    PlayerMotion.cueAdvance(state, 7)
+    local posed = PlayerMotion.step(state, input)
+    check(posed == first, "a flourish still writes into the reused pose table")
+    check(state.cuePose == state.cuePose, "cue pose table stays on the state")
+    local cuePose = state.cuePose
+    PlayerMotion.step(state, input)
+    check(state.cuePose == cuePose, "cue sampling reuses the same table")
+end)
+
+test("Stalker death collapse is unchanged by the player sequences", function()
+    local start, finish = StalkerMotion.collapse(0), StalkerMotion.collapse(1)
+    near(start.pitch, 0, 1e-6, "Stalker collapse still starts at rest")
+    check(finish.pitch < -50 and finish.drop > 1, "Stalker still folds forward and sinks")
 end)
 
 if #failures > 0 then
