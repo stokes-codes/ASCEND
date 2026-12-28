@@ -23,6 +23,8 @@ export type Play = {
 	looped: boolean,
 	assetId: string,
 	spatial: boolean,
+	playbackSpeed: number,
+	pitchJitter: number,
 	generation: number,
 }
 
@@ -257,6 +259,8 @@ local function tryPlay(state: State, result: Result, cueId: string, now: number)
 		looped = cue.looped,
 		assetId = cue.assetId,
 		spatial = cue.spatial,
+		playbackSpeed = cue.playbackSpeed,
+		pitchJitter = cue.pitchJitter,
 		generation = state.generation,
 	})
 end

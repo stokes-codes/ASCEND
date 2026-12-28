@@ -86,10 +86,14 @@ test("the cue table contains every SFX-01 cue and labels placeholders", function
 		check(cue ~= nil, "missing cue " .. id)
 		equal(cue.id, id)
 		check(cue.bus == "sfx" or cue.bus == "ui" or cue.bus == "ambience", id .. " has a bad bus")
-		check(cue.placeholder == true, id .. " must stay marked as a configurable placeholder")
+		check(type(cue.placeholder) == "boolean", id .. " placeholder flag must be boolean")
 		check(type(cue.assetId) == "string", id .. " assetId must be a string")
 		check(cue.volume >= 0 and cue.volume <= 1, id .. " volume out of range")
 		check(cue.maxVoices >= 1, id .. " needs at least one voice")
+		check(type(cue.playbackSpeed) == "number" and cue.playbackSpeed == cue.playbackSpeed, id .. " playbackSpeed must be finite")
+		check(cue.playbackSpeed >= Cues.SPEED_MIN and cue.playbackSpeed <= Cues.SPEED_MAX, id .. " playbackSpeed out of range")
+		check(type(cue.pitchJitter) == "number" and cue.pitchJitter == cue.pitchJitter, id .. " pitchJitter must be finite")
+		check(cue.pitchJitter >= 0 and cue.pitchJitter <= Cues.JITTER_MAX, id .. " pitchJitter out of range")
 		if cue.assetId ~= "" then
 			check(Cues.assetPlayable(cue.assetId), id .. " placeholder asset is not a Roblox sound URI")
 		end
@@ -112,14 +116,59 @@ test("empty and invalid asset IDs are not playable", function()
 	equal(Cues.assetPlayable("rbxasset://sounds/button.wav"), true)
 end)
 
-test("ambient beds stay silent until original loops are assigned", function()
+test("Sanctuary stays silent and Floor 1 uses the rumbling ambience loop", function()
 	equal(Cues.get("SanctuaryAmbience").assetId, "")
-	equal(Cues.get("Floor1Ambience").assetId, "")
+	equal(Cues.get("Floor1Ambience").assetId, "rbxassetid://9125351901")
+	near(Cues.get("Floor1Ambience").volume, 0.18)
+	equal(Cues.get("Floor1Ambience").looped, true)
 	local state = Router.new()
 	local result = Router.route(state, { kind = "Ui", action = "click" }, 1)
-	-- UI still routes; empty ambience is a controller concern and a cue-table fact.
-	check(hasPlay(result, "UiClick"), "click should play with its placeholder")
+	check(hasPlay(result, "UiClick"), "click should play with its UI clip")
 	equal(Cues.assetPlayable(Cues.get("SanctuaryAmbience").assetId), false)
+	equal(Cues.assetPlayable(Cues.get("Floor1Ambience").assetId), true)
+end)
+
+test("combat, stingers and ambience reject the old engine placeholder clips", function()
+	local banned = Cues.forbiddenCombat()
+	for _, id in Cues.ids() do
+		local cue = Cues.get(id)
+		if cue.bus ~= "ui" then
+			for _, clip in banned do
+				check(string.find(cue.assetId, clip, 1, true) == nil, id .. " still uses " .. clip)
+			end
+			if cue.assetId ~= "" then
+				check(string.sub(cue.assetId, 1, 13) == "rbxassetid://", id .. " must use a Creator Store asset id")
+			end
+		end
+	end
+	equal(Cues.get("HitImpact").assetId, "rbxassetid://9119746759")
+	equal(Cues.get("BasicSwing1").assetId, "rbxassetid://9119749498")
+	equal(Cues.get("ParryClang").assetId, "rbxassetid://9119747736")
+	equal(Cues.get("DodgeWhoosh").assetId, "rbxassetid://9120701845")
+	equal(Cues.get("UiHover").assetId, "rbxasset://sounds/clickfast.wav")
+	equal(Cues.get("UiClick").assetId, "rbxasset://sounds/button.wav")
+	equal(Cues.get("UiClose").assetId, "rbxasset://sounds/switch.wav")
+end)
+
+test("playbackSpeed and pitchJitter stay bounded and deterministic", function()
+	for _, id in Cues.ids() do
+		local cue = Cues.get(id)
+		local mid = Cues.playbackRate(cue, 0)
+		local high = Cues.playbackRate(cue, 1)
+		local low = Cues.playbackRate(cue, -1)
+		near(mid, cue.playbackSpeed, id .. " base speed")
+		check(high >= Cues.SPEED_MIN and high <= Cues.SPEED_MAX, id .. " high jitter out of range")
+		check(low >= Cues.SPEED_MIN and low <= Cues.SPEED_MAX, id .. " low jitter out of range")
+		near(high, math.clamp(cue.playbackSpeed + cue.pitchJitter, Cues.SPEED_MIN, Cues.SPEED_MAX), id .. " +jitter")
+		near(low, math.clamp(cue.playbackSpeed - cue.pitchJitter, Cues.SPEED_MIN, Cues.SPEED_MAX), id .. " -jitter")
+		near(Cues.playbackRate(cue, 0), mid, id .. " repeated base speed")
+	end
+	check(Cues.get("BasicSwing1").pitchJitter >= 0.04 and Cues.get("BasicSwing1").pitchJitter <= 0.06, "swing jitter")
+	check(Cues.get("HitImpact").pitchJitter >= 0.04 and Cues.get("HitImpact").pitchJitter <= 0.06, "hit jitter")
+	near(Cues.get("StalkerRecoverTell").playbackSpeed, 0.85)
+	check(Cues.get("BasicSwing3").playbackSpeed <= 0.95, "finisher sits heavier")
+	check(Cues.get("DefeatStinger").playbackSpeed <= 0.95, "defeat sits heavier")
+	equal(Cues.get("UiClick").pitchJitter, 0)
 end)
 
 test("local combat actions route to swing, dodge, parry and block cues", function()

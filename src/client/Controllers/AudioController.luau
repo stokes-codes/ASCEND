@@ -169,9 +169,13 @@ function AudioController.new(): Controller
 			return
 		end
 		local sound = takeSound(play.cueId)
+		local cue = Cues.get(play.cueId)
 		sound.SoundId = play.assetId
 		sound.Looped = play.looped
 		sound.Volume = play.volume
+		-- Runtime jitter is cosmetic. Headless tests pass a fixed unit into Cues.playbackRate.
+		local unit = if play.pitchJitter > 0 then (math.random() * 2 - 1) else 0
+		sound.PlaybackSpeed = if cue then Cues.playbackRate(cue, unit) else play.playbackSpeed
 		sound.RollOffMode = Enum.RollOffMode.InverseTapered
 		local ok = pcall(function()
 			sound:Play()
@@ -229,6 +233,7 @@ function AudioController.new(): Controller
 		sound.Name = cueId
 		sound.Looped = true
 		sound.Volume = 0
+		sound.PlaybackSpeed = Cues.playbackRate(cue, 0)
 		if Cues.assetPlayable(cue.assetId) then
 			sound.SoundId = cue.assetId
 		end
