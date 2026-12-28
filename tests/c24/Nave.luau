@@ -1,6 +1,7 @@
 --!strict
 -- Offline C24 proposal. Coordinates are feet positions in studs, north is -Z.
 local catalog = require("../solo/Catalog")
+local tuning = require("../../src/server/Enemies/Tuning")
 local room = catalog.floors[2]
 assert(room.name == "Muted Nave" and #room.waves == 2)
 local v = vector.create
@@ -28,12 +29,35 @@ export type Run = {
 type Receipt = {owner: number, nextFloor: number}
 type Store = {[string]: Receipt}
 
-local function spawn(run: Run)
-    run.wave += 1
+-- Reserve a whole wave before publishing any actor. Defer if the player or
+-- surviving bodies block all fallback slots. No partial spawn or early clear.
+local function spawn(run: Run, target: vector)
+    local wave = run.wave + 1
+    local chosen: {vector} = {}
+    local function safe(p: vector): boolean
+        if vector.magnitude(p - target) < tuning.minSpawnDistance then return false end
+        for _, actor in run.actors do
+            if vector.magnitude(p - actor.feet) < 6 then return false end
+        end
+        for _, other in chosen do
+            if vector.magnitude(p - other) < 6 then return false end
+        end
+        return true
+    end
+    for i, preferred in layout.slots[wave] do
+        for _, p in {preferred, v(-6,0,-14), v(6,0,-14), v(-6,0,25), v(6,0,25)} do
+            if safe(p) then
+                chosen[i] = p
+                break
+            end
+        end
+        if not chosen[i] then return end
+    end
+    run.wave = wave
     for i, kind in room.waves[run.wave] do
         local key = `{run.id}/{run.wave}/{i}`
         run.actors[key] = {
-            kind = kind, feet = layout.slots[run.wave][i],
+            kind = kind, feet = chosen[i],
             visual = run.models[kind] or "Box",
         }
     end
@@ -53,7 +77,7 @@ local function new(receipts: Store)
             actors = {}, models = table.clone(models),
         }
         active[owner] = run
-        spawn(run)
+        spawn(run, layout.entry)
         return run
     end
 
@@ -68,11 +92,11 @@ local function new(receipts: Store)
     end
 
     -- One simulated server step. Resolve kills before simultaneous player defeat.
-    local function step(run: Run, elapsed: number, killed: {string}, defeated: boolean)
+    local function step(run: Run, elapsed: number, killed: {string}, defeated: boolean, playerFeet: vector?)
         if active[run.owner] ~= run then return end
         for _, key in killed do run.actors[key] = nil end
         if run.wave < #room.waves and (not next(run.actors) or elapsed >= catalog.secondWaveAt) then
-            spawn(run)
+            spawn(run, playerFeet or layout.entry)
         end
         if not next(run.actors) and run.wave == #room.waves then
             finish(run, "Cleared")

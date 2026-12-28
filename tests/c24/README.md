@@ -68,3 +68,20 @@ luau-compile --null tests/c24/*.luau
 The checks use tables for actors and collision dimensions. They simulate two
 owners and re-entry after defeat. They do not execute Roblox physics, character
 respawn, animation, networking, production service callbacks or an asset loader.
+
+## C26 follow-up
+
+The proposed dais intentionally starts outside the 40-stud detection range
+from the near aisle. Both enemies can notice a player advancing along the
+center by Z +4. The check assumes #100 at 2965dc3 for the Cantor range.
+Preserve the existing tuning. Recheck feel in Studio before approving slots.
+
+Pass current player feet to each step. This fixture uses the entry when omitted.
+A rushed dais tries two alternate aisle points at X ±6, Z -14, then a southern pair at X ±6, Z +25. Reserve the
+wave together, at least 16 studs from the player and 6 from other bodies.
+If blocked, retry after movement without a clear. This proposal differs from
+the live farthest-point fallback. The southern pair may appear behind a player on the ramp. Claude and Joshua
+should review visibility and warning cues before activation.
+
+Bolt.luau samples the supplied 3D direction at release and clears on nil.
+It models presentation only. Hazard cancellation on death remains undecided.
