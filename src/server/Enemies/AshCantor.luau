@@ -11,6 +11,8 @@ export type TellId = "CantorBolt" | "CantorHymn" | "CantorRetreat"
 export type PoseId = TellId | "Idle" | "CantorRecover" | "Stagger"
 export type Body = {
     isPathClear: (from: vector, to: vector) -> boolean,
+    -- Whether the way between two points stays on floor it can walk, with no drop. Leave it out where no floor has an edge.
+    hasFloor: ((from: vector, to: vector) -> boolean)?,
     chase: (enemyId: string, position: vector, speed: number) -> (),
     halt: (enemyId: string) -> (),
     face: (enemyId: string, direction: vector) -> (),
@@ -97,6 +99,10 @@ local function beginTell(cantor: Cantor, senses: Senses, phase: Phase, tellId: T
     senses.tell(cantor.id, tellId, duration, center)
 end
 
+local function isFloored(body: Body, from: vector, to: vector): boolean
+    return body.hasFloor == nil or body.hasFloor(from, to)
+end
+
 local function hunt(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     local target, body = senses.target, senses.body
     local distance = if target then vector.magnitude(target - pose.position) else math.huge
@@ -112,7 +118,9 @@ local function hunt(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     elseif distance <= Tuning.preferredRange then
         cantor.closing = false
     end
-    if cantor.closing then
+    -- At an edge it holds its place and casts from there.
+    local canAdvance = isFloored(body, pose.position, pose.position + cantor.aim * Tuning.edgeLook)
+    if cantor.closing and canAdvance then
         cantor.spacingSince = nil
         body.chase(cantor.id, target, Tuning.moveSpeed)
         return
@@ -120,8 +128,9 @@ local function hunt(cantor: Cantor, senses: Senses, pose: Pose, now: number)
 
     local retreat = Tuning.Retreat
     local meleeSince = cantor.meleeSince
+    local behind = pose.position - cantor.aim * retreat.distance
     if meleeSince and now - meleeSince >= retreat.meleeTime
-        and body.isPathClear(pose.position, pose.position - cantor.aim * retreat.distance)
+        and body.isPathClear(pose.position, behind) and isFloored(body, pose.position, behind)
     then
         if senses.canTell("CantorRetreat") then
             beginTell(cantor, senses, "Retreat", "CantorRetreat", retreat.windup, now)
@@ -136,16 +145,22 @@ local function hunt(cantor: Cantor, senses: Senses, pose: Pose, now: number)
         local since = cantor.spacingSince or now
         cantor.spacingSince = since
         local back = pose.position - cantor.aim * (Tuning.preferredRange - distance)
-        if now - since < Tuning.spacingTime and body.isPathClear(pose.position, back) then
+        if now - since < Tuning.spacingTime and body.isPathClear(pose.position, back)
+            and isFloored(body, pose.position, back)
+        then
             body.chase(cantor.id, back, Tuning.moveSpeed)
             return
         end
     end
 
-    local canBolt = body.isPathClear(pose.position, target)
+    local canBolt = distance <= Tuning.Bolt.range + Tuning.Bolt.hitRadius and body.isPathClear(pose.position, target)
     local canHymn = cantor.lastCast ~= "CantorHymn"
     if not canBolt and not canHymn then
-        body.chase(cantor.id, target, Tuning.moveSpeed)
+        if canAdvance then
+            body.chase(cantor.id, target, Tuning.moveSpeed)
+        else
+            body.halt(cantor.id)
+        end
         return
     end
     local wantsHymn = canHymn and (not canBolt or senses.random(0, 1) < Tuning.hymnShare)

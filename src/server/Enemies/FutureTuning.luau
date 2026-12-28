@@ -13,6 +13,7 @@ return table.freeze({
         idle = table.freeze({ min = 0.70, max = 1.10 }), -- Provisional. Same as the Stalker.
         recover = 0.45, -- Provisional. Same as the Stalker.
         spacingTime = 1.0, -- Provisional. Longest walk to make room before it casts anyway.
+        edgeLook = 2, -- Provisional. How far ahead it looks for the end of the floor.
         hymnShare = 0.4, -- Provisional. How often it picks Hymn when both casts are allowed.
         -- Provisional: speed and hitRadius.
         Bolt = table.freeze({ windup = 0.70, range = 28, damage = 14, speed = 28, hitRadius = 1.5 }),
