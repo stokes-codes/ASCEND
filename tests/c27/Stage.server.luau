@@ -41,8 +41,8 @@ local function join(player: Player)
         if player.Character ~= character or not stage.Parent or not character:IsDescendantOf(workspace)
             or not root:IsDescendantOf(character) then return end
         local body: BasePart = root
-        local function block(pos: Vector3, size: Vector3, color: Color3, name: string, yaw: number?): BasePart
-            local part: BasePart = if yaw then Instance.new("WedgePart") else Instance.new("Part")
+        local function block(pos: Vector3, size: Vector3, color: Color3, name: string, yaw: number?, wedge: boolean?): BasePart
+            local part: BasePart = if wedge then Instance.new("WedgePart") else Instance.new("Part")
             if yaw then part.Orientation = v(0,yaw,0) end
             part.Name, part.Anchored, part.Color = name, true, color
             part.Size, part.Position = size, origin + pos
@@ -123,7 +123,7 @@ local function join(player: Player)
                     for i, b in room.blocks do
                         local floor = b[2] < 0
                         block(point(b),v(b[4],b[5],b[6]),if floor then stone else Color3.fromRGB(105,95,90),
-                            if floor then "Floor" else `Proxy_{i}`,b[7])
+                            if floor then "Floor" else `Proxy_{i}`,b[7],b[8] == 1)
                     end
                     move(entry)
                 end

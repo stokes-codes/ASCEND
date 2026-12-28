@@ -8,8 +8,8 @@ local function build(arena: any): {Room}
         local p = arena.spawnOffsets[i]
         return {p.x, p.y, p.z}
     end
-    -- Center, size, optional wedge yaw in degrees. Blender (x,y,z) maps to (x,z,-y).
-    return {
+    -- Center, size, optional yaw in degrees, optional 1 for a wedge. Blender (x,y,z) maps to (x,z,-y).
+    local rooms: {Room} = {
         {size={arena.width,arena.depth}, entry={arena.entranceOffset.x,0,arena.entranceOffset.z},
             waves={{slot(1),slot(2)},{slot(3),slot(4)}},
             blocks={{0,-1,0,arena.width,2,arena.depth}}},
@@ -25,7 +25,7 @@ local function build(arena: any): {Room}
                 {16,1,18,12,2,4}, -- EastPew_2
                 {16,2,-13,8,4,10}, -- EastCollapsedColumn
                 {0,3.05,-31,2,2.1,1.8}, -- DaisLectern
-                {0,1,-24,24,2,8,180}, -- DaisRamp
+                {0,1,-24,24,2,8,180,1}, -- DaisRamp
                 {0,1,-38,52,2,20}, -- NorthDais
                 {-24.2,12,0,2,24,96}, -- WestWall
                 {24.2,12,0,2,24,96}, -- EastWall
@@ -59,17 +59,17 @@ local function build(arena: any): {Room}
                 {-34.8,12,0,2,24,72}, -- WestWall
                 {34.8,12,0,2,24,72}, -- EastWall
             }},
-        -- #112 050aa92
+        -- #112 ed36c3b
         {size={84,84}, entry={0,0,31},
             waves={{{-5,0,17},{5,0,17}},{{-28,3,0},{28,3,0},{0,0,-12}}},
             blocks={
                 {0,-1,0,84,2,84}, -- CenterFloor
                 {-33,1.5,0,18,3,40}, -- WestGallery
                 {33,1.5,0,18,3,40}, -- EastGallery
-                {-18,1.5,-12,12,3,12,-90}, -- WestRamp_N
-                {-18,1.5,12,12,3,12,-90}, -- WestRamp_S
-                {18,1.5,-12,12,3,12,90}, -- EastRamp_N
-                {18,1.5,12,12,3,12,90}, -- EastRamp_S
+                {-18,1.5,-12,12,3,12,-90,1}, -- WestRamp_N
+                {-18,1.5,12,12,3,12,-90,1}, -- WestRamp_S
+                {18,1.5,-12,12,3,12,90,1}, -- EastRamp_N
+                {18,1.5,12,12,3,12,90,1}, -- EastRamp_S
                 {-29.5,5.25,-20.5,11,4.5,1}, -- WestGalleryEdge_N
                 {-29.5,5.25,20.5,11,4.5,1}, -- WestGalleryEdge_S
                 {29.5,5.25,-20.5,11,4.5,1}, -- EastGalleryEdge_N
@@ -79,7 +79,7 @@ local function build(arena: any): {Room}
                 {-8.5,1.1,9.5,3.2,2.2,3.2}, -- ChoirStone_SW
                 {8.5,1.1,9.5,3.2,2.2,3.2}, -- ChoirStone_SE
             }},
-        -- #115 0f0e945
+        -- #115 05b6768
         {size={90,90}, entry={0,0,30},
             waves={{{0,0,-18}}},
             blocks={
@@ -94,5 +94,21 @@ local function build(arena: any): {Room}
                 {44,14,44,6,28,6}, -- Corner_SE
             }},
     }
+    -- Kit coordinates are rounded to the nearest thousandth before conversion.
+    local function bay(index: number, radius: number, height: number, length: number)
+        local yaw = index * 22.5
+        local angle = math.rad(yaw)
+        local x = math.round(radius * math.cos(angle) * 1000) / 1000
+        local z = -math.round(radius * math.sin(angle) * 1000) / 1000
+        table.insert(rooms[4].blocks, {x,height/2,z,2,height,length,yaw})
+    end
+    for i = 0, 15 do bay(i,41,24,18) end
+    for _, i in {1,3,6,9,14} do bay(i,38.9,20,8) end
+    for _, z in {-22,22} do
+        for _, x in {-22,22} do
+            table.insert(rooms[5].blocks, {x,12,z,6,24,6})
+        end
+    end
+    return rooms
 end
 return build

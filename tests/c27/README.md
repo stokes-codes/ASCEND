@@ -59,8 +59,8 @@ No other draft needs to be checked out.
 | Cinder Landing | Layout.arena entrance and first four offsets | Manual pairing only. Keep live Floor 1 untouched. |
 | Muted Nave | #101 at 278a0e3, 52 × 96, entry (0,0,36), 14 collision shapes including the ramp | Gemini #103 at 50942d2 uses Blender (x,y,z) → Roblox (x,z,-y). Verify wedge orientation, clearance and light with ART-02 in Studio. |
 | Reliquary Span | #104 at 37d43af, cross with three slots | #106 at 33b48c0 uses 22 proxies. Try all eight bridge edges and check retreat clearance. |
-| Hollow Choir | #104 gallery feet at ±28,3,0, four ramps and stone cover | #112 at 050aa92 uses 15 proxies. Check both ramp directions before binding hasFloor. |
-| Sentinel Well | #104 single marker at (0,0,-18) | #115 at 0f0e945 uses nine proxies. Check walls and corners. #109 boss remains a proposal. No checkpoint. |
+| Hollow Choir | #104 gallery feet at ±28,3,0, four ramps and stone cover | #112 at ed36c3b uses 36 proxies. Check the 16 wall seams, five pipe groups and both ramp directions before binding hasFloor. |
+| Sentinel Well | #104 single marker at (0,0,-18) | #115 at 05b6768 uses 13 proxies. Check all four pillars, walls and corners. #109 boss remains a proposal. No checkpoint. |
 
 All rooms always use primitive stand-ins. The last three entry locations are
 fixture-only. Each entrance and actor marker needs three studs of flat support in every horizontal direction and six studs of headroom. The check uses conservative ramp bounding boxes. Missing slots, blocked positions and unsupported spawns stop startup. The stage keeps the geometry in place between clears.

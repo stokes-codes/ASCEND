@@ -9,8 +9,11 @@ type Room = {size: {number}, entry: {number}, waves: {{{number}}}, blocks: {{num
 local function checkFeet(room: Room, point: {number})
     local supported = false
     for _, b in room.blocks do
-        local dx = math.abs(point[1]-b[1]) - b[4]/2
-        local dz = math.abs(point[3]-b[3]) - b[6]/2
+        -- Transform the marker into the block's local horizontal axes.
+        local a = math.rad(b[7] or 0)
+        local x, z = point[1]-b[1], point[3]-b[3]
+        local dx = math.abs(x*math.cos(a)-z*math.sin(a)) - b[4]/2
+        local dz = math.abs(x*math.sin(a)+z*math.cos(a)) - b[6]/2
         local top = b[2]+b[5]/2
         if not b[7] and top == point[2] and dx <= -3 and dz <= -3 then
             supported = true
