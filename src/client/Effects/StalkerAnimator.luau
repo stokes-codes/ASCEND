@@ -5,6 +5,7 @@ local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local StalkerSkin = require(script.Parent.Parent.Art.StalkerSkin)
 local StalkerMotion = require(script.Parent.StalkerMotion)
 
 -- Height of the hip above the root, as in StalkerBody.
@@ -80,7 +81,7 @@ local function limbSwing(name: string, part: BasePart, motion: StalkerMotion.Mot
     return CFrame.identity
 end
 
-local function show(actor: Actor, motion: StalkerMotion.Motion)
+local function show(actor: Actor, model: Model, motion: StalkerMotion.Motion)
     local upper, lower = upperBody(motion), CFrame.new(0, motion.rise, 0)
     for name, limb in actor.limbs do
         local pose = limb.weld.C0
@@ -89,6 +90,7 @@ local function show(actor: Actor, motion: StalkerMotion.Motion)
         limb.weld.C1 = offset:Inverse()
     end
     actor.limbs.Chest.part.LocalTransparencyModifier = motion.dim
+    StalkerSkin.follow(model, motion.dim)
 end
 
 -- The server anchors a dead body, which switches its welds off. From then on this places the parts itself.
@@ -134,6 +136,7 @@ local function step(deltaTime: number)
         actors[model] = actor
         if actor.root.Anchored then
             fall(actor, model, now)
+            StalkerSkin.follow(model, 0)
             continue
         end
         local position = actor.root.Position
@@ -142,7 +145,7 @@ local function step(deltaTime: number)
         local speed = moved.Magnitude / math.max(deltaTime, 1e-3)
         -- The server's updates arrive unevenly, so the speed is averaged over about a tenth of a second.
         actor.speed += ((if speed > MAX_SPEED then 0 else speed) - actor.speed) * math.min(deltaTime * 10, 1)
-        show(actor, StalkerMotion.step(actor.state, {
+        show(actor, model, StalkerMotion.step(actor.state, {
             deltaTime = deltaTime,
             speed = actor.speed,
             pose = tostring(model:GetAttribute("Pose") or "Idle"),
@@ -164,6 +167,7 @@ end
 local function start()
     if not started then
         started = true
+        StalkerSkin.start()
         RunService.PreRender:Connect(step)
     end
 end
