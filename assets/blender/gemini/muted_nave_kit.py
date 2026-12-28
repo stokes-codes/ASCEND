@@ -474,11 +474,12 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     # Four heavy vertical buttress pilasters framing 3 tall choir lancet recesses.
     for px in (-22.0, -8.0, 8.0, 22.0):
         _add_box(bm, (px, -0.35, 12.0), (2.4, 1.4, 24.0), mat_idx=1)
-    # Pointed gothic arch heads over the 3 blind lancet bays.
+    # Pointed gothic arch heads pointing UP (^) over the 3 blind lancet bays.
+    # Around +Y, z' = -x*sin(ry): negative ry on left (-X) and positive ry on right (+X) raises the apex!
     for cx, span in ((-15.0, 11.0), (0.0, 13.0), (15.0, 11.0)):
         half = span * 0.25
-        _add_box(bm, (cx - half, -0.4, 19.6), (span * 0.56, 1.2, 1.3), (0.0, 0.42, 0.0), mat_idx=1)
-        _add_box(bm, (cx + half, -0.4, 19.6), (span * 0.56, 1.2, 1.3), (0.0, -0.42, 0.0), mat_idx=1)
+        _add_box(bm, (cx - half, -0.4, 19.6), (span * 0.56, 1.2, 1.3), (0.0, -0.42, 0.0), mat_idx=1)
+        _add_box(bm, (cx + half, -0.4, 19.6), (span * 0.56, 1.2, 1.3), (0.0, 0.42, 0.0), mat_idx=1)
     _add_box(bm, (0.0, -0.4, 23.2), (52.0, 1.6, 1.6), mat_idx=1)  # Continuous top cornice
     _add_box(bm, (0.0, -0.45, 2.2), (50.0, 0.5, 0.4), mat_idx=2)  # Subtle matte gold dais-back trim
     meshes["nave_north_wall"] = _finalize_mesh("nave_north_wall", bm, [mats["wall"], mats["edge"], mats["gold"]])
