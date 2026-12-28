@@ -282,7 +282,7 @@ def _add_bevel_box(
 
     if bevel > 0.0:
         edges = list({e for f in faces for e in f.edges})
-        common.bmesh.ops.bevel(
+        res_bev = common.bmesh.ops.bevel(
             bm,
             geom=edges,
             offset=bevel,
@@ -291,6 +291,17 @@ def _add_bevel_box(
             affect="EDGES",
             clamp_overlap=True,
         )
+        all_box_faces = list({*faces, *res_bev.get("faces", [])})
+    else:
+        all_box_faces = faces
+
+    # Mathematical outward-normal guarantee for convex primitives (never inverted by multi-island raycast).
+    c_vec = common.Vector(center)
+    for f in all_box_faces:
+        if f.is_valid:
+            f.normal_update()
+            if f.normal.dot(f.calc_center_median() - c_vec) < 0.0:
+                f.normal_flip()
     return verts
 
 
@@ -318,8 +329,12 @@ def _add_prism(
     verts = res["verts"]
     for v in verts:
         v.co = mat @ common.Vector((v.co.x * scale_xy[0], v.co.y * scale_xy[1], v.co.z))
+    c_vec = common.Vector(center)
     for f in {f for v in verts for f in v.link_faces}:
         f.material_index = mat_idx
+        f.normal_update()
+        if f.normal.dot(f.calc_center_median() - c_vec) < 0.0:
+            f.normal_flip()
     return verts
 
 
@@ -333,78 +348,76 @@ def _apply_wear(bm: Any, rng: random.Random, amplitude: float = 0.008) -> None:
 
 
 def _build_torso(mats: list[Any], collection: Any, rng: random.Random) -> Any:
-    """Layered bevelled gothic choir robe + open sternum chest cleft + anchored flared collar."""
+    """Slender flowing gothic choir robe + open sternum chest cleft + anchored outward-normal collar."""
     bm = common.bmesh.new()
     # Material slots: 0=Robe, 1=Body, 2=Collar, 3=Trim, 4=RobeDark
 
-    # Recessed inner charcoal torso core (kept behind Y = -0.26 at chest height so Chest crystal shines freely).
-    _add_bevel_box(bm, (0.0, 0.06, 3.85), (1.36, 0.64, 2.00), mat_idx=1, bevel=0.05, taper_top=(1.12, 0.96))
-    # Narrow armored choir-waist & hip core (raised cleanly above Z=1.60 for leg swing clearance).
-    _add_bevel_box(bm, (0.0, 0.02, 2.52), (1.28, 0.72, 1.10), mat_idx=4, bevel=0.05, taper_top=(0.94, 0.94))
+    # Slender inner charcoal torso core (front kept behind Y = -0.26 so Chest crystal shines freely).
+    _add_bevel_box(bm, (0.0, 0.06, 3.85), (1.16, 0.58, 2.00), mat_idx=1, bevel=0.05, taper_top=(1.10, 0.96))
+    # Narrow robed waist core
+    _add_bevel_box(bm, (0.0, 0.02, 2.52), (1.06, 0.64, 1.24), mat_idx=4, bevel=0.05, taper_top=(0.92, 0.92))
 
-    # Split LEFT & RIGHT layered choir-robe chest lapels framing a true open 0.36-stud sternum cleft (X in [-0.18, +0.18]).
+    # Split LEFT & RIGHT flowing choir-robe lapels framing open 0.34-stud sternum cleft (X in [-0.17, +0.17]).
     for side in (-1.0, 1.0):
-        # Outer bevelled chest robe plate
+        # Slender draped chest robe lapel
         _add_bevel_box(
             bm,
-            (side * 0.54, -0.22, 4.18),
-            (0.68, 0.44, 1.38),
+            (side * 0.46, -0.20, 4.18),
+            (0.54, 0.38, 1.40),
             mat_idx=0,
             bevel=0.04,
-            rot_euler=(0.04, 0.0, side * -0.08),
-            taper_top=(1.10, 0.94),
+            rot_euler=(0.04, 0.0, side * -0.06),
+            taper_top=(1.08, 0.92),
         )
-        # Pale stone vertical lancet trim framing the open violet Chest crystal
+        # Pale vertical trim piping framing the open violet Chest crystal
         _add_bevel_box(
             bm,
-            (side * 0.21, -0.40, 3.98),
-            (0.08, 0.12, 0.96),
+            (side * 0.20, -0.39, 3.98),
+            (0.07, 0.10, 0.94),
             mat_idx=3,
             bevel=0.015,
         )
-        # Draped pleated lower side-robe panels (raised above feet at Z = 1.62)
+        # Long flowing pleated lower choir-robe drape panels (elongated singer silhouette, raised above boots)
         _add_bevel_box(
             bm,
-            (side * 0.58, 0.00, 2.38),
-            (0.56, 0.78, 1.54),
+            (side * 0.50, 0.02, 2.15),
+            (0.46, 0.72, 2.10),
             mat_idx=0,
             bevel=0.04,
-            rot_euler=(0.0, side * 0.06, 0.0),
-            taper_top=(0.86, 0.88),
+            rot_euler=(0.0, side * 0.05, 0.0),
+            taper_top=(0.82, 0.86),
         )
 
-    # Ornate front liturgical waist sash + hanging front robe tabard (below chest cleft, Z = 1.62..3.48)
-    _add_bevel_box(bm, (0.0, -0.04, 3.16), (1.52, 0.82, 0.28), mat_idx=4, bevel=0.03)
-    _add_bevel_box(bm, (0.0, -0.40, 3.16), (0.44, 0.14, 0.34), mat_idx=3, bevel=0.02)
-    _add_bevel_box(bm, (0.0, -0.36, 2.40), (0.48, 0.14, 1.54), mat_idx=0, bevel=0.03, taper_top=(0.88, 1.0))
+    # Narrow liturgical waist sash + long slender center choir stole (descending to Z = 1.15)
+    _add_bevel_box(bm, (0.0, -0.04, 3.16), (1.28, 0.74, 0.24), mat_idx=4, bevel=0.03)
+    _add_bevel_box(bm, (0.0, -0.38, 3.16), (0.34, 0.12, 0.28), mat_idx=3, bevel=0.02)
+    _add_bevel_box(bm, (0.0, -0.34, 2.15), (0.36, 0.12, 2.02), mat_idx=0, bevel=0.03, taper_top=(0.86, 1.0))
 
-    # Sculpted pleated dorsal robe & stone spine ridge on back
-    _add_bevel_box(bm, (0.0, 0.40, 3.22), (1.42, 0.34, 3.04), mat_idx=0, bevel=0.05, taper_top=(1.08, 0.92))
-    _add_bevel_box(bm, (0.0, 0.56, 3.92), (0.24, 0.16, 2.10), mat_idx=3, bevel=0.02)
+    # Long flowing pleated rear choir-robe train & subtle stone back clasp
+    _add_bevel_box(bm, (0.0, 0.38, 2.95), (1.24, 0.30, 3.60), mat_idx=0, bevel=0.05, taper_top=(0.94, 0.92))
+    _add_bevel_box(bm, (0.0, 0.52, 3.92), (0.18, 0.12, 1.90), mat_idx=3, bevel=0.02)
 
-    # Continuous solid bevelled shoulder gorget / mantle yoke (anchors all collar fins with ZERO floating gaps!)
-    _add_bevel_box(bm, (0.0, 0.04, 4.86), (1.96, 0.96, 0.44), mat_idx=4, bevel=0.05, taper_top=(0.94, 0.96))
-    _add_bevel_box(bm, (0.0, 0.16, 5.04), (1.68, 0.88, 0.28), mat_idx=2, bevel=0.03)
+    # Slender draped shoulder yoke (narrower than armored knights; anchors all collar fins with 0 gaps!)
+    _add_bevel_box(bm, (0.0, 0.04, 4.86), (1.72, 0.88, 0.38), mat_idx=4, bevel=0.05, taper_top=(0.92, 0.94))
+    _add_bevel_box(bm, (0.0, 0.16, 5.02), (1.52, 0.82, 0.24), mat_idx=2, bevel=0.03)
 
-    # Anchored flared gothic choir-collar: 7 overlapping bevelled stone fins seated 0.16 studs INSIDE the gorget yoke
-    # around the sides and back (angles -10 deg to +190 deg, keeping front throat clear for mask).
+    # Anchored flared gothic choir-collar: 7 overlapping bevelled stone fins seated into gorget yoke
+    # (every fin has mathematically verified outward normals — zero inside-out faces in Roblox!).
     collar_angles = (-10.0, 22.0, 56.0, 90.0, 124.0, 158.0, 190.0)
     for idx, angle_deg in enumerate(collar_angles):
         rad = math.radians(angle_deg)
-        # Asymmetric notched/cracked height on fin #4 for "cracked choir-collar" lore read without any detached gap!
         fin_h = 0.62 if idx == 4 else (0.76 + 0.26 * math.sin(max(0.0, rad)))
-        r_mid = 0.68
+        r_mid = 0.66
         cx = math.cos(rad) * r_mid
         cy = math.sin(rad) * r_mid + 0.10
-        # Bottom sits at Z = 4.88 (embedded cleanly inside the 4.86..5.18 gorget yoke!).
         cz = 4.88 + fin_h * 0.50
-        tilt = 0.28
+        tilt = 0.26
         rx = -math.sin(rad) * tilt
         ry = math.cos(rad) * tilt
         _add_bevel_box(
             bm,
             (cx, cy, cz),
-            (0.42, 0.14, fin_h),
+            (0.40, 0.14, fin_h),
             mat_idx=2,
             bevel=0.025,
             rot_euler=(rx, ry, rad + math.pi * 0.5),
@@ -412,11 +425,12 @@ def _build_torso(mats: list[Any], collection: Any, rng: random.Random) -> Any:
         )
 
     # Connecting rear arched stone rib binding the back collar fins solidly together.
-    _add_bevel_box(bm, (0.0, 0.66, 5.38), (1.16, 0.16, 0.18), mat_idx=3, bevel=0.02)
+    _add_bevel_box(bm, (0.0, 0.64, 5.36), (1.12, 0.16, 0.16), mat_idx=3, bevel=0.02)
 
     _apply_wear(bm, rng, amplitude=0.008)
+    # Keep per-box outward normals intact (recalc_normals=False avoids multi-island inversion on embedded fins).
     return common.finalize_part_object(
-        "Torso", bm, (0.0, 0.0, 3.30), mats, collection, smooth=False, unwrap_uvs=True
+        "Torso", bm, (0.0, 0.0, 3.30), mats, collection, smooth=False, unwrap_uvs=True, recalc_normals=False
     )
 
 
@@ -491,51 +505,49 @@ def _build_head(mats: list[Any], collection: Any, rng: random.Random) -> Any:
 
     _apply_wear(bm, rng, amplitude=0.005)
     return common.finalize_part_object(
-        "Head", bm, (0.0, -0.10, 5.15), mats, collection, smooth=False, unwrap_uvs=True
+        "Head", bm, (0.0, -0.10, 5.15), mats, collection, smooth=False, unwrap_uvs=True, recalc_normals=False
     )
 
 
 def _build_upper_arm(name: str, side: float, mats: list[Any], collection: Any, rng: random.Random) -> Any:
-    """Bevelled layered upper choir sleeve & shoulder mantle hanging straight down from shoulder pivot."""
+    """Slender draped upper choir sleeve & hanging bell cuff (gaunt singer proportions, not heavy armor)."""
     bm = common.bmesh.new()
     # Material slots: 0=Robe sleeve, 1=Body, 2=Trim, 3=RobeDark
     sx = 1.12 * side
 
-    # Layered gothic shoulder mantle cap
+    # Slender draped choir shoulder fold (not wide armored pauldron)
     _add_bevel_box(
         bm,
-        (sx + 0.04 * side, 0.0, 4.82),
-        (0.60, 0.64, 0.44),
+        (sx + 0.02 * side, 0.0, 4.82),
+        (0.46, 0.52, 0.36),
         mat_idx=0,
-        bevel=0.045,
-        rot_euler=(0.0, side * -0.14, 0.0),
-        taper_top=(0.84, 0.86),
+        bevel=0.04,
+        rot_euler=(0.0, side * -0.16, 0.0),
+        taper_top=(0.82, 0.84),
     )
     _add_bevel_box(
         bm,
-        (sx + 0.10 * side, 0.0, 4.50),
-        (0.54, 0.56, 0.28),
+        (sx + 0.04 * side, 0.0, 4.52),
+        (0.42, 0.46, 0.24),
         mat_idx=3,
-        bevel=0.035,
+        bevel=0.03,
     )
     # Tapered upper arm choir sleeve
-    _add_prism(bm, (sx + 0.02 * side, -0.01, 3.84), 0.24, 0.22, 1.24, segments=8, mat_idx=0)
-    # Flared layered choir bell-cuff + pale trim collar
+    _add_prism(bm, (sx + 0.01 * side, -0.01, 3.84), 0.22, 0.19, 1.24, segments=8, mat_idx=0)
+    # Flared hanging choir bell-cuff + pale trim piping
     _add_bevel_box(
         bm,
-        (sx, -0.02, 3.30),
-        (0.52, 0.54, 0.44),
+        (sx, -0.02, 3.26),
+        (0.46, 0.50, 0.48),
         mat_idx=3,
         bevel=0.04,
-        taper_top=(0.82, 0.82),
+        taper_top=(0.76, 0.78),
     )
-    _add_bevel_box(bm, (sx, -0.02, 3.12), (0.56, 0.58, 0.12), mat_idx=2, bevel=0.02)
-    # Shoulder outer stone ridge trim
-    _add_bevel_box(bm, (sx + 0.14 * side, 0.0, 4.92), (0.14, 0.56, 0.12), mat_idx=2, bevel=0.015)
+    _add_bevel_box(bm, (sx, -0.02, 3.06), (0.50, 0.54, 0.10), mat_idx=2, bevel=0.018)
 
     _apply_wear(bm, rng, amplitude=0.005)
     return common.finalize_part_object(
-        name, bm, (sx, 0.0, 4.78), mats, collection, smooth=False, unwrap_uvs=True
+        name, bm, (sx, 0.0, 4.78), mats, collection, smooth=False, unwrap_uvs=True, recalc_normals=False
     )
 
 
@@ -563,7 +575,7 @@ def _build_forearm(name: str, side: float, mat: Any, collection: Any) -> Any:
         )
 
     return common.finalize_part_object(
-        name, bm, (sx, 0.0, 4.78), [mat], collection, smooth=False, unwrap_uvs=False
+        name, bm, (sx, 0.0, 4.78), [mat], collection, smooth=False, unwrap_uvs=False, recalc_normals=False
     )
 
 
@@ -588,7 +600,7 @@ def _build_leg(name: str, side: float, mats: list[Any], collection: Any, rng: ra
             v.co.z -= min_z
 
     return common.finalize_part_object(
-        name, bm, (hx, 0.0, 2.25), mats, collection, smooth=False, unwrap_uvs=True
+        name, bm, (hx, 0.0, 2.25), mats, collection, smooth=False, unwrap_uvs=True, recalc_normals=False
     )
 
 
@@ -598,7 +610,7 @@ def _build_chest_core(emissive_mat: Any, collection: Any) -> Any:
     # Vertical gothic crystal shard at Y = -0.48 (proud of recessed torso backing at Y = -0.26).
     _add_bevel_box(bm, (0.0, -0.48, 3.96), (0.18, 0.12, 0.64), mat_idx=0, bevel=0.03, taper_top=(0.76, 0.82))
     return common.finalize_part_object(
-        "Chest", bm, (0.0, -0.48, 3.96), [emissive_mat], collection, smooth=False, unwrap_uvs=False
+        "Chest", bm, (0.0, -0.48, 3.96), [emissive_mat], collection, smooth=False, unwrap_uvs=False, recalc_normals=False
     )
 
 
@@ -642,9 +654,10 @@ def generate(
         "AshCantorCollar", PALETTE["collar"], roughness=0.66, metallic=0.06, accent_hex=PALETTE["collar_edge"]
     )
     mat_trim = common.make_pbr_material("AshCantorTrim", PALETTE["collar_edge"], roughness=0.58, metallic=0.12)
-    # Untextured dark slate resting material for separate tintable LeftForearm / RightForearm MeshParts.
-    mat_forearm = common.make_emissive_material("ForearmGlow", PALETTE["forearm_rest"], strength=0.0)
-    mat_chest = common.make_emissive_material("CantorChestCore", PALETTE["chest_core"], strength=2.2)
+    # Untextured pure-white (#FFFFFF) mesh materials so Roblox Part.Color multiplies cleanly
+    # (set resting Studio Part.Color from PALETTE: Chest=#966EDC, Forearms=#3E3949).
+    mat_forearm = common.make_emissive_material("ForearmGlow", "#FFFFFF", strength=0.0)
+    mat_chest = common.make_emissive_material("CantorChestCore", "#FFFFFF", strength=0.0)
     mat_iron = common.make_pbr_material("FocusIron", PALETTE["focus_iron"], roughness=0.55, metallic=0.65)
     mat_focus_core = common.make_emissive_material("CantorFocusCore", PALETTE["focus_core"], strength=1.45)
 

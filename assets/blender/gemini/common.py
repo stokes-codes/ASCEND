@@ -331,10 +331,12 @@ def finalize_part_object(
     collection: Any,
     smooth: bool = True,
     unwrap_uvs: bool = True,
+    recalc_normals: bool = True,
 ) -> Any:
     """Finalize a bmesh into a clean Blender object with exact joint pivot and applied transforms."""
     require_blender()
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if recalc_normals:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     piv_vec = Vector(pivot)
     for v in bm.verts:
         v.co -= piv_vec
