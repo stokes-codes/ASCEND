@@ -1,0 +1,109 @@
+--!strict
+-- Where the uploaded models sit and which greybox parts they replace. Plain data, so tests can check it.
+-- The meshes come from assets/blender, are centered on their own middle and use studs. The Stalker is turned to
+-- face -Z, which swaps its sides: the artist's LeftArm is the RightArm here.
+
+-- Roblox asset ids. A changed model is a new upload with a new id. The textures are in Surfaces.model.json.
+local meshes: { [string]: number } = {
+    Brazier_Coals = 95328122614286,
+    Brazier_Iron = 72202326386026,
+    Brazier_Slate = 109218942811445,
+    Gate = 139948029946513,
+    Keeper = 112446020549576,
+    Lantern = 111271210074103,
+    Pillar_Iron = 116466437151509,
+    Pillar_Slate = 135329576075787,
+    Pillar_Trim = 104750279582542,
+    Stalker_Chest = 139544297847295,
+    Stalker_Eyes = 87175631219770,
+    Stalker_Head = 106188633465255,
+    Stalker_LeftArm = 126617239310058,
+    Stalker_LeftForearm = 79521928161972,
+    Stalker_LeftLeg = 78225070557327,
+    Stalker_RightArm = 124960773435793,
+    Stalker_RightForearm = 86885841387682,
+    Stalker_RightLeg = 74252152613415,
+    Stalker_Torso = 92560675224764,
+}
+
+-- The rest places from StalkerBody, from its root, which is `rootHeight` above the floor.
+local rootHeight = 3
+local limbRest: { [string]: { number } } = {
+    Torso = { 0, 0.2, 0 },
+    Head = { 0, 2.1, -0.2 },
+    Chest = { 0, 0.5, -0.5 },
+    LeftArm = { -1.45, -0.4, 0 },
+    RightArm = { 1.45, -0.4, 0 },
+    LeftLeg = { -0.43, -2, 0 },
+    RightLeg = { 0.43, -2, 0 },
+}
+
+-- `glows` pieces turn gold with the arm while a swipe winds up.
+export type StalkerPiece = { limb: string, offset: { number }, glows: boolean }
+local stalker: { [string]: StalkerPiece } = {
+    Torso = { limb = "Torso", offset = { 0, 0.007, 0.076 }, glows = false },
+    Head = { limb = "Head", offset = { 0, 0.101, 0.274 }, glows = false },
+    Eyes = { limb = "Head", offset = { 0, -0.052, -0.424 }, glows = false },
+    Chest = { limb = "Chest", offset = { 0, -0.02, 0.166 }, glows = false },
+    LeftArm = { limb = "LeftArm", offset = { 0.09, 1.12, 0 }, glows = false },
+    LeftForearm = { limb = "LeftArm", offset = { -0.145, -0.54, -0.162 }, glows = true },
+    RightArm = { limb = "RightArm", offset = { -0.09, 1.12, 0 }, glows = false },
+    RightForearm = { limb = "RightArm", offset = { 0.145, -0.54, -0.162 }, glows = true },
+    LeftLeg = { limb = "LeftLeg", offset = { 0.03, 0.185, -0.051 }, glows = false },
+    RightLeg = { limb = "RightLeg", offset = { -0.03, 0.185, -0.051 }, glows = false },
+}
+
+-- `look` is a set of textures or one of the plain materials in ModelLibrary.
+export type Part = { mesh: string, center: { number }, look: string }
+local kinds: { [string]: { Part } } = {
+    Gate = {
+        { mesh = "Gate", center = { 0, 8.91, 0.035 }, look = "Gate" },
+    },
+    Keeper = {
+        { mesh = "Keeper", center = { 0, 2.993, 0 }, look = "Keeper" },
+        { mesh = "Lantern", center = { 0, 2.615, 0.71 }, look = "Lantern" },
+    },
+    Pillar = {
+        { mesh = "Pillar_Slate", center = { 0, 2.25, 0 }, look = "Slate" },
+        { mesh = "Pillar_Trim", center = { 0, 2.325, 0 }, look = "Trim" },
+        { mesh = "Pillar_Iron", center = { 0, 2.239, 0 }, look = "Iron" },
+    },
+    Brazier = {
+        { mesh = "Brazier_Slate", center = { 0, 1.092, 0 }, look = "Slate" },
+        { mesh = "Brazier_Iron", center = { 0, 2.266, 0 }, look = "Iron" },
+        { mesh = "Brazier_Coals", center = { 0.014, 2.675, 0 }, look = "Coals" },
+    },
+}
+
+-- `at` is the middle of the model's foot, from the middle of the room's floor. The braziers are the only new places.
+-- `replaces` names the parts to hide, those of the greybox and those of ART-02.
+export type Room = { pieces: { { kind: string, at: { number } } }, replaces: { [string]: boolean } }
+local world: { [string]: Room } = {
+    Sanctuary = {
+        pieces = {
+            { kind = "Gate", at = { 0, 0, -19 } },
+            { kind = "Keeper", at = { -9, 0, -8 } },
+            { kind = "Brazier", at = { -8.5, 0, -17 } },
+            { kind = "Brazier", at = { 8.5, 0, -17 } },
+        },
+        replaces = {
+            TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
+        },
+    },
+    CinderLanding = {
+        pieces = {
+            { kind = "Pillar", at = { -13, 0, 0 } },
+            { kind = "Pillar", at = { 13, 0, 0 } },
+        },
+        replaces = { Pillar = true, KIT_Pillar_Low = true, KIT_PillarCap = true },
+    },
+}
+
+local function isReplaced(room: string, partName: string): boolean
+    return world[room] ~= nil and world[room].replaces[partName] == true
+end
+
+return table.freeze({
+    meshes = meshes, rootHeight = rootHeight, limbRest = limbRest,
+    stalker = stalker, kinds = kinds, world = world, isReplaced = isReplaced,
+})
