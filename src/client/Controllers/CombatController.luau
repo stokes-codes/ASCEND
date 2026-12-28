@@ -115,8 +115,11 @@ function CombatController.new(): Controller
         forward = 0,
         side = 0,
         fighting = false,
-        dodge = nil,
+        dodge = nil :: number?,
         reduced = false,
+        blocking = false :: boolean?,
+        parrying = false :: boolean?,
+        busy = false :: boolean?,
     }
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
@@ -502,12 +505,18 @@ function CombatController.new(): Controller
             dodging = if action.name == "Dodge" then progress else nil
         end
         local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
+        local actionName = if playing then playing.name else ""
         motionInput.deltaTime = deltaTime
         motionInput.forward = -walk.Z
         motionInput.side = walk.X
         motionInput.fighting = fighting
         motionInput.dodge = dodging
         motionInput.reduced = GuiService.ReducedMotionEnabled
+        motionInput.blocking = blockHeld or serverBlocking
+        motionInput.parrying = actionName == "Parry"
+        motionInput.busy = actionName == "Dodge"
+            or actionName == "Skill1"
+            or string.sub(actionName, 1, 5) == "Basic"
         local moved = PlayerMotion.step(motion, motionInput)
         -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
         for _, joint in poseJoints(body.character) do
@@ -522,7 +531,12 @@ function CombatController.new(): Controller
                 result = result:Lerp(turned(target.pitch, target.yaw, 0), weight)
             end
             motor.Transform = result
-            layers[joint] = { base = base, written = result }
+            if layer then
+                layer.base = base
+                layer.written = result
+            else
+                layers[joint] = { base = base, written = result }
+            end
         end
     end
 
@@ -542,9 +556,14 @@ function CombatController.new(): Controller
         if body and fighting then
             if result.damage > 0 then
                 CombatEffects.hurt(body.root, body.humanoid, result.damage)
-                PlayerMotion.hurt(motion, serverBlocking)
+                -- Absorb only when the server says Block is up, or was up on the previous snapshot.
+                -- The server can judge a hit as blocked at hit time and still publish isBlocking false
+                -- if mana ran out before this snapshot. Local blockHeld is not enough: a refused or
+                -- unconfirmed Block must still show the open flinch.
+                PlayerMotion.hurt(motion, serverBlocking or update.isBlocking == true)
             elseif result.parried and lastAction == "Parry" then
                 CombatEffects.parried(body.root, body.humanoid)
+                PlayerMotion.parried(motion)
             end
         end
         -- Block ends by itself when mana runs out.

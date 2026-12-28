@@ -1,0 +1,406 @@
+-- ART-02 construction assertions. Loaded by tests/check_art02.py after the mock and art modules.
+local Greybox = Modules.Greybox
+local Theme = Modules.Theme
+local Layout = Modules.Layout
+
+local failures: { string } = {}
+local count = 0
+local function test(name: string, body: () -> ())
+	count += 1
+	local ok, err = pcall(body)
+	if not ok then
+		table.insert(failures, name .. "\n    " .. tostring(err))
+	end
+end
+local function equal(actual: any, expected: any, label: string?)
+	if actual ~= expected then
+		error(`{label or "value"}: expected {expected}, got {actual}`, 2)
+	end
+end
+local function near(actual: number, expected: number, label: string)
+	if math.abs(actual - expected) > 1e-4 then
+		error(`{label}: expected {expected}, got {actual}`, 2)
+	end
+end
+
+local function addLimbs(model: any, root: any)
+	for _, name in { "Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg", "Chest" } do
+		local part = Instance.new("Part")
+		part.Name = name
+		part.CFrame = root.CFrame
+		part.Parent = model
+	end
+end
+
+local function weldParent(part: any): any
+	for _, child in part:GetChildren() do
+		if child.ClassName == "Weld" or child.Name == "LookWeld" then
+			return child.Part0
+		end
+	end
+	return nil
+end
+
+local function partsNamed(model: any, name: string): { any }
+	local list = {}
+	for _, child in model:GetDescendants() do
+		if child.Name == name then
+			table.insert(list, child)
+		end
+	end
+	return list
+end
+
+local function inVfxPool(instance: any): boolean
+	local current = instance
+	while current do
+		if current.Name == "AscendVfxPool" then
+			return true
+		end
+		current = current.Parent
+	end
+	return false
+end
+
+local function countClass(model: any, className: string): number
+	local n = 0
+	for _, child in model:GetDescendants() do
+		if inVfxPool(child) then
+			continue
+		end
+		if child.ClassName == className or (className == "BasePart" and child:IsA("BasePart")) then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function countLights(model: any): (number, number)
+	local shadowed, unshadowed = 0, 0
+	for _, child in model:GetDescendants() do
+		if child.ClassName == "PointLight" or child.ClassName == "SpotLight" then
+			if child.Shadows then
+				shadowed += 1
+			else
+				unshadowed += 1
+			end
+		end
+	end
+	return shadowed, unshadowed
+end
+
+test("Sanctuary keeps the greybox floor, pad, keeper and gate", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local origin = Vector3.new(0, 100, 0)
+	local pad = Greybox.createSanctuary(origin, folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	assert(sanctuary, "Sanctuary model missing")
+	local floor = partsNamed(sanctuary, "Floor")[1]
+	equal(floor.Size.X, 40, "floor width")
+	equal(floor.Size.Z, 40, "floor depth")
+	near(floor.Position.Y + floor.Size.Y / 2, origin.Y, "floor top")
+	equal(pad.Name, "SpawnPad")
+	equal(pad.ClassName, "SpawnLocation")
+	equal(pad.Size.X, 8)
+	equal(pad.Size.Y, 0.4)
+	equal(pad.Size.Z, 8)
+	near(pad.Position.X, 0, "pad x")
+	near(pad.Position.Y, 100.2, "pad y")
+	near(pad.Position.Z, 10, "pad z")
+	equal(pad.Neutral, true)
+	equal(pad.Duration, 0)
+	local keeper = partsNamed(sanctuary, "Keeper")[1]
+	equal(keeper.Size.Y, 6)
+	near(keeper.Position.X, -9, "keeper x")
+	near(keeper.Position.Y, 103, "keeper y")
+	near(keeper.Position.Z, -8, "keeper z")
+	local gates = partsNamed(sanctuary, "TowerGate")
+	equal(#gates, 3)
+	local posts = 0
+	local lintel = false
+	for _, gate in gates do
+		if gate.Size.Y == 11 then
+			posts += 1
+			equal(math.abs(gate.Position.X), 4)
+			near(gate.Position.Y, 105.5, "gate post y")
+			near(gate.Position.Z, -19, "gate post z")
+		elseif gate.Size.X == 9.5 then
+			lintel = true
+			near(gate.Position.Y, 111.7, "lintel y")
+		end
+	end
+	equal(posts, 2)
+	equal(lintel, true)
+end)
+
+test("Floor 1 keeps pillars, south gate, entrance and five spawns", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local origin = Vector3.new(0, 100, -150)
+	local arena = Greybox.createArena(origin, folder)
+	equal(arena.model.Name, "CinderLanding")
+	local floor = partsNamed(arena.model, "Floor")[1]
+	equal(floor.Size.X, 80)
+	equal(floor.Size.Z, 60)
+	equal(floor.Color.r, 72)
+	equal(floor.Color.g, 69)
+	equal(floor.Color.b, 76)
+	local pillars = partsNamed(arena.model, "Pillar")
+	equal(#pillars, 2)
+	for _, pillar in pillars do
+		equal(pillar.Size.X, 6)
+		equal(pillar.Size.Y, 4.5)
+		equal(pillar.Size.Z, 6)
+		equal(math.abs(pillar.Position.X), 13)
+		near(pillar.Position.Y, 102.25, "pillar y")
+		near(pillar.Position.Z, -150, "pillar z")
+		equal(pillar.CanCollide, true)
+	end
+	local gates = partsNamed(arena.model, "SouthGate")
+	equal(#gates, 2)
+	for _, gate in gates do
+		equal(math.abs(gate.Position.X), 4)
+		near(gate.Position.Z, -150 + 29.7, "south gate z")
+	end
+	near(arena.entrance.Position.X, 0, "entrance x")
+	near(arena.entrance.Position.Y, 103.5, "entrance y")
+	near(arena.entrance.Position.Z, -126, "entrance z")
+	equal(#arena.spawnPoints, 5)
+	local expected = Layout.arena.spawnOffsets
+	for index, offset in expected do
+		near(arena.spawnPoints[index].X, origin.X + offset.x, "spawn x")
+		near(arena.spawnPoints[index].Y, origin.Y + offset.y, "spawn y")
+		near(arena.spawnPoints[index].Z, origin.Z + offset.z, "spawn z")
+	end
+end)
+
+test("decorative parts never collide, query or touch", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local arena = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	for _, modelName in { "Sanctuary", "CinderLanding" } do
+		local model = folder:FindFirstChild(modelName) or arena.model
+		for _, child in model:GetDescendants() do
+			if child:GetAttribute("AscendDecor") then
+				equal(child.Anchored, true, child.Name .. " anchored")
+				equal(child.CanCollide, false, child.Name .. " collide")
+				equal(child.CanQuery, false, child.Name .. " query")
+				equal(child.CanTouch, false, child.Name .. " touch")
+			end
+		end
+	end
+end)
+
+test("Sanctuary and Floor 1 stay inside mobile budgets", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	local arena = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	local sanctuaryParts = countClass(sanctuary, "BasePart")
+	local arenaParts = countClass(arena.model, "BasePart")
+	if sanctuaryParts > Theme.budgets.sanctuary.baseParts then
+		error(`Sanctuary BaseParts {sanctuaryParts} exceed 180`)
+	end
+	if arenaParts > Theme.budgets.arena.baseParts then
+		error(`Arena BaseParts {arenaParts} exceed 280`)
+	end
+	local sShadow, sFree = countLights(sanctuary)
+	local aShadow, aFree = countLights(arena.model)
+	if sShadow > 1 or sFree > 3 then
+		error(`Sanctuary lights shadowed={sShadow} unshadowed={sFree}`)
+	end
+	if aShadow > 1 or aFree > 4 then
+		error(`Arena lights shadowed={aShadow} unshadowed={aFree}`)
+	end
+	local sanctuaryEmitters = countClass(sanctuary, "ParticleEmitter")
+	local arenaEmitters = countClass(arena.model, "ParticleEmitter")
+	if sanctuaryEmitters < 1 or sanctuaryEmitters > Theme.budgets.sanctuary.particleEmitters then
+		error(`Sanctuary emitters {sanctuaryEmitters} outside 1..6`)
+	end
+	if arenaEmitters < 1 or arenaEmitters > Theme.budgets.arena.roomEmitters then
+		error(`Arena room emitters {arenaEmitters} exceed {Theme.budgets.arena.roomEmitters}`)
+	end
+	equal(countClass(sanctuary, "Beam") + countClass(sanctuary, "Trail"), 0)
+	equal(countClass(arena.model, "Beam") + countClass(arena.model, "Trail"), 0)
+	print(`counts sanctuaryParts={sanctuaryParts} arenaParts={arenaParts} sanctuaryLights={sShadow}/{sFree} arenaLights={aShadow}/{aFree} sanctuaryEmitters={sanctuaryEmitters} arenaEmitters={arenaEmitters}`)
+end)
+
+test("hero landmarks exist and stay non-colliding", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local arena = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	assert(partsNamed(sanctuary, "HeroTowerGate")[1], "Sanctuary Tower Gate landmark missing")
+	assert(partsNamed(sanctuary, "HeroRunicHearth")[1], "Sanctuary runic hearth missing")
+	assert(partsNamed(arena.model, "HeroCinderCrown")[1], "Floor 1 Cinder Crown missing")
+	for _, name in { "HeroTowerGate", "HeroRunicHearth", "HeroCinderCrown" } do
+		local model = if name == "HeroCinderCrown" then arena.model else sanctuary
+		local part = partsNamed(model, name)[1]
+		equal(part.Anchored, true, name .. " anchored")
+		equal(part.CanCollide, false, name .. " collide")
+		equal(part.CanQuery, false, name .. " query")
+		equal(part.CanTouch, false, name .. " touch")
+	end
+end)
+
+test("Stalker look adds a tiny aura, eyes and layered plates", function()
+	Theme.resetOptions()
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	addLimbs(model, root)
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	assert(model:FindFirstChild("StalkerAura"), "tiny aura Highlight missing")
+	equal(model:FindFirstChild("StalkerRim"), nil, "only one Stalker Highlight")
+	assert(model:FindFirstChild("StalkerAuraShell"), "aura shell missing")
+	local shellPart = model:FindFirstChild("StalkerAuraShell")
+	if shellPart.Size.X > 1.5 or shellPart.Size.Z > 0.4 then
+		error("aura shell must stay behind the torso and off the arms")
+	end
+	assert(model:FindFirstChild("LookEyeL"), "left eye missing")
+	assert(model:FindFirstChild("LookEyeR"), "right eye missing")
+	assert(model:FindFirstChild("LookPauldronL"), "pauldron missing")
+	assert(model:FindFirstChild("LookHornL"), "horn missing")
+	assert(model:FindFirstChild("LookClawL"), "claw missing")
+	local aura = model:FindFirstChild("StalkerAura")
+	if aura.FillTransparency < 0.9 then
+		error("Stalker aura fill is too strong")
+	end
+	equal(model:FindFirstChild("StalkerAuraLight"), nil, "default aura PointLight")
+	local shell = model:FindFirstChild("StalkerAuraShell")
+	equal(shell.CanCollide, false)
+	equal(shell.CanQuery, false)
+	equal(shell.CanTouch, false)
+	local wisp = shell:FindFirstChild("StalkerAuraWisp")
+	assert(wisp, "aura wisp emitter missing")
+	equal(weldParent(model:FindFirstChild("LookEyeL")).Name, "Head", "eye weld")
+	equal(weldParent(model:FindFirstChild("LookCrest")).Name, "Head", "crest weld")
+	equal(weldParent(model:FindFirstChild("LookPauldronL")).Name, "Torso", "pauldron weld")
+	equal(weldParent(shell).Name, "Torso", "aura weld")
+	equal(weldParent(model:FindFirstChild("LookClawL")).Name, "LeftArm", "claw weld")
+	equal(weldParent(model:FindFirstChild("LookKneeL")).Name, "LeftLeg", "knee weld")
+	equal(weldParent(model:FindFirstChild("LookChestRim")).Name, "Chest", "chest weld")
+	equal(model:FindFirstChild("LookClawL"):GetAttribute("LookLimb"), "LeftArm", "claw limb tag")
+	equal(model:FindFirstChild("LookKneeL"):GetAttribute("LookLimb"), "LeftLeg", "knee limb tag")
+	equal(model:FindFirstChild("LookCrest"):GetAttribute("LookLimb"), "Head", "crest limb tag")
+end)
+
+test("a tell during spawn fade cancels tweens and restores target transparency", function()
+	Theme.resetOptions()
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.Transparency = 1
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	local torso = Instance.new("Part")
+	torso.Name = "Torso"
+	torso.Transparency = 0
+	torso.CFrame = root.CFrame
+	torso.Parent = model
+	addLimbs(model, root)
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	Modules.StalkerLook.playMaterialize(model)
+	equal(torso.Transparency, 1, "fade starts invisible")
+	Modules.StalkerLook.finishMaterialize(model)
+	equal(torso.Transparency, 0, "tell restores torso opacity")
+	local shell = model:FindFirstChild("StalkerAuraShell")
+	equal(shell.Transparency, Theme.aura.shellTransparency, "tell restores aura shell")
+end)
+
+test("destroying a Stalker clears fade and idle tween tables", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	model.Parent = folder
+	addLimbs(model, root)
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	Modules.StalkerLook.playMaterialize(model)
+	Modules.StalkerLook.startIdle(model)
+	if Modules.StalkerLook.trackedCount() < 1 then
+		error("expected tracked fade or idle tweens")
+	end
+	model:Destroy()
+	equal(Modules.StalkerLook.trackedCount(), 0, "tween tables after destroy")
+end)
+
+test("spawn fade delay starts idle only when no tell cancelled it", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local model = Instance.new("Model")
+	local root = Instance.new("Part")
+	root.Name = "HumanoidRootPart"
+	root.CFrame = CFrame.new(Vector3.new(0, 3, 0))
+	root.Parent = model
+	model.Parent = folder
+	addLimbs(model, root)
+	Modules.StalkerLook.apply(model, root, "AscendEnemies")
+	Modules.StalkerLook.playMaterialize(model)
+	flushDelayed()
+	local shell = model:FindFirstChild("StalkerAuraShell")
+	equal(shell.Transparency, Theme.aura.shellTransparency, "idle starts from visible shell")
+	model:Destroy()
+	equal(Modules.StalkerLook.trackedCount(), 0, "delay path cleanup")
+end)
+
+test("arena VFX pools are destroyed with the arena model", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local arenas = {}
+	for index = 1, 3 do
+		arenas[index] = Greybox.createArena(Vector3.new(index * 120, 100, -150), folder)
+	end
+	for _, arena in arenas do
+		arena.model:Destroy()
+	end
+	local leftover = 0
+	for _, child in folder:GetDescendants() do
+		if child.Name == "AscendVfxPool" then
+			leftover += 1
+		end
+	end
+	equal(leftover, 0, "leftover arena VFX pools")
+end)
+
+test("creating or closing arenas does not swap the shared Lighting preset", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local lighting = game:GetService("Lighting")
+	local clock = lighting.ClockTime
+	local first = Greybox.createArena(Vector3.new(0, 100, -150), folder)
+	local second = Greybox.createArena(Vector3.new(120, 100, -150), folder)
+	equal(lighting.ClockTime, clock, "arena create lighting")
+	first.model:Destroy()
+	equal(lighting.ClockTime, clock, "arena close lighting")
+	second.model:Destroy()
+	equal(lighting.ClockTime, clock, "second arena close lighting")
+end)
+
+test("hooded Keeper is optional visual dressing around the same marker", function()
+	Theme.resetOptions()
+	Theme.setOptions({ keeperStyle = "hooded" })
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local sanctuary = folder:FindFirstChild("Sanctuary")
+	local keeper = partsNamed(sanctuary, "Keeper")[1]
+	equal(keeper.Size.X, 2)
+	equal(keeper.Transparency, 1)
+	assert(partsNamed(sanctuary, "KeeperHood")[1], "hooded Keeper figure missing")
+	Theme.resetOptions()
+end)
+
+if #failures > 0 then
+	error(`{count - #failures}/{count} passed\n` .. table.concat(failures, "\n"))
+end
+print(`{count} ART-02 world tests passed`)

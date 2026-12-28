@@ -1,15 +1,22 @@
 --!strict
--- What your own body adds to the normal Roblox animations: leaning into a run, a raised guard in a fight, the dive of
--- a dodge, the jolt of a hit, and the floor-cleared / checkpoint flourish. Degrees per joint, no Roblox instances.
--- CombatPose still draws the attacks. Death stays with the defeat owner.
+-- What your own body adds to the normal Roblox animations: leaning into a run, a raised guard in a fight, a held
+-- Block brace, a Parry window, the dive of a dodge, the absorb of a blocked hit, the jolt of an open hit, and the
+-- floor-cleared / checkpoint flourish. Degrees per joint, no Roblox instances. CombatPose still draws the attacks.
+-- CombatController writes these offsets on Motor6D.Transform. Death stays with the defeat owner.
 local MotionMath = require("./MotionMath")
 
 -- Degrees per second the body follows a change of direction, and a dodge. The dodge must keep up with its own curve.
 local LEAN_SPEED = 60
 local DIVE_SPEED = 420
 local GUARD_SECONDS = 0.25
+local BLOCK_SECONDS = 0.16
+local PARRY_SECONDS = 0.10
 local DIVE = 28
-local HURT = 14
+local HURT = 16
+local ABSORB = 7
+local FLOURISH = 18
+local BLOCK_ARM = 16
+local BLOCK_BRACE = 8
 -- Matches Config.CheckpointInterval. Kept here so this module stays free of Roblox requires.
 local CHECKPOINT = 25
 -- Three beats: brace, flourish, then a composed ascent stance that holds until the run ends.
@@ -32,7 +39,11 @@ export type State = {
     roll: number,
     guard: number,
     dive: number,
+    block: number,
+    parry: number,
     hurtAge: number,
+    absorbAge: number,
+    flourishAge: number,
     cue: Cue,
     cueAge: number,
     cueFloor: number,
@@ -59,6 +70,10 @@ export type Input = {
     -- 0 to 1 during a dodge.
     dodge: number?,
     reduced: boolean,
+    blocking: boolean?,
+    parrying: boolean?,
+    -- An attack is playing, so Block and Parry extras yield to CombatPose.
+    busy: boolean?,
 }
 
 local function zero(): Joint
@@ -116,7 +131,11 @@ local function new(): State
         roll = 0,
         guard = 0,
         dive = 0,
+        block = 0,
+        parry = 0,
         hurtAge = math.huge,
+        absorbAge = math.huge,
+        flourishAge = math.huge,
         cue = "None",
         cueAge = 0,
         cueFloor = 0,
@@ -135,11 +154,18 @@ local function new(): State
     }
 end
 
--- A hit into a raised guard is shown by the shield and not by the body.
+-- An open hit jolts the body. A hit into Block is a short absorb, not a full flinch.
 local function hurt(state: State, guarding: boolean)
-    if not guarding then
+    if guarding then
+        state.absorbAge = 0
+    else
         state.hurtAge = 0
     end
+end
+
+-- A successful Parry, as HitFeed already reports it from the server snapshot.
+local function parried(state: State)
+    state.flourishAge = 0
 end
 
 local function clearCue(state: State)
@@ -160,7 +186,11 @@ local function leaveRun(state: State)
     state.roll = 0
     state.guard = 0
     state.dive = 0
+    state.block = 0
+    state.parry = 0
     state.hurtAge = math.huge
+    state.absorbAge = math.huge
+    state.flourishAge = math.huge
     state.phase = nil
     clearCue(state)
     clearJoints(state.scratch)
@@ -395,21 +425,55 @@ end
 local function step(state: State, input: Input): { [string]: Joint }
     local deltaTime = input.deltaTime
     state.hurtAge += deltaTime
+    state.absorbAge += deltaTime
+    state.flourishAge += deltaTime
     local lean = -input.forward * (if input.forward > 0 then 7 else 4)
     state.pitch = MotionMath.approach(state.pitch, lean, LEAN_SPEED * deltaTime)
     state.roll = MotionMath.approach(state.roll, -input.side * 5, LEAN_SPEED * deltaTime)
     state.guard = MotionMath.approach(state.guard, if input.fighting then 1 else 0, deltaTime / GUARD_SECONDS)
+    local dodging = input.dodge ~= nil
+    local busy = dodging or input.busy == true
+    state.block = MotionMath.approach(state.block, if input.blocking and not busy then 1 else 0, deltaTime / BLOCK_SECONDS)
+    state.parry = MotionMath.approach(state.parry, if input.parrying and not busy then 1 else 0, deltaTime / PARRY_SECONDS)
     local dive = if input.dodge then -DIVE * math.sin(math.pi * math.clamp(input.dodge, 0, 1)) else 0
     state.dive = MotionMath.approach(state.dive, dive, DIVE_SPEED * deltaTime)
-    local jolt = MotionMath.jolt(state.hurtAge) * HURT * (if input.reduced then 0.5 else 1)
+    local reducedScale = if input.reduced then 0.5 else 1
+    -- A dodge or attack keeps its own pose; the hit still reads on the neck and root.
+    local hitKeep = if busy then 0.35 else 1
+    local jolt = MotionMath.jolt(state.hurtAge) * HURT * reducedScale * hitKeep
+    local absorb = MotionMath.jolt(state.absorbAge) * ABSORB * reducedScale
+    local flourish = MotionMath.jolt(state.flourishAge) * FLOURISH * reducedScale
     local guard = MotionMath.smooth(state.guard)
+    local block = MotionMath.smooth(state.block)
+    local parry = MotionMath.smooth(state.parry)
     local moved = state.scratch
-    writeJoint(moved.Root, state.dive, 0, 0)
-    writeJoint(moved.Waist, state.pitch + jolt, -8 * guard, state.roll)
-    -- The head stays level and keeps looking ahead.
-    writeJoint(moved.Neck, -state.pitch * 0.6 - state.dive * 0.7 + jolt * 0.6, 8 * guard, -state.roll * 0.6)
-    writeJoint(moved.LeftShoulder, 26 * guard, -8 * guard, 0)
-    writeJoint(moved.RightShoulder, 20 * guard, 8 * guard, 0)
+    writeJoint(moved.Root, state.dive - jolt * 0.2 - absorb * 0.35 - 3 * block, flourish * 0.25, 0)
+    writeJoint(
+        moved.Waist,
+        state.pitch + jolt + absorb - BLOCK_BRACE * block - 3 * parry,
+        -8 * guard - 12 * parry + flourish,
+        state.roll
+    )
+    -- The head stays level and keeps looking ahead. Neck is free of CombatPose Block and Parry, so absorb and
+    -- the deflection still read while those holds own the arms.
+    writeJoint(
+        moved.Neck,
+        -state.pitch * 0.6 - state.dive * 0.7 + jolt * 0.6 + absorb * 0.8 + 4 * block,
+        8 * guard + 6 * parry - flourish * 0.7,
+        -state.roll * 0.6
+    )
+    writeJoint(
+        moved.LeftShoulder,
+        26 * guard + BLOCK_ARM * block + 18 * parry - absorb * 0.5 - jolt * 0.25,
+        -8 * guard - 10 * parry - flourish * 0.4,
+        0
+    )
+    writeJoint(
+        moved.RightShoulder,
+        20 * guard + (BLOCK_ARM + 4) * block + 8 * parry - absorb * 0.5 - jolt * 0.25,
+        8 * guard + 4 * parry + flourish * 0.5,
+        0
+    )
 
     if input.fighting then
         if state.cue ~= "None" then
@@ -442,6 +506,7 @@ return table.freeze({
     new = new,
     step = step,
     hurt = hurt,
+    parried = parried,
     cueAdvance = cueAdvance,
     watchRun = watchRun,
     leaveRun = leaveRun,

@@ -25,6 +25,7 @@ luau tests/combat_service.luau
 luau tests/enemy_service.luau
 luau tests/animation.luau
 luau tests/hero_models.luau
+luau tests/audio.luau
 luau tests/tower_service.luau
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
@@ -32,13 +33,17 @@ luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.lua
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
 luau-analyze src/client/Effects/*Motion*.luau tests/animation.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
+luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
-luau-compile --null src/*/*.luau src/client/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau tests/*.luau
+luau tests/art02.luau
+python3 tests/check_art02.py
+luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
+luau-compile --null src/*/*.luau src/client/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau src/server/Art/*.luau tests/*.luau
 ```
 
 The place check walks the built XML and rejects unexpected scripts anywhere in
@@ -106,6 +111,15 @@ The tower check drives TowerService with recorded calls: starting, clear, reward
 and their retries, defeat, the Sanctuary return and leaving at any point. Its last
 tests join it to the real CombatService and EnemyService. `Tower/Roblox` is only
 type checked. The greybox rooms, teleports and Sanctuary respawn need Studio.
+
+The ART-02 theme check covers palette anchors, tell-gold contrast on `#48454C`,
+layout contracts, mobile budget caps and owner look toggles. `check_art02.py`
+builds Sanctuary and CinderLanding in a Luau mock and checks spawn pad, entrance,
+pillars, five Stalker spawn offsets, hero landmarks, tiny Stalker aura glow,
+ash/ember emitter counts, limb welds, `LookLimb` tags, non-colliding decor and
+part/light caps.
+Those counts are construction checks, not Studio measurements. Teleports, lighting
+feel, tell readability and device budgets still need a disposable Studio playtest.
 
 The progression check covers profiles, the C07 level table, XP and Gold grants and the
 C11 floor reward: bad input, repeated transactions, partial failure, leaving and
@@ -292,13 +306,23 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 4. Sustain the fault through the 30-second backoff cap. Record what the
    player sees and whether controls recover after removing the fault.
 
-The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement is 0
-during a tell, swipe and lunge recovers draw distinct slash and slam follow-through, reduced motion halves those
-angles, recover interruptions stay continuous, steps follow the distance covered, reactions are short and nothing
-jumps between frames. Motion tables are reused. It also covers the three-beat floor-cleared flourish, distinct
-25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay after a Sanctuary reset, reduced-motion
-scaling and reused player pose tables. A defeat is shown once: an impact frame, then a limp body thrown away from the
-attacker. It does not cover joints, welds or how the result looks. Those need Studio.
+The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement fades
+to 0 during a tell, a hit flinch stops as soon as the tell starts, swipe and lunge recovers draw distinct slash and
+slam follow-through, reduced motion halves those angles, recover interruptions stay continuous, steps follow the
+distance covered, reactions are short and nothing jumps between frames. Motion tables are reused. Player checks
+cover the fight-ready guard, a held Block brace, a blocked-hit absorb against the held guard, a Parry window and
+successful deflection, an open hit flinch, Reduced Motion, pose-table reuse and a clean reset. It also covers the
+three-beat floor-cleared flourish, distinct 25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay
+after a Sanctuary reset, reduced-motion scaling and reused player pose tables. A defeat is shown once:
+an impact frame, then a limp body thrown away from the attacker. It does not cover joints, welds or how the result
+looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
+a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.
+
+The audio check covers the client cue table, event-to-cue routing, volume and mute math, rapid-trigger
+suppression, voice caps, playbackSpeed/pitchJitter bounds and teardown. It also fails if combat cues
+reuse the rejected engine clips such as `impact_water.mp3`. It does not play Sound instances or prove
+mix, latency or device output. Those need Studio. Sanctuary ambience stays silent until an original
+bed is assigned.
 
 ### C13 missed snapshot test
 
