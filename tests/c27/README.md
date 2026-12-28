@@ -10,8 +10,8 @@ From the repository root run
 
 ```sh
 luau tests/c27/check.luau
-luau-analyze --solver=old tests/c27/{Rooms,Rehearsal,check}.luau
-luau-analyze --solver=new tests/c27/{Rooms,Rehearsal,check}.luau
+luau-analyze --solver=old tests/c27/{Rooms,Rehearsal,Reach,check}.luau
+luau-analyze --solver=new tests/c27/{Rooms,Rehearsal,Reach,check}.luau
 luau-compile --null tests/c27/*.luau
 rojo build tests/c27/studio.project.json -o /tmp/C27TowerRehearsal.rbxlx
 ```
@@ -26,6 +26,9 @@ rojo build tests/c27/studio.project.json -o /tmp/C27TowerRehearsal.rbxlx
    confirming. The room must remain until confirmation.
 4. Clear three markers on the cross-shaped Span. In Choir clear two, then
    walk the four side ramps onto the galleries to reach the Cantors and clear the Warden.
+   On both galleries jump toward the marker and press E once when prompted.
+   Expect one clear after landing within four studs. Stay outside four studs
+   to check rejection. Reset mid-jump and verify no stale clear.
    Confirm the Well's single test boss. Expect Conquest and Sanctuary in
    Output. Retry starts on Floor 1.
 5. Check red is out of reach on arrival. Walk 12 studs to the right on Floor 2 and try red. Expect Defeat and Sanctuary with no Floor 2 confirmation.

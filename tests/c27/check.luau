@@ -5,6 +5,18 @@ local arena = require("../../src/server/Art/Layout").arena
 local build = require("./Rooms")
 local rooms = build(arena)
 local new = require("./Rehearsal")
+local inReach = require("./Reach")
+local function probe(radius: number, samples: {number}, expected: boolean, waits: number)
+    local n = 0
+    local function sample(): number? return samples[n+1] end
+    assert(inReach(radius, sample, function() n += 1 end) == expected and n == waits)
+end
+probe(4, {6.1,5.2,4}, true, 2)
+probe(4, {5.2}, false, 1) -- reset or another trigger consumed the marker
+probe(4, {7,7,7,7,7,7,7}, false, 6)
+probe(4, {7.01,3}, false, 0)
+probe(9, {9.01,8}, false, 0)
+probe(9, {9}, true, 0)
 local function count(map: {[string]: any}): number
     local n = 0
     for _ in map do n += 1 end

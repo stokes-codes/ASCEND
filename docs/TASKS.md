@@ -402,7 +402,7 @@ unchanged. No Studio playtest is claimed.
 
 ### C27 staging — Original Astra
 
-[Isolated five-floor rehearsal](../tests/c27/README.md) in draft. CLI trace, fake confirmations and Rojo isolation checked. Claude identified a spawn race in Studio. Placement now waits for Workspace. All 60 collision definitions across Floors 2–5 match the pinned kits. Rerun joins, resets, Span edges, Choir ramps, Well walls and two clients on the revised draft. Assets and production approvals remain pending. QA-03 owns general audits.
+[Isolated five-floor rehearsal](../tests/c27/README.md) in draft. CLI trace, fake confirmations and Rojo isolation checked. Claude identified a spawn race in Studio. Placement now waits for Workspace. All 60 collision definitions across Floors 2–5 match the pinned kits. Claude passed the solo route on fb57ab0. Added bounded server resampling for moving gallery prompts. CLI tests cover delayed position, stale markers and distance limits. Studio pending for first E on both galleries, resets, falls, Span edges and two clients. Confirm additional wall, pipe and pillar collision geometry with Gemini. Assets and production approvals remain pending. QA-03 owns general audits.
 
 ### A02 integration — Original Astra
 

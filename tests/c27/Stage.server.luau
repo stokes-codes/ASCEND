@@ -12,6 +12,7 @@ local red = Color3.fromRGB(230,89,91)
 local v = Vector3.new
 local function point(p: {number}): Vector3 return v(p[1],p[2],p[3]) end
 
+local inReach = require(script.Parent.Reach)
 local slots: {[Player]: Folder} = {}
 local serial = 0
 local function join(player: Player)
@@ -76,8 +77,16 @@ local function join(player: Player)
             prompt.MaxActivationDistance = reach
             prompt.Parent = p
             prompt.Triggered:Connect(function(who)
-                if who ~= player or player.Character ~= character or p.Parent ~= stage then return end
-                if (body.Position-p.Position).Magnitude > reach then return end
+                if who ~= player then return end
+                local function sample(): number?
+                    if player.Character ~= character or not body:IsDescendantOf(character)
+                        or not stage.Parent or p.Parent ~= stage then return nil end
+                    return (body.Position-p.Position).Magnitude
+                end
+                if not inReach(reach, sample, function() task.wait(0.05) end) then
+                    if sample() then warn("[C27] Move closer and retry", label) end
+                    return
+                end
                 p:Destroy()
                 callback()
             end)
