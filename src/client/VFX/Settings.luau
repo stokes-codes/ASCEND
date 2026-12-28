@@ -98,7 +98,6 @@ local LOW_PRESET: PresetSpec = {
 	lodNear = 28,
 	lodFar = 55,
 }
-table.freeze(LOW_PRESET)
 
 local MEDIUM_PRESET: PresetSpec = {
 	particleScale = 0.7,
@@ -116,7 +115,6 @@ local MEDIUM_PRESET: PresetSpec = {
 	lodNear = 40,
 	lodFar = 80,
 }
-table.freeze(MEDIUM_PRESET)
 
 local HIGH_PRESET: PresetSpec = {
 	particleScale = 1.0,
@@ -134,13 +132,15 @@ local HIGH_PRESET: PresetSpec = {
 	lodNear = 55,
 	lodFar = 105,
 }
-table.freeze(HIGH_PRESET)
 
 local PRESETS: PresetTable = {
 	Low = LOW_PRESET,
 	Medium = MEDIUM_PRESET,
 	High = HIGH_PRESET,
 }
+table.freeze(LOW_PRESET)
+table.freeze(MEDIUM_PRESET)
+table.freeze(HIGH_PRESET)
 table.freeze(PRESETS)
 
 local DEFAULTS: Config = {
@@ -174,8 +174,8 @@ local function create(initial: Patch?): Config
 		mobileSafe = DEFAULTS.mobileSafe,
 	}
 	if initial ~= nil then
-		local quality = initial.quality
-		if quality ~= nil and isQualityPreset(quality) then
+		local quality: QualityPreset? = initial.quality
+		if quality == "Low" or quality == "Medium" or quality == "High" then
 			config.quality = quality
 		end
 		local intensity = initial.effectIntensity
@@ -203,8 +203,8 @@ local function create(initial: Patch?): Config
 end
 
 local function apply(config: Config, patch: Patch): Config
-	local quality = patch.quality
-	if quality ~= nil and isQualityPreset(quality) then
+	local quality: QualityPreset? = patch.quality
+	if quality == "Low" or quality == "Medium" or quality == "High" then
 		config.quality = quality
 	end
 	local intensity = patch.effectIntensity
@@ -241,7 +241,7 @@ local function reset(config: Config): Config
 end
 
 local function snapshot(config: Config): Config
-	local copy: Config = {
+	return {
 		quality = config.quality,
 		effectIntensity = config.effectIntensity,
 		reducedMotion = config.reducedMotion,
@@ -249,8 +249,6 @@ local function snapshot(config: Config): Config
 		cameraShakeScale = config.cameraShakeScale,
 		mobileSafe = config.mobileSafe,
 	}
-	table.freeze(copy)
-	return copy
 end
 
 local function getPreset(quality: QualityPreset): PresetSpec
@@ -298,7 +296,7 @@ local function resolve(config: Config, systemReducedMotion: boolean?): Effective
 		flashAlphaCap = math.min(flashAlphaCap, REDUCED_FLASH_ALPHA_CAP)
 	end
 
-	local caps: EffectiveCaps = {
+	return {
 		quality = effectiveQuality,
 		effectIntensity = intensity,
 		reducedMotion = reducedMotion,
@@ -319,8 +317,6 @@ local function resolve(config: Config, systemReducedMotion: boolean?): Effective
 		lodNear = spec.lodNear,
 		lodFar = spec.lodFar,
 	}
-	table.freeze(caps)
-	return caps
 end
 
 local Settings = {

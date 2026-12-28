@@ -58,7 +58,6 @@ local STALKER_SWIPE: TellSpec = {
 	outlinePadding = 0.22,
 	readableInReducedMotion = true,
 }
-table.freeze(STALKER_SWIPE)
 
 local STALKER_LUNGE: TellSpec = {
 	tellId = "StalkerLunge",
@@ -72,7 +71,6 @@ local STALKER_LUNGE: TellSpec = {
 	outlinePadding = 0.22,
 	readableInReducedMotion = true,
 }
-table.freeze(STALKER_LUNGE)
 
 local STALKER_RECOVER: TellSpec = {
 	tellId = "StalkerRecover",
@@ -86,13 +84,15 @@ local STALKER_RECOVER: TellSpec = {
 	outlinePadding = 0,
 	readableInReducedMotion = true,
 }
-table.freeze(STALKER_RECOVER)
 
 local SPECS: { [string]: TellSpec } = {
 	StalkerSwipe = STALKER_SWIPE,
 	StalkerLunge = STALKER_LUNGE,
 	StalkerRecover = STALKER_RECOVER,
 }
+for _, spec in SPECS do
+	table.freeze(spec)
+end
 table.freeze(SPECS)
 
 local function isFinite(value: any): boolean

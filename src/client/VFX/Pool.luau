@@ -161,7 +161,7 @@ local function destroy<T>(pool: Pool<T>)
 end
 
 local function stats<T>(pool: Pool<T>): Stats
-	local result: Stats = {
+	return {
 		capacity = pool.capacity,
 		active = pool.activeCount,
 		idle = math.max(0, #pool.slots - pool.activeCount),
@@ -170,8 +170,6 @@ local function stats<T>(pool: Pool<T>): Stats
 		sweptTotal = pool.sweptTotal,
 		closed = pool.closed,
 	}
-	table.freeze(result)
-	return result
 end
 
 local Pool = {

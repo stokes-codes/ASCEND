@@ -402,8 +402,8 @@ local function burst(position: Vector3, options: BurstOptions)
 		return
 	end
 	local caps = effectiveCaps()
-	local priority: Budget.Priority = options.priority or "Combat"
-	local lod = Budget.evaluateLod(distanceToCamera(position), caps, priority)
+	local priority: Budget.Priority = if options.priority ~= nil then options.priority else "Combat"
+	local lod: Budget.LodLevel = Budget.evaluateLod(distanceToCamera(position), caps, priority)
 	local count = Budget.scaleParticles(options.count, caps, lod, priority)
 	if count <= 0 then
 		return
@@ -452,7 +452,8 @@ local function flashLight(position: Vector3, color: Color3, range: number, brigh
 	if safeBrightness <= 0 then
 		return
 	end
-	local lod = Budget.evaluateLod(distanceToCamera(position), caps, priority or "Combat")
+	local prio: Budget.Priority = if priority ~= nil then priority else "Combat"
+	local lod: Budget.LodLevel = Budget.evaluateLod(distanceToCamera(position), caps, prio)
 	if lod == "culled" or lod == "minimal" then
 		return
 	end
@@ -499,7 +500,7 @@ local function trailArc(
 		return
 	end
 	local caps = effectiveCaps()
-	local lod = Budget.evaluateLod(distanceToCamera(root.Position), caps, "Combat")
+	local lod: Budget.LodLevel = Budget.evaluateLod(distanceToCamera(root.Position), caps, "Combat")
 	if lod == "culled" then
 		return
 	end
@@ -588,8 +589,8 @@ local function groundDisc(
 		return
 	end
 	local caps = effectiveCaps()
-	local prio: Budget.Priority = priority or "Combat"
-	local lod = Budget.evaluateLod(distanceToCamera(position), caps, prio)
+	local prio: Budget.Priority = if priority ~= nil then priority else "Combat"
+	local lod: Budget.LodLevel = Budget.evaluateLod(distanceToCamera(position), caps, prio)
 	if lod == "culled" then
 		return
 	end
@@ -634,8 +635,8 @@ local function ring(
 		return
 	end
 	local caps = effectiveCaps()
-	local prio: Budget.Priority = priority or "Defense"
-	local lod = Budget.evaluateLod(distanceToCamera(position), caps, prio)
+	local prio: Budget.Priority = if priority ~= nil then priority else "Defense"
+	local lod: Budget.LodLevel = Budget.evaluateLod(distanceToCamera(position), caps, prio)
 	if lod == "culled" then
 		return
 	end
@@ -672,7 +673,7 @@ local function floatText(position: Vector3, text: string, color: Color3, size: n
 		return
 	end
 	local caps = effectiveCaps()
-	local lod = Budget.evaluateLod(distanceToCamera(position), caps, "Combat")
+	local lod: Budget.LodLevel = Budget.evaluateLod(distanceToCamera(position), caps, "Combat")
 	if lod == "culled" then
 		return
 	end

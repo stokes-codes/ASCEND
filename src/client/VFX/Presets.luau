@@ -21,9 +21,7 @@ export type ElementTable = {
 }
 
 local function rgb(r: number, g: number, b: number): Rgb
-	local color: Rgb = { r = r, g = g, b = b }
-	table.freeze(color)
-	return color
+	return { r = r, g = g, b = b }
 end
 
 -- Built-in Roblox engine particle textures only (no external Creator Hub uploads).
@@ -44,7 +42,6 @@ local FLAME_PALETTE: ElementPalette = {
 	ash = rgb(88, 38, 28),
 	scorch = rgb(36, 24, 24),
 }
-table.freeze(FLAME_PALETTE)
 
 local LIGHTNING_PALETTE: ElementPalette = {
 	core = rgb(244, 238, 255),
@@ -53,7 +50,6 @@ local LIGHTNING_PALETTE: ElementPalette = {
 	ash = rgb(58, 48, 92),
 	scorch = rgb(38, 32, 62),
 }
-table.freeze(LIGHTNING_PALETTE)
 
 local FROST_PALETTE: ElementPalette = {
 	core = rgb(244, 252, 255),
@@ -62,13 +58,15 @@ local FROST_PALETTE: ElementPalette = {
 	ash = rgb(138, 166, 184),
 	scorch = rgb(56, 82, 102),
 }
-table.freeze(FROST_PALETTE)
 
 local ELEMENTS: ElementTable = {
 	Flame = FLAME_PALETTE,
 	Lightning = LIGHTNING_PALETTE,
 	Frost = FROST_PALETTE,
 }
+table.freeze(FLAME_PALETTE)
+table.freeze(LIGHTNING_PALETTE)
+table.freeze(FROST_PALETTE)
 table.freeze(ELEMENTS)
 
 -- Shared defensive, hostile tell, and progression colors aligned with Theme.luau and D02/D03.
