@@ -27,8 +27,9 @@ local function join(player: Player)
         local root = character:WaitForChild("HumanoidRootPart",10)
         if not root or not root:IsA("BasePart") or player.Character ~= character or not stage.Parent then return end
         local body: BasePart = root
-        local function block(pos: Vector3, size: Vector3, color: Color3, name: string): Part
-            local part = Instance.new("Part")
+        local function block(pos: Vector3, size: Vector3, color: Color3, name: string, wedge: boolean?): BasePart
+            local part: BasePart = if wedge then Instance.new("WedgePart") else Instance.new("Part")
+            if wedge then part.Orientation = v(0,180,0) end
             part.Name, part.Anchored, part.Color = name, true, color
             part.Size, part.Position = size, origin + pos
             part.Material = Enum.Material.Slate
@@ -96,7 +97,7 @@ local function join(player: Player)
                     block(v(0,-1,0),v(room.size[1],2,room.size[2]),stone,"Floor")
                 end
                 for _, b in room.blocks do
-                    block(point(b),v(b[4],b[5],b[6]),Color3.fromRGB(105,95,90),"Proxy")
+                    block(point(b),v(b[4],b[5],b[6]),Color3.fromRGB(105,95,90),"Proxy",b[7] == 1)
                 end
                 if reposition then move(entry) end
                 local id = run.pending()

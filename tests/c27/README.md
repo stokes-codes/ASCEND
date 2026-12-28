@@ -21,7 +21,7 @@ rojo build tests/c27/studio.project.json -o /tmp/C27TowerRehearsal.rbxlx
    and use its prompt. Teal clears one test actor. Red simulates defeat.
 2. Clear the two pairs in Cinder Landing. Check that no gold prompt appears
    between waves. Confirm the fake receipt at the last marker to reach Floor 2.
-3. In Muted Nave clear the pair before the pews. Walk up the center steps.
+3. In Muted Nave clear the pair before the pews. Walk up the center ramp.
    Check for a Stalker and Cantor on the dais. Clear both and wait before
    confirming. The room must remain until confirmation.
 4. Clear three markers on the cross-shaped Span. In Choir clear two, then
@@ -44,7 +44,7 @@ No other draft needs to be checked out.
 | Room | Marker source and fallback | Gate |
 |---|---|---|
 | Cinder Landing | Layout.arena entrance and first four offsets | Manual pairing only. Keep live Floor 1 untouched. |
-| Muted Nave | #101 at 278a0e3, 52 × 96, entry (0,0,36), stepped ramp and dais | Gemini #103 at 9d1f396 needs proxy, surface and light review with ART-02. |
+| Muted Nave | #101 at 278a0e3, 52 × 96, entry (0,0,36), 14 collision shapes including the ramp | Gemini #103 at 9d1f396 uses Blender (x,y,z) → Roblox (x,z,-y). Verify wedge orientation, clearance and light with ART-02 in Studio. |
 | Reliquary Span | #104 at 37d43af, cross with three slots | #106 requires real rail and retreat checks. No containment claim for this open proxy. |
 | Hollow Choir | #104 gallery feet at ±28,3,0, simplified stone cover | #112 requires ramp support and Claude's hasFloor binding. |
 | Sentinel Well | #104 single marker at (0,0,-18) | #115 geometry and #109 boss remain proposals. No checkpoint. |

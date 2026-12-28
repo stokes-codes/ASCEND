@@ -49,6 +49,9 @@ local function exercise(loss: number)
 end
 
 assert(rooms[2].entry[3] == 36 and rooms[2].waves[2][2][2] == 2)
+assert(#rooms[2].blocks == 13) -- plus floor
+local ramp = rooms[2].blocks[8]
+assert(ramp[7] == 1 and ramp[3] - ramp[6]/2 == -28 and ramp[2] + ramp[5]/2 == 2)
 local bad = build(arena)
 table.remove(bad[2].waves[2])
 assert(not pcall(new,"missing",catalog.floors,bad))
