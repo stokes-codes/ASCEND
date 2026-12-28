@@ -716,11 +716,11 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (-2.6, -0.34, 19.2), (5.8, 0.90, 1.15), (0.0, -0.44, 0.0), mat_idx=1)
     _add_box(bm, (2.6, -0.34, 19.2), (5.8, 0.90, 1.15), (0.0, 0.44, 0.0), mat_idx=1)
     _add_box(bm, (0.0, -0.22, 23.22), (17.0, 1.62, 1.56), mat_idx=1)
-    # Anchored iron wall sconce bracket + warm ember core high at Z=9.0 (outside combat).
+    # Anchored iron wall sconce bracket + warm ember core high at Z=8.8 (outside combat, zero gap).
     _add_box(bm, (0.0, -0.24, 8.6), (0.42, 0.56, 1.15), mat_idx=2)
     _add_box(bm, (0.0, -0.78, 8.7), (0.16, 0.68, 0.16), mat_idx=2)
-    _add_box(bm, (0.0, -1.04, 9.02), (0.50, 0.50, 0.14), mat_idx=2)
-    _add_box(bm, (0.0, -1.04, 9.28), (0.28, 0.28, 0.36), (0.0, 0.0, 0.78), mat_idx=3)
+    _add_box(bm, (0.0, -1.04, 8.80), (0.50, 0.50, 0.14), mat_idx=2)
+    _add_box(bm, (0.0, -1.04, 9.02), (0.28, 0.28, 0.36), (0.0, 0.0, 0.78), mat_idx=3)
     out["choir_wall_segment"] = _finalize("choir_wall_segment", bm, [mats["wall"], mats["stone"], mats["iron"], mats["ember"]])
 
     # 7. Sealed octagonal pewter pipe cluster w/ iron clamps & dimmed #8F62C8 base uplight slit.
@@ -772,7 +772,7 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
             _add_box(bm, (px, -1.14, cz), (1.96, 0.14, 0.34), mat_idx=2)
         _add_box(bm, (px * 0.96, -1.25, 8.6), (0.34, 0.56, 0.90), mat_idx=2)
         _add_box(bm, (px * 0.96, -1.56, 9.10), (0.48, 0.48, 0.16), mat_idx=2)
-        _add_box(bm, (px * 0.96, -1.56, 9.38), (0.28, 0.28, 0.38), (0.0, 0.0, 0.78), mat_idx=4)
+        _add_box(bm, (px * 0.96, -1.56, 9.34), (0.28, 0.28, 0.38), (0.0, 0.0, 0.78), mat_idx=4)
     # 9 towering octagonal pewter organ pipes ascending in a gothic V-crown (Z=4.0..22.8).
     for idx, (ox, top_z) in enumerate((
         (-5.2, 14.5), (-3.9, 17.5), (-2.6, 20.0), (-1.3, 21.6),
@@ -789,7 +789,7 @@ def _build_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     # Wall-bracketed muted-violet acoustic drapes framing outer pipes.
     for dx in (-6.15, 6.15):
         _add_box(bm, (dx, -0.02, 16.4), (0.95, 0.46, 0.22), mat_idx=2)
-        _add_box(bm, (dx, -0.14, 12.2), (0.82, 0.10, 8.2), mat_idx=5)
+        _add_box(bm, (dx, -0.14, 12.25), (0.82, 0.10, 8.3), mat_idx=5)
         _add_box(bm, (dx, -0.14, 7.25), (0.48, 0.10, 1.9), mat_idx=5)
     _add_box(bm, (0.0, -0.24, 23.22), (17.0, 1.66, 1.56), mat_idx=1)
     out["choir_north_grand_organ"] = _finalize(
@@ -956,8 +956,8 @@ def generate(out_dir: Path, seed: int = 2026, render: bool = False, export_fbx: 
 
     roof = list(cols["RoofVisual"].objects)
     room = [o for o in objs if o not in roof]
-    _gltf(ex / f"{ASSET_ID}.glb", room)
-    _gltf(ex / f"{ASSET_ID}_roof.glb", roof)
+    _safe_gltf(ex / f"{ASSET_ID}.glb", room)
+    _safe_gltf(ex / f"{ASSET_ID}_roof.glb", roof)
 
     kit_files: dict[str, str] = {}
     for mod in MODULAR_CATALOG:
