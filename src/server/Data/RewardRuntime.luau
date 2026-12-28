@@ -22,6 +22,9 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local scanning: {[number]: boolean} = {}
     local reading: {[number]: boolean} = {}
     local publishing: {[number]: {}} = {}
+    -- Only current sessions need a reminder after their timer was rejected.
+    -- A later grant normally refreshes without scanning the journal.
+    local missedScan: {[number]: boolean} = {}
     local stopped = false
 
     local function invalidate(uid: number)
@@ -101,9 +104,12 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     end
 
     local worker = Recovery.new(process, schedule, function(uid, reason)
-        -- ScheduleFailed is reported after the worker retires its job. Clear
-        -- the orphaned flag before a reporter can re-enter and request a scan.
-        if reason == "ScheduleFailed" then needsScan[uid] = nil end
+        -- Retire offline flags before reporting can re-enter. Preserve an
+        -- unfinished scan for the next grant in this same session.
+        if reason == "ScheduleFailed" then
+            if players[uid] and needsScan[uid] then missedScan[uid] = true end
+            needsScan[uid] = nil
+        end
         report(uid, reason)
     end)
     local function requestScan(uid: number, discovery: boolean): boolean
@@ -111,6 +117,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
             return false
         end
         if discovery and not worker.canDiscover(uid) then return false end
+        missedScan[uid] = nil
         needsScan[uid] = true
         invalidate(uid)
         return worker.request(uid, discovery)
@@ -138,6 +145,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
     local function leave(player: any)
         if not player then return end
         if players[player.UserId] == player then
+            missedScan[player.UserId] = nil
             publishing[player.UserId] = nil
             players[player.UserId] = nil
             reading[player.UserId] = nil
@@ -151,7 +159,9 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
         if stopped then return result end
         if result.ok or result.reason == "Duplicate" then
             local uid = player.UserId
-            if players[uid] then
+            if players[uid] and missedScan[uid] then
+                recover(uid)
+            elseif players[uid] then
                 invalidate(uid)
                 worker.request(uid)
             end
@@ -174,6 +184,7 @@ local function new(journal: Journal, schedule: Schedule, publish: (any) -> boole
             table.clear(scanning)
             table.clear(reading)
             table.clear(players)
+            table.clear(missedScan)
             table.clear(needsScan)
         end,
     })

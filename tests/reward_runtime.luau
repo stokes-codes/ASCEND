@@ -355,4 +355,41 @@ assert(inlineRuntime.join(successor))
 tick()
 assert(inlineCalls == 1 and #timers == 0 and reports[#reports] == "PublishScheduleFailed")
 inlineRuntime.stop()
+-- A failed join timer or failed retry timer must not turn the next
+-- successful grant into a refresh-only pass while older debt is pending.
+for uid = 95, 96 do
+    local joining = {UserId = uid}
+    assert(journal.enqueue(uid, "prior", 48, 40).ok)
+    local failSchedule = uid == 95
+    local failures, sent = 0, 0
+    local interrupted = Runtime.new(journal, function(_, run)
+        if failSchedule then error("scheduler rejected callback") end
+        table.insert(timers, run)
+    end, function(recipient)
+        if recipient == joining then sent += 1 end
+        return true
+    end, function(_, reason)
+        if reason == "ScheduleFailed" then failures += 1 end
+    end)
+    if uid == 95 then
+        assert(not interrupted.join(joining))
+    else
+        assert(interrupted.join(joining))
+        offline, failSchedule = true, true
+        tick()
+        offline = false
+    end
+    assert(failures == 1 and #timers == 0 and sent == 0)
+    failSchedule = false
+    local baseline = writes
+    assert(interrupted.grantEncounterRewards(joining, "next", 48, 40).ok)
+    tick()
+    local settled = interrupted.service.GetProfile(joining)
+    assert(settled and settled.gold == 80 and settled.level == 3 and settled.xp == 1)
+    assert(writes == baseline + 3 and sent == 1 and #timers == 0)
+    assert(interrupted.recover(uid))
+    tick()
+    assert(writes == baseline + 3 and #timers == 0)
+    interrupted.stop()
+end
 print("Reward runtime checks passed")
