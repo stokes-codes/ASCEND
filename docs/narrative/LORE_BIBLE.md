@@ -1,14 +1,16 @@
 # Lore Bible — ASCEND: The Forsaken Tower
 
-Status: **Proposal (Pending Joshua Stokes's Canon Approval)**. Docs only. Not implemented. No code or runtime tests were run.
+Status: Docs only. Not implemented. No code or runtime tests were run.
 
-This bible expands the Story paragraph in [GAME_DESIGN.md](../GAME_DESIGN.md). It does not override that file. Unconfirmed names stay unconfirmed. Major realm bosses are `Floor 25 Boss`, `Floor 50 Boss`, `Floor 75 Boss`, and `Floor 100 Boss` until Joshua decides.
+Canon decisions are recorded from [Joshua's STORY-01 canon decisions, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). Settled points are marked **Approved canon**. Anything still undecided stays marked **Proposal**.
+
+This bible expands the Story paragraph in [GAME_DESIGN.md](../GAME_DESIGN.md). It does not override that file. Claude is assigned to reconcile [GAME_DESIGN.md](../GAME_DESIGN.md) and [FUTURE_ATTACK_LIBRARY.md](../FUTURE_ATTACK_LIBRARY.md). This pack does not edit those files.
 
 ## The Forsaken Tower
 
 The Tower stands where maps stop agreeing. Climbers call it Forsaken because every company that entered left fewer names behind.
 
-It is not a ruin that people loot. It is a climb that **gives**. Those who cross the Sanctuary gate receive a supernatural power and a road upward. The gift is real. The cost is quieter: the Tower keeps what it takes.
+It is a climb that **gives**. Those who cross the Sanctuary gate receive a supernatural power and a road upward. The gift is real. The cost is quieter: the Tower keeps what it takes.
 
 ### Why climbers enter
 
@@ -18,20 +20,31 @@ Climbers come for strength, for gold pulled from cleared floors, and for the rum
 
 The known Tower holds **100 floors**. Major bosses and, later, permanent checkpoints sit every **25** floors. Resting rooms are planned around floors 10 and 20 of each realm. Milestone 1 only walks the first five Forgotten Depths floors and does not grant those checkpoints.
 
-| Floors | Realm | Realm boss (placeholder) |
+| Floors | Realm | Realm boss (working name) |
 |---|---|---|
-| 1–25 | Forgotten Depths | Floor 25 Boss |
-| 26–50 | Crimson Abyss | Floor 50 Boss |
-| 51–75 | Shattered Realm | Floor 75 Boss |
-| 76–100 | Fallen Kingdom | Floor 100 Boss |
+| 1–25 | Forgotten Depths | Cinderlock |
+| 26–50 | Crimson Abyss | Glasscrown |
+| 51–75 | Shattered Realm | Riftmason |
+| 76–100 | Fallen Kingdom | The Uncrowned |
+
+These four names are the recorded working names from the Issue #7 interpretation. Final confirmation is still open. See [BOSS_INTRO_SCRIPTS.md](BOSS_INTRO_SCRIPTS.md).
 
 Future realms add new mechanics, not only more health. Seeded procedural rooms wait until after the first vertical slice.
 
 ### The false summit
 
-Climbers who stare up from the Sanctuary see an end. That end is a **false summit**. Conquest of the known Tower does not finish the climb: **50 new floors** emerge after a full conquest. The apparent top is a lid, not a roof.
+**Approved canon** for player-facing reveal timing: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039).
 
-**Open canon (Joshua):** hint this early, or hold it until higher floors. STORY-01 recommendation: hold the reveal. Floors 1–5 teach the climb. A late Keeper fragment may say only that the stair does not end where the eye says it does. Do not put the +50 rule on a Floor 1–5 banner.
+Internal mythos, for writers only: climbers who stare up from the Sanctuary see an end. That end is a false summit. Conquest of the known Tower does not finish the climb. **50 new floors** emerge after a full conquest. The apparent top is a lid, not a roof.
+
+Player-facing rules:
+
+- Early Keeper dialogue may offer **subtle hints**.
+- Floor 1–5 copy may hint. It must not state that the visible summit is false.
+- Floor 1–5 copy must not state that 50 floors appear after conquest.
+- Any **explicit** reveal belongs at **Floor 100**.
+
+Do not put the false-summit statement or the +50 rule on a Floor 1–5 banner, result line, or early Keeper bark.
 
 ## The Sanctuary and the Keeper
 
@@ -43,9 +56,11 @@ Slice 0 greybox is about 40×40 studs. Gold in this room means safety. It is not
 
 ### The Keeper
 
-The Keeper guides newcomers. They do not fight. They do not take a cut of Gold. They bind a starter spark, point to the gate, and receive whoever the Tower returns.
+**Approved canon:** the Sanctuary Keeper is the **hooded lantern Keeper**, not the purple marker. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). Visual reference: hooded Sanctuary Keeper v1 in [assets/blender/README.md](../../assets/blender/README.md). This pack does not edit assets.
 
-**Visual canon is open.** Copy below works if the Keeper is the approved hooded lantern-bearer, or if the Keeper remains an enigmatic presence at the purple Sanctuary marker. Do not write lines that require a visible face, a spoken gender, or a combat pose.
+The Keeper guides newcomers. They do not fight. They do not take a cut of Gold. They bind a starter spark, point to the gate, and receive whoever the Tower returns. The lantern lights the room. It is not a combat tell. Lantern glow stays off combat-tell gold (`#C3A2F0` or `#C9A06A`).
+
+Do not write lines that require a visible face, a spoken gender, or a combat pose. The hood and lantern are enough.
 
 Why the Keeper stays:
 
@@ -53,7 +68,7 @@ Why the Keeper stays:
 - The Tower returns the fallen and the victorious to the same room. Someone must make that return feel like a continuation, not a wipe.
 - Lore is optional. The Keeper answers if spoken to. Silence is allowed.
 
-The Keeper knows more than they spend in one visit. They will not dump the Hollows, the realm locks, or the false summit on a first spawn.
+The Keeper knows more than they spend in one visit. They will not dump the Hollows, the realm locks, or an explicit false-summit reveal on a first spawn. Early talks may hint.
 
 ## The Hollows
 
@@ -71,13 +86,15 @@ Former **choir-climbers**. They keep distance, throw pale motes, and write delay
 
 Armored husks that still **keep a vault**. Slow, plated, shield and maul. They stand on Reliquary Span among empty stone biers. A Warden's Guard is patience, not a stagger puzzle. Parry can negate a hit; the Warden keeps its feet.
 
-### HollowSentinel — Floor 5 test boss
+### HollowSentinel — Floor 5 temporary development encounter
 
-`HollowSentinel` is the Milestone 1 Floor 5 **test encounter** in Sentinel Well. It is not a permanent Floor 5 story boss and not the Floor 25 realm boss. Three phases. No permanent checkpoint. Victory is Conquest, then Sanctuary.
+**Approved canon:** `HollowSentinel` stays a **temporary development encounter** until the full Floor 1–5 storyline is developed. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039).
 
-**Open canon (Joshua):** keep the Sentinel in story as a well-guard of the Depths, or retire it after the test milestone. Until that call, narrative treats it as a test boss.
+It is the Milestone 1 Floor 5 fight in Sentinel Well. It is not the permanent Floor 5 story boss and not Cinderlock. Three phases. No permanent checkpoint. Victory is Conquest, then Sanctuary. Next `StartRun` begins at Floor 1.
 
 ## Power and Flame lore
+
+**Approved canon:** Flame / Lightning / Frost lore framing. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039).
 
 The Tower grants powers to entrants. The Sanctuary is where a climber **binds** one starter path. The choice is session-scoped until persistence exists. Death does not strip it.
 
@@ -87,21 +104,19 @@ All starter powers must remain viable. Later candidate powers (Shadow, Gravity, 
 
 Flame is the first spark: a small, still hearth-light near the Keeper, not a combat wash. It is close-mid heat, readable hits, and honest spacing against Stalkers. Slice 0 ships Flame only. Skill names already in design: Ember Cuts, Cinder Sweep, and later Hearthstep, Pyre Ring, Ashen Verdict.
 
-Lore line (proposal): *The Tower answers heat first. Flame is the spark that still remembers a hearth.*
+Lore line (approved canon): *The Tower answers heat first. Flame is the spark that still remembers a hearth.*
 
 ### Lightning — Milestone 1 mobility
 
 Lightning is a thin, still white-violet filament in a stone cradle. Fantasy: hit, leave, re-enter. It must not skip Slice 0's feel gate.
 
-Lore line (proposal): *Lightning is the Tower's permission to leave a killing place and arrive in the next.*
+Lore line (approved canon): *Lightning is the Tower's permission to leave a killing place and arrive in the next.*
 
 ### Frost — Milestone 1 control
 
 Frost is a still rime bloom on a low plinth. Fantasy: slow the fight and punish tells. Bosses never freeze solid.
 
-Lore line (proposal): *Frost is the Tower's quiet: a climb that refuses to hurry, and refuses to let a tell finish unread.*
-
-**Open canon (Joshua):** confirm this Flame / Lightning / Frost framing.
+Lore line (approved canon): *Frost is the Tower's quiet: a climb that refuses to hurry, and refuses to let a tell finish unread.*
 
 ## World rules
 
@@ -118,7 +133,7 @@ Lore line (proposal): *Frost is the Tower's quiet: a climb that refuses to hurry
 
 ### Atmosphere
 
-Dark charcoal, purple, and gold. Ash, stone, muted choir, empty biers, a well that listens. Beauty is cold. Hope is a small hearth in a safe room.
+Dark charcoal, purple, and gold. Ash, stone, muted choir, empty biers, a well that listens. Beauty is cold. Hope is a small hearth in a safe room, and a hooded lantern beside it.
 
 ### Roblox-appropriate boundaries
 
@@ -147,16 +162,19 @@ If a line needs a second sentence, it belongs in optional Keeper talk, not on a 
 - Environmental cues never hide a tell pose or floor shape.
 - Players who ignore the Keeper can still clear Floor 1.
 - Repeat visits rotate short barks. They do not unlock power.
+- Early fragments may hint. Explicit false-summit copy waits for Floor 100.
 
 ### Words to prefer / avoid
 
-Prefer: climb, spark, gate, Sanctuary, Hollow, ash, well, nave, span, choir, return.
+Prefer: climb, spark, gate, Sanctuary, lantern, Hollow, ash, well, nave, span, choir, return.
 
-Avoid on player-facing UI: "you lost everything", "progress wiped", "continue for Robux", confirmed major-boss names, "Floor 5 checkpoint", graphic injury.
+Avoid on player-facing UI: "you lost everything", "progress wiped", "continue for Robux", "Floor 5 checkpoint", graphic injury.
 
-## Related proposals
+Avoid on Floor 1–5 and early Keeper copy: stating that the visible summit is false; stating that 50 floors appear after conquest.
+
+## Related files
 
 - Floor 1–5 application: [FLOOR_1_5_ARC.md](FLOOR_1_5_ARC.md)
 - Keeper lines: [SANCTUARY_KEEPER_DIALOGUE.md](SANCTUARY_KEEPER_DIALOGUE.md)
 - Encounter and boss scripts: [BOSS_INTRO_SCRIPTS.md](BOSS_INTRO_SCRIPTS.md)
-- Index and open questions: [STORYLINE.md](../STORYLINE.md)
+- Index and remaining ambiguity: [STORYLINE.md](../STORYLINE.md)

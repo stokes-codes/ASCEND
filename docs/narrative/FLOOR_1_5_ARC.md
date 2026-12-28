@@ -1,12 +1,16 @@
 # Tower and Floor 1–5 Narrative Arc — Forgotten Depths
 
-Status: **Proposal (Pending Joshua Stokes's Canon Approval)**. Docs only. Not implemented. No code or runtime tests were run.
+Status: Docs only. Not implemented. No code or runtime tests were run.
+
+Canon decisions are recorded from [Joshua's STORY-01 canon decisions, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). Settled points are marked **Approved canon**. Floor dressing, banners, and shop flavor that have not been separately approved stay **Proposal**.
 
 This arc sits on [SLICE_0_VERTICAL_SLICE.md](../SLICE_0_VERTICAL_SLICE.md), [MILESTONE_1_FIVE_FLOOR.md](../MILESTONE_1_FIVE_FLOOR.md), and [MILESTONE_1_FLOOR_VARIATIONS.md](../MILESTONE_1_FLOOR_VARIATIONS.md). Encounter lists, teaching jobs, rewards, and layouts stay as those files state. If a number disagrees, Milestone 1 wins.
 
 Slice 0 is Floor 1 only: clear returns to Sanctuary after the **5-second** skippable victory beat. Milestone 1 continues Floors 2–5. Between Milestone 1 floors: **4-second** cleared banner, then the next arena. Defeat: **2.0 seconds**, then Sanctuary. Floor 5 grants **no** permanent checkpoint.
 
-Major realm bosses are not on these five floors. Keep `Floor 25 Boss` as the Depths lock until Joshua names it.
+Major realm bosses are not on these five floors. The Depths lock working name is **Cinderlock**. Final confirmation of that name is still open. See [STORYLINE.md](../STORYLINE.md).
+
+**Approved canon:** Floor 1–5 copy may hint. It must not explicitly reveal the false summit, and it must not state that 50 floors appear after conquest. That reveal belongs at Floor 100.
 
 ## Overall 5-floor arc
 
@@ -18,7 +22,7 @@ Rising stakes:
 2. **Muted Nave** — the Depths remember song, then refuse it. A Cantor holds range.
 3. **Reliquary Span** — empty biers and a Warden who still keeps a vault.
 4. **Hollow Choir** — the well asks the climber to watch more than one mouth of the room.
-5. **Sentinel Well** — a test guardian. Phase reads. Then Sanctuary. The Depths are not sealed by this win.
+5. **Sentinel Well** — a temporary development encounter. Phase reads. Then Sanctuary. The Depths are not sealed by this win.
 
 The player fantasy is ascent under pressure, then a clean return. Story never claims the climb is finished at Floor 5.
 
@@ -122,11 +126,11 @@ AshCantors are former choir-climbers. The nave is muted because the choir stones
 
 ## Floor 5 — Sentinel Well
 
-**Encounters:** `HollowSentinel` test boss.  
+**Encounters:** `HollowSentinel` temporary development encounter.
 **Teaching job:** phase reads, no checkpoint.  
 **Space:** 90×90, four pillars, south entry after the Floor 4 banner. No adds. No merchant. No checkpoint shrine.
 
-**Canon status:** `HollowSentinel` is a **test boss pending Joshua's canon call**. Not the Floor 25 realm boss. Victory sets `Conquest` and returns to Sanctuary. Defeat returns to Sanctuary. Next `StartRun` begins at Floor 1. Do not write copy that says the well is permanently claimed.
+**Canon status (approved):** `HollowSentinel` is a **temporary development encounter until the full Floor 1–5 storyline is developed**. Source: [Issue #7 comment 8133739039](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). It is not the permanent Floor 5 story boss. It is not Cinderlock. Victory sets `Conquest` and returns to Sanctuary. Defeat returns to Sanctuary. Next `StartRun` begins at Floor 1. Do not write copy that says the well is permanently claimed. Do not imply a Floor 5 checkpoint.
 
 **Entry banner:** `Sentinel Well` (13)  
 **Intro:** skippable, ≤ 3 s. See [BOSS_INTRO_SCRIPTS.md](BOSS_INTRO_SCRIPTS.md).
@@ -147,11 +151,13 @@ One line. Readable in 4 seconds. Then the next arena. Slice 0 Floor 1 clear does
 
 Optional subtitle under the banner, still inside 4 s: the next floor name only.
 
-## Power flavor (optional)
+These banners may set mood. They must not reveal the false summit.
 
-Shown on starter cards or a Keeper reply. Not required to bind a power. Existing UI may keep shorter mechanical lines (`Area damage. Sweep and burn.`).
+## Power flavor (optional presentation)
 
-| Power | Card flavor (proposal) | Chars | Lore |
+**Approved canon:** Flame / Lightning / Frost lore framing. Card flavor below is optional presentation copy and remains **Proposal**. Existing UI may keep shorter mechanical lines (`Area damage. Sweep and burn.`).
+
+| Power | Card flavor (proposal) | Chars | Lore (approved canon) |
 |---|---|---|---|
 | Flame | `Hearth-spark. Sweep and burn.` | 29 | Slice 0 starter. Heat the Stalkers hunt. |
 | Lightning | `Hit. Leave. Strike again.` | 25 | Milestone 1 mobility. |
@@ -161,7 +167,7 @@ Skill-name whispers (optional Keeper, Milestone 1 only): Cinder Sweep, Hearthste
 
 ## Slice 0 shop flavor (read-only catalog)
 
-Milestone 1 has **no shop**. Slice 0 shop UI is a mock catalog in `src/client/UI/Slice0Shop.luau`. Offers stay fixed, priced in earned Gold, nothing random. Flavor below is proposal copy for a later Sanctuary shop. It does not open purchases.
+Status: **Proposal**. Milestone 1 has **no shop**. Slice 0 shop UI is a mock catalog in `src/client/UI/Slice0Shop.luau`. Offers stay fixed, priced in earned Gold, nothing random. Flavor below is proposal copy for a later Sanctuary shop. It does not open purchases.
 
 | Offer id | Name | Flavor proposal | Chars |
 |---|---|---|---|
@@ -176,7 +182,7 @@ Buy Coins stays a concept mockup: coin packs are not for sale. Shop does not ope
 
 ## Copy that this arc will not use
 
-- Any confirmed name for Floor 25 / 50 / 75 / 100 bosses.
+- Treating `HollowSentinel` as the permanent Floor 5 story boss.
 - "Checkpoint reached" on Floor 5.
 - "You lost your climb" on defeat.
-- False-summit spoilers on Floors 1–5 banners.
+- Explicit false-summit spoilers on Floors 1–5 banners, including any line that the visible summit is false or that 50 floors appear after conquest.

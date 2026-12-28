@@ -1,8 +1,12 @@
 # Sanctuary Keeper Dialogue
 
-Status: **Proposal (Pending Joshua Stokes's Canon Approval)**. Docs only. Not implemented. No code or runtime tests were run.
+Status: Docs only. Not implemented. No code or runtime tests were run.
 
-Keeper lines are optional, skippable, and short enough for Roblox UI. They work if the Keeper is a hooded lantern-bearer or an enigmatic Sanctuary presence. Visual canon is an open question for Joshua.
+Canon decisions are recorded from [Joshua's STORY-01 canon decisions, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8133739039). Settled points are marked **Approved canon**. Individual line wording remains **Proposal** until Joshua reviews the copy.
+
+**Approved canon:** the Keeper is the hooded lantern Keeper, not the purple marker. Lines are optional, skippable, and short enough for Roblox UI.
+
+**Approved canon:** early Keeper dialogue may hint. It must not explicitly reveal the false summit. It must not state that the visible summit is false, or that 50 floors appear after conquest. Any explicit reveal belongs at Floor 100.
 
 Authority: onboarding steps and timings follow [U01_HUD_AND_ONBOARDING_HANDOFF.md](../U01_HUD_AND_ONBOARDING_HANDOFF.md) and [SLICE_0_VERTICAL_SLICE.md](../SLICE_0_VERTICAL_SLICE.md). Victory return is **5.0 s** with Skip. Defeat return is **2.0 s**. Keeper talk never covers world tells and never appears as a combat requirement.
 
@@ -18,6 +22,8 @@ Character counts include spaces. Targets are maxima for the line, not a contract
 | Purchase | No shop pressure, no Robux, no "continue" on defeat. |
 | Progress | Defeat lines never say progress was lost. Earlier cleared-floor XP and Gold stay in Milestone 1; Slice 0 failed Floor 1 grants nothing, and copy still does not scare. |
 | Checkpoint | No line says Floor 5 saved a checkpoint. |
+| Visual | Hooded lantern Keeper. Lantern light is Sanctuary light, not a combat tell. |
+| False summit | Early lines may hint. Explicit reveal waits for Floor 100. |
 
 Existing U01 first-run prompts stay valid. Keeper lines may sit beside them; they do not replace `Choose Flame` or `Enter the tower` unless Joshua wants Keeper voice on those prompts.
 
@@ -43,7 +49,7 @@ Aligned with U01 Slice 0 steps: spawn, choose Flame, enter Floor 1. Milestone 1 
 | K-ON-11 | First mana spend | Same | `Watch mana.` | ≤ 12 |
 | K-ON-12 | Rejoin, power reset | Sanctuary cards again | `Bind a spark again.` | ≤ 20 |
 
-No lore dump on first arrival. No compulsory Keeper conversation before the gate.
+No lore dump on first arrival. No compulsory Keeper conversation before the gate. No false-summit line on first spawn.
 
 ---
 
@@ -61,6 +67,10 @@ Short rotating barks when the player is in Sanctuary with a power bound and no a
 | K-GATE-06 | `Take the spark. Take the stair.` | ≤ 32 |
 | K-GATE-07 | `The Hollows were climbers.` | ≤ 28 |
 | K-GATE-08 | `Go. The Sanctuary stays lit.` | ≤ 30 |
+| K-GATE-11 | `The lantern stays. You climb.` | ≤ 30 |
+| K-GATE-12 | `Ask the height later.` | ≤ 22 |
+
+K-GATE-05 and K-GATE-12 are subtle hints. They do not name a false summit.
 
 Milestone 1, after a Floor 5 Conquest, still no checkpoint:
 
@@ -68,6 +78,8 @@ Milestone 1, after a Floor 5 Conquest, still no checkpoint:
 |---|---|---|
 | K-GATE-09 | `The well is behind you. The stair is not.` | ≤ 42 |
 | K-GATE-10 | `Floor 1 is open again.` | ≤ 24 |
+
+K-GATE-09 hints that the climb continues. It does not say the visible summit is false, and it does not mention 50 new floors.
 
 ---
 
@@ -93,7 +105,7 @@ Floors 1–4 use the 4 s inter-floor banner, not a Sanctuary Keeper visit. Keepe
 | K-VIC-05 | Sanctuary after Conquest | Sanctuary, optional | `No seal. Only a quieter stair.` | ≤ 32 |
 | K-VIC-06 | Sanctuary after Conquest | Optional second visit | `The Depths are not finished.` | ≤ 30 |
 
-Do not say a checkpoint unlocked. Do not name a Floor 25 Boss.
+Do not say a checkpoint unlocked. Do not explicitly reveal the false summit on these returns.
 
 ---
 
@@ -129,25 +141,35 @@ For players who **choose** to speak to the Keeper again. One fragment per talk. 
 | K-LORE-04 | After Floor 2 (Milestone 1) | `The nave lost its hymn. Cantors kept the range.` | ≤ 50 |
 | K-LORE-05 | After Floor 3 | `Wardens still guard empty biers.` | ≤ 34 |
 | K-LORE-06 | After Floor 4 | `The choir well listens from every gallery.` | ≤ 44 |
-| K-LORE-07 | After Floor 5 Conquest | `The Sentinel was a test of the well, not a crown.` | ≤ 50 |
+| K-LORE-07 | After Floor 5 Conquest | `The well fight is a trial, not a crown.` | ≤ 40 |
 | K-LORE-08 | Asked "Who are you?" | `I keep the Sanctuary. I do not climb for you.` | ≤ 48 |
-| K-LORE-09 | Asked about the Keeper's lantern (only if hooded visual is approved) | `The light is for the room, not the fight.` | ≤ 44 |
-| K-LORE-10 | Asked about the purple presence (if marker visual stays) | `I am here. That is enough for the gate.` | ≤ 42 |
-| K-LORE-11 | Asked about the summit — **higher floors only; hold on Floors 1–5 unless Joshua wants an early hint** | `The top you see is not the last stair.` | ≤ 42 |
+| K-LORE-09 | Asked about the Keeper's lantern | `The light is for the room, not the fight.` | ≤ 44 |
+| K-LORE-11 | Early hint, if the player asks about the climb | `The stair keeps more than it shows.` | ≤ 36 |
+| K-LORE-12 | Early hint, later visit | `Look up if you wish. Then climb.` | ≤ 32 |
 
-K-LORE-07 stays accurate while `HollowSentinel` is a test boss. If Joshua later makes the Sentinel story-canon, rewrite that one line.
+K-LORE-07 matches `HollowSentinel` as a temporary development encounter, not a permanent Floor 5 story boss.
 
-K-LORE-11 is the false-summit hint. Default: do not offer it in the Floor 1–5 prototype.
+K-LORE-11 and K-LORE-12 are **subtle early hints**. They do not state that the visible summit is false. They do not mention 50 floors after conquest.
+
+### Floor 100 explicit reveal (not for Floors 1–5)
+
+These lines are **not** offered in the Floor 1–5 prototype. They belong at Floor 100, after The Uncrowned, if Joshua later wants Keeper copy for that beat. Wording remains **Proposal**.
+
+| ID | When | Line | Target |
+|---|---|---|---|
+| K-LORE-100a | Floor 100, explicit reveal | `The summit you saw was not the true top.` | ≤ 42 |
+| K-LORE-100b | After full conquest | `The Tower opens fifty floors more.` | ≤ 35 |
 
 ## Repeat-visit policy
 
 - First talk of a session: onboarding or gate bark.
-- Later talks: one lore fragment the player has unlocked, or a gate bark.
+- Later talks: one lore fragment the player has unlocked, a subtle hint, or a gate bark.
 - No friendship meter. No reward for exhausting dialogue.
 - Controller: Keeper prompt is a Sanctuary focus target, separate from the gate.
+- Floor 100 reveal lines stay locked until that floor.
 
 ## Known limitations
 
-- Lines are unvoiced proposals. No audio was produced.
+- Line wording is unvoiced proposal copy. No audio was produced.
 - No UI was wired. U01 owners decide final placement after Joshua's review.
-- Keeper visual remains unconfirmed.
+- Keeper visual is approved as the hooded lantern Keeper. Mesh import is not part of this docs pack.
