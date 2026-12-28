@@ -7,7 +7,8 @@ import sys
 
 NAVE, SPAN = "muted_nave_v1", "reliquary_span_v1"
 CANTOR, WARDEN = "ash_cantor_v1", "vault_warden_v1"
-LIMIT = {NAVE: 18000, SPAN: 18000, CANTOR: 3500, WARDEN: 5000}
+CHOIR, WELL = "hollow_choir_v1", "sentinel_well_v1"
+LIMIT = {CHOIR: 18000, WELL: 20000, NAVE: 18000, SPAN: 18000, CANTOR: 3500, WARDEN: 5000}
 
 
 def require(ok, reason):
@@ -145,9 +146,45 @@ def collision(m):
         p = proxies[name]
         require(all(abs(v-c) <= s/2 for v,c,s in zip(pos,p["centerRoblox"],p["sizeRoblox"])), name)
 
-    w, d = (26,48) if nave else (36,36)
-    for side, pos in (("North",[0,4,-d]), ("South",[0,4,d]), ("East",[w,4,0]), ("West",[-w,4,0])):
-        covers("Proxy_"+side+"Wall", pos)
+    key = m["assetId"]
+    if key == CHOIR:
+        covers("Proxy_CenterFloor", [0,0,38])
+        for i in range(16):
+            wall = proxies[f"Proxy_WallRing_{i:02d}"]
+            angle = i * 22.5
+            radians = math.radians(angle)
+            match(wall["centerRoblox"], [41*math.cos(radians),12,-41*math.sin(radians)], "ring")
+            match(wall["sizeRoblox"], [2,24,18], "ring size")
+            require(wall["shape"] == f"box_rot_{angle:.1f}", "ring orientation")
+        for side, sign in (("West",-1), ("East",1)):
+            for x in (24,28,38,40):
+                covers("Proxy_"+side+"Gallery", [sign*x,3,0])
+            for end, z in (("N",-12), ("S",12)):
+                name = f"Proxy_{side}Ramp_{end}"
+                require(proxies[name]["shape"] == f"wedge_{side.lower()}_up", "ramp direction")
+                match(proxies[name]["centerRoblox"], [18*sign,1.5,z], "ramp center")
+                match(proxies[name]["sizeRoblox"], [12,3,12], "ramp extent")
+                covers(f"Proxy_{side}GalleryEdge_{end}", [sign*30,7,z/12*20.5])
+        return
+
+    # Revised interior wall centers, independent of visual floor bounds.
+    w, d, east, north, south = {
+        NAVE: (26,48,24.2,46.9,46.6),
+        SPAN: (36,36,34.8,34.8,34.6),
+        WELL: (45,45,45,45,45),
+    }[key]
+    for sign, side in ((-1,"West"), (1,"East")):
+        for offset in (-d+3, 0, d-3):
+            covers("Proxy_"+side+"Wall", [sign*east,4,offset])
+        for offset in (-w+3, 0, w-3):
+            covers("Proxy_"+("North" if sign < 0 else "South")+"Wall",
+                   [offset,4,-north if sign < 0 else south])
+    if key == WELL:
+        covers("Proxy_Floor", [0,0,-18])
+        for ns, z in (("N",-22), ("S",22)):
+            for ew, x in (("W",-22), ("E",22)):
+                covers("Proxy_Pillar_"+ns+ew, [x,4,z])
+        return
     if nave:
         require(proxies["Proxy_DaisRamp"]["shape"] == "wedge_north_up", "ramp slope")
         for sign in (-1,1):
@@ -174,10 +211,15 @@ def validate(path):
     key = m["assetId"]
     budget = LIMIT[key]
     detail = ""
-    files = m["exports"] if key == WARDEN else m["files"]
+    if key in (CHOIR, WELL) and "files" not in m:
+        # These two generators emit assembled scenes at fixed paths without a kit index.
+        files = {"blend": f"exports/{key}.blend", "roomGlb": f"exports/{key}.glb",
+                 "roofGlb": f"exports/{key}_roof.glb"}
+    else:
+        files = m["exports"] if key == WARDEN else m["files"]
     with export(root, files["blend"], ".blend").open("rb") as blend:
         require(blend.read(8).startswith((b"BLENDER", b"\x28\xb5\x2f\xfd")), "blend header")
-    if key in (NAVE, SPAN):
+    if key in (NAVE, SPAN, CHOIR, WELL):
         require(m["status"] == "PROPOSED_GENERATED_ROOM", "generated room required")
         collision(m)
         counts = {}
@@ -192,16 +234,22 @@ def validate(path):
             counts.update(pieces)
         require(len(counts) == len(m["placements"]) == m["placedInstanceCount"]
                 and sum(counts.values()) == m["measuredTotalTriangles"], "room totals")
-        kit = {}
-        for module in m["modules"]:
-            mid = module["moduleId"]
-            require(mid not in kit, "duplicate module")
-            piece, _ = glb(export(root, files["kit"][mid], ".glb"))
-            kit[mid] = sum(piece.values())
-        require(kit.keys() == files["kit"].keys(), "kit membership")
-        for row in m["placements"]:
-            require(counts[row["instanceName"]] == kit[row["moduleId"]], "placed mesh vs kit")
-        detail = f", {sum(kit.values())} triangles for one of each kit module"
+        modules = {r["moduleId"] for r in m["modules"]}
+        require(len(modules) == len(m["modules"]) == m["uniqueModularMeshCount"], "module count")
+        require(all(r["moduleId"] in modules for r in m["placements"]), "unknown module")
+        if key in (NAVE, SPAN) or "kit" in files:
+            kit = {}
+            for module in m["modules"]:
+                mid = module["moduleId"]
+                require(mid not in kit, "duplicate module")
+                piece, _ = glb(export(root, files["kit"][mid], ".glb"))
+                kit[mid] = sum(piece.values())
+            require(kit.keys() == files["kit"].keys(), "kit membership")
+            for row in m["placements"]:
+                require(counts[row["instanceName"]] == kit[row["moduleId"]], "placed mesh vs kit")
+            detail = f", {sum(kit.values())} triangles for one of each kit module"
+        else:
+            detail = ", assembled scenes only"
     else:
         counts, origins = glb(export(root, files["glb"], ".glb"))
         actor(m, counts, origins)

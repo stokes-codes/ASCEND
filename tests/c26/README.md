@@ -16,7 +16,7 @@ exports. The third also injects synthetic failures in memory. A failed check
 returns nonzero. Keep the existing greybox and send the failure to the owner.
 This tool does not implement a runtime fallback or authorize publishing.
 
-## Initial local results
+## Initial local results (historical wall coordinates)
 
 Read-only check of Claude's Blender outputs, identified by folder and matched
 to his reported build counts. Generator commit provenance was not embedded in
@@ -37,8 +37,8 @@ only to declared maps. A geometry pass does not certify texture readiness.
 
 ## Limits
 
-This targets the current flat indexed GLBs, two actor schemas and two room
-schemas. It checks declared buffer ranges and references, scene origins,
+This targets the current flat indexed GLBs, two actor schemas and four room
+layouts. It checks declared buffer ranges and references, scene origins,
 reported bounds-to-pivot offsets, handedness, material references, separate
 roof and kit files, and selected collision footprint samples. It does not
 parse Blender scenes, recompute bounds from vertices, validate every index,
@@ -51,7 +51,7 @@ approval for private Studio import, check facing, pivots, individual warning
 tints, ramp traversal without jumping, rail blocking at retreat height, camera
 clearance, spawn visibility, reset and two independent clients.
 
-## Rebuilt pack comparison
+## Rebuilt pack comparison (historical wall coordinates)
 
 On the subsequent local outputs, AshCantor v4 had 2,836 placed triangles
 and VaultWarden v4 had 3,160. Both passed. The room count is the sum of
@@ -67,3 +67,25 @@ Use the room plus roof total against the 18,000 cap. The estimate uses
 planned module weights. A module count match cannot prove identical topology.
 All 16 synthetic mutations of the four rebuilt manifests were rejected,
 including unknown module IDs. No imports or renderer performance tests.
+
+## Current room checks after wall and gallery revisions
+
+The revised walls sit inside the visual bounds. Older packs can fail this
+new placement gate. Use the matching outputs below. Pass each room manifest
+to both commands above. Choir and Well omit the files index, so the tool
+reads exports/<assetId>.blend, exports/<assetId>.glb and the separate
+exports/<assetId>_roof.glb. These checks cover assembled exports only for
+those two rooms. No per-piece kit verification is claimed there.
+
+| Local folder | Placed triangles including roof | Sampled checks |
+|---|---:|---|
+| muted_nave_v6 | 2852 / 18000 | Interior walls, cover, north ramp and dais |
+| reliquary_span_v5 | 2196 / 18000 | Interior walls, crossing and bridge rails |
+| hollow_choir_v3 | 2908 / 18000 | Gallery surface at spawn and retreat, ramp direction, edge guards, wall orientation |
+| sentinel_well_v2 | 1620 / 20000 | Interior walls, four pillars and boss start |
+
+All four plus the two v4 actors passed. The earlier hollow_choir_v2 failed
+at the west gallery. All 32 synthetic mutations across six manifests were
+rejected. Collision samples use declared proxies. In Studio, verify continuous
+support on both gallery approaches and backsteps, each wall seam, dash
+clearance, line of sight and real player collision before accepting the rooms.

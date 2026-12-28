@@ -43,8 +43,19 @@ for arg in sys.argv[1:]:
     require(inspect(path)[0], "start with passing export")
     data = json.loads(path.read_text())
     files = data.get("files", data.get("exports"))
+    if files is None:
+        stem = "exports/" + data["assetId"]
+        files = {"blend": stem+".blend", "roomGlb": stem+".glb", "roofGlb": stem+"_roof.glb"}
+        data["files"] = files
     failures = [(files, "blend", "missing.blend")]
     if "roomGlb" in files:
+        proxies = {r["name"]:r for r in data["collisionProxies"]}
+        if "Proxy_WallRing_00" in proxies:
+            failures.extend([(proxies["Proxy_WallRing_00"], "shape", "box_rot_90.0"),
+                             (proxies["Proxy_EastGallery"], "sizeBlender", [6,40,3]),
+                             (proxies["Proxy_WestRamp_N"], "shape", "wedge_east_up")])
+        else:
+            failures.append((proxies["Proxy_NorthWall"], "centerRoblox", [0,0,0]))
         failures.append((data["placements"][0], "moduleId", "unknown"))
         failures.extend([(data, "collisionProxies", []), (files, "roofGlb", files["roomGlb"]),
                          (data, "measuredTotalTriangles", 1)])
