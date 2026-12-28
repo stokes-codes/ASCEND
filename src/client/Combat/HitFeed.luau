@@ -44,6 +44,19 @@ local function run(feed: Feed, update: Run): { Hit }
     return hits
 end
 
+-- The kills that ended the floor, from the update that says it is cleared. Empty for every other update.
+local function finalKills(update: Run, hits: { Hit }): { Hit }
+    local last: { Hit } = {}
+    if update.phase == "Cleared" then
+        for _, hit in hits do
+            if hit.killed then
+                table.insert(last, hit)
+            end
+        end
+    end
+    return last
+end
+
 local function state(feed: Feed, update: State, now: number): { damage: number, parried: boolean }
     local damage = math.max(0, (feed.health or update.health) - update.health)
     local since = feed.parryingSince
@@ -57,4 +70,4 @@ local function state(feed: Feed, update: State, now: number): { damage: number, 
     return { damage = damage, parried = parried }
 end
 
-return table.freeze({ new = new, run = run, state = state })
+return table.freeze({ new = new, run = run, finalKills = finalKills, state = state })

@@ -152,7 +152,9 @@ local function show(stage: string, root: BasePart, attacker: { Block })
     current.back.BackgroundColor3 = if onWhite then WHITE else BLACK
     local point, middle = eye:WorldToViewportPoint(root.Position), eye.ViewportSize / 2
     local closer = math.tan(math.rad(eye.FieldOfView / 2)) / math.tan(math.rad(eye.FieldOfView * ZOOM / 2))
-    scatter(current, middle + (Vector2.new(point.X, point.Y) - middle) * closer, eye.ViewportSize, ink)
+    -- Something behind the camera has no place on the screen, so the lines meet in the middle.
+    local center = if point.Z > 0 then middle + (Vector2.new(point.X, point.Y) - middle) * closer else middle
+    scatter(current, center, eye.ViewportSize, ink)
     current.gui.Enabled = true
 end
 
