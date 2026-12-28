@@ -464,3 +464,9 @@ the locked actions as `Unavailable`; no new combat keys were bound. Headless
 `tests/animation.luau` covers every new clip, flourish, reduced motion, table
 reuse, and regression of the unlocked poses. Studio visual preview and
 playtest remain open. Live Bootstrap stays inactive.
+
+### C26 asset staging — Original Astra
+
+[Offline export checks](../tests/c26/README.md) passed on four local Blender
+packs and rejected 14 synthetic mutations. Visual corrections, baked maps and
+authorized Studio import, collision and device checks remain pending.
