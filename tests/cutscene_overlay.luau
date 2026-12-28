@@ -30,11 +30,13 @@ assert(CutsceneOverlay.copy.skip == "SKIP  >>")
 assert(string.find(CutsceneOverlay.copy.skip, "SKIP", 1, true) ~= nil)
 assert(string.find(CutsceneOverlay.copy.skip, ">>", 1, true) ~= nil)
 
--- Keyboard and gamepad shortcuts stay closed over the requested keys.
-assert(CutsceneOverlay.isSkipInput("Space", "Keyboard"))
+-- Keyboard skip is Return only. Space (Jump) and ButtonB (Dodge) must not skip.
+-- ButtonA reaches Skip through Activated when the button is focused.
 assert(CutsceneOverlay.isSkipInput("Return", "Keyboard"))
-assert(CutsceneOverlay.isSkipInput("ButtonB", "Gamepad1"))
-assert(CutsceneOverlay.isSkipInput("Space", nil))
+assert(CutsceneOverlay.isSkipInput("Return", nil))
+assert(not CutsceneOverlay.isSkipInput("Space", "Keyboard"))
+assert(not CutsceneOverlay.isSkipInput("Space", nil))
+assert(not CutsceneOverlay.isSkipInput("ButtonB", "Gamepad1"))
 assert(not CutsceneOverlay.isSkipInput("ButtonA", "Gamepad1"))
 assert(not CutsceneOverlay.isSkipInput("E", "Keyboard"))
 assert(not CutsceneOverlay.isSkipInput(nil, nil))
@@ -152,6 +154,50 @@ assert(fires == 2, "a new cutscene may skip once more")
 overlay.hide()
 overlay.requestSkip()
 assert(fires == 2)
+
+-- Space and ButtonB must not trigger skip. Return and Activated (requestSkip) do, once.
+local gated = 0
+overlay.show({
+	title = "FLOOR 1",
+	onSkip = function()
+		gated += 1
+	end,
+})
+if CutsceneOverlay.isSkipInput("Space", "Keyboard") then
+	overlay.requestSkip()
+end
+if CutsceneOverlay.isSkipInput("ButtonB", "Gamepad1") then
+	overlay.requestSkip()
+end
+assert(gated == 0, "Space and ButtonB must not skip")
+assert(overlay.inspect().skipConsumed == false)
+if CutsceneOverlay.isSkipInput("Return", "Keyboard") then
+	overlay.requestSkip()
+end
+overlay.requestSkip() -- Activated / second confirm
+assert(gated == 1, "Return and Activated must skip once")
+assert(overlay.inspect().skipConsumed)
+overlay.hide()
+
+-- An erroring onSkip must not crash requestSkip or later hide/destroy cleanup.
+local errorOverlay = CutsceneOverlay.new(nil)
+errorOverlay.show({
+	title = "THE KEEPER",
+	onSkip = function()
+		error("onSkip boom")
+	end,
+})
+local skipOk = pcall(function()
+	errorOverlay.requestSkip()
+end)
+assert(skipOk, "erroring onSkip must not throw from requestSkip")
+assert(errorOverlay.inspect().skipConsumed)
+errorOverlay.hide()
+assert(not errorOverlay.isVisible())
+assert(errorOverlay.inspect().inputBound == false)
+errorOverlay.destroy()
+assert(errorOverlay.inspect().destroyed)
+assert(errorOverlay.inspect().inputBound == false)
 
 -- Reduced motion snaps letterbox motion instead of tweening.
 overlay.show({

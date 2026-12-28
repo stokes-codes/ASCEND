@@ -215,9 +215,13 @@ assert "local DISPLAY_ORDER = 40" in cutscene
 assert "TopLetterbox" in cutscene and "BottomLetterbox" in cutscene
 assert "Theme.reducedMotionEnabled" in cutscene
 assert "GuiService" in cutscene
-assert 'keyName == "Space"' in cutscene
 assert 'keyName == "Return"' in cutscene
-assert 'keyName == "ButtonB"' in cutscene
+assert 'keyName == "Space"' not in cutscene
+assert 'keyName == "ButtonB"' not in cutscene
+assert "pcall(function()" in cutscene
+assert "callback()" in cutscene
+assert "CutsceneOverlay onSkip failed" in cutscene
+assert "PlayerGui could not be resolved" in cutscene
 assert "skipConsumed" in cutscene
 assert "CutsceneOverlay" not in bootstrap
 assert "ASCENDCutscene" not in bootstrap
