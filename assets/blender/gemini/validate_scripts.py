@@ -79,9 +79,16 @@ def check_ash_cantor_contract() -> None:
     if abs(head_max_z - 6.60) > 1e-4:
         fail(f"AshCantor height must be 6.60 studs (got {head_max_z})")
 
-    # 5. Separate untextured emissive Chest core.
+    # 5. Separate untextured emissive Chest core & unobstructed front placement (Claude 8142364873).
     if parts["Chest"]["textured"] is not False or parts["Chest"]["emissive"] is not True:
         fail("Chest must be untextured and emissive so runtime can recolor it")
+    chest_front_y = parts["Chest"]["plannedBoundingBoxBlender"]["min"][1]
+    torso_front_y = parts["Torso"]["plannedBoundingBoxBlender"]["min"][1]
+    if chest_front_y >= torso_front_y:
+        fail(
+            f"Chest front Y ({chest_front_y}) must sit proud of Torso front Y ({torso_front_y}) "
+            "so the violet core is visible from 0/20/40-deg front angles"
+        )
 
     # 6. Symmetry on arms, forearms & legs and valid Roblox (X, Z, -Y) weld offsets.
     for left_name, right_name in (("LeftArm", "RightArm"), ("LeftForearm", "RightForearm"), ("LeftLeg", "RightLeg")):

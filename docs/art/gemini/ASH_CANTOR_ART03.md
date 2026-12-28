@@ -8,10 +8,12 @@
 - **Owner:** ASCEND Gemini (`ART-03` / `ART-04`)
 - **Branch:** `feature/gemini-blender-art03` (updated with `main` @ `71ddd7d`)
 - **Isolated paths:** `assets/blender/gemini/common.py`, `assets/blender/gemini/generate_ash_cantor.py`, `assets/blender/gemini/validate_scripts.py`, `docs/art/gemini/ASH_CANTOR_ART03.md`
-- **Reconciliation Updates (C25 / Claude `8141947381` & `8142100618` / Astra `8141903875` & `8142049629`):**
-  1. **Separate untextured tintable forearms:** Split `LeftForearm` (`parentLimb = "LeftArm"`) and `RightForearm` (`parentLimb = "RightArm"`) into dedicated MeshParts matching `Stalker_LeftForearm` / `Stalker_RightForearm` in `ModelLayout.luau` so runtime code can recolor the casting forearms pale-gold without tinting the upper sleeves.
-  2. **Empty open palms by default (`--no-focus` default):** Supports both-hand `CantorBolt` and `CantorHymn` poses; optional `--with-focus` adds `FocusCenser` with `--focus-hand game-right` (Blender `LeftArm`, swapped by `ModelLayout.luau`'s 180° Y-turn) or `game-left` (Blender `RightArm`).
-  3. **AST-based Blender 4.x guard:** `validate_scripts.py` now inspects generator AST `ast.Attribute` nodes only (skipping `validate_*.py`), eliminating false positives when combined with sibling validators.
+- **Reconciliation & Visual Rework (Claude `8142364873` / `8142471324` & Astra C25):**
+  1. **VaultWarden-grade bevelled gothic detail (`~2,980` real measured tris default / `~3,160` with `--with-focus`, `<= 3,500` cap):** Upgraded from `1,024` simple lofted tris to bevelled layered choir robes, pleated drapes, liturgical sash, embossed stole, layered shoulder mantles, flared cuffs, and pointed boots.
+  2. **Unobstructed violet Neon `Chest` crystal:** Carves an open `0.36`-stud sternum cleft framed by bevelled stone trim and places `Chest` proud at `Y = -0.48` (front at `-0.55` vs recessed backing `-0.26`), clearly visible from `0°`, `20°`, and `40°` front angles.
+  3. **Sculpted draped cowl/hood + flush choir-mask + anchored collar:** Multi-piece draped gothic cowl (no plain box), pale marble choir-mask seated flush inside the face cavity, and 7 flared collar fins embedded directly into a continuous shoulder gorget yoke with a connecting rear stone rib (zero floating gaps).
+  4. **Separate untextured tintable forearms (`LeftForearm`, `RightForearm`) & `--no-focus` default:** Dark slate at rest, recolored pale-gold during casts, matching `ModelLayout.luau` and `tests/c25/stage.py`.
+  5. **AST-based Blender 4.x/5.x guard:** `validate_scripts.py` checks generator AST `ast.Attribute` nodes only.
 
 ---
 
