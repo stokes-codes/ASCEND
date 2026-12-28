@@ -109,6 +109,8 @@ function CombatController.new(): Controller
     local threat: Threat? = nil
     local defeat: Defeat? = nil
     local posedCharacter: Model? = nil
+    local snapshotHealth = math.huge
+    local stunned = false
     -- Reused every pose frame so the flourish does not allocate a new input table.
     local motionInput: PlayerMotion.Input = {
         deltaTime = 0,
@@ -120,6 +122,8 @@ function CombatController.new(): Controller
         blocking = false :: boolean?,
         parrying = false :: boolean?,
         busy = false :: boolean?,
+        stunned = false :: boolean?,
+        dead = false :: boolean?,
     }
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
@@ -450,7 +454,17 @@ function CombatController.new(): Controller
             dash, facing, playing = nil, nil, nil
             poseCache = nil
             posedCharacter = nil
+            local character = Players.LocalPlayer.Character
+            local fallen = character and character:FindFirstChildOfClass("Humanoid")
+            local knownDead = snapshotHealth <= 0 or (fallen ~= nil and fallen.Health <= 0)
+            -- Humanoid.Health <= 0: the floor flourish must not persist on a dead body.
+            if knownDead then
+                PlayerMotion.noteDead(motion, true)
+            end
             PlayerMotion.leaveRun(motion)
+            if knownDead then
+                PlayerMotion.noteDead(motion, true)
+            end
             stopGuard()
             return
         end
@@ -517,6 +531,8 @@ function CombatController.new(): Controller
         motionInput.busy = actionName == "Dodge"
             or actionName == "Skill1"
             or string.sub(actionName, 1, 5) == "Basic"
+        motionInput.stunned = stunned
+        motionInput.dead = snapshotHealth <= 0 or humanoid.Health <= 0
         local moved = PlayerMotion.step(motion, motionInput)
         -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
         for _, joint in poseJoints(body.character) do
@@ -551,6 +567,18 @@ function CombatController.new(): Controller
             readyAt[id] = endsAt + offset
         end
         ActionGate.sync(gate, { mana = update.mana, cooldownEndsAt = readyAt })
+        snapshotHealth = update.health
+        stunned = update.isStunned == true
+        local sanctuary = not fighting
+            and motion.phase ~= "Combat"
+            and motion.phase ~= "Boss"
+            and motion.phase ~= "Cleared"
+            and motion.phase ~= "Conquest"
+            and motion.phase ~= "Defeat"
+        PlayerMotion.watchState(motion, update, sanctuary)
+        if update.health <= 0 then
+            PlayerMotion.noteDead(motion, true)
+        end
         local result = HitFeed.state(feed, update, os.clock())
         local body = getBody()
         if body and fighting then
@@ -566,8 +594,11 @@ function CombatController.new(): Controller
                 PlayerMotion.parried(motion)
             end
         end
-        -- Block ends by itself when mana runs out.
+        -- Block ends by itself when mana runs out. A held guard that the server drops is a break, not a release.
         if serverBlocking and not update.isBlocking then
+            if blockHeld or update.mana <= 0 then
+                PlayerMotion.guardBreak(motion)
+            end
             stopGuard()
         end
         serverBlocking = update.isBlocking == true
@@ -577,6 +608,12 @@ function CombatController.new(): Controller
         if type(update) ~= "table" or type(update.enemies) ~= "table" then
             return
         end
+        local character = Players.LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if snapshotHealth <= 0 or (humanoid ~= nil and humanoid.Health <= 0) then
+            PlayerMotion.noteDead(motion, true)
+        end
+        local wasFighting = fighting
         local isNewDefeat = PlayerMotion.watchRun(motion, update)
         local fallen = if isNewDefeat then getBody() else nil
         if fallen then
@@ -599,6 +636,9 @@ function CombatController.new(): Controller
             CombatEffects.hit(findEnemy(hit.enemyId), hit.damage, hit.killed, if body and attacked then body.humanoid else nil)
         end
         fighting = update.phase == "Combat" or update.phase == "Boss"
+        if fighting and not wasFighting then
+            PlayerMotion.readyUp(motion)
+        end
         if fighting and body then
             CombatEffects.prepare(body.character)
             ImpactFrame.prepare(body.character)

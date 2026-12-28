@@ -313,7 +313,10 @@ distance covered, reactions are short and nothing jumps between frames. Motion t
 cover the fight-ready guard, a held Block brace, a blocked-hit absorb against the held guard, a Parry window and
 successful deflection, an open hit flinch, Reduced Motion, pose-table reuse and a clean reset. It also covers the
 three-beat floor-cleared flourish, distinct 25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay
-after a Sanctuary reset, reduced-motion scaling and reused player pose tables. A defeat is shown once:
+after a Sanctuary reset, reduced-motion scaling and reused player pose tables. It also covers stunned sway and
+slumped shoulders, a held-Block guard-break recoil, idle breathing, combat-enter ready-up, Sanctuary power-attune
+silhouettes, a Stalker idle-to-hunt alert that fades out during swipe and lunge tells, and suppression of the
+floor-cleared flourish on a dead player. A defeat is shown once:
 an impact frame, then a limp body thrown away from the attacker. It does not cover joints, welds or how the result
 looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
 a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.
