@@ -26,7 +26,6 @@ local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
 local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
-local SkillLook = require(script.Parent.Parent.Effects.SkillLook)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 
@@ -203,18 +202,14 @@ function CombatController.new(): Controller
         ) :: any
     end
 
-    -- For a skill that must go exactly where the camera looks, wherever the mouse is. It never turns to a Stalker.
+    -- The three elemental skills go where the camera looks. While the right mouse button turns the camera, the cursor is
+    -- stuck somewhere on the screen and says nothing about where the player wants to shoot.
     local function aimAlongCamera(body: Body): Vector3
         local camera = Workspace.CurrentCamera
         local look: any = body.root.CFrame.LookVector
         return AimAssist.pick(
             body.root.Position :: any, if camera then camera.CFrame.LookVector :: any else look, {}, 0, look
         ) :: any
-    end
-
-    local function followsCamera(clip: string?): boolean
-        local look = if clip then SkillLook.get(clip) else nil
-        return look ~= nil and look.followsCamera
     end
 
     local function face(direction: Vector3, seconds: number)
@@ -373,11 +368,10 @@ function CombatController.new(): Controller
             aim = if direction.Magnitude >= 1e-3 then direction.Unit else -Vector3.zAxis
         else
             local lockedClip = LockedSkillPose.clipName(powerId, id)
-            aim = if lockedClip and followsCamera(lockedClip) then aimAlongCamera(body)
+            aim = if lockedClip then aimAlongCamera(body)
                 else aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
                 elseif id == "Skill1" then Timing.Skill1.reach
-                elseif lockedClip then LockedSkillPose.reach(lockedClip)
-                else GUARD_RANGE, (id == "Skill1" or lockedClip ~= nil) and hasFreeMouse())
+                else GUARD_RANGE, id == "Skill1" and hasFreeMouse())
         end
         combatAction:FireServer({ actionId = id, aim = aim, released = if id == "Block" then false else nil })
         lastAction = id
@@ -547,7 +541,7 @@ function CombatController.new(): Controller
             face(aimAt(body, GUARD_RANGE), 0.1)
         end
         -- The body turns with the camera for as long as the skill plays.
-        if playing and followsCamera(playing.name) then
+        if playing and LockedSkillPose.owns(playing.name) then
             face(aimAlongCamera(body), 0.1)
         end
         local turn = facing

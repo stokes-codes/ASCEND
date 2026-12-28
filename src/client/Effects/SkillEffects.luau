@@ -231,13 +231,16 @@ local function disc(cast: Cast, center: Vector3, radius: number, color: Color3, 
     return part
 end
 
--- A live bolt: it shoots out from its start, keeps gliding into new shapes and thins away. With `place`, both ends are
--- measured from that moving frame.
-local function bolt(cast: Cast, from: Vector3, to: Vector3, width: number, bend: number, seconds: number, place: (() -> CFrame)?)
-    local segments = math.clamp(math.round((to - from).Magnitude / 2.5), 3, 10)
+-- A live bolt: it shoots out from its start, keeps gliding into new shapes and thins away. `ends` is asked every frame,
+-- so a bolt stays on a player who runs and turns.
+local function bolt(cast: Cast, ends: () -> (Vector3, Vector3), width: number, bend: number, seconds: number)
+    local from, to = ends()
+    local span = math.max((to - from).Magnitude, 0.1)
+    local segments = math.clamp(math.round(span / 2.5), 3, 10)
     local reach = if cast.reduced then bend * 0.4 else bend
     local function shape(): { vector }
-        return SkillLook.jagged(from :: any, to :: any, segments, reach, function(): number
+        -- Drawn along -Z and placed between the two ends below.
+        return SkillLook.jagged(vector.zero, vector.create(0, 0, -span), segments, reach, function(): number
             return math.random()
         end)
     end
@@ -249,8 +252,8 @@ local function bolt(cast: Cast, from: Vector3, to: Vector3, width: number, bend:
     local old, new, rolledAt = shape(), shape(), 0
     run(cast, seconds, function(part)
         local age = part * seconds
-        local moving = place
-        local base = if moving then moving() else CFrame.identity
+        local start, finish = ends()
+        local base, stretch = CFrame.lookAt(start, finish), Vector3.new(1, 1, (finish - start).Magnitude / span)
         if age - rolledAt >= REROLL and not cast.reduced then
             old, new, rolledAt = new, shape(), age
         end
@@ -258,13 +261,13 @@ local function bolt(cast: Cast, from: Vector3, to: Vector3, width: number, bend:
         local shown = easeOut(math.min(part / 0.25, 1)) * segments
         local thickness = width * (1 - MotionMath.smooth((part - 0.35) / 0.65))
         for index = 1, segments do
-            local a: any = old[index] + (new[index] - old[index]) * mixed
-            local b: any = old[index + 1] + (new[index + 1] - old[index + 1]) * mixed
+            local nearEnd: any = old[index] + (new[index] - old[index]) * mixed
+            local farEnd: any = old[index + 1] + (new[index + 1] - old[index + 1]) * mixed
+            local a: Vector3, b: Vector3 = base * (nearEnd * stretch), base * (farEnd * stretch)
             local filled = math.clamp(shown - index + 1, 0, 1)
             local tip = a:Lerp(b, filled)
             local length = (tip - a).Magnitude
             local frame = if length > 1e-3 then CFrame.lookAt(a:Lerp(tip, 0.5), tip) else CFrame.new(a)
-            frame = base * frame
             local core, halo = cores[index], halos[index]
             local shownWidth = if filled > 0 then math.max(thickness, 0.05) else 0.05
             core.CFrame, halo.CFrame = frame, frame
@@ -339,29 +342,30 @@ end
 
 -- A wave of fire that rolls along the lane and leaves it burning.
 local function hearthstep(cast: Cast)
-    local look, seconds = cast.look, 0.3
+    -- The lane burns where it was laid, so it keeps the direction of this moment.
+    local look, seconds, aim = cast.look, 0.3, cast.aim
     local start = floorUnder(cast, forward(cast, 1, 0))
-    local side = cast.aim:Cross(Vector3.yAxis)
+    local side = aim:Cross(Vector3.yAxis)
     flash(cast, forward(cast, 3, 1), 18, 2.5, 0.35)
-    burst(cast, forward(cast, 1.5, 0), { texture = FIRE, count = 16, size = 2.2, speed = 30, life = 0.45, spread = 16, direction = cast.aim })
+    burst(cast, forward(cast, 1.5, 0), { texture = FIRE, count = 16, size = 2.2, speed = 30, life = 0.45, spread = 16, direction = aim })
     for lane = -1, 1 do
         runner(cast, seconds, 120, { texture = FIRE, count = 0, size = 2.6, speed = 5, life = 0.6, rise = 12 }, function(part)
-            return start + cast.aim * (look.size * easeOut(part)) + side * lane + Vector3.yAxis
+            return start + aim * (look.size * easeOut(part)) + side * lane + Vector3.yAxis
         end)
     end
     runner(cast, seconds, 90, { texture = SPARKS, count = 0, size = 0.6, speed = 16, life = 0.6, rise = -16 }, function(part)
-        return start + cast.aim * (look.size * easeOut(part)) + Vector3.yAxis
+        return start + aim * (look.size * easeOut(part)) + Vector3.yAxis
     end)
     -- The burning ground grows with the wave. Its dashed edge marks it as the player's.
-    local strip = addPart(cast, Vector3.new(3, 0.05, 0.1), CFrame.lookAt(start, start + cast.aim), cast.main, 0.6)
+    local strip = addPart(cast, Vector3.new(3, 0.05, 0.1), CFrame.lookAt(start, start + aim), cast.main, 0.6)
     tween(strip, seconds, { Size = Vector3.new(3, 0.05, look.size), CFrame = strip.CFrame * CFrame.new(0, 0, -look.size / 2) }, Enum.EasingStyle.Cubic)
     stream(cast, strip, look.lasts, 90, { texture = FIRE, count = 0, size = 1.7, speed = 3, life = 0.8, spread = 18, rise = 5 })
     stream(cast, strip, look.lasts, 14, { texture = SPARKS, count = 0, size = 0.4, speed = 6, life = 1, spread = 25, rise = 4 })
     local edges: { Part } = {}
     for step = 1, 5 do
         for _, edge in { -1.6, 1.6 } do
-            local spot = start + cast.aim * ((step - 0.5) * look.size / 5) + side * edge
-            local dash = addPart(cast, Vector3.new(0.2, 0.07, 1.3), CFrame.lookAt(spot, spot + cast.aim), cast.main, 1)
+            local spot = start + aim * ((step - 0.5) * look.size / 5) + side * edge
+            local dash = addPart(cast, Vector3.new(0.2, 0.07, 1.3), CFrame.lookAt(spot, spot + aim), cast.main, 1)
             table.insert(edges, dash)
             after(cast, step * 0.04, function()
                 tween(dash, 0.25, { Transparency = 0.2 }, Enum.EasingStyle.Sine)
@@ -459,11 +463,8 @@ local function ashenVerdict(cast: Cast, center: Vector3)
 end
 
 -- One thin bolt that shoots out behind a bright tip. It stays on the player and the camera until it is gone.
-local function staticNeedle(cast: Cast, aimNow: (() -> Vector3)?)
+local function staticNeedle(cast: Cast)
     local function place(): CFrame
-        if aimNow then
-            cast.aim = aimNow()
-        end
         return CFrame.lookAlong(forward(cast, 0, 0.6), cast.aim)
     end
     -- From here on everything is measured from `place`, where forward is -Z.
@@ -484,7 +485,9 @@ local function staticNeedle(cast: Cast, aimNow: (() -> Vector3)?)
         needle:Destroy()
         halo:Destroy()
     end)
-    bolt(cast, near, far, 0.13, 1, 0.32, place)
+    bolt(cast, function()
+        return place() * near, place() * far
+    end, 0.13, 1, 0.32)
     runner(cast, 0.11, 260, { texture = GLINT, count = 0, size = 0.9, speed = 5, life = 0.45 }, function(part)
         return place() * near:Lerp(far, easeOut(part))
     end)
@@ -504,17 +507,23 @@ local function chainFlash(cast: Cast, hops: { Vector3 })
     burst(cast, from, { texture = GLINT, count = 18, size = 1.2, speed = 20, life = 0.4 })
     flash(cast, from, 16, 2.5, 0.2)
     if #hops == 0 then
-        local side = cast.aim:Cross(Vector3.yAxis)
         for index = -1, 1 do
-            bolt(cast, from, forward(cast, 7, 0.6) + side * index * 3, 0.16, 0.8, 0.24)
+            bolt(cast, function()
+                -- Wide and rising, because the camera sits behind the player and the body would hide a narrow fan.
+                local rise = if index == 0 then 3 else 1
+                return forward(cast, 1.5, 0.6), forward(cast, 11, rise) + cast.aim:Cross(Vector3.yAxis) * index * 6
+            end, 0.2, 1, 0.3)
         end
         return
     end
     for index, target in hops do
-        local start = if index == 1 then from else hops[index - 1]
+        -- The first bolt leaves the hands, wherever they are by now.
+        local function ends(): (Vector3, Vector3)
+            return if index == 1 then forward(cast, 1.5, 0.6) else hops[index - 1], target
+        end
         after(cast, (index - 1) * 0.11, function()
             for _ = 1, 2 do
-                bolt(cast, start, target, 0.28 - index * 0.04, 0.9, 0.24)
+                bolt(cast, ends, 0.28 - index * 0.04, 0.9, 0.24)
             end
             burst(cast, target, { texture = GLINT, count = 28 - index * 6, size = 1.4, speed = 22, life = 0.5 })
             flash(cast, target, 16, 3.5 - index * 0.7, 0.25)
@@ -547,7 +556,10 @@ local function stormstride(cast: Cast)
     burst(cast, cast.root.Position, { texture = GLINT, count = 40, size = 1.3, speed = 26, life = 0.6 })
     for index = 1, 5 do
         local angle = index / 5 * 2 * math.pi
-        bolt(cast, cast.root.Position + Vector3.yAxis * 9, floor + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 4, 0.18, 1, 0.34)
+        local sky, ground = cast.root.Position + Vector3.yAxis * 9, floor + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 4
+        bolt(cast, function()
+            return sky, ground
+        end, 0.18, 1, 0.34)
     end
     local spin = if cast.reduced then 2.5 else 7
     local trails: { Trail } = {}
@@ -713,7 +725,7 @@ end
 
 -- Draws one skill. The function it returns stops it at once. With `onlyWindup` it leaves a skill that already
 -- struck alone, because a stun does not take back fire that is on the floor.
--- `aimNow` is read every frame by a skill that follows the camera.
+-- `aimNow` is asked every frame, so a skill points where the player looks and not where they looked at the key press.
 local function play(
     name: string, character: Model, root: BasePart, aim: Vector3, targets: { vector }, aimNow: (() -> Vector3)?
 ): (onlyWindup: boolean?) -> ()
@@ -730,6 +742,9 @@ local function play(
     }
     cast.link = RunService.PreRender:Connect(function()
         local now = os.clock()
+        if aimNow then
+            cast.aim = aimNow()
+        end
         -- Backwards, so a finished job can be removed and a new one waits for the next frame.
         for index = #cast.jobs, 1, -1 do
             local job = cast.jobs[index]
@@ -754,18 +769,18 @@ local function play(
 
     local isFire, isIce = string.sub(name, 1, 5) == "Flame", string.sub(name, 1, 5) == "Frost"
     gather(cast, if isFire then FIRE elseif isIce then SMOKE else GLINT)
-    local origin: any, facing: any = root.Position, aim
+    local origin: any, pressed: any = root.Position, aim
     if name == "FlameSkill3" then
         pyreRing(cast)
     elseif name == "FlameUltimate" then
-        ashenVerdict(cast, SkillLook.areaCenter(origin, facing, targets, look.size) :: any)
+        ashenVerdict(cast, SkillLook.areaCenter(origin, pressed, targets, look.size) :: any)
     else
         after(cast, look.strikeAt, function()
-            local now: any = root.Position
+            local now: any, facing: any = root.Position, cast.aim
             if name == "FlameSkill2" then
                 hearthstep(cast)
             elseif name == "LightningSkill2" then
-                staticNeedle(cast, aimNow)
+                staticNeedle(cast)
             elseif name == "LightningSkill3" then
                 chainFlash(cast, SkillLook.chain(now, facing, targets, 18, look.size) :: any)
             elseif name == "LightningUltimate" then
