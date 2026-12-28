@@ -459,13 +459,13 @@ def _build_modular_meshes(mats: dict[str, Any]) -> dict[str, Any]:
     _add_box(bm, (0.0, 0.0, 14.0), (14.0, 2.4, 4.0), mat_idx=1)
     meshes["nave_south_gate"] = _finalize_mesh("nave_south_gate", bm, [mats["wall"], mats["edge"]])
 
-    # 9. Empty dais lectern + flat fallen split song-board (PR #92 storytelling prop, <= 2.3 studs tall).
+    # 9. Empty dais lectern + fallen split song-board leaning solidly against plinth (0 floating gap).
     bm = bmesh.new()
-    _add_box(bm, (0.0, 0.0, 0.25), (1.8, 1.5, 0.5), mat_idx=0)
-    _add_box(bm, (0.0, 0.0, 1.25), (0.85, 0.75, 1.5), mat_idx=0)
-    _add_box(bm, (0.0, 0.05, 2.08), (1.5, 1.0, 0.16), (0.28, 0.0, 0.0), mat_idx=1)
-    # Fallen split song-board lying flat beside lectern.
-    _add_box(bm, (2.2, 1.4, 0.08), (1.6, 1.1, 0.12), (0.0, 0.0, 0.35), mat_idx=1)
+    _add_box(bm, (0.0, 0.0, 0.25), (1.8, 1.5, 0.50), mat_idx=0)
+    _add_box(bm, (0.0, 0.0, 1.22), (0.85, 0.75, 1.54), mat_idx=0)
+    _add_box(bm, (0.0, 0.04, 1.98), (1.5, 1.0, 0.18), (0.28, 0.0, 0.0), mat_idx=1)
+    # Fallen split song-board leaning firmly against the east side of the lectern plinth.
+    _add_box(bm, (1.02, 0.12, 0.44), (0.14, 1.25, 0.96), (0.0, -0.42, 0.15), mat_idx=1)
     meshes["nave_empty_lectern"] = _finalize_mesh("nave_empty_lectern", bm, [mats["lectern"], mats["edge"]])
 
     # 10. Closed gothic north choir apse wall behind dais (52 x 2.4 x 24, 3 recessed tall blind lancet arches).
