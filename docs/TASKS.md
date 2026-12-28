@@ -392,6 +392,12 @@ unchanged. No Studio playtest is claimed.
 
 ### A02 integration — Original Astra
 
+- [x] Stage offline solo Floors 1–5 catalog, progression trace validator
+  and UI smoke checks in `python3 tests/check_solo.py`. Temporary boss
+  and realm milestones remain separate. No runtime activation.
+- [ ] Review proposed waves with G01 and design, confirm economy references
+  with B01, and exercise real transitions in Studio when available.
+
 - [x] [Map dependencies and blockers](M1_INTEGRATION.md) and simulate repeat
   wins, concurrent defeat, invalid Skip, departure and same-user reconnect.
 - [ ] Capture updated solo Studio evidence, device measurements and
