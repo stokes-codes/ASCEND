@@ -28,6 +28,7 @@ luau tests/animation.luau
 luau tests/hero_models.luau
 luau tests/audio.luau
 luau tests/tower_service.luau
+python3 tests/check_solo.py
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
@@ -390,3 +391,17 @@ On 6e9a045 the server dropped -2 join at 00:41:00.953 and logged replay at
 00:43:54.045. Studio controls also stalled. Retest on an unloaded host with
 frame timing and per-client send/receive times before attributing the delay
 to HUD, transport or server. Keep multiplayer open.
+
+### Solo five-floor proposal
+
+Run `python3 tests/check_solo.py` from the root. This exercises a candidate
+catalog and synthetic traces outside Rojo. See M1_FLOOR_ARCHITECTURE and
+MILESTONE_1_FLOOR_VARIATIONS for the proposed second waves on 2 and 4.
+A trace pairs Combat or Boss with its resolved outcome. The Sanctuary
+marker records a local return after defeat or conquest. It is never sent
+as a RunChanged phase. Settlement is an input from the owner, never a grant.
+
+The test exercises CutsceneOverlay without a GUI and inspects Result wiring
+in source. When VictoryScreen exists it also runs the cinematic checks.
+A base-only result does not verify the cinematic. Real phase timing, wave
+spawns, display order, input, and return still need an integrated Studio run.
