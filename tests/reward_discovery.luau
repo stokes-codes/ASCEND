@@ -179,7 +179,7 @@ timers[1]()
 assert(gated.service.GetProfile(player) and published == 3 and scans == 5)
 gated.stop()
 assert(not gated.admitOffline(1) and writes == 4 and failures == 0)
--- No read budget. Four sleeping retries must hold admission capacity.
+-- No read budget. Two sleeping retries must hold admission capacity.
 -- A duplicate can coalesce and an explicit join must still be scheduled.
 table.clear(timers)
 local denied, rejectTimer = true, false
@@ -200,20 +200,20 @@ local pages = 0
 local listing = {}
 function listing:ListKeysAsync()
     pages += 1
-    return page("", {"profile/3", "profile/4", "profile/5", "profile/6", "profile/7"})
+    return page("", {"profile/3", "profile/4", "profile/5"})
 end
 local bounded = Discovery.new(listing, function() return 1 end, limited.admitOffline)
-for _ = 1, 4 do assert(bounded.step() == "Queued") end
-assert(bounded.step() == "WorkerBlocked" and #timers == 4)
+for _ = 1, 2 do assert(bounded.step() == "Queued") end
+assert(bounded.step() == "WorkerBlocked" and #timers == 2)
 local function runNext()
     local callback = table.remove(timers, 1)
     assert(callback)
     callback()
 end
-for _ = 1, 4 do runNext() end
-assert(limited.admitOffline(3) and #timers == 4)
+for _ = 1, 2 do runNext() end
+assert(limited.admitOffline(3) and #timers == 2)
 assert(bounded.step() == "WorkerBlocked" and pages == 1)
-assert(limited.join(player) and #timers == 5)
+assert(limited.join(player) and #timers == 3)
 denied = false
 runNext()
 assert(bounded.step() == "WorkerBlocked")
@@ -222,8 +222,8 @@ rejectTimer = true
 assert(bounded.step() == "WorkerBlocked")
 rejectTimer = false
 assert(bounded.step() == "Queued" and bounded.step() == "Done" and pages == 1)
-for _ = 1, 4 do runNext() end
-assert(#timers == 0 and attempts[9] == 1 and attempts[10] == 7)
+for _ = 1, 2 do runNext() end
+assert(#timers == 0 and attempts[5] == 1 and attempts[6] == 5)
 assert(limited.service.GetProfile(player))
 limited.stop()
 print("Reward discovery checks passed")

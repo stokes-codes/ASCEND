@@ -154,7 +154,7 @@ assert(#timers == 0 and published[6] == new and writes == 12)
 delayed.leave(nil)
 delayed.stop()
 
--- Two joins behind four suspended offline reads. Model callback ordering,
+-- Two joins behind four suspended explicit recoveries. Model callback ordering,
 -- not Studio timing. Reconnect the first user before its reserved slot runs.
 local firstJoin, secondJoin, rejoin = {UserId = 41}, {UserId = 42}, {UserId = 41}
 assert(journal.enqueue(41, "pending", 48, 40).ok)
@@ -175,7 +175,7 @@ local saturated = Runtime.new({
 end, function(_, reason) table.insert(reports, reason) end)
 local view = saturated.service.GetProfile
 for uid = 100, 103 do
-    assert(saturated.admitOffline(uid))
+    assert(saturated.recover(uid))
     local blocked = coroutine.create(tick)
     assert(coroutine.resume(blocked) and coroutine.status(blocked) == "suspended")
     table.insert(occupied, blocked)
@@ -211,5 +211,32 @@ assert(view(firstJoin) == nil and #delivered == 2 and delivered[2] == rejoin)
 finishRead(occupied[3])
 finishRead(occupied[4])
 assert(#timers == 0 and #reports == priorReports and writes == priorWrites + 2)
+-- Discovery alone must leave room for two unrelated joins even if both
+-- background reads stall. A join on an in-flight key must share its scan.
+table.clear(delivered)
+local blockedScans: {thread} = {}
+for uid = 104, 105 do
+    assert(saturated.admitOffline(uid))
+    local scan = coroutine.create(tick)
+    assert(coroutine.resume(scan) and coroutine.status(scan) == "suspended")
+    table.insert(blockedScans, scan)
+end
+assert(not saturated.admitOffline(106))
+local waitingPlayer = {UserId = 104}
+assert(saturated.join(waitingPlayer) and #timers == 0)
+local left, right = {UserId = 43}, {UserId = 44}
+assert(saturated.join(left) and saturated.join(right))
+tick()
+tick()
+assert(delivered[1] == left and delivered[2] == right)
+assert(view(left) and view(right) and not view(waitingPlayer))
+finishRead(blockedScans[1])
+assert(#timers == 1 and #delivered == 2)
+local followup = coroutine.create(tick)
+assert(coroutine.resume(followup) and coroutine.status(followup) == "suspended")
+finishRead(followup)
+assert(delivered[3] == waitingPlayer and view(waitingPlayer))
+finishRead(blockedScans[2])
+assert(#timers == 0 and #delivered == 3 and writes == priorWrites + 2)
 saturated.stop()
 print("Reward runtime checks passed")

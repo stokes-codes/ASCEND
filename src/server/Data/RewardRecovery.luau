@@ -11,6 +11,9 @@ type Resume = (uid: number) -> DataService.Result
 -- One worker per server. Rejoins share any existing backoff, so repeated
 -- connects cannot reset it. Only admitted recovery scans count against this pool.
 local MAX_ACTIVE = 4
+-- Leave two slots available to unrelated Floor 1 joins when only discovery
+-- is stalled. Explicit work can still occupy all slots.
+local DISCOVERY_CEILING = MAX_ACTIVE - 2
 local function new(resume: Resume, schedule: Schedule, report: (number, string) -> (), random: (() -> number)?)
     local jobs: { [number]: Job } = {}
     local stopped = false
@@ -26,7 +29,7 @@ local function new(resume: Resume, schedule: Schedule, report: (number, string) 
     -- discovery consults this gate. A join or an explicit recovery can still
     -- enqueue immediately and uses the normal execution limit.
     local function canDiscover(uid: number): boolean
-        return not stopped and (jobs[uid] ~= nil or outstanding < MAX_ACTIVE)
+        return not stopped and (jobs[uid] ~= nil or outstanding < DISCOVERY_CEILING)
     end
     local function jitter(seconds: number): number
         local sample = if random then random() else math.random()

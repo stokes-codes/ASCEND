@@ -37,7 +37,7 @@ The isolated integration command prints `Reward integration checks passed`. Each
 
 ## Discovery pressure and migration
 
-Discovery pauses at four outstanding users per runtime, counting sleeping retries and scheduled jobs. A duplicate can coalesce. A join or explicit recovery bypasses this admission gate but still shares four execution slots. The discovery test checks that the fifth key stays pending through budget denial and scheduler failure. This is a local guard, not a global queue bound. Sustained failures can stall the sweep. Exercise reporting and recovery before choosing coordinator pacing.
+New discovery keys pause at two outstanding users per runtime, counting sleeping retries and scheduled jobs. A duplicate can coalesce. A join or explicit recovery bypasses this admission gate but still shares four execution slots. The discovery test checks that the third key stays pending through budget denial and scheduler failure. With two discovery scans stalled, two unrelated joins can still run. A join for a user already being scanned waits for that scan and a fresh pass. Explicit work can still fill the pool. This local guard provides no deadline or global queue bound. Sustained failures can stall the sweep. Exercise reporting and recovery before choosing coordinator pacing.
 
 Schema 1 rejects unknown fields, including nested profile and receipt fields. Before extending storage, deploy readers and writers that preserve both formats, drain incompatible servers and verify rollback compatibility. Test a mixed-version transform retry with pending rewards. Never reset an unreadable record to an empty profile.
 
