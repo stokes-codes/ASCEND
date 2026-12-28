@@ -1,0 +1,35 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "Stalker",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://111428761372526",
+        "NormalMap": "rbxassetid://124793357195496",
+        "RoughnessMap": "rbxassetid://71330110347420",
+        "MetalnessMap": "rbxassetid://106085212188762"
+      }
+    },
+    {
+      "name": "Gate",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://85736225089588",
+        "NormalMap": "rbxassetid://92649923570404",
+        "RoughnessMap": "rbxassetid://82365773800040",
+        "MetalnessMap": "rbxassetid://138214067252224"
+      }
+    },
+    {
+      "name": "Keeper",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125000024120225",
+        "NormalMap": "rbxassetid://131957695650451",
+        "RoughnessMap": "rbxassetid://124758905635489",
+        "MetalnessMap": "rbxassetid://87642914009387"
+      }
+    }
+  ]
+}
