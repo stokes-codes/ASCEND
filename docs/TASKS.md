@@ -485,3 +485,17 @@ fresh sessions against the same fake store. Expect no award before admission
 and one after admission, partial settlement or lost payment acknowledgement.
 The replacement session alone receives the queued profile refresh. Check real
 HUD timing separately in Studio with fake storage.
+
+### C18 advance eligibility proposal
+
+Original Astra 6.3 owns server checks. Claude owns the separate room play copy.
+Run `luau tests/advance/check.luau` for the isolated decision model and #124
+settlement boundary. This fixture assumes first crossing per floor per session,
+then four seconds from settlement on replay. A pending choice blocks advance.
+Reset, fall, missing character or replacement releases the room. Floor 5
+delegates to the existing terminal flow. Discard the session on disconnect.
+
+No runtime binding or shared snapshot change. Owner review still needed for
+the replay scope, idle and choice timing, and HUD transition. Before binding,
+verify gate proximity on the server, stale character cleanup, room-load failure,
+and the paid transition with real controls in an isolated Studio play copy.
