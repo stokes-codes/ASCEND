@@ -14,7 +14,7 @@
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
-| C26 readiness | Original Astra | Draft | [Release matrix](C26_READINESS.md) covers merged #85, two-client entry, late snapshot fix, Studio receipt pass, overlapping restart checks and remaining device gates. Activation stays off. |
+| C26 readiness | Original Astra | Draft | [Release matrix](C26_READINESS.md) covers merged #85, two-client entry, late snapshot fix, Studio receipt pass, overlapping restart checks, B01 recovery handoff and remaining device gates. Activation stays off. |
 
 Owner approves each milestone.
 
