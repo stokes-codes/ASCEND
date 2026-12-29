@@ -23,7 +23,7 @@ local SLOPE = -27
 -- Over the world and under the HUD.
 local DISPLAY_ORDER = -2
 
-type Piece = { part: BasePart, frame: CFrame, side: number, out: Vector3, turn: Vector3, transparency: number }
+type Piece = { part: BasePart, frame: CFrame, side: number, away: Vector3, out: Vector3, turn: Vector3, transparency: number }
 type Playing = {
     startedAt: number, reduced: boolean, at: Vector3, across: Vector3,
     folder: Model, pieces: { Piece }, light: ColorCorrectionEffect, outline: Highlight?, gui: ScreenGui, lines: { { frame: Frame, height: number } },
@@ -69,7 +69,7 @@ local function addLine(gui: ScreenGui, color: Color3, transparency: number, heig
 end
 
 -- Copies everything of the enemy that can be seen, so it can come apart after the server has removed it.
-local function cut(current: Playing, model: Model)
+local function copy(current: Playing, model: Model)
     for _, item in model:GetDescendants() do
         if not item:IsA("BasePart") or item.Transparency >= 0.95 or item.LocalTransparencyModifier >= 0.95 or not item.Archivable then
             continue
@@ -87,11 +87,8 @@ local function cut(current: Playing, model: Model)
         part.Anchored = true
         part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
         part.LocalTransparencyModifier = 0
-        local from = item.Position - current.at
-        local level = from * Vector3.new(1, 0, 1)
         table.insert(current.pieces, {
-            part = part, frame = item.CFrame, side = if from:Dot(current.across) >= 0 then 1 else -1,
-            out = if level.Magnitude > 0.1 then level.Unit else Vector3.zero,
+            part = part, frame = item.CFrame, side = 1, away = Vector3.zero, out = Vector3.zero,
             turn = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5).Unit,
             transparency = item.Transparency,
         })
@@ -99,6 +96,30 @@ local function cut(current: Playing, model: Model)
     end
     -- Only here. The server removes its own body in a moment.
     model.Parent = nil
+end
+
+-- The slash goes through the middle of the body as it lies, and everything belongs to one side of it.
+local function cut(current: Playing)
+    local pieces = current.pieces
+    if #pieces == 0 then
+        return
+    end
+    local sum = Vector3.zero
+    for _, item in pieces do
+        sum += item.frame.Position
+    end
+    current.at = sum / #pieces
+    -- The upper half lifts off along the cut. The lower half has the floor under it, so it slides the other way.
+    local up = current.across
+    local level = up * Vector3.new(1, 0, 1)
+    local aside = if level.Magnitude > 0.05 then level.Unit else current.camera.CFrame.RightVector
+    for _, item in pieces do
+        local from = item.frame.Position - current.at
+        item.side = if from:Dot(up) >= 0 then 1 else -1
+        item.away = if item.side > 0 then up else aside
+        local flat = from * Vector3.new(1, 0, 1)
+        item.out = if flat.Magnitude > 0.1 then flat.Unit else Vector3.zero
+    end
 end
 
 -- `at` is where the last enemy stood. The models may already be gone, then only the light and the slash are left.
@@ -137,11 +158,12 @@ local function start(models: { Model }, at: Vector3)
         addLine(gui, VIOLET, 0.55, 0.075, 1), addLine(gui, EMBER, 0.1, 0.022, 2), addLine(gui, WHITE, 0, 0.009, 3),
     }
     for _, model in models do
-        cut(current, model)
+        copy(current, model)
     end
+    cut(current)
     local outline = Instance.new("Highlight")
     outline.FillColor = WHITE
-    outline.OutlineColor = WHITE
+    outline.OutlineColor = EMBER
     -- Seen through the player, who usually stands in front of it.
     outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
     outline.Adornee = folder
@@ -183,12 +205,12 @@ local function step(now: number): number
         local gone = FinishMotion.piece(look.clock, 1).fade
         -- White-hot with the slash, then ember.
         outline.FillColor = EMBER:Lerp(WHITE, look.slash)
-        outline.FillTransparency = 0.1 + 0.9 * gone
+        outline.FillTransparency = 1 - (0.45 + 0.5 * look.slash) * (1 - gone)
         outline.OutlineTransparency = gone
     end
     for _, item in current.pieces do
         local moved = FinishMotion.piece(look.clock, item.side)
-        local offset = current.across * moved.across + item.out * moved.out - Vector3.yAxis * moved.fall
+        local offset = item.away * moved.across + item.out * moved.out - Vector3.yAxis * moved.fall
         item.part.CFrame = CFrame.new(offset) * item.frame * CFrame.fromAxisAngle(item.turn, math.rad(moved.turn))
         item.part.Transparency = item.transparency + (1 - item.transparency) * moved.fade
     end
