@@ -1,5 +1,5 @@
 --!strict
--- The drawn frame of the killing hit: flat silhouettes and speed lines over the whole screen, first black on white,
+-- The drawn frame of the hit that kills the player: flat silhouettes and speed lines over the whole screen, first black on white,
 -- then ember on black. Copies are made when a fight starts, because making them during the hit costs a slow frame.
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -12,10 +12,6 @@ local EMBER = Color3.fromRGB(255, 84, 30)
 local LINES = 60
 -- The frame is drawn closer than the game camera, so the two fighters fill it.
 local ZOOM = 0.62
--- The view from the side: studs away, and how much further for each stud between the two.
-local SIDE_FIELD = 50
-local SIDE_DISTANCE = 8
-local SIDE_WIDER = 0.6
 -- Above the HUD, for an instant.
 local DISPLAY_ORDER = 100
 
@@ -130,27 +126,14 @@ local function scatter(current: Drawing, center: Vector2, size: Vector2, color: 
     end
 end
 
--- Seen from the side, so neither fighter hides the other: across the line between them, on the game camera's side.
-local function sideView(hero: Vector3, foe: Vector3, eye: CFrame): CFrame
-    local between = (foe - hero) * Vector3.new(1, 0, 1)
-    local along = if between.Magnitude > 0.1 then between.Unit else eye.LookVector * Vector3.new(1, 0, 1)
-    local across = Vector3.yAxis:Cross(along)
-    if across:Dot(eye.Position - hero) < 0 then
-        across = -across
-    end
-    local middle = (hero + foe) / 2
-    return CFrame.lookAt(middle + across * (SIDE_DISTANCE + between.Magnitude * SIDE_WIDER) + Vector3.yAxis, middle)
-end
-
--- `from` draws it from another place than the game camera, looking at the hit.
-local function show(stage: string, root: BasePart, attacker: { Block }, from: CFrame?)
+local function show(stage: string, root: BasePart, attacker: { Block })
     local current, eye = drawing, Workspace.CurrentCamera
     if not current or not eye then
         return
     end
     local onWhite = stage == "White"
-    current.camera.CFrame = from or eye.CFrame
-    current.camera.FieldOfView = if from then SIDE_FIELD else eye.FieldOfView * ZOOM
+    current.camera.CFrame = eye.CFrame
+    current.camera.FieldOfView = eye.FieldOfView * ZOOM
     for _, copy in current.copies do
         copy.part.CFrame = copy.source.CFrame
     end
@@ -170,7 +153,7 @@ local function show(stage: string, root: BasePart, attacker: { Block }, from: CF
     local point, middle = eye:WorldToViewportPoint(root.Position), eye.ViewportSize / 2
     local closer = math.tan(math.rad(eye.FieldOfView / 2)) / math.tan(math.rad(eye.FieldOfView * ZOOM / 2))
     -- Something behind the camera has no place on the screen, so the lines meet in the middle.
-    local center = if point.Z > 0 and not from then middle + (Vector2.new(point.X, point.Y) - middle) * closer else middle
+    local center = if point.Z > 0 then middle + (Vector2.new(point.X, point.Y) - middle) * closer else middle
     scatter(current, center, eye.ViewportSize, ink)
     current.gui.Enabled = true
 end
@@ -183,4 +166,4 @@ local function hide()
     end
 end
 
-return table.freeze({ prepare = prepare, sideView = sideView, show = show, hide = hide })
+return table.freeze({ prepare = prepare, show = show, hide = hide })
