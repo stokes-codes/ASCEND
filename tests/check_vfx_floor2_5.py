@@ -68,6 +68,7 @@ def main() -> None:
         "SentinelPulse",
         "SentinelGlyph",
         "SentinelRush",
+        "SentinelRecover",
         "SentinelKneel",
     ]
     for tid in expected_ids:
@@ -81,6 +82,14 @@ def main() -> None:
             fail(f"{tid}: must keep usesTemporaryLight = false")
         if tid in ("CantorHymn", "SentinelGlyph") and "usesCenter = true" not in blk:
             fail(f"{tid}: must set usesCenter = true")
+        if tid == "SentinelKneel":
+            if 'signalKind = "PoseOnly"' not in blk:
+                fail("SentinelKneel must be marked signalKind = \"PoseOnly\"")
+        else:
+            if 'signalKind = "Tell"' not in blk:
+                fail(f"{tid} must be marked signalKind = \"Tell\"")
+        if tid == "SentinelRecover" and "baseParticles = 0" not in blk:
+            fail("SentinelRecover must stay passive (baseParticles = 0)")
 
     # Verify resting emissive RGB distance >= 120 from tellGold #F5C542
     tell = (245, 197, 66)
@@ -94,7 +103,7 @@ def main() -> None:
             fail(f"{var} too close to #F5C542 (dist={d:.1f})")
 
     print(
-        f"PASS: check_vfx_floor2_5.py (11 #100 tell/pose specs, --!strict, balanced Luau, "
+        f"PASS: check_vfx_floor2_5.py (12 #100 specs [11 Tell + 1 PoseOnly], --!strict, balanced Luau, "
         f"0 forbidden refs, usesCenter verified, 0 extra lights, resting colors >=120 from #F5C542)"
     )
 

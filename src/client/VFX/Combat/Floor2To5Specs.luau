@@ -6,7 +6,8 @@
 
 export type QualityPreset = "Low" | "Medium" | "High"
 export type ArchetypeId = "AshCantor" | "VaultWarden" | "HollowSentinel"
-export type TellShape = "Projectile" | "Circle" | "Arc" | "Line" | "Shield" | "Retreat" | "Kneel"
+export type TellShape = "Projectile" | "Circle" | "Arc" | "Line" | "Shield" | "Retreat" | "Kneel" | "Recover"
+export type SignalKind = "Tell" | "PoseOnly"
 export type TellId =
 	"CantorBolt"
 	| "CantorHymn"
@@ -18,6 +19,7 @@ export type TellId =
 	| "SentinelPulse"
 	| "SentinelGlyph"
 	| "SentinelRush"
+	| "SentinelRecover"
 	| "SentinelKneel"
 
 export type Rgb = { r: number, g: number, b: number }
@@ -41,6 +43,7 @@ export type OptionsPatch = {
 export type TellVfxSpec = {
 	tellId: TellId,
 	archetypeId: ArchetypeId,
+	signalKind: SignalKind,
 	shape: TellShape,
 	-- Visual-only reference from #100 FutureTuning.luau (provisional, server remains authoritative)
 	refWindup: number,
@@ -101,6 +104,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	CantorBolt = {
 		tellId = "CantorBolt",
 		archetypeId = "AshCantor",
+		signalKind = "Tell",
 		shape = "Projectile",
 		refWindup = 0.70,
 		refRadiusOrReach = 28.0,
@@ -120,6 +124,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	CantorHymn = {
 		tellId = "CantorHymn",
 		archetypeId = "AshCantor",
+		signalKind = "Tell",
 		shape = "Circle",
 		refWindup = 1.00,
 		refRadiusOrReach = 8.0,
@@ -139,6 +144,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	CantorRetreat = {
 		tellId = "CantorRetreat",
 		archetypeId = "AshCantor",
+		signalKind = "Tell",
 		shape = "Retreat",
 		refWindup = 0.40,
 		refRadiusOrReach = 10.0,
@@ -158,6 +164,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	WardenSlam = {
 		tellId = "WardenSlam",
 		archetypeId = "VaultWarden",
+		signalKind = "Tell",
 		shape = "Circle",
 		refWindup = 0.95,
 		refRadiusOrReach = 10.0,
@@ -177,6 +184,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	WardenSweep = {
 		tellId = "WardenSweep",
 		archetypeId = "VaultWarden",
+		signalKind = "Tell",
 		shape = "Arc",
 		refWindup = 0.75,
 		refRadiusOrReach = 9.0,
@@ -196,6 +204,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	WardenGuard = {
 		tellId = "WardenGuard",
 		archetypeId = "VaultWarden",
+		signalKind = "Tell",
 		shape = "Shield",
 		refWindup = 0.50,
 		refRadiusOrReach = 4.0,
@@ -215,6 +224,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	SentinelCleave = {
 		tellId = "SentinelCleave",
 		archetypeId = "HollowSentinel",
+		signalKind = "Tell",
 		shape = "Arc",
 		refWindup = 0.80,
 		refRadiusOrReach = 12.0,
@@ -234,6 +244,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	SentinelPulse = {
 		tellId = "SentinelPulse",
 		archetypeId = "HollowSentinel",
+		signalKind = "Tell",
 		shape = "Circle",
 		refWindup = 1.10,
 		refRadiusOrReach = 14.0,
@@ -253,6 +264,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	SentinelGlyph = {
 		tellId = "SentinelGlyph",
 		archetypeId = "HollowSentinel",
+		signalKind = "Tell",
 		shape = "Circle",
 		refWindup = 1.20,
 		refRadiusOrReach = 10.0,
@@ -272,6 +284,7 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 	SentinelRush = {
 		tellId = "SentinelRush",
 		archetypeId = "HollowSentinel",
+		signalKind = "Tell",
 		shape = "Line",
 		refWindup = 0.70,
 		refRadiusOrReach = 18.0,
@@ -288,9 +301,33 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		usesTemporaryLight = false,
 		requiresActorCleanup = true,
 	},
+	-- Passive punish-window spec: HollowSentinel:158-159 emits SentinelRecover as both pose and tell.
+	-- Zero gold warning flash and zero particles so recovery never reads like an incoming attack.
+	SentinelRecover = {
+		tellId = "SentinelRecover",
+		archetypeId = "HollowSentinel",
+		signalKind = "Tell",
+		shape = "Recover",
+		refWindup = 0.90, -- P1; P2/P3 = 0.65, Rush = 1.10 (server authoritative)
+		refRadiusOrReach = 0.0,
+		refArcDegrees = nil,
+		refHold = nil,
+		usesCenter = false,
+		canParryHint = false,
+		tellRimStyle = "ColdGuardSteel",
+		primaryColor = SENTINEL_REST,
+		outlineColor = TELL_OUTLINE,
+		restingTintColor = SENTINEL_REST,
+		tintMeshSlots = { "WeaponGlow" },
+		baseParticles = 0,
+		usesTemporaryLight = false,
+		requiresActorCleanup = true,
+	},
+	-- Pose-only beat: HollowSentinel:90 emits SentinelKneel via body.pose() only, not senses.tell().
 	SentinelKneel = {
 		tellId = "SentinelKneel",
 		archetypeId = "HollowSentinel",
+		signalKind = "PoseOnly",
 		shape = "Kneel",
 		refWindup = 1.50,
 		refRadiusOrReach = 6.0,
@@ -320,6 +357,7 @@ local TELL_ORDER: { TellId } = {
 	"SentinelPulse",
 	"SentinelGlyph",
 	"SentinelRush",
+	"SentinelRecover",
 	"SentinelKneel",
 }
 

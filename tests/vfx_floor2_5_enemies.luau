@@ -27,9 +27,9 @@ local function equal(a: any, b: any, label: string?)
 	end
 end
 
-test("all 11 Floor 2-5 tell/pose IDs exist and require actor cleanup", function()
+test("all 12 Floor 2-5 tell/pose IDs exist and require actor cleanup", function()
 	local ids = Specs.listTellIds()
-	equal(#ids, 11, "tell count")
+	equal(#ids, 12, "tell/pose count")
 	for _, id in ids do
 		local s = Specs.getSpec(id)
 		check(s ~= nil, "missing spec " .. id)
@@ -37,6 +37,15 @@ test("all 11 Floor 2-5 tell/pose IDs exist and require actor cleanup", function(
 		equal(s.usesTemporaryLight, false, id .. " zero extra lights")
 		check(#s.tintMeshSlots >= 1, id .. " has tint mesh slot")
 	end
+end)
+
+test("SentinelRecover is a passive zero-particle Tell and SentinelKneel is PoseOnly", function()
+	local rec = Specs.getSpec("SentinelRecover")
+	equal(rec.signalKind, "Tell", "SentinelRecover signalKind")
+	equal(rec.baseParticles, 0, "SentinelRecover zero particles")
+	equal(rec.tellRimStyle, "ColdGuardSteel", "SentinelRecover not gold tell")
+	local kneel = Specs.getSpec("SentinelKneel")
+	equal(kneel.signalKind, "PoseOnly", "SentinelKneel signalKind")
 end)
 
 test("ring/glyph tells preserve usesCenter = true for server center forwarding", function()

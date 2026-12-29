@@ -18,7 +18,10 @@
 | `HollowSentinel` | `SentinelPulse` | Circle | `1.10 s`, `r = 14` | `false` | `DoubleDashedGold` | `WeaponGlow`, `Chest` |
 | `HollowSentinel` | `SentinelGlyph` | Circle | `1.20 s` + `0.50 s` hold, `r = 10` | **`true`** | `DoubleDashedGold` | `WeaponGlow`, `Chest` |
 | `HollowSentinel` | `SentinelRush` | Line | `0.70 s`, `18` dist | `false` | `DoubleDashedGold` | `WeaponGlow` |
-| `HollowSentinel` | `SentinelKneel` | Kneel | `1.50 s` non-damaging | `false` | `ColdGuardSteel` | `Chest` |
+| `HollowSentinel` | `SentinelRecover` *(Tell + Pose)* | Recover | `0.90 s` (P2/P3 `0.65 s`, Rush `1.10 s`) | `false` | `ColdGuardSteel` *(0 particles)* | `WeaponGlow` |
+| `HollowSentinel` | `SentinelKneel` *(PoseOnly)* | Kneel | `1.50 s` non-damaging | `false` | `ColdGuardSteel` | `Chest` |
+
+*(Per Astra `#8168300539`: `HollowSentinel:158–159` emits `SentinelRecover` as both pose and tell — mapped here as a passive zero-particle punish-window spec (`signalKind = "Tell"`). `HollowSentinel:90` emits `SentinelKneel` via `body.pose()` only — marked `signalKind = "PoseOnly"` so callers route it from pose rather than tell.)*
 
 ## 2. Readability, Cleanup & Mobile Safety
 - **Tell contrast:** Every hostile warning uses `#EBC86E` with dark contrast outline `#1A1408` — remains crisp at `Low`, `reducedMotion`, `reducedFlashing`, and `mobileSafe`.
