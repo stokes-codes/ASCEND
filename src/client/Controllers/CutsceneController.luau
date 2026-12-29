@@ -1,6 +1,6 @@
 --!strict
--- Plays the short scenes, on this screen only, each once per visit: waking up in the Sanctuary, the first look at Floor 1
--- and the rise of the Hollow Sentinel. The server is not told and does not wait, so a scene must never keep a player from
+-- Plays the short scenes, on this screen only, each once per visit: waking up in the Sanctuary, the roll for a power, the
+-- first look at Floor 1 and the rise of the Hollow Sentinel. The server is not told and does not wait, so a scene must never keep a player from
 -- their fight: Skip, a combat key, a hit, or the end of the fight gives the camera back.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,6 +12,8 @@ local Workspace = game:GetService("Workspace")
 local CutsceneOverlay = require(script.Parent.Parent.UI.CutsceneOverlay)
 local CutsceneShots = require(script.Parent.Parent.Effects.CutsceneShots)
 local KeeperWalk = require(script.Parent.Parent.Effects.KeeperWalk)
+local PowerRoll = require(script.Parent.Parent.Effects.PowerRoll)
+local RollMotion = require(script.Parent.Parent.Effects.RollMotion)
 
 local STEP, HOLD = "ASCENDCutscene", "ASCENDCutsceneHold"
 local REMOTE_TIMEOUT = 10
@@ -32,6 +34,10 @@ local LATEST = 1
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
 local ASK_SECONDS, ASK_TIMES = 2.2, 6
+-- Joshua, 2026-12-29: "make rolls always give you flame (for now)". The server decides whether it accepts it.
+local ROLLED = "Flame"
+-- Somebody who does not press gets their roll after this long.
+local ROLL_WAIT = 10
 -- Under the bars and Skip.
 local DARK_ORDER = 39
 -- A scene that holds the player still is not ended by the keys they walk with.
@@ -308,6 +314,94 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         return gui, sheet
     end
 
+    local function choosePower(power: string)
+        local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+        local network = ascend and ascend:FindFirstChild("Network")
+        local remote = network and network:FindFirstChild("ChoosePower")
+        if remote and remote:IsA("RemoteEvent") then
+            remote:FireServer({ powerId = power })
+        end
+    end
+
+    local function rollPrompt(): string
+        local input = UserInputService:GetLastInputType()
+        if input == Enum.UserInputType.Touch then
+            return "Tap to roll"
+        elseif string.find(input.Name, "Gamepad", 1, true) then
+            return "Press X to roll"
+        end
+        return "Press E or click to roll"
+    end
+
+    -- The scene stands still at RollMotion.READY until the press. Skip gives the same power without the show.
+    local function enterRoll(middle: CFrame, onDone: () -> ())
+        local character, root = getBody()
+        local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        if fighting or not character or not root or not playerGui then
+            onDone()
+            return
+        end
+        local scenery, reduced = CutsceneShots.Roll, GuiService.ReducedMotionEnabled
+        local pad, altar = scenery.pad, scenery.altar
+        root.CFrame = middle * CFrame.new(pad.x, middle:PointToObjectSpace(root.Position).Y, pad.z)
+        local wheel = PowerRoll.new(middle * CFrame.new(altar.x, 0, altar.z), ROLLED, playerGui)
+        local startedAt, rolledAt = os.clock(), nil :: number?
+        local pressed, asked, said = false, false, nil :: string?
+        local function ask()
+            if not asked then
+                asked = true
+                choosePower(ROLLED)
+            end
+        end
+        local connection = UserInputService.InputBegan:Connect(function(input, processed)
+            local kind = input.UserInputType
+            local isPress = kind == Enum.UserInputType.Keyboard or kind == Enum.UserInputType.MouseButton1
+                or kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.Gamepad1
+            if isPress and not processed and not WALK_KEYS[input.KeyCode] and os.clock() - startedAt > INPUT_GRACE then
+                pressed = true
+            end
+        end)
+        local function age(): number
+            local now = os.clock()
+            local waited = now - startedAt
+            if not rolledAt and waited >= RollMotion.READY and (pressed or waited >= ROLL_WAIT) then
+                rolledAt = now
+            end
+            return if rolledAt then RollMotion.READY + now - rolledAt else math.min(waited, RollMotion.READY)
+        end
+        local function done()
+            connection:Disconnect()
+            wheel.close()
+            ask()
+            onDone()
+        end
+        local isShown = play({
+            title = "", subtitle = "", shots = scenery.shots, frame = middle,
+            age = age, holds = true, patient = true, still = reduced,
+            isOver = function()
+                return fighting
+            end,
+            step = function(time: number)
+                wheel.step(time, rollPrompt())
+                if time >= RollMotion.LAND then
+                    ask()
+                end
+                local line = CutsceneShots.lineAt(scenery.lines, time)
+                local text = if line then line.text else ""
+                if text ~= said and overlay then
+                    said = text
+                    overlay.setSubtitle(text, if line then line.speaker else nil)
+                end
+            end,
+            done = done,
+        })
+        if not isShown then
+            connection:Disconnect()
+            wheel.close()
+            onDone()
+        end
+    end
+
     local function enterOpening()
         local reduced = GuiService.ReducedMotionEnabled
         local opening = CutsceneShots.Opening
@@ -327,9 +421,11 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                 local function done()
                     dark:Destroy()
                     settle()
-                    if keeper then
-                        keeper.leave(reduced or fighting)
-                    end
+                    enterRoll(middle, function()
+                        if keeper then
+                            keeper.leave(reduced or fighting)
+                        end
+                    end)
                 end
                 local isShown = play({
                     title = "", subtitle = "", shots = opening.shots, frame = middle,

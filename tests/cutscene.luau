@@ -6,6 +6,7 @@ local FloorPlans = require("../src/server/Tower/FloorPlans") :: any
 local Future = require("../src/server/Enemies/FutureTuning") :: any
 local Layout = require("../src/server/Art/Layout") :: any
 local PlayerClips = require("../src/client/Effects/PlayerClips") :: any
+local RollMotion = require("../src/client/Effects/RollMotion") :: any
 
 local count, failures = 0, {}
 local function test(name: string, run: () -> ())
@@ -244,6 +245,64 @@ test("only somebody who never played sees the opening", function()
     end
     for _, broken in { 5, {}, { level = "1", xp = 0, gold = 0 } } :: { any } do
         check(not CutsceneShots.isNewcomer(broken), "broken data")
+    end
+end)
+
+-- Joshua, 2026-12-29: "you get brought to the altar to roll for your ability… make rolls always give you flame (for now)"
+local roll = CutsceneShots.Roll
+test("the roll spins fast, slows down and stops on the power that was given", function()
+    for index, power in RollMotion.POWERS do
+        local last, seen, passed = nil :: number?, {}, 0
+        local fastest, slowest = 0, math.huge
+        for frame = 0, math.floor(RollMotion.SECONDS / FRAME) do
+            local age = frame * FRAME
+            local look = RollMotion.sample(age, index, false)
+            local moved = if last then look.angle - last else 0
+            check(moved >= -1e-9, "never turns back")
+            if age > RollMotion.READY + 0.1 and age < RollMotion.READY + 0.6 then
+                fastest = math.max(fastest, moved / FRAME)
+            elseif age > RollMotion.LAND - 0.5 and age < RollMotion.LAND then
+                slowest = math.min(slowest, moved / FRAME)
+            end
+            if not seen[look.front] then
+                seen[look.front] = true
+                passed += 1
+            end
+            last = look.angle
+        end
+        check(passed == #RollMotion.POWERS, "every power comes past, so it is worth watching")
+        check(fastest > slowest * 20, `{power}: {fastest} to {slowest}`)
+        local final = RollMotion.sample(RollMotion.LAND, index, false)
+        check(final.front == power, `stops on {final.front} instead of {power}`)
+        check(math.abs((final.angle + RollMotion.slotAngle(index)) % (2 * math.pi)) < 1e-6
+            or math.abs((final.angle + RollMotion.slotAngle(index)) % (2 * math.pi) - 2 * math.pi) < 1e-6, "right in front")
+    end
+end)
+test("the reveal comes after the stop, and reduced motion does not spin", function()
+    check(RollMotion.sample(RollMotion.LAND - 0.01, 1, false).reveal == 0, "gives it away")
+    check(RollMotion.sample(RollMotion.LAND + 0.6, 1, false).reveal == 1, "shown")
+    check(RollMotion.SECONDS - RollMotion.LAND >= 2.5, "time to read it")
+    local first = RollMotion.sample(0, 1, true).angle
+    for frame = 0, math.floor(RollMotion.SECONDS / FRAME) do
+        check(RollMotion.sample(frame * FRAME, 1, true).angle == first, "turns with reduced motion")
+    end
+end)
+test("the camera of the roll waits for the press and stays inside the Sanctuary", function()
+    check(math.abs(CutsceneShots.duration(roll.shots) - RollMotion.SECONDS) < 1e-6, `{CutsceneShots.duration(roll.shots)}`)
+    check(math.abs(roll.shots[1].seconds - RollMotion.READY) < 1e-6, "waits at the end of the first shot")
+    local before = CutsceneShots.sample(roll.shots, RollMotion.READY - 1e-4)
+    local after = CutsceneShots.sample(roll.shots, RollMotion.READY)
+    check(vector.magnitude(before - after) < 0.05, "no cut at the press")
+    for frame = 0, math.floor(RollMotion.SECONDS / FRAME) - 1 do
+        local at = CutsceneShots.sample(roll.shots, frame * FRAME)
+        check(math.abs(at.x) < 12 and at.z > -16 and at.z < 24 and at.y > 1 and at.y < 11, tostring(at))
+        for _, solid in { roll.pad, roll.altar } do
+            check(vector.magnitude((at - solid) * vector.create(1, 0, 1)) > 2, `inside something at {at}`)
+        end
+    end
+    for index, line in roll.lines do
+        check(line.ends - line.at >= 1.8 and line.ends <= RollMotion.SECONDS, `line {index} is too short`)
+        check(line.ends <= RollMotion.READY or line.at >= RollMotion.LAND, "nobody talks over the spin")
     end
 end)
 
