@@ -10,14 +10,20 @@ local PlayerSpawn = require(script.Parent.PlayerSpawn)
 local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
-    grantEncounterRewards: (Player, string, number, number) -> Services.Result,
+    -- Only the durable B01 adapter may occupy the commit slot. Memory fixtures are Studio-only.
+    commitEncounterRewards: ((Player, string, number, number) -> Services.Result)?,
+    grantEncounterRewards: ((Player, string, number, number) -> Services.Result)?,
     CombatTell: RemoteEvent,
     RunChanged: RemoteEvent,
     SkipReturn: RemoteEvent,
 }
 
 local function create(deps: Dependencies)
-    assert(type(deps.grantEncounterRewards) == "function", "Missing C11 grant adapter")
+    local adapter = deps.commitEncounterRewards
+    if adapter == nil and game:GetService("RunService"):IsStudio() then
+        adapter = deps.grantEncounterRewards
+    end
+    local commit = assert(adapter, "Missing durable C11 adapter")
     local function checkRemote(remote: RemoteEvent, name: string)
         assert(remote and remote:IsA("RemoteEvent") and remote.Name == name, "Invalid remote " .. name)
     end
@@ -52,17 +58,17 @@ local function create(deps: Dependencies)
         combat = combat.service, enemies = encounters.enemies,
         getSnapshots = encounters.getSnapshots, getPower = deps.getPower,
         grantEncounterRewards = function(player, id, xp, gold)
-            local result = deps.grantEncounterRewards(player, id, xp, gold)
+            local result = commit(player, id, xp, gold)
             -- Match Tower's settled outcomes. A HUD error must never retry a payment.
-            if result.ok or result.reason == "Duplicate" then
+            if result.ok == true or (result.ok == false and result.reason == "Duplicate") then
                 local sent = pcall(combat.publish, player)
                 if not sent then warn("[ASCEND] Reward snapshot failed") end
             end
             return result
         end,
-        onRunChanged = function(player, snapshot: Types.RunChanged)
+        onRunChanged = function(player, snapshot: TowerRuntime.RunSnapshot)
             if player.Parent == Players then
-                if snapshot.phase == "Cleared" then
+                if snapshot.phase == "Securing" or snapshot.phase == "Cleared" then
                     combat.holdVictoryCharacter(player)
                 end
                 deps.RunChanged:FireClient(player, snapshot)

@@ -35,6 +35,7 @@ export type Hooks = {
     -- Combat state is fresh again: publish StateChanged.
     onReturned: (player: Player) -> (),
 }
+export type RunSnapshot = TowerService.RunSnapshot
 export type Runtime = {
     service: ServiceTypes.TowerService,
     -- Pass these three to CombatRuntime.create and EnemyRuntime.create.
@@ -48,7 +49,7 @@ export type Runtime = {
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
-type Slot = { index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3?, gateModel: Model? }
+type Slot = { character: Model?, index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3?, gateModel: Model? }
 
 local function getLiving(player: Player): (Model?, BasePart?)
     local character = player.Character
@@ -100,6 +101,7 @@ local function create(hooks: Hooks): Runtime
             if not character then
                 return false
             end
+            slots[encounterId].character = character
             character:PivotTo(slots[encounterId].arena.entrance)
             return true
         end,
@@ -119,7 +121,7 @@ local function create(hooks: Hooks): Runtime
         checkGate = function(player: Player, encounterId: string): "Waiting" | "Through" | "Gone"
             local character, root = getLiving(player)
             local gate = slots[encounterId].gate
-            if not character or not root then
+            if not character or not root or slots[encounterId].character ~= character then
                 return "Gone"
             end
             local offset = if gate then root.Position - gate else nil

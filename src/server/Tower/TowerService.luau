@@ -14,7 +14,7 @@ export type RunSnapshot = {
     runId: string,
     returnsAt: number?,
     floor: number,
-    phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
+    phase: "Combat" | "Boss" | "Securing" | "Returned" | "Cleared" | "Defeat" | "Conquest",
     encounterId: string?,
     enemies: { EnemySnapshot },
     boss: { name: string, health: number, maxHealth: number }?,
@@ -73,7 +73,7 @@ type Run = {
     floor: number,
     -- Also the reward transaction ID.
     encounterId: string,
-    phase: "Combat" | "Cleared" | "Defeat",
+    phase: "Combat" | "Securing" | "Returned" | "Cleared" | "Defeat",
     -- When the player leaves this floor. Set by a win or a defeat.
     leavesAt: number,
     -- The next stop is the Sanctuary, not another floor.
@@ -143,14 +143,11 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
 
     local function endCombat(player: Player, run: Run, phase: "Cleared" | "Defeat")
         local now = world.now()
-        run.phase = phase
+        run.phase = if phase == "Cleared" then "Securing" else "Defeat"
         run.gateOpen = false
         run.crossesAt = nil
         run.goesHome = phase == "Defeat" or run.floor >= top
-        run.leavesAt = now
-            + (if phase == "Defeat" then Tuning.defeatDelay
-                elseif run.goesHome then Tuning.victoryDelay
-                else Tuning.nextFloorDelay)
+        run.leavesAt = now + (if phase == "Defeat" then Tuning.defeatDelay else Tuning.saveWait)
         if phase == "Cleared" then
             local floor = Tuning.floors[run.floor]
             local reward: Reward = {
@@ -172,6 +169,10 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
 
     local function returnToSanctuary(player: Player, run: Run)
         runs[player] = nil
+        if run.phase == "Securing" then
+            run.phase = "Returned"
+            publish(player, run)
+        end
         deps.combat.SpawnPlayer(player)
         world.closeArena(run.encounterId)
         deps.onReturned(player)
@@ -204,6 +205,11 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
     end
 
     local function goUp(player: Player, run: Run)
+        -- Revalidate the original body at the handoff, including timed replays.
+        if world.checkGate(player, run.encounterId) == "Gone" then
+            endRun(player, run)
+            return
+        end
         local floor, left = run.floor + 1, run.encounterId
         local encounterId = `{run.id}:{Tuning.floors[floor].encounter}`
         if enterFloor(player, encounterId, floor).ok then
@@ -229,7 +235,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             run.gateOpen = true
             world.openGate(run.encounterId, run.floor)
         end
-        local gate = if run.gateOpen then world.checkGate(player, run.encounterId) else "Through"
+        local gate = world.checkGate(player, run.encounterId)
         local crossesAt = run.crossesAt
         if gate == "Gone" then
             endRun(player, run)
@@ -254,9 +260,21 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         -- An error or a broken answer is a failure like any other.
         local answer: any = if ok and type(result) == "table" then result else {}
         -- C08: Duplicate means an earlier try did pay, but its answer was lost.
-        if answer.ok or answer.reason == "Duplicate" then
+        if answer.ok == true or (answer.ok == false and answer.reason == "Duplicate") then
             reward.state = "Granted"
             table.remove(owed, table.find(owed, reward))
+            -- A suspended write can outlive its player, run or arena.
+            local run = runs[reward.player]
+            if run and run.reward == reward and run.phase == "Securing" then
+                local now = world.now()
+                if now >= run.leavesAt then
+                    returnToSanctuary(reward.player, run)
+                else
+                    run.phase = "Cleared"
+                    run.leavesAt = now + (if run.goesHome then Tuning.victoryDelay else Tuning.nextFloorDelay)
+                    publish(reward.player, run)
+                end
+            end
             return { ok = true }
         end
         reward.state = "Owed"
@@ -385,7 +403,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             elseif run.phase ~= "Combat" then
                 if world.now() < run.leavesAt then
                     continue
-                elseif run.goesHome then
+                elseif run.goesHome or run.phase == "Securing" then
                     returnToSanctuary(player, run)
                 else
                     leaveFloor(player, run)

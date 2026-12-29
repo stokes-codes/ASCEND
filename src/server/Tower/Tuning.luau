@@ -23,6 +23,7 @@ return table.freeze({
     defeatDelay = 2.0,
     -- Owner decision: the countdown after a win. Skip ends it early.
     victoryDelay = 5.0,
+    saveWait = 10.0, -- Release the room without canceling settlement.
     -- An unpaid reward is tried again after grantRetry, then after twice as long each time, up to grantRetryMax.
     -- The docs give no numbers.
     grantRetry = 1.0,

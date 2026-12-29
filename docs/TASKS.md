@@ -473,3 +473,31 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### C18 server candidate on G01 #132
+
+Original Astra 6.3 · Draft on de3b25c. Carries the server side of #124.
+Bootstrap remains inactive and lastFloor stays 1. No shared type edits.
+The staged server emits the proposed Securing and Returned phases in the
+isolated harness. Joshua must approve shared snapshot changes and U01 must
+handle both phases before activation. Claude owns the Studio play copy.
+
+- Settlement precedes the inter-floor delay, gate or final countdown.
+  Ten seconds releases an unpaid room without dropping the retry.
+  Timed replays and crossings check the original living character.
+  goUp records the climb only after the next encounter starts successfully.
+- Run the README checks plus `luau tests/advance/check.luau` and
+  `luau tests/advance/handoff.luau`. The advance fixture models proposed
+  choice and hint behavior only. No new choice or hint UI is wired.
+- In a disposable copy, overlay the six src/server/Data/Reward*.luau
+  modules from #45 ad5f57411b8c8033a45562295de8a767343a196f.
+  Run `luau tests/integration/five_floor_settlement.luau`,
+  `luau tests/integration/victory_restart.luau` and
+  `python3 tests/check_wiring.py --reward-refresh`. These use fake storage.
+- Passed 52 README commands including 70 Tower checks, optional suites,
+  Rojo build and new Roblox solver. Old solver matches the four errors in
+  the unmodified base (EnemyService, Router and AudioController).
+- Studio pending with U01 and Claude. Test death at the crossing boundary,
+  character replacement during replay, resets, late settlement, reconnect,
+  current-owner HUD refresh, gate hint delay, boss defeat, terminal Skip
+  and two-player isolation. Check normal-strength enemies and device input.
