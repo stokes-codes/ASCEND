@@ -188,11 +188,12 @@ local function play(character: Model, armorId: string, screen: Instance, onDone:
             label.TextStrokeTransparency = 1 - 0.55 * look.words
         end
         -- From the side, where chest and player both show, to the player's front.
+        -- Ends low, so the words have the floor behind them and not the player.
         local turn = MotionMath.smooth(look.camera)
         local angle = math.rad(72 - 50 * turn)
         local away = 11.5 - 3 * turn
-        local target = stand + way * REACH * 0.5 * (1 - turn) + Vector3.yAxis * (0.1 + 0.2 * turn)
-        local eye = target + (way * math.cos(angle) + side * math.sin(angle)) * away + Vector3.yAxis * (2.6 - 1.4 * turn)
+        local target = stand + way * REACH * 0.5 * (1 - turn) + Vector3.yAxis * (0.1 - 1.2 * turn)
+        local eye = target + (way * math.cos(angle) + side * math.sin(angle)) * away + Vector3.yAxis * (2.6 - 0.4 * turn)
         camera.CFrame = CFrame.lookAt(eye, target)
         camera.FieldOfView = 55
     end
