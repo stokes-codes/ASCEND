@@ -53,8 +53,9 @@ type Senses = {
     target: vector?,
     awake: boolean,
     random: (min: number, max: number) -> number,
-    canTell: (tellId: string) -> boolean,
-    tell: (enemyId: string, tellId: string, duration: number, center: vector?) -> (),
+    -- `landsIn` keeps the blow clear of those that others of this encounter have on their way.
+    canTell: (tellId: string, enemyId: string?, landsIn: number?) -> boolean,
+    tell: (enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
     summon: (enemyId: string, archetypeId: string, count: number) -> (),
 }
@@ -225,16 +226,28 @@ local function new(world: World, hooks: Hooks)
 
     local function newSenses(encounterId: string, random: (number, number) -> number): Senses
         local tellReadyAt: { [string]: number } = {}
+        local landsAt: { [string]: number } = {}
         return {
             body = world,
             target = nil,
             awake = false,
             random = random,
-            canTell = function(tellId: string): boolean
-                return world.now() >= (tellReadyAt[tellId] or -math.huge)
-            end,
-            tell = function(enemyId: string, tellId: string, duration: number, center: vector?)
+            canTell = function(tellId: string, enemyId: string?, landsIn: number?): boolean
                 local now = world.now()
+                if landsIn then
+                    for otherId, at in landsAt do
+                        if otherId ~= enemyId and encounterOf[otherId] and math.abs(now + landsIn - at) < Summon.blowSpacing then
+                            return false
+                        end
+                    end
+                end
+                return now >= (tellReadyAt[tellId] or -math.huge)
+            end,
+            tell = function(enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?)
+                local now = world.now()
+                if landsIn then
+                    landsAt[enemyId] = now + landsIn
+                end
                 tellReadyAt[tellId] = now + Tuning.tellSpacing + random(0, Tuning.tellSpacingJitter)
                 hooks.onTell(encounterId, {
                     sourceId = enemyId, tellId = tellId, duration = duration, startedAt = now, center = center,

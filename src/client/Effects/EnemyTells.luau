@@ -134,7 +134,7 @@ local ATTACKS: { [string]: Drawing } = {
                 height = 0.9, tilt = -9, seconds = 0.08, linger = 0.16,
             })
             local landing = ahead(act, act.reach * 0.6, 0)
-            EnemyShapes.rubble(scene, landing, 3, 0.6, 9)
+            EnemyShapes.rubble(scene, landing, 2, 0.6, 9)
             dust(scene, landing, 6, 1.4, 7)
         end
     end,

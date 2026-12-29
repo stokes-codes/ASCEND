@@ -392,11 +392,11 @@ local CLIPS: { [string]: Clip } = {
         },
         after = {
             key(0.1, "out", {
-                pitch = -48, yaw = 14, drop = 0.7, fore = 0.7, head = 22, leftArm = -40, leftSpread = 36, rightArm = 58, rightSpread = -12,
+                pitch = -34, yaw = 14, drop = 0.5, fore = 0.6, head = 14, leftArm = -40, leftSpread = 36, rightArm = 58, rightSpread = -12,
                 leftLeg = 32, rightLeg = -36,
             }),
             key(0.34, "smooth", {
-                pitch = -50, yaw = 12, drop = 0.75, fore = 0.65, head = 24, leftArm = -36, leftSpread = 34, rightArm = 50, rightSpread = -10,
+                pitch = -36, yaw = 12, drop = 0.55, fore = 0.55, head = 16, leftArm = -36, leftSpread = 34, rightArm = 50, rightSpread = -10,
                 leftLeg = 30, rightLeg = -34,
             }),
             key(0.7, "smooth", EMPTY),

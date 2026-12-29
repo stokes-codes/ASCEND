@@ -18,8 +18,8 @@ export type Senses = {
     body: Body,
     target: vector?,
     random: (min: number, max: number) -> number,
-    canTell: (tellId: TellId) -> boolean,
-    tell: (enemyId: string, tellId: TellId, duration: number) -> (),
+    canTell: (tellId: TellId, enemyId: string, landsIn: number) -> boolean,
+    tell: (enemyId: string, tellId: TellId, duration: number, center: vector?, landsIn: number?) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
 }
 type Stage = "Waiting" | "Hunting" | "Warning" | "Recover" | "Staggered"
@@ -49,14 +49,14 @@ local function hunt(shardling: Shardling, senses: Senses, pose: Pose, now: numbe
         return
     end
     body.halt(shardling.id)
-    if not senses.canTell("ShardlingSwipe") then
+    if not senses.canTell("ShardlingSwipe", shardling.id, Tuning.Swipe.windup) then
         return
     end
     body.face(shardling.id, shardling.aim)
     shardling.stage = "Warning"
     shardling.stageEndsAt = now + Tuning.Swipe.windup
     body.pose(shardling.id, "ShardlingSwipe")
-    senses.tell(shardling.id, "ShardlingSwipe", Tuning.Swipe.windup)
+    senses.tell(shardling.id, "ShardlingSwipe", Tuning.Swipe.windup, nil, Tuning.Swipe.windup)
 end
 
 local function advance(shardling: Shardling, senses: Senses, pose: Pose, now: number)

@@ -584,6 +584,32 @@ test("a shardling warns for long, hits lightly, and never at the moment of the o
     equal(#a.hits, before, "hits after a step back")
 end)
 
+-- Nobody can parry two blows at once, so a chop and a blow of the Sentinel never land together.
+test("a shardling and the Sentinel never land a blow together", function()
+    local chops, blows = 0, 0
+    for seed = 1, 30 do
+        local a = arena(5, { seed = seed })
+        a.target = vector.create(0, 0, 0)
+        kneelAt(a, 590)
+        a.run(1.2)
+        if seed % 2 == 0 then kneelAt(a, 290) end
+        local up = shardlings(a)
+        a.bodies[a.ids[1]].position = vector.create(0, 0, 6)
+        a.bodies[up[1]].position, a.bodies[up[2]].position = vector.create(3, 0, 0), vector.create(-3, 0, 0)
+        local from = #a.hits
+        a.run(30)
+        for index = from + 2, #a.hits do
+            local before, hit = a.hits[index - 1], a.hits[index]
+            local gap = hit.at - before.at
+            equal(hit.source == before.source or gap >= 0.4, true, `seed {seed}: {before.source} and {hit.source} land {gap} s apart`)
+            if hit.source == a.ids[1] then blows += 1 else chops += 1 end
+        end
+    end
+    -- Neither of them waits for the other forever.
+    equal(blows >= 30 * 10, true, `{blows} blows of the Sentinel in 900 s`)
+    equal(chops >= 30 * 12, true, `{chops} chops in 900 s`)
+end)
+
 test("a parry staggers a shardling", function()
     local a = arena(5)
     a.target = vector.create(0, 0, 30)

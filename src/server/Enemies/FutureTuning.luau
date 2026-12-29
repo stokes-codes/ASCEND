@@ -49,7 +49,8 @@ return table.freeze({
         -- Provisional: duration (the Stalker's lunge speed) and hitRadius (the Stalker's).
         Rush = table.freeze({ windup = 0.70, distance = 18, duration = 0.36, hitRadius = 3, damage = 26, recover = 1.10 }),
         -- Provisional, from the plan Joshua approved on 2026-12-29. `clearance` keeps them off the Sentinel and each other.
-        Summon = table.freeze({ kind = "SentinelShardling", count = 2, most = 2, mark = 1.0, radius = 2.2, clearance = 6 }),
+        -- `blowSpacing` is the time between a blow of the Sentinel and one of theirs, so each can be parried.
+        Summon = table.freeze({ kind = "SentinelShardling", count = 2, most = 2, mark = 1.0, radius = 2.2, clearance = 6, blowSpacing = 0.6 }),
     }),
     -- Provisional, from the plan Joshua approved on 2026-12-29. Does not scale. It brings no XP or Gold of its own.
     SentinelShardling = table.freeze({
