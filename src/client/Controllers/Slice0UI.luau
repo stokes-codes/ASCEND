@@ -12,6 +12,7 @@ local DefeatScreen = require(script.Parent.Parent.UI.DefeatScreen)
 local VictoryScreen = require(script.Parent.Parent.UI.VictoryScreen)
 local SanctuaryView = require(script.Parent.Parent.UI.SanctuaryView)
 local SanctuaryLayout = require(script.Parent.Parent.UI.SanctuaryLayout)
+local LevelPulse = require(script.Parent.Parent.UI.LevelPulse)
 local Shop = require(script.Parent.Parent.UI.Slice0Shop)
 
 export type StateChanged = {
@@ -261,6 +262,54 @@ function Slice0UI.new(combat: CombatInput?): Controller
     progressLabel.Size = UDim2.new(1, -16, 0, 18)
     Theme.styleLabel(progressLabel, 15, "ivory", true)
     local xpTrack, xpFill, xpLabel = createBar(progress, "XPBar", "XPFill", 0.72, "xp", "xpDeep", "xpSheen", nil)
+
+    -- A tint over the track also works when XP wraps to zero. Never tween the
+    -- authoritative fill size or display intermediate levels.
+    local levelPulse = LevelPulse.new()
+    local function bindLevelCue()
+        local tint = Instance.new("Frame")
+        tint.Name = "LevelTint"
+        tint.Size = UDim2.fromScale(1, 1)
+        tint.BorderSizePixel = 0
+        tint.BackgroundColor3 = assert(Theme.color("gold"))
+        tint.BackgroundTransparency = 1
+        tint.ZIndex = 2
+        Theme.applyCorner(tint, 7)
+        tint.Parent = xpTrack
+        local resting = progressLabel.TextColor3
+        local fade: Tween? = nil
+        local labelFade: Tween? = nil
+        local generation = 0
+        local function show()
+            generation += 1
+            local current = generation
+            if fade then fade:Cancel() end
+            if labelFade then labelFade:Cancel() end
+            progressLabel.TextColor3 = tint.BackgroundColor3
+            tint.BackgroundTransparency = 0.78
+            if Theme.reducedMotionEnabled() then
+                task.delay(0.7, function()
+                    if current == generation and tint.Parent then
+                        tint.BackgroundTransparency = 1
+                        progressLabel.TextColor3 = resting
+                    end
+                end)
+                return
+            end
+            local service = game:GetService("TweenService")
+            local timing = TweenInfo.new(0.48, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+            local bar = service:Create(tint, timing, { BackgroundTransparency = 1 })
+            local label = service:Create(progressLabel, timing, { TextColor3 = resting })
+            fade, labelFade = bar, label
+            bar:Play()
+            label:Play()
+        end
+        progress:GetPropertyChangedSignal("Visible"):Connect(function()
+            if progress.Visible and levelPulse.reveal() then show() end
+        end)
+        return show
+    end
+    local showLevelCue = bindLevelCue()
     xpTrack.Position = UDim2.new(0.04, 0, 1, -16)
     xpTrack.Size = UDim2.new(0.92, 0, 0, 10)
 
@@ -1567,7 +1616,14 @@ function Slice0UI.new(combat: CombatInput?): Controller
             end
             receiveConnections[parent.Name] = true
             if parent.Name == "StateChanged" then
-                parent.OnClientEvent:Connect(updateState)
+                parent.OnClientEvent:Connect(function(snapshot: any)
+                    updateState(snapshot)
+                    local accepted = latestState
+                    if accepted and accepted == snapshot
+                        and levelPulse.observe(accepted.revision, accepted.level, progress.Visible) then
+                        showLevelCue()
+                    end
+                end)
             elseif parent.Name == "RunChanged" then
                 parent.OnClientEvent:Connect(updateRun)
             elseif parent.Name == "ActionRejected" then
