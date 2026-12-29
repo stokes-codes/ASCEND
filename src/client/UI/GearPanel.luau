@@ -147,8 +147,10 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
         table.insert(cards, card)
         card.button.Activated:Connect(function()
             local action, id = card.action, card.id
-            if action and id then
-                onAction(action, id)
+            if id and action == "Buy" then
+                onAction("Buy", id)
+            elseif id and action == "Wear" then
+                onAction("Wear", id)
             end
         end)
     end
