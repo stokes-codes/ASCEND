@@ -1164,11 +1164,15 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         manaLabel.Text = Theme.vitalReadout(state.mana, state.maxMana)
         Theme.setBarFill(healthFill, Theme.fillRatio(state.health, state.maxHealth), animate)
         Theme.setBarFill(manaFill, Theme.fillRatio(state.mana, state.maxMana), animate)
-        progressLabel.Text = Theme.copy.level .. " " .. UIState.formatNumber(state.level)
+        local capped = UIState.isMaxLevel(state.level, state.xpToNextLevel)
+        progressLabel.Text = Theme.copy.level .. " " .. UIState.formatNumber(state.level) .. (if capped then " · MAX" else "")
+        xpTrack.Visible = not capped
         goldBadge.Text = UIState.formatNumber(state.gold)
         shopBalance.Text = UIState.formatNumber(state.gold)
-        xpLabel.Text = UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
-        Theme.setBarFill(xpFill, Theme.fillRatio(state.xp, state.xpToNextLevel), animate)
+        if not capped then
+            xpLabel.Text = UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
+            Theme.setBarFill(xpFill, Theme.fillRatio(state.xp, state.xpToNextLevel), animate)
+        end
     end
 
     local function clearShopCards()
@@ -1554,7 +1558,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
             if isVictory then
                 local state = latestState
                 if state ~= nil then
-                    rewardXp.Text = "XP  " .. UIState.formatNumber(state.xp)
+                    rewardXp.Text = UIState.rewardProgress(state.level, state.xp, state.xpToNextLevel, false)
                     rewardGold.Text = "Gold  " .. UIState.formatNumber(state.gold)
                 else
                     rewardXp.Text = Theme.copy.rewardsSettling
@@ -2088,17 +2092,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
                         local elapsed = os.clock() - animStart
                         local shownGold = Theme.countUpValue(rewardAnimFromGold, rewardAnimToGold, elapsed, 0.8)
                         rewardGold.Text = "Gold  " .. UIState.formatNumber(shownGold)
-                        if rewardAnimToLevel > rewardAnimFromLevel then
-                            local xpNow = latestState
-                            if xpNow ~= nil then
-                                rewardXp.Text = "XP  "
-                                    .. UIState.formatNumber(xpNow.xp)
-                                    .. "/"
-                                    .. UIState.formatNumber(xpNow.xpToNextLevel)
-                            end
-                        else
-                            local shownXp = Theme.countUpValue(rewardAnimFromXp, rewardAnimToXp, elapsed, 0.8)
-                            rewardXp.Text = "XP  " .. UIState.formatNumber(shownXp)
+                        local xpNow = latestState
+                        if xpNow ~= nil then
+                            local leveledUp = rewardAnimToLevel > rewardAnimFromLevel
+                            local shownXp = if leveledUp then xpNow.xp
+                                else Theme.countUpValue(rewardAnimFromXp, rewardAnimToXp, elapsed, 0.8)
+                            rewardXp.Text = UIState.rewardProgress(xpNow.level, shownXp, xpNow.xpToNextLevel, leveledUp)
                         end
                         if elapsed >= 0.35 then
                             levelUpLabel.Visible = UIState.levelUpBannerVisible(
@@ -2120,7 +2119,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
                     else
                         local settled = latestState
                         if settled ~= nil then
-                            rewardXp.Text = "XP  " .. UIState.formatNumber(settled.xp)
+                            rewardXp.Text = UIState.rewardProgress(settled.level, settled.xp, settled.xpToNextLevel, false)
                             rewardGold.Text = "Gold  " .. UIState.formatNumber(settled.gold)
                         end
                     end
