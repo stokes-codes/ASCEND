@@ -30,6 +30,24 @@ function Layout.measure(w: number, h: number)
     }
 end
 
+-- Keep the level and XP on their own row on phones, even at 320 px.
+function Layout.progress(w: number, h: number)
+    if h <= 54 then
+        local levelW = math.min(62, math.floor(w * 0.43))
+        local button = math.min(30, h - 16)
+        return {
+            level = box(4, h - 16, levelW, 14),
+            xp = box(levelW + 6, h - 16, w - levelW - 10, 14),
+            shop = box(w - button - 4, 0, button, button),
+        }
+    end
+    return {
+        level = box(8, 34, w - 16, 18),
+        xp = box(8, h - 20, w - 16, 16),
+        shop = box(w - 34, 6, 28, 28),
+    }
+end
+
 -- The visible button follows the last accepted server snapshot.
 function Layout.action(bound: boolean, visible: boolean, blocked: boolean): string?
     if not visible or blocked then return nil end

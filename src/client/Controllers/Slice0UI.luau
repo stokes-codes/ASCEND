@@ -266,6 +266,17 @@ function Slice0UI.new(combat: CombatInput?): Controller
     -- A tint over the track also works when XP wraps to zero. Never tween the
     -- authoritative fill size or display intermediate levels.
     local levelPulse = LevelPulse.new()
+    local function fitText(label: TextLabel | TextButton, maxSize: number)
+        label.TextScaled = true
+        local limit = Instance.new("UITextSizeConstraint")
+        limit.MinTextSize = 8
+        limit.MaxTextSize = maxSize
+        limit.Parent = label
+    end
+    fitText(progressLabel, 15)
+    fitText(goldBadge, 16)
+    fitText(xpLabel, 12)
+
     local function bindLevelCue()
         local tint = Instance.new("Frame")
         tint.Name = "LevelTint"
@@ -602,6 +613,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         tabButton.Text = tab.label
         tabButton.Selectable = true
         Theme.styleTab(tabButton)
+        fitText(tabButton, 14)
         Theme.bindHoverPress(tabButton, "slate", "charcoal")
         tabButton.Parent = shopTabs
         shopTabButtons[tab.id] = tabButton
@@ -627,12 +639,27 @@ function Slice0UI.new(combat: CombatInput?): Controller
     shopCardLayout.Padding = UDim.new(0, 8)
     shopCardLayout.SortOrder = Enum.SortOrder.LayoutOrder
     shopCardLayout.Parent = shopCards
-    local shopDetail = createPanel(shopBody, "Detail", UDim2.new(0.42, 0, 1, 0), UDim2.fromScale(0.58, 0))
+    -- Allow long preview copy to flow above the action in short phone viewports.
+    local shopDetail = Instance.new("ScrollingFrame")
+    shopDetail.Name = "Detail"
+    shopDetail.Position = UDim2.fromScale(0.58, 0)
+    shopDetail.Size = UDim2.new(0.42, 0, 1, 0)
+    shopDetail.BackgroundTransparency = 1
+    shopDetail.BorderSizePixel = 0
+    shopDetail.CanvasSize = UDim2.fromOffset(0, 0)
+    shopDetail.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    shopDetail.ScrollBarThickness = 4
+    shopDetail.Parent = shopBody
+    local detailList = Instance.new("UIListLayout")
+    detailList.SortOrder = Enum.SortOrder.LayoutOrder
+    detailList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    detailList.Padding = UDim.new(0, 8)
+    detailList.Parent = shopDetail
     local shopDetailTitle = createText(shopDetail, "DetailTitle", "", 16, UDim2.fromOffset(10, 10))
     shopDetailTitle.Size = UDim2.new(1, -20, 0, 22)
     Theme.styleLabel(shopDetailTitle, 16, "ivory", true)
     local shopDetailBody = createText(shopDetail, "DetailBody", "", 13, UDim2.fromOffset(10, 36))
-    shopDetailBody.Size = UDim2.new(1, -20, 1, -128)
+    shopDetailBody.Size = UDim2.new(1, -14, 0, 0)
     shopDetailBody.TextWrapped = true
     shopDetailBody.TextYAlignment = Enum.TextYAlignment.Top
     Theme.styleLabel(shopDetailBody, 13, "muted", false)
@@ -649,6 +676,15 @@ function Slice0UI.new(combat: CombatInput?): Controller
     shopStatus.Size = UDim2.new(1, -20, 0, 28)
     shopStatus.TextWrapped = true
     Theme.styleLabel(shopStatus, 12, "silver", false)
+
+    for index, label in {shopDetailTitle, shopDetailBody, shopStatus} do
+        label.LayoutOrder = if index == 3 then 4 else index
+        label.Size = UDim2.new(1, -14, 0, 0)
+        label.TextWrapped = true
+        label.AutomaticSize = Enum.AutomaticSize.Y
+    end
+    shopAction.LayoutOrder = 3
+    fitText(shopAction, 14)
 
     local combatActionRemote: RemoteEvent? = nil
     local choosePowerRemote: RemoteEvent? = nil
@@ -1035,15 +1071,18 @@ function Slice0UI.new(combat: CombatInput?): Controller
         end
         place(vitals, layout.vitals)
         place(progress, layout.progress)
-        if layout.progress.h <= 54 then
-            progressLabel.Position = UDim2.fromOffset(72, 8)
-            progressLabel.Size = UDim2.new(1, -110, 0, 18)
-            xpTrack.Position = UDim2.new(0.04, 0, 1, -12)
-        else
-            progressLabel.Position = UDim2.fromOffset(8, 32)
-            progressLabel.Size = UDim2.new(1, -16, 0, 18)
-            xpTrack.Position = UDim2.new(0.04, 0, 1, -16)
+        local hud = SanctuaryLayout.progress(layout.progress.w, layout.progress.h)
+        local function inProgress(widget: GuiObject, rect: Theme.LayoutRect)
+            widget.AnchorPoint = Vector2.zero
+            widget.Position = UDim2.fromOffset(rect.x, rect.y)
+            widget.Size = UDim2.fromOffset(rect.w, rect.h)
         end
+        inProgress(progressLabel, hud.level)
+        inProgress(xpTrack, hud.xp)
+        inProgress(shopPlus, hud.shop)
+        goldBadge.Size = UDim2.fromOffset(hud.shop.x - 32, 18)
+        goldBadge.Position = UDim2.fromOffset(30, 5)
+        coinIcon.Position = UDim2.fromOffset(8, 5)
         place(floorChip, layout.floor, Vector2.new(0.5, 0))
         floorChip.AnchorPoint = Vector2.new(0, 0)
         place(reject, layout.reject, Vector2.new(0.5, 0))
@@ -1126,6 +1165,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function selectShopOffer(offerId: string)
+        shopDetail.CanvasPosition = Vector2.zero
         shopSelectedId = offerId
         restyleShopCards()
         paintShopDetail()
@@ -1188,6 +1228,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local function renderShopTab()
         clearShopCards()
+        shopDetail.CanvasPosition = Vector2.zero
         for _, button in pairs(shopTabButtons) do
             local stroke = button:FindFirstChildOfClass("UIStroke")
             if stroke ~= nil then
@@ -1226,6 +1267,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
             local contents = createText(card, "Contents", Shop.contentsLine(offer), 12, UDim2.fromOffset(10, 26))
             contents.Size = UDim2.new(1, -20, 0, 16)
             Theme.styleLabel(contents, 12, "muted", false)
+            contents.TextTruncate = Enum.TextTruncate.AtEnd
+            fitText(nameLabel, 14)
             local price = createText(card, "Price", Shop.formatPrice(offer.priceGold), 12, UDim2.fromOffset(10, 42))
             price.Size = UDim2.new(1, -20, 0, 16)
             Theme.styleLabel(price, 12, "pearl", false)
@@ -1700,7 +1743,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
         local function activateEntry(expected: string)
             local action = SanctuaryLayout.action(
                 latestState ~= nil and latestState.powerId ~= nil,
-                sanctuary.Visible,
+                gui.Enabled and sanctuary.Visible,
                 shopOpen or sanctuaryCollapsed or latestRun ~= nil
             )
             if action ~= expected or os.clock() - lastEntry < 0.25 then return end

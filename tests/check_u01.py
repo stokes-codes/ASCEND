@@ -46,6 +46,7 @@ assert ui.count("UserInputService.InputBegan:Connect") == 1
 keyboard = ui.split("UserInputService.InputBegan:Connect", 1)[1].split("end)", 1)[0]
 assert "processed or UserInputService:GetFocusedTextBox()" in keyboard
 assert re.findall(r"Enum.KeyCode\.(\w+)", keyboard) == ["Return", "KeypadEnter"]
+assert "gui.Enabled and sanctuary.Visible" in ui
 assert "activateEntry(" in keyboard and "sendAction(" not in keyboard
 assert "beginBlock()" in ui
 assert "endBlock()" in ui

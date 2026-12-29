@@ -69,7 +69,9 @@ Original Astra owns the UI on `feature/ui-f1-5-redesign` from `27e93ea` while U0
 
 - Passed the 41 existing commands, 80 viewport checks and action cases, Rojo build and Roblox-aware Luau analysis with solver V2. Legacy analysis reports the same three audio diagnostics as main. Disposable copies of #134 and #136 passed slow-save, U01, layout and build checks.
 - Confirmed level gains briefly tint the existing XP track and level number. Pure Luau tests cover initial sync, repeated and stale revisions, multi-level jumps and deferred display. In Studio check a single gain, a multi-level reward behind a hidden HUD and reduced motion (static highlight).
-- Studio pending. Open an isolated C13 test place, press Play and capture Choose Flame and Flame bound. Check narrow portrait, short landscape, desktop, touch, gamepad focus and Enter with chat open and closed. Collapse and reopen, visit the preview shop, then enter Floor 1 once. Check Output and return focus after defeat. Keep the frozen QA places unchanged.
+- In the C13 Studio preview at 0500f74, desktop Enter selected Flame, empty chat Enter left it unselected, and the emulated phone shop returned to Flame bound. Portrait exposed collisions between the level and shop button and between preview text and controls.
+- Follow-up separates level and XP from the shop button, scrolls shop details, aligns the subtitle background with the bottom edge and gates entry while the HUD is disabled. Passed 28 extra HUD layouts, subtitle checks and disposable builds with #143 and #146. The updated Studio pass was blocked by window timeouts.
+- Remaining Studio checks include phone rotation and scrolling after the fix, controller focus, opening scene subtitles and Skip, reduced motion and level gains behind results, collapse/reopen, Floor 1 entry and return after defeat.
 
 ### Copilot U01 victory-return UI follow-up
 

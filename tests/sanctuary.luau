@@ -45,3 +45,18 @@ assert(not pulse.reveal())
 assert(not pulse.observe(16, 8, true))
 assert(pulse.observe(17, 9, true))
 print("Level pulse checks passed")
+
+-- Portrait previously left 26 px for LEVEL 1 under the shop button.
+for _, w in {320, 360, 402, 430, 568, 874, 1280} do
+    for _, h in {320, 390, 640, 874} do
+        local panel = Theme.hudLayout(w, h).progress
+        local hud = Layout.progress(panel.w, panel.h)
+        assert(hud.level.w >= 46 and hud.xp.w >= 48)
+        for _, rect in {hud.level, hud.xp} do
+            assert(rect.x + rect.w <= panel.w and rect.y + rect.h <= panel.h)
+            assert(not Theme.rectsOverlap(rect, hud.shop))
+        end
+        assert(not Theme.rectsOverlap(hud.level, hud.xp))
+    end
+end
+print("Progress layout checks passed")

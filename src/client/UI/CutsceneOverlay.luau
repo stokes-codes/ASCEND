@@ -86,6 +86,11 @@ function CutsceneOverlay.displayOrder(): number
 	return DISPLAY_ORDER
 end
 
+-- BottomLetterbox is anchored by its lower edge.
+function CutsceneOverlay.bottomOffset(shown: boolean, height: number): number
+	return if shown then 0 else height
+end
+
 function CutsceneOverlay.letterboxDuration(reduced: boolean): number
 	if reduced then
 		return 0
@@ -412,7 +417,7 @@ local function new(parent: any): CutsceneOverlayHandle
 		end
 		local layout = currentLayout()
 		local topGoal = if shown then UDim2.fromOffset(0, 0) else UDim2.fromOffset(0, -layout.topBar.h)
-		local bottomGoal = if shown then UDim2.new(0, 0, 1, -layout.bottomBar.h) else UDim2.new(0, 0, 1, 0)
+		local bottomGoal = UDim2.new(0, 0, 1, CutsceneOverlay.bottomOffset(shown, layout.bottomBar.h))
 		-- Copy into annotated locals so the legacy solver keeps Frame? after the
 		-- combined nil check above, which otherwise refines bottomBar to Frame.
 		local top: Frame? = topBar
