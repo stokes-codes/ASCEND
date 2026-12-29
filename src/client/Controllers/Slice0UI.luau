@@ -1006,6 +1006,11 @@ function Slice0UI.new(combat: CombatInput?): Controller
         applyVictoryResultLayout(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
     end
 
+    -- XP, Gold and Skip come in with the title, after the final kill had the screen for itself.
+    local function spoilsMayShow(): boolean
+        return GuiService.ReducedMotionEnabled or os.clock() - clearedAt >= Theme.VICTORY_WAIT + 0.4
+    end
+
     local function hideVictoryCinematic()
         if victoryCinematic or victoryScreen.isVisible() then
             victoryScreen.hide()
@@ -1546,7 +1551,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     clearedAt = os.clock()
                     victoryLapsed = false
                     showVictoryCinematic(run.floor)
-                    resultPanel.Visible = true
+                    resultPanel.Visible = spoilsMayShow()
                     resultScale.Scale = Theme.panelRestScale()
                 elseif not victoryLapsed then
                     if not victoryScreen.isVisible() then
@@ -1555,7 +1560,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
                         victoryCinematic = true
                         applyVictoryResultLayout(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
                     end
-                    resultPanel.Visible = true
+                    resultPanel.Visible = spoilsMayShow()
                 end
             elseif enteringResult then
                 hideVictoryCinematic()
@@ -2059,6 +2064,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
                     refreshEnemyFallback(run.enemies)
                 end
                 if run ~= nil and run.phase == "Cleared" then
+                    if not victoryLapsed and not resultPanel.Visible and spoilsMayShow() then
+                        resultPanel.Visible = true
+                    end
                     local remaining = UIState.victoryCountdownRemaining(run.returnsAt, serverTime)
                     if skipPendingRunId == run.runId then
                         countdownTrack.Visible = false
