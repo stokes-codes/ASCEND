@@ -27,6 +27,7 @@ luau tests/combat_service.luau
 luau tests/enemy_service.luau
 luau tests/future_enemies.luau
 luau tests/mixed_enemies.luau
+luau tests/floor_pressure.luau
 luau tests/enemy_bodies.luau
 luau tests/animation.luau
 luau tests/enemy_motion.luau
@@ -52,7 +53,7 @@ luau-analyze src/server/Tower/GateLayout.luau tests/gate_layout.luau
 luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
-luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/enemy_bodies.luau
+luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/floor_pressure.luau tests/enemy_bodies.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau

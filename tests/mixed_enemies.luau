@@ -94,7 +94,7 @@ local function arena(floor: number, options: any?): any
             table.insert(a.clears, encounterId)
             a.onCleared()
         end,
-    })
+    }, {})
     function a.run(seconds: number, done: (() -> boolean)?): boolean
         for _ = 1, math.round(seconds / FRAME) do
             a.now += FRAME
@@ -125,11 +125,12 @@ local function arena(floor: number, options: any?): any
     end
     -- Leaves only the first enemy of one kind.
     function a.only(kind: string): string
-        if not pcall(a.find, kind) then a.run(9) end
+        a.run(13)
         local keep = a.find(kind)
         for _, id in table.clone(a.ids) do
             if id ~= keep and a.bodies[id] then a.service.Enemies.damage(id, 10000) end
         end
+        table.clear(a.hits)
         return keep
     end
     equal(a.service.SpawnEncounter("run1", floor, options and options.seed or 7).ok, true, "spawned")
@@ -151,7 +152,7 @@ test("every floor brings its own enemies, wave by wave", function()
         local a = arena(floor, if floor == 1 then { points = { FAR, FAR, FAR, FAR } } else nil)
         local expected = 0
         for index, wave in room.waves do
-            if index > 1 then a.run(8.1) end
+            if index > 1 then a.run(Tuning.encounters[floor].waves[index].spawnAfter + 0.1) end
             for slot, kind in wave do
                 expected += 1
                 local id = a.ids[expected]
@@ -170,8 +171,10 @@ test("health follows the floor, and the Sentinel's does not", function()
     equal(health(two).HollowStalker, 67)
     two.run(8.1)
     equal(health(two).AshCantor, 50)
-    equal(health(arena(3)).AshCantor, 56)
-    equal(health(arena(3)).VaultWarden, 174)
+    local three = arena(3)
+    equal(health(three).AshCantor, 56)
+    three.run(8.1)
+    equal(health(three).VaultWarden, 174)
     equal(health(arena(5)).HollowSentinel, 900)
     equal(health(arena(1, { points = { FAR, FAR, FAR, FAR } })).HollowStalker, 60)
 end)
@@ -190,14 +193,14 @@ end)
 test("Cantors of Floor 4 appear on the galleries and nobody else does", function()
     for seed = 1, 12 do
         local a = arena(4, { seed = seed })
-        a.run(8.1)
-        equal(#a.ids, 5)
+        a.run(12.1)
+        equal(#a.ids, 6)
         local taken = {}
         for _, id in a.ids do
             local body = a.bodies[id]
             equal(body.spawnedAt.y == 3, body.kind == "AshCantor", `{body.kind} at height {body.spawnedAt.y}`)
         end
-        for _, id in { a.ids[3], a.ids[4], a.ids[5] } do
+        for _, id in { a.ids[4], a.ids[5], a.ids[6] } do
             local key = tostring(a.bodies[id].spawnedAt)
             equal(taken[key], nil, "one place each")
             taken[key] = true
@@ -207,6 +210,7 @@ end)
 
 test("Floor 3 puts its Cantors on the side arms and the Warden ahead", function()
     local a = arena(3)
+    a.run(8.1)
     for _, id in a.ids do
         local body = a.bodies[id]
         equal(math.abs(body.spawnedAt.x) == 26, body.kind == "AshCantor", body.kind)
@@ -219,6 +223,8 @@ test("a hymn reports its center and cannot be parried, a bolt can", function()
     local id = a.only("AshCantor")
     a.target = a.bodies[id].position + vector.create(0, 0, 20)
     local tell = a.untilTell("CantorHymn")
+    a.run(0.5)
+    table.clear(a.hits)
     equal(tell.center, a.target)
     equal(a.rings[id].center, a.target)
     equal(a.run(2, function() return #a.hits > 0 end), true, "the hymn hits")
@@ -263,7 +269,9 @@ test("nothing reaches the player after the encounter is gone", function()
     local id = a.only("AshCantor")
     a.target = a.bodies[id].position + vector.create(0, 0, 20)
     a.untilTell("CantorHymn")
-    a.run(1.1)
+    a.run(0.5)
+    table.clear(a.hits)
+    a.run(0.6)
     a.service.ClearEncounter("run1")
     equal(next(a.bodies) or next(a.rings) or next(a.bolts), nil, "nothing left")
     a.run(3)
@@ -352,6 +360,7 @@ end)
 
 test("a body that is lost never blocks the clear", function()
     local a = arena(3)
+    a.run(8.1)
     for _, id in a.ids do a.bodies[id].lost = true end
     a.run(0.1)
     equal(#a.clears, 1)

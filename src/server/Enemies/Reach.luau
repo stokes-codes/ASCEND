@@ -19,4 +19,9 @@ local function passes(from: vector, to: vector, target: vector, radius: number):
     return vector.magnitude(target - (from + path * along)) <= radius
 end
 
-return table.freeze({ flatDirection = flatDirection, passes = passes })
+-- Where a running player will be in `seconds`. `lead` is the share of that way to aim at.
+local function ahead(target: vector, velocity: vector?, seconds: number, lead: number): vector
+    return if velocity then target + velocity * (seconds * lead) else target
+end
+
+return table.freeze({ ahead = ahead, flatDirection = flatDirection, passes = passes })

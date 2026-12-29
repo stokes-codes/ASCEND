@@ -1,6 +1,7 @@
 --!strict
 -- AshCantor behavior: keep range, warn, cast, recover, wait. Decides only, like HollowStalker.
 -- A bolt and a hymn ring live on after the cast, so they step on their own clock and a stagger does not remove them.
+local EnemyTuning = require("./Tuning")
 local FloorScaling = require("./FloorScaling")
 local Reach = require("./Reach")
 local Tuning = require("./FutureTuning").AshCantor
@@ -28,6 +29,9 @@ export type Body = {
 export type Senses = {
     body: Body,
     target: vector?,
+    -- How the player walks, level. Without it nothing aims ahead.
+    velocity: vector?,
+    pressure: EnemyTuning.Pressure?,
     -- The player walked or acted in this encounter, so distance no longer matters.
     awake: boolean,
     random: (min: number, max: number) -> number,
@@ -56,9 +60,14 @@ export type Cantor = {
     hymnDamage: number,
 }
 
+local function pressureOf(senses: Senses): EnemyTuning.Pressure
+    return senses.pressure or EnemyTuning.calm
+end
+
 local function wait(cantor: Cantor, senses: Senses, now: number)
     cantor.phase = "Idle"
-    cantor.phaseEndsAt = now + senses.random(Tuning.idle.min, Tuning.idle.max)
+    local idle = pressureOf(senses).idle or Tuning.idle
+    cantor.phaseEndsAt = now + senses.random(idle.min, idle.max)
     senses.body.pose(cantor.id, "Idle")
 end
 
@@ -179,9 +188,14 @@ local function hunt(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     cantor.lastCast = tellId
     if wantsHymn then
         local hymn = Tuning.Hymn
-        cantor.ring = target
-        body.ring(cantor.id, { center = target, radius = hymn.radius, duration = hymn.windup + hymn.hold })
-        beginTell(cantor, senses, "Hymn", tellId, Tuning.Hymn.windup, now, target)
+        -- Ahead of a runner, but never so far that they are outside when it appears.
+        local center = Reach.ahead(target, senses.velocity, Tuning.Hymn.lead, pressureOf(senses).lead)
+        if not isFloored(body, target, center) then
+            center = target
+        end
+        cantor.ring = center
+        body.ring(cantor.id, { center = center, radius = hymn.radius, duration = hymn.windup + hymn.hold })
+        beginTell(cantor, senses, "Hymn", tellId, Tuning.Hymn.windup, now, center)
     else
         beginTell(cantor, senses, "Bolt", tellId, Tuning.Bolt.windup, now)
     end
@@ -192,7 +206,15 @@ local function advance(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     if cantor.phase == "Bolt" then
         local bolt, target = Tuning.Bolt, senses.target
         -- Not `aim`, which is level: floors have daises and galleries, and a level bolt passes over the player.
-        local offset = if target then target - pose.position else cantor.aim
+        local meets = target
+        if target then
+            -- Twice, because a player who runs away also makes the flight longer.
+            for _ = 1, 2 do
+                local flight = vector.magnitude((meets or target) - pose.position) / bolt.speed
+                meets = Reach.ahead(target, senses.velocity, flight, pressureOf(senses).lead)
+            end
+        end
+        local offset = if meets then meets - pose.position else cantor.aim
         local direction = if vector.magnitude(offset) >= 1e-3 then vector.normalize(offset) else cantor.aim
         cantor.bolt = { position = pose.position, direction = direction, left = bolt.range, steppedAt = now }
         body.bolt(cantor.id, { position = pose.position, direction = direction, speed = bolt.speed, range = bolt.range })
