@@ -6,6 +6,7 @@ local CombatPose = require("../src/client/Effects/CombatPose") :: any
 local LockedSkillPose = require("../src/client/Effects/LockedSkillPose") :: any
 local PowerFlourish = require("../src/client/Effects/PowerFlourish") :: any
 local DefeatMotion = require("../src/client/Effects/DefeatMotion") :: any
+local FinishMotion = require("../src/client/Effects/FinishMotion") :: any
 local PlayerClips = require("../src/client/Effects/PlayerClips") :: any
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
 local CombatTiming = require("../src/client/Combat/Timing") :: any
@@ -643,7 +644,9 @@ test("the win that ends a run kneels, rises, lifts a fist and stands, before the
         end
     end
     check(deepest > 0.38, `only sinks {deepest}`)
-    check(deepestAt > DefeatMotion.FINISH, "the kneel comes after the drawn frame of the final kill")
+    -- The win starts frozen with the final kill and runs on its clock.
+    local slow = FinishMotion.sample(FinishMotion.SLOW, false).clock
+    check(deepestAt > slow, "the kneel comes after the slow motion of the final kill")
     check(highest > 150, `the fist only reaches {highest}`)
     check(highestAt > deepestAt + 0.8, "the fist comes after the kneel")
     check(drop < 0.04, `ends {drop} too low`)
@@ -842,23 +845,84 @@ test("the impact frame flashes white and then black before the body goes limp", 
     check(DefeatMotion.IMPACT < TowerTuning.defeatDelay - 1.5, "over a second and a half left to fall")
 end)
 
-test("the kill that clears the floor holds its frame longer than a defeat", function()
-    local finish = DefeatMotion.FINISH
-    check(finish >= DefeatMotion.IMPACT * 1.5 and finish <= 0.4, `lasts {finish}`)
-    local order, last = {}, nil
-    for frame = 0, 60 do
-        local stage = DefeatMotion.stage(frame * FRAME, false, finish)
-        if stage ~= last then
-            table.insert(order, stage)
-            last = stage
-        end
+-- Joshua, 2026-12-29: "i still dont like the final kill frame". It cut away to a drawing. Now the fight itself stays on screen.
+test("the kill that clears the floor freezes, runs slowly and comes back to full speed", function()
+    check(FinishMotion.HOLD >= 4 / 30 - 0.02 and FinishMotion.HOLD <= 0.2, `holds for {FinishMotion.HOLD}`)
+    check(FinishMotion.SECONDS >= 1 and FinishMotion.SECONDS <= 1.6, `lasts {FinishMotion.SECONDS}`)
+    check(FinishMotion.SECONDS < TowerTuning.victoryDelay - 3, "over long before the way home")
+    local clock, last = 0, FinishMotion.sample(0, false)
+    check(last.speed == 0 and last.clock == 0, "starts frozen")
+    for frame = 1, math.ceil(FinishMotion.SECONDS / FRAME) do
+        local now = FinishMotion.sample(frame * FRAME, false)
+        check(now.speed >= last.speed - 1e-9 and now.speed <= 1, "it only gets faster")
+        clock += (now.speed + last.speed) / 2 * FRAME
+        near(now.clock, clock, 0.02, "the clock of the pieces follows the speed")
+        last = now
     end
-    check(table.concat(order, " ") == "White Black Limp", table.concat(order, " "))
-    check(DefeatMotion.stage(finish - 0.01, false, finish) == "Black", "still on screen just before the end")
-    check(DefeatMotion.stage(finish, false, finish) == "Limp", "over at the end")
-    -- The white part does not grow: a longer white screen is harder on the eyes.
-    check(DefeatMotion.stage(DefeatMotion.IMPACT / 2, false, finish) == "Black", "the white part stays short")
-    check(DefeatMotion.stage(0, true, finish) == "Hold", "reduced motion still shows no flash")
+    check(last.speed == 1, "ends at full speed")
+    local middle = FinishMotion.sample((FinishMotion.HOLD + FinishMotion.SLOW) / 2, false)
+    check(middle.speed > 0.05 and middle.speed < 0.35, `slow motion at {middle.speed}`)
+end)
+
+test("the world goes dark at once and comes back gently, and nothing is left at the end", function()
+    local last = FinishMotion.sample(0, false)
+    for frame = 1, math.ceil(FinishMotion.SECONDS / FRAME) do
+        local age = frame * FRAME
+        local now = FinishMotion.sample(age, false)
+        check(last.dark - now.dark < 0.12, `the light jumps at {age}`)
+        -- In like a punch, out gently.
+        check(now.zoom - last.zoom < 0.2 and last.zoom - now.zoom < 0.06, `the view jumps at {age}`)
+        last = now
+    end
+    check(FinishMotion.sample(FinishMotion.HOLD, false).dark == 1, "dark while it holds")
+    check(FinishMotion.sample(FinishMotion.SLOW, false).dark == 1, "and through the slow motion")
+    for _, age in { FinishMotion.SECONDS, 60 } do
+        local over = FinishMotion.sample(age, false)
+        check(over.dark == 0 and over.zoom == 0 and over.slash == 0 and over.speed == 1, `something is left after {age}`)
+    end
+end)
+
+test("one slash crosses the screen while everything holds, and is gone before the color returns", function()
+    check(FinishMotion.sample(0, false).reach < 0.5, "it has to grow to be seen moving")
+    local held = FinishMotion.sample(FinishMotion.HOLD, false)
+    check(held.reach == 1 and held.slash > 0.9, "all the way across at the end of the hold")
+    local seen, flashes = false, 0
+    for frame = 0, 120 do
+        local isBright = FinishMotion.sample(frame * FRAME, false).slash > 0.5
+        if isBright and not seen then
+            flashes += 1
+        end
+        seen = isBright
+    end
+    check(flashes == 1, `{flashes} flashes`)
+    check(FinishMotion.sample(FinishMotion.SLOW, false).slash == 0, "gone before the color returns")
+end)
+
+test("the halves of the enemy part along the slash, fall and fade", function()
+    local up, down = FinishMotion.piece(0.3, 1), FinishMotion.piece(0.3, -1)
+    check(up.across > 0.5 and down.across < -0.5, "to their own sides of the slash")
+    check(FinishMotion.piece(0, 1).across == 0 and FinishMotion.piece(0, 1).fade == 0, "whole until the slash is through")
+    check(FinishMotion.piece(0.6, 1).fall > FinishMotion.piece(0.3, 1).fall, "faster and faster down")
+    local finish = FinishMotion.sample(FinishMotion.SECONDS, false).clock
+    check(FinishMotion.piece(finish, 1).fade == 1, "gone at the end")
+    local slow = FinishMotion.sample(FinishMotion.SLOW, false).clock
+    check(FinishMotion.piece(slow, 1).fade < 0.2, "still there in the slow motion")
+    check(FinishMotion.piece(slow, 1).across > 0.25, "and visibly apart")
+end)
+
+test("with reduced motion the final kill only dims the light softly", function()
+    local last = FinishMotion.sample(0, true)
+    check(last.dark == 0, "starts from the normal light")
+    local most = 0
+    for frame = 1, math.ceil(FinishMotion.SECONDS / FRAME) do
+        local now = FinishMotion.sample(frame * FRAME, true)
+        check(math.abs(now.dark - last.dark) < 0.08, "no jump in the light")
+        check(now.speed == 1 and now.zoom == 0 and now.slash == 0, "no slow motion, zoom or slash")
+        most = math.max(most, now.dark)
+        last = now
+    end
+    check(most > 0.2 and most <= 0.6, `dims to {most}`)
+    check(last.dark == 0, "and is over")
 end)
 
 test("reduced motion shows no flash and still holds the hit", function()
