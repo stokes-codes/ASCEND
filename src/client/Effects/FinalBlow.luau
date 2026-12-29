@@ -12,12 +12,11 @@ local FinishMotion = require(script.Parent.FinishMotion)
 local WHITE = Color3.new(1, 1, 1)
 local VIOLET = Color3.fromRGB(150, 84, 255)
 local EMBER = Color3.fromRGB(255, 98, 40)
-local INK = Color3.fromRGB(12, 6, 22)
--- The light at full dark.
-local TINT = Color3.fromRGB(176, 140, 255)
-local BRIGHTNESS = -0.16
-local CONTRAST = 0.35
-local SATURATION = -0.55
+-- The light at full strength. The rooms are dark already, so it adds violet instead of taking light away.
+local TINT = Color3.fromRGB(158, 112, 255)
+local BRIGHTNESS = 0.1
+local CONTRAST = 0.12
+local SATURATION = -0.6
 -- Degrees the view gets narrower, and the slope of the slash on the screen.
 local ZOOM = 16
 local SLOPE = -27
@@ -140,9 +139,10 @@ local function start(models: { Model }, at: Vector3)
         cut(current, model)
     end
     local outline = Instance.new("Highlight")
-    outline.FillColor = INK
-    outline.OutlineColor = EMBER
-    outline.DepthMode = Enum.HighlightDepthMode.Occluded
+    outline.FillColor = WHITE
+    outline.OutlineColor = WHITE
+    -- Seen through the player, who usually stands in front of it.
+    outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
     outline.Adornee = folder
     outline.Parent = folder
     current.outline = outline
@@ -179,8 +179,11 @@ local function step(now: number): number
     end
     local outline = current.outline
     if outline then
-        outline.FillTransparency = 1 - 0.75 * dark
-        outline.OutlineTransparency = FinishMotion.piece(look.clock, 1).fade
+        local gone = FinishMotion.piece(look.clock, 1).fade
+        -- White-hot with the slash, then ember.
+        outline.FillColor = EMBER:Lerp(WHITE, look.slash)
+        outline.FillTransparency = 0.1 + 0.9 * gone
+        outline.OutlineTransparency = gone
     end
     for _, item in current.pieces do
         local moved = FinishMotion.piece(look.clock, item.side)

@@ -483,9 +483,15 @@ export type VictoryLayout = {
 	skip: LayoutRect,
 }
 
+-- Seconds the final kill has the screen for itself (FinishMotion). Reduced motion has no slow motion to wait for.
+Theme.VICTORY_WAIT = 0.75
+
 -- What the floor-cleared screen shows, in seconds after Cleared. Skip stays reachable
 -- from the first frame; the title, rule and spoils fade in after it.
 function Theme.victoryLook(age: number, reduced: boolean): VictoryLook
+	if not reduced then
+		age -= Theme.VICTORY_WAIT
+	end
 	local title = smooth((age - 0.16) / 0.48)
 	local settle = 1 - math.clamp((age - 0.16) / 1.05, 0, 1)
 	return {
