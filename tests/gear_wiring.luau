@@ -32,6 +32,9 @@ end }
 local os = { clock = function() return clock end }
 local script = { Parent = { Progression = { GearService = "./Progression/GearService" } } }
 local warnings = 0
+local later: { () -> () } = {}
+local task = { delay = function(_: number, act: () -> ()) table.insert(later, act) end }
+local function pass() local due = later later = {} for _, act in due do act() end end
 local function warn() warnings += 1 end
 local function load(): any
     -- INSERT GEAR
@@ -42,9 +45,9 @@ local store = DataService.new()
 local running = false
 local gear = GearService.new({ catalog = Gear, getProfile = store.service.GetProfile, applyGrant = store.applyGrant,
     isInRun = function() return running end })
-local published, broken = 0, false
+local published, broken, refused = 0, false, 0
 local wiring = GearWiring.create({ gear = gear, network = { IsDescendantOf = function() return false end },
-    publish = function() published += 1 if broken then error("no HUD") end return true end })
+    publish = function() published += 1 if broken then error("no HUD") end if refused > 0 then refused -= 1 return false end return true end })
 wiring.component.init()
 wiring.component.start()
 players.PlayerAdded.fire(bo)
@@ -54,39 +57,69 @@ local fire = remotes.GearRequest.OnServerEvent.fire
 local function last(p: any): any return p.answers[#p.answers] end
 
 -- Two clicks in one frame pay once.
-fire(ada, { action = "Buy", id = "cinder-cache" })
-fire(ada, { action = "Buy", id = "cinder-cache" })
+fire(ada, { action = "Buy", id = "cinder-cache", token = 1 })
+fire(ada, { action = "Buy", id = "cinder-cache", token = 1 })
 assert(store.service.GetProfile(ada).gold == 320 and published == 1)
 assert(ada.answers[1].ok and ada.answers[1].armorId == "ashen_guard" and last(ada).reason == "Owned")
 assert(ada.attributes.OwnedArmor == "ashen_guard" and ada.attributes.WornArmor == "ashen_guard")
 assert(#bo.answers == 0 and bo.attributes.OwnedArmor == "")
+-- Every answer, a refusal too, carries the number of its request.
 clock += 2
-fire(ada, { action = "Buy", id = "depths-strongbox" })
+fire(ada, { action = "Wear", id = "ashen_guard", token = 41 })
+assert(last(ada).ok and last(ada).token == 41)
+fire(ada, { action = "Buy", id = "cinder-cache", token = 42 })
+assert(last(ada).reason == "Owned" and last(ada).token == 42)
+clock += 2
+fire(ada, { action = "Buy", id = "depths-strongbox", token = 1 })
 assert(ada.attributes.OwnedArmor == "ashen_guard,sentinel_plate" and ada.attributes.WornArmor == "sentinel_plate")
-fire(ada, { action = "Buy", id = "keeper-reliquary" })
+fire(ada, { action = "Buy", id = "keeper-reliquary", token = 1 })
 assert(last(ada).reason == "NotEnoughGold" and store.service.GetProfile(ada).gold == 20)
 -- A HUD that fails does not take the purchase or the answer away.
 broken = true
-fire(ada, { action = "Wear", id = "ashen_guard" })
+fire(ada, { action = "Wear", id = "ashen_guard", token = 1 })
 assert(last(ada).ok and warnings == 1 and ada.attributes.WornArmor == "ashen_guard")
+-- It is tried again until it works, and then no more.
+pass()
+assert(#later == 1)
 broken = false
+local tries = published
+pass()
+assert(published == tries + 1 and #later == 0)
+clock += 2
+refused, tries = 2, published
+fire(ada, { action = "Wear", id = "sentinel_plate", token = 1 })
+fire(ada, { action = "Wear", id = "ashen_guard", token = 1 })
+pass()
+assert(published >= tries + 3 and #later == 0, "a refused update has to be sent again")
+-- Not forever, and not for somebody who left.
+refused = 1000
+fire(ada, { action = "Wear", id = "ashen_guard", token = 1 })
+for _ = 1, 50 do pass() end
+assert(#later == 0)
+fire(ada, { action = "Wear", id = "ashen_guard", token = 1 })
+ada.Parent = nil
+tries = published
+pass()
+assert(#later == 0 and published == tries)
+ada.Parent = players
+refused = 0
 -- A made up price, an extra argument and a run.
 clock += 2
-fire(ada, { action = "Buy", id = "keeper-reliquary", price = 0 })
+fire(ada, { action = "Buy", id = "keeper-reliquary", price = 0, token = 1 })
 assert(last(ada).reason == "Invalid")
-fire(ada, { action = "Wear", id = "ashen_guard" }, "extra")
+fire(ada, { action = "Wear", id = "ashen_guard", token = 1 }, "extra")
 assert(last(ada).reason == "Invalid")
 running = true
-fire(ada, { action = "Wear", id = "sentinel_plate" })
+fire(ada, { action = "Wear", id = "sentinel_plate", token = 1 })
 assert(last(ada).reason == "InRun" and ada.attributes.WornArmor == "ashen_guard")
 running = false
 -- More than four a second are dropped without an answer.
 clock += 2
 local before = #ada.answers
-for _ = 1, 20 do fire(ada, { action = "Wear", id = "ashen_guard" }) end
+for _ = 1, 20 do fire(ada, { action = "Wear", id = "ashen_guard", token = 1 }) end
 assert(#ada.answers == before + 4)
 -- Somebody who already left.
 bo.Parent = nil
-fire(bo, { action = "Buy", id = "cinder-cache" })
+fire(bo, { action = "Buy", id = "cinder-cache", token = 1 })
 assert(#bo.answers == 0)
 print("Gear requests, double clicks, limits and refusals passed")

@@ -10,6 +10,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
+local Gear = require(ReplicatedStorage.ASCEND.Gear)
+local GearLayout = require(script.Parent.Parent.UI.GearLayout)
 local GearPanel = require(script.Parent.Parent.UI.GearPanel)
 local GearState = require(script.Parent.Parent.UI.GearState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
@@ -46,6 +48,8 @@ local function new()
     local opening: ChestOpening.Handle? = nil
     local turning: RBXScriptConnection? = nil
     local asked = 0
+    -- The number of the request that is waiting.
+    local token: number? = nil
 
     local function render()
         if panel then
@@ -64,6 +68,8 @@ local function new()
         view.owned = GearState.readOwned(player:GetAttribute("OwnedArmor"))
         local worn = player:GetAttribute("WornArmor")
         view.worn = if type(worn) == "string" then worn else nil
+        -- These only change after a success, so an older "did not work" is not true any more.
+        view.message = nil
         dressNow()
         render()
     end
@@ -157,11 +163,12 @@ local function new()
         view.pending, view.message = id, nil
         asked += 1
         local mine = asked
+        token = mine
         render()
-        remote:FireServer({ action = action, id = id })
+        remote:FireServer({ action = action, id = id, token = mine })
         task.delay(ANSWER_SECONDS, function()
-            if asked == mine and view.pending then
-                view.pending = nil
+            if token == mine then
+                token, view.pending = nil, nil
                 view.message = GearState.refusal(nil)
                 render()
             end
@@ -169,14 +176,18 @@ local function new()
     end
 
     local function onAnswer(answer: any)
-        if type(answer) ~= "table" then
+        local outcome = GearState.outcome(token, answer)
+        if outcome == "Ignore" then
             return
         end
-        view.pending = nil
-        if answer.ok ~= true then
+        token, view.pending = nil, nil
+        if outcome == "Refuse" then
             view.message = GearState.refusal(answer.reason)
-        elseif answer.action == "Buy" and type(answer.armorId) == "string" and opened then
-            playOpening(answer.armorId)
+        elseif outcome == "Open" and opened then
+            local chest = Gear.chestById(answer.id)
+            if chest then
+                playOpening(chest.armorId)
+            end
         end
         render()
     end
@@ -213,8 +224,10 @@ local function new()
         local button, screen = entry, gui
         if button and screen then
             local size = screen.AbsoluteSize
-            local progress = Theme.hudLayout(size.X, size.Y).progress
-            button.Position = UDim2.fromOffset(progress.x + progress.w - 168, progress.y + progress.h + 8)
+            local at = GearLayout.entry(size.X, size.Y, Theme.hudLayout(size.X, size.Y) :: any)
+            button.Position = UDim2.fromOffset(at.x, at.y)
+            button.Size = UDim2.fromOffset(at.w, at.h)
+            button.Text = if at.w < GearLayout.LONG then "CHESTS" else "CHESTS & ARMOR"
         end
     end
 
@@ -227,8 +240,6 @@ local function new()
         gui = screen
         local button = Instance.new("TextButton")
         button.Name = "OpenChests"
-        button.Size = UDim2.fromOffset(168, 44)
-        button.Text = "CHESTS & ARMOR"
         button.Selectable = true
         button.Visible = offered
         Theme.styleButton(button, "lilac")

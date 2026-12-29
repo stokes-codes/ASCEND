@@ -68,6 +68,18 @@ local function refusal(reason: any): string
     return REFUSALS[tostring(reason)] or "That did not work. Try again."
 end
 
+-- What to do with an answer. `token` is the try that is waiting. An answer to an earlier try, one that ran out of time,
+-- is ignored: what it changed on the server still arrives through the attributes.
+local function outcome(token: number?, answer: any): "Ignore" | "Open" | "Done" | "Refuse"
+    if not token or type(answer) ~= "table" or answer.token ~= token then
+        return "Ignore"
+    elseif answer.action == "Buy" and (answer.ok == true or answer.reason == "Owned") then
+        -- Owned: only a chest that is not owned can be pressed, so an earlier try paid for it and its answer was late.
+        return "Open"
+    end
+    return if answer.ok == true then "Done" else "Refuse"
+end
+
 -- From the player's OwnedArmor attribute.
 local function readOwned(text: any): { [string]: boolean }
     local owned = {}
@@ -80,5 +92,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, readOwned = readOwned,
+    card = card, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

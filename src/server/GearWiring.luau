@@ -8,6 +8,8 @@ local GearService = require(script.Parent.Progression.GearService)
 
 -- Per player and second. Refusals use the same limit.
 local REQUESTS = 4
+-- An update of the HUD that did not go out is sent again this often, so the old Gold does not stay on screen.
+local RETRIES, RETRY_SECONDS = 5, 0.5
 
 export type Dependencies = {
     gear: GearService.GearService,
@@ -51,6 +53,23 @@ local function create(deps: Dependencies)
         return true
     end
 
+    local function update(player: Player, tries: number)
+        if player.Parent ~= Players then
+            return
+        end
+        local ran, sent = pcall(deps.publish, player)
+        if ran and sent then
+            return
+        elseif not ran then
+            warn("[ASCEND] Snapshot after a purchase failed", sent)
+        end
+        if tries > 0 then
+            task.delay(RETRY_SECONDS, function()
+                update(player, tries - 1)
+            end)
+        end
+    end
+
     local function onRequest(player: Player, payload: any, ...: any)
         -- Too many requests get no answer, so a flood cannot make the server send one either.
         if player.Parent ~= Players or not allowed(player) then
@@ -67,16 +86,15 @@ local function create(deps: Dependencies)
         if result.ok then
             show(player)
             -- The purchase stands, so a missed update must not look like a refusal.
-            local sent, problem = pcall(deps.publish, player)
-            if not sent then
-                warn("[ASCEND] Snapshot after a purchase failed", problem)
-            end
+            update(player, RETRIES)
             answers:FireClient(player, {
                 ok = true, action = request.action, id = request.id, armorId = result.armorId,
+                token = request.token,
             })
         else
             answers:FireClient(player, {
                 ok = false, action = request.action, id = request.id, reason = result.reason,
+                token = request.token,
             })
         end
     end

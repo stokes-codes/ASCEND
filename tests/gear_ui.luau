@@ -7,6 +7,7 @@ local Gear = require("../src/shared/Gear") :: any
 local GearBoxes = require("../src/client/Art/GearBoxes") :: any
 local GearLayout = require("../src/client/UI/GearLayout") :: any
 local GearState = require("../src/client/UI/GearState") :: any
+local Theme = require("../src/client/UI/Slice0UITheme") :: any
 
 local failures: { string } = {}
 local count = 0
@@ -79,6 +80,23 @@ test("a refusal is explained", function()
     equal(GearState.refusal("InRun"), "Return to the Sanctuary first.")
     equal(GearState.refusal("something new"), "That did not work. Try again.")
 end)
+test("an answer only counts for the try it belongs to", function()
+    local bought = { ok = true, action = "Buy", id = "cinder-cache", armorId = "ashen_guard", token = 1 }
+    equal(GearState.outcome(1, bought), "Open")
+    -- That try ran out of time. Another chest, or the same chest again, is waiting now.
+    equal(GearState.outcome(2, bought), "Ignore")
+    equal(GearState.outcome(nil, bought), "Ignore")
+    local refused = { ok = false, action = "Buy", id = "cinder-cache", reason = "InRun", token = 1 }
+    equal(GearState.outcome(1, refused), "Refuse")
+    equal(GearState.outcome(2, refused), "Ignore", "an old refusal")
+    equal(GearState.outcome(2, { ok = true, action = "Buy", id = "cinder-cache", armorId = "ashen_guard", token = 2 }), "Open")
+    equal(GearState.outcome(3, { ok = true, action = "Wear", id = "ashen_guard", armorId = "ashen_guard", token = 3 }), "Done")
+    equal(GearState.outcome(3, { ok = false, reason = "Invalid" }), "Ignore")
+    equal(GearState.outcome(3, "nonsense"), "Ignore")
+end)
+test("a second try for a chest the first one already paid opens it", function()
+    equal(GearState.outcome(2, { ok = false, action = "Buy", id = "cinder-cache", reason = "Owned", token = 2 }), "Open")
+end)
 test("the owned list is read back from text", function()
     local owned = GearState.readOwned("ashen_guard,sentinel_plate")
     equal(owned.ashen_guard, true)
@@ -118,6 +136,32 @@ test("the screen fits phones, tablets and desktops", function()
             end
         end
     end
+end)
+
+test("the button in the Sanctuary never covers another control", function()
+    local checked, short = 0, 0
+    local function check(width: number, height: number)
+        local hud = Theme.hudLayout(width, height)
+        local at = GearLayout.entry(width, height, hud)
+        local name = `{width}x{height}`
+        assert(at.h >= 44 and at.w >= 88, name .. " is too small to touch")
+        assert(at.x >= 0 and at.y >= 0 and at.x + at.w <= width and at.y + at.h <= height, name .. " leaves the screen")
+        for _, key in { "sanctuary", "progress", "floor", "vitals", "menu" } do
+            local r = hud[key]
+            assert(at.x >= r.x + r.w or r.x >= at.x + at.w or at.y >= r.y + r.h or r.y >= at.y + at.h,
+                `{name} covers {key}: {at.x},{at.y} {at.w}x{at.h}`)
+        end
+        checked += 1
+        if at.w < 168 then short += 1 end
+    end
+    for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 480 }, { 390, 844 },
+        { 768, 1024 }, { 1437, 722 }, { 1920, 1080 } } do
+        check(size[1], size[2])
+    end
+    for width = 320, 1920, 40 do
+        for height = 320, 1080, 38 do check(width, height) end
+    end
+    print(`  button places checked: {checked}, short label on {short}`)
 end)
 
 -- Armor on a body
