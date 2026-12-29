@@ -5,9 +5,9 @@ transitions) and Gemini's 70/30 active art priority (#8175704802).
 Visual family: matches HollowSentinel (#109) slate plate + cold steel chest slit + pale-blue #78A0FF
 tell palette from #132 BodyPlans.luau (ZERO yellow/gold enemy warnings).
 
-Silhouette: compact angular hunched monolith-construct (2.90H x 2.05W studs) — reads unmistakably
+Silhouette: compact angular hunched monolith-construct (2.88H x 2.12W studs) — reads unmistakably
 as a broken stone-iron shardling of the HollowSentinel, NOT a shrunk HollowStalker.
-Budget: <= 1,000 planned tris, 2 packed 256x256 pure-Python PBR PNGs, untextured Chest + WeaponGlow
+Budget: <= 1,000 tris (728 exact measured in Blender 5.3.1), 2 packed 256x256 pure-Python PBR PNGs, untextured Chest + WeaponGlow
 slots for clean Roblox runtime tinting.
 
 Self-contained: zero third-party deps, zero use_auto_smooth, zero recalc_face_normals.
@@ -74,14 +74,14 @@ class PartSpec:
 
 
 PART_SPECS: tuple[PartSpec, ...] = (
-    PartSpec("Torso", "Torso", (0.0, 0.0, 1.45), (-0.72, -0.44, 0.72), (0.72, 0.44, 2.25), 264, True, note="chunky notched monolith core matching HollowSentinel shoulders"),
-    PartSpec("Head", "Head", (0.0, -0.06, 2.28), (-0.38, -0.34, 2.15), (0.38, 0.30, 2.90), 132, True, note="low notched brow wedge (no crown)"),
-    PartSpec("LeftArm", "LeftArm", (-0.86, -0.05, 1.85), (-1.06, -0.32, 0.78), (-0.64, 0.24, 2.08), 112, True, note="stubby iron shard blade arm"),
-    PartSpec("RightArm", "RightArm", (0.86, -0.05, 1.85), (0.64, -0.32, 0.78), (1.06, 0.24, 2.08), 112, True, note="stubby iron shard blade arm"),
+    PartSpec("Torso", "Torso", (0.0, 0.0, 1.45), (-0.72, -0.44, 0.72), (0.72, 0.44, 2.25), 264, True, note="chunky notched monolith core matching HollowSentinel shoulders (6 beveled boxes x 44 tris)"),
+    PartSpec("Head", "Head", (0.0, -0.06, 2.28), (-0.38, -0.34, 2.15), (0.38, 0.30, 2.90), 88, True, note="low notched brow wedge, no crown (2 beveled boxes x 44 tris)"),
+    PartSpec("LeftArm", "LeftArm", (-0.86, -0.05, 1.85), (-1.06, -0.32, 0.78), (-0.64, 0.24, 2.08), 88, True, note="stubby iron shard blade arm; Blender -X maps to game RightArm (striking arm) after 180 deg Y turn"),
+    PartSpec("RightArm", "RightArm", (0.86, -0.05, 1.85), (0.64, -0.32, 0.78), (1.06, 0.24, 2.08), 88, True, note="stubby iron shard blade arm; Blender +X maps to game LeftArm after 180 deg Y turn"),
     PartSpec("LeftLeg", "LeftLeg", (-0.34, 0.0, 0.78), (-0.56, -0.28, 0.00), (-0.12, 0.28, 0.86), 88, True, note="grounded stone foot resting strictly at Z=0.000"),
     PartSpec("RightLeg", "RightLeg", (0.34, 0.0, 0.78), (0.12, -0.28, 0.00), (0.56, 0.28, 0.86), 88, True, note="grounded stone foot resting strictly at Z=0.000"),
     PartSpec("Chest", "Chest", (0.0, -0.42, 1.56), (-0.10, -0.48, 1.18), (0.10, -0.34, 1.94), 12, False, True, "#A7B4C2", "vertical cold Neon sternum slit"),
-    PartSpec("WeaponGlow", "RightArm", (0.86, -0.05, 1.85), (0.78, -0.36, 0.82), (1.04, 0.08, 1.38), 24, False, False, "#FFFFFF", "untextured pure-white tell strip; tint pale blue #78A0FF on attack"),
+    PartSpec("WeaponGlow", "LeftArm", (-0.86, -0.05, 1.85), (-1.04, -0.36, 0.82), (-0.78, 0.08, 1.38), 12, False, False, "#FFFFFF", "untextured pure-white tell strip on Blender LeftArm (-X = game RightArm after 180 deg Y turn, matching HollowSentinel #109); tint pale blue #78A0FF on attack"),
 )
 
 
@@ -126,13 +126,24 @@ def blockout_summary() -> dict[str, Any]:
     return {
         "assetId": "sentinel_shardling_v1",
         "displayName": "SentinelShardling v1 (Floor 5 HollowSentinel Minion)",
-        "status": "EXECUTABLE_SCRIPT_UNTESTED_IN_BLENDER",
+        "status": "BLENDER_5_3_1_BASELINE_PASS_WEAPONGLOW_MIRROR_UPDATED",
         "facingBlender": "-Y",
         "units": "1 Blender unit = 1 Roblox stud (Z up)",
-        "heightStuds": 2.90,
+        "heightStuds": 2.88,
         "widthStuds": 2.12,
         "feetMinZ": round(min_z, 4),
         "plannedTriangles": total_tris,
+        "measuredTrianglesBaseline": 728,
+        "baselineBuild": {
+            "commit": "adde336b6a333d3a8382c78a3e6f4f1432aaf40f",
+            "blenderVersion": "5.3.1",
+            "measuredBy": "Claude (#8176524994)",
+            "measuredTriangles": 728,
+            "measuredFeetMinZ": 0.0,
+            "measuredHeightStuds": 2.88,
+            "measuredParts": 8,
+            "postBaselineFix": "Moved WeaponGlow from X=+0.86 (Blender RightArm / game LeftArm) to X=-0.86 (Blender LeftArm / game RightArm)",
+        },
         "triangleBudget": TRIANGLE_BUDGET,
         "textureBudget": TEXTURE_BUDGET,
         "palette": PALETTE,
@@ -142,7 +153,7 @@ def blockout_summary() -> dict[str, Any]:
             "spawn": "coalesces upward from floor shard ring (0.45 s rise, pale-blue dust)",
             "idle": "low compact hunched hover-bob, chest slit steady #A7B4C2",
             "move": "quick choppy march/skitter leaning 14 deg forward",
-            "attack": "raises right blade arm tinting WeaponGlow #78A0FF -> short single chop (clear telegraph, NO yellow/gold)",
+            "attack": "raises striking right arm (Blender LeftArm at X=-0.86 -> game RightArm after 180 deg Y turn) tinting WeaponGlow #78A0FF -> short single chop (clear telegraph, NO yellow/gold)",
             "defeat": "splits cleanly into 2-3 cooling slate shards, fades to ash (zero corpse clutter)",
         },
     }
@@ -362,7 +373,7 @@ def _build_shardling(mats: dict[str, Any], col: Any) -> list[Any]:
     objs.append(_finalize_obj("Chest", bm, (mats["chest"],), col))
 
     bm = bmesh.new()
-    _add_box(bm, (0.86, -0.16, 1.08), (0.32, 0.48, 0.52), (0.18, 0.0, 0.0), mat_idx=0)
+    _add_box(bm, (-0.86, -0.16, 1.08), (0.32, 0.48, 0.52), (0.18, 0.0, 0.0), mat_idx=0)
     objs.append(_finalize_obj("WeaponGlow", bm, (mats["glow"],), col))
     return objs
 

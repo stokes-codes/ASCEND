@@ -72,6 +72,22 @@ def main() -> None:
     if parts["Chest"]["textured"] or parts["WeaponGlow"]["textured"]:
         fail("Chest and WeaponGlow must stay untextured for Roblox runtime tinting")
 
+    # Handedness check: model faces -Y in Blender and rotates 180 deg Y in-game,
+    # so striking game RightArm is Blender LeftArm at X = -0.86 (matching HollowSentinel #109).
+    wg = parts["WeaponGlow"]
+    if wg["parentLimb"] != "LeftArm":
+        fail(f"WeaponGlow parentLimb={wg['parentLimb']} != 'LeftArm' (game RightArm)")
+    if wg["pivotBlender"][0] != -0.86:
+        fail(f"WeaponGlow pivotBlender[0]={wg['pivotBlender'][0]} != -0.86")
+    if wg["bboxMaxBlender"][0] >= 0.0:
+        fail(f"WeaponGlow bboxMaxBlender[0]={wg['bboxMaxBlender'][0]} must be < 0.0")
+    if "(-0.86, -0.16, 1.08)" not in src or "(0.86, -0.16, 1.08)" in src:
+        fail("WeaponGlow box center in _build_shardling must be (-0.86, -0.16, 1.08)")
+    if s["measuredTrianglesBaseline"] != 728 or s["plannedTriangles"] != 728:
+        fail(f"triangle baseline mismatch: planned={s['plannedTriangles']} baseline={s['measuredTrianglesBaseline']}")
+    if s["heightStuds"] != 2.88:
+        fail(f"heightStuds={s['heightStuds']} != 2.88 (Blender 5.3.1 measured baseline)")
+
     # Ensure zero yellow/gold warning colors (#EBC86E / #F5C542)
     for bad in ("#EBC86E", "#F5C542"):
         if bad.lower() in src.lower():
