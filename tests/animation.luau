@@ -852,6 +852,12 @@ test("the halves of the enemy part along the slash, fall and fade", function()
     local slow = FinishMotion.sample(FinishMotion.SLOW, false).clock
     check(FinishMotion.piece(slow, 1).fade < 0.2, "still there in the slow motion")
     check(FinishMotion.piece(slow, 1).across > 1.4, "and visibly apart")
+    -- Roblox stops drawing the glow of a part that turns see-through, so it has to be gone by then.
+    for step = 0, 100 do
+        local now = FinishMotion.piece(finish * step / 100, 1)
+        check(now.fade == 0 or now.glow == 0, "the glow is cut off")
+    end
+    check(FinishMotion.piece(slow, 1).glow > 0.6 and FinishMotion.piece(0, 1).glow == 1, "glows through the slow motion")
     local early = FinishMotion.sample(0.3, false).clock
     check(FinishMotion.piece(early, 1).across > 0.7, "already apart while the slash is still there")
 end)

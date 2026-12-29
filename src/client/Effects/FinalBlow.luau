@@ -202,11 +202,11 @@ local function step(now: number): number
     end
     local outline = current.outline
     if outline then
-        local gone = FinishMotion.piece(look.clock, 1).fade
+        local glow = FinishMotion.piece(look.clock, 1).glow
         -- White-hot with the slash, then ember.
         outline.FillColor = EMBER:Lerp(WHITE, look.slash)
-        outline.FillTransparency = 1 - (0.45 + 0.5 * look.slash) * (1 - gone)
-        outline.OutlineTransparency = gone
+        outline.FillTransparency = 1 - (0.45 + 0.5 * look.slash) * glow
+        outline.OutlineTransparency = 1 - glow
     end
     for _, item in current.pieces do
         local moved = FinishMotion.piece(look.clock, item.side)
