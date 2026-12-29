@@ -14,7 +14,7 @@ export type Armor = {
 export type Boost = { dealt: number, taken: number }
 
 local LEVEL_POWER = 0.03
-local LEVEL_POWER_MOST = 0.15
+local LAST_LEVEL = 100
 
 local chests: { Chest } = {
     { id = "cinder-cache", name = "Cinder Cache", price = 80, armorId = "ashen_guard" },
@@ -54,7 +54,7 @@ local function chestById(id: string): Chest?
 end
 
 local function levelPower(level: number): number
-    return math.min(LEVEL_POWER_MOST, LEVEL_POWER * math.max(level - 1, 0))
+    return LEVEL_POWER * math.clamp(level - 1, 0, LAST_LEVEL - 1)
 end
 
 -- What to multiply damage with, dealt and taken.

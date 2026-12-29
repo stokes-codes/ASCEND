@@ -40,6 +40,8 @@ export type Hooks = {
     getTargetPosition: (encounterId: string) -> vector?,
     -- Whether that player used a combat action in this encounter. Without it, only walking wakes distant enemies.
     hasTargetActed: ((encounterId: string) -> boolean)?,
+    -- Whether that player still has to learn the game (shared/FirstRun).
+    isLearning: ((encounterId: string, floor: number) -> boolean)?,
     hitTarget: (encounterId: string, amount: number, sourceId: string, canParry: boolean) -> (),
     onTell: (encounterId: string, tell: Tell) -> (),
     -- C18: fires once, after the last wave has spawned and every enemy is dead. It may clear the encounter.
@@ -140,8 +142,9 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         return points[number]
     end
 
-    local function addEnemy(encounter: Encounter, archetypeId: string, point: vector)
+    local function addEnemy(encounter: Encounter, archetypeId: string, point: vector, share: number?)
         local kind = Kinds[archetypeId]
+        local health = math.round(kind.maxHealth(encounter.floor) * (share or 1))
         encounter.enemiesSpawned += 1
         local id = `{encounter.id}:{encounter.enemiesSpawned}`
         world.spawnBody(id, archetypeId, point)
@@ -150,8 +153,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             id = id,
             archetypeId = archetypeId,
             kind = kind,
-            health = kind.maxHealth(encounter.floor),
-            maxHealth = kind.maxHealth(encounter.floor),
+            health = health,
+            maxHealth = health,
             brain = kind.new(id, encounter.senses, world.now(), encounter.floor),
         })
     end
@@ -164,10 +167,11 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             table.insert(free, number)
         end
         local wave = encounter.waves[encounter.wavesSpawned]
+        encounter.senses.pressure = wave.pressure or encounter.senses.pressure
         for index = 1, wave.count do
             local slot = if wave.slots then wave.slots[index] else nil
             local archetypeId = if slot then slot.kind else DEFAULT_KIND
-            addEnemy(encounter, archetypeId, takeSpawnPoint(encounter, points, free, if slot then slot.places else nil))
+            addEnemy(encounter, archetypeId, takeSpawnPoint(encounter, points, free, if slot then slot.places else nil), wave.health)
         end
     end
 
@@ -253,9 +257,10 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             end
             return attacks
         end
-        return {
+        local senses: Senses
+        senses = {
             body = world,
-            target = nil,
+            target = nil :: vector?,
             velocity = vector.zero,
             pressure = pressure,
             sideOf = function(enemyId: string): number
@@ -279,7 +284,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
                     end
                 end
                 return now >= (tellReadyAt[tellId] or -math.huge)
-                    and (NO_ATTACK[tellId] or attacksInAir() < pressure.together)
+                    and (NO_ATTACK[tellId] or attacksInAir() < senses.pressure.together)
             end,
             tell = function(enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?)
                 local now = world.now()
@@ -307,6 +312,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
                 end
             end,
         }
+        return senses
     end
 
     local function flatDistance(from: vector, to: vector): number
@@ -425,7 +431,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         elseif encounters[encounterId] then
             return { ok = false, reason = "Duplicate" }
         end
-        local authored = Tuning.encounters[floor]
+        local isLearning = hooks.isLearning ~= nil and hooks.isLearning(encounterId, floor)
+        local authored = if isLearning then Tuning.firstRun else Tuning.encounterAt(floor)
         if not authored then
             return { ok = false, reason = "Unavailable" }
         end
@@ -454,7 +461,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             enemies = {},
             enemiesSpawned = 0,
             coming = nil,
-            senses = newSenses(encounterId, random, (pressures or Tuning.pressure)[floor] or Tuning.calm),
+            senses = newSenses(encounterId, random, if pressures then pressures[floor] or Tuning.calm else Tuning.pressureAt(floor)),
             seenTime = world.now(),
             random = random,
         }

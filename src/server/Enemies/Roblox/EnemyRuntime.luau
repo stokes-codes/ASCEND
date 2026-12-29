@@ -38,6 +38,8 @@ export type Hooks = {
     getEncounterPlayer: (encounterId: string) -> Player?,
     -- Optional. Without it, only walking wakes distant enemies.
     hasPlayerActed: ((encounterId: string) -> boolean)?,
+    -- Optional. Without it everybody gets the normal floors.
+    isLearning: ((player: Player, floor: number) -> boolean)?,
     hitPlayer: (player: Player, amount: number, sourceId: string, canParry: boolean) -> (),
     onTell: (encounterId: string, tell: EnemyService.Tell) -> (),
     onCleared: (encounterId: string) -> (),
@@ -351,6 +353,10 @@ local function create(hooks: Hooks): Runtime
             return if player then getRootPosition(player) :: any else nil
         end,
         hasTargetActed = hooks.hasPlayerActed,
+        isLearning = function(encounterId: string, floor: number): boolean
+            local player = hooks.getEncounterPlayer(encounterId)
+            return player ~= nil and hooks.isLearning ~= nil and hooks.isLearning(player, floor)
+        end,
         hitTarget = function(encounterId: string, amount: number, sourceId: string, canParry: boolean)
             local player = hooks.getEncounterPlayer(encounterId)
             if player then

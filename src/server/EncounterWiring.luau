@@ -3,6 +3,7 @@
 local CombatWiring = require(script.Parent.CombatWiring)
 local EnemyRuntime = require(script.Parent.Enemies.Roblox.EnemyRuntime)
 local EnemyService = require(script.Parent.Enemies.EnemyService)
+local FirstRun = require(game:GetService("ReplicatedStorage").ASCEND.FirstRun)
 
 export type Dependencies = CombatWiring.CommonDependencies & {
     getSpawnPoints: (string, number) -> {Vector3},
@@ -25,6 +26,9 @@ local function create(deps: Dependencies)
         end,
         hasPlayerActed = function(id)
             return combat.hasActed(id)
+        end,
+        isLearning = function(player, floor)
+            return FirstRun.isLearning(deps.data.GetProfile(player), floor)
         end,
         hitPlayer = function(player, amount, sourceId, canParry)
             combat.hitPlayer(player, amount, sourceId, canParry)

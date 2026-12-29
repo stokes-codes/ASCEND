@@ -75,9 +75,9 @@ for number, title in titles do
         local away = math.sqrt((spawn[1] - plan.entry[1]) ^ 2 + (spawn[3] - plan.entry[3]) ^ 2)
         assert(away >= Enemies.minSpawnDistance, `{label} is {away} studs from the entrance`)
     end
-    -- The way up stands on the ground, free of blocks, and nobody arrives in it. Nothing is above Floor 5.
+    -- The way up stands on the ground, free of blocks, and nobody arrives in it.
     local gate = Gates[number]
-    assert((gate ~= nil) == (number < 5), `floor {number} has the wrong gate`)
+    assert(gate ~= nil, `floor {number} has no gate`)
     if gate then
         local under, free = look(gate)
         assert(under and math.abs(under - gate[2]) < 0.001, `the gate of floor {number} is not on the ground`)

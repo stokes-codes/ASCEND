@@ -10,7 +10,7 @@ local function brightness(rgb: Theme.Rgb): number
 	return 0.2126 * channel(rgb[1]) + 0.7152 * channel(rgb[2]) + 0.0722 * channel(rgb[3])
 end
 
--- DisplayOrder sits above the combat HUD and under DefeatScreen / the impact frame.
+-- DisplayOrder sits above the combat HUD and under DefeatScreen.
 assert(CutsceneOverlay.displayOrder() > 0)
 assert(CutsceneOverlay.displayOrder() < 50)
 assert(CutsceneOverlay.displayOrder() < 100)

@@ -7,6 +7,7 @@ local Gear = require(ReplicatedStorage.ASCEND.Gear)
 local GearLayout = require(script.Parent.GearLayout)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
 local GearState = require(script.Parent.GearState)
+local UIState = require(script.Parent.Slice0UIState)
 local Theme = require(script.Parent.Slice0UITheme)
 
 export type Shown = GearState.View & {
@@ -193,7 +194,9 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
         local power = Gear.levelPower(shown.level)
         level.Text = GearState.levelLine(shown.level, power, shown.maxMana)
         message.Text = shown.message
-            or GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - power)
+            or (if UIState.isMaxLevel(shown.level, shown.xpToNextLevel)
+                then "MAX LEVEL"
+                else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - power))
         message.TextColor3 = ink(if shown.message then "ivory" else "silver")
         for index, card in cards do
             local chest = Gear.chests[index]

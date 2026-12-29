@@ -2,10 +2,9 @@
 -- Slice 0 enemy values from docs/SLICE_0_VERTICAL_SLICE.md, and the waves of Floors 2 to 5. Server only.
 -- Times are seconds, distances are studs, arcs are full angles in degrees.
 -- places are the spawn points of the room this enemy may take, by number. Without them it takes any.
+local Climb = require("../Tower/Climb")
+
 export type Slot = { kind: string, places: { number }? }
--- Without slots a wave is Hollow Stalkers.
-export type Wave = { count: number, spawnAfter: number, slots: { Slot }? }
-export type Encounter = { waves: { Wave } }
 -- How hard the enemies of one floor push. Health, damage and warning times are not in here.
 export type Pressure = {
     -- The wait between two attacks of one enemy. Without it each kind uses its own.
@@ -21,7 +20,13 @@ export type Pressure = {
     -- Without these a Stalker uses its own.
     stalkerSpeed: number?,
     lungeCooldown: number?,
+    -- How many times longer a Stalker warns. Without it 1.
+    warning: number?,
 }
+-- Without slots a wave is Hollow Stalkers. `pressure` holds from this wave on, instead of the floor's, and `health` is a
+-- multiplier.
+export type Wave = { count: number, spawnAfter: number, slots: { Slot }?, pressure: Pressure?, health: number? }
+export type Encounter = { waves: { Wave } }
 
 -- A wave arrives spawnAfter seconds into the encounter, or as soon as every earlier enemy is dead.
 local floorOne: Encounter = {
@@ -64,6 +69,8 @@ local encounters: { [number]: Encounter } = {
     [5] = mixed(0, { slot("HollowSentinel", 1) }),
 }
 
+-- For a floor without its own: the documented numbers and nothing extra.
+local calm: Pressure = table.freeze({ chain = 0, lead = 0, flank = 0, together = math.huge }) :: any
 -- Provisional: every number here. Joshua found Floors 1 to 4 too easy with the documented ones.
 local function pressure(idleMin: number, idleMax: number, chain: number, lead: number, flank: number, together: number, stalkerSpeed: number, lungeCooldown: number): Pressure
     return table.freeze({
@@ -78,12 +85,65 @@ local pressures: { [number]: Pressure } = {
     [4] = pressure(0.40, 0.70, 0.35, 0.8, 1.0, 2, 16, 5),
 }
 
+-- Floors above 5 --
+-- The room's own waves, and then some of them again. They come by the clock, so a slow fight gets crowded.
+local AGAIN_AFTER = 14
+local function encounterAt(floor: number): Encounter?
+    if floor <= Climb.BUILT or floor > Climb.TOP then
+        return encounters[floor]
+    end
+    local waves = table.clone(encounters[Climb.roomOf(floor)].waves)
+    local own, last = #waves, waves[#waves].spawnAfter
+    for extra = 1, Climb.extraWaves(floor) do
+        local wave = table.clone(waves[(extra - 1) % own + 1])
+        wave.spawnAfter = last + AGAIN_AFTER * extra
+        table.insert(waves, wave)
+    end
+    return { waves = waves }
+end
+
+-- From Floor 4's pressure to the hardest at Floor 70. Warnings keep their length on every floor: the design documents
+-- say a higher floor must not be harder to read.
+local PEAK = 70
+local PEAK_PRESSURE = pressure(0.25, 0.45, 0.60, 1.0, 1.0, 3, 17, 3.5)
+local function pressureAt(floor: number): Pressure?
+    if floor <= Climb.BUILT or floor > Climb.TOP then
+        return pressures[floor]
+    end
+    local from, to = pressures[4], PEAK_PRESSURE
+    local part = math.clamp((floor - Climb.BUILT) / (PEAK - Climb.BUILT), 0, 1)
+    local function mix(low: any, high: any): number
+        return low + (high - low) * part
+    end
+    return pressure(
+        mix((from.idle :: any).min, (to.idle :: any).min), mix((from.idle :: any).max, (to.idle :: any).max),
+        mix(from.chain, to.chain), mix(from.lead, to.lead), 1, math.floor(mix(from.together, to.together) + 1e-6),
+        mix(from.stalkerSpeed, to.stalkerSpeed), mix(from.lungeCooldown, to.lungeCooldown)
+    )
+end
+
+-- The first floor of somebody who has never cleared one: one Stalker to learn on, in slow motion, then two groups at
+-- a time that work up to the normal speed. Each comes when the one before is dead. Provisional numbers.
+local function lesson(count: number, warning: number, idle: number, health: number): Wave
+    return table.freeze({
+        count = count, spawnAfter = math.huge, health = health,
+        pressure = table.freeze({
+            idle = table.freeze({ min = idle, max = idle + 0.4 }) :: any,
+            chain = 0, lead = 0, flank = 0, together = 1, stalkerSpeed = 10, lungeCooldown = 9, warning = warning,
+        }) :: any,
+    }) :: any
+end
+
 return table.freeze({
-    pressure = table.freeze(pressures),
-    -- For a floor without its own: the documented numbers and nothing extra.
-    calm = table.freeze({
-        chain = 0, lead = 0, flank = 0, together = math.huge,
+    firstRun = table.freeze({
+        waves = table.freeze({ lesson(1, 4, 1, 4), lesson(2, 2, 0.9, 1), lesson(2, 1, 0.7, 1) }) :: any,
     }) :: any,
+    pressure = table.freeze(pressures),
+    pressureAt = function(floor: number): Pressure
+        return pressureAt(floor) or calm
+    end,
+    calm = calm,
+    encounterAt = encounterAt,
     -- From one blow to the warning of the second. Long enough to see the first.
     chainGap = 0.25,
     -- How far outside a swipe the player may be and still get the second one.

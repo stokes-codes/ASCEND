@@ -1,6 +1,6 @@
 --!strict
--- Plays the short scenes, on this screen only, each once per visit: waking up in the Sanctuary, the first look at Floor 1
--- and the rise of the Hollow Sentinel. The server is not told and does not wait, so a scene must never keep a player from
+-- Plays the short scenes, on this screen only, each once per visit: waking up in the Sanctuary, the roll for a power, the
+-- first look at Floor 1 and the rise of the Hollow Sentinel. The server is not told and does not wait, so a scene must never keep a player from
 -- their fight: Skip, a combat key, a hit, or the end of the fight gives the camera back.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,6 +12,8 @@ local Workspace = game:GetService("Workspace")
 local CutsceneOverlay = require(script.Parent.Parent.UI.CutsceneOverlay)
 local CutsceneShots = require(script.Parent.Parent.Effects.CutsceneShots)
 local KeeperWalk = require(script.Parent.Parent.Effects.KeeperWalk)
+local PowerRoll = require(script.Parent.Parent.Effects.PowerRoll)
+local RollMotion = require(script.Parent.Parent.Effects.RollMotion)
 
 local STEP, HOLD = "ASCENDCutscene", "ASCENDCutsceneHold"
 local REMOTE_TIMEOUT = 10
@@ -32,8 +34,16 @@ local LATEST = 1
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
 local ASK_SECONDS, ASK_TIMES = 2.2, 6
+-- Joshua, 2026-12-29: "make rolls always give you flame (for now)". The server decides whether it accepts it.
+local ROLLED = "Flame"
+-- Somebody who does not press gets their roll after this long.
+local ROLL_WAIT = 10
 -- Under the bars and Skip.
 local DARK_ORDER = 39
+-- What the words at the altar say: E, a click, a tap, or X on a controller.
+local ROLL_KEYS = { [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonX] = true }
+-- After this long without an answer the menu comes back, so nobody is stuck without a power.
+local POWER_WAIT = 3
 -- A scene that holds the player still is not ended by the keys they walk with.
 local WALK_KEYS = {
     [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true,
@@ -57,7 +67,6 @@ type Scene = {
 type Playing = {
     scene: Scene, startedAt: number, startAt: Vector3,
     character: Model, root: BasePart, humanoid: Humanoid,
-    hud: ScreenGui?,
     camera: Camera, cameraType: Enum.CameraType, connections: { RBXScriptConnection },
 }
 
@@ -85,11 +94,36 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     local settle = onSettle or function() end
     local overlay: CutsceneOverlay.CutsceneOverlayHandle? = nil
     local playing: Playing? = nil
+    local hiddenHud: ScreenGui? = nil
+    -- The power the server says you have, and until when the menu waits for that answer. The menu would ask for it again.
+    local power: string?, powerDue = nil, 0
     local floor, fighting = 0, false
     -- The server's number. Hits in a fight never change Humanoid.Health.
     local health: number? = nil
     -- Once per visit to the game. A retry goes straight to the fight.
     local seen: { [string]: boolean } = {}
+
+    local function hideHud()
+        local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        local hud = if playerGui then playerGui:FindFirstChild(HUD) else nil
+        if hud and hud:IsA("ScreenGui") and hud.Enabled then
+            hud.Enabled = false
+            hiddenHud = hud
+        end
+    end
+
+    local function showHud()
+        -- Not before this key press is over: the menu would take the Return that skipped the scene as its own.
+        task.defer(function()
+            while not playing and not power and os.clock() < powerDue do
+                task.wait()
+            end
+            if not playing and hiddenHud then
+                hiddenHud.Enabled = true
+                hiddenHud = nil
+            end
+        end)
+    end
 
     local function finish()
         local current = playing
@@ -107,9 +141,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if overlay then
             overlay.hide()
         end
-        if current.hud then
-            current.hud.Enabled = true
-        end
+        showHud()
         -- Leave it alone if something else took the camera in the meantime.
         if current.camera.CameraType == Enum.CameraType.Scriptable then
             current.camera.CameraType = current.cameraType
@@ -158,19 +190,14 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if playing or not camera or not shown or not character or not root or not humanoid then
             return false
         end
-        local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-        local hud = playerGui and playerGui:FindFirstChild(HUD)
         local current: Playing = {
             scene = scene, startedAt = os.clock(), startAt = root.Position,
             character = character, root = root, humanoid = humanoid,
             camera = camera, cameraType = camera.CameraType, connections = {},
-            hud = if hud and hud:IsA("ScreenGui") and hud.Enabled then hud else nil,
         }
         playing = current
         camera.CameraType = Enum.CameraType.Scriptable
-        if current.hud then
-            current.hud.Enabled = false
-        end
+        hideHud()
         shown.show({ title = scene.title, subtitle = scene.subtitle, onSkip = finish })
         if not scene.patient then
             table.insert(current.connections, UserInputService.InputBegan:Connect(function(input, processed)
@@ -308,12 +335,105 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         return gui, sheet
     end
 
+    local function choosePower(power: string)
+        local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+        local network = ascend and ascend:FindFirstChild("Network")
+        local remote = network and network:FindFirstChild("ChoosePower")
+        if remote and remote:IsA("RemoteEvent") then
+            remote:FireServer({ powerId = power })
+        end
+    end
+
+    local function rollPrompt(): string
+        local input = UserInputService:GetLastInputType()
+        if input == Enum.UserInputType.Touch then
+            return "Tap to roll"
+        elseif string.find(input.Name, "Gamepad", 1, true) then
+            return "Press X to roll"
+        end
+        return "Press E or click to roll"
+    end
+
+    -- The scene stands still at RollMotion.READY until the press. Skip gives the same power without the show.
+    local function enterRoll(middle: CFrame, onDone: () -> ())
+        local character, root = getBody()
+        local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        if fighting or not character or not root or not playerGui then
+            onDone()
+            showHud()
+            return
+        end
+        local scenery, reduced = CutsceneShots.Roll, GuiService.ReducedMotionEnabled
+        local pad, altar = scenery.pad, scenery.altar
+        root.CFrame = middle * CFrame.new(pad.x, middle:PointToObjectSpace(root.Position).Y, pad.z)
+        local wheel = PowerRoll.new(middle * CFrame.new(altar.x, 0, altar.z), ROLLED, playerGui)
+        local startedAt, rolledAt = os.clock(), nil :: number?
+        local pressed, asked, said = false, false, nil :: string?
+        local function ask()
+            if not asked and not power then
+                asked = true
+                powerDue = os.clock() + POWER_WAIT
+                choosePower(ROLLED)
+            end
+        end
+        local connection = UserInputService.InputBegan:Connect(function(input, processed)
+            local kind = input.UserInputType
+            local isPress = ROLL_KEYS[input.KeyCode] or kind == Enum.UserInputType.MouseButton1
+                or kind == Enum.UserInputType.Touch
+            if isPress and not processed and os.clock() - startedAt > INPUT_GRACE then
+                pressed = true
+            end
+        end)
+        local function age(): number
+            local now = os.clock()
+            local waited = now - startedAt
+            if not rolledAt and waited >= RollMotion.READY and (pressed or waited >= ROLL_WAIT) then
+                rolledAt = now
+            end
+            return if rolledAt then RollMotion.READY + now - rolledAt else math.min(waited, RollMotion.READY)
+        end
+        local function done()
+            connection:Disconnect()
+            wheel.close()
+            ask()
+            onDone()
+        end
+        local isShown = play({
+            title = "", subtitle = "", shots = scenery.shots, frame = middle,
+            age = age, holds = true, patient = true, still = reduced,
+            isOver = function()
+                return fighting
+            end,
+            step = function(time: number)
+                wheel.step(time, rollPrompt())
+                if time >= RollMotion.LAND then
+                    ask()
+                end
+                local line = CutsceneShots.lineAt(scenery.lines, time)
+                local text = if line then line.text else ""
+                if text ~= said and overlay then
+                    said = text
+                    overlay.setSubtitle(text, if line then line.speaker else nil)
+                end
+            end,
+            done = done,
+        })
+        if not isShown then
+            connection:Disconnect()
+            wheel.close()
+            onDone()
+            showHud()
+        end
+    end
+
     local function enterOpening()
         local reduced = GuiService.ReducedMotionEnabled
         local opening = CutsceneShots.Opening
         local dark, sheet = makeDark()
         local deadline = os.clock() + OPENING_SECONDS
         while not fighting do
+            -- The menu works behind the dark too, and a key would press it.
+            hideHud()
             local _, root = getBody()
             local middle = KeeperWalk.findMiddle()
             local keeper = if root then KeeperWalk.find() else nil
@@ -327,9 +447,11 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                 local function done()
                     dark:Destroy()
                     settle()
-                    if keeper then
-                        keeper.leave(reduced or fighting)
-                    end
+                    enterRoll(middle, function()
+                        if keeper then
+                            keeper.leave(reduced or fighting)
+                        end
+                    end)
                 end
                 local isShown = play({
                     title = "", subtitle = "", shots = opening.shots, frame = middle,
@@ -362,6 +484,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             task.wait()
         end
         dark:Destroy()
+        showHud()
     end
 
     local function once(name: string, enter: () -> ())
@@ -395,6 +518,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if health and update.health < health then
             finish()
         end
+        power = if type(update.powerId) == "string" then update.powerId else nil
         -- Only the first report tells whether somebody is new.
         if health == nil and not fighting and CutsceneShots.isNewcomer(update) then
             once("Opening", enterOpening)

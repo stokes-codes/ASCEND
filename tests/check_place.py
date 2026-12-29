@@ -47,7 +47,7 @@ def scripts(node, path=()):
 
 
 # Inspect every descendant, including copies that did not come from src/server.
-allowed = {("ReplicatedStorage", "ASCEND", name) for name in ("Config", "Gear", "Lifecycle", "Types")}
+allowed = {("ReplicatedStorage", "ASCEND", name) for name in ("Config", "FirstRun", "Gear", "Lifecycle", "Types")}
 # Names alone miss a server file copied over a permitted shared module.
 server_sources = {
     file.read_text(encoding="utf-8").strip(): file.relative_to(root)

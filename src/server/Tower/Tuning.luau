@@ -1,6 +1,8 @@
 --!strict
 -- Run values from docs/SLICE_0_VERTICAL_SLICE.md, and from docs/MILESTONE_1_FIVE_FLOOR.md for Floors 2 to 5.
 -- Server only. Times are seconds.
+local Climb = require("./Climb")
+
 export type Floor = { encounter: string, xp: number, gold: number }
 
 local floors: { [number]: Floor } = {
@@ -11,8 +13,27 @@ local floors: { [number]: Floor } = {
     [5] = table.freeze({ encounter = "F5-SentinelWell", xp = 120, gold = 100 }) :: any,
 }
 
+-- The floors above are paid like their room, with more XP for more waves and higher floors. The numbers give one level per
+-- floor, and stay under the largest single grant (Data/Tuning.maxGrant).
+local BASE_XP: { [number]: number } = { [2] = 170, [3] = 180, [4] = 190 }
+local XP_PER_FLOOR, XP_PER_WAVE = 0.03, 0.05
+local function floorAt(floor: number): Floor?
+    if floor <= Climb.BUILT or floor > Climb.TOP then
+        return floors[floor]
+    end
+    local room = Climb.roomOf(floor)
+    return {
+        encounter = `F{floor}-Climb`,
+        xp = math.round(BASE_XP[room] * (1 + XP_PER_FLOOR * (floor - 1)) * (1 + XP_PER_WAVE * Climb.extraWaves(floor))),
+        gold = floors[room].gold,
+    }
+end
+
 return table.freeze({
     floors = table.freeze(floors),
+    floorAt = floorAt,
+    -- Where a run begins. Only a test copy changes it.
+    firstFloor = 1,
     -- A win on this floor ends the run. 1 is Slice 0: Floors 2 to 5 wait for the owner's go.
     lastFloor = 1,
     -- From a win to the next floor. Not approved yet.

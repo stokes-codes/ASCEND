@@ -1,6 +1,6 @@
 --!strict
 -- The kill that clears a floor, on this screen only: the fight stays in view, turns dark violet and slows down while
--- one slash cuts the last enemy apart. FinishMotion has the timing. Nothing here touches the server's rules.
+-- one slash cuts the last enemy apart. A defeat gets the same light and slash, but the player stays whole. FinishMotion has the timing. Nothing here touches the server's rules.
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -123,7 +123,8 @@ local function cut(current: Playing)
 end
 
 -- `at` is where the last enemy stood. The models may already be gone, then only the light and the slash are left.
-local function start(models: { Model }, at: Vector3)
+-- `victim` glows and is not cut.
+local function start(models: { Model }, at: Vector3, victim: Model?)
     stop()
     local camera, playerGui = Workspace.CurrentCamera, Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
     if not camera or not playerGui then
@@ -166,7 +167,7 @@ local function start(models: { Model }, at: Vector3)
     outline.OutlineColor = EMBER
     -- Seen through the player, who usually stands in front of it.
     outline.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-    outline.Adornee = folder
+    outline.Adornee = victim or folder
     outline.Parent = folder
     current.outline = outline
 end

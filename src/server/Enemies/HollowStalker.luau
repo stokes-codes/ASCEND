@@ -104,8 +104,9 @@ end
 
 local function beginAttack(stalker: Stalker, senses: Senses, pose: Pose, target: vector, isLunge: boolean, now: number)
     local lunge = Tuning.Lunge
+    local warning = pressureOf(senses).warning or 1
     local aimed = if isLunge
-        then Reach.ahead(target, senses.velocity, lunge.windup + lunge.duration / 2, pressureOf(senses).lead)
+        then Reach.ahead(target, senses.velocity, lunge.windup * warning + lunge.duration / 2, pressureOf(senses).lead)
         else target
     local offset = aimed - pose.position
     local flat = vector.create(offset.x, 0, offset.z)
@@ -120,9 +121,9 @@ local function beginAttack(stalker: Stalker, senses: Senses, pose: Pose, target:
     senses.body.face(stalker.id, stalker.aim)
     if isLunge then
         stalker.lungeReadyAt = now + (pressureOf(senses).lungeCooldown or lunge.cooldown)
-        beginTell(stalker, senses, "Lunge", "StalkerLunge", Tuning.Lunge.windup, now)
+        beginTell(stalker, senses, "Lunge", "StalkerLunge", lunge.windup * warning, now)
     else
-        beginTell(stalker, senses, "Swipe", "StalkerSwipe", Tuning.Swipe.windup, now)
+        beginTell(stalker, senses, "Swipe", "StalkerSwipe", Tuning.Swipe.windup * warning, now)
     end
 end
 

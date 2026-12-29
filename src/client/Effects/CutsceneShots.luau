@@ -94,6 +94,42 @@ local opening = {
     } :: { Line },
 }
 
+-- From the middle of the Sanctuary's floor, like the opening. The player stands at the altar and rolls for a power.
+-- The first shot ends when RollMotion waits for the press, the second when the wheel stops.
+local roll = {
+    altar = vector.create(0, 0, 0),
+    pad = vector.create(0, 0, 5.4),
+    shots = {
+        {
+            seconds = 3,
+            from = vector.create(9.2, 5.4, 8.6),
+            to = vector.create(7, 4.5, 6.2),
+            lookFrom = vector.create(0, 3, 2),
+            lookTo = vector.create(0, 3.5, 1.8),
+        },
+        {
+            seconds = 3.4,
+            from = vector.create(7, 4.5, 6.2),
+            to = vector.create(5.4, 4.3, 4.2),
+            lookFrom = vector.create(0, 3.5, 1.8),
+            lookTo = vector.create(0, 3.9, 1.2),
+        },
+        -- Past the altar to the player's face.
+        {
+            seconds = 2.9,
+            from = vector.create(-4.6, 3.6, -5.6),
+            to = vector.create(-3.8, 3.8, -6.6),
+            lookFrom = vector.create(0, 4.6, 1.4),
+            lookTo = vector.create(0, 4.8, 1.4),
+        },
+    } :: Scene,
+    -- Proposals, like the lines of the opening.
+    lines = {
+        { at = 0.25, ends = 2.95, speaker = "Keeper", text = "The altar gives one power. No one chooses it." },
+        { at = 7, ends = 9.2, speaker = "Keeper", text = "Flame. Let us see if you can hold it." },
+    } :: { Line },
+}
+
 -- The Keeper's own place, and where they stop in front of the player.
 local HOME_X, HOME_Z, STOP_X, STOP_Z = -9, -8, -2.5, 4.5
 local WALK_FROM, WALK_SECONDS = 0.8, 4.2
@@ -153,7 +189,7 @@ local function isNewcomer(update: any): boolean
 end
 
 return table.freeze({
-    CinderLanding = cinderLanding, SentinelWell = sentinelWell, Opening = opening,
+    CinderLanding = cinderLanding, SentinelWell = sentinelWell, Opening = opening, Roll = roll,
     duration = duration, sample = sample, lineAt = lineAt, darkness = darkness, keeperAt = keeperAt,
     isNewcomer = isNewcomer,
 })

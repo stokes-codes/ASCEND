@@ -11,6 +11,7 @@ export type State = {
     health: number,
     mana: number,
     maxMana: number,
+    maxHealth: number,
     dead: boolean,
     regenAt: number,
     blocking: boolean,
@@ -61,10 +62,16 @@ local function maxManaAt(level: number): number
     return math.min(rules.maxMana, rules.maxManaAtFirstLevel + rules.maxManaPerLevel * math.max(level - 1, 0))
 end
 
-local function new(now: number, maxMana: number?): State
+local function maxHealthAt(level: number): number
+    local rules = Tuning.Player
+    return rules.maxHealth + rules.maxHealthPerLevel * math.clamp(level - rules.healthGrowsFrom, 0, rules.lastLevel - rules.healthGrowsFrom)
+end
+
+local function new(now: number, maxMana: number?, maxHealth: number?): State
     return {
         clock = now,
-        health = Tuning.Player.maxHealth,
+        health = maxHealth or Tuning.Player.maxHealth,
+        maxHealth = maxHealth or Tuning.Player.maxHealth,
         mana = maxMana or Tuning.Player.maxMana,
         maxMana = maxMana or Tuning.Player.maxMana,
         dead = false,
@@ -175,7 +182,7 @@ end
 
 -- For the start of a fight. Cooldowns keep running.
 local function refill(state: State)
-    state.health = Tuning.Player.maxHealth
+    state.health = state.maxHealth
     state.mana = state.maxMana
 end
 
@@ -185,6 +192,13 @@ local function setMaxMana(state: State, maxMana: number)
         state.mana = math.min(maxMana, state.mana + math.max(0, maxMana - state.maxMana))
     end
     state.maxMana = maxMana
+end
+
+local function setMaxHealth(state: State, maxHealth: number)
+    if not state.dead then
+        state.health = math.min(maxHealth, state.health + math.max(0, maxHealth - state.maxHealth))
+    end
+    state.maxHealth = maxHealth
 end
 
 local function kill(state: State)
@@ -315,6 +329,8 @@ end
 return table.freeze({
     new = new,
     maxManaAt = maxManaAt,
+    maxHealthAt = maxHealthAt,
+    setMaxHealth = setMaxHealth,
     setMaxMana = setMaxMana,
     refill = refill,
     advance = advance,

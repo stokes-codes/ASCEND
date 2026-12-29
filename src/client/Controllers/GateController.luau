@@ -102,6 +102,18 @@ local function greet(gate: Model)
     end
 end
 
+-- The uploaded room of this floor, or of the built one it uses again. The room of the encounter `from` was the last one.
+local function isRoomShown(floor: number, from: string): boolean
+    local tower = Workspace:FindFirstChild("Tower")
+    for _, room in if tower then tower:GetChildren() else {} do
+        local number = tonumber(room:GetAttribute("Room"))
+        if number and room:GetAttribute("EncounterId") ~= from and Workspace:FindFirstChild("Floor" .. number) then
+            return true
+        end
+    end
+    return Workspace:FindFirstChild("Floor" .. floor) ~= nil
+end
+
 local function new(onEnter: (() -> ())?)
     local crossing: Crossing? = nil
     -- The win whose gate is being watched.
@@ -181,7 +193,7 @@ local function new(onEnter: (() -> ())?)
         local moved = now.movedAt
         if moved and not now.shownAt then
             local waited = clock - moved
-            if waited >= COVER_LONGEST or (waited >= COVER_SECONDS and Workspace:FindFirstChild("Floor" .. now.floor :: number)) then
+            if waited >= COVER_LONGEST or (waited >= COVER_SECONDS and isRoomShown(now.floor :: number, now.from)) then
                 arrive(now)
             end
         end

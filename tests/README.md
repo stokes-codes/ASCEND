@@ -29,6 +29,9 @@ luau tests/enemy_service.luau
 luau tests/future_enemies.luau
 luau tests/mixed_enemies.luau
 luau tests/floor_pressure.luau
+luau tests/first_run.luau
+luau tests/climb.luau
+luau tests/screen_look.luau
 luau tests/enemy_bodies.luau
 luau tests/animation.luau
 luau tests/enemy_motion.luau
@@ -46,10 +49,10 @@ python3 tests/check_solo.py
 python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
 luau tests/progression.luau
-luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
+luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
+luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau src/client/Effects/ScreenLook.luau tests/screen_look.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
 luau-analyze src/client/Art/RoomCamera.luau tests/room_camera.luau
@@ -59,7 +62,7 @@ luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/floor_pressure.luau tests/enemy_bodies.luau
-luau-analyze src/server/Tower/*.luau tests/tower_service.luau
+luau-analyze src/server/Tower/*.luau tests/tower_service.luau tests/climb.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
@@ -67,6 +70,7 @@ luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
 luau tests/art02.luau
 luau tests/gear.luau
 luau tests/gear_ui.luau
+luau tests/max_level.luau
 python3 tests/check_art02.py
 luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
 luau-analyze src/shared/Gear.luau src/client/Art/ArmorFit.luau src/client/Art/GearBoxes.luau src/client/Effects/ChestMotion.luau src/client/UI/GearLayout.luau src/client/UI/GearState.luau tests/gear_ui.luau
