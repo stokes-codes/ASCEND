@@ -508,3 +508,15 @@ reply cannot move a replacement. The optional B01 wiring fixture also rejects
 a join schedule and runs the retained callback. Only an explicit recovery
 scan after scheduler recovery restores that session. This trigger is tested
 in the fixture only. The future production composition must own the retry.
+
+### C18 Studio handoff after 7ad08de
+
+Claude reported a five-floor Studio clear, crossing death, character replacement,
+replay, and 3s and 12s saves with one player, weakened enemies and memory
+storage (Issue #7, comment 8170248743). The 12s case released the arena but
+left the Floor 1 label visible and the Sanctuary menu closed. A CLI probe fed
+Tower snapshots to Slice0UIState.isRunSnapshot and confirmed Combat was
+accepted while Securing and Returned were rejected. **Release blocker for U01.**
+After shared phase approval and the HUD patch, retest the slow save, one late
+payment, the restored menu and a fresh run. Two-client Studio, normal combat
+and devices remain pending. EnemyShapes matches Claude’s 73a1296 correction.
