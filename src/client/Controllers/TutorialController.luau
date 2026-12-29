@@ -18,9 +18,9 @@ local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
 local REMOTE_TIMEOUT = 10
 local GUI, TINT = "ASCENDTutorial", "ASCENDLesson"
-local CARD = Vector2.new(430, 84)
+local CARD = Vector2.new(430, 80)
 -- Under the floor's name.
-local CARD_Y = 0.2
+local CARD_Y = 0.165
 local PRAISE_SECONDS, END_SECONDS = 0.8, 3
 local SKILL_MANA = 22
 local TINT_SECONDS = 0.25
@@ -198,7 +198,7 @@ local function new()
         local width = if shown.key.Visible then shown.key.AbsoluteSize.X / shown.scale.Scale + 14 else 0
         shown.text.Position = UDim2.fromOffset(16 + width, 12)
         shown.text.Size = UDim2.new(1, -32 - width, 0, 48)
-        shown.note.Position = UDim2.new(0, 16 + width, 0, 58)
+        shown.note.Position = UDim2.new(0, 16 + width, 0, 53)
         shown.note.Size = UDim2.new(1, -32 - width, 0, 16)
         local view = shown.gui.AbsoluteSize
         shown.scale.Scale = math.clamp(math.min(view.X / 900, view.Y / 560), 0.72, 1.15)

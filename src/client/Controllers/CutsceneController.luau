@@ -63,7 +63,6 @@ type Scene = {
 type Playing = {
     scene: Scene, startedAt: number, startAt: Vector3,
     character: Model, root: BasePart, humanoid: Humanoid,
-    hud: ScreenGui?,
     camera: Camera, cameraType: Enum.CameraType, connections: { RBXScriptConnection },
 }
 
@@ -91,6 +90,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     local settle = onSettle or function() end
     local overlay: CutsceneOverlay.CutsceneOverlayHandle? = nil
     local playing: Playing? = nil
+    local hiddenHud: ScreenGui? = nil
     local floor, fighting = 0, false
     -- The server's number. Hits in a fight never change Humanoid.Health.
     local health: number? = nil
@@ -113,9 +113,13 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if overlay then
             overlay.hide()
         end
-        if current.hud then
-            current.hud.Enabled = true
-        end
+        -- Not before this key press is over: the menu would take the Return that skipped the scene as its own.
+        task.defer(function()
+            if not playing and hiddenHud then
+                hiddenHud.Enabled = true
+                hiddenHud = nil
+            end
+        end)
         -- Leave it alone if something else took the camera in the meantime.
         if current.camera.CameraType == Enum.CameraType.Scriptable then
             current.camera.CameraType = current.cameraType
@@ -170,12 +174,12 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             scene = scene, startedAt = os.clock(), startAt = root.Position,
             character = character, root = root, humanoid = humanoid,
             camera = camera, cameraType = camera.CameraType, connections = {},
-            hud = if hud and hud:IsA("ScreenGui") and hud.Enabled then hud else nil,
         }
         playing = current
         camera.CameraType = Enum.CameraType.Scriptable
-        if current.hud then
-            current.hud.Enabled = false
+        if hud and hud:IsA("ScreenGui") and hud.Enabled then
+            hud.Enabled = false
+            hiddenHud = hud
         end
         shown.show({ title = scene.title, subtitle = scene.subtitle, onSkip = finish })
         if not scene.patient then

@@ -6,7 +6,8 @@ local Workspace = game:GetService("Workspace")
 local COLOR = Color3.fromRGB(214, 190, 255)
 local COUNT, GAP, FIRST, STOP = 5, 1.9, 2.6, 2.4
 local FLOW = 3.2
-local OVER_HEAD, BOUNCE = 2.2, 0.35
+-- Over the name and the health bar.
+local OVER_HEAD, BOUNCE = 4, 0.35
 
 export type Trail = { show: (root: BasePart, ground: number, enemy: Model) -> (), hide: () -> () }
 type Arrow = { left: Part, right: Part, size: number }
