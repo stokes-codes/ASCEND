@@ -27,6 +27,8 @@ export type Shop = {
     -- `state` is the last StateChanged. Later ones arrive here by themselves.
     open: (state: any, onClosed: () -> ()) -> (),
     close: () -> (),
+    -- Selects a card for a controller.
+    focus: () -> (),
     -- The button in the Sanctuary, and what a press does.
     offer: (visible: boolean) -> (),
     onPress: (act: () -> ()) -> (),
@@ -98,12 +100,24 @@ local function new()
         local shown = panel
         if shown and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then
             for _, card in shown.cards do
+                if GuiService.SelectedObject == card.button then
+                    return
+                end
+            end
+            for _, card in shown.cards do
                 if card.action then
                     GuiService.SelectedObject = card.button
                     return
                 end
             end
             GuiService.SelectedObject = shown.cards[1].button
+        end
+    end
+
+    -- Somebody picked up a controller. While a chest opens nothing is selected, because any press ends that scene.
+    local function focus()
+        if opened and not opening and gui and gui.Enabled then
+            selectFirst()
         end
     end
 
@@ -147,6 +161,7 @@ local function new()
             selectFirst()
         end)
         if opening then
+            GuiService.SelectedObject = nil
             if hud and hud:IsA("ScreenGui") then
                 hud.Enabled = false
             end
@@ -306,6 +321,7 @@ local function new()
         end,
         open = open,
         close = close,
+        focus = focus,
         offer = function(visible: boolean)
             offered = visible
             if entry then

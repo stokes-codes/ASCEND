@@ -188,6 +188,7 @@ export type GearShop = {
     ready: () -> boolean,
     open: (state: any, onClosed: () -> ()) -> (),
     close: () -> (),
+    focus: () -> (),
     offer: (visible: boolean) -> (),
     onPress: (act: () -> ()) -> (),
 }
@@ -1983,7 +1984,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         refreshKeybinds()
         UserInputService.LastInputTypeChanged:Connect(function()
             refreshKeybinds()
-            if latestRun == nil and currentInputKind() == "gamepad" then
+            if shopOpen and gear and gear.ready() then
+                gear.focus()
+            elseif latestRun == nil and currentInputKind() == "gamepad" then
                 GuiService.SelectedObject = if shopOpen
                     then shopClose
                     elseif sanctuaryCollapsed then sanctuaryReopen
