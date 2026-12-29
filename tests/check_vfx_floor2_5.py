@@ -53,7 +53,7 @@ def main() -> None:
         _check_balanced_luau(p, txt)
 
     code_only = "\n".join(re.sub(r"--.*$", "", ln) for ln in spec.splitlines())
-    for tok in ("RemoteEvent", "RemoteFunction", "Bootstrap", "DataStore", "LightingPresets", "Humanoid"):
+    for tok in ("RemoteEvent", "RemoteFunction", "Bootstrap", "DataStore", "LightingPresets", "Humanoid", "TELL_GOLD", "SolidGold", "DoubleDashedGold"):
         if tok in code_only:
             fail(f"forbidden ref in Floor2To5Specs.luau: {tok}")
 
@@ -91,20 +91,20 @@ def main() -> None:
         if tid == "SentinelRecover" and "baseParticles = 0" not in blk:
             fail("SentinelRecover must stay passive (baseParticles = 0)")
 
-    # Verify resting emissive RGB distance >= 120 from tellGold #F5C542
+    # Verify all resting emissive & per-enemy tell colors stay >= 120 RGB dist from deprecated yellow/gold #F5C542
     tell = (245, 197, 66)
-    for var in ("CANTOR_REST", "WARDEN_REST", "SENTINEL_REST"):
+    for var in ("CANTOR_REST", "WARDEN_REST", "SENTINEL_REST", "CANTOR_TELL", "WARDEN_TELL", "SENTINEL_TELL"):
         vm = re.search(rf"{var}\s*=\s*rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)", spec)
         if not vm:
             fail(f"missing {var}")
         c = (int(vm.group(1)), int(vm.group(2)), int(vm.group(3)))
         d = math.sqrt(sum((a - b) ** 2 for a, b in zip(c, tell)))
         if d < 120.0:
-            fail(f"{var} too close to #F5C542 (dist={d:.1f})")
+            fail(f"{var} too close to deprecated yellow/gold #F5C542 (dist={d:.1f})")
 
     print(
         f"PASS: check_vfx_floor2_5.py (12 #100 specs [11 Tell + 1 PoseOnly], --!strict, balanced Luau, "
-        f"0 forbidden refs, usesCenter verified, 0 extra lights, resting colors >=120 from #F5C542)"
+        f"no gold/yellow enemy tells, usesCenter verified, 0 extra lights, 6 colors >=120 from #F5C542)"
     )
 
 

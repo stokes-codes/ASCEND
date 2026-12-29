@@ -53,12 +53,12 @@ test("ring/glyph tells preserve usesCenter = true for server center forwarding",
 	equal(Specs.getSpec("SentinelGlyph").usesCenter, true, "SentinelGlyph usesCenter")
 end)
 
-test("parryable vs unparryable attacks use distinct tell rim styles", function()
-	equal(Specs.getSpec("WardenSweep").tellRimStyle, "SolidGold", "WardenSweep parryable")
-	equal(Specs.getSpec("SentinelCleave").tellRimStyle, "SolidGold", "SentinelCleave parryable")
-	equal(Specs.getSpec("WardenSlam").tellRimStyle, "DoubleDashedGold", "WardenSlam unparryable")
-	equal(Specs.getSpec("SentinelRush").tellRimStyle, "DoubleDashedGold", "SentinelRush unparryable")
-	equal(Specs.getSpec("CantorBolt").tellRimStyle, "DoubleDashedGold", "CantorBolt unparryable")
+test("parryable vs unparryable attacks use distinct per-enemy rim styles (no gold/yellow)", function()
+	equal(Specs.getSpec("WardenSweep").tellRimStyle, "SolidArchetype", "WardenSweep parryable")
+	equal(Specs.getSpec("SentinelCleave").tellRimStyle, "SolidArchetype", "SentinelCleave parryable")
+	equal(Specs.getSpec("WardenSlam").tellRimStyle, "DoubleDashedArchetype", "WardenSlam unparryable")
+	equal(Specs.getSpec("SentinelRush").tellRimStyle, "DoubleDashedArchetype", "SentinelRush unparryable")
+	equal(Specs.getSpec("CantorBolt").tellRimStyle, "DoubleDashedArchetype", "CantorBolt unparryable")
 end)
 
 test("mobileSafe and Low keep zero extra lights and readable tell alpha", function()

@@ -53,8 +53,9 @@ export type TellVfxSpec = {
 	-- Required server-to-client metadata notes from Astra #8165441735
 	usesCenter: boolean,
 	canParryHint: boolean,
-	-- Visual differentiation: parryable = solid #EBC86E rim; unparryable = double-ring dashed border
-	tellRimStyle: "SolidGold" | "DoubleDashedGold" | "ColdGuardSteel",
+	-- Visual differentiation: parryable = solid per-enemy color rim; unparryable = double-ring dashed border.
+	-- Updated overnight per Joshua direction (no gold/yellow enemy warnings) to match #132 BodyPlans.luau.
+	tellRimStyle: "SolidArchetype" | "DoubleDashedArchetype" | "ColdGuardSteel",
 	primaryColor: Rgb,
 	outlineColor: Rgb,
 	restingTintColor: Rgb,
@@ -76,10 +77,15 @@ local function rgb(r: number, g: number, b: number): Rgb
 	return { r = r, g = g, b = b }
 end
 
--- Readability standard: hostile tells use pale-gold #EBC86E with dark contrast outline #1A1408.
--- Resting emissives stay >= 120 Euclidean RGB distance from tellGold (#F5C542).
-local TELL_GOLD = rgb(235, 200, 110)      -- #EBC86E
-local TELL_OUTLINE = rgb(26, 20, 8)       -- #1A1408
+-- Aligned with #132 BodyPlans.luau per-enemy tell palette (no yellow/gold enemy warnings).
+-- Reference spec ONLY: superseded at runtime by Claude #132 (EnemyTells.luau / EnemyShapes.luau).
+local CANTOR_TELL = rgb(152, 34, 255)     -- #9822FF vivid violet
+local CANTOR_CORE = rgb(240, 205, 255)    -- #F0CDFF
+local WARDEN_TELL = rgb(24, 214, 176)     -- #18D6B0 crisp teal
+local WARDEN_CORE = rgb(200, 255, 240)    -- #C8FFF0
+local SENTINEL_TELL = rgb(120, 160, 255)  -- #78A0FF pale blue
+local SENTINEL_CORE = rgb(240, 245, 255)  -- #F0F5FF
+local TELL_OUTLINE = rgb(26, 20, 8)       -- #1A1408 dark contrast rim
 local CANTOR_REST = rgb(150, 110, 220)    -- #966EDC (dist 200.8 vs #F5C542)
 local WARDEN_REST = rgb(167, 180, 194)    -- #A7B4C2 (dist 150.9 vs #F5C542)
 local SENTINEL_REST = rgb(167, 180, 194)  -- #A7B4C2 (dist 150.9 vs #F5C542)
@@ -112,9 +118,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = nil,
 		usesCenter = false,
 		canParryHint = false,
-		tellRimStyle = "DoubleDashedGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "DoubleDashedArchetype",
+		primaryColor = CANTOR_TELL,
+		outlineColor = CANTOR_CORE,
 		restingTintColor = CANTOR_REST,
 		tintMeshSlots = { "LeftForearm", "RightForearm" },
 		baseParticles = 10,
@@ -132,9 +138,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = 0.35,
 		usesCenter = true,
 		canParryHint = false,
-		tellRimStyle = "DoubleDashedGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "DoubleDashedArchetype",
+		primaryColor = CANTOR_TELL,
+		outlineColor = CANTOR_CORE,
 		restingTintColor = CANTOR_REST,
 		tintMeshSlots = { "LeftForearm", "RightForearm" },
 		baseParticles = 14,
@@ -172,9 +178,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = nil,
 		usesCenter = false,
 		canParryHint = false,
-		tellRimStyle = "DoubleDashedGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "DoubleDashedArchetype",
+		primaryColor = WARDEN_TELL,
+		outlineColor = WARDEN_CORE,
 		restingTintColor = WARDEN_REST,
 		tintMeshSlots = { "WeaponGlow" },
 		baseParticles = 16,
@@ -192,9 +198,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = nil,
 		usesCenter = false,
 		canParryHint = true,
-		tellRimStyle = "SolidGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "SolidArchetype",
+		primaryColor = WARDEN_TELL,
+		outlineColor = WARDEN_CORE,
 		restingTintColor = WARDEN_REST,
 		tintMeshSlots = { "WeaponGlow" },
 		baseParticles = 12,
@@ -232,9 +238,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = nil,
 		usesCenter = false,
 		canParryHint = true,
-		tellRimStyle = "SolidGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "SolidArchetype",
+		primaryColor = SENTINEL_TELL,
+		outlineColor = SENTINEL_CORE,
 		restingTintColor = SENTINEL_REST,
 		tintMeshSlots = { "WeaponGlow" },
 		baseParticles = 14,
@@ -252,9 +258,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = nil,
 		usesCenter = false,
 		canParryHint = false,
-		tellRimStyle = "DoubleDashedGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "DoubleDashedArchetype",
+		primaryColor = SENTINEL_TELL,
+		outlineColor = SENTINEL_CORE,
 		restingTintColor = SENTINEL_REST,
 		tintMeshSlots = { "WeaponGlow", "Chest" },
 		baseParticles = 18,
@@ -272,9 +278,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = 0.50,
 		usesCenter = true,
 		canParryHint = false,
-		tellRimStyle = "DoubleDashedGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "DoubleDashedArchetype",
+		primaryColor = SENTINEL_TELL,
+		outlineColor = SENTINEL_CORE,
 		restingTintColor = SENTINEL_REST,
 		tintMeshSlots = { "WeaponGlow", "Chest" },
 		baseParticles = 16,
@@ -292,9 +298,9 @@ local SPECS: { [TellId]: TellVfxSpec } = {
 		refHold = nil,
 		usesCenter = false,
 		canParryHint = false,
-		tellRimStyle = "DoubleDashedGold",
-		primaryColor = TELL_GOLD,
-		outlineColor = TELL_OUTLINE,
+		tellRimStyle = "DoubleDashedArchetype",
+		primaryColor = SENTINEL_TELL,
+		outlineColor = SENTINEL_CORE,
 		restingTintColor = SENTINEL_REST,
 		tintMeshSlots = { "WeaponGlow" },
 		baseParticles = 14,
