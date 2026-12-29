@@ -33,6 +33,7 @@ luau tests/enemy_motion.luau
 luau tests/skill_look.luau
 luau tests/hero_models.luau
 luau tests/floor_rooms.luau
+luau tests/room_camera.luau
 luau tests/portal_look.luau
 luau tests/gate_layout.luau
 luau tests/vault.luau
@@ -47,6 +48,7 @@ luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/cli
 luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
+luau-analyze src/client/Art/RoomCamera.luau tests/room_camera.luau
 luau-analyze src/client/Effects/PortalLook.luau tests/portal_look.luau
 luau-analyze src/server/Tower/GateLayout.luau tests/gate_layout.luau
 luau tests/gate_layout.luau
@@ -330,6 +332,10 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 3. Leave while waiting and rejoin. Confirm only the new session loads.
 4. Sustain the fault through the 30-second backoff cap. Record what the
    player sees and whether controls recover after removing the fault.
+
+The room camera check covers the height on Floor 1, and on Floors 2 to 5: from every place a fight starts at, at any angle and up to a zoom of 400, the
+camera stays below the wall tops, above the floor and within the end walls. It only moves along the line of sight, and
+the normal fight view does not change. Studio is still needed for walls, the gate, cutscenes and going home.
 
 The enemy motion check covers how all four enemies stand, walk and attack: every attack has its own clip, a wind-up is
 a clear pose held until just before the blow, the blow falls when the server lands it for any length of warning, no two

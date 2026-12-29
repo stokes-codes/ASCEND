@@ -1,18 +1,22 @@
 --!strict
 -- Covers the server's plain room of Floors 2 to 5 with the uploaded one, on this screen only, and sets its light.
 -- While a room is still loading, or if it never does, the plain room stays visible and the fight is the same.
+-- It also keeps the camera inside the room on every floor.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Art = script.Parent.Parent.Art
 local FloorLayout = require(Art.FloorLayout)
 local FloorRooms = require(Art.FloorRooms)
+local RoomCamera = require(Art.RoomCamera)
 
 local REMOTE_TIMEOUT = 10
 -- How long the server's room may take to show here.
 local ARRIVE_SECONDS = 5
+local CAMERA_STEP = "AscendRoomCamera"
 
 local function rgb(c: { number }): Color3
     return Color3.fromRGB(c[1], c[2], c[3])
@@ -23,6 +27,9 @@ local function new()
     local current: string? = nil
     local loading: { [number]: boolean } = {}
     local covering: RBXScriptConnection? = nil
+    -- Where the camera may be, once the room's walls are here.
+    local limits: RoomCamera.Box? = nil
+    local measuring: RBXScriptConnection? = nil
     -- What the light was before, to put back in the Sanctuary.
     local undo: { () -> () } = {}
 
@@ -79,6 +86,11 @@ local function new()
             covering:Disconnect()
             covering = nil
         end
+        if measuring then
+            measuring:Disconnect()
+            measuring = nil
+        end
+        limits = nil
         FloorRooms.hide()
         for index = #undo, 1, -1 do
             undo[index]()
@@ -108,6 +120,38 @@ local function new()
         return nil
     end
 
+    -- Does not wait for the uploaded room: the plain one is open above too.
+    local function holdCamera(encounterId: string, number: number)
+        local room = findRoom(encounterId)
+        if not room or current ~= encounterId then
+            return
+        end
+        local function measure()
+            local solids = {}
+            for _, block in room:GetChildren() do
+                if block:IsA("BasePart") then
+                    table.insert(solids, { name = block.Name, position = block.Position :: any, size = block.Size :: any })
+                end
+            end
+            limits = RoomCamera.box(solids, number)
+        end
+        measuring = room.ChildAdded:Connect(measure)
+        measure()
+    end
+
+    -- Right after Roblox placed the camera. Cutscenes and the gate use a camera of their own.
+    local function stepCamera()
+        local camera = Workspace.CurrentCamera
+        if not limits or not camera or camera.CameraType ~= Enum.CameraType.Custom then
+            return
+        end
+        local eye = camera.CFrame.Position
+        local kept = RoomCamera.keepInside(limits, camera.Focus.Position :: any, eye :: any) :: any
+        if kept ~= eye then
+            camera.CFrame = camera.CFrame.Rotation + kept
+        end
+    end
+
     local function enter(encounterId: string, number: number)
         local floor = FloorLayout.floors[number]
         local ready = floor ~= nil and ensure(number)
@@ -134,6 +178,7 @@ local function new()
         if (update.phase == "Combat" or update.phase == "Boss") and update.encounterId ~= current then
             leave()
             current = update.encounterId
+            task.spawn(holdCamera, update.encounterId, update.floor)
             task.spawn(enter, update.encounterId, update.floor)
         end
     end
@@ -156,6 +201,8 @@ local function new()
         start = function()
             -- Floors are entered with the same character. A new one always starts in the Sanctuary.
             Players.LocalPlayer.CharacterAdded:Connect(leave)
+            Players.LocalPlayer.CameraMaxZoomDistance = RoomCamera.FARTHEST
+            RunService:BindToRenderStep(CAMERA_STEP, Enum.RenderPriority.Camera.Value + 1, stepCamera)
             task.spawn(listen)
         end,
     }
