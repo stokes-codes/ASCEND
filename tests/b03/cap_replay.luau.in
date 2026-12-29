@@ -1,0 +1,57 @@
+--!strict
+-- Offline combined check. Follow MIGRATION.md and overlay #149 7fb8e4c
+-- src/server/Progression/{ProgressionService,Tuning}.luau. Copy to cap_replay.luau.
+local Journal=require("../../src/server/Data/RewardJournal")
+local Progression=require("../../src/server/Progression/ProgressionService")
+local Unified=require("./Unified")
+local who={UserId=17}
+local count=0
+for _,level in {99,100} do
+    for _,amount in {1,48,0} do
+        for _,cut in {"admission","settlement","none"} do
+            local writes=0
+            local disk:any={schema=1,profile={version=1,level=level,xp=0,gold=30},encounters={}}
+            local function boot()
+                return Unified.bind(Journal.new,17,{},function(key,edit)
+                    assert(key=="profile/17")
+                    local out=edit(disk)
+                    if out then
+                        disk=out
+                        writes+=1
+                        if (cut=="admission" and writes==1) or (cut=="settlement" and writes==2) then
+                            error("lost reply")
+                        end
+                    end
+                    return out
+                end)
+            end
+            local j=boot().journal
+            local curve=Progression.new(j.applyGrant)
+            assert(curve.GetXpToNextLevel(100)==0)
+            local start=if level==99 then curve.GetXpToNextLevel(99)-1 else 0
+            disk.profile.xp=start
+            local answer=j.grantEncounterRewards(who,"win",amount,40)
+            assert(answer.ok==(cut=="none"))
+            local before=disk.journal
+            if cut=="admission" then
+                assert(before.profile.gold==30 and before.profile.xp==start)
+                assert(not before.encounters.win.goldDone)
+            end
+            assert(boot().journal.resume(17).ok)
+            local duplicate=boot().journal.grantEncounterRewards(who,"win",amount,40)
+            assert(not duplicate.ok and duplicate.reason=="Duplicate")
+            assert(boot().journal.resume(17).ok and writes==2)
+            local ok,p=boot().journal.load(17)
+            assert(ok.ok and p and p.gold==70)
+            if amount>0 or level==100 then
+                assert(p.level==100 and p.xp==0)
+            else
+                assert(p.level==99 and p.xp==start)
+            end
+            local row=disk.journal.encounters.win
+            assert(row.xp==amount and row.gold==40 and row.xpDone and row.goldDone)
+            count+=1
+        end
+    end
+end
+print("Cap migration, restart and duplicate checks",count)
