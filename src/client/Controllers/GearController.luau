@@ -249,8 +249,9 @@ local function new()
         entry = button
         screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeEntry)
         placeEntry()
-        panel = GearPanel.new(screen, ask, close)
-        panel.hideNow()
+        local made = GearPanel.new(screen, ask, close)
+        made.hideNow()
+        panel = made
     end
 
     local function connect()
