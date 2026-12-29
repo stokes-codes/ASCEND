@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local Cues = require(script.Parent.Parent.Audio.Cues)
 local Router = require(script.Parent.Parent.Audio.Router)
+local Settings = require(script.Parent.Parent.UI.Settings)
 
 local REMOTE_TIMEOUT = 60
 local GUI_NAME = "ASCENDSlice0"
@@ -20,11 +21,8 @@ local FOLDER_NAME = "ASCENDAudio"
 local KEYS: { [Enum.KeyCode]: string } = {
 	[Enum.KeyCode.ButtonR2] = "Basic",
 	[Enum.KeyCode.ButtonB] = "Dodge",
-	[Enum.KeyCode.F] = "Parry",
 	[Enum.KeyCode.ButtonX] = "Parry",
-	[Enum.KeyCode.Q] = "Block",
 	[Enum.KeyCode.ButtonL1] = "Block",
-	[Enum.KeyCode.E] = "Skill1",
 	[Enum.KeyCode.ButtonY] = "Skill1",
 }
 
@@ -423,9 +421,12 @@ function AudioController.new(): Controller
 			if processed or not fighting or UserInputService:GetFocusedTextBox() then
 				return
 			end
-			local actionId = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
+			local actionId: string? = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic"
+				else KEYS[input.KeyCode] or Settings.actionOf(input.KeyCode.Name)
 			if actionId then
-				dispatch({ kind = "LocalAction", actionId = actionId })
+				-- The other skills have no sound of their own yet.
+				local heard = if string.sub(actionId, 1, 5) == "Skill" or actionId == "Ultimate" then "Skill1" else actionId
+				dispatch({ kind = "LocalAction", actionId = heard })
 			end
 		end))
 

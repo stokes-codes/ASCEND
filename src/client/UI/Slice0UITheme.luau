@@ -83,13 +83,17 @@ Theme.copy = table.freeze({
 	previewOnly = "Preview only. Purchases stay server-owned and are not wired.",
 })
 
-Theme.keybinds = table.freeze({
+-- Not frozen: SettingsController writes the keys the player chose in here, and every hint reads them from here.
+Theme.keybinds = {
 	Basic = "LMB",
 	Dodge = "Shift",
 	Parry = "F",
 	Block = "Q",
 	Skill1 = "E",
-} :: { [string]: string })
+	Skill2 = "R",
+	Skill3 = "T",
+	Ultimate = "G",
+} :: { [string]: string }
 
 Theme.controllerKeybinds = table.freeze({
 	Basic = "R2",
@@ -97,6 +101,9 @@ Theme.controllerKeybinds = table.freeze({
 	Parry = "X",
 	Block = "L1",
 	Skill1 = "Y",
+	Skill2 = "R1",
+	Skill3 = "L2",
+	Ultimate = "D-UP",
 } :: { [string]: string })
 
 Theme.actionNames = table.freeze({
@@ -105,6 +112,9 @@ Theme.actionNames = table.freeze({
 	Parry = "PARRY",
 	Block = "BLOCK",
 	Skill1 = "SWEEP",
+	Skill2 = "SKILL 2",
+	Skill3 = "SKILL 3",
+	Ultimate = "ULTIMATE",
 } :: { [string]: string })
 
 Theme.actionGlyphs = table.freeze({
@@ -121,6 +131,9 @@ Theme.actionIconKinds = table.freeze({
 	Parry = "ring",
 	Block = "shield",
 	Skill1 = "cross",
+	Skill2 = "lane",
+	Skill3 = "burst",
+	Ultimate = "crown",
 } :: { [string]: string })
 
 Theme.powerGlyphs = table.freeze({
@@ -1347,6 +1360,23 @@ function Theme.paintActionIcon(parent: any, actionId: string)
 		end
 		paintIconPart(icon, "Hole", UDim2.fromScale(0.42, 0.42), UDim2.fromScale(0.50, 0.50), 0, "obsidian", 99)
 		paintIconPart(icon, "Inner", UDim2.fromScale(0.18, 0.18), UDim2.fromScale(0.50, 0.50), 0, "pearl", 99)
+	elseif kind == "lane" then
+		paintIconPart(icon, "Lane", UDim2.fromScale(0.16, 0.80), UDim2.fromScale(0.46, 0.52), 45, "ivory", 3)
+		paintIconPart(icon, "Head", UDim2.fromScale(0.26, 0.26), UDim2.fromScale(0.74, 0.24), 45, "pearl", 2)
+		paintIconPart(icon, "Trail", UDim2.fromScale(0.08, 0.40), UDim2.fromScale(0.26, 0.42), 45, "silver", 3)
+	elseif kind == "burst" then
+		for index = 0, 3 do
+			paintIconPart(icon, "Ray" .. index, UDim2.fromScale(0.10, 0.84), UDim2.fromScale(0.50, 0.50), index * 45, "ivory", 2)
+		end
+		paintIconPart(icon, "Heart", UDim2.fromScale(0.40, 0.40), UDim2.fromScale(0.50, 0.50), 0, "obsidian", 99)
+		paintIconPart(icon, "Core", UDim2.fromScale(0.20, 0.20), UDim2.fromScale(0.50, 0.50), 0, "pearl", 99)
+	elseif kind == "crown" then
+		paintIconPart(icon, "Band", UDim2.fromScale(0.72, 0.18), UDim2.fromScale(0.50, 0.80), 0, "ivory", 2)
+		for index = 0, 2 do
+			paintIconPart(icon, "Point" .. index, UDim2.fromScale(0.24, 0.24),
+				UDim2.fromScale(0.22 + index * 0.28, if index == 1 then 0.30 else 0.46), 45, "pearl", 2)
+			paintIconPart(icon, "Stem" .. index, UDim2.fromScale(0.12, 0.40), UDim2.fromScale(0.22 + index * 0.28, 0.60), 0, "ivory", 1)
+		end
 	else
 		paintIconPart(icon, "Vertical", UDim2.fromScale(0.12, 0.72), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
 		paintIconPart(icon, "Horizontal", UDim2.fromScale(0.72, 0.12), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)

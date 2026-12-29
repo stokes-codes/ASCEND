@@ -1,5 +1,5 @@
 --!strict
--- The shop: one page with three chests and their armor, one with three swords. A card has a picture, what it does
+-- The shop: one page with three chests and their armor, one with three swords and one with the three powers. A card has a picture, what it does
 -- and one button.
 -- It only draws and reports presses. GearState decides what a card says and GearLayout where everything goes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,19 +10,21 @@ local GearModels = require(script.Parent.Parent.Art.GearModels)
 local GearState = require(script.Parent.GearState)
 local SwordModels = require(script.Parent.Parent.Art.SwordModels)
 local SwordShapes = require(script.Parent.Parent.Art.SwordShapes)
+local Settings = require(script.Parent.Settings)
+local Skills = require(ReplicatedStorage.ASCEND.Skills)
 local UIState = require(script.Parent.Slice0UIState)
 local Theme = require(script.Parent.Slice0UITheme)
 
 export type Shown = GearState.View & {
-    level: number, xp: number, xpToNextLevel: number, maxMana: number, message: string?,
+    powerId: string?, skills: boolean, level: number, xp: number, xpToNextLevel: number, maxMana: number, message: string?,
 }
-export type Page = "Armor" | "Swords"
+export type Page = "Armor" | "Swords" | "Powers"
 type CardParts = {
     page: Page,
     frame: Frame, picture: ViewportFrame, camera: Camera, name: TextLabel, effects: TextLabel, button: TextButton,
-    -- What the card is about: one of these two.
-    chest: Gear.Chest?, sword: Gear.Sword?,
-    box: GearModels.Chest?, action: ("Buy" | "Wear")?, id: string?, look: string,
+    -- What the card is about: one of these three.
+    chest: Gear.Chest?, sword: Gear.Sword?, power: string?, skills: TextLabel?,
+    box: GearModels.Chest?, action: ("Buy" | "Wear" | "Power")?, id: string?, look: string,
 }
 export type Panel = {
     -- Of the page that is open.
@@ -31,6 +33,12 @@ export type Panel = {
     turn: (age: number, owned: { [string]: boolean }, reduced: boolean) -> (),
     setVisible: (visible: boolean) -> (),
     hideNow: () -> (),
+}
+local POWER_COLORS: { [string]: Color3 } = {
+    Flame = Color3.fromRGB(255, 122, 66), Lightning = Color3.fromRGB(176, 148, 255), Frost = Color3.fromRGB(130, 212, 255),
+}
+local POWER_LINES: { [string]: string } = {
+    Flame = "Area damage", Lightning = "Speed", Frost = "Control",
 }
 type Look = { fill: string, text: string, stroke: string }
 
@@ -63,8 +71,8 @@ local function text(parent: Instance, name: string, size: number, color: string,
     return label
 end
 
-local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: Gear.Sword?): CardParts
-    local thing: any = sword or Gear.armor[(chest :: Gear.Chest).armorId]
+local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: Gear.Sword?, power: string?): CardParts
+    local thing: any = if power then { id = power, name = power } else sword or Gear.armor[(chest :: Gear.Chest).armorId]
     local frame = Instance.new("Frame")
     frame.Name = if chest then chest.id else thing.id
     frame.BackgroundColor3 = ink("panelRaised")
@@ -88,7 +96,16 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
         GearModels.dressFigure(GearModels.mannequin(world), chest.armorId)
         box = GearModels.chest(world)
     else
-        SwordModels.show(world, thing.id)
+        if sword then
+            SwordModels.show(world, sword.id)
+        end
+    end
+    local skills: TextLabel? = nil
+    if power then
+        local list = text(frame, "Skills", 15, "ivory", false)
+        list.RichText = true
+        list.TextYAlignment = Enum.TextYAlignment.Center
+        skills = list
     end
     local camera = Instance.new("Camera")
     camera.FieldOfView = 34
@@ -99,7 +116,7 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     name.Text = thing.name
     local effects = text(frame, "Effects", 14, "lilac", false)
     effects.TextYAlignment = Enum.TextYAlignment.Top
-    effects.Text = table.concat(if chest then GearState.effects(thing)
+    effects.Text = if power then POWER_LINES[power] else table.concat(if chest then GearState.effects(thing)
         else GearState.effects({ protection = 0, power = thing.power }), "\n")
     local button = Instance.new("TextButton")
     button.Name = "Action"
@@ -114,11 +131,11 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     Theme.applyStroke(button, "silverDeep", 1.2)
     return {
         frame = frame, picture = picture, camera = camera, name = name, effects = effects, button = button,
-        page = if chest then "Armor" else "Swords", chest = chest, sword = sword, box = box, action = nil, id = nil, look = "",
+        page = if chest then "Armor" elseif sword then "Swords" else "Powers", chest = chest, sword = sword, power = power, skills = skills, box = box, action = nil, id = nil, look = "",
     }
 end
 
-local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string) -> (), onClose: () -> ()): Panel
+local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", id: string) -> (), onClose: () -> ()): Panel
     -- Stops presses from reaching the world and other menus behind it.
     local shade = Instance.new("TextButton")
     shade.Name = "Shade"
@@ -167,14 +184,21 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
                 onAction("Buy", id)
             elseif id and action == "Wear" then
                 onAction("Wear", id)
+            elseif id and action == "Power" then
+                onAction("Power", id)
             end
         end)
     end
     for index, chest in Gear.chests do
-        add(newCard(panel, index, chest, nil))
+        add(newCard(panel, index, chest, nil, nil))
     end
     for index, sword in Gear.swords do
-        add(newCard(panel, index, nil, sword))
+        add(newCard(panel, index, nil, sword, nil))
+    end
+    for index, power in Skills.powers do
+        local card = newCard(panel, index, nil, nil, power)
+        card.name.TextColor3 = POWER_COLORS[power]
+        add(card)
     end
 
     local function turnTo(next: Page)
@@ -192,7 +216,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
             end
         end
     end
-    for index, name in { "Armor", "Swords" } do
+    for index, name in { "Armor", "Swords", "Powers" } do
         local tab = Instance.new("TextButton")
         tab.Name = name
         tab.Text = string.upper(name)
@@ -219,21 +243,25 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
         local layout = GearLayout.measure(size.X, size.Y, #Gear.chests)
         put(panel, layout.panel)
         put(close, layout.close)
-        local small, line = layout.small, layout.level
+        local small = layout.small
         for index, tab in tabs do
             put(tab, layout.tabs[index])
-            tab.TextSize = if small then 14 else 17
+            tab.TextSize = if small then 13 else 17
         end
         put(gold, layout.gold)
         gold.TextSize = if small then 14 else 18
-        put(level, { x = line.x, y = line.y, w = line.w * 0.52, h = line.h })
+        put(level, layout.level)
         level.TextSize = if small then 11 else 14
-        put(message, { x = line.x + line.w * 0.52, y = line.y, w = line.w * 0.48, h = line.h })
+        put(message, layout.message)
         message.TextSize = if small then 11 else 13
         message.TextXAlignment = Enum.TextXAlignment.Right
         for _, card in cards do
             put(card.frame, layout.cards[card.button.LayoutOrder])
             put(card.picture, layout.inside.picture)
+            if card.skills then
+                put(card.skills, layout.inside.picture)
+                card.skills.TextSize = if small then 12 else 16
+            end
             put(card.name, layout.inside.name)
             put(card.effects, layout.inside.effects)
             put(card.button, layout.inside.button)
@@ -254,9 +282,22 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
                 then "MAX LEVEL"
                 else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - power))
         message.TextColor3 = ink(if shown.message then "ivory" else "silver")
+        tabs[3].Visible = shown.skills
         for _, card in cards do
             local state = if card.chest then GearState.card(card.chest, shown)
-                else GearState.swordCard(card.sword :: Gear.Sword, shown)
+                elseif card.sword then GearState.swordCard(card.sword, shown)
+                else GearState.powerCard(card.power :: string, shown, Skills.changeLevel)
+            local list, power = card.skills, card.power
+            if list and power then
+                local lines = {}
+                for _, actionId in Skills.order do
+                    local skill = Skills.get(power, actionId) :: Skills.Skill
+                    local key = Settings.label(Settings.keyOf(actionId) or "")
+                    table.insert(lines, if shown.level >= skill.level then `<b>{skill.name}</b>  [{key}]`
+                        else `<font color="#8c859b">{skill.name}  ·  level {skill.level}</font>`)
+                end
+                list.Text = table.concat(lines, "\n")
+            end
             card.button.Text = state.button
             card.action, card.id = state.action :: any, state.id
             if card.look ~= state.look then
@@ -281,7 +322,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
     local function turn(age: number, owned: { [string]: boolean }, reduced: boolean)
         for index, card in cards do
             local chest, box, sword = card.chest, card.box, card.sword
-            if card.page ~= page then
+            if card.page ~= page or card.power then
                 continue
             elseif not chest or not box then
                 local length = SwordShapes.shapes[(sword :: Gear.Sword).id].length

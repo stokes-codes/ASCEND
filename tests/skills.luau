@@ -117,7 +117,7 @@ test("the documented costs and cooldowns", function()
 end)
 test("the strike comes with the picture, at the size of the picture", function()
     for _, powerId in Skills.powers do
-        for index = 2, 4 do
+        for index = if powerId == "Flame" then 2 else 1, 4 do
             local id = Skills.order[index]
             local skill, look = Skills.get(powerId, id), SkillLook.get(powerId .. id)
             equal(skill.windup, look.strikeAt, powerId .. id)
@@ -130,7 +130,6 @@ test("the strike comes with the picture, at the size of the picture", function()
     end
 end)
 test("the server aims where the picture is drawn", function()
-    local random = Random or nil
     local seed = 7
     local function roll(): number
         seed = (seed * 16807) % 2147483647

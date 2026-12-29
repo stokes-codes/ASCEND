@@ -23,7 +23,10 @@ export type Gate = {
     queued: string?,
     holding: boolean,
     retried: { [string]: boolean },
+    -- The skills the player opened, by action. Empty when the server has none.
+    skills: { [string]: Skill },
 }
+export type Skill = { mana: number, cooldown: number, windup: number, shape: string, dash: { duration: number }? }
 export type Answer = "Send" | "Queued" | "Refused"
 
 local MANA_COST: { [string]: number } = table.freeze({
@@ -39,6 +42,31 @@ local COOLDOWN: { [string]: number } = table.freeze({
     Skill1 = Timing.Skill1.cooldown,
 } :: { [string]: number })
 
+-- These need to be opened first. Skill1 always works.
+local CLOSED: { [string]: boolean } = table.freeze({ Skill2 = true, Skill3 = true, Ultimate = true }) :: any
+-- How long a skill counts as striking, as in PlayerCombat.
+local SKILL_ACTIVE = 0.10
+
+-- Cinder Sweep keeps its own rules.
+local function skillOf(gate: Gate, id: string): Skill?
+    local skill = gate.skills[id]
+    return if skill and skill.shape ~= "arc" then skill else nil
+end
+
+local function costOf(gate: Gate, id: string): number
+    local skill = skillOf(gate, id)
+    return if skill then skill.mana else MANA_COST[id] or 0
+end
+
+local function cooldownOf(gate: Gate, id: string): number?
+    local skill = skillOf(gate, id)
+    return if skill then skill.cooldown else COOLDOWN[id]
+end
+
+local function learn(gate: Gate, skills: { [string]: Skill })
+    gate.skills = skills
+end
+
 local function new(): Gate
     return {
         mana = math.huge,
@@ -52,25 +80,29 @@ local function new(): Gate
         queued = nil,
         holding = false,
         retried = {},
+        skills = {},
     }
 end
 
 -- Attacks wait for a swing or dash to finish. Dodge, Parry and Block interrupt a swing.
 local function readyTime(gate: Gate, id: string): number
     local ready = gate.readyAt[id] or -math.huge
-    if id == "Basic" or id == "Skill1" then
+    if id == "Basic" or id == "Skill1" or CLOSED[id] then
         ready = math.max(ready, gate.attackEndsAt, gate.dashEndsAt)
     end
     return ready
 end
 
 local function hasMana(gate: Gate, id: string): boolean
-    return gate.mana >= (MANA_COST[id] or 0)
+    return gate.mana >= costOf(gate, id)
 end
 
 -- "Send" means now: the caller sends it and calls `sent`. "Queued" goes out later through `step`.
 local function press(gate: Gate, id: string, now: number): (Answer, string?)
     gate.retried[id] = nil
+    if CLOSED[id] and not gate.skills[id] then
+        return "Refused", "Unavailable"
+    end
     if not hasMana(gate, id) then
         return "Refused", "InsufficientMana"
     end
@@ -90,7 +122,11 @@ end
 
 -- Records an action that just went out, as if the server accepts it.
 local function sent(gate: Gate, id: string, now: number)
-    if id == "Basic" then
+    local skill = skillOf(gate, id)
+    if skill then
+        local dash = skill.dash
+        gate.attackEndsAt = now + math.max(skill.windup + SKILL_ACTIVE, if dash then dash.duration else 0) + MARGIN
+    elseif id == "Basic" then
         local expired = now - gate.lastBasicAt > Timing.Basic.comboReset
         gate.comboStep = if expired then 1 else gate.comboStep % #Timing.Basic.combo + 1
         gate.lastBasicAt = now
@@ -106,9 +142,10 @@ local function sent(gate: Gate, id: string, now: number)
             gate.recoverEndsAt = now + Timing.Parry.window + Timing.Parry.failRecovery + MARGIN
         end
     end
-    if COOLDOWN[id] then
-        gate.readyAt[id] = now + COOLDOWN[id] + MARGIN
-        gate.mana -= MANA_COST[id] or 0
+    local cooldown = cooldownOf(gate, id)
+    if cooldown then
+        gate.readyAt[id] = now + cooldown + MARGIN
+        gate.mana -= costOf(gate, id)
     end
 end
 
@@ -141,8 +178,8 @@ end
 -- The server refused an action that was predicted to work.
 local function refused(gate: Gate, id: string, reason: string, now: number)
     gate.readyAt[id] = gate.serverReadyAt[id]
-    if COOLDOWN[id] then
-        gate.mana += MANA_COST[id] or 0
+    if cooldownOf(gate, id) then
+        gate.mana += costOf(gate, id)
     end
     if id == "Dodge" then
         gate.dashEndsAt = -math.huge
@@ -160,5 +197,5 @@ local function refused(gate: Gate, id: string, reason: string, now: number)
 end
 
 return table.freeze({
-    new = new, press = press, sent = sent, step = step, hold = hold, sync = sync, refused = refused,
+    new = new, learn = learn, press = press, sent = sent, step = step, hold = hold, sync = sync, refused = refused,
 })

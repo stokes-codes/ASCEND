@@ -740,8 +740,9 @@ do
     end
     local root = services.ReplicatedStorage.ASCEND
     root.FindFirstChild = function(self, key) return self[key] end
+    root.Skills = require("../../../shared/Skills")
     local Instance = {new = function(class)
-        local item = if class == "RemoteEvent" then remote("") else {}
+        local item = if class == "RemoteEvent" then remote("") else {SetAttribute = function(self, name, value) rawset(self, name, value) end}
         return setmetatable(item, {__newindex = function(self, key, value)
             rawset(self, key, value)
             if key == "Parent" then value[self.Name] = self end
@@ -787,6 +788,7 @@ do
     assert(not root.Network)
     Lifecycle.boot(serverStack.components)
     local net = root.Network
+    assert(net.Skills == false, "the client must not offer skills this server does not have")
     assert(not pcall(session.create, config))
     local snapshots = net.StateChanged.messages
     assert(#snapshots == 2 and not snapshots[1].value.powerId)

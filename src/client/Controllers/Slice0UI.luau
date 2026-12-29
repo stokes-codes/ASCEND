@@ -14,6 +14,10 @@ local SanctuaryView = require(script.Parent.Parent.UI.SanctuaryView)
 local SanctuaryLayout = require(script.Parent.Parent.UI.SanctuaryLayout)
 local LevelPulse = require(script.Parent.Parent.UI.LevelPulse)
 local Shop = require(script.Parent.Parent.UI.Slice0Shop)
+local Settings = require(script.Parent.Parent.UI.Settings)
+local Skills = require(ReplicatedStorage.ASCEND.Skills)
+
+local LATER: { [string]: boolean } = { Skill2 = true, Skill3 = true, Ultimate = true }
 
 export type StateChanged = {
     version: number,
@@ -131,6 +135,13 @@ local function createBar(
     overlay.ZIndex = 3
     Theme.styleLabel(overlay, 12, "ivory", false)
     return track, fill, overlay
+end
+
+-- Only a server with skills says so. Without it the HUD stays as it was in Slice 0.
+local function skillsOn(): boolean
+    local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+    local network = ascend and ascend:FindFirstChild("Network")
+    return network ~= nil and network:GetAttribute("Skills") == true
 end
 
 local function findAscendRemote(name: string): RemoteEvent?
@@ -414,7 +425,17 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     actionsConstraint.MaxSize = Vector2.new(340, 64)
     actionsConstraint.MinSize = Vector2.new(240, 48)
     actionsConstraint.Parent = actions
-    local actionIds = { "Basic", "Dodge", "Parry", "Block", "Skill1" }
+    -- Skills that open later get their own row over the bar, so the five buttons of the first floors stay where they are.
+    local skillRow = Instance.new("Frame")
+    skillRow.Name = "Skills"
+    skillRow.AnchorPoint = Vector2.new(0.5, 1)
+    skillRow.BackgroundTransparency = 1
+    skillRow.Visible = false
+    skillRow.Parent = gui
+    actions:GetPropertyChangedSignal("Visible"):Connect(function()
+        skillRow.Visible = actions.Visible
+    end)
+    local actionIds = { "Basic", "Dodge", "Parry", "Block", "Skill1", "Skill2", "Skill3", "Ultimate" }
     local actionLayout = Instance.new("UIListLayout")
     actionLayout.FillDirection = Enum.FillDirection.Horizontal
     actionLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -422,15 +443,18 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     actionLayout.Padding = UDim.new(0, 8)
     actionLayout.SortOrder = Enum.SortOrder.LayoutOrder
     actionLayout.Parent = actions
+    actionLayout:Clone().Parent = skillRow
     for order, actionId in ipairs(actionIds) do
         local button = Instance.new("TextButton")
         button.Name = actionId
         button.LayoutOrder = order
-        button.Size = UDim2.fromOffset(58, 58)
+        local later = LATER[actionId] == true
+        button.Size = if later then UDim2.fromOffset(50, 50) else UDim2.fromOffset(58, 58)
         button.Text = ""
+        button.Visible = not later
         Theme.styleButton(button, "lilac")
         Theme.styleOrnateSlot(button)
-        button.Parent = actions
+        button.Parent = if later then skillRow else actions
         local buttonConstraint = Instance.new("UISizeConstraint")
         buttonConstraint.MinSize = Vector2.new(48, 48)
         buttonConstraint.Parent = button
@@ -740,6 +764,16 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     local function currentInputKind(): string
         local last = UserInputService:GetLastInputType()
         return Theme.inputKind(last.Name)
+    end
+
+    -- Which buttons are on the bar: the skills the player opened, and only if they want a bar at all.
+    local function paintActions()
+        local state = latestState
+        local opened = if skillsOn() and state ~= nil then Skills.open(state.powerId, state.level) else {}
+        for actionId, button in pairs(actionButtons) do
+            local wanted = Settings.hud().skillBar or currentInputKind() == "touch"
+            button.Visible = wanted and (LATER[actionId] ~= true or opened[actionId] ~= nil)
+        end
     end
 
     local function refreshKeybinds()
@@ -1085,6 +1119,21 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         end
     end
 
+    -- The size the player chose. Each part grows from its own corner, so it stays on the screen.
+    local function dock(part: GuiObject, anchor: Vector2)
+        local at, size = part.Position, part.Size
+        part.AnchorPoint = anchor
+        part.Position = UDim2.fromScale(at.X.Scale + size.X.Scale * anchor.X, at.Y.Scale + size.Y.Scale * anchor.Y)
+        local scale = part:FindFirstChild("HudSize") :: UIScale?
+        if not scale then
+            local made = Instance.new("UIScale")
+            made.Name = "HudSize"
+            made.Parent = part
+            scale = made
+        end
+        (scale :: UIScale).Scale = Settings.scale()
+    end
+
     local function applyHudLayout()
         local view = gui.AbsoluteSize
         if view.X <= 1 or view.Y <= 1 then
@@ -1134,6 +1183,13 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         place(sanctuaryReopen, layout.menu)
         sanctuaryReopen.AnchorPoint = Vector2.new(0, 0)
         place(actions, layout.actions)
+        dock(vitals, Vector2.new(0, 1))
+        dock(progress, Vector2.new(1, 0))
+        dock(actions, Vector2.new(0.5, 1))
+        place(skillRow, {
+            x = width / 2 - 90, y = layout.actions.y + layout.actions.h * (1 - Settings.scale()) - 58, w = 180, h = 52,
+        })
+        dock(skillRow, Vector2.new(0.5, 1))
         if victoryCinematic then
             applyVictoryResultLayout(width, height)
         else
@@ -1369,7 +1425,20 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         local state = snapshot :: StateChanged
         local previousState = latestState
         stateBeforeLatest = previousState
+        local before = latestState
         latestState = state
+        paintActions()
+        if skillsOn() and before ~= nil and before.powerId == state.powerId and state.level > before.level then
+            local last = Skills.nextUp(state.powerId, before.level)
+            if last and state.level >= last.level then
+                showReject(`New skill: {last.name}`, "spark")
+            end
+        end
+        local badge = sanctuary:FindFirstChild("LockedBadge", true)
+        if skillsOn() and badge and badge:IsA("TextLabel") then
+            badge.Text = if state.level >= Skills.changeLevel then "You can change your power in the shop"
+                else `Other powers open at level {Skills.changeLevel}`
+        end
         paintVitals(state, previousState ~= nil)
         paintStun(state.isStunned)
         local powerChosen = state.powerId ~= nil
@@ -1944,12 +2013,20 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
                 local touch = heldTouch :: InputObject
                 releasedHeldTouch = input == touch
             end
-            if input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonL1 or releasedHeldTouch then
+            if input.KeyCode.Name == Settings.keyOf("Block") or input.KeyCode == Enum.KeyCode.ButtonL1 or releasedHeldTouch then
                 endBlock()
             end
         end)
         UserInputService.WindowFocusReleased:Connect(endBlock)
         refreshKeybinds()
+        Settings.onChanged(function()
+            for _, actionId in Settings.ORDER do
+                Theme.keybinds[actionId] = Settings.label(Settings.keyOf(actionId) or "")
+            end
+            refreshKeybinds()
+            applyHudLayout()
+            paintActions()
+        end)
         UserInputService.LastInputTypeChanged:Connect(function()
             refreshKeybinds()
             if shopOpen and gear and gear.ready() then

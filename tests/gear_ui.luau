@@ -107,18 +107,35 @@ test("every sword for sale has a shape a hand can hold", function()
         last = top
     end
 end)
+test("a power can be used from its level on", function()
+    local function power(change: any): any
+        local shown: any = { powerId = "Flame", level = 5, pending = nil }
+        for key, value in change do shown[key] = value end
+        return GearState.powerCard("Frost", shown, 5)
+    end
+    equal(power({}).action, "Power")
+    equal(power({}).id, "Frost")
+    equal(power({ level = 4 }).button, "LEVEL 5")
+    equal(power({ level = 4 }).action, nil)
+    equal(power({ powerId = "Frost" }).look, "Worn")
+    equal(power({ pending = "Frost" }).look, "Wait")
+    equal(power({ pending = "Lightning" }).action, nil)
+end)
 test("the shop tabs are big enough to tap and stay in the header", function()
     for _, screen in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 375, 667 }, { 390, 844 }, { 768, 1024 } } do
         local layout = GearLayout.measure(screen[1], screen[2], 3)
-        equal(#layout.tabs, 2)
-        local left, right = layout.tabs[1], layout.tabs[2]
-        for _, tab in layout.tabs do
+        equal(#layout.tabs, 3)
+        for index, tab in layout.tabs do
             assert(tab.h >= 44 and tab.w >= 76, `{screen[1]}: too small`)
             assert(tab.y >= 0 and tab.y + tab.h <= layout.level.y, "over the level line")
+            local after = layout.tabs[index + 1] or layout.close
+            assert(tab.x + tab.w <= after.x, "over the next button")
         end
-        assert(left.x + left.w <= right.x, "tabs overlap")
-        assert(right.x + right.w <= layout.gold.x, "over the Gold")
-        assert(layout.gold.w >= 90 and layout.gold.x + layout.gold.w <= layout.close.x, `{screen[1]}: no room for the Gold`)
+        local gold, last = layout.gold, layout.tabs[3]
+        assert(gold.y >= last.y + last.h or (gold.x >= last.x + last.w and gold.x + gold.w <= layout.close.x), "no room for the Gold")
+        assert(gold.w >= 90 and gold.x + gold.w <= layout.panel.w)
+        assert(gold.y < layout.level.y or gold.x >= layout.level.x + layout.level.w, "Gold over the level line")
+        assert(layout.message.y + layout.message.h <= layout.header, "the message is over the cards")
         assert(layout.level.y + layout.level.h <= layout.header, "over the cards")
     end
 end)
@@ -196,8 +213,8 @@ test("the screen fits phones, tablets and desktops", function()
 end)
 
 test("the button in the Sanctuary never covers another control", function()
-    local checked, short = 0, 0
-    local function check(width: number, height: number)
+    local checked, short, without = 0, 0, 0
+    local function check(width: number, height: number, real: boolean?)
         local hud = Theme.hudLayout(width, height)
         local at = GearLayout.entry(width, height, hud)
         local name = `{width}x{height}`
@@ -208,17 +225,32 @@ test("the button in the Sanctuary never covers another control", function()
             assert(at.x >= r.x + r.w or r.x >= at.x + at.w or at.y >= r.y + r.h or r.y >= at.y + at.h,
                 `{name} covers {key}: {at.x},{at.y} {at.w}x{at.h}`)
         end
+        -- The settings button goes beside it, not on it.
+        local other, fits = GearLayout.entry(width, height, hud, at)
         checked += 1
-        if at.w < 168 then short += 1 end
+        if at.w < 168 then
+            short += 1
+        end
+        if not fits then
+            assert(not real, name .. " has no room for the settings button")
+            without += 1
+            return
+        end
+        assert(other.w >= 88 and other.x >= 0 and other.x + other.w <= width and other.y >= 0 and other.y + other.h <= height, name .. " settings button")
+        for _, r in { at, hud.sanctuary, hud.progress, hud.floor, hud.vitals, hud.menu } do
+            assert(other.x >= r.x + r.w or r.x >= other.x + other.w or other.y >= r.y + r.h or r.y >= other.y + other.h,
+                `{name}: the settings button at {other.x},{other.y} {other.w}x{other.h} covers something at {r.x},{r.y} {r.w}x{r.h}`)
+        end
     end
-    for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 480 }, { 390, 844 },
+    for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 568 }, { 375, 667 }, { 320, 480 }, { 390, 844 },
         { 768, 1024 }, { 1437, 722 }, { 1920, 1080 } } do
-        check(size[1], size[2])
+        check(size[1], size[2], true)
     end
     for width = 320, 1920, 40 do
         for height = 320, 1080, 38 do check(width, height) end
     end
-    print(`  button places checked: {checked}, short label on {short}`)
+    print(`  button places checked: {checked}, short label on {short}, no settings button on {without}`)
+    assert(without <= 12, "too many screens without a settings button")
 end)
 
 -- Armor on a body

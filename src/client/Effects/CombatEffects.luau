@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local CloneGuard = require(script.Parent.CloneGuard)
+local Settings = require(script.Parent.Parent.UI.Settings)
 
 local HOT = Color3.fromRGB(255, 196, 140)
 local EMBER = Color3.fromRGB(255, 104, 36)
@@ -278,6 +279,9 @@ end
 
 -- Words or numbers that float up and fade.
 local function float(position: Vector3, text: string, color: Color3, size: number)
+    if not Settings.hud().numbers and string.match(text, "%d") then
+        return
+    end
     local sideways = (math.random() - 0.5) * 2
     local holder = addPart(Vector3.one * 0.2, CFrame.new(position), color, 1)
     local billboard = Instance.new("BillboardGui")

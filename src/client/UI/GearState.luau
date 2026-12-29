@@ -14,7 +14,7 @@ export type View = {
 export type Card = {
     button: string,
     look: "Buy" | "Short" | "Wear" | "Worn" | "Wait",
-    action: ("Buy" | "Wear")?,
+    action: ("Buy" | "Wear" | "Power")?,
     id: string?,
 }
 
@@ -57,6 +57,20 @@ local function swordCard(sword: Sword, view: View): Card
         result.button = "IN HAND"
     end
     return result
+end
+
+type PowerView = { powerId: string?, level: number, pending: string? }
+
+-- `changeLevel` is Skills.changeLevel.
+local function powerCard(powerId: string, view: PowerView, changeLevel: number): Card
+    if view.pending == powerId then
+        return { button = "...", look = "Wait" }
+    elseif view.powerId == powerId then
+        return { button = "YOUR POWER", look = "Worn" }
+    elseif view.level < changeLevel then
+        return { button = `LEVEL {changeLevel}`, look = "Short" }
+    end
+    return { button = "USE", look = "Buy", action = if view.pending then nil else "Power", id = powerId }
 end
 
 local function effects(armor: Armor): { string }
@@ -109,5 +123,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, swordCard = swordCard, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+    card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

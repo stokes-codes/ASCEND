@@ -15,6 +15,8 @@ local GearLayout = require(script.Parent.Parent.UI.GearLayout)
 local GearPanel = require(script.Parent.Parent.UI.GearPanel)
 local GearState = require(script.Parent.Parent.UI.GearState)
 local SwordModels = require(script.Parent.Parent.Art.SwordModels)
+local Settings = require(script.Parent.Parent.UI.Settings)
+local SettingsPanel = require(script.Parent.Parent.UI.SettingsPanel)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
 local REMOTE_TIMEOUT = 10
@@ -38,11 +40,16 @@ export type Shop = {
 local function new()
     local player = Players.LocalPlayer
     local view: GearPanel.Shown = {
-        gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
+        powerId = nil, skills = false, gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
     }
     local gui: ScreenGui? = nil
     local panel: GearPanel.Panel? = nil
     local entry: TextButton? = nil
+    -- A screen can be too small for the second button.
+    local settingsFits = true
+    local settingsEntry: TextButton? = nil
+    local settings: SettingsPanel.Panel? = nil
+    local choosePower: RemoteEvent? = nil
     local requests: RemoteEvent? = nil
     local opened, openedAt = false, 0
     local whenClosed: (() -> ())? = nil
@@ -132,6 +139,13 @@ local function new()
                 (view :: any)[key] = state[key]
             end
         end
+        if type(state) == "table" and type(state.powerId) == "string" then
+            view.powerId = state.powerId
+            -- The server took the change of power.
+            if view.pending == state.powerId then
+                view.pending = nil
+            end
+        end
     end
 
     local function open(state: any, onClosed: () -> ())
@@ -175,7 +189,27 @@ local function new()
         end
     end
 
-    local function ask(action: "Buy" | "Wear", id: string)
+    -- The answer is the next StateChanged. A refusal says nothing here, so the wait ends by itself.
+    local function usePower(id: string)
+        local remote = choosePower
+        if not remote or view.pending then
+            return
+        end
+        view.pending, view.message = id, nil
+        render()
+        remote:FireServer({ powerId = id })
+        task.delay(ANSWER_SECONDS, function()
+            if view.pending == id then
+                view.pending, view.message = nil, GearState.refusal(nil)
+                render()
+            end
+        end)
+    end
+
+    local function ask(action: "Buy" | "Wear" | "Power", id: string)
+        if action == "Power" then
+            return usePower(id)
+        end
         local remote = requests
         if not remote or view.pending then
             return
@@ -223,6 +257,9 @@ local function new()
             if opening then
                 opening.finish()
             end
+            if settings then
+                settings.close()
+            end
             close()
         end
     end
@@ -244,10 +281,19 @@ local function new()
         local button, screen = entry, gui
         if button and screen then
             local size = screen.AbsoluteSize
-            local at = GearLayout.entry(size.X, size.Y, Theme.hudLayout(size.X, size.Y) :: any)
+            local hud = Theme.hudLayout(size.X, size.Y) :: any
+            local at = GearLayout.entry(size.X, size.Y, hud)
             button.Position = UDim2.fromOffset(at.x, at.y)
             button.Size = UDim2.fromOffset(at.w, at.h)
-            button.Text = if at.w < GearLayout.LONG then "SHOP" else "ARMOR & SWORDS"
+            button.Text = if at.w < GearLayout.LONG then "SHOP" else "SHOP & POWERS"
+            local other = settingsEntry
+            if other then
+                local place, fits = GearLayout.entry(size.X, size.Y, hud, at)
+                settingsFits = fits
+                other.Visible = offered and fits
+                other.Position = UDim2.fromOffset(place.x, place.y)
+                other.Size = UDim2.fromOffset(place.w, place.h)
+            end
         end
     end
 
@@ -271,11 +317,29 @@ local function new()
             end
         end)
         entry = button
+        local other = Instance.new("TextButton")
+        other.Name = "OpenSettings"
+        other.Text = "SETTINGS"
+        other.Selectable = true
+        other.Visible = offered
+        Theme.styleButton(other, "lilac")
+        Theme.bindHoverPress(other, "slate", "charcoal")
+        other.Parent = screen
+        local made = SettingsPanel.new(screen, function() end)
+        settings = made
+        other.Activated:Connect(function()
+            made.open()
+            if UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then
+                GuiService.SelectedObject = made.first
+            end
+        end)
+        settingsEntry = other
+        Settings.onChanged(render)
         screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeEntry)
         placeEntry()
-        local made = GearPanel.new(screen, ask, close)
-        made.hideNow()
-        panel = made
+        local shown = GearPanel.new(screen, ask, close)
+        shown.hideNow()
+        panel = shown
         -- Goes away together with the HUD: in story scenes, while a chest opens and on the way through a gate.
         local hud = player.PlayerGui:WaitForChild(HUD, REMOTE_TIMEOUT)
         if hud and hud:IsA("ScreenGui") then
@@ -301,6 +365,12 @@ local function new()
         end
         build()
         requests = request
+        local power = network:FindFirstChild("ChoosePower")
+        if power and power:IsA("RemoteEvent") then
+            choosePower = power
+        end
+        view.skills = network:GetAttribute("Skills") == true
+        render()
         answer.OnClientEvent:Connect(onAnswer)
         state.OnClientEvent:Connect(onState)
         run.OnClientEvent:Connect(onRun)
@@ -311,7 +381,9 @@ local function new()
         -- The player's own look can change the size of the body after that.
         player.CharacterAppearanceLoaded:Connect(onCharacter)
         UserInputService.InputBegan:Connect(function(input)
-            if opened and not opening and input.KeyCode == Enum.KeyCode.ButtonB then
+            if input.KeyCode == Enum.KeyCode.ButtonB and settings and settings.isOpen() then
+                settings.close()
+            elseif opened and not opening and input.KeyCode == Enum.KeyCode.ButtonB then
                 close()
             end
         end)
@@ -332,6 +404,9 @@ local function new()
             offered = visible
             if entry then
                 entry.Visible = visible
+            end
+            if settingsEntry then
+                settingsEntry.Visible = visible and settingsFits
             end
         end,
         onPress = function(act: () -> ())
