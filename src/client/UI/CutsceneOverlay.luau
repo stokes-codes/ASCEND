@@ -143,6 +143,14 @@ function CutsceneOverlay.formatSubtitle(text: string?, speaker: string?): string
 	return who .. "  ·  " .. line
 end
 
+-- Leave time to read even the shortest Keeper shot before the next cut.
+function CutsceneOverlay.revealDuration(length: number, reduced: boolean): number
+	if reduced or length <= 1 then
+		return 0
+	end
+	return math.min(0.8, length / 44)
+end
+
 local function viewSize(width: number, height: number): (number, number)
 	local viewW = if type(width) == "number" and width == width and width > 0 then width else DEFAULT_WIDTH
 	local viewH = if type(height) == "number" and height == height and height > 0 then height else DEFAULT_HEIGHT
@@ -187,30 +195,22 @@ function CutsceneOverlay.layout(
 	local titleX = math.floor((viewW - titleW) / 2)
 	local titleY = barH + 8
 
-	local subtitleH = if compact then 24 else 28
-	local gap = 12
-	local maxRight = skipX - gap
-	local subtitleW = math.min(math.floor(viewW * 0.62), math.max(80, maxRight - pad))
+	-- On narrow screens stack the dialogue above Skip. Reserve a rail for the speaker.
+	local room = skipX - 16 - pad
+	local stacked = room < 320
+	local subtitleW = math.min(760, if stacked then viewW - 2 * pad else room)
 	local subtitleX = math.floor((viewW - subtitleW) / 2)
-	if subtitleX + subtitleW > maxRight then
-		subtitleX = math.max(pad, maxRight - subtitleW)
+	if not stacked then
+		subtitleX = math.min(subtitleX, skipX - 16 - subtitleW)
 	end
-	if subtitleX < pad then
-		subtitleX = pad
-		subtitleW = math.max(48, maxRight - pad)
-	end
-	local subtitleY = math.floor(viewH - barH + (barH - subtitleH) / 2)
-	-- Keep the subtitle on the bottom letterbox, clear of the Skip hit target.
-	if subtitleY + subtitleH > skipY - 4 and subtitleX + subtitleW > skipX - gap then
-		subtitleY = math.max(barH + titleH + 8, skipY - subtitleH - 8)
-	end
-	if subtitleY + subtitleH > viewH - 4 then
-		subtitleY = math.max(pad, viewH - pad - subtitleH)
-	end
+	local subtitleH = if subtitleW < 300 then 60 elseif compact then 44 else 52
+	local baseline = if stacked then skipY - 8 else viewH - math.max(8, insetBottom or 0)
+	local subtitleY = baseline - subtitleH
+	local bottomH = math.max(barH, viewH - subtitleY + 30)
 
 	return {
 		topBar = { x = 0, y = 0, w = viewW, h = barH },
-		bottomBar = { x = 0, y = viewH - barH, w = viewW, h = barH },
+		bottomBar = { x = 0, y = viewH - bottomH, w = viewW, h = bottomH },
 		title = { x = titleX, y = titleY, w = titleW, h = titleH },
 		subtitle = { x = subtitleX, y = subtitleY, w = subtitleW, h = subtitleH },
 		skip = { x = skipX, y = skipY, w = skipW, h = skipH },
@@ -354,12 +354,19 @@ local function new(parent: any): CutsceneOverlayHandle
 	local titleBanner: Frame? = nil
 	local titleLabel: TextLabel? = nil
 	local subtitleLabel: TextLabel? = nil
+	local nameplate: TextLabel? = nil
 	local skipButton: TextButton? = nil
 	local connections: { any } = {}
 	local inputConnections: { any } = {}
 
 	local function currentLayout(): OverlayLayout
-		return CutsceneOverlay.layout(viewW, viewH, insetRight, insetBottom)
+		local layout = CutsceneOverlay.layout(viewW, viewH, insetRight, insetBottom)
+		-- The roll prompt sits below this overlay at 76% of screen height.
+		if subtitleText == "" then
+			layout.bottomBar.h = layout.topBar.h
+			layout.bottomBar.y = viewH - layout.bottomBar.h
+		end
+		return layout
 	end
 
 	local function applyCopy()
@@ -369,10 +376,28 @@ local function new(parent: any): CutsceneOverlayHandle
 		if titleBanner ~= nil then
 			titleBanner.Visible = titleText ~= ""
 		end
-		if subtitleLabel ~= nil then
-			local formatted = CutsceneOverlay.formatSubtitle(subtitleText, speakerText)
-			subtitleLabel.Text = formatted
-			subtitleLabel.Visible = formatted ~= ""
+		local plate = nameplate
+		if plate then
+			plate.Text = string.upper(speakerText)
+			plate.Visible = visible and speakerText ~= "" and subtitleText ~= ""
+		end
+		local line = subtitleLabel
+		if line then
+			Theme.cancelTween(line)
+			line.Text = subtitleText
+			line.Visible = visible and subtitleText ~= ""
+			line.MaxVisibleGraphemes = -1
+			if line.Visible and speakerText ~= "" and not reducedMotion then
+				local count = 0
+				for _ in utf8.graphemes(subtitleText) do
+					count += 1
+				end
+				local duration = CutsceneOverlay.revealDuration(count, reducedMotion)
+				if duration > 0 then
+					line.MaxVisibleGraphemes = 1
+					Theme.tween(line, duration, { MaxVisibleGraphemes = count }, Enum.EasingStyle.Linear)
+				end
+			end
 		end
 	end
 
@@ -389,8 +414,12 @@ local function new(parent: any): CutsceneOverlayHandle
 			titleBanner.Size = UDim2.fromOffset(layout.title.w, layout.title.h)
 		end
 		if subtitleLabel ~= nil then
+			subtitleLabel.TextSize = if layout.subtitle.h == 52 then 20 else 16
 			subtitleLabel.Position = UDim2.fromOffset(layout.subtitle.x, layout.subtitle.y)
 			subtitleLabel.Size = UDim2.fromOffset(layout.subtitle.w, layout.subtitle.h)
+		end
+		if nameplate ~= nil then
+			nameplate.Position = UDim2.fromOffset(layout.subtitle.x + layout.subtitle.w / 2, layout.subtitle.y - 24)
 		end
 		if skipButton ~= nil then
 			skipButton.AnchorPoint = Vector2.new(1, 1)
@@ -540,6 +569,7 @@ local function new(parent: any): CutsceneOverlayHandle
 	local function hideNow()
 		generation += 1
 		visible = false
+		applyCopy()
 		unbindInput()
 		clearSkipFocus()
 		if skipButton ~= nil then
@@ -623,6 +653,23 @@ local function new(parent: any): CutsceneOverlayHandle
 		title.Parent = banner
 		titleLabel = title
 
+		local speaker = Instance.new("TextLabel")
+		speaker.Name = "Speaker"
+		speaker.AnchorPoint = Vector2.new(0.5, 0)
+		speaker.Size = UDim2.fromOffset(136, 22)
+		speaker.BackgroundColor3 = paint("panelRaised") or Color3.fromRGB(32, 28, 36)
+		speaker.BorderSizePixel = 0
+		speaker.Font = Enum.Font.GothamBold
+		speaker.TextSize = 13
+		speaker.TextColor3 = paint("gold") or Color3.fromRGB(206, 168, 78)
+		speaker.TextTruncate = Enum.TextTruncate.AtEnd
+		speaker.Visible = false
+		speaker.ZIndex = 3
+		speaker.Parent = created
+		Theme.applyCorner(speaker, 4)
+		Theme.applyStroke(speaker, "gold", 1)
+		nameplate = speaker
+
 		local subtitle = Instance.new("TextLabel")
 		subtitle.Name = "Subtitle"
 		subtitle.BackgroundTransparency = 1
@@ -643,10 +690,7 @@ local function new(parent: any): CutsceneOverlayHandle
 		skip.BackgroundColor3 = paint("crimson") or Color3.fromRGB(168, 36, 44)
 		skip.BorderSizePixel = 0
 		skip.AutoButtonColor = false
-		skip.Font = Enum.Font.GothamBold
-		skip.Text = CutsceneOverlay.copy.skipWord
-		skip.TextSize = 16
-		skip.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
+		skip.Text = ""
 		skip.Visible = false
 		skip.Active = false
 		skip.Selectable = true
@@ -661,18 +705,17 @@ local function new(parent: any): CutsceneOverlayHandle
 		Theme.bindHoverPress(skip, "crimsonSheen", "crimson")
 		skipButton = skip
 
-		local chevron = Instance.new("TextLabel")
-		chevron.Name = "Chevron"
-		chevron.BackgroundTransparency = 1
-		chevron.AnchorPoint = Vector2.new(1, 0.5)
-		chevron.Position = UDim2.new(1, -10, 0.5, 0)
-		chevron.Size = UDim2.fromOffset(28, 24)
-		chevron.Font = Enum.Font.GothamBold
-		chevron.Text = CutsceneOverlay.copy.skipChevron
-		chevron.TextSize = 16
-		chevron.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
-		chevron.ZIndex = 5
-		chevron.Parent = skip
+		-- Keep the lettering off the gradient so the word and arrows stay ivory together.
+		local caption = Instance.new("TextLabel")
+		caption.Name = "Caption"
+		caption.BackgroundTransparency = 1
+		caption.Size = UDim2.fromScale(1, 1)
+		caption.Font = Enum.Font.GothamBold
+		caption.Text = CutsceneOverlay.copy.skip
+		caption.TextSize = 18
+		caption.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
+		caption.ZIndex = 5
+		caption.Parent = skip
 
 		table.insert(
 			connections,
@@ -743,9 +786,17 @@ local function new(parent: any): CutsceneOverlayHandle
 		if destroyed then
 			return
 		end
-		subtitleText = CutsceneOverlay.formatTitle(text)
-		speakerText = CutsceneOverlay.formatTitle(speaker)
+		local line = CutsceneOverlay.formatTitle(text)
+		local who = CutsceneOverlay.formatTitle(speaker)
+		if line == subtitleText and who == speakerText then
+			return
+		end
+		local changedBand = (line == "") ~= (subtitleText == "")
+		subtitleText, speakerText = line, who
 		applyCopy()
+		if visible and changedBand then
+			applyLayout()
+		end
 	end
 
 	local function hide()
@@ -759,6 +810,7 @@ local function new(parent: any): CutsceneOverlayHandle
 		generation += 1
 		local token = generation
 		visible = false
+		applyCopy()
 		unbindInput()
 		clearSkipFocus()
 		if skipButton ~= nil then
@@ -826,6 +878,7 @@ local function new(parent: any): CutsceneOverlayHandle
 		titleBanner = nil
 		titleLabel = nil
 		subtitleLabel = nil
+		nameplate = nil
 		skipButton = nil
 	end
 
