@@ -447,6 +447,26 @@ test("a kill is shown when the enemy reaches zero or leaves the list, never twic
     equal(last[1].killed, true)
 end)
 
+test("what falls along with a boss was not hit", function()
+    local function view(phase: string, health: { [string]: number }): any
+        local update = runView(phase, health)
+        for _, enemy in update.enemies do
+            enemy.isBoss = enemy.enemyId == "boss"
+        end
+        return update
+    end
+    local feed = HitFeed.new()
+    HitFeed.run(feed, view("Boss", { boss = 40, one = 20, two = 20 }))
+    local killed = HitFeed.run(feed, view("Boss", { boss = 40, two = 20 }))
+    equal(#killed, 1, "a helper that is killed on its own")
+    equal(killed[1].damage, 20)
+    local cleared = view("Cleared", {})
+    local last = HitFeed.finalKills(cleared, HitFeed.run(feed, cleared))
+    equal(#last, 1, "final kills")
+    equal(last[1].enemyId, "boss")
+    equal(last[1].damage, 40)
+end)
+
 test("only the kill that clears the floor is a final kill, and only once", function()
     local feed = HitFeed.new()
     local function finalKills(view: any): { any }

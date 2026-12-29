@@ -22,12 +22,14 @@ local function lineArea(distance: number, radius: number): Area
 end
 
 local Sweep, Cleave, Rush = Future.VaultWarden.Sweep, Future.HollowSentinel.Cleave, Future.HollowSentinel.Rush
+local Chop = Future.SentinelShardling.Swipe
 local AREAS: { [string]: Area } = {
     StalkerSwipe = fanArea(Tuning.Swipe.reach, Tuning.Swipe.arcDegrees),
     StalkerLunge = lineArea(Tuning.Lunge.distance, Tuning.Lunge.hitRadius),
     WardenSweep = fanArea(Sweep.reach, Sweep.arcDegrees),
     SentinelCleave = fanArea(Cleave.reach, Cleave.arcDegrees),
     SentinelRush = lineArea(Rush.distance, Rush.hitRadius),
+    ShardlingSwipe = fanArea(Chop.reach, Chop.arcDegrees),
 }
 
 local function area(tellId: string): Area?

@@ -40,6 +40,11 @@ local STANCES: { [string]: Pose } = {
         pitch = 2, yaw = 8, head = -5, headYaw = -7, leftArm = 8, leftSpread = 12, rightArm = -10, rightSpread = 30,
         leftLeg = -7, rightLeg = 7, leftLegSpread = 4, rightLegSpread = 4, wrist = 10,
     },
+    -- Stout, head forward, both blades held away from its sides.
+    SentinelShardling = {
+        pitch = -12, drop = 0.1, head = -10, leftArm = -16, leftSpread = 30, rightArm = -16, rightSpread = 30,
+        leftLegSpread = 12, rightLegSpread = 12,
+    },
 }
 local EMPTY: Pose = {}
 
@@ -366,6 +371,35 @@ local CLIPS: { [string]: Clip } = {
                 pitch = -28, yaw = 24, drop = 1, head = 14, headYaw = -20, leftArm = 20, leftSpread = 26, rightArm = 60, rightSpread = 0, leftLeg = 34, rightLeg = -36, wrist = -6,
             }),
             key(1.46, "smooth", EMPTY),
+        },
+    },
+
+    -- Leans far back with one blade straight up, and drops it.
+    ShardlingSwipe = { shake = 3,
+        wind = {
+            key(0.54, "out", {
+                pitch = 16, yaw = -14, rise = 0.15, head = 4, headYaw = 10, leftArm = 44, leftSpread = 34, rightArm = 160, rightSpread = 14,
+                leftLeg = 20, rightLeg = -20,
+            }),
+            key(0.86, "smooth", {
+                pitch = 24, yaw = -18, rise = 0.25, head = 8, headYaw = 12, leftArm = 52, leftSpread = 38, rightArm = 186, rightSpread = 10,
+                leftLeg = 24, rightLeg = -24,
+            }),
+            key(1, "in", {
+                pitch = -14, yaw = 2, drop = 0.3, fore = 0.4, head = 0, leftArm = 10, leftSpread = 34, rightArm = 112, rightSpread = 2,
+                leftLeg = 26, rightLeg = -28,
+            }),
+        },
+        after = {
+            key(0.1, "out", {
+                pitch = -48, yaw = 14, drop = 0.7, fore = 0.7, head = 22, leftArm = -40, leftSpread = 36, rightArm = 58, rightSpread = -12,
+                leftLeg = 32, rightLeg = -36,
+            }),
+            key(0.34, "smooth", {
+                pitch = -50, yaw = 12, drop = 0.75, fore = 0.65, head = 24, leftArm = -36, leftSpread = 34, rightArm = 50, rightSpread = -10,
+                leftLeg = 30, rightLeg = -34,
+            }),
+            key(0.7, "smooth", EMPTY),
         },
     },
 }

@@ -29,6 +29,8 @@ export type Senses = {
     -- `center` is the middle of the glyph.
     tell: (enemyId: string, tellId: TellId, duration: number, center: vector?) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    -- Asks for helpers. They come up after their marks, and only as far as there is room for them.
+    summon: (enemyId: string, archetypeId: string, count: number) -> (),
 }
 type Stage = "Waiting" | "Hunting" | "Warning" | "Rushing" | "Recover" | "Kneel"
 export type Sentinel = {
@@ -83,7 +85,8 @@ local function stagger(): boolean
     return false
 end
 
-local function kneel(sentinel: Sentinel, body: Body, now: number)
+local function kneel(sentinel: Sentinel, senses: Senses, now: number)
+    local body = senses.body
     body.halt(sentinel.id)
     sentinel.phase += 1
     sentinel.stage = "Kneel"
@@ -95,6 +98,7 @@ local function kneel(sentinel: Sentinel, body: Body, now: number)
     sentinel.glyph, sentinel.burstsAt = nil, nil
     sentinel.sweepFrom = nil
     body.pose(sentinel.id, "SentinelKneel")
+    senses.summon(sentinel.id, Tuning.Summon.kind, Tuning.Summon.count)
 end
 
 -- Attacks that reach the player from here. The same one never comes twice in a row while there is another.
@@ -230,7 +234,7 @@ end
 -- Moves through at most one stage per step, so a stall can never skip a tell.
 local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     if sentinel.duePhase > sentinel.phase and sentinel.stage ~= "Kneel" then
-        kneel(sentinel, senses.body, now)
+        kneel(sentinel, senses, now)
         return
     end
     local target = senses.target
@@ -248,7 +252,7 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     end
     if isDue then
         if sentinel.stage == "Kneel" and sentinel.duePhase > sentinel.phase then
-            kneel(sentinel, senses.body, now)
+            kneel(sentinel, senses, now)
         else
             advance(sentinel, senses, pose, now)
         end

@@ -11,23 +11,27 @@ export type Hit = { enemyId: string, damage: number, killed: boolean }
 export type Feed = {
     runId: string?,
     enemies: { [string]: number },
+    boss: string?,
     health: number?,
     mana: number,
     parryingSince: number?,
 }
-type Run = { runId: string, phase: string, enemies: { { enemyId: string, health: number } } }
+type Run = { runId: string, phase: string, enemies: { { enemyId: string, health: number, isBoss: boolean? } } }
 type State = { health: number, mana: number, isParrying: boolean }
 
 local function new(): Feed
-    return { runId = nil, enemies = {}, health = nil, mana = 0, parryingSince = nil }
+    return { runId = nil, enemies = {}, boss = nil, health = nil, mana = 0, parryingSince = nil }
 end
 
 local function run(feed: Feed, update: Run): { Hit }
     local known: { [string]: number } = if feed.runId == update.runId then feed.enemies else {}
     local health: { [string]: number } = {}
+    local wasBoss, boss = if feed.runId == update.runId then feed.boss else nil, nil :: string?
     for _, enemy in update.enemies do
         health[enemy.enemyId] = enemy.health
+        boss = if enemy.isBoss then enemy.enemyId else boss
     end
+    feed.boss = boss
     feed.runId = update.runId
     feed.enemies = health
     local hits: { Hit } = {}
@@ -37,7 +41,9 @@ local function run(feed: Feed, update: Run): { Hit }
     end
     for enemyId, before in known do
         local after = health[enemyId] or 0
-        if after < before then
+        -- The helpers of a boss fall with it. Nobody hit them.
+        local fellAlong = wasBoss ~= nil and (health[wasBoss] or 0) <= 0 and enemyId ~= wasBoss
+        if after < before and not fellAlong then
             table.insert(hits, { enemyId = enemyId, damage = before - after, killed = after <= 0 })
         end
     end

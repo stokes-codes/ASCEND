@@ -32,7 +32,7 @@ end
 local function arena(floor: number, options: any?): any
     local a: any = {
         now = 100, target = FAR, bodies = {}, ids = {}, tells = {}, hits = {}, clears = {}, rings = {}, bolts = {},
-        bursts = {}, sight = true, acted = false, onHit = function() end, onCleared = function() end,
+        bursts = {}, marks = {}, sight = true, acted = false, onHit = function() end, onCleared = function() end,
     }
     for key, value in options or {} :: any do
         a[key] = value
@@ -78,6 +78,7 @@ local function arena(floor: number, options: any?): any
             alive(enemyId)
             a.rings[enemyId] = ring
         end,
+        mark = function(encounterId: string, _kind: string, marks: any) a.marks[encounterId] = marks end,
         burst = function(enemyId: string, center: vector, radius: number)
             table.insert(a.bursts, { id = enemyId, center = center, radius = radius })
         end,
@@ -403,6 +404,196 @@ test("the last blow wins even when a hymn would have killed in the same step", f
     combat.Step()
     equal(#a.clears, 1, "clears")
     equal(defeats, 0, "defeats")
+end)
+
+-- Joshua approved these on 2026-12-29: two come up at each kneel, about a second after their marks, never more than two at once.
+local function shardlings(a: any): { string }
+    local found = {}
+    for _, id in a.ids do
+        if a.bodies[id] and a.bodies[id].kind == "SentinelShardling" then table.insert(found, id) end
+    end
+    return found
+end
+local function boss(a: any): any
+    for _, snapshot in a.service.GetSnapshots("run1") do
+        if snapshot.isBoss then return snapshot end
+    end
+    error("no boss is alive", 2)
+end
+-- Brings the Sentinel down to `health` and runs until it kneels.
+local function kneelAt(a: any, health: number)
+    local before = boss(a)
+    a.service.Enemies.damage(before.enemyId, before.health - health, a.target)
+    a.run(FRAME * 2)
+    equal(a.bodies[before.enemyId].pose, "SentinelKneel")
+end
+
+test("two shardlings come up at a kneel, a second after their marks", function()
+    local a = arena(5)
+    a.target = vector.create(0, 0, 0)
+    a.run(0.5)
+    equal(a.marks.run1, nil, "no marks before the kneel")
+    kneelAt(a, 590)
+    local marks = a.marks.run1
+    equal(marks and #marks, 2, "marks")
+    equal(#shardlings(a), 0, "nobody is up yet")
+    equal(a.service.GetAliveCount("run1"), 1, "alive while marked")
+    equal(marks[1].duration, 1, "seconds marked")
+    a.run(0.9)
+    equal(#shardlings(a), 0, "still nobody")
+    a.run(0.2)
+    local up = shardlings(a)
+    equal(#up, 2, "shardlings")
+    equal(#a.marks.run1, 0, "marks left")
+    for index, id in up do
+        equal(a.bodies[id].spawnedAt, marks[index].center, "it comes up where it was marked")
+    end
+    for _, snapshot in a.service.GetSnapshots("run1") do
+        if snapshot.archetypeId == "SentinelShardling" then
+            equal(snapshot.maxHealth, 20)
+            equal(snapshot.isBoss, false)
+        end
+    end
+end)
+
+test("shardlings come up apart from each other, the player and the Sentinel", function()
+    for seed = 1, 40 do
+        local a = arena(5, { seed = seed })
+        local sentinel = a.bodies[a.ids[1]]
+        a.target = vector.create((seed * 7) % 30 - 15, 0, (seed * 11) % 30 - 15)
+        sentinel.position = a.points[seed % 5 + 1]
+        kneelAt(a, 590)
+        local marks = a.marks.run1
+        local apart = vector.magnitude(marks[1].center - marks[2].center)
+        equal(apart >= 6, true, `seed {seed}: {apart} studs apart`)
+        for _, mark in marks do
+            equal(vector.magnitude(mark.center - sentinel.position) >= 6, true, `seed {seed}: clear of the Sentinel`)
+            equal(vector.magnitude(mark.center - a.target) >= 8, true, `seed {seed}: clear of the player`)
+        end
+    end
+end)
+
+test("there are never more than two shardlings, and four in a whole fight", function()
+    local a = arena(5)
+    a.target = vector.create(0, 0, 30)
+    kneelAt(a, 590)
+    a.run(3)
+    equal(#shardlings(a), 2)
+    -- One is left when the Sentinel kneels again, so only one more comes.
+    a.service.Enemies.damage(shardlings(a)[1], 20)
+    kneelAt(a, 290)
+    equal(#a.marks.run1, 1, "marks at the second kneel")
+    a.run(3)
+    equal(#shardlings(a), 2)
+    local b = arena(5)
+    b.target = vector.create(0, 0, 30)
+    -- One blow through both phases kneels twice in a row.
+    kneelAt(b, 100)
+    b.run(6)
+    equal(#shardlings(b), 2, "after two kneels in a row")
+    local c = arena(5)
+    c.target = vector.create(0, 0, 30)
+    for _, health in { 590, 290 } do
+        kneelAt(c, health)
+        c.run(3)
+        for _, id in shardlings(c) do equal(c.service.Enemies.damage(id, 20), "Killed") end
+        equal(#c.clears, 0, "the floor is not won while the Sentinel stands")
+    end
+    c.run(20)
+    equal(#c.ids, 5, "the Sentinel and four shardlings")
+end)
+
+test("the Sentinel takes its shardlings along, and the floor is won once", function()
+    local a = arena(5)
+    a.target = vector.create(0, 0, 30)
+    kneelAt(a, 590)
+    a.run(3)
+    equal(#shardlings(a), 2)
+    a.onCleared = function() equal(a.service.GetAliveCount("run1"), 0, "alive when the floor is won") end
+    equal(a.service.Enemies.damage(boss(a).enemyId, 10000), "Killed")
+    equal(#a.clears, 1)
+    equal(#shardlings(a), 0)
+    equal(next(a.bodies), nil, "bodies left")
+    a.run(3)
+    equal(#a.clears, 1, "won once")
+    -- In the second between the marks and the shardlings.
+    local b = arena(5)
+    b.target = vector.create(0, 0, 30)
+    kneelAt(b, 590)
+    b.bodies[b.ids[1]].lost = true
+    b.run(3)
+    equal(#b.clears, 1)
+    equal(#b.ids, 1, "nobody comes up after the end")
+    equal(#b.marks.run1, 0, "marks left")
+end)
+
+test("leaving takes the marks and the shardlings along", function()
+    for _, wait in { 0.3, 3 } do
+        local a = arena(5)
+        a.target = vector.create(0, 0, 30)
+        kneelAt(a, 590)
+        a.run(wait)
+        a.service.ClearEncounter("run1")
+        equal(next(a.bodies), nil, "bodies left")
+        equal(#a.marks.run1, 0, "marks left")
+        local seen = #a.ids
+        a.run(3)
+        equal(#a.ids, seen, "nobody comes up afterwards")
+        equal(#a.clears, 0)
+    end
+end)
+
+test("a shardling warns for long, hits lightly, and never at the moment of the other one", function()
+    local a = arena(5)
+    a.target = vector.create(0, 0, 0)
+    kneelAt(a, 590)
+    a.run(1.2)
+    local up = shardlings(a)
+    -- Only the two of them, next to the player.
+    a.bodies[a.ids[1]].position = vector.create(0, 0, -600)
+    a.bodies[up[1]].position, a.bodies[up[2]].position = vector.create(3, 0, 0), vector.create(-3, 0, 0)
+    local from = #a.tells
+    a.run(12)
+    local last, seen = {}, 0
+    for index = from + 1, #a.tells do
+        local tell = a.tells[index]
+        if tell.tellId == "ShardlingSwipe" then
+            seen += 1
+            equal(tell.duration >= 0.9, true, `a warning of {tell.duration} s`)
+            for source, at in last do
+                equal(source == tell.sourceId or tell.startedAt - at >= 0.2, true, "the two strike apart")
+            end
+            last[tell.sourceId] = tell.startedAt
+        end
+    end
+    equal(seen >= 6, true, `{seen} attacks in 12 s`)
+    local hits = 0
+    for _, hit in a.hits do
+        if table.find(up, hit.source) then
+            hits += 1
+            equal(hit.amount, 8, "damage")
+            equal(hit.canParry, true, "can be parried")
+        end
+    end
+    equal(hits >= 5, true, `{hits} hits on a player who stands still`)
+    -- A step back is enough.
+    a.untilTell("ShardlingSwipe")
+    local before = #a.hits
+    a.target = vector.create(0, 0, 9)
+    a.run(0.95)
+    equal(#a.hits, before, "hits after a step back")
+end)
+
+test("a parry staggers a shardling", function()
+    local a = arena(5)
+    a.target = vector.create(0, 0, 30)
+    kneelAt(a, 590)
+    a.run(1.2)
+    local id = shardlings(a)[1]
+    a.service.Enemies.stagger(id, 0.8)
+    equal(a.bodies[id].pose, "Stagger")
+    a.run(1)
+    equal(a.bodies[id].pose ~= "Stagger", true, "gets over it")
 end)
 
 if #failures > 0 then
