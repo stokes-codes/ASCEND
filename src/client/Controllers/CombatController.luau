@@ -57,6 +57,8 @@ export type Controller = {
     release: (actionId: string) -> (),
     -- Called when a press cannot work yet, so the HUD can say why.
     setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
+    -- Called for every action that goes out, for its sound.
+    setOnAction: (callback: (actionId: string) -> ()) -> (),
     -- For the opening scene: the body is on its knees and gets up. False while there is no body to show it on.
     arise: () -> boolean,
     settle: () -> (),
@@ -159,6 +161,7 @@ function CombatController.new(): Controller
     local lastAction = ""
     local lastAttackAt = -math.huge
     local onRefused: (string, string) -> () = function() end
+    local onAction: (string) -> () = function() end
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance }, scannedAt: number }? = nil
     local motion = PlayerMotion.new()
@@ -507,6 +510,7 @@ function CombatController.new(): Controller
             lastAttackAt = os.clock()
         end
         perform(body, id, aim)
+        onAction(id)
     end
 
     local function press(id: string)
@@ -1028,6 +1032,9 @@ function CombatController.new(): Controller
         release = release,
         setOnRefused = function(callback: (string, string) -> ())
             onRefused = callback
+        end,
+        setOnAction = function(callback: (string) -> ())
+            onAction = callback
         end,
         arise = function(): boolean
             local character = Players.LocalPlayer.Character

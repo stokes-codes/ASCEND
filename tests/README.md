@@ -48,6 +48,7 @@ luau tests/tower_service.luau
 python3 tests/check_solo.py
 python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
+python3 tests/check_action_sound.py
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
