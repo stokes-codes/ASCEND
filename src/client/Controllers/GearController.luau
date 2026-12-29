@@ -126,15 +126,13 @@ local function new()
 
     local function playOpening(armorId: string)
         local character, screen = player.Character, player:FindFirstChildOfClass("PlayerGui")
-        local ours = gui
-        if opening or not character or not screen or not ours then
+        if opening or not character or not screen then
             return
         end
         local hud = screen:FindFirstChild(HUD)
         GearModels.undress(character)
         opening = ChestOpening.play(character, armorId, screen, function()
             opening = nil
-            ours.Enabled = true
             if hud and hud:IsA("ScreenGui") then
                 hud.Enabled = true
             end
@@ -142,7 +140,6 @@ local function new()
             selectFirst()
         end)
         if opening then
-            ours.Enabled = false
             if hud and hud:IsA("ScreenGui") then
                 hud.Enabled = false
             end
@@ -252,6 +249,14 @@ local function new()
         local made = GearPanel.new(screen, ask, close)
         made.hideNow()
         panel = made
+        -- Goes away together with the HUD: in story scenes, while a chest opens and on the way through a gate.
+        local hud = player.PlayerGui:WaitForChild(HUD, REMOTE_TIMEOUT)
+        if hud and hud:IsA("ScreenGui") then
+            hud:GetPropertyChangedSignal("Enabled"):Connect(function()
+                screen.Enabled = hud.Enabled
+            end)
+            screen.Enabled = hud.Enabled
+        end
     end
 
     local function connect()
