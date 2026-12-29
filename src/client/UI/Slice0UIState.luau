@@ -385,6 +385,19 @@ function UIState.formatNumber(value: number, fallback: string?): string
     return tostring(math.max(0, math.floor(value)))
 end
 
+-- Draft signal for the play copy. Gear starts at level 1 with no target before the first snapshot.
+function UIState.isMaxLevel(level: number, target: number): boolean
+    return level > 1 and target == 0
+end
+
+function UIState.rewardProgress(level: number, xp: number, target: number, leveledUp: boolean): string
+    if UIState.isMaxLevel(level, target) then
+        return "LEVEL " .. UIState.formatNumber(level) .. "  ·  MAX"
+    end
+    local amount = "XP  " .. UIState.formatNumber(xp)
+    return if leveledUp then amount .. "/" .. UIState.formatNumber(target) else amount
+end
+
 function UIState.formatBar(label: string, current: number, maximum: number): string
     local currentText = UIState.formatNumber(current)
     local maximumText = UIState.formatNumber(maximum)

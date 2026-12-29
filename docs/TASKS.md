@@ -483,3 +483,10 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### Original Astra · MAX level display · local draft on v39 (2026-12-29)
+
+- HUD hides the XP track at MAX. Victory keeps MAX during reward counting and settlement. Gear drops the next-level promise while preserving transaction messages.
+- Pending G01 confirmation of the proposed signal `level > 1 and xpToNextLevel == 0`. v39 still produces positive targets. No server, storage or contract changes. Hold integration until the signal is agreed.
+- Passed Luau max_level, slice0_ui, sanctuary, gear_ui and gear, Python check_gear (wiring harness), check_gear_focus and check_u01, both analyzers on the pure helper module and test, changed Luau compilation and Rojo build.
+- Studio pending on the integrated copy. Check the last level-up and a repeat victory at cap, Gold and shop feedback, phone layout and controller focus. Return to a below-cap profile and verify the XP bar and next-level text return.
