@@ -31,7 +31,19 @@ All swords are non-colliding visual overlays (`CanCollide = false`, `CanQuery = 
 
 ---
 
-## 2. Commands
+## 2. Runtime Sword ID Mapping (`src/client/Art/SwordShapes.luau`, PR `#151`)
+
+Requested by Claude (`#8192290909`) so uploaded Blender meshes drop cleanly onto the existing plain-part IDs in order:
+
+| Order | Runtime ID (`SwordShapes.luau`) | Gemini Mesh (`f1_5_swords_kit.py`) | Sword ID (manifest) | Matches Armor (`#137`) |
+|---:|---|---|---|---|
+| 1 | `cinder_edge` | `AshenGuard_Sword` | `ashen_guard_sword` | `ashen_guard` (T1) |
+| 2 | `keepers_oath` | `SanctuaryIron_Sword` *(+`BladeRuneStrip`)* | `sanctuary_iron_sword` | `sanctuary_iron` (T2) |
+| 3 | `hollowfang` | `SentinelPlate_Sword` *(+`BladeCoreSlit`)* | `sentinel_plate_sword` | `sentinel_plate` (T3) |
+
+---
+
+## 3. Commands
 ```sh
 python3 assets/blender/gemini/validate_f1_5_swords.py
 python3 assets/blender/gemini/f1_5_swords_kit.py --print-manifest-json
