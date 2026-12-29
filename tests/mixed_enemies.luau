@@ -437,6 +437,8 @@ end
 -- Brings the Sentinel down to `health` and runs until it kneels.
 local function kneelAt(a: any, health: number)
     local before = boss(a)
+    -- It takes no damage while it gets up.
+    a.run(6, function() return a.bodies[before.enemyId].pose ~= "SentinelRise" end)
     a.service.Enemies.damage(before.enemyId, before.health - health, a.target)
     a.run(FRAME * 2)
     equal(a.bodies[before.enemyId].pose, "SentinelKneel")
