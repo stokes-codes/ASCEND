@@ -43,6 +43,8 @@ luau-analyze src/client/Art/VaultLayout.luau tests/vault.luau
 luau tests/audio.luau
 luau tests/tower_service.luau
 python3 tests/check_solo.py
+python3 tests/check_gear.py
+python3 tests/check_gear_focus.py
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
