@@ -86,6 +86,20 @@ assertOverlayLayout(390, 844)
 assertOverlayLayout(800, 450, 0, 20)
 assertOverlayLayout(1280, 720, 12, 18)
 
+assert(CutsceneOverlay.revealDuration(0, false) == 0)
+assert(CutsceneOverlay.revealDuration(45, true) == 0)
+assert(CutsceneOverlay.revealDuration(10, false) < CutsceneOverlay.revealDuration(30, false))
+assert(CutsceneOverlay.revealDuration(200, false) <= 0.8)
+for w = 320, 1440, 16 do
+	for h = 320, 960, 16 do
+		local l = CutsceneOverlay.layout(w, h, 0, 24)
+		assert(CutsceneOverlay.layoutFits(w, h, 0, 24))
+		assert(l.subtitle.w >= 240 and l.subtitle.h >= 44)
+		assert(l.subtitle.y >= l.bottomBar.y + 24)
+		assert(l.subtitle.y + l.subtitle.h <= h - 24)
+	end
+end
+
 -- Mounting stays hidden. Show/hide, title, and subtitle follow the public API.
 local overlay = CutsceneOverlay.new(nil)
 assert(not overlay.isVisible())
@@ -119,6 +133,12 @@ assert(updated.speaker == "Cinderlock")
 assert(updated.title == "FLOOR 25 · CINDERLOCK")
 overlay.setSubtitle("", nil)
 assert(overlay.inspect().subtitle == "")
+local empty = overlay.inspect().layout
+assert(empty.bottomBar.h == empty.topBar.h)
+overlay.setSubtitle("Stay close.", "Keeper")
+local talking = overlay.inspect().layout
+assert(talking.bottomBar.h >= talking.subtitle.h + 24)
+overlay.setSubtitle("", nil)
 assert(CutsceneOverlay.formatSubtitle(overlay.inspect().subtitle, overlay.inspect().speaker) == "")
 
 overlay.hide()

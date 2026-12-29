@@ -496,3 +496,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - Centered the 18px ivory caption and arrows together above the button gradient. Kept the original hit area, focus and activation.
 - Passed check_u01, cutscene_overlay, cutscene, first_run, sanctuary, max_level, gear_ui, check_gear_focus, simulated boot, overlay compilation and Rojo build.
 - Studio pending for readability at rest, hover and focus, 844×390 touch and physical controller activation. Claude owns the separate tutorial timing follow-up.
+
+### Original Astra · Dialogue on 7fb8e4c · local draft
+
+- Added a gold speaker plate, ivory Skip caption and capped per-grapheme reveal for spoken lines. Reduced motion and unvoiced titles show immediately. Empty lines free space for the altar prompt. Existing overlay calls are unchanged.
+- Passed cutscene_overlay (including 2,911 inset layout combinations), cutscene, first_run, sanctuary, slice0_ui, screen_look, U01, simulated boot, Luau LSP with Roblox definitions, compilation, whitespace and Rojo build.
+- Studio pending for text wrapping, speaker changes, fast Skip during reveal, reduced motion, the altar prompt at 844×390, portrait rotation, touch and controller focus. No publishing or merge.
