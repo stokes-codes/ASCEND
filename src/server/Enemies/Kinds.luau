@@ -4,6 +4,7 @@ local AshCantor = require("./AshCantor")
 local FloorScaling = require("./FloorScaling")
 local HollowSentinel = require("./HollowSentinel")
 local HollowStalker = require("./HollowStalker")
+local SentinelShardling = require("./SentinelShardling")
 local VaultWarden = require("./VaultWarden")
 
 export type Pose = HollowStalker.Pose
@@ -94,10 +95,23 @@ local sentinel: Kind = {
     damaged = HollowSentinel.setHealth,
 }
 
+local shardling: Kind = {
+    isBoss = false,
+    maxHealth = function(): number
+        return SentinelShardling.maxHealth
+    end,
+    new = SentinelShardling.new,
+    step = SentinelShardling.step,
+    stagger = SentinelShardling.stagger,
+    damageTaken = always,
+    damaged = ignore,
+}
+
 local kinds: { [string]: Kind } = {
     HollowStalker = table.freeze(stalker) :: any,
     AshCantor = table.freeze(cantor) :: any,
     VaultWarden = table.freeze(warden) :: any,
     HollowSentinel = table.freeze(sentinel) :: any,
+    SentinelShardling = table.freeze(shardling) :: any,
 }
 return table.freeze(kinds)

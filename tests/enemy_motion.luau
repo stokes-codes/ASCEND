@@ -23,6 +23,7 @@ local KINDS: { [string]: { speed: number, recover: string } } = {
     AshCantor = { speed = Future.AshCantor.moveSpeed / 1.1, recover = "CantorRecover" },
     VaultWarden = { speed = Future.VaultWarden.moveSpeed / 1.2, recover = "WardenRecover" },
     HollowSentinel = { speed = Future.HollowSentinel.moveSpeed / 1.6, recover = "SentinelRecover" },
+    SentinelShardling = { speed = Future.SentinelShardling.moveSpeed / 0.5, recover = "ShardlingRecover" },
 }
 -- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
 local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
@@ -37,6 +38,7 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     SentinelPulse = { kind = "HollowSentinel", windup = 1.1, lands = 0, rest = 0.65 },
     SentinelGlyph = { kind = "HollowSentinel", windup = 1.2, lands = 0.5, rest = 0.65 },
     SentinelRush = { kind = "HollowSentinel", windup = 0.7, lands = 0, rest = 0.36 + 1.1 },
+    ShardlingSwipe = { kind = "SentinelShardling", windup = 0.9, lands = 0, rest = 0.7 },
 }
 
 local failures: { string } = {}
@@ -159,10 +161,13 @@ test("every enemy walks in its own way", function()
     check(average(warden, "leftArm") > 35, "the Warden walks behind its shield")
     check(math.abs(average(sentinel, "pitch")) < 10 and range(sentinel, "roll") < 7, "the Sentinel walks upright")
     check(range(sentinel, "leftLeg") > 40, "the Sentinel takes long steps")
+    local shardling = walk("SentinelShardling")
+    check(range(shardling, "roll") > 14, `the shardling waddles, {range(shardling, "roll")} degrees`)
+    check(math.abs(average(shardling, "leftArm")) < 30, "the shardling does not run like a Stalker")
 end)
 
 test("legs swing in turn, and steps follow the distance covered", function()
-    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel" } do
+    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling" } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end

@@ -25,10 +25,12 @@ export type Senses = {
     body: Body,
     target: vector?,
     random: (min: number, max: number) -> number,
-    canTell: (tellId: TellId) -> boolean,
+    canTell: (tellId: TellId, enemyId: string, landsIn: number) -> boolean,
     -- `center` is the middle of the glyph.
-    tell: (enemyId: string, tellId: TellId, duration: number, center: vector?) -> (),
+    tell: (enemyId: string, tellId: TellId, duration: number, center: vector?, landsIn: number?) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    -- Asks for helpers. They come up after their marks, and only as far as there is room for them.
+    summon: (enemyId: string, archetypeId: string, count: number) -> (),
 }
 type Stage = "Waiting" | "Hunting" | "Warning" | "Rushing" | "Recover" | "Kneel"
 export type Sentinel = {
@@ -83,7 +85,8 @@ local function stagger(): boolean
     return false
 end
 
-local function kneel(sentinel: Sentinel, body: Body, now: number)
+local function kneel(sentinel: Sentinel, senses: Senses, now: number)
+    local body = senses.body
     body.halt(sentinel.id)
     sentinel.phase += 1
     sentinel.stage = "Kneel"
@@ -95,6 +98,7 @@ local function kneel(sentinel: Sentinel, body: Body, now: number)
     sentinel.glyph, sentinel.burstsAt = nil, nil
     sentinel.sweepFrom = nil
     body.pose(sentinel.id, "SentinelKneel")
+    senses.summon(sentinel.id, Tuning.Summon.kind, Tuning.Summon.count)
 end
 
 -- Attacks that reach the player from here. The same one never comes twice in a row while there is another.
@@ -132,6 +136,16 @@ local function windup(sentinel: Sentinel, attack: AttackId): number
     return Tuning.Rush.windup
 end
 
+-- From the start of the warning to the blow. A rush may hit anywhere on its way, so its middle counts.
+local function landsIn(attack: AttackId, seconds: number): number
+    if attack == "SentinelGlyph" then
+        return seconds + Tuning.Glyph.hold
+    elseif attack == "SentinelRush" then
+        return seconds + Tuning.Rush.duration / 2
+    end
+    return seconds
+end
+
 local function hunt(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     local target, body = senses.target, senses.body
     if not target then
@@ -146,11 +160,12 @@ local function hunt(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     end
     local attack: AttackId = found[math.min(math.floor(senses.random(0, 1) * #found) + 1, #found)] :: any
     body.halt(sentinel.id)
-    if not senses.canTell(attack) then
+    local seconds = windup(sentinel, attack)
+    local blowIn = landsIn(attack, seconds)
+    if not senses.canTell(attack, sentinel.id, blowIn) then
         return
     end
     body.face(sentinel.id, sentinel.aim)
-    local seconds = windup(sentinel, attack)
     sentinel.attack = attack
     sentinel.stage = "Warning"
     sentinel.stageEndsAt = now + seconds
@@ -159,7 +174,7 @@ local function hunt(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
         body.ring(sentinel.id, { center = target, radius = Tuning.Glyph.radius, duration = seconds + Tuning.Glyph.hold })
     end
     body.pose(sentinel.id, attack)
-    senses.tell(sentinel.id, attack, seconds, sentinel.glyph)
+    senses.tell(sentinel.id, attack, seconds, sentinel.glyph, blowIn)
 end
 
 local function recover(sentinel: Sentinel, senses: Senses, seconds: number, now: number)
@@ -230,7 +245,7 @@ end
 -- Moves through at most one stage per step, so a stall can never skip a tell.
 local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     if sentinel.duePhase > sentinel.phase and sentinel.stage ~= "Kneel" then
-        kneel(sentinel, senses.body, now)
+        kneel(sentinel, senses, now)
         return
     end
     local target = senses.target
@@ -248,7 +263,7 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     end
     if isDue then
         if sentinel.stage == "Kneel" and sentinel.duePhase > sentinel.phase then
-            kneel(sentinel, senses.body, now)
+            kneel(sentinel, senses, now)
         else
             advance(sentinel, senses, pose, now)
         end

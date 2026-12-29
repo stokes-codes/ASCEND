@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatService = require("../../Combat/CombatService")
+local BodyPlans = require("../BodyPlans")
 local EnemyService = require("../EnemyService")
 local ServiceTypes = require("../../ServiceTypes")
 local StalkerBody = require("./StalkerBody")
@@ -89,6 +90,8 @@ local function create(hooks: Hooks): Runtime
     local folder = Instance.new("Folder")
     folder.Name = "Enemies"
     local actors: { [string]: Actor } = {}
+    -- By encounter: where helpers are about to come up.
+    local marked: { [string]: { BasePart } } = {}
 
     local function solidWorld(extra: { Instance }): RaycastParams
         local ignored: { Instance } = { folder }
@@ -316,6 +319,28 @@ local function create(hooks: Hooks): Runtime
             local actor = actors[enemyId]
             if actor then
                 TellParts.burst(onGround(center :: any), radius, folder, StalkerBody.look(actor.body))
+            end
+        end,
+        mark = function(encounterId: string, archetypeId: string, marks)
+            local before = marked[encounterId]
+            if before then
+                for _, part in before do
+                    part:Destroy()
+                end
+            end
+            local parts: { BasePart } = {}
+            local plan = BodyPlans[archetypeId]
+            local main, core = plan.tellColor, plan.tellCore
+            local look: TellParts.Look = {
+                main = Color3.fromRGB(main[1], main[2], main[3]), core = Color3.fromRGB(core[1], core[2], core[3]), style = "Rise",
+            }
+            for _, mark in marks do
+                local center = onGround((mark.center :: any) + Vector3.yAxis)
+                table.move(TellParts.ring(center, mark.radius, mark.duration, folder, look), 1, 2, #parts + 1, parts)
+            end
+            marked[encounterId] = nil
+            if #parts > 0 then
+                marked[encounterId] = parts
             end
         end,
     }

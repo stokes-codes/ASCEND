@@ -6,6 +6,7 @@ local CombatService = require("../Combat/CombatService")
 local AshCantor = require("./AshCantor")
 local Kinds = require("./Kinds")
 local Reach = require("./Reach")
+local Summon = require("./FutureTuning").HollowSentinel.Summon
 local Tuning = require("./Tuning")
 
 export type World = {
@@ -25,6 +26,8 @@ export type World = {
     bolt: (enemyId: string, bolt: AshCantor.Bolt?) -> (),
     ring: (enemyId: string, ring: Reach.Ring?) -> (),
     burst: (enemyId: string, center: vector, radius: number) -> (),
+    -- Where helpers of an encounter are about to come up. Replaces the marks before, so an empty list removes them.
+    mark: (encounterId: string, archetypeId: string, marks: { Reach.Ring }) -> (),
     now: () -> number,
     getSpawnPoints: (encounterId: string, floor: number) -> { vector },
     spawnBody: (enemyId: string, archetypeId: string, position: vector) -> (),
@@ -50,10 +53,14 @@ type Senses = {
     target: vector?,
     awake: boolean,
     random: (min: number, max: number) -> number,
-    canTell: (tellId: string) -> boolean,
-    tell: (enemyId: string, tellId: string, duration: number, center: vector?) -> (),
+    -- `landsIn` keeps the blow clear of those that others of this encounter have on their way.
+    canTell: (tellId: string, enemyId: string?, landsIn: number?) -> boolean,
+    tell: (enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    summon: (enemyId: string, archetypeId: string, count: number) -> (),
 }
+-- Helpers that are marked on the floor and not there yet.
+type Coming = { archetypeId: string, points: { vector }, at: number }
 type Encounter = {
     id: string,
     floor: number,
@@ -62,6 +69,7 @@ type Encounter = {
     startedAt: number,
     enemies: { Enemy },
     enemiesSpawned: number,
+    coming: Coming?,
     senses: Senses,
     -- Where the player was first seen, and on the last step.
     stoodAt: vector?,
@@ -120,6 +128,22 @@ local function new(world: World, hooks: Hooks)
         return points[number]
     end
 
+    local function addEnemy(encounter: Encounter, archetypeId: string, point: vector)
+        local kind = Kinds[archetypeId]
+        encounter.enemiesSpawned += 1
+        local id = `{encounter.id}:{encounter.enemiesSpawned}`
+        world.spawnBody(id, archetypeId, point)
+        encounterOf[id] = encounter
+        table.insert(encounter.enemies, {
+            id = id,
+            archetypeId = archetypeId,
+            kind = kind,
+            health = kind.maxHealth(encounter.floor),
+            maxHealth = kind.maxHealth(encounter.floor),
+            brain = kind.new(id, encounter.senses, world.now(), encounter.floor),
+        })
+    end
+
     local function spawnWave(encounter: Encounter)
         encounter.wavesSpawned += 1
         local points = world.getSpawnPoints(encounter.id, encounter.floor)
@@ -131,27 +155,70 @@ local function new(world: World, hooks: Hooks)
         for index = 1, wave.count do
             local slot = if wave.slots then wave.slots[index] else nil
             local archetypeId = if slot then slot.kind else DEFAULT_KIND
-            local kind = Kinds[archetypeId]
-            encounter.enemiesSpawned += 1
-            local id = `{encounter.id}:{encounter.enemiesSpawned}`
-            world.spawnBody(id, archetypeId, takeSpawnPoint(encounter, points, free, if slot then slot.places else nil))
-            encounterOf[id] = encounter
-            table.insert(encounter.enemies, {
-                id = id,
-                archetypeId = archetypeId,
-                kind = kind,
-                health = kind.maxHealth(encounter.floor),
-                maxHealth = kind.maxHealth(encounter.floor),
-                brain = kind.new(id, encounter.senses, world.now(), encounter.floor),
-            })
+            addEnemy(encounter, archetypeId, takeSpawnPoint(encounter, points, free, if slot then slot.places else nil))
         end
     end
 
+    local function dropComing(encounter: Encounter)
+        local coming = encounter.coming
+        if coming then
+            encounter.coming = nil
+            world.mark(encounter.id, coming.archetypeId, {})
+        end
+    end
+
+    -- Marks where helpers will come up. They count as enemies only once they are there.
+    local function summon(encounter: Encounter, archetypeId: string, count: number)
+        if encounter.coming then
+            return
+        end
+        local alive = 0
+        for _, enemy in encounter.enemies do
+            alive += if enemy.archetypeId == archetypeId then 1 else 0
+        end
+        local points = world.getSpawnPoints(encounter.id, encounter.floor)
+        local free: { number } = {}
+        for number, point in points do
+            local isClear = true
+            for _, enemy in encounter.enemies do
+                local pose = world.getPose(enemy.id)
+                if pose and vector.magnitude((pose.position - point) * vector.create(1, 0, 1)) < Summon.clearance then
+                    isClear = false
+                end
+            end
+            if isClear then
+                table.insert(free, number)
+            end
+        end
+        local wanted = math.min(count, Summon.most - alive, #free)
+        if wanted <= 0 then
+            return
+        end
+        local coming: Coming = { archetypeId = archetypeId, points = {}, at = world.now() + Summon.mark }
+        local marks: { Reach.Ring } = {}
+        for _ = 1, wanted do
+            local point = takeSpawnPoint(encounter, points, free)
+            table.insert(coming.points, point)
+            table.insert(marks, { center = point, radius = Summon.radius, duration = Summon.mark })
+        end
+        encounter.coming = coming
+        world.mark(encounter.id, archetypeId, marks)
+    end
+
     local function kill(encounter: Encounter, enemyId: string)
-        local _, index = findEnemy(encounter, enemyId)
+        local enemy, index = findEnemy(encounter, enemyId)
         table.remove(encounter.enemies, index)
         encounterOf[enemyId] = nil
         world.removeBody(enemyId, true)
+        -- Whatever a boss called up falls with it.
+        if enemy and enemy.kind.isBoss then
+            dropComing(encounter)
+            for _, helper in encounter.enemies do
+                encounterOf[helper.id] = nil
+                world.removeBody(helper.id, true)
+            end
+            table.clear(encounter.enemies)
+        end
         if #encounter.enemies == 0 and encounter.wavesSpawned == #encounter.waves then
             hooks.onCleared(encounter.id)
         end
@@ -159,16 +226,28 @@ local function new(world: World, hooks: Hooks)
 
     local function newSenses(encounterId: string, random: (number, number) -> number): Senses
         local tellReadyAt: { [string]: number } = {}
+        local landsAt: { [string]: number } = {}
         return {
             body = world,
             target = nil,
             awake = false,
             random = random,
-            canTell = function(tellId: string): boolean
-                return world.now() >= (tellReadyAt[tellId] or -math.huge)
-            end,
-            tell = function(enemyId: string, tellId: string, duration: number, center: vector?)
+            canTell = function(tellId: string, enemyId: string?, landsIn: number?): boolean
                 local now = world.now()
+                if landsIn then
+                    for otherId, at in landsAt do
+                        if otherId ~= enemyId and encounterOf[otherId] and math.abs(now + landsIn - at) < Summon.blowSpacing then
+                            return false
+                        end
+                    end
+                end
+                return now >= (tellReadyAt[tellId] or -math.huge)
+            end,
+            tell = function(enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?)
+                local now = world.now()
+                if landsIn then
+                    landsAt[enemyId] = now + landsIn
+                end
                 tellReadyAt[tellId] = now + Tuning.tellSpacing + random(0, Tuning.tellSpacingJitter)
                 hooks.onTell(encounterId, {
                     sourceId = enemyId, tellId = tellId, duration = duration, startedAt = now, center = center,
@@ -178,6 +257,12 @@ local function new(world: World, hooks: Hooks)
                 -- Two hits can land in one step, and the first may have ended the encounter.
                 if encounterOf[enemyId] then
                     hooks.hitTarget(encounterId, amount, enemyId, canParry)
+                end
+            end,
+            summon = function(enemyId: string, archetypeId: string, count: number)
+                local encounter = encounterOf[enemyId]
+                if encounter then
+                    summon(encounter, archetypeId, count)
                 end
             end,
         }
@@ -211,6 +296,13 @@ local function new(world: World, hooks: Hooks)
         local nextWave = encounter.waves[encounter.wavesSpawned + 1]
         if nextWave and (#encounter.enemies == 0 or now >= encounter.startedAt + nextWave.spawnAfter) then
             spawnWave(encounter)
+        end
+        local coming = encounter.coming
+        if coming and now >= coming.at then
+            dropComing(encounter)
+            for _, point in coming.points do
+                addEnemy(encounter, coming.archetypeId, point)
+            end
         end
         watchTarget(encounter)
         for _, enemy in table.clone(encounter.enemies) do
@@ -308,6 +400,7 @@ local function new(world: World, hooks: Hooks)
             startedAt = world.now(),
             enemies = {},
             enemiesSpawned = 0,
+            coming = nil,
             senses = newSenses(encounterId, random),
             random = random,
         }
@@ -323,6 +416,7 @@ local function new(world: World, hooks: Hooks)
             return
         end
         encounters[encounterId] = nil
+        dropComing(encounter)
         for _, enemy in encounter.enemies do
             encounterOf[enemy.id] = nil
             world.removeBody(enemy.id, false)

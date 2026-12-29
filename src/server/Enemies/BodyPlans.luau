@@ -121,7 +121,28 @@ local sentinel: Plan = {
     tellColor = { 120, 160, 255 }, tellCore = { 240, 245, 255 },
 }
 
+-- A piece of the Sentinel, half as tall as the player.
+local shardling: Plan = {
+    height = 1.5, root = { 1.4, 1.6, 1 }, hip = -0.64, shoulder = { 0.85, 0.58 }, armLength = 1.3, legLength = 0.86, legOffset = 0.34,
+    agentRadius = 1.5,
+    limbs = {
+        Torso = { at = { 0, 0.05, 0 }, size = { 1.44, 1.53, 0.88 } },
+        Head = { at = { 0, 1.025, -0.02 }, size = { 0.76, 0.75, 0.64 } },
+        Chest = { at = { 0, 0.06, -0.46 }, size = { 0.16, 0.72, 0.1 } },
+        LeftArm = { at = { -0.85, -0.07, 0 }, size = { 0.42, 1.3, 0.56 } },
+        RightArm = { at = { 0.85, -0.07, 0 }, size = { 0.42, 1.3, 0.56 } },
+        LeftLeg = { at = { -0.34, -1.07, 0 }, size = { 0.44, 0.86, 0.56 } },
+        RightLeg = { at = { 0.34, -1.07, 0 }, size = { 0.44, 0.86, 0.56 } },
+    },
+    decor = {
+        { name = "WeaponGlow", limb = "RightArm", at = { 0.85, -0.42, -0.08 }, size = { 0.46, 0.52, 0.6 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = FACE, chestColor = { 167, 180, 194 }, material = "Slate",
+    tellColor = { 120, 160, 255 }, tellCore = { 240, 245, 255 },
+}
+
 local plans: { [string]: Plan } = {
     HollowStalker = stalker, AshCantor = cantor, VaultWarden = warden, HollowSentinel = sentinel,
+    SentinelShardling = shardling,
 }
 return table.freeze(plans)
