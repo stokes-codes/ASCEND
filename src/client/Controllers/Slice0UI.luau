@@ -1008,7 +1008,7 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     -- XP, Gold and Skip come in with the title, after the final kill had the screen for itself.
     local function spoilsMayShow(): boolean
-        return GuiService.ReducedMotionEnabled or os.clock() - clearedAt >= Theme.VICTORY_WAIT
+        return GuiService.ReducedMotionEnabled or os.clock() - clearedAt >= Theme.VICTORY_WAIT + 0.4
     end
 
     local function hideVictoryCinematic()
