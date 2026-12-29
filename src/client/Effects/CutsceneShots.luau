@@ -49,6 +49,7 @@ local sentinelWell = {
 
 -- From the middle of the Sanctuary's floor, -z towards the gate. The player is on the pad at z 10.
 local opening = {
+    pad = vector.create(0, 0, 10),
     shots = {
         -- Beside the player, in the dark, until a light comes in from the left.
         {
@@ -61,10 +62,10 @@ local opening = {
         -- Over their shoulder to the Keeper.
         {
             seconds = 6.4,
-            from = vector.create(3.4, 3.4, 13),
-            to = vector.create(3, 4.6, 12.4),
-            lookFrom = vector.create(-2.4, 4, 4.5),
-            lookTo = vector.create(-2, 4.6, 4.5),
+            from = vector.create(-3.7, 3, 14.4),
+            to = vector.create(-3.4, 4.2, 13.6),
+            lookFrom = vector.create(-0.9, 3.4, 4.5),
+            lookTo = vector.create(-1, 3.9, 4.5),
         },
         -- Their face.
         {
@@ -74,13 +75,13 @@ local opening = {
             lookFrom = vector.create(-0.2, 4.7, 10),
             lookTo = vector.create(-0.2, 4.8, 10),
         },
-        -- What they look at.
+        -- Up over both of them to the only way out. Ends close to where the normal camera is.
         {
             seconds = 3.4,
-            from = vector.create(4.2, 2.6, 14.6),
-            to = vector.create(3.4, 4.2, 12.6),
-            lookFrom = vector.create(0.6, 5.4, -19),
-            lookTo = vector.create(0, 6.4, -19),
+            from = vector.create(1.6, 7.2, 17.4),
+            to = vector.create(0.6, 9.6, 16),
+            lookFrom = vector.create(0, 4.6, -19),
+            lookTo = vector.create(0, 5.4, -19),
         },
     } :: Scene,
     -- The narrative director's proposal. Joshua has not approved the words yet.

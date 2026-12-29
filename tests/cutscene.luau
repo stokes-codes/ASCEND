@@ -138,6 +138,9 @@ end)
 local opening = CutsceneShots.Opening
 local home = Layout.sanctuary
 local fallen = home.spawnPadOffset
+test("the opening puts the player where the server's pad is", function()
+    check(opening.pad.x == fallen.x and opening.pad.z == fallen.z, "pad")
+end)
 test("the opening is short, in the room and never inside somebody", function()
     local seconds = CutsceneShots.duration(opening.shots)
     check(seconds >= 10 and seconds <= 17, `{seconds} s`)
@@ -150,6 +153,25 @@ test("the opening is short, in the room and never inside somebody", function()
         local x, z = CutsceneShots.keeperAt(time)
         check((at.x - x) ^ 2 + (at.z - z) ^ 2 > 1.8 ^ 2, "in the Keeper " .. label)
         check(at.y > 7 or (at.x - fallen.x) ^ 2 + (at.z - fallen.z) ^ 2 > 2.5 ^ 2, "in the player " .. label)
+    end)
+end)
+test("nobody hides the Keeper while they speak, nor the gate at the end", function()
+    local cut2 = opening.shots[1].seconds
+    local cut3 = cut2 + opening.shots[2].seconds
+    local cut4 = cut3 + opening.shots[3].seconds
+    every(opening.shots, function(at, look, time)
+        local label = string.format("%.2f s", time)
+        local x, z = CutsceneShots.keeperAt(time)
+        if time >= cut2 and time < cut3 then
+            check(clearance(at, vector.create(x, 0, z), fallen.x, fallen.z) > 2.4, "the player hides the Keeper " .. label)
+            local toKeeper, ahead = math.atan2(x - at.x, at.z - z), math.atan2(look.x - at.x, at.z - look.z)
+            check(math.abs(math.deg(toKeeper - ahead)) < 30, "the Keeper is out of the picture " .. label)
+        elseif time >= cut4 + FRAME then
+            -- Over the player's head, or past them.
+            local rise = (look.y - at.y) / (at.z - look.z)
+            local over = at.y + rise * (at.z - fallen.z) > 6.2
+            check(over or clearance(at, look, fallen.x, fallen.z) > 2.4, "the player hides the gate " .. label)
+        end
     end)
 end)
 test("the Keeper walks in from their own place, and stops in front of the player", function()

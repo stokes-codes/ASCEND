@@ -31,6 +31,7 @@ local BOSS, BOSS_FLOOR = "HollowSentinel", 5
 local LATEST = 1
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
+local ASK_SECONDS, ASK_TIMES = 2.2, 6
 -- Under the bars and Skip.
 local DARK_ORDER = 39
 -- A scene that holds the player still is not ended by the keys they walk with.
@@ -312,20 +313,36 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         local opening = CutsceneShots.Opening
         local dark, sheet = makeDark()
         local deadline = os.clock() + OPENING_SECONDS
-        while not fighting and os.clock() < deadline do
-            local keeper = if getBody() then KeeperWalk.find() else nil
-            -- The body kneels before the first picture.
-            if keeper and arise() then
+        while not fighting do
+            local _, root = getBody()
+            local middle = KeeperWalk.findMiddle()
+            local keeper = if root then KeeperWalk.find() else nil
+            local isLate = os.clock() >= deadline
+            -- A Keeper who loads later still walks in. The body kneels before the first picture.
+            if root and middle and (keeper or isLate) and arise() then
+                -- Players appear anywhere on the pad. In the dark they are moved to its middle, towards the gate.
+                local pad = opening.pad
+                root.CFrame = middle * CFrame.new(pad.x, middle:PointToObjectSpace(root.Position).Y, pad.z)
                 local said: string? = nil
+                local function done()
+                    dark:Destroy()
+                    settle()
+                    if keeper then
+                        keeper.leave(reduced or fighting)
+                    end
+                end
                 local isShown = play({
-                    title = "", subtitle = "", shots = opening.shots, frame = keeper.middle,
+                    title = "", subtitle = "", shots = opening.shots, frame = middle,
                     age = clock(), holds = true, patient = true, still = reduced,
                     isOver = function()
                         return fighting
                     end,
                     step = function(age: number)
                         sheet.BackgroundTransparency = 1 - CutsceneShots.darkness(age)
-                        keeper.walk(if reduced then math.huge else age)
+                        keeper = keeper or KeeperWalk.find()
+                        if keeper then
+                            keeper.walk(if reduced then math.huge else age)
+                        end
                         local line = CutsceneShots.lineAt(opening.lines, age)
                         local text = if line then line.text else nil
                         if text ~= said and overlay then
@@ -333,18 +350,14 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                             overlay.setSubtitle(text, if line then line.speaker else nil)
                         end
                     end,
-                    done = function()
-                        dark:Destroy()
-                        keeper.leave(reduced or fighting)
-                        settle()
-                    end,
+                    done = done,
                 })
                 if not isShown then
-                    keeper.leave(true)
-                    settle()
-                    dark:Destroy()
+                    done()
                 end
                 return
+            elseif isLate then
+                break
             end
             task.wait()
         end
@@ -404,12 +417,29 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end)
     end
 
+    -- The first report can be gone before anybody here listens. The server repeats it on request.
+    local function askForState()
+        for _ = 1, ASK_TIMES do
+            task.wait(ASK_SECONDS)
+            if health then
+                return
+            end
+            local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+            local network = ascend and ascend:FindFirstChild("Network")
+            local request = network and network:FindFirstChild("RequestSnapshot")
+            if request and request:IsA("RemoteEvent") then
+                request:FireServer({ version = 1 })
+            end
+        end
+    end
+
     return {
         init = function() end,
         start = function()
             overlay = CutsceneOverlay.new(Players.LocalPlayer:WaitForChild("PlayerGui"))
             listen("RunChanged", onRun)
             listen("StateChanged", onState)
+            task.spawn(askForState)
         end,
     }
 end

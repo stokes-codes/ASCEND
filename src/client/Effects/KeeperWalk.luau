@@ -4,9 +4,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CutsceneShots = require(script.Parent.CutsceneShots)
+local ModelLibrary = require(script.Parent.Parent.Art.ModelLibrary)
 
 -- What client/Art/WorldModels puts there, and the part of it that shines.
-local PIECES, LANTERN = { "Keeper", "Lantern" }, "Lantern"
+local LANTERN = ModelLibrary.nameOf("Lantern")
+local PIECES = { ModelLibrary.nameOf("Keeper"), LANTERN }
 local LIGHT = Color3.fromRGB(196, 168, 255)
 local RANGE, BRIGHTNESS = 20, 2.4
 local SWAY, SWAY_SPEED = 0.07, 7
@@ -14,27 +16,38 @@ local HOME_SECONDS = 4
 
 type Piece = { part: BasePart, home: CFrame }
 export type Walk = {
-    -- The middle of the room's floor.
-    middle: CFrame,
     walk: (time: number) -> (),
     -- Back to their own place, on foot unless `atOnce`.
     leave: (atOnce: boolean) -> (),
 }
 
--- Nothing while the room or the uploaded model has not arrived.
-local function find(): Walk?
+local function getRoom(): (Instance?, CFrame?)
     local tower = Workspace:FindFirstChild("Tower")
     local room = tower and tower:FindFirstChild("Sanctuary")
     local floor = room and room:FindFirstChild("Floor")
-    if not room or not floor or not floor:IsA("BasePart") then
+    if room and floor and floor:IsA("BasePart") then
+        return room, floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
+    end
+    return nil, nil
+end
+
+-- The middle of the Sanctuary's floor.
+local function findMiddle(): CFrame?
+    local _, middle = getRoom()
+    return middle
+end
+
+-- Nothing while the room or the uploaded model has not arrived.
+local function find(): Walk?
+    local room, middle = getRoom()
+    if not room or not middle then
         return nil
     end
     local pieces: { Piece } = {}
     local lantern: BasePart? = nil
     for _, child in room:GetChildren() do
-        -- The server's greybox Keeper has the same name, but is no mesh.
         if child:IsA("MeshPart") and table.find(PIECES, child.Name) then
-            table.insert(pieces, { part = child, home = child.CFrame })
+            table.insert(pieces, { part = child :: BasePart, home = child.CFrame })
             if child.Name == LANTERN then
                 lantern = child
             end
@@ -44,7 +57,6 @@ local function find(): Walk?
     if #pieces < #PIECES or not holder then
         return nil
     end
-    local middle = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
     local homeX, homeZ = CutsceneShots.keeperAt(0)
     local home = middle * CFrame.new(homeX, 0, homeZ)
     local light = Instance.new("PointLight")
@@ -73,7 +85,6 @@ local function find(): Walk?
 
     local left = false
     return {
-        middle = middle,
         walk = function(time: number)
             if not left then
                 local x, z = CutsceneShots.keeperAt(time)
@@ -104,4 +115,4 @@ local function find(): Walk?
     }
 end
 
-return table.freeze({ find = find })
+return table.freeze({ find = find, findMiddle = findMiddle })

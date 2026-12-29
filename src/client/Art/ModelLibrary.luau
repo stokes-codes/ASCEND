@@ -65,6 +65,11 @@ local function surface(set: string): SurfaceAppearance?
     return surfaces[set]
 end
 
+-- What every copy of a mesh is called.
+local function nameOf(mesh: string): string
+    return "Model_" .. mesh
+end
+
 -- Yields. True when the mesh is ready to copy.
 local function load(mesh: string, look: string): boolean
     if templates[mesh] then
@@ -81,7 +86,7 @@ local function load(mesh: string, look: string): boolean
     if not part then
         return false
     end
-    part.Name = "Model_" .. mesh
+    part.Name = nameOf(mesh)
     part.CanCollide = false
     part.CanQuery = false
     part.CanTouch = false
@@ -100,4 +105,4 @@ local function copy(mesh: string): MeshPart
     return templates[mesh]:Clone()
 end
 
-return table.freeze({ load = load, copy = copy })
+return table.freeze({ load = load, copy = copy, nameOf = nameOf })
