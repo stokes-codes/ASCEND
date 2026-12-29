@@ -44,7 +44,7 @@ luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
+luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
 luau-analyze src/client/Effects/PortalLook.luau tests/portal_look.luau
@@ -353,6 +353,11 @@ and `Parry` poses and PlayerMotion signatures unchanged. A defeat is shown once:
 an impact frame, then a limp body thrown away from the attacker. It does not cover joints, welds or how the result
 looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
 a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.
+
+It also covers the player's whole-body moves: four falls that follow the blow, the legs of a floor clear and the win that
+ends a run. Knees and elbows bend one way only, a foot or knee is always on the floor, nothing snaps, the limp body keeps
+at least 1.3 s before the way home, and walking or jumping lets go of a win. Reduced motion has no stagger and no kneel.
+How a fall lands, the hand-over to the limp body and the look need Studio.
 
 The audio check covers the client cue table, event-to-cue routing, volume and mute math, rapid-trigger
 suppression, voice caps, playbackSpeed/pitchJitter bounds and teardown. It also fails if combat cues

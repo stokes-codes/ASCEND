@@ -2,9 +2,10 @@
 -- What your own body adds to the normal Roblox animations: leaning into a run, a raised guard in a fight, a held
 -- Block brace, a Parry window, the dive of a dodge, the absorb of a blocked hit, the jolt of an open hit, idle
 -- breathing, a combat-enter ready-up, a Sanctuary power attune, a stunned sway, a guard-break recoil, and the
--- floor-cleared / checkpoint flourish. Degrees per joint, no Roblox instances. CombatPose still draws the attacks.
+-- floor-cleared / checkpoint flourish, and the win that ends a run. Degrees per joint, no Roblox instances. CombatPose still draws the attacks.
 -- CombatController writes these offsets on Motor6D.Transform. Death stays with the defeat owner.
 local MotionMath = require("./MotionMath")
+local PlayerClips = require("./PlayerClips")
 
 -- Degrees per second the body follows a change of direction, and a dodge. The dodge must keep up with its own curve.
 local LEAN_SPEED = 60
@@ -30,6 +31,9 @@ local CHECKPOINT_SURGE = 0.86
 local CHECKPOINT_SETTLE = 0.78
 local CHECKPOINT_SECONDS = CHECKPOINT_BRACE + CHECKPOINT_SURGE + CHECKPOINT_SETTLE
 local CUE_FADE = 0.22
+-- Somebody who still runs at the last blow poses when they stop. After WAIT_SECONDS the moment is over.
+local WAIT_SECONDS = 2.5
+local STARTED = 0.3
 local TAU = math.pi * 2
 local IDLE_BREATH = 3.4
 local IDLE_SHIFT = 5.2
@@ -42,7 +46,7 @@ local STAND_EPS = 0.08
 
 -- Positive pitch raises an arm or leans the body back. Positive yaw turns left, positive roll tips left.
 export type Joint = { pitch: number, yaw: number, roll: number }
-export type Cue = "None" | "Floor" | "Checkpoint"
+export type Cue = "None" | "Floor" | "Checkpoint" | "Victory"
 export type Beat = "None" | "Brace" | "Surge" | "Settle" | "Hold"
 export type State = {
     pitch: number,
@@ -58,6 +62,8 @@ export type State = {
     cueAge: number,
     cueFloor: number,
     cueWeight: number,
+    -- Time since the clear, also while the pose waits for the player to stand still.
+    cueSince: number,
     runId: string?,
     floor: number?,
     phase: string?,
@@ -81,6 +87,7 @@ export type State = {
     surgePose: { [string]: Joint },
     settlePose: { [string]: Joint },
     attunePose: { [string]: Joint },
+    limbs: { [string]: Joint },
 }
 export type Input = {
     deltaTime: number,
@@ -97,6 +104,7 @@ export type Input = {
     busy: boolean?,
     stunned: boolean?,
     dead: boolean?,
+    airborne: boolean?,
 }
 
 local function zero(): Joint
@@ -163,6 +171,7 @@ local function new(): State
         cueAge = 0,
         cueFloor = 0,
         cueWeight = 0,
+        cueSince = 0,
         runId = nil,
         floor = nil,
         phase = nil,
@@ -179,12 +188,13 @@ local function new(): State
         seenPower = false,
         dead = false,
         scratch = joints(),
-        rest = joints(),
-        cuePose = joints(),
-        bracePose = joints(),
-        surgePose = joints(),
-        settlePose = joints(),
+        rest = PlayerClips.new(),
+        cuePose = PlayerClips.new(),
+        bracePose = PlayerClips.new(),
+        surgePose = PlayerClips.new(),
+        settlePose = PlayerClips.new(),
         attunePose = joints(),
+        limbs = PlayerClips.new(),
     }
 end
 
@@ -207,6 +217,7 @@ local function clearCue(state: State)
     state.cueAge = 0
     state.cueFloor = 0
     state.cueWeight = 0
+    state.cueSince = 0
     clearJoints(state.cuePose)
     clearJoints(state.bracePose)
     clearJoints(state.surgePose)
@@ -320,6 +331,25 @@ local function writeFloorKeys(state: State, reduced: boolean)
     writeJoint(settle.Neck, scale(7, reduced), 0, 0)
     writeJoint(settle.LeftShoulder, scale(20, reduced), scale(-12, reduced), scale(-4, reduced))
     writeJoint(settle.RightShoulder, scale(36, reduced), scale(10, reduced), scale(4, reduced))
+    -- The legs load in the brace, drive up in the surge and stand wide at the end.
+    writeJoint(brace.LeftHip, scale(40, reduced), 0, scale(-4, reduced))
+    writeJoint(brace.RightHip, scale(14, reduced), 0, scale(4, reduced))
+    writeJoint(brace.LeftKnee, scale(-58, reduced), 0, 0)
+    writeJoint(brace.RightKnee, scale(-50, reduced), 0, 0)
+    writeJoint(brace.LeftElbow, scale(38, reduced), 0, 0)
+    writeJoint(brace.RightElbow, scale(56, reduced), 0, 0)
+    writeJoint(surge.LeftHip, scale(6, reduced), 0, scale(-8, reduced))
+    writeJoint(surge.RightHip, scale(-20, reduced), 0, scale(8, reduced))
+    writeJoint(surge.LeftKnee, scale(-8, reduced), 0, 0)
+    writeJoint(surge.RightKnee, scale(-6, reduced), 0, 0)
+    writeJoint(surge.LeftElbow, scale(46, reduced), 0, 0)
+    writeJoint(surge.RightElbow, scale(6, reduced), 0, 0)
+    writeJoint(settle.LeftHip, scale(8, reduced), 0, scale(-6, reduced))
+    writeJoint(settle.RightHip, scale(-8, reduced), 0, scale(6, reduced))
+    writeJoint(settle.LeftKnee, scale(-10, reduced), 0, 0)
+    writeJoint(settle.RightKnee, scale(-6, reduced), 0, 0)
+    writeJoint(settle.LeftElbow, scale(28, reduced), 0, 0)
+    writeJoint(settle.RightElbow, scale(24, reduced), 0, 0)
 end
 
 local function writeCheckpointKeys(state: State, floor: number, reduced: boolean)
@@ -400,6 +430,9 @@ local function writeCheckpointKeys(state: State, floor: number, reduced: boolean
 end
 
 local function cueDuration(cue: Cue): number
+    if cue == "Victory" then
+        return PlayerClips.seconds("Victory")
+    end
     return if cue == "Checkpoint" then CHECKPOINT_SECONDS else FLOOR_SECONDS
 end
 
@@ -433,6 +466,9 @@ local function sampleCue(state: State, reduced: boolean)
         writeFloorKeys(state, reduced)
     elseif cue == "Checkpoint" then
         writeCheckpointKeys(state, state.cueFloor, reduced)
+    elseif cue == "Victory" then
+        PlayerClips.sample(state.cuePose, if reduced then "Calm" else "Victory", state.cueAge)
+        return
     else
         clearJoints(state.cuePose)
         return
@@ -456,8 +492,8 @@ local function sampleCue(state: State, reduced: boolean)
     end
 end
 
--- Starts the matching floor or checkpoint sequence once per cleared floor.
-local function cueAdvance(state: State, floor: number)
+-- Starts the matching sequence once per cleared floor. `endsRun` is true when the way leads home and not to a gate.
+local function cueAdvance(state: State, floor: number, endsRun: boolean?)
     if type(floor) ~= "number" or floor ~= floor or floor < 1 then
         return
     end
@@ -470,8 +506,9 @@ local function cueAdvance(state: State, floor: number)
         clearCue(state)
         return
     end
-    state.cue = if isCheckpoint(floor) then "Checkpoint" else "Floor"
+    state.cue = if isCheckpoint(floor) then "Checkpoint" elseif endsRun then "Victory" else "Floor"
     state.cueAge = 0
+    state.cueSince = 0
     state.cueFloor = floor
     state.cueWeight = 1
 end
@@ -517,7 +554,7 @@ local function watchRun(state: State, update: any): boolean
         end
         return false
     end
-    cueAdvance(state, update.floor)
+    cueAdvance(state, update.floor, update.returnsAt ~= nil)
     return false
 end
 
@@ -572,7 +609,9 @@ local function writeAttune(state: State, reduced: boolean)
     end
 end
 
-local function step(state: State, input: Input): { [string]: Joint }
+-- The second and third values are only there during a win: every joint of it, and how far the body sinks in parts of the
+-- hip height. The five joints of the first value already have their share of it.
+local function step(state: State, input: Input): ({ [string]: Joint }, { [string]: Joint }?, number)
     local deltaTime = input.deltaTime
     if input.dead == true then
         noteDead(state, true)
@@ -582,7 +621,7 @@ local function step(state: State, input: Input): { [string]: Joint }
         clearCue(state)
         clearAttune(state)
         clearJoints(moved)
-        return moved
+        return moved, nil, 0
     end
 
     state.hurtAge += deltaTime
@@ -677,8 +716,18 @@ local function step(state: State, input: Input): { [string]: Joint }
             end
         end
     elseif state.cue ~= "None" then
-        state.cueAge += deltaTime
-        state.cueWeight = 1
+        state.cueSince += deltaTime
+        local still = standing and input.airborne ~= true
+        state.cueWeight = MotionMath.approach(state.cueWeight, if still then 1 else 0, deltaTime / CUE_FADE)
+        if still then
+            state.cueAge += deltaTime
+        elseif state.cueWeight <= 1e-4 then
+            if state.cueAge >= STARTED or state.cueSince > WAIT_SECONDS then
+                clearCue(state)
+            else
+                state.cueAge = 0
+            end
+        end
     end
 
     if attune > 0 and not input.fighting then
@@ -689,8 +738,12 @@ local function step(state: State, input: Input): { [string]: Joint }
     if state.cue ~= "None" and state.cueWeight > 0 then
         sampleCue(state, input.reduced)
         applyCue(moved, state.cuePose, state.cueWeight)
+        for name, joint in state.limbs do
+            mixJoint(joint, state.rest[name], state.cuePose[name], state.cueWeight)
+        end
+        return moved, state.limbs, PlayerClips.plant(state.limbs)
     end
-    return moved
+    return moved, nil, 0
 end
 
 local function cueKind(state: State): Cue
@@ -717,6 +770,7 @@ return table.freeze({
     cueKind = cueKind,
     cueBeat = cueBeat,
     CHECKPOINT = CHECKPOINT,
+    WAIT_SECONDS = WAIT_SECONDS,
     FLOOR_SECONDS = FLOOR_SECONDS,
     CHECKPOINT_SECONDS = CHECKPOINT_SECONDS,
     FLOOR_BRACE = FLOOR_BRACE,

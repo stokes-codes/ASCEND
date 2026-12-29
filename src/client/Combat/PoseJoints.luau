@@ -1,5 +1,5 @@
 --!strict
--- Joints that CombatPose and PlayerMotion may move. CombatController looks these up once per character instead of scanning every
+-- Joints that CombatPose, PlayerMotion and PlayerClips may move. CombatController looks these up once per character instead of scanning every
 -- descendant on each pose frame.
 local NAMES = table.freeze({
     RightShoulder = true,
@@ -7,6 +7,14 @@ local NAMES = table.freeze({
     Waist = true,
     Neck = true,
     Root = true,
+    LeftElbow = true,
+    RightElbow = true,
+    LeftHip = true,
+    RightHip = true,
+    LeftKnee = true,
+    RightKnee = true,
+    LeftAnkle = true,
+    RightAnkle = true,
 })
 
 local count = 0
