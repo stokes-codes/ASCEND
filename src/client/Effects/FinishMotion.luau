@@ -14,7 +14,7 @@ local SLASH_GONE = 0.45
 local ZOOM_IN = 0.14
 local SOFT_DARK = 0.45
 -- Studs per second along and down, on the slowed clock.
-local APART = 5
+local APART = 10
 local OUTWARD = 4.5
 local GRAVITY = 40
 local TURN = 150
@@ -70,7 +70,7 @@ end
 local function piece(clock: number, side: number): Piece
     return {
         -- The halves jump apart a little at first, so the cut can be seen in the slow motion.
-        across = side * (APART * clock + 0.35 * MotionMath.smooth(clock / 0.05)),
+        across = side * (APART * clock + 0.8 * MotionMath.smooth(clock / 0.04)),
         out = OUTWARD * clock,
         fall = GRAVITY * clock * clock / 2 * (if side > 0 then 0.7 else 1),
         turn = side * TURN * clock,

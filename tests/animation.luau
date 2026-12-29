@@ -907,7 +907,9 @@ test("the halves of the enemy part along the slash, fall and fade", function()
     check(FinishMotion.piece(finish, 1).fade == 1, "gone at the end")
     local slow = FinishMotion.sample(FinishMotion.SLOW, false).clock
     check(FinishMotion.piece(slow, 1).fade < 0.2, "still there in the slow motion")
-    check(FinishMotion.piece(slow, 1).across > 0.25, "and visibly apart")
+    check(FinishMotion.piece(slow, 1).across > 1.4, "and visibly apart")
+    local early = FinishMotion.sample(0.3, false).clock
+    check(FinishMotion.piece(early, 1).across > 0.7, "already apart while the slash is still there")
 end)
 
 test("with reduced motion the final kill only dims the light softly", function()
