@@ -90,3 +90,41 @@ do
     assert(writes==3 and disk.journal.profile.gold==5 and disk.journal.encounters.fresh.goldDone)
     print("Contended confirmation recomputed from winning settlement")
 end
+
+-- Trusted issuance metadata must never leak into strict stored receipts.
+do
+    local ticket:any = {owner=17, offer="iron", cosmetic="iron", price=50, revision=1, issuedAt=123}
+    local trusted:Chest.Ticket = ticket
+    local failures = {}
+    for _,expected in {"Granted","Stale","InsufficientGold","Owned"} do
+        local disk:any=nil
+        local function boot()
+            return Unified.bind(Journal.new,17,{request=trusted,prior=trusted},function(_,edit)
+                local out=edit(disk)
+                if out then disk=out end
+                return out
+            end)
+        end
+        local current:{[string]:Chest.Ticket} = {iron=trusted}
+        local start=if expected=="InsufficientGold" then 40 else 80
+        assert(boot().journal.grantEncounterRewards(who,"start",48,start).ok)
+        if expected=="Owned" then assert(boot().claim("prior",current)=="Granted") end
+        local ok,answer=pcall(boot().claim,"request",if expected=="Stale" then {} else current)
+        local balance=if expected=="Granted" or expected=="Owned" then 30 else start
+        local loaded,profile=boot().journal.load(17)
+        local nextGrant=boot().journal.enqueue(17,"next",57,55)
+        if not ok or answer~=expected or not loaded.ok or not profile
+            or profile.gold~=balance or not nextGrant.ok then
+            table.insert(failures,expected)
+            continue
+        end
+        assert(ticket.issuedAt==123 and disk.inventory.claims.request.ticket.issuedAt==nil)
+        assert(boot().journal.resume(17).ok)
+        assert(boot().claim("request",current)==(if expected=="Granted" then "Duplicate" else expected))
+        assert(disk.journal.profile.gold==balance+55)
+        disk.inventory.claims.request.ticket.issuedAt=123
+        assert(not boot().journal.load(17).ok)
+    end
+    assert(#failures==0,"Metadata reload or next grant failed: "..table.concat(failures,", "))
+    print("Ticket metadata excluded across all four outcomes")
+end

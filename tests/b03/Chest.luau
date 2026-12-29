@@ -21,6 +21,13 @@ local function matches(a: Ticket, b: Ticket): boolean
         and a.price == b.price and a.cosmetic == b.cosmetic and a.unlock == b.unlock
 end
 
+-- Persist only the terms understood by receipt validation. The trusted
+-- issuer may attach operational metadata unrelated to the purchase.
+local function copyTerms(t: Ticket): Ticket
+    return {owner=t.owner, offer=t.offer, revision=t.revision, price=t.price,
+        cosmetic=t.cosmetic, unlock=t.unlock}
+end
+
 local function flags(raw: any): {[string]: boolean}?
     if type(raw) ~= "table" then return nil end
     local copy: {[string]: boolean} = {}
@@ -48,9 +55,7 @@ local function receipt(raw: any, t: Ticket?, owner: number): Receipt?
     local result: string = raw.result
     if result ~= "Granted" and (t.price == 0 or
         (result ~= "Stale" and result ~= "InsufficientGold" and result ~= "Owned")) then return nil end
-    local copy: Ticket = {owner=owner, offer=t.offer, revision=t.revision, price=t.price,
-        cosmetic=t.cosmetic, unlock=t.unlock}
-    return {ticket=copy, result=result :: string}
+    return {ticket=copyTerms(t), result=result :: string}
 end
 
 -- Synthetic v1 predates chests. Never interpret a missing v2 ledger as empty.
@@ -116,7 +121,7 @@ local function claim(p: Profile, owner: number, id: string, issued: Ledger, cata
     end
     local candidate = table.clone(p)
     candidate.claims = table.clone(p.claims)
-    candidate.claims[id] = {ticket=table.clone(t), result=result}
+    candidate.claims[id] = {ticket=copyTerms(t), result=result}
     if result == "Granted" then
         candidate.gold -= t.price
         candidate.owned = table.clone(p.owned)
