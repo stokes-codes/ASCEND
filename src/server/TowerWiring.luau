@@ -30,6 +30,7 @@ local function create(deps: Dependencies)
     local lookup: (string) -> Player?
     local encounters = EncounterWiring.create({
         data = deps.data, progression = deps.progression, getPower = deps.getPower, getBoost = deps.getBoost,
+        getSkills = deps.getSkills,
         CombatAction = deps.CombatAction, ActionRejected = deps.ActionRejected,
         StateChanged = deps.StateChanged,
         getSpawnPoints = function(id, floor) return tower.getSpawnPoints(id, floor) end,

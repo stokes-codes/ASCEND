@@ -75,24 +75,30 @@ test("a sword is bought, taken in hand and shown as held", function()
         return GearState.swordCard(sword, shown)
     end
     local offer = hold({ gold = 120 })
-    equal(offer.button, "BUY  120 GOLD") equal(offer.action, "Buy") equal(offer.id, "cinder_edge")
-    equal(hold({ gold = 100 }).button, "20 MORE GOLD") equal(hold({ gold = 100 }).action, nil)
+    equal(offer.button, "BUY  120 GOLD")
+    equal(offer.action, "Buy")
+    equal(offer.id, "cinder_edge")
+    equal(hold({ gold = 100 }).button, "20 MORE GOLD")
+    equal(hold({ gold = 100 }).action, nil)
     local mine = hold({ owned = { cinder_edge = true } })
-    equal(mine.button, "TAKE") equal(mine.action, "Wear") equal(mine.id, "cinder_edge")
+    equal(mine.button, "TAKE")
+    equal(mine.action, "Wear")
+    equal(mine.id, "cinder_edge")
     equal(hold({ owned = { cinder_edge = true }, sword = "cinder_edge" }).button, "IN HAND")
     equal(hold({ owned = { cinder_edge = true }, sword = "cinder_edge" }).action, nil)
     equal(hold({ gold = 120, pending = "cinder_edge" }).look, "Wait")
     equal(hold({ gold = 120, pending = "cinder-cache" }).action, nil, "one press at a time")
 end)
 test("every sword for sale has a shape a hand can hold", function()
-    local last = 0
+    local last: any = 0
     for _, sword in Gear.swords do
         local shape = SwordShapes.shapes[sword.id]
         assert(shape, sword.id .. " has no shape")
-        local top, bottom = -math.huge, math.huge
+        local top: any, bottom: any = -math.huge, math.huge
         for _, box in shape.boxes do
             for index = 4, 6 do assert(box[index] > 0, "a box without a size") end
-            top, bottom = math.max(top, box[2] + box[5] / 2), math.min(bottom, box[2] - box[5] / 2)
+            top = math.max(top, box[2] + box[5] / 2)
+            bottom = math.min(bottom, box[2] - box[5] / 2)
             assert(shape.paints[box[7]], "a box without a paint")
         end
         assert(bottom < 0 and top > 2.5, "the hand holds it at zero and the blade goes up")

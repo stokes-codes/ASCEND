@@ -4,6 +4,7 @@
 -- Step runs once per server frame. Nothing here yields.
 local HitShape = require("./HitShape")
 local PlayerCombat = require("./PlayerCombat")
+local SkillAim = require("./SkillAim")
 local Tuning = require("./Tuning")
 
 -- Player instances are only used as keys and handed back to the world.
@@ -22,6 +23,8 @@ export type World = {
     getLevel: ((player: Player) -> number?)?,
     -- What level and armor multiply damage with. Without it everybody fights at plain strength.
     getBoost: ((player: Player) -> Boost)?,
+    -- The skills this player opened (src/shared/Skills.luau). Without it there is only the Slice 0 set.
+    getSkills: ((player: Player) -> { [string]: PlayerCombat.Skill })?,
 }
 export type Boost = { dealt: number, taken: number }
 export type Target = { id: string, position: vector }
@@ -38,11 +41,20 @@ type Attack = {
     id: string,
     shape: PlayerCombat.LiveAttack,
     aim: vector,
+    -- Where the player stood at the key press, and where a placed area lands.
+    from: vector?,
+    middle: vector?,
     startsAt: number,
     endsAt: number,
     struck: boolean,
     hitIds: { [string]: boolean },
 }
+-- Burning or frozen ground.
+type Ground = {
+    skill: PlayerCombat.Skill, from: vector, aim: vector, middle: vector?,
+    damage: number, interval: number, chill: number, ticksLeft: number, nextTickAt: number,
+}
+type Chill = { stacks: number, endsAt: number }
 type Burning = { damage: number, interval: number, ticksLeft: number, nextTickAt: number }
 type PendingHit = {
     amount: number, sourceId: string, frontal: boolean, canParry: boolean?, hitAt: number, resolveAt: number, grace: number,
@@ -56,6 +68,9 @@ type Record = {
     burns: { [string]: Burning },
     hits: { PendingHit },
     moveMultiplier: number?,
+    grounds: { Ground },
+    chills: { [string]: Chill },
+    storm: { endsAt: number, speed: number, bonus: number }?,
 }
 type CombatState = {
     health: number,
@@ -75,6 +90,9 @@ type DamageResult =
     { ok: true, hitEnemyIds: { string }, killedEnemyIds: { string } }
     | { ok: false, reason: Reason }
 
+local CHILL_FULL, CHILL_SECONDS, FREEZE_SECONDS = 5, 4, 1
+-- What Iceguard does to whoever hit it.
+local WARD_CHILL = 2
 local PLAIN: Boost = { dealt = 1, taken = 1 }
 
 local function fail(reason: Reason): { ok: false, reason: Reason }
@@ -119,7 +137,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
 
     local function syncMovement(player: Player, record: Record)
         local state = record.state
-        local multiplier = if state.dead then 0 elseif state.blocking then Tuning.Block.moveMultiplier else 1
+        local multiplier = if state.dead then 0 elseif state.blocking then Tuning.Block.moveMultiplier elseif record.storm then record.storm.speed else 1
         if record.moveMultiplier ~= multiplier then
             record.moveMultiplier = multiplier
             world.setMoveMultiplier(player, multiplier)
@@ -130,6 +148,9 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         record.attack = nil
         record.burns = {}
         record.hits = {}
+        record.grounds = {}
+        record.chills = {}
+        record.storm = nil
     end
 
     local function defeat(player: Player, record: Record)
@@ -141,15 +162,104 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
     end
 
+    -- Five Chill freeze an enemy and start over. The enemy decides itself whether it can be frozen.
+    local function chill(record: Record, enemyId: string, stacks: number, now: number)
+        local known = record.chills[enemyId]
+        local total = stacks + (if known and now < known.endsAt then known.stacks else 0)
+        if total >= CHILL_FULL then
+            record.chills[enemyId] = nil
+            enemies.stagger(enemyId, FREEZE_SECONDS)
+        else
+            record.chills[enemyId] = { stacks = total, endsAt = now + CHILL_SECONDS }
+        end
+    end
+
+    local function ignite(record: Record, enemyId: string, burn: Tuning.Burn, dealt: number, now: number)
+        record.burns[enemyId] = {
+            damage = scaled(burn.damagePerTick, dealt),
+            interval = burn.tickInterval,
+            ticksLeft = burn.ticks,
+            nextTickAt = now + burn.tickInterval,
+        }
+    end
+
+    -- A skill lands once, all at once. The rules for the end of an encounter are those of `strike`.
+    local function cast(player: Player, record: Record, attack: Attack, skill: PlayerCombat.Skill, now: number): DamageResult
+        local hitEnemyIds: { string }, killedEnemyIds: { string } = {}, {}
+        local pose, encounterId = world.getPose(player), record.encounterId
+        attack.struck = true
+        if not pose or not encounterId then
+            return { ok = true, hitEnemyIds = hitEnemyIds, killedEnemyIds = killedEnemyIds }
+        end
+        -- The body turns with the camera until the strike, and that is where the player sees it go.
+        local from, aim = pose.position, attack.aim
+        local flat = vector.create(pose.facing.x, 0, pose.facing.z)
+        if skill.dash then
+            from = attack.from or from
+        elseif vector.magnitude(flat) > 1e-3 then
+            aim = vector.normalize(flat)
+        end
+        local targets = enemies.getTargets(encounterId)
+        local middle = attack.middle
+        if skill.shape == "area" and not middle then
+            middle = SkillAim.center(from, aim, targets, skill.reach)
+        end
+        local dealt = boostOf(player).dealt
+        if skill.storm then
+            record.storm = { endsAt = now + skill.storm.seconds, speed = skill.storm.speed, bonus = skill.storm.bonus }
+        end
+        if skill.ward then
+            PlayerCombat.ward(record.state, skill.ward.share, now + skill.ward.seconds)
+        end
+        local field = skill.field
+        if field then
+            table.insert(record.grounds, {
+                skill = skill, from = from, aim = aim, middle = middle, damage = scaled(field.damage, dealt),
+                interval = field.interval, chill = field.chill, ticksLeft = field.ticks, nextTickAt = now + field.interval,
+            })
+        end
+        if skill.damage <= 0 then
+            return { ok = true, hitEnemyIds = hitEnemyIds, killedEnemyIds = killedEnemyIds }
+        end
+        for _, target in SkillAim.reached(skill, from, aim, middle, targets) do
+            if record.attack ~= attack then
+                break
+            end
+            local outcome = enemies.damage(target.id, scaled(target.damage, dealt), pose.position)
+            if outcome ~= "Gone" then
+                table.insert(hitEnemyIds, target.id)
+            end
+            if outcome == "Killed" then
+                table.insert(killedEnemyIds, target.id)
+            elseif outcome == "Hit" and record.attack == attack then
+                if skill.burn then
+                    ignite(record, target.id, skill.burn, dealt, now)
+                end
+                if skill.chill then
+                    chill(record, target.id, skill.chill, now)
+                end
+                if skill.stagger then
+                    enemies.stagger(target.id, skill.stagger)
+                end
+            end
+        end
+        return { ok = true, hitEnemyIds = hitEnemyIds, killedEnemyIds = killedEnemyIds }
+    end
+
     -- Hits each enemy at most once per attack. Damaging the last enemy may end the encounter from inside
     -- this loop, so it stops as soon as the attack is no longer the player's current one.
     local function strike(player: Player, record: Record, attack: Attack, now: number): DamageResult
+        local skill = attack.shape.skill
+        if skill then
+            return if attack.struck then { ok = true, hitEnemyIds = {}, killedEnemyIds = {} } else cast(player, record, attack, skill, now)
+        end
         local hitEnemyIds: { string }, killedEnemyIds: { string } = {}, {}
         local pose, encounterId = world.getPose(player), record.encounterId
         attack.struck = true
         if pose and encounterId then
             local shape = attack.shape
             local dealt = boostOf(player).dealt
+            local bonus = if record.storm then record.storm.bonus else 0
             for _, target in enemies.getTargets(encounterId) do
                 if record.attack ~= attack then
                     break
@@ -158,19 +268,14 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
                     and HitShape.inArc(pose.position, attack.aim, target.position, shape.reach, shape.arcDegrees)
                 then
                     attack.hitIds[target.id] = true
-                    local outcome = enemies.damage(target.id, scaled(shape.damage, dealt), pose.position)
+                    local outcome = enemies.damage(target.id, scaled(shape.damage + bonus, dealt), pose.position)
                     if outcome ~= "Gone" then
                         table.insert(hitEnemyIds, target.id)
                     end
                     if outcome == "Killed" then
                         table.insert(killedEnemyIds, target.id)
                     elseif outcome == "Hit" and shape.burn and record.attack == attack then
-                        record.burns[target.id] = {
-                            damage = scaled(shape.burn.damagePerTick, dealt),
-                            interval = shape.burn.tickInterval,
-                            ticksLeft = shape.burn.ticks,
-                            nextTickAt = now + shape.burn.tickInterval,
-                        }
+                        ignite(record, target.id, shape.burn, dealt, now)
                     end
                 end
             end
@@ -198,6 +303,8 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             local result = PlayerCombat.resolveHit(record.state, hit, hit.grace)
             if result.outcome == "Parried" and result.stagger then
                 enemies.stagger(hit.sourceId, result.stagger)
+            elseif result.warded and not result.killed then
+                chill(record, hit.sourceId, WARD_CHILL, now)
             elseif result.killed then
                 defeat(player, record)
             end
@@ -223,6 +330,32 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
     end
 
+    local function settleGrounds(record: Record, now: number)
+        local grounds = record.grounds
+        for index = #grounds, 1, -1 do
+            local ground = grounds[index]
+            while ground.ticksLeft > 0 and ground.nextTickAt <= now do
+                local encounterId = record.encounterId
+                if not encounterId then
+                    return
+                end
+                ground.ticksLeft -= 1
+                ground.nextTickAt += ground.interval
+                for _, target in SkillAim.reached(ground.skill, ground.from, ground.aim, ground.middle, enemies.getTargets(encounterId)) do
+                    local outcome = enemies.damage(target.id, ground.damage)
+                    if record.grounds ~= grounds then
+                        return
+                    elseif outcome == "Hit" and ground.chill > 0 then
+                        chill(record, target.id, ground.chill, now)
+                    end
+                end
+            end
+            if ground.ticksLeft == 0 then
+                table.remove(grounds, index)
+            end
+        end
+    end
+
     -- Brings one player up to now. Callbacks may unbind, respawn or remove the player at any point.
     local function settle(player: Player, record: Record, now: number)
         PlayerCombat.advance(record.state, now)
@@ -231,18 +364,32 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         -- a clear drops the hits that are still waiting.
         settleAttack(player, record, now)
         settleBurns(record, now)
+        settleGrounds(record, now)
+        if record.storm and now >= record.storm.endsAt then
+            record.storm = nil
+        end
         settleHits(player, record, now)
         if records[player] == record then
             syncMovement(player, record)
         end
     end
 
-    local function beginAttack(record: Record, shape: PlayerCombat.LiveAttack, aim: vector, now: number)
+    local function beginAttack(player: Player, record: Record, shape: PlayerCombat.LiveAttack, aim: vector, now: number)
         nextAttack += 1
+        local skill, pose = shape.skill, world.getPose(player)
+        local from, middle = nil :: vector?, nil :: vector?
+        if skill and pose then
+            from = pose.position
+            if skill.placed and record.encounterId then
+                middle = SkillAim.center(pose.position, aim, enemies.getTargets(record.encounterId), skill.reach)
+            end
+        end
         record.attack = {
             id = "attack-" .. nextAttack,
             shape = shape,
             aim = aim,
+            from = from,
+            middle = middle,
             startsAt = now + shape.windup,
             endsAt = now + shape.windup + shape.active,
             struck = false,
@@ -277,7 +424,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             end
         end
 
-        local result = PlayerCombat.tryAction(state, request, now)
+        local result = PlayerCombat.tryAction(state, request, now, if world.getSkills then world.getSkills(player) else nil)
         if not result.ok then
             return fail(result.reason)
         end
@@ -288,8 +435,9 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             record.hasActed = true
         end
         if result.attack then
-            beginAttack(record, result.attack, request.aim, now)
-        elseif result.dash then
+            beginAttack(player, record, result.attack, request.aim, now)
+        end
+        if result.dash then
             world.dash(player, result.dash.direction, result.dash.distance, result.dash.duration)
         end
         syncMovement(player, record)
@@ -319,7 +467,15 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             return nil
         end
         followLevel(player, record)
-        local flags = PlayerCombat.flags(record.state, world.now())
+        local now = world.now()
+        local flags = PlayerCombat.flags(record.state, now)
+        local statuses: { string } = {}
+        if record.storm then
+            table.insert(statuses, "Stormstride")
+        end
+        if now < record.state.wardUntil then
+            table.insert(statuses, "Iceguard")
+        end
         return {
             health = record.state.health,
             maxHealth = record.state.maxHealth,
@@ -331,7 +487,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             -- Nothing in Slice 0 stuns a player.
             isStunned = false,
             hasIFrames = flags.hasIFrames,
-            activeStatuses = {},
+            activeStatuses = statuses,
         }
     end
 
@@ -455,7 +611,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     -- Always starts fresh and outside any encounter. Tower binds the next one.
     function service.SpawnPlayer(player: Player)
         service.CleanupPlayer(player)
-        local record: Record = { state = PlayerCombat.new(world.now(), maxManaOf(player), maxHealthOf(player)), burns = {}, hits = {} }
+        local record: Record = { state = PlayerCombat.new(world.now(), maxManaOf(player), maxHealthOf(player)), burns = {}, hits = {}, grounds = {}, chills = {} }
         records[player] = record
         world.spawnCharacter(player)
         syncMovement(player, record)

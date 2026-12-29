@@ -42,7 +42,8 @@ local function create(
     -- Nil while the profile is loading.
     getLevel: (player: Player) -> number?,
     -- Level and armor. Without it everybody fights at plain strength.
-    getBoost: ((player: Player) -> CombatService.Boost)?
+    getBoost: ((player: Player) -> CombatService.Boost)?,
+    getSkills: ((player: Player) -> { [string]: any })?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
@@ -81,6 +82,7 @@ local function create(
     local combat = CombatService.new({
         getLevel = getLevel,
         getBoost = getBoost,
+        getSkills = getSkills,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,
@@ -95,7 +97,7 @@ local function create(
         end,
         -- The owning client simulates its character and starts the dash itself, so it answers the key at once.
         -- The rules above already decided mana, cooldown and i-frames. This only checks the ground it covered.
-        dash = function(player: Player, _direction: vector, _distance: number, duration: number)
+        dash = function(player: Player, _direction: vector, distance: number, duration: number)
             local root = getRoot(player)
             if not root then
                 return
@@ -107,7 +109,7 @@ local function create(
                     return
                 end
                 local elapsed = Workspace:GetServerTimeNow() - startedAt
-                local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
+                local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed, distance)
                 if allowed then
                     -- Stay on the dodge-start side of any wall, and never farther from `from` than `allowed`.
                     local fromAny: any = from

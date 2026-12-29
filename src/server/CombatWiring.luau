@@ -15,6 +15,8 @@ export type PlayerDependencies = {
     getPower: (Player) -> Types.PowerId?,
     -- What level and armor multiply damage with. Optional: only the play copy has armor.
     getBoost: ((Player) -> Combat.Boost)?,
+    -- The skills a player opened. Optional: without it only the Slice 0 set works.
+    getSkills: ((Player) -> { [string]: any })?,
     CombatAction: RemoteEvent,
     ActionRejected: RemoteEvent,
     StateChanged: RemoteEvent,
@@ -62,7 +64,7 @@ local function create(deps: Dependencies)
     end, function(player: Player): number?
         local profile = deps.data.GetProfile(player)
         return if profile then profile.level else nil
-    end, deps.getBoost)
+    end, deps.getBoost, deps.getSkills)
     local revisions: {[Player]: number} = {}
     local watches: {[Player]: StateWatch.Watch} = {}
     local active = false
