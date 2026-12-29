@@ -10,6 +10,7 @@ export type State = {
     clock: number,
     health: number,
     mana: number,
+    maxMana: number,
     dead: boolean,
     regenAt: number,
     blocking: boolean,
@@ -54,11 +55,18 @@ local COOLDOWN: { [string]: number } = table.freeze({
 local SLICE_ACTIONS: { [string]: boolean } =
     table.freeze({ Basic = true, Dodge = true, Parry = true, Block = true, Skill1 = true } :: { [string]: boolean })
 
-local function new(now: number): State
+-- What a player of this level can hold.
+local function maxManaAt(level: number): number
+    local rules = Tuning.Player
+    return math.min(rules.maxMana, rules.maxManaAtFirstLevel + rules.maxManaPerLevel * math.max(level - 1, 0))
+end
+
+local function new(now: number, maxMana: number?): State
     return {
         clock = now,
         health = Tuning.Player.maxHealth,
-        mana = Tuning.Player.maxMana,
+        mana = maxMana or Tuning.Player.maxMana,
+        maxMana = maxMana or Tuning.Player.maxMana,
         dead = false,
         regenAt = now,
         blocking = false,
@@ -106,7 +114,7 @@ local function advance(state: State, now: number)
         endBlock(state, emptyAt)
     end
     local regenTime = math.max(0, now - math.max(from, state.regenAt))
-    state.mana = math.min(Tuning.Player.maxMana, state.mana + regenTime * Tuning.Player.manaRegenPerSecond)
+    state.mana = math.min(state.maxMana, state.mana + regenTime * Tuning.Player.manaRegenPerSecond)
 end
 
 local function isAttackLive(state: State, serial: number, now: number): boolean
@@ -168,7 +176,15 @@ end
 -- For the start of a fight. Cooldowns keep running.
 local function refill(state: State)
     state.health = Tuning.Player.maxHealth
-    state.mana = Tuning.Player.maxMana
+    state.mana = state.maxMana
+end
+
+-- A new level gives its extra mana at once. The rest of the bar stays as it is.
+local function setMaxMana(state: State, maxMana: number)
+    if not state.dead then
+        state.mana = math.min(maxMana, state.mana + math.max(0, maxMana - state.maxMana))
+    end
+    state.maxMana = maxMana
 end
 
 local function kill(state: State)
@@ -269,7 +285,7 @@ local function resolveHit(state: State, hit: Hit, latencyGrace: number): HitResu
         return { outcome = "Evaded", damage = 0, killed = false }
     elseif hit.canParry ~= false and hit.frontal and parryCovers(state, hit.hitAt, latencyGrace) then
         state.parryOpen = false
-        state.mana = math.min(Tuning.Player.maxMana, state.mana + Tuning.Parry.manaRestored)
+        state.mana = math.min(state.maxMana, state.mana + Tuning.Parry.manaRestored)
         return { outcome = "Parried", damage = 0, killed = false, stagger = Tuning.Parry.stagger }
     end
 
@@ -298,6 +314,8 @@ end
 
 return table.freeze({
     new = new,
+    maxManaAt = maxManaAt,
+    setMaxMana = setMaxMana,
     refill = refill,
     advance = advance,
     tryAction = tryAction,

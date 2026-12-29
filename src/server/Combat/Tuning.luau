@@ -35,6 +35,9 @@ return table.freeze({
     Player = table.freeze({
         maxHealth = 100,
         walkSpeed = 16,
+        -- Joshua, 2026-12-29: too high for a first run. Clearing the five floors once reaches level 6. Provisional.
+        maxManaAtFirstLevel = 50,
+        maxManaPerLevel = 10,
         maxMana = 100,
         manaRegenPerSecond = 8,
         manaRegenDelay = 0.60,
