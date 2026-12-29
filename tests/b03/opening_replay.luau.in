@@ -83,3 +83,66 @@ for _,choiceFirst in {true,false} do
     assert(join({profile={level=5,xp=0,gold=0},powerId="unknown"},choiceFirst)==nil)
 end
 print("Opening and tutorial first-report checks",count)
+
+-- Model a bounded retry against a single authenticated source. Revisions and
+-- sessions here are test inputs, not fields added to a shared contract.
+type Read={owner:number,session:number,revision:number,data:Save}
+local function restore(stats:Read, power:Read, reload:()->Read?, choiceFirst:boolean):(string,any)
+    local function current(r:Read):boolean
+        return r.owner==17 and r.session==2
+    end
+    if not current(stats) or not current(power) then return "Discard",nil end
+    if stats.revision==power.revision then
+        local first=join({profile=stats.data.profile,powerId=power.data.powerId},choiceFirst)
+        if first then return "Ready",first end
+    end
+    -- Never treat a failed read as an absent starter. Preserve the original
+    -- data and surface a recovery state if the coherent reread is unusable.
+    local latest=reload()
+    if not latest then return "Recovery",nil end
+    if not current(latest) then return "Discard",nil end
+    if latest.revision<math.max(stats.revision,power.revision) then return "Recovery",nil end
+    local first=join(latest.data,choiceFirst)
+    if not first then return "Recovery",nil end
+    return "Ready",first
+end
+
+for _,choiceFirst in {true,false} do
+    local function read(revision:number, data:Save):Read
+        return {owner=17,session=2,revision=revision,data=data}
+    end
+    local before=read(1,saveAtExit(1,nil))
+    local after=read(2,saveAtExit(1,"Flame"))
+    local bad=read(3,{profile=after.data.profile,powerId="unknown"})
+    local corrected=read(4,saveAtExit(5,"Lightning"))
+    local prior=table.clone(after)
+    prior.session=1
+    local foreign=table.clone(after)
+    foreign.owner=99
+    local function check(a:Read,b:Read,nextRead:Read?,expected:string,id:string?,reads:number)
+        local attempts=0
+        local status,report=restore(a,b,function()
+            attempts+=1
+            return nextRead
+        end,choiceFirst)
+        assert(status==expected and attempts==reads)
+        if status=="Ready" then
+            assert(report and report.powerId==id and not Shots.isNewcomer(report))
+            assert(FirstRun.isLearning(report,1)==(id=="Flame"))
+        else
+            assert(report==nil)
+        end
+    end
+    check(after,after,nil,"Ready","Flame",0)
+    check(after,before,after,"Ready","Flame",1)
+    check(before,after,after,"Ready","Flame",1)
+    check(after,before,before,"Recovery",nil,1)
+    check(after,before,nil,"Recovery",nil,1)
+    check(bad,bad,bad,"Recovery",nil,1)
+    check(bad,bad,corrected,"Ready","Lightning",1)
+    check(prior,after,after,"Discard",nil,0)
+    check(after,foreign,after,"Discard",nil,0)
+    check(before,after,prior,"Discard",nil,1)
+    assert(bad.data.powerId=="unknown")
+end
+print("First report revision and recovery checks",20)
