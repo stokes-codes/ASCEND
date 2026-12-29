@@ -40,7 +40,9 @@ local function create(
     -- Runs once per frame, right after the combat rules.
     afterStep: () -> (),
     -- Nil while the profile is loading.
-    getLevel: (player: Player) -> number?
+    getLevel: (player: Player) -> number?,
+    -- Level and armor. Without it everybody fights at plain strength.
+    getBoost: ((player: Player) -> CombatService.Boost)?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
@@ -78,6 +80,7 @@ local function create(
 
     local combat = CombatService.new({
         getLevel = getLevel,
+        getBoost = getBoost,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,

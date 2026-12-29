@@ -1,0 +1,176 @@
+--!strict
+-- Chests, armor and what a level is worth. No Roblox instances.
+-- Expected values are the provisional numbers of 2026-12-29, written out by hand and not read from Gear.
+local DataService = require("../src/server/Data/DataService") :: any
+local Gear = require("../src/shared/Gear") :: any
+local GearService = require("../src/server/Progression/GearService") :: any
+
+local failures: { string } = {}
+local count = 0
+local function test(name: string, body: () -> ())
+    count += 1
+    local ok, err = pcall(body)
+    if not ok then
+        table.insert(failures, name .. "\n    " .. tostring(err))
+    end
+end
+local function equal(actual: any, expected: any, label: string?)
+    if actual ~= expected then
+        error(`{label or "value"}: expected {expected}, got {actual}`, 2)
+    end
+end
+local function near(actual: number, expected: number, label: string?)
+    if math.abs(actual - expected) > 1e-6 then
+        error(`{label or "value"}: expected {expected}, got {actual}`, 2)
+    end
+end
+local function refused(result: any, reason: string)
+    equal(result.ok, false, "ok")
+    equal(result.reason, reason, "reason")
+end
+
+local function shop(gold: number): any
+    local s: any = { ada = { UserId = 1 }, bo = { UserId = 2 }, running = false }
+    local store = DataService.new()
+    s.store = store
+    if gold > 0 then
+        store.applyGrant(s.ada, "Gold", gold, "start", function(profile: any) profile.gold += gold end)
+    end
+    s.gear = GearService.new({
+        catalog = Gear,
+        getProfile = store.service.GetProfile,
+        applyGrant = store.applyGrant,
+        isInRun = function(_player: any) return s.running end,
+    })
+    function s.gold(): number
+        return store.service.GetProfile(s.ada).gold
+    end
+    return s
+end
+
+-- What is for sale
+test("three chests with fixed contents and rising prices", function()
+    local expected = {
+        { "cinder-cache", 80, "ashen_guard" },
+        { "keeper-reliquary", 150, "sanctuary_iron" },
+        { "depths-strongbox", 300, "sentinel_plate" },
+    }
+    equal(#Gear.chests, 3)
+    for index, row in expected do
+        local chest = Gear.chests[index]
+        equal(chest.id, row[1])
+        equal(chest.price, row[2])
+        equal(chest.armorId, row[3])
+        assert(Gear.armor[chest.armorId], "no such armor")
+        assert(table.isfrozen(chest) and table.isfrozen(Gear.armor[chest.armorId]), "must stay as shown")
+    end
+end)
+
+-- Strength
+test("each level adds 3 percent damage, up to 15 percent at level 6", function()
+    for level, expected in { 1, 1.03, 1.06, 1.09, 1.12, 1.15, 1.15 } do
+        near(Gear.boost(level, nil).dealt, expected, `level {level}`)
+        equal(Gear.boost(level, nil).taken, 1)
+    end
+    near(Gear.boost(40, nil).dealt, 1.15)
+end)
+test("armor adds to the level", function()
+    near(Gear.boost(1, "ashen_guard").dealt, 1)
+    near(Gear.boost(1, "ashen_guard").taken, 0.90)
+    near(Gear.boost(3, "sanctuary_iron").dealt, 1.14)
+    near(Gear.boost(3, "sanctuary_iron").taken, 0.90)
+    near(Gear.boost(6, "sentinel_plate").dealt, 1.30)
+    near(Gear.boost(6, "sentinel_plate").taken, 0.85)
+    equal(Gear.boost(1, "nonsense").taken, 1, "unknown armor does nothing")
+end)
+
+-- Buying
+test("a chest costs its price once and puts the armor on", function()
+    local s = shop(100)
+    local bought = s.gear.Buy(s.ada, "cinder-cache")
+    equal(bought.ok, true)
+    equal(bought.armorId, "ashen_guard")
+    equal(s.gold(), 20)
+    equal(s.gear.Get(s.ada).worn, "ashen_guard")
+    equal(s.gear.Get(s.ada).owned.ashen_guard, true)
+    refused(s.gear.Buy(s.ada, "cinder-cache"), "Owned")
+    equal(s.gold(), 20, "a double click pays once")
+end)
+test("too little Gold changes nothing, and earning the rest makes it work", function()
+    local s = shop(79)
+    refused(s.gear.Buy(s.ada, "cinder-cache"), "NotEnoughGold")
+    equal(s.gold(), 79)
+    equal(next(s.gear.Get(s.ada).owned), nil)
+    s.store.applyGrant(s.ada, "Gold", 1, "one more", function(profile: any) profile.gold += 1 end)
+    equal(s.gear.Buy(s.ada, "cinder-cache").ok, true, "exactly enough")
+    equal(s.gold(), 0)
+end)
+test("nothing can be bought or changed during a run", function()
+    local s = shop(500)
+    s.gear.Buy(s.ada, "cinder-cache")
+    s.gear.Buy(s.ada, "keeper-reliquary")
+    s.running = true
+    refused(s.gear.Buy(s.ada, "depths-strongbox"), "InRun")
+    refused(s.gear.Wear(s.ada, "ashen_guard"), "InRun")
+    equal(s.gold(), 270)
+    equal(s.gear.Get(s.ada).worn, "sanctuary_iron")
+end)
+test("unknown chests, unknown armor and people without a profile are refused", function()
+    local s = shop(500)
+    refused(s.gear.Buy(s.ada, "golden-chest"), "Invalid")
+    refused(s.gear.Wear(s.ada, "golden-armor"), "Invalid")
+    refused(s.gear.Buy({ UserId = nil }, "cinder-cache"), "Invalid")
+    equal(s.gold(), 500)
+end)
+
+-- Wearing
+test("only armor that is owned can be worn, and it can be changed back", function()
+    local s = shop(500)
+    refused(s.gear.Wear(s.ada, "ashen_guard"), "NotOwned")
+    s.gear.Buy(s.ada, "cinder-cache")
+    s.gear.Buy(s.ada, "keeper-reliquary")
+    equal(s.gear.Wear(s.ada, "ashen_guard").ok, true)
+    equal(s.gear.Wear(s.ada, "ashen_guard").ok, true, "twice is harmless")
+    equal(s.gear.Get(s.ada).worn, "ashen_guard")
+end)
+test("players do not share armor", function()
+    local s = shop(500)
+    s.gear.Buy(s.ada, "cinder-cache")
+    equal(s.gear.Get(s.bo).worn, nil)
+    refused(s.gear.Wear(s.bo, "ashen_guard"), "NotOwned")
+end)
+test("what Get returns cannot be used to give yourself armor", function()
+    local s = shop(0)
+    s.gear.Get(s.ada).owned.sentinel_plate = true
+    refused(s.gear.Wear(s.ada, "sentinel_plate"), "NotOwned")
+end)
+test("the boost follows the level and the armor of that player", function()
+    local s = shop(500)
+    near(s.gear.GetBoost(s.ada).dealt, 1)
+    s.gear.Buy(s.ada, "depths-strongbox")
+    near(s.gear.GetBoost(s.ada).dealt, 1.15)
+    near(s.gear.GetBoost(s.ada).taken, 0.85)
+    s.store.applyGrant(s.ada, "Experience", 1, "level", function(profile: any) profile.level = 2 end)
+    near(s.gear.GetBoost(s.ada).dealt, 1.18)
+end)
+
+-- Requests from the network
+test("only a well formed request is read", function()
+    local read = GearService.parse({ action = "Buy", id = "cinder-cache" })
+    equal(read.action, "Buy")
+    equal(read.id, "cinder-cache")
+    equal(GearService.parse({ action = "Wear", id = "ashen_guard" }).action, "Wear")
+    for index, bad in {
+        "Buy", {}, { action = "Buy" }, { action = "Buy", id = 5 }, { action = "Sell", id = "cinder-cache" },
+        { action = "Buy", id = "cinder-cache", price = 1 }, { action = "Buy", id = string.rep("x", 37) },
+        { id = "cinder-cache" },
+    } :: { any } do
+        equal(GearService.parse(bad), nil, `payload {index}`)
+    end
+    equal(GearService.parse(nil), nil)
+end)
+
+if #failures > 0 then
+    error(`{#failures} of {count} gear tests failed:\n` .. table.concat(failures, "\n"))
+end
+print(`Gear tests passed: {count}`)

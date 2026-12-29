@@ -1,0 +1,104 @@
+--!strict
+-- Lets a player buy chests and change armor from the Sanctuary. GearService owns the rules and SessionWiring the
+-- folder; this only carries requests and answers. Staged: the real Bootstrap does not load it.
+-- What a player owns and wears is on the Player object, so a screen that joins late has it too:
+-- OwnedArmor (armor IDs with commas between them) and WornArmor.
+local Players = game:GetService("Players")
+local GearService = require(script.Parent.Progression.GearService)
+
+-- Per player and second. Refusals use the same limit.
+local REQUESTS = 4
+
+export type Dependencies = {
+    gear: GearService.GearService,
+    -- SessionWiring's folder. The remotes have to be in it before it is published.
+    network: Folder,
+    -- Sends StateChanged, which carries the new Gold.
+    publish: (player: Player) -> boolean,
+}
+
+local function create(deps: Dependencies)
+    local function event(name: string): RemoteEvent
+        local remote = Instance.new("RemoteEvent")
+        remote.Name = name
+        remote.Parent = deps.network
+        return remote
+    end
+    local requests, answers = event("GearRequest"), event("GearAnswer")
+    local recent: { [Player]: { number } } = {}
+
+    local function show(player: Player)
+        local gear = deps.gear.Get(player)
+        local owned: { string } = {}
+        for armorId in gear.owned do
+            table.insert(owned, armorId)
+        end
+        table.sort(owned)
+        player:SetAttribute("OwnedArmor", table.concat(owned, ","))
+        player:SetAttribute("WornArmor", gear.worn)
+    end
+
+    local function allowed(player: Player): boolean
+        local times, now = recent[player] or {}, os.clock()
+        recent[player] = times
+        while times[1] and times[1] <= now - 1 do
+            table.remove(times, 1)
+        end
+        if #times >= REQUESTS then
+            return false
+        end
+        table.insert(times, now)
+        return true
+    end
+
+    local function onRequest(player: Player, payload: any, ...: any)
+        -- Too many requests get no answer, so a flood cannot make the server send one either.
+        if player.Parent ~= Players or not allowed(player) then
+            return
+        end
+        local request = if select("#", ...) == 0 then GearService.parse(payload) else nil
+        if not request then
+            answers:FireClient(player, { ok = false, reason = "Invalid" })
+            return
+        end
+        local result = if request.action == "Buy"
+            then deps.gear.Buy(player, request.id)
+            else deps.gear.Wear(player, request.id)
+        if result.ok then
+            show(player)
+            -- The purchase stands, so a missed update must not look like a refusal.
+            local sent, problem = pcall(deps.publish, player)
+            if not sent then
+                warn("[ASCEND] Snapshot after a purchase failed", problem)
+            end
+            answers:FireClient(player, {
+                ok = true, action = request.action, id = request.id, armorId = result.armorId,
+            })
+        else
+            answers:FireClient(player, {
+                ok = false, action = request.action, id = request.id, reason = result.reason,
+            })
+        end
+    end
+
+    return {
+        component = {
+            name = "Gear",
+            init = function()
+                assert(not deps.network:IsDescendantOf(game), "Add gear before the network folder is published")
+            end,
+            start = function()
+                requests.OnServerEvent:Connect(onRequest)
+                Players.PlayerAdded:Connect(show)
+                Players.PlayerRemoving:Connect(function(player)
+                    recent[player] = nil
+                end)
+                for _, player in Players:GetPlayers() do
+                    show(player)
+                end
+            end,
+        },
+    }
+end
+
+return table.freeze({ create = create })
