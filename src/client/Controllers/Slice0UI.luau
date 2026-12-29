@@ -46,7 +46,7 @@ export type RunChanged = {
     runId: string,
     returnsAt: number?,
     floor: number,
-    phase: "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest",
+    phase: UIState.RunPhase,
     encounterId: string?,
     enemies: { EnemySnapshot },
     boss: { name: string, health: number, maxHealth: number }?,
@@ -908,13 +908,6 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
     local function refreshSanctuaryChrome()
         local inSanctuary = latestRun == nil
-            or (
-                latestRun.phase ~= "Combat"
-                and latestRun.phase ~= "Boss"
-                and latestRun.phase ~= "Cleared"
-                and latestRun.phase ~= "Defeat"
-                and latestRun.phase ~= "Conquest"
-            )
         local powerChosen = latestState ~= nil and latestState.powerId ~= nil
         sanctuaryClose.Visible = powerChosen and not sanctuaryCollapsed and inSanctuary
         if shopOpen or not inSanctuary then
@@ -1041,12 +1034,19 @@ function Slice0UI.new(combat: CombatInput?): Controller
         Theme.playPanelOpen(sanctuary)
         refreshSanctuaryChrome()
         if currentInputKind() == "gamepad" then
-            GuiService.SelectedObject = flame
+            GuiService.SelectedObject = if gate.Visible then gate else flame
         end
     end
 
-    local function finishVictoryReturn()
-        latestRun = nil
+    local function resetResult()
+        victoryLapsed = false
+        countdownTrack.Visible = false
+        countdownText.Visible = false
+        skipButton.Visible = false
+        skipButton.Active = false
+        bossLabel.Visible = false
+        Theme.hidePanelNow(reject)
+        rejectLabel.Text = ""
         stateRevisionAtClear = nil
         skipPendingRunId = nil
         victoryRecoveryAsked = false
@@ -1058,7 +1058,12 @@ function Slice0UI.new(combat: CombatInput?): Controller
         levelUpLabel.Visible = false
         levelUpLabel.Text = ""
         hideVictoryCinematic()
-        Theme.playPanelClose(resultPanel)
+        Theme.hidePanelNow(resultPanel)
+    end
+
+    local function finishVictoryReturn()
+        latestRun = nil
+        resetResult()
         setSanctuary()
         if currentInputKind() ~= "gamepad" then
             GuiService.SelectedObject = nil
@@ -1460,13 +1465,35 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function updateRun(snapshot: any)
-        if not UIState.isCurrent(streamRevisions, "run", snapshot) then
-            return
-        end
-        if not UIState.isRunSnapshot(snapshot) then
+        -- Validate before advancing the cursor. A resend must not reopen a retired run.
+        if not UIState.isRunSnapshot(snapshot) or snapshot.revision == streamRevisions.run
+            or not UIState.isCurrent(streamRevisions, "run", snapshot) then
             return
         end
         local run = snapshot :: RunChanged
+        if run.phase == "Returned" then
+            -- Only retire the run. A late StateChanged still owns the balance.
+            finishVictoryReturn()
+            return
+        elseif run.phase == "Securing" then
+            latestRun = run
+            resetResult()
+            defeatScreen.hide()
+            closeShop()
+            Theme.hidePanelNow(sanctuary)
+            refreshSanctuaryChrome()
+            clearEnemyBars()
+            actions.Visible = false
+            enemyPanel.Visible = false
+            flags.Visible = false
+            runPanel.Visible = false
+            progress.Visible = true
+            vitals.Visible = true
+            floorChip.Visible = true
+            floorLabel.Text = "SAVING…"
+            GuiService.SelectedObject = nil
+            return
+        end
         if victoryRecoveryAsked then
             victoryRecoveryGotRun = true
         end

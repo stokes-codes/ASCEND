@@ -123,6 +123,7 @@ function UIState.isRunSnapshot(snapshot: any): boolean
         return false
     end
     if snapshot.phase ~= "Combat" and snapshot.phase ~= "Boss"
+        and snapshot.phase ~= "Securing" and snapshot.phase ~= "Returned"
         and snapshot.phase ~= "Cleared" and snapshot.phase ~= "Defeat" and snapshot.phase ~= "Conquest"
     then
         return false
@@ -152,7 +153,7 @@ function UIState.isRunSnapshot(snapshot: any): boolean
     return true
 end
 
-export type RunPhase = "Combat" | "Boss" | "Cleared" | "Defeat" | "Conquest"
+export type RunPhase = "Combat" | "Boss" | "Securing" | "Returned" | "Cleared" | "Defeat" | "Conquest"
 
 export type VictoryStateView = {
     revision: number,
