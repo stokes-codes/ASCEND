@@ -79,6 +79,19 @@ test("a refusal is explained", function()
     equal(GearState.refusal("InRun"), "Return to the Sanctuary first.")
     equal(GearState.refusal("something new"), "That did not work. Try again.")
 end)
+test("an answer only settles the request it belongs to", function()
+    local late = { ok = true, action = "Buy", id = "cinder-cache", armorId = "ashen_guard" }
+    equal(GearState.settles("Buy", "cinder-cache", late), true)
+    -- The first request ran out of time and another one is on its way.
+    equal(GearState.settles("Buy", "keeper-reliquary", late), false)
+    equal(GearState.settles("Wear", "cinder-cache", late), false)
+    -- The second answer to the same chest, pressed twice, finds nothing left to settle.
+    equal(GearState.settles(nil, nil, { ok = false, action = "Buy", id = "cinder-cache", reason = "Owned" }), false)
+    -- A payload the server could not read has no ID.
+    equal(GearState.settles("Buy", "cinder-cache", { ok = false, reason = "Invalid" }), true)
+    equal(GearState.settles(nil, nil, { ok = false, reason = "Invalid" }), false)
+    equal(GearState.settles("Buy", "cinder-cache", "nonsense"), false)
+end)
 test("the owned list is read back from text", function()
     local owned = GearState.readOwned("ashen_guard,sentinel_plate")
     equal(owned.ashen_guard, true)

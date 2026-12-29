@@ -32,6 +32,9 @@ end }
 local os = { clock = function() return clock end }
 local script = { Parent = { Progression = { GearService = "./Progression/GearService" } } }
 local warnings = 0
+local later: { () -> () } = {}
+local task = { delay = function(_: number, act: () -> ()) table.insert(later, act) end }
+local function pass() local due = later later = {} for _, act in due do act() end end
 local function warn() warnings += 1 end
 local function load(): any
     -- INSERT GEAR
@@ -42,9 +45,9 @@ local store = DataService.new()
 local running = false
 local gear = GearService.new({ catalog = Gear, getProfile = store.service.GetProfile, applyGrant = store.applyGrant,
     isInRun = function() return running end })
-local published, broken = 0, false
+local published, broken, refused = 0, false, 0
 local wiring = GearWiring.create({ gear = gear, network = { IsDescendantOf = function() return false end },
-    publish = function() published += 1 if broken then error("no HUD") end return true end })
+    publish = function() published += 1 if broken then error("no HUD") end if refused > 0 then refused -= 1 return false end return true end })
 wiring.component.init()
 wiring.component.start()
 players.PlayerAdded.fire(bo)
@@ -69,7 +72,31 @@ assert(last(ada).reason == "NotEnoughGold" and store.service.GetProfile(ada).gol
 broken = true
 fire(ada, { action = "Wear", id = "ashen_guard" })
 assert(last(ada).ok and warnings == 1 and ada.attributes.WornArmor == "ashen_guard")
+-- It is tried again until it works, and then no more.
+pass()
+assert(#later == 1)
 broken = false
+local tries = published
+pass()
+assert(published == tries + 1 and #later == 0)
+clock += 2
+refused, tries = 2, published
+fire(ada, { action = "Wear", id = "sentinel_plate" })
+fire(ada, { action = "Wear", id = "ashen_guard" })
+pass()
+assert(published >= tries + 3 and #later == 0, "a refused update has to be sent again")
+-- Not forever, and not for somebody who left.
+refused = 1000
+fire(ada, { action = "Wear", id = "ashen_guard" })
+for _ = 1, 50 do pass() end
+assert(#later == 0)
+fire(ada, { action = "Wear", id = "ashen_guard" })
+ada.Parent = nil
+tries = published
+pass()
+assert(#later == 0 and published == tries)
+ada.Parent = players
+refused = 0
 -- A made up price, an extra argument and a run.
 clock += 2
 fire(ada, { action = "Buy", id = "keeper-reliquary", price = 0 })

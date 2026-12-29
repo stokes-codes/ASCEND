@@ -46,6 +46,7 @@ local function new()
     local opening: ChestOpening.Handle? = nil
     local turning: RBXScriptConnection? = nil
     local asked = 0
+    local askedFor: string? = nil
 
     local function render()
         if panel then
@@ -155,6 +156,7 @@ local function new()
             return
         end
         view.pending, view.message = id, nil
+        askedFor = action
         asked += 1
         local mine = asked
         render()
@@ -169,7 +171,7 @@ local function new()
     end
 
     local function onAnswer(answer: any)
-        if type(answer) ~= "table" then
+        if not GearState.settles(askedFor, view.pending, answer) then
             return
         end
         view.pending = nil
