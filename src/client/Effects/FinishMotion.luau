@@ -18,14 +18,15 @@ local APART = 10
 local OUTWARD = 4.5
 local GRAVITY = 40
 local TURN = 150
-local FADE_FROM = 0.14
+local GLOW_UNTIL = 0.07
+local FADE_FROM = 0.16
 local FADE_SECONDS = 0.38
 
 -- `dark`, `slash` and `zoom` go from 0 to 1. `reach` is how far across the screen the slash is. `clock` is the time
 -- that has passed for the fighters.
 export type Look = { speed: number, clock: number, dark: number, slash: number, reach: number, zoom: number }
 -- `across` is away from the slash, `out` away from the middle, `fall` down, in studs. `turn` is in degrees.
-export type Piece = { across: number, out: number, fall: number, turn: number, fade: number }
+export type Piece = { across: number, out: number, fall: number, turn: number, fade: number, glow: number }
 
 local function speedAt(age: number): number
     if age < HOLD then
@@ -75,6 +76,7 @@ local function piece(clock: number, side: number): Piece
         fall = GRAVITY * clock * clock / 2 * (if side > 0 then 0.7 else 1),
         turn = side * TURN * clock,
         fade = MotionMath.smooth((clock - FADE_FROM) / FADE_SECONDS),
+        glow = 1 - MotionMath.smooth((clock - GLOW_UNTIL) / (FADE_FROM - GLOW_UNTIL)),
     }
 end
 
