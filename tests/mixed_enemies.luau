@@ -11,7 +11,10 @@ local failures: { string } = {}
 local count = 0
 local function test(name: string, body: () -> ())
     count += 1
-    local ok, err = pcall(body)
+    local ok, err = pcall(function()
+        body()
+        return true
+    end)
     if not ok then
         table.insert(failures, name .. "\n    " .. tostring(err))
     end
@@ -92,7 +95,7 @@ local function arena(floor: number, options: any?): any
         onTell = function(_encounterId: string, tell: any) table.insert(a.tells, tell) end,
         onCleared = function(encounterId: string)
             table.insert(a.clears, encounterId)
-            a.onCleared()
+            a.onCleared(encounterId)
         end,
     })
     function a.run(seconds: number, done: (() -> boolean)?): boolean
@@ -132,7 +135,7 @@ local function arena(floor: number, options: any?): any
         end
         return keep
     end
-    equal(a.service.SpawnEncounter("run1", floor, options and options.seed or 7).ok, true, "spawned")
+    equal(a.service.SpawnEncounter(a.encounterId or "run1", floor, options and options.seed or 7).ok, true, "spawned")
     return a
 end
 
@@ -304,12 +307,15 @@ test("a guarding Warden takes 0.40 from the front, all from behind and all of a 
 end)
 
 test("a parry never staggers a Warden or a Sentinel, and still staggers a Cantor", function()
-    for _, row in { { 3, "VaultWarden", false }, { 5, "HollowSentinel", false }, { 3, "AshCantor", true } } :: { any } do
-        local a = arena(row[1])
-        local id = a.only(row[2])
+    local function check(floor: number, kind: string, expected: boolean)
+        local a = arena(floor)
+        local id = a.only(kind)
         a.service.Enemies.stagger(id, 0.8)
-        equal(a.bodies[id].pose == "Stagger", row[3], row[2])
+        equal(a.bodies[id].pose == "Stagger", expected, kind)
     end
+    check(3, "VaultWarden", false)
+    check(5, "HollowSentinel", false)
+    check(3, "AshCantor", true)
 end)
 
 test("the Sentinel kneels twice and takes nothing while it does", function()
@@ -409,3 +415,5 @@ if #failures > 0 then
     error(`{#failures} of {count} mixed enemy tests failed:\n{table.concat(failures, "\n")}`, 0)
 end
 print(`Mixed enemy tests passed: {count}`)
+
+return arena

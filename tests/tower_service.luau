@@ -40,7 +40,7 @@ local FRAME = 1 / 60
 local function tower(options: any?): any
     local t: any = {
         now = 100, calls = {}, sent = {}, grants = {}, returned = {}, failed = {}, enemies = {}, ids = 0,
-        onGrant = function() end, afterReturn = function() end,
+        onClear = function() end, onGrant = function() end, afterReturn = function() end,
         power = "Flame", loaded = true, combatReady = true,
         -- Slice 0 ends after Floor 1.
         lastFloor = 1, gate = "Waiting",
@@ -90,7 +90,10 @@ local function tower(options: any?): any
                 call(`enemies {encounterId} {floor} {seed}`)
                 return t.spawnResult
             end,
-            ClearEncounter = function(encounterId: string) call(`clear {encounterId}`) end,
+            ClearEncounter = function(encounterId: string)
+                call(`clear {encounterId}`)
+                t.onClear(encounterId)
+            end,
         },
         getSnapshots = function(_encounterId: string) return table.clone(t.enemies) end,
         getPower = function(_player: any) return t.power end,
