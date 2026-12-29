@@ -65,8 +65,13 @@ type Defeat = {
     character: Model, startedAt: number, stage: string,
     -- Which way the body staggers, and the hip as the stagger left it.
     throw: Vector3, fall: string, hip: Instance?, sunk: CFrame,
+    -- What the camera follows. The lying body would pull it under the floor.
+    watched: Part, height: number,
 }
 type Playing = { name: string, startedAt: number, seconds: number, holds: boolean }
+
+-- Studs over the middle of the body, where the normal camera looks.
+local WATCH_HEIGHT = 1.5
 
 local KEYS: { [Enum.KeyCode]: string } = {
     [Enum.KeyCode.ButtonR2] = "Basic",
@@ -95,6 +100,31 @@ local function getBody(): Body?
         return { character = character, root = root, humanoid = humanoid }
     end
     return nil
+end
+
+-- An invisible point for the camera, as high as it was over the standing body.
+local function watch(root: BasePart): Part
+    local point = Instance.new("Part")
+    point.Name = "ASCENDFallenView"
+    point.Anchored, point.Transparency, point.Size = true, 1, Vector3.one * 0.2
+    point.CanCollide, point.CanQuery, point.CanTouch = false, false, false
+    point.Position = root.Position + Vector3.yAxis * WATCH_HEIGHT
+    point.Parent = Workspace
+    local camera = Workspace.CurrentCamera
+    if camera then
+        camera.CameraSubject = point
+    end
+    return point
+end
+
+-- The new body gets the camera by itself. This is for a defeat that ends any other way.
+local function unwatch(point: Part)
+    local camera, character = Workspace.CurrentCamera, Players.LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if camera and humanoid and camera.CameraSubject == point then
+        camera.CameraSubject = humanoid
+    end
+    point:Destroy()
 end
 
 local CombatController = {}
@@ -534,6 +564,7 @@ function CombatController.new(): Controller
         end
         if not body or body.character ~= current.character then
             FinalBlow.stop()
+            unwatch(current.watched)
             defeat, threat = nil, nil
             return false
         end
@@ -541,6 +572,7 @@ function CombatController.new(): Controller
         local reduced = GuiService.ReducedMotionEnabled
         local speed = FinalBlow.step(now)
         local stage, age = DefeatMotion.fall(now - current.startedAt, reduced)
+        current.watched.Position = Vector3.new(root.Position.X, current.height, root.Position.Z)
         local isNew = stage ~= current.stage
         current.stage = stage
         -- After a long frame the stagger can be over before it was seen.
@@ -800,9 +832,13 @@ function CombatController.new(): Controller
         local isNewDefeat = PlayerMotion.watchRun(motion, update)
         local fallen = if isNewDefeat then getBody() else nil
         if fallen then
+            if defeat then
+                unwatch(defeat.watched)
+            end
             defeat = {
                 character = fallen.character, startedAt = os.clock(), stage = "",
                 throw = Vector3.zero, fall = "Back", hip = nil, sunk = CFrame.identity,
+                watched = watch(fallen.root), height = fallen.root.Position.Y + WATCH_HEIGHT,
             }
             finish = nil
             FinalBlow.start({}, fallen.root.Position, fallen.character)
