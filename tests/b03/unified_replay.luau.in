@@ -1,0 +1,92 @@
+--!strict
+-- Optional combined rehearsal. Overlay #45 ad5f574 Reward*.luau in a disposable copy.
+local Journal = require("../../src/server/Data/RewardJournal")
+local Unified = require("./Unified")
+local Chest = require("./Chest")
+local who = {UserId=17}
+local terms:Chest.Ticket = {owner=17, offer="fixed", revision=1, price=50,
+    cosmetic="fixture", unlock="fixture-flag"}
+local issued = {early=terms, later=terms}
+local offers = {fixed=terms}
+for _,lost in {"migration","refusal","payout","purchase","none"} do
+    local disk:any = nil
+    local writes, stage = 0, "setup"
+    local function update(key:string, edit:(any)->any):any
+        assert(key=="profile/17")
+        local out = edit(disk)
+        if out then
+            disk=out
+            writes+=1
+            if stage==lost then stage="retry"; error("lost reply") end
+        end
+        return out
+    end
+    local function boot()
+        return Unified.bind(Journal.new,17,issued,update)
+    end
+    local first = Journal.new(update)
+    assert(first.grantEncounterRewards(who,"one",48,40).ok)
+    assert(first.enqueue(17,"two",57,55).ok)
+    local old=disk
+    stage="migration"
+    assert(pcall(boot().migrate)==(lost~="migration"))
+    assert(boot().migrate()==nil and writes==4)
+    assert(disk.journal.profile.gold==40 and disk.inventory.gold==nil)
+    assert(not first.enqueue(17,"old-writer",10,10).ok and writes==4)
+    stage="refusal"
+    assert(pcall(boot().claim,"early",offers)==(lost~="refusal"))
+    assert(boot().claim("early",offers)=="InsufficientGold" and writes==5)
+    stage="payout"
+    assert(boot().journal.resume(17).ok==(lost~="payout"))
+    assert(boot().journal.resume(17).ok and writes==6)
+    assert(boot().claim("early",offers)=="InsufficientGold")
+    assert(disk.journal.profile.gold==95 and disk.journal.profile.level==3)
+    stage="purchase"
+    assert(pcall(boot().claim,"later",offers)==(lost~="purchase"))
+    assert(boot().claim("later",offers)=="Duplicate" and writes==7)
+    assert(disk.inventory.owned.fixture and disk.inventory.permanent["fixture-flag"])
+    assert(disk.journal.profile.gold==45 and disk.journal.profile.xp==10)
+    assert(old.profile.gold==40 and not old.encounters.two.goldDone)
+    assert(boot().journal.grantEncounterRewards(who,"one",48,40).reason=="Duplicate")
+    assert(boot().journal.grantEncounterRewards(who,"three",72,75).ok and writes==9)
+    assert(disk.journal.profile.gold==120 and disk.inventory.claims.early.result=="InsufficientGold")
+    assert(boot().claim("later",offers)=="Duplicate" and writes==9)
+    local good=disk
+    for _,field in {"owner","inventory","journal","schema"} do
+        disk=table.clone(good)
+        disk[field]=nil
+        assert(not pcall(boot().migrate) and writes==9)
+    end
+    disk=table.clone(good)
+    disk.inventory=table.clone(good.inventory)
+    disk.inventory.gold=500
+    assert(not pcall(boot().migrate) and writes==9)
+end
+print("Unified solo migration, closed refusals, pending settlement and claim replay passed")
+
+-- Discard an insufficient-funds candidate. A pending reward settled before CAS.
+do
+    local disk:any=nil
+    local writes=0
+    local function save(key:string,edit:(any)->any):any
+        assert(key=="profile/17")
+        local out=edit(disk)
+        if out then
+            disk=out
+            writes+=1
+        end
+        return out
+    end
+    local plain=Unified.bind(Journal.new,17,issued,save)
+    assert(plain.journal.enqueue(17,"fresh",57,55).ok)
+    local racer=Unified.bind(Journal.new,17,issued,function(key,edit)
+        local discarded=edit(disk)
+        assert(discarded.inventory.claims.later.result=="InsufficientGold")
+        assert(not disk.inventory.claims.later and plain.journal.resume(17).ok)
+        return save(key,edit)
+    end)
+    assert(racer.claim("later",offers)=="Granted")
+    assert(plain.claim("later",offers)=="Duplicate")
+    assert(writes==3 and disk.journal.profile.gold==5 and disk.journal.encounters.fresh.goldDone)
+    print("Contended confirmation recomputed from winning settlement")
+end
