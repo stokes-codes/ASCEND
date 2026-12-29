@@ -17,6 +17,7 @@ local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 local REMOTE_TIMEOUT = 10
 -- An answer that takes longer is lost. The next press asks again and the server never charges twice.
 local ANSWER_SECONDS = 5
+local LIMB_TIMEOUT = 20
 local HUD = "ASCENDSlice0"
 
 export type Shop = {
@@ -196,21 +197,16 @@ local function new()
     end
 
     local function onCharacter(character: Model)
-        -- The body parts arrive one by one.
-        if not player:HasAppearanceLoaded() then
-            task.delay(0.5, function()
-                if player.Character == character then
-                    dressNow()
-                end
-            end)
-            player.CharacterAppearanceLoaded:Once(function(loaded)
-                if player.Character == loaded then
-                    dressNow()
-                end
-            end)
-        else
-            task.defer(dressNow)
-        end
+        task.spawn(function()
+            -- A new body arrives part by part, and armor needs all of them.
+            local giveUp = os.clock() + LIMB_TIMEOUT
+            while player.Character == character and not GearModels.hasLimbs(character) and os.clock() < giveUp do
+                task.wait()
+            end
+            if player.Character == character then
+                dressNow()
+            end
+        end)
     end
 
     local function placeEntry()
@@ -280,6 +276,8 @@ local function new()
         player:GetAttributeChangedSignal("OwnedArmor"):Connect(readGear)
         player:GetAttributeChangedSignal("WornArmor"):Connect(readGear)
         player.CharacterAdded:Connect(onCharacter)
+        -- The player's own look can change the size of the body after that.
+        player.CharacterAppearanceLoaded:Connect(onCharacter)
         UserInputService.InputBegan:Connect(function(input)
             if opened and not opening and input.KeyCode == Enum.KeyCode.ButtonB then
                 close()

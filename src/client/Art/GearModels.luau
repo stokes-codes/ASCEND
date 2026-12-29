@@ -71,6 +71,16 @@ local function limbOf(body: Instance, name: string): BasePart?
     return if limb and limb:IsA("BasePart") then limb else nil
 end
 
+-- False while the body parts of a new character are still arriving.
+local function hasLimbs(body: Instance): boolean
+    for name in R6 do
+        if not limbOf(body, name) then
+            return false
+        end
+    end
+    return true
+end
+
 -- The armor for this body, not attached yet. `offsets` are from the limb.
 local function build(body: Instance, armorId: string, parent: Instance): { Piece }
     local pieces: { Piece } = {}
@@ -208,6 +218,6 @@ local function chest(parent: Instance): Chest
 end
 
 return table.freeze({
-    build = build, attach = attach, dress = dress, undress = undress,
+    hasLimbs = hasLimbs, build = build, attach = attach, dress = dress, undress = undress,
     mannequin = mannequin, dressFigure = dressFigure, chest = chest,
 })
