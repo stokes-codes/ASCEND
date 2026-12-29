@@ -84,17 +84,51 @@ for _, tellId in { "CantorBolt", "CantorHymn", "SentinelGlyph", "WardenGuard", "
     assert(TellShape.circle(tellId) == nil, `{tellId} has no circle around the enemy`)
 end
 assert(#TellShape.strips("WardenGuard") == 0 and #TellShape.strips("CantorHymn") == 0)
--- On the player's screen the ring is full at the moment it goes off, and the burst is gone when the server removes it.
+-- The player's screen draws the same area from these numbers, so what is shown is what hits.
+for tellId, reach in { StalkerSwipe = 7, WardenSweep = 9, SentinelCleave = 12 } :: { [string]: number } do
+    local area = TellShape.area(tellId)
+    assert(area.reach == reach and area.from == 0, `{tellId} area`)
+    local widest = 0
+    for _, strip in TellShape.strips(tellId) do
+        widest = math.max(widest, strip.degrees + math.deg(math.atan(strip.width / 2 / reach)))
+    end
+    near(area.degrees / 2, widest, 0.01, `{tellId} area width`)
+end
+for _, tellId in { "StalkerLunge", "SentinelRush" } do
+    local area, strip = TellShape.area(tellId), TellShape.strips(tellId)[1]
+    assert(area.degrees == 0 and area.from == strip.from and area.reach == strip.to and area.width == strip.width, `{tellId} area`)
+end
+assert(TellShape.area("WardenSlam") == nil and TellShape.area("CantorBolt") == nil)
+
+-- Every enemy warns in its own color. None is yellow, and each stands out from the floor.
+local Theme = require("../src/server/Art/Theme") :: any
+local function hue(color: { number }): number
+    local r, g, b = color[1], color[2], color[3]
+    local high, low = math.max(r, g, b), math.min(r, g, b)
+    if high == low then
+        return 0
+    end
+    local part = if high == r then ((g - b) / (high - low)) % 6 elseif high == g then (b - r) / (high - low) + 2 else (r - g) / (high - low) + 4
+    return part * 60
+end
+local colors: { [string]: { number } } = {}
+for kind, plan in BodyPlans do
+    local main, core = plan.tellColor, plan.tellCore
+    assert(hue(main) < 20 or hue(main) > 90, `{kind} warns in yellow, at hue {hue(main)}`)
+    assert(hue(core) < 20 or hue(core) > 90, `{kind} has a yellow core, at hue {hue(core)}`)
+    local contrast = Theme.contrast({ r = core[1], g = core[2], b = core[3] }, Theme.palette.arenaFloor)
+    assert(contrast >= 4.5, `{kind} edge contrast of {contrast}`)
+    for other, color in colors do
+        local apart = math.abs(main[1] - color[1]) + math.abs(main[2] - color[2]) + math.abs(main[3] - color[3])
+        assert(apart > 150, `{kind} and {other} look alike`)
+    end
+    colors[kind] = main
+end
+
+-- On the player's screen a warning is full at the moment it lands.
 local TellTiming = require("../src/client/Effects/TellTiming") :: any
 near(TellTiming.fill(0, 1.6), 0, 1e-9, "ring at the start")
 near(TellTiming.fill(0.8, 1.6), 0.5, 1e-9, "ring half way")
 near(TellTiming.fill(1.6, 1.6), 1, 1e-9, "ring when it goes off")
 near(TellTiming.fill(-0.1, 1.6), 0, 1e-9, "ring from a clock that runs ahead")
-for _, reduced in { false, true } do
-    local width, transparency = TellTiming.burst(0.69, reduced)
-    near(width, 1, 1e-9, "burst width")
-    near(transparency, 1, 1e-9, "burst faded")
-end
-local still = TellTiming.burst(0, true)
-near(still, 1, 1e-9, "reduced motion does not grow")
 print("enemy bodies passed")

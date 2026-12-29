@@ -300,7 +300,7 @@ local function create(hooks: Hooks): Runtime
             local actor = actors[enemyId]
             if actor then
                 setRing(actor, if ring
-                    then TellParts.ring(onGround(ring.center :: any), ring.radius, ring.duration, folder)
+                    then TellParts.ring(onGround(ring.center :: any), ring.radius, ring.duration, folder, StalkerBody.look(actor.body))
                     else {})
             end
         end,
@@ -308,12 +308,15 @@ local function create(hooks: Hooks): Runtime
             local actor = actors[enemyId]
             if actor then
                 setBolt(actor, if bolt
-                    then TellParts.bolt(bolt.position :: any, bolt.direction :: any, bolt.speed, folder)
+                    then TellParts.bolt(bolt.position :: any, bolt.direction :: any, bolt.speed, folder, StalkerBody.look(actor.body))
                     else nil)
             end
         end,
-        burst = function(_enemyId: string, center: vector, radius: number)
-            TellParts.burst(onGround(center :: any), radius, folder)
+        burst = function(enemyId: string, center: vector, radius: number)
+            local actor = actors[enemyId]
+            if actor then
+                TellParts.burst(onGround(center :: any), radius, folder, StalkerBody.look(actor.body))
+            end
         end,
     }
 

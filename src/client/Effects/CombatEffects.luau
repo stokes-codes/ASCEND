@@ -423,5 +423,5 @@ end
 
 return table.freeze({
     swing = swing, slam = slam, sweep = sweep, prepare = prepare, dodge = dodge, hit = hit,
-    parry = parry, parried = parried, guard = guard, hurt = hurt,
+    parry = parry, parried = parried, guard = guard, hurt = hurt, shake = shake,
 })

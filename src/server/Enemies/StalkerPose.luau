@@ -18,7 +18,7 @@ export type Pose = {
     -- One arm that differs from armRaise and armSpread. The right one holds the weapon, the left one the shield.
     left: Arm?,
     right: Arm?,
-    -- Parts of BodyPlans that light up in tell gold.
+    -- Parts of BodyPlans that light up in the color of the enemy.
     glow: { string }?,
     -- Nothing gets through. The body shows an outline.
     sealed: boolean?,

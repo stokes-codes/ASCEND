@@ -2,6 +2,7 @@
 -- The body of every enemy, built from its BodyPlan: server-owned Humanoid, readable tells, and visual dressing.
 -- TellShape geometry, pose welds, fade time and combat collision stay on the greybox contract.
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local StalkerLook = require("../../Art/StalkerLook")
 local Theme = require("../../Art/Theme")
@@ -12,7 +13,6 @@ local TellParts = require("./TellParts")
 local TellShape = require("../TellShape")
 
 local FADE_SECONDS = Theme.deathFadeSeconds
-local GOLD = Color3.fromRGB(Theme.palette.tellGold.r, Theme.palette.tellGold.g, Theme.palette.tellGold.b)
 local OUTLINE = Color3.fromRGB(Theme.palette.tellOutline.r, Theme.palette.tellOutline.g, Theme.palette.tellOutline.b)
 local pools: { [Instance]: VfxPool.Pool } = {}
 
@@ -95,9 +95,11 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     model:SetAttribute("EnemyId", enemyId)
     model:SetAttribute("ArchetypeId", archetypeId)
 
-    -- For the player's screen, which moves the limbs around the same hip.
+    -- For the player's screen, which moves the limbs around the same hip and draws the attacks.
     model:SetAttribute("HipHeight", plan.hip)
     model:SetAttribute("BodyHeight", plan.height)
+    model:SetAttribute("TellColor", rgb(plan.tellColor))
+    model:SetAttribute("TellCore", rgb(plan.tellCore))
 
     local root = addPart(model, "HumanoidRootPart", vector(plan.root), Vector3.zero, color)
     root.Transparency = 1
@@ -105,6 +107,7 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     for name, limb in plan.limbs do
         local part = addPart(model, name, vector(limb.size), vector(limb.at), if name == "Chest" then rgb(plan.chestColor) else color)
         part.Material = if name == "Chest" then Enum.Material.Neon else material(plan.material)
+        part:SetAttribute("Rest", vector(limb.at))
     end
     local limbs: { [string]: Limb } = {}
     for _, part in model:GetChildren() do
@@ -203,21 +206,26 @@ local function setSeal(body: StalkerBody, sealed: boolean)
     end
 end
 
+-- How the rings, bolts and bursts of this enemy look. `style` is the attack, if it is known.
+local function look(body: StalkerBody, style: string?): TellParts.Look
+    return { main = rgb(body.plan.tellColor), core = rgb(body.plan.tellCore), style = style or body.model.Name }
+end
+
 local function pose(body: StalkerBody, poseId: StalkerPose.PoseId)
     local plan, target = body.plan, StalkerPose[poseId]
     local blend = TweenInfo.new(target.blend, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
     for name, offset in getOffsets(plan, target) do
         TweenService:Create(body.limbs[name].weld, blend, { C0 = offset }):Play()
     end
-    local color = rgb(plan.color)
+    local color, lit = rgb(plan.color), rgb(plan.tellColor)
     for _, name in { "LeftArm", "RightArm" } do
         local arm = body.limbs[name].part
-        arm.Color = if target.armsGlow then GOLD else color
+        arm.Color = if target.armsGlow then lit else color
         arm.Material = if target.armsGlow then Enum.Material.Neon else material(plan.material)
     end
     for name, light in body.lights do
         local isOn = target.glow ~= nil and table.find(target.glow, name) ~= nil
-        light.part.Color = if isOn then GOLD else light.color
+        light.part.Color = if isOn then lit else light.color
         light.part.Material = if isOn then Enum.Material.Neon else light.material
     end
     setSeal(body, target.sealed == true)
@@ -238,7 +246,7 @@ local function addStrip(body: StalkerBody, shape: TellShape.Strip)
     local cf = body.root.CFrame
         * CFrame.Angles(0, math.rad(shape.degrees), 0)
         * CFrame.new(0, 0.1 - body.plan.height, -(shape.from + shape.to) / 2)
-    -- Dark outline sits under the gold strip. TellShape width, reach and arc stay unchanged.
+    -- Dark outline sits under the strip. TellShape width, reach and arc stay unchanged.
     local outline = Instance.new("Part")
     outline.Name = "TellOutline"
     outline.Anchored = true
@@ -262,7 +270,7 @@ local function addStrip(body: StalkerBody, shape: TellShape.Strip)
     strip.CanTouch = false
     strip.CastShadow = false
     strip.Material = Enum.Material.Neon
-    strip.Color = GOLD
+    strip.Color = rgb(body.plan.tellColor)
     strip.Transparency = 0.45
     strip.Size = Vector3.new(shape.width, 0.1, shape.to - shape.from)
     strip.CFrame = cf
@@ -276,14 +284,24 @@ local function showTell(body: StalkerBody, tellId: string, duration: number)
 	StalkerLook.finishMaterialize(body.model)
 	StalkerLook.startIdle(body.model)
 	clearMarkings(body)
+    local ground = body.root.Position - Vector3.yAxis * body.plan.height
+    local area, model = TellShape.area(tellId), body.model
+    model:SetAttribute("Tell", tellId)
+    model:SetAttribute("TellSeconds", duration)
+    model:SetAttribute("TellFrame", body.root.CFrame.Rotation + ground)
+    model:SetAttribute("TellFrom", if area then area.from else 0)
+    model:SetAttribute("TellReach", if area then area.reach else 0)
+    model:SetAttribute("TellDegrees", if area then area.degrees else 0)
+    model:SetAttribute("TellWidth", if area then area.width else 0)
+    -- Last: a new time is what starts the drawing.
+    model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
     for _, shape in TellShape.strips(tellId) do
         addStrip(body, shape)
     end
     local radius = TellShape.circle(tellId)
     local parent = body.model.Parent
     if radius and parent then
-        local ground = body.root.Position - Vector3.yAxis * body.plan.height
-        for _, part in TellParts.ring(ground, radius, duration, parent) do
+        for _, part in TellParts.ring(ground, radius, duration, parent, look(body, tellId)) do
             table.insert(body.markings, part)
         end
     end
@@ -320,4 +338,4 @@ local function remove(body: StalkerBody, died: boolean)
     end)
 end
 
-return table.freeze({ create = create, pose = pose, showTell = showTell, clearMarkings = clearMarkings, remove = remove })
+return table.freeze({ create = create, look = look, pose = pose, showTell = showTell, clearMarkings = clearMarkings, remove = remove })

@@ -20,6 +20,9 @@ export type Plan = {
     decor: { Decor },
     color: Rgb,
     chestColor: Rgb,
+    -- What its warnings and attacks look like: the color, and the brighter middle and edges.
+    tellColor: Rgb,
+    tellCore: Rgb,
     material: string,
 }
 
@@ -39,8 +42,8 @@ local stalker: Plan = {
     },
     -- StalkerLook adds its plates.
     decor = {},
-    -- Those of Theme.
-    color = { 45, 43, 48 }, chestColor = { 235, 200, 110 }, material = "Basalt",
+    color = { 45, 43, 48 }, chestColor = { 255, 70, 74 }, material = "Basalt",
+    tellColor = { 226, 30, 52 }, tellCore = { 255, 176, 170 },
 }
 
 local ROBE, COLLAR, MASK = { 46, 41, 54 }, { 74, 68, 82 }, { 196, 190, 186 }
@@ -64,6 +67,7 @@ local cantor: Plan = {
         { name = "Mask", limb = "Head", at = { 0, 2.5, -0.56 }, size = { 0.66, 0.95, 0.1 }, color = MASK, material = "Marble" },
     },
     color = ROBE, chestColor = { 150, 110, 220 }, material = "Slate",
+    tellColor = { 152, 34, 255 }, tellCore = { 240, 205, 255 },
 }
 
 local IRON, STEEL, FACE = { 58, 53, 58 }, { 92, 88, 98 }, { 50, 47, 58 }
@@ -90,6 +94,7 @@ local warden: Plan = {
         { name = "WeaponGlow", limb = "RightArm", at = { 2.18, -2.26, -0.07 }, size = { 1.24, 0.14, 1.42 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
     },
     color = { 52, 48, 58 }, chestColor = { 167, 180, 194 }, material = "Slate",
+    tellColor = { 24, 214, 176 }, tellCore = { 200, 255, 240 },
 }
 
 local sentinel: Plan = {
@@ -113,6 +118,7 @@ local sentinel: Plan = {
         { name = "WeaponGlow", limb = "RightArm", at = { 2.72, -3.44, -0.18 }, size = { 0.88, 1.77, 0.62 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
     },
     color = { 44, 42, 52 }, chestColor = { 167, 180, 194 }, material = "Slate",
+    tellColor = { 120, 160, 255 }, tellCore = { 240, 245, 255 },
 }
 
 local plans: { [string]: Plan } = {
