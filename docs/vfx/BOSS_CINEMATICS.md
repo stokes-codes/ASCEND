@@ -17,7 +17,7 @@
 1. **Skippable intros (≤ 3.0 s):** Every boss entrance fits within a crisp ≤ 3.0 s beat compatible with U01's bottom-right crimson `SKIP >>` overlay (`CutsceneOverlay.luau`), with instant clean teardown on Skip and zero forced long cutscenes.
 2. **Non-gore dark-fantasy language:** All four realm bosses are former climbers hollowed into eternal duty (`STORY-01`). Defeats are dignified dissolutions — settling iron, dimming embers, shattering light fragments, falling stone — never blood or gore.
 3. **Hostile tell vs. player power separation:**
-   - All damaging boss telegraphs keep dark-outlined (`#1A1408`) pale-gold (`#EBC86E`) ground shapes, rings, or lanes.
+   - *(Updated overnight per Joshua `#8168883284` — **no yellow/gold enemy warnings**, pending morning review.)* All damaging boss telegraphs use dark-outlined (`#1A1408`) ground shapes, rings, or lanes tinted in **each boss's own non-yellow/non-gold signature hue** (Cinderlock `#E85A3A` ember-crimson, Glasscrown `#E04A7A` mirror-rose, Riftmason `#A45BFF` rift-violet, The Uncrowned `#B8D4FF` pale sovereign blue).
    - Boss visuals must **never** mimic player **Flame** (warmer body-attached `#FF6C26`), **Lightning** (cold white-violet `#B094FF` angular arcs), or **Frost** (ice-white `#B8E4F6` geometric Chill plates).
 4. **Accessibility across every preset (`Low` / `Medium` / `High`, `reducedMotion`, `reducedFlashing`):**
    - `reducedMotion` disables camera shake, removes rapid camera sweeps during intros, and trims ambient drift while preserving 100% of tell geometry and phase cues.
@@ -48,19 +48,19 @@
 | Lock plates | `#8B5A3C` | Metal |
 | Sealed ember seams | `#E8763A` | Neon (thin seams only; dimmer than player Flame bursts) |
 | Key & trim | `#C4963E` | Metal |
-| Hostile tells | `#EBC86E` + `#1A1408` outline | Pale-gold floor shapes with dark contrast rim |
+| Hostile tells | `#E85A3A` + `#1A1408` outline | Ember-crimson floor shapes with bright core & dark rim (no gold/yellow) |
 
 ### Attack Effect Concepts *(Proposals from `FUTURE_ATTACK_LIBRARY.md` — Unapproved)*
-- **Crescent Swipe (P1):** Key-blade edge draws a brief muted-amber heat trail behind the broad pale-gold frontal fan tell; low soot sparks scatter along the swing arc without obstructing dodge-behind timing.
-- **Ember Lunge (P1):** Straight pale-gold locked floor lane; during the charge, narrow dark-iron cinder streaks peel off the shoulders rather than wide fire clouds so sidestepping stays legible.
-- **Groundbreaker (P2):** Key-blade lifts overhead as pale-gold circular slam boundary locks; impact triggers a heavy fractured-ash dust ring and brief dark scorch decal inside the circle only.
-- **Ring of Embers (P2):** Chest lock-plates crack open, projecting a crisp expanding pale-gold ring with a **wide, unmistakably unfilled safe gap** framed by dark end-caps so the gap reads clearly even with particles disabled.
+- **Crescent Swipe (P1):** Key-blade edge draws a brief muted-amber heat trail behind the broad ember-crimson (`#E85A3A`) frontal fan tell; low soot sparks scatter along the swing arc without obstructing dodge-behind timing.
+- **Ember Lunge (P1):** Straight ember-crimson (`#E85A3A`) locked floor lane; during the charge, narrow dark-iron cinder streaks peel off the shoulders rather than wide fire clouds so sidestepping stays legible.
+- **Groundbreaker (P2):** Key-blade lifts overhead as ember-crimson (`#E85A3A`) circular slam boundary locks; impact triggers a heavy fractured-ash dust ring and brief dark scorch decal inside the circle only.
+- **Ring of Embers (P2):** Chest lock-plates crack open, projecting a crisp expanding ember-crimson (`#E85A3A`) ring with a **wide, unmistakably unfilled safe gap** framed by dark end-caps so the gap reads clearly even with particles disabled.
 
 ### Phase-Transition Effects (Proposal — 1.50 s Non-Damaging)
 - **P1 → P2:** Cinderlock drives the key into the floor; the shoulder shackle ratchets upward, venting a short vertical chimney of ash and banked sparks as the chest lock opens slightly. No blinding flash; players reposition freely.
 
 ### Arena Atmosphere
-- Deep charcoal-iron subterranean vault (100×100+ studs proposed), warm banked ember uplight along perimeter grates, high slow-drifting soot flakes well above combat sightlines. Floor stays matte slate-charcoal so pale-gold tells pop.
+- Deep charcoal-iron subterranean vault (100×100+ studs proposed), warm banked ember uplight along perimeter grates, high slow-drifting soot flakes well above combat sightlines. Floor stays matte slate-charcoal so ember-crimson tells pop.
 
 ### Defeat Sequence (Non-Gore)
 - The key-blade slips from iron fingers and settles flat; the chest lock clicks shut; inner ember seams cool sequentially from `#E8763A` to dull soot `#4A302B` to cold iron `#211B1D`; a quiet rising plume of grey ash disperses as the body fades and the Floor 25 lock-gate unseals.
@@ -93,13 +93,13 @@
 | Robe trim | `#A65A72` | SmoothPlastic |
 | Mirror facets | `#C9B8D8` | Glass (mostly opaque, low reflection clutter) |
 | Crown & prism accent | `#7B5BC4` | SmoothPlastic / subtle Neon core |
-| Hostile tells | `#EBC86E` + `#1A1408` outline | Pale-gold floor shapes & beam boundary |
+| Hostile tells | `#E04A7A` + `#1A1408` outline | Mirror-rose floor shapes & beam boundary (no gold/yellow) |
 
 ### Attack Effect Concepts *(Proposals from `FUTURE_ATTACK_LIBRARY.md` — Unapproved)*
 - **Mirror Shade (P1):** At most two decoys peel off with a thin lilac refraction ribbon; decoys visibly display **hollow chest outlines and broken crowns** (readable even in grayscale!) while only the true boss holds a solid chest prism and casts full-contrast tells.
-- **Blink Strike (P1):** Destination tile locks with a dark-outlined pale-gold mark and a clear directional exit indicator; thin specular line connects origin to destination before a crisp glass-shimmer arrival.
-- **Prism Beam (P2):** Blade and crown align with a narrow pale-gold warning corridor plus clear rotation-direction chevrons before a clean, crisp, non-blinding prism ray sweeps steadily so players can follow the safe arc.
-- **Echo Sequence (P3):** A clean floating geometric echo glyph briefly projects above Glasscrown's raised hands, pausing before replaying a previously seen attack's exact pale-gold ground shape with a subtle lilac rim to signal "echo repeat."
+- **Blink Strike (P1):** Destination tile locks with a dark-outlined mirror-rose (`#E04A7A`) mark and a clear directional exit indicator; thin specular line connects origin to destination before a crisp glass-shimmer arrival.
+- **Prism Beam (P2):** Blade and crown align with a narrow mirror-rose (`#E04A7A`) warning corridor plus clear rotation-direction chevrons before a clean, crisp, non-blinding prism ray sweeps steadily so players can follow the safe arc.
+- **Echo Sequence (P3):** A clean floating geometric echo glyph briefly projects above Glasscrown's raised hands, pausing before replaying a previously seen attack's exact mirror-rose (`#E04A7A`) ground shape with a subtle lilac rim to signal "echo repeat."
 
 ### Phase-Transition Effects (Proposal — 1.50 s Non-Damaging)
 - **P1 → P2 / P2 → P3:** Shards flare outward into a wide ring around the crown, shattering all active decoys into harmless fading light dust while the solid chest prism steadies. Zero screen flash; players reposition freely.
@@ -138,12 +138,12 @@
 | Stone bevels / edges | `#8B8196` | Slate |
 | Deep fissure | `#3A2A5C` | Slate |
 | Fissure seam | `#B39BD9` | Neon (thin torso crack & portal rim only) |
-| Hostile tells | `#EBC86E` + `#1A1408` outline | Tile fills, gate arches, pull chevrons, crumble borders |
+| Hostile tells | `#A45BFF` + `#1A1408` outline | Rift-violet tile fills, gate arches, pull chevrons, crumble borders (no gold/yellow) |
 
 ### Attack Effect Concepts *(Proposals from `FUTURE_ATTACK_LIBRARY.md` — Unapproved)*
-- **Rune Grid (P1):** Alternating arena tiles receive sharp dark-outlined pale-gold rune frames while safe tiles stay completely plain matte stone — instant high-contrast read on mobile screens.
+- **Rune Grid (P1):** Alternating arena tiles receive sharp dark-outlined rift-violet (`#A45BFF`) rune frames while safe tiles stay completely plain matte stone — instant high-contrast read on mobile screens.
 - **Shadow Gates (P1):** Tall outlined portal arches open along the side walls with a calm violet-charcoal interior; each emits slow, large-silhouette dark-rimmed projectiles easily separable from player Frost Bolts.
-- **Gravity Well (P2):** Inward-pointing pale-gold floor chevrons pulse smoothly toward the well center while a bold, unmistakable **open escape-route arrow** highlights the safe exit vector.
+- **Gravity Well (P2):** Inward-pointing rift-violet (`#A45BFF`) floor chevrons pulse smoothly toward the well center while a bold, unmistakable **open escape-route arrow** highlights the safe exit vector.
 - **Crumbling Platforms (P3):** Affected floor sections display a broken-edge dashed warning border and fine falling stone pebbles before dipping visually, then cleanly re-locking with a brief dust seam upon restoration.
 
 ### Phase-Transition Effects (Proposal — 1.50 s Non-Damaging)
@@ -183,13 +183,13 @@
 | Featureless mask & bone pearl | `#E4DFEC` | SmoothPlastic |
 | Tarnished sovereign gold | `#C4963E` | Metal |
 | Eclipse violet-indigo | `#5A3E8C` | Neon / subtle sky-seam accent |
-| Hostile tells | `#EBC86E` + `#1A1408` outline | Pale-gold waves, runes, and judgment zones |
-| Safe-zone sanctuary seal | `#ECE8F6` + crisp dark inner frame | High-contrast pearl-ivory safe zone (distinct from gold tells) |
+| Hostile tells | `#B8D4FF` + `#1A1408` outline | Pale sovereign-blue waves, runes, and judgment zones (no gold/yellow) |
+| Safe-zone sanctuary seal | `#ECE8F6` + crisp dark inner frame | High-contrast pearl-ivory safe zone (distinct from sovereign-blue tells) |
 
 ### Attack Effect Concepts *(Proposals from `FUTURE_ATTACK_LIBRARY.md` — Unapproved)*
-- **Phase 1 — Melee Exam:** Clean, broad ceremonial scepter arcs with restrained pale-gold fans and razor-crisp silver-gold weapon ribbons — testing pure fundamentals without particle noise.
+- **Phase 1 — Melee Exam:** Clean, broad ceremonial scepter arcs with restrained sovereign-blue (`#B8D4FF`) fans and razor-crisp silver-gold weapon ribbons — testing pure fundamentals without particle noise.
 - **Phase 2 — Arena Control Exam:** Measured architectural floor patterns (combining learned shape languages — clear outlined lanes and timed circles) that always preserve wide readable escape paths.
-- **Phase 3 — Eclipse Pulse:** Arena ambient light gently dims (never pitch black!) as a sweeping pale-gold ring wave expands across the floor while a **bright pearl-ivory geometric Safe Zone** (`#ECE8F6` with distinct corner pillars/frame) clearly anchors where the player must stand.
+- **Phase 3 — Eclipse Pulse:** Arena ambient light gently dims (never pitch black!) as a sweeping sovereign-blue (`#B8D4FF`) ring wave expands across the floor while a **bright pearl-ivory geometric Safe Zone** (`#ECE8F6` with distinct corner pillars/frame) clearly anchors where the player must stand.
 - **Phase 3 — Tower Judgment:** Multi-stage sequence of bold numbered/timed safe-zone rings lighting sequentially across the hall, culminating in a dramatic vertical beam down the unsafe tiles followed by a clear, quiet recovery kneel where the broken crown dips low.
 
 ### Phase-Transition Effects (Proposal — 1.50 s Non-Damaging)
@@ -204,7 +204,7 @@
 - **Canon Floor 100 Reveal Beat (Proposal for `STORY-01` / `U01`):** A steady hairline fracture opens across the circular ceiling "lid" overhead, letting a calm column of distant starlight/upper-tower haze spill down onto the empty throne — visually revealing that the summit of Floor 100 is not the true top, leading naturally into post-conquest expansion (+50 floors per `GAME_DESIGN.md`).
 
 ### Performance & Accessibility Considerations
-- **Safe-zone vs. danger-zone contrast:** Eclipse Pulse and Tower Judgment separate danger (`#EBC86E` pale-gold with dark outline) from safe zones (`#ECE8F6` pearl-ivory with vertical corner markers) by **both shape/vertical framing and luminance**, ensuring full colorblind and mobile legibility.
+- **Safe-zone vs. danger-zone contrast:** Eclipse Pulse and Tower Judgment separate danger (`#B8D4FF` pale sovereign blue with dark outline) from safe zones (`#ECE8F6` pearl-ivory with vertical corner markers) by **both shape/vertical framing and luminance**, ensuring full colorblind and mobile legibility.
 - **Reduced flashing:** Eclipse dimming uses a gentle 0.4 s lighting ramp (zero instant blackout or white strobe) and caps beam/pulse alpha (`<= 0.42`).
 - **Budget:** Keep `<= 1` unshadowed overhead lid-shaft visual (translucency beam/cylinder mesh, `0` extra shadowed lights) and reuse the pooled combat VFX runtime (`<= 12` emitters, `<= 4` trails/beams) so mobile framerate holds steady even in Phase 3.
 
