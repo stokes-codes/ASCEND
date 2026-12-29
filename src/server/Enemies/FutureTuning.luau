@@ -17,7 +17,10 @@ return table.freeze({
         hymnShare = 0.4, -- Provisional. How often it picks Hymn when both casts are allowed.
         -- Provisional: speed and hitRadius.
         Bolt = table.freeze({ windup = 0.70, range = 28, damage = 14, speed = 28, hitRadius = 1.5 }),
-        Hymn = table.freeze({ windup = 1.00, hold = 0.35, radius = 8, damage = 20 }),
+        Hymn = table.freeze({
+            windup = 1.00, hold = 0.35, radius = 8, damage = 20,
+            lead = 0.45, -- Provisional. Seconds ahead of a runner: 7 studs, inside the radius.
+        }),
         -- Provisional: duration.
         Retreat = table.freeze({ windup = 0.40, range = 10, distance = 10, meleeTime = 2, duration = 0.30 }),
     }),

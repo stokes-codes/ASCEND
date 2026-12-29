@@ -971,7 +971,7 @@ local function game(): any
         end,
         onTell = function() end,
         onCleared = function(id: string) towerService.OnEncounterCleared(id) end,
-    })
+    }, {})
     combat = CombatService.new({
         now = function() return g.now end,
         getPose = function() return { position = g.position, facing = g.facing } end,
@@ -1020,8 +1020,9 @@ test("a real Floor 1 clears once when the last Stalker burns, then the player ca
     g.enemies.Enemies.damage(g.order[2], 60)
     g.play(100.2)
     equal(last(g).phase, "Combat")
-    equal(#last(g).enemies, 2)
+    equal(#last(g).enemies, 3)
     g.enemies.Enemies.damage(g.order[3], 60)
+    g.enemies.Enemies.damage(g.order[5], 60)
     g.enemies.Enemies.damage(g.order[4], 34)
     g.bodies[g.order[4]] = vector.create(0, 0, -15)
     accepted(g.combat.HandleAction(g.player, { actionId = "Skill1", aim = g.facing }))
@@ -1043,7 +1044,7 @@ test("a hit still in its latency grace cannot kill the player after the clear", 
     g.ping = 0.1
     accepted(g.tower.BeginRun(g.player, "Solo"))
     g.play(108.1)
-    equal(#g.order, 4)
+    equal(#g.order, 5)
     accepted(g.combat.ApplyIncomingDamage(g.player, 500, g.order[4]))
     for _, id in g.order do
         g.enemies.Enemies.damage(id, 60)
@@ -1060,7 +1061,7 @@ local function lastStalkerBurning(): any
         local g = game()
         accepted(g.tower.BeginRun(g.player, "Solo"))
         g.play(108.1)
-        for index = 1, 3 do
+        for _, index in { 1, 2, 3, 5 } do
             g.enemies.Enemies.damage(g.order[index], 60)
         end
         g.enemies.Enemies.damage(g.order[4], 34)

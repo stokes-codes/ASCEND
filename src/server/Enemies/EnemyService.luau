@@ -51,6 +51,10 @@ type Enemy = { id: string, archetypeId: string, kind: Kinds.Kind, health: number
 type Senses = {
     body: World,
     target: vector?,
+    -- How the player walks, level and smoothed. Being placed does not count.
+    velocity: vector,
+    pressure: Tuning.Pressure,
+    sideOf: (enemyId: string) -> number,
     awake: boolean,
     random: (min: number, max: number) -> number,
     -- `landsIn` keeps the blow clear of those that others of this encounter have on their way.
@@ -74,6 +78,7 @@ type Encounter = {
     -- Where the player was first seen, and on the last step.
     stoodAt: vector?,
     seenAt: vector?,
+    seenTime: number,
     random: (min: number, max: number) -> number,
 }
 
@@ -88,7 +93,14 @@ local function seededRandom(seed: number): (min: number, max: number) -> number
     end
 end
 
-local function new(world: World, hooks: Hooks)
+-- These warn without attacking, so they never count as an attack in the air.
+local NO_ATTACK = { StalkerRecover = true, WardenGuard = true, CantorRetreat = true, CantorRecover = true, WardenRecover = true }
+-- A dash is faster than this and says nothing about where the player is going.
+local TOP_SPEED = 20
+local SMOOTH_SECONDS = 0.12
+
+-- `pressures` is for tests. The game uses Tuning's.
+local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pressure }?)
     local encounters: { [string]: Encounter } = {}
     local encounterOf: { [string]: Encounter } = {}
 
@@ -224,12 +236,37 @@ local function new(world: World, hooks: Hooks)
         end
     end
 
-    local function newSenses(encounterId: string, random: (number, number) -> number): Senses
+    local function newSenses(encounterId: string, random: (number, number) -> number, pressure: Tuning.Pressure): Senses
         local tellReadyAt: { [string]: number } = {}
         local landsAt: { [string]: number } = {}
+        local attackEndsAt: { [string]: number } = {}
+        local sides: { [string]: number } = {}
+        local lastSide = -1
+        local function attacksInAir(): number
+            local now, attacks = world.now(), 0
+            for enemyId, endsAt in attackEndsAt do
+                if endsAt <= now or not encounterOf[enemyId] then
+                    attackEndsAt[enemyId] = nil
+                else
+                    attacks += 1
+                end
+            end
+            return attacks
+        end
         return {
             body = world,
             target = nil,
+            velocity = vector.zero,
+            pressure = pressure,
+            sideOf = function(enemyId: string): number
+                local side = sides[enemyId]
+                if not side then
+                    lastSide = -lastSide
+                    side = lastSide
+                    sides[enemyId] = side
+                end
+                return side
+            end,
             awake = false,
             random = random,
             canTell = function(tellId: string, enemyId: string?, landsIn: number?): boolean
@@ -242,6 +279,7 @@ local function new(world: World, hooks: Hooks)
                     end
                 end
                 return now >= (tellReadyAt[tellId] or -math.huge)
+                    and (NO_ATTACK[tellId] or attacksInAir() < pressure.together)
             end,
             tell = function(enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?)
                 local now = world.now()
@@ -249,6 +287,9 @@ local function new(world: World, hooks: Hooks)
                     landsAt[enemyId] = now + landsIn
                 end
                 tellReadyAt[tellId] = now + Tuning.tellSpacing + random(0, Tuning.tellSpacingJitter)
+                if not NO_ATTACK[tellId] then
+                    attackEndsAt[enemyId] = now + duration
+                end
                 hooks.onTell(encounterId, {
                     sourceId = enemyId, tellId = tellId, duration = duration, startedAt = now, center = center,
                 })
@@ -273,15 +314,27 @@ local function new(world: World, hooks: Hooks)
     end
 
     -- Once the player walks or acts, every enemy of the encounter hunts, including later waves.
-    local function watchTarget(encounter: Encounter)
+    local function watchTarget(encounter: Encounter, now: number)
+        local senses = encounter.senses
         local target = hooks.getTargetPosition(encounter.id)
         encounter.senses.target = target
         if not target then
-            encounter.senses.awake, encounter.stoodAt, encounter.seenAt = false, nil, nil
+            senses.awake, encounter.stoodAt, encounter.seenAt = false, nil, nil
+            senses.velocity = vector.zero
             return
         end
         local stoodAt, seenAt = encounter.stoodAt, encounter.seenAt
-        encounter.seenAt = target
+        local seconds = now - encounter.seenTime
+        encounter.seenAt, encounter.seenTime = target, now
+        if seenAt and seconds > 0 then
+            local moved = vector.create(target.x - seenAt.x, 0, target.z - seenAt.z)
+            local speed = vector.magnitude(moved) / seconds
+            if vector.magnitude(moved) > Tuning.placedDistance then
+                senses.velocity = vector.zero
+            elseif speed <= TOP_SPEED then
+                senses.velocity += (moved / seconds - senses.velocity) * math.min(seconds / SMOOTH_SECONDS, 1)
+            end
+        end
         if not stoodAt or not seenAt or flatDistance(seenAt, target) > Tuning.placedDistance then
             encounter.stoodAt = target
         elseif flatDistance(stoodAt, target) >= Tuning.wakeDistance then
@@ -304,7 +357,7 @@ local function new(world: World, hooks: Hooks)
                 addEnemy(encounter, coming.archetypeId, point)
             end
         end
-        watchTarget(encounter)
+        watchTarget(encounter, now)
         for _, enemy in table.clone(encounter.enemies) do
             -- A callback may have cleared this encounter or killed this enemy.
             if encounterOf[enemy.id] == encounter then
@@ -401,7 +454,8 @@ local function new(world: World, hooks: Hooks)
             enemies = {},
             enemiesSpawned = 0,
             coming = nil,
-            senses = newSenses(encounterId, random),
+            senses = newSenses(encounterId, random, (pressures or Tuning.pressure)[floor] or Tuning.calm),
+            seenTime = world.now(),
             random = random,
         }
         encounters[encounterId] = encounter
