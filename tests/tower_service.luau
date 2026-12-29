@@ -548,7 +548,10 @@ local function pauseInGrant(t: any): (any, () -> ())
         coroutine.yield()
     end
     coroutine.wrap(t.service.Step)()
-    return t.grants[1].player, function() coroutine.resume(paused) end
+    return t.grants[1].player, function()
+        assert(coroutine.resume(paused))
+        assert(coroutine.status(paused) == "dead")
+    end
 end
 test("a pending save cannot be skipped or start the countdown, even on replay", function()
     local t = tower()
@@ -922,6 +925,40 @@ test("a floor whose gate was used goes up by the timer, also in a later run", fu
     t.play(117)
     equal(last(t).floor, 2)
     equal(t.count("gate"), 2)
+end)
+test("a suspended owner cannot stall a peer or advance a rejoined player", function()
+    local t = tower({ lastFloor = 5, gate = "Through" })
+    local departed = t.player
+    departed.UserId = 101
+    t.other = { name = "Bo", UserId = 202 }
+    local first, second = t.begin(), t.begin(t.other)
+    t.service.OnEncounterCleared(first)
+    local _, resume = pauseInGrant(t)
+    t.service.OnEncounterCleared(second)
+    t.service.Step()
+    t.play(105.4)
+    equal(t.service.Publish(t.other), true)
+    equal(last(t).floor, 2)
+    local peerId = last(t).encounterId
+    equal(t.service.Publish(departed), true)
+    equal(last(t).phase, "Securing")
+    t.service.HandlePlayerLeaving(departed)
+    t.player = { name = "Ada", UserId = 101 }
+    local replacementId = t.begin()
+    local countBefore = #t.sent
+    resume()
+    equal(#t.sent, countBefore)
+    t.play(112)
+    equal(t.service.Publish(t.player), true)
+    equal(last(t).encounterId, replacementId)
+    equal(last(t).phase, "Combat")
+    equal(t.service.Publish(t.other), true)
+    equal(last(t).encounterId, peerId)
+    equal(t.count("gate"), 1)
+    equal(#t.grants, 2)
+    equal(t.grants[1].id, first)
+    equal(t.grants[2].id, second)
+    equal(#t.returned, 0)
 end)
 test("a replacement body cannot inherit the timed replay", function()
     local t = tower({ lastFloor = 5, gate = "Through" })

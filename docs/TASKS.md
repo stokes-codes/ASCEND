@@ -476,7 +476,7 @@ playtest remain open. Live Bootstrap stays inactive.
 
 ### C18 server candidate on G01 #132
 
-Original Astra 6.3 · Draft on de3b25c. Carries the server side of #124.
+Original Astra 6.3 · Draft on de3b25c with Claude’s published a8b5ec3 changes. Carries the server side of #124.
 Bootstrap remains inactive and lastFloor stays 1. No shared type edits.
 The staged server emits the proposed Securing and Returned phases in the
 isolated harness. Joshua must approve shared snapshot changes and U01 must
@@ -494,10 +494,17 @@ handle both phases before activation. Claude owns the Studio play copy.
   Run `luau tests/integration/five_floor_settlement.luau`,
   `luau tests/integration/victory_restart.luau` and
   `python3 tests/check_wiring.py --reward-refresh`. These use fake storage.
-- Passed 52 README commands including 70 Tower checks, optional suites,
-  Rojo build and new Roblox solver. Old solver matches the four errors in
-  the unmodified base (EnemyService, Router and AudioController).
+- Passed 52 README commands including 71 Tower checks, optional suites,
+  Rojo build and new Roblox solver. Old solver reports three remaining audio errors
+  (Router and AudioController). EnemyService now passes.
 - Studio pending with U01 and Claude. Test death at the crossing boundary,
   character replacement during replay, resets, late settlement, reconnect,
   current-owner HUD refresh, gate hint delay, boss defeat, terminal Skip
   and two-player isolation. Check normal-strength enemies and device input.
+
+The two-player Tower fixture now suspends one payment during the other
+player’s advance, disconnects the waiting player and verifies that a late
+reply cannot move a replacement. The optional B01 wiring fixture also rejects
+a join schedule and runs the retained callback. Only an explicit recovery
+scan after scheduler recovery restores that session. This trigger is tested
+in the fixture only. The future production composition must own the retry.

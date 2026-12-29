@@ -289,8 +289,10 @@ local function new(world: World, hooks: Hooks)
             if points < wave.count then
                 return { ok = false, reason = "Unavailable" }
             end
-            for _, slot in wave.slots or {} do
-                for _, place in slot.places or {} do
+            local slots: { Tuning.Slot } = wave.slots or {}
+            for _, slot in slots do
+                local places: { number } = slot.places or {}
+                for _, place in places do
                     if place > points then
                         return { ok = false, reason = "Unavailable" }
                     end

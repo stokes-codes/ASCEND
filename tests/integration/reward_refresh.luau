@@ -17,9 +17,18 @@ do
         return publishProfile(who)
     end
     assert(publish(one) == false)
+    local rejectSchedule, failures, unexpected = true, 0, {}
     local runtime = require("../../Data/RewardRuntime").new(journal, function(_, job)
         table.insert(timers, job)
-    end, publish, function(_, reason) error(reason) end)
+        -- Even a retained callback must be inert after the scheduler rejects it.
+        if rejectSchedule then error("scheduler unavailable") end
+    end, publish, function(uid, reason)
+        if uid == one.UserId and reason == "ScheduleFailed" then
+            failures += 1
+        else
+            table.insert(unexpected, reason)
+        end
+    end)
     local function drain()
         for _ = 1, 20 do
             if #timers == 0 then return end
@@ -34,13 +43,21 @@ do
     })
     publishProfile = assert(session.publishProfile, "missing session refresh callback")
     Lifecycle.boot(session.components)
-    assert(runtime.join(one) and runtime.join(two))
+    assert(not runtime.join(one) and failures == 1)
+    rejectSchedule = false
+    assert(runtime.join(two))
+    drain()
+    assert(runtime.service.GetProfile(one) == nil and runtime.service.GetProfile(two))
+    assert(#root.Network.StateChanged.messages == 1 and root.Network.StateChanged.messages[1].owner == two)
+    -- The failed join registered a session, so retry its scan, not the join.
+    assert(runtime.recover(one.UserId))
     drain()
     local net = root.Network
     local snapshots, runs = net.StateChanged.messages, net.RunChanged.messages
     net.ChoosePower.OnServerEvent.fire(one, {powerId = "Flame"})
     net.StartRun.OnServerEvent.fire(one, {modeId = "Solo"})
-    hooks.onCleared(runs[1].value.encounterId)
+    local originalId = runs[1].value.encounterId
+    hooks.onCleared(originalId)
     heartbeat.fire()
     assert(writes == 1 and runs[#runs].value.phase == "Securing")
     assert(publish(one) == false)
@@ -48,6 +65,8 @@ do
     now += 10.1
     heartbeat.fire()
     assert(runs[#runs].value.phase == "Returned" and writes == 2)
+    local receipt = disk["profile/101"].encounters[originalId]
+    assert(receipt.xpDone and receipt.goldDone)
     players.PlayerRemoving.fire(one)
     one.Parent = nil
     local replacement = player()
@@ -69,6 +88,7 @@ do
     for i = 1, before do assert(snapshots[i].value.gold == 0) end
     assert(runtime.service.GetProfile(two).gold == 0 and runtime.service.GetProfile(one) == nil)
     assert(runs[#runs].value.phase == "Returned")
+    assert(failures == 1 and #unexpected == 0, table.concat(unexpected, ", "))
     runtime.stop()
     session.disconnectNetwork()
     print("Delayed B01 refresh passed after Returned and same-owner reconnect without RequestSnapshot")
