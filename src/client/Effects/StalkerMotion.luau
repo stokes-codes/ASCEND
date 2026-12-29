@@ -143,6 +143,24 @@ local GAITS: { [string]: Gait } = {
         motion.wrist += -6 * walk + 4 * swing
         motion.dim += still * 0.1 * (1 + breath)
     end },
+    -- Waddles from foot to foot like something that learned to walk a moment ago.
+    SentinelShardling = { speed = 22, strideStuds = 11, heavy = false, add = function(motion, walk, state, sway)
+        local swing, still = math.sin(state.stride) * walk, 1 - walk
+        local hop, breath = math.abs(math.cos(state.stride)) * walk, math.sin(state.time * TAU / 1.9)
+        motion.pitch += breath * 1.5 * still - 6 * walk
+        motion.roll += -swing * 13 * sway
+        motion.yaw += swing * 9 * sway
+        motion.rise += 0.35 * hop * sway
+        motion.drop += 0.04 * breath * still
+        motion.headRoll += swing * 12 * sway + 8 * math.sin(state.time * 1.7) * still * sway
+        motion.leftArm += breath * 3 * still + swing * 14
+        motion.rightArm += breath * 3 * still - swing * 14
+        motion.leftSpread += 14 * hop
+        motion.rightSpread += 14 * hop
+        motion.leftLeg += swing * 40
+        motion.rightLeg += -swing * 40
+        motion.dim += still * 0.15 * (1 + breath)
+    end },
 }
 
 -- Stationary into a hunt: one crouch and head-snap. Coming out of the floor is not one.

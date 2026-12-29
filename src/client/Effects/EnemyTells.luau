@@ -123,6 +123,22 @@ local function streak(act: Act, seconds: number, copies: number)
 end
 
 local ATTACKS: { [string]: Drawing } = {
+    -- One small chop.
+    ShardlingSwipe = function(act)
+        local scene = act.scene
+        local area = EnemyShapes.fan(scene, act.frame, act.reach, act.degrees)
+        charge(act, "RightArm", 26, 0.4, GLINT)
+        return area.show, function()
+            area.strike()
+            EnemyShapes.slash(scene, act.frame, {
+                radius = act.reach, thickness = 0.7, from = -act.degrees / 2, to = act.degrees / 2,
+                height = 0.9, tilt = -9, seconds = 0.08, linger = 0.16,
+            })
+            local landing = ahead(act, act.reach * 0.6, 0)
+            EnemyShapes.rubble(scene, landing, 2, 0.6, 9)
+            dust(scene, landing, 6, 1.4, 7)
+        end
+    end,
     -- Three claws at once.
     StalkerSwipe = function(act)
         local scene = act.scene
@@ -354,6 +370,22 @@ local ATTACKS: { [string]: Drawing } = {
 
 -- The rings on the floor. The first two are named after the attack, the others after the enemy that called them.
 local RINGS: { [string]: Drawing } = {
+    -- Not an attack: something is about to come up here. The floor cracks, and light stands in the cracks.
+    Rise = function(act)
+        local scene, center = act.scene, act.frame.Position
+        local sign = EnemyShapes.star(scene, center, act.reach, 5, 2, 0.12, 0.3)
+        EnemyShapes.spin(scene, sign, center, 1.8)
+        local cracks, open = EnemyShapes.cracks(scene, center, act.reach, 6)
+        return open, function()
+            open(1.4)
+            EffectKit.fadeAll(sign, 0.25)
+            for _, crack in cracks do
+                EffectKit.fade(crack, 0.7)
+            end
+            EnemyShapes.rubble(scene, center, 6, act.reach * 0.5, 12)
+            dust(scene, center, 12, 2.2, 10)
+        end
+    end,
     -- The floor cracks open, and breaks.
     WardenSlam = function(act)
         local scene, center = act.scene, act.frame.Position

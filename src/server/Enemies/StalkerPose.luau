@@ -129,6 +129,18 @@ local poses: { [PoseId]: Pose } = {
         left = { raise = 34, spread = 6 }, right = { raise = 62, spread = 4 }, sealed = true,
         armsGlow = false, chestGlow = 0.15, chestScale = 0.7, blend = 0.35,
     },
+
+    -- One arm straight up.
+    ShardlingSwipe = {
+        lean = 14, drop = 0, armRaise = 0, armSpread = 0, legSpread = 8,
+        left = { raise = -14, spread = 20 }, right = { raise = 164, spread = 8 }, glow = { "WeaponGlow" },
+        armsGlow = false, chestGlow = 1, chestScale = 1.2, blend = 0.25,
+    },
+    ShardlingRecover = {
+        lean = -34, drop = 0.2, armRaise = 0, armSpread = 0, legSpread = 10,
+        left = { raise = 10, spread = 18 }, right = { raise = 58, spread = -10 },
+        armsGlow = false, chestGlow = 0.2, chestScale = 1, blend = 0.12,
+    },
 }
 for _, pose in poses do
     table.freeze(pose)

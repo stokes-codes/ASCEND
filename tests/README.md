@@ -337,7 +337,13 @@ The room camera check covers the height on Floor 1, and on Floors 2 to 5: from e
 camera stays below the wall tops, above the floor and within the end walls. It only moves along the line of sight, and
 the normal fight view does not change. Studio is still needed for walls, the gate, cutscenes and going home.
 
-The enemy motion check covers how all four enemies stand, walk and attack: every attack has its own clip, a wind-up is
+The mixed enemy check runs EnemyService with the real enemies of Floors 2 to 5. For the shardlings that the Hollow
+Sentinel calls at its two kneels it covers their marks a second before, never more than two alive and four in a fight,
+places clear of the player, the Sentinel and each other, one win when the Sentinel falls, no bodies or marks left after
+a win or on leaving, and at least 0.4 s between blows of different enemies over 30 seeded fights. Bodies stand still in
+it, so walking, collisions and the look need Studio.
+
+The enemy motion check covers how all five enemies stand, walk and attack: every attack has its own clip, a wind-up is
 a clear pose held until just before the blow, the blow falls when the server lands it for any length of warning, no two
 attacks look alike, a hit never bends a warning, a guard is held, and nothing jumps between frames. Each enemy walks in
 its own way and steps follow the distance covered. Reduced motion keeps the walk and the blow and drops the shaking.

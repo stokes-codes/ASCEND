@@ -19,8 +19,9 @@ local POSES = {
         "Idle", "SentinelCleave", "SentinelPulse", "SentinelGlyph", "SentinelRush", "SentinelRecover", "SentinelKneel",
         "SentinelRise",
     },
+    SentinelShardling = { "Idle", "ShardlingSwipe", "ShardlingRecover", "Stagger" },
 }
-local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6 }
+local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6, SentinelShardling = 2.9 }
 
 for kind in Kinds do
     local plan = BodyPlans[kind]
@@ -58,7 +59,7 @@ assert(stalker.height == 3 and stalker.hip == -1 and stalker.armLength == 3 and 
 assert(stalker.shoulder[1] == 1.45 and stalker.shoulder[2] == 1.1 and stalker.legOffset == 0.43)
 
 -- A warning has to be on before the attack lands: each one either lights something or raises the arms.
-for _, poseId in { "CantorBolt", "CantorHymn", "WardenSlam", "WardenSweep", "WardenGuard", "SentinelCleave", "SentinelPulse", "SentinelGlyph", "SentinelRush" } do
+for _, poseId in { "CantorBolt", "CantorHymn", "WardenSlam", "WardenSweep", "WardenGuard", "SentinelCleave", "SentinelPulse", "SentinelGlyph", "SentinelRush", "ShardlingSwipe" } do
     assert(StalkerPose[poseId].armsGlow or StalkerPose[poseId].glow, `{poseId} lights nothing`)
 end
 
@@ -78,6 +79,7 @@ end
 fan("StalkerSwipe", 7, 90)
 fan("WardenSweep", 9, 140)
 fan("SentinelCleave", 12, 120)
+fan("ShardlingSwipe", 5, 80)
 local rush = TellShape.strips("SentinelRush")
 assert(#rush == 1 and rush[1].from == -3 and rush[1].to == 21 and rush[1].width == 6, "the rush line")
 assert(TellShape.circle("WardenSlam") == 10 and TellShape.circle("SentinelPulse") == 14)
@@ -86,7 +88,7 @@ for _, tellId in { "CantorBolt", "CantorHymn", "SentinelGlyph", "WardenGuard", "
 end
 assert(#TellShape.strips("WardenGuard") == 0 and #TellShape.strips("CantorHymn") == 0)
 -- The player's screen draws the same area from these numbers, so what is shown is what hits.
-for tellId, reach in { StalkerSwipe = 7, WardenSweep = 9, SentinelCleave = 12 } :: { [string]: number } do
+for tellId, reach in { StalkerSwipe = 7, WardenSweep = 9, SentinelCleave = 12, ShardlingSwipe = 5 } :: { [string]: number } do
     local area = TellShape.area(tellId)
     assert(area.reach == reach and area.from == 0, `{tellId} area`)
     local widest = 0
@@ -121,7 +123,9 @@ for kind, plan in BodyPlans do
     assert(contrast >= 4.5, `{kind} edge contrast of {contrast}`)
     for other, color in colors do
         local apart = math.abs(main[1] - color[1]) + math.abs(main[2] - color[2]) + math.abs(main[3] - color[3])
-        assert(apart > 150, `{kind} and {other} look alike`)
+        -- A shardling is a piece of the Sentinel and warns in its color.
+        local family = (kind == "SentinelShardling" and other == "HollowSentinel") or (kind == "HollowSentinel" and other == "SentinelShardling")
+        assert(family == (apart == 0) and (family or apart > 150), `{kind} and {other} look alike`)
     end
     colors[kind] = main
 end

@@ -34,7 +34,7 @@ end
 -- One enemy at the origin. `roll` answers every random choice as a share from 0 to 1.
 local function stage(kind: any, target: vector?, options: any?): any
     local s: any = { now = 100, target = target, position = vector.zero, facing = at(0, -1), clear = true, roll = 0, floor = 1,
-        tells = {}, hits = {}, bolts = {}, rings = {}, bursts = {}, dash = nil, speed = 0, goal = nil }
+        tells = {}, hits = {}, bolts = {}, rings = {}, bursts = {}, summons = {}, dash = nil, speed = 0, goal = nil }
     for key, value in options or {} :: any do s[key] = value end
     local body = {
         isPathClear = function(from: vector, to: vector) return if type(s.clear) == "function" then (s.clear :: any)(from, to) else s.clear end,
@@ -53,6 +53,7 @@ local function stage(kind: any, target: vector?, options: any?): any
     local senses: any = { body = body, awake = s.awake == true,
         random = function(low: number, high: number) return low + (high - low) * s.roll end,
         canTell = function() return s.held ~= true end,
+        summon = function(_id: string, kind: string, count: number) table.insert(s.summons, { kind = kind, count = count, at = s.now }) end,
         tell = function(_id: string, tellId: string, duration: number, center: vector?)
             table.insert(s.tells, { id = tellId, duration = duration, at = s.now, center = center })
         end,
@@ -538,6 +539,9 @@ test("health thresholds start a 1.50 s kneel that takes and deals no damage", fu
     s.run(1.45)
     equal(HollowSentinel.phase(s.enemy), 2)
     equal(HollowSentinel.damageTaken(s.enemy), 0, "invulnerable")
+    equal(#s.summons, 1, "calls its shardlings")
+    equal(s.summons[1].kind, "SentinelShardling")
+    equal(s.summons[1].count, 2)
     equal(#s.hits, 0, "the cleave was dropped")
     equal(#s.tells, tells, "no tell while kneeling")
     s.run(0.1)
