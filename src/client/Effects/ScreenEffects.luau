@@ -10,11 +10,13 @@ local ScreenLook = require(script.Parent.ScreenLook)
 
 -- Under the red edge of a hit (CombatEffects), which matters more.
 local DISPLAY_ORDER = -2
-local COLORS = table.freeze({
-    Dash = table.freeze({ edge = Color3.fromRGB(126, 92, 214), line = Color3.fromRGB(226, 214, 255) }),
-    Power = table.freeze({ edge = Color3.fromRGB(255, 104, 28), line = Color3.fromRGB(255, 204, 120) }),
-    Parry = table.freeze({ edge = Color3.fromRGB(255, 226, 158), line = Color3.fromRGB(255, 248, 226) }),
-})
+type Colors = { edge: Color3, line: Color3 }
+local COLORS: { [string]: Colors } = {
+    Dash = { edge = Color3.fromRGB(126, 92, 214), line = Color3.fromRGB(226, 214, 255) },
+    Power = { edge = Color3.fromRGB(255, 104, 28), line = Color3.fromRGB(255, 204, 120) },
+    Parry = { edge = Color3.fromRGB(255, 226, 158), line = Color3.fromRGB(255, 248, 226) },
+}
+table.freeze(COLORS)
 
 type Screen = { gui: ScreenGui, edges: { Frame }, lines: { Frame } }
 type Playing = { kind: ScreenLook.Kind, startedAt: number, side: number, ahead: number, reduced: boolean }

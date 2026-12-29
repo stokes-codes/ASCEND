@@ -60,9 +60,6 @@ end
 
 -- `gain` is the damage the next level adds.
 local function nextLine(xp: number, needed: number, gain: number): string
-    if needed <= 0 then
-        return "This is the highest level."
-    end
     local gives = if gain > 1e-6 then `: +{percent(gain)} damage` else ""
     return `{math.max(0, needed - xp)} XP to the next level{gives}`
 end
