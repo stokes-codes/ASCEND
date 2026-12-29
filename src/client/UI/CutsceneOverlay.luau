@@ -643,10 +643,7 @@ local function new(parent: any): CutsceneOverlayHandle
 		skip.BackgroundColor3 = paint("crimson") or Color3.fromRGB(168, 36, 44)
 		skip.BorderSizePixel = 0
 		skip.AutoButtonColor = false
-		skip.Font = Enum.Font.GothamBold
-		skip.Text = CutsceneOverlay.copy.skipWord
-		skip.TextSize = 16
-		skip.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
+		skip.Text = ""
 		skip.Visible = false
 		skip.Active = false
 		skip.Selectable = true
@@ -661,18 +658,17 @@ local function new(parent: any): CutsceneOverlayHandle
 		Theme.bindHoverPress(skip, "crimsonSheen", "crimson")
 		skipButton = skip
 
-		local chevron = Instance.new("TextLabel")
-		chevron.Name = "Chevron"
-		chevron.BackgroundTransparency = 1
-		chevron.AnchorPoint = Vector2.new(1, 0.5)
-		chevron.Position = UDim2.new(1, -10, 0.5, 0)
-		chevron.Size = UDim2.fromOffset(28, 24)
-		chevron.Font = Enum.Font.GothamBold
-		chevron.Text = CutsceneOverlay.copy.skipChevron
-		chevron.TextSize = 16
-		chevron.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
-		chevron.ZIndex = 5
-		chevron.Parent = skip
+		-- Keep the lettering off the gradient so the word and arrows stay ivory together.
+		local caption = Instance.new("TextLabel")
+		caption.Name = "Caption"
+		caption.BackgroundTransparency = 1
+		caption.Size = UDim2.fromScale(1, 1)
+		caption.Font = Enum.Font.GothamBold
+		caption.Text = CutsceneOverlay.copy.skip
+		caption.TextSize = 18
+		caption.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
+		caption.ZIndex = 5
+		caption.Parent = skip
 
 		table.insert(
 			connections,
