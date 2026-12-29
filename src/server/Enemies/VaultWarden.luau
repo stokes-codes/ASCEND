@@ -1,6 +1,7 @@
 --!strict
 -- VaultWarden behavior: walk in, warn, slam or sweep, recover, and guard after being hit. Decides only, like
 -- HollowStalker. An attack keeps the direction it had when its tell started.
+local EnemyTuning = require("./Tuning")
 local FloorScaling = require("./FloorScaling")
 local HitShape = require("../Combat/HitShape")
 local Reach = require("./Reach")
@@ -20,6 +21,7 @@ export type Body = {
 export type Senses = {
     body: Body,
     target: vector?,
+    pressure: EnemyTuning.Pressure?,
     -- The player walked or acted in this encounter, so distance no longer matters.
     awake: boolean,
     random: (min: number, max: number) -> number,
@@ -27,7 +29,7 @@ export type Senses = {
     tell: (enemyId: string, tellId: TellId, duration: number) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
 }
-type Phase = "Idle" | "Hunting" | "Slam" | "Sweep" | "Raise" | "Guarding" | "Recover"
+type Phase = "Idle" | "Hunting" | "Slam" | "Sweep" | "Raise" | "Guarding" | "Between" | "Recover"
 export type Warden = {
     id: string,
     phase: Phase,
@@ -38,13 +40,20 @@ export type Warden = {
     pressured: boolean,
     guardReadyAt: number,
     lastTell: TellId?,
+    -- The next blow is the second of a chain.
+    chained: boolean,
     slamDamage: number,
     sweepDamage: number,
 }
 
+local function pressureOf(senses: Senses): EnemyTuning.Pressure
+    return senses.pressure or EnemyTuning.calm
+end
+
 local function wait(warden: Warden, senses: Senses, now: number)
+    local idle = pressureOf(senses).idle or Tuning.idle
     warden.phase = "Idle"
-    warden.phaseEndsAt = now + senses.random(Tuning.idle.min, Tuning.idle.max)
+    warden.phaseEndsAt = now + senses.random(idle.min, idle.max)
     senses.body.pose(warden.id, "Idle")
 end
 
@@ -58,6 +67,7 @@ local function new(id: string, senses: Senses, now: number, floor: number): Ward
         pressured = false,
         guardReadyAt = -math.huge,
         lastTell = nil,
+        chained = false,
         slamDamage = FloorScaling.damage(Tuning.Slam.damage, floor),
         sweepDamage = FloorScaling.damage(Tuning.Sweep.damage, floor),
     }
@@ -127,8 +137,40 @@ local function hunt(warden: Warden, senses: Senses, pose: Pose, now: number)
     end
 end
 
+local function chainsOn(senses: Senses, pose: Pose): boolean
+    local chance, target = pressureOf(senses).chain, senses.target
+    return chance > 0
+        and target ~= nil
+        and vector.magnitude(target - pose.position) <= Tuning.Slam.radius + EnemyTuning.chainReach
+        and senses.random(0, 1) < chance
+end
+
+-- The other blow, right after the first.
+local function strikeAgain(warden: Warden, senses: Senses, pose: Pose, now: number): boolean
+    local target = senses.target
+    local isSlam = warden.lastTell == "WardenSweep"
+    local tellId: TellId = if isSlam then "WardenSlam" else "WardenSweep"
+    if not target or not senses.canTell(tellId) then
+        return false
+    end
+    warden.aim = Reach.flatDirection(pose.position, target, warden.aim)
+    if isSlam then
+        beginTell(warden, senses, "Slam", tellId, Tuning.Slam.windup, now)
+    else
+        beginTell(warden, senses, "Sweep", tellId, Tuning.Sweep.windup, now)
+    end
+    return true
+end
+
 local function advance(warden: Warden, senses: Senses, pose: Pose, now: number)
-    if warden.phase == "Slam" or warden.phase == "Sweep" then
+    if (warden.phase == "Slam" or warden.phase == "Sweep") and not warden.chained and chainsOn(senses, pose) then
+        warden.chained = true
+        warden.phase = "Between"
+        warden.phaseEndsAt = now + EnemyTuning.chainGap
+    elseif warden.phase == "Between" and strikeAgain(warden, senses, pose, now) then
+        return
+    elseif warden.phase == "Slam" or warden.phase == "Sweep" or warden.phase == "Between" then
+        warden.chained = false
         warden.phase = "Recover"
         warden.phaseEndsAt = now + Tuning.recover
         senses.body.pose(warden.id, "WardenRecover")
