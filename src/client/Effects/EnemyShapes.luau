@@ -13,8 +13,8 @@ local addPart, everyFrame, fade, tween, strut = EffectKit.addPart, EffectKit.eve
 local TINT, EDGE, FRONT = 0.05, 0.1, 0.13
 local EDGE_WIDTH = 0.18
 local QUIET, LOUD = 0.93, 0.78
-local FAN_STEP = 12
-local RING_PIECES = 24
+local FAN_STEP = 9
+local RING_PIECES = 32
 local STONE = Color3.fromRGB(70, 64, 78)
 
 local function lie(part: BasePart, from: Vector3, to: Vector3)
@@ -246,7 +246,7 @@ export type Slash = {
 
 -- A blade of light that is drawn from one side to the other, thick in the middle and sharp at its ends.
 local function slash(scene: Scene, frame: CFrame, cut: Slash)
-    local pieces = 18
+    local pieces = 26
     local base = frame * CFrame.new(0, cut.height, 0) * CFrame.Angles(0, 0, math.rad(cut.tilt))
     local step = math.rad(cut.to - cut.from) / pieces
     local spread = 2 * math.tan(math.abs(step) / 2)
