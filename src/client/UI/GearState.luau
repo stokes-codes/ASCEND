@@ -68,14 +68,16 @@ local function refusal(reason: any): string
     return REFUSALS[tostring(reason)] or "That did not work. Try again."
 end
 
--- Whether this answer belongs to the request that is waiting. One that arrives after its time ran out must not settle
--- the next request. What it changed on the server still arrives through the attributes.
-local function settles(action: string?, id: string?, answer: any): boolean
-    if not id or type(answer) ~= "table" then
-        return false
+-- What to do with an answer. `token` is the try that is waiting. An answer to an earlier try, one that ran out of time,
+-- is ignored: what it changed on the server still arrives through the attributes.
+local function outcome(token: number?, answer: any): "Ignore" | "Open" | "Done" | "Refuse"
+    if not token or type(answer) ~= "table" or answer.token ~= token then
+        return "Ignore"
+    elseif answer.action == "Buy" and (answer.ok == true or answer.reason == "Owned") then
+        -- Owned: only a chest that is not owned can be pressed, so an earlier try paid for it and its answer was late.
+        return "Open"
     end
-    -- Requests the server could not read are answered without an ID.
-    return (answer.id == nil and answer.ok ~= true) or (answer.id == id and answer.action == action)
+    return if answer.ok == true then "Done" else "Refuse"
 end
 
 -- From the player's OwnedArmor attribute.
@@ -90,5 +92,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, settles = settles, readOwned = readOwned,
+    card = card, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

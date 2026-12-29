@@ -89,10 +89,12 @@ local function create(deps: Dependencies)
             update(player, RETRIES)
             answers:FireClient(player, {
                 ok = true, action = request.action, id = request.id, armorId = result.armorId,
+                token = request.token,
             })
         else
             answers:FireClient(player, {
                 ok = false, action = request.action, id = request.id, reason = result.reason,
+                token = request.token,
             })
         end
     end

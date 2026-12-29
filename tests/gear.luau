@@ -156,14 +156,20 @@ end)
 
 -- Requests from the network
 test("only a well formed request is read", function()
-    local read = GearService.parse({ action = "Buy", id = "cinder-cache" })
+    local read = GearService.parse({ action = "Buy", id = "cinder-cache", token = 7 })
     equal(read.action, "Buy")
     equal(read.id, "cinder-cache")
-    equal(GearService.parse({ action = "Wear", id = "ashen_guard" }).action, "Wear")
+    equal(read.token, 7)
+    equal(GearService.parse({ action = "Wear", id = "ashen_guard", token = 1 }).action, "Wear")
     for index, bad in {
-        "Buy", {}, { action = "Buy" }, { action = "Buy", id = 5 }, { action = "Sell", id = "cinder-cache" },
-        { action = "Buy", id = "cinder-cache", price = 1 }, { action = "Buy", id = string.rep("x", 37) },
-        { id = "cinder-cache" },
+        "Buy", {}, { action = "Buy", token = 1 }, { action = "Buy", id = 5, token = 1 },
+        { action = "Sell", id = "cinder-cache", token = 1 },
+        { action = "Buy", id = "cinder-cache", token = 1, price = 1 },
+        { action = "Buy", id = string.rep("x", 37), token = 1 },
+        { id = "cinder-cache", token = 1 },
+        { action = "Buy", id = "cinder-cache" }, { action = "Buy", id = "cinder-cache", token = "1" },
+        { action = "Buy", id = "cinder-cache", token = 0 }, { action = "Buy", id = "cinder-cache", token = 1.5 },
+        { action = "Buy", id = "cinder-cache", token = 0 / 0 }, { action = "Buy", id = "cinder-cache", token = math.huge },
     } :: { any } do
         equal(GearService.parse(bad), nil, `payload {index}`)
     end

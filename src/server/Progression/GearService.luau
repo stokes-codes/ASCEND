@@ -21,7 +21,8 @@ export type Dependencies = {
 export type Reason = "Invalid" | "InRun" | "Owned" | "NotOwned" | "NotEnoughGold"
 export type Result = { ok: true, armorId: string } | { ok: false, reason: Reason }
 export type Gear = { owned: { [string]: boolean }, worn: string? }
-export type Request = { action: "Buy" | "Wear", id: string }
+-- `token` numbers a player's tries. The server only sends it back, so a late answer can be told from a new one.
+export type Request = { action: "Buy" | "Wear", id: string, token: number }
 export type GearService = {
     Buy: (player: Player, chestId: string) -> Result,
     Wear: (player: Player, armorId: string) -> Result,
@@ -31,28 +32,31 @@ export type GearService = {
 }
 
 local MAX_ID = 36
+local MAX_TOKEN = 1e9
 
 local function fail(reason: Reason): Result
     return { ok = false, reason = reason }
 end
 
--- A payload with exactly an action and an ID. Anything else, a price for example, is refused whole.
+-- A payload with exactly an action, an ID and a token. Anything else, a price for example, is refused whole.
 local function parse(payload: any): Request?
     if type(payload) ~= "table" then
         return nil
     end
     for key in pairs(payload) do
-        if key ~= "action" and key ~= "id" then
+        if key ~= "action" and key ~= "id" and key ~= "token" then
             return nil
         end
     end
-    local action, id = rawget(payload, "action"), rawget(payload, "id")
+    local action, id, token = rawget(payload, "action"), rawget(payload, "id"), rawget(payload, "token")
     if type(id) ~= "string" or #id > MAX_ID then
         return nil
+    elseif type(token) ~= "number" or not (token >= 1 and token <= MAX_TOKEN) or token % 1 ~= 0 then
+        return nil
     elseif action == "Buy" then
-        return { action = "Buy", id = id }
+        return { action = "Buy", id = id, token = token }
     elseif action == "Wear" then
-        return { action = "Wear", id = id }
+        return { action = "Wear", id = id, token = token }
     end
     return nil
 end

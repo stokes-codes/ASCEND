@@ -22,6 +22,38 @@ local function rect(x: number, y: number, w: number, h: number): Rect
     return { x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h) }
 end
 
+-- The button in the Sanctuary goes to the first place where it covers nothing. `hud` is Slice0UITheme.hudLayout.
+local AROUND = { "sanctuary", "progress", "floor", "vitals", "menu" }
+local LONG, SHORT = 168, 88
+
+local function covers(a: Rect, b: Rect): boolean
+    return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+local function entry(width: number, height: number, hud: { [string]: Rect }): Rect
+    local progress, menu = hud.progress, hud.menu
+    local edge = width - progress.x - progress.w
+    local best: Rect? = nil
+    for _, w in { LONG, SHORT } do
+        for _, at in {
+            -- Under the Gold and level, then the free corner on the left, then above the menu button.
+            rect(progress.x + progress.w - w, progress.y + progress.h + 8, w, BUTTON),
+            rect(edge, progress.y, w, BUTTON),
+            rect(progress.x + progress.w - w, menu.y - BUTTON - 8, w, BUTTON),
+        } do
+            best = best or at
+            local free = at.x >= 0 and at.x + at.w <= width and at.y >= 0 and at.y + at.h <= height
+            for _, name in AROUND do
+                free = free and not covers(at, hud[name])
+            end
+            if free then
+                return at
+            end
+        end
+    end
+    return best :: Rect
+end
+
 local function measure(width: number, height: number, count: number): Layout
     local stacked = height > width and width < 700
     local small = width < 900 or height < 560
@@ -75,4 +107,4 @@ local function measure(width: number, height: number, count: number): Layout
     }
 end
 
-return table.freeze({ measure = measure })
+return table.freeze({ measure = measure, entry = entry, LONG = LONG })
