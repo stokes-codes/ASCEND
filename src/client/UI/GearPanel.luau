@@ -275,12 +275,12 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
 
     local function render(shown: Shown)
         gold.Text = `{math.floor(shown.gold)} Gold`
-        local power = Gear.levelPower(shown.level)
-        level.Text = GearState.levelLine(shown.level, power, shown.maxMana)
+        local strength = Gear.levelPower(shown.level)
+        level.Text = GearState.levelLine(shown.level, strength, shown.maxMana)
         message.Text = shown.message
             or (if UIState.isMaxLevel(shown.level, shown.xpToNextLevel)
                 then "MAX LEVEL"
-                else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - power))
+                else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - strength))
         message.TextColor3 = ink(if shown.message then "ivory" else "silver")
         tabs[3].Visible = shown.skills
         for _, card in cards do

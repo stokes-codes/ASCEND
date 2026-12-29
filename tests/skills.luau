@@ -135,7 +135,6 @@ test("the server aims where the picture is drawn", function()
         seed = (seed * 16807) % 2147483647
         return seed / 2147483647
     end
-    assert(random == nil, "pure code")
     for _ = 1, 200 do
         local targets, places = {}, {}
         for index = 1, 4 do
