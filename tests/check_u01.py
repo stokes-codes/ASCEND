@@ -1,8 +1,10 @@
 """Static U01 client checks that the Luau CLI cannot execute without Roblox."""
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 ui = (root / "src/client/Controllers/Slice0UI.luau").read_text()
+entry = (root / "src/client/UI/SanctuaryView.luau").read_text()
 state = (root / "src/client/UI/Slice0UIState.luau").read_text()
 theme = (root / "src/client/UI/Slice0UITheme.luau").read_text()
 shop = (root / "src/client/UI/Slice0Shop.luau").read_text()
@@ -29,7 +31,7 @@ assert "UIState.victoryRecoveryReturned" in ui
 assert "UIState.isVictoryRecoveryState" in ui
 assert "finishVictoryReturn" in ui
 assert "Choose a starter power first" in state
-assert "chooseFlamePromptVisible" in ui
+assert "SanctuaryLayout.action" in ui
 
 # G01 owns combat keys in CombatController. Polish must keep the button bridge.
 assert "function Slice0UI.new(combat: CombatInput?)" in ui
@@ -39,7 +41,12 @@ assert "local function endBlock()" in ui
 assert "controls.press(actionId)" in ui
 assert "controls.release(actionId)" in ui
 assert "onPressRefused" in ui
-assert "UserInputService.InputBegan:Connect(function(input, processed)" not in ui
+# The Sanctuary owns Enter only. Combat bindings remain in CombatController.
+assert ui.count("UserInputService.InputBegan:Connect") == 1
+keyboard = ui.split("UserInputService.InputBegan:Connect", 1)[1].split("end)", 1)[0]
+assert "processed or UserInputService:GetFocusedTextBox()" in keyboard
+assert re.findall(r"Enum.KeyCode\.(\w+)", keyboard) == ["Return", "KeypadEnter"]
+assert "activateEntry(" in keyboard and "sendAction(" not in keyboard
 assert "beginBlock()" in ui
 assert "endBlock()" in ui
 assert "levelUpLabel.Visible = false" in ui
@@ -63,9 +70,13 @@ assert "applyHudLayout" in ui
 assert "gui.AbsoluteSize" in ui
 assert 'run.phase == "Boss"' in ui
 assert "progressLabel" in ui
-assert "Emblem" in ui
-assert "StarterBadge" in ui
-assert 'Theme.styleButton(gate, "violet")' in ui
+assert "Emblem" in entry
+assert "StarterBadge" in entry
+assert 'button.BackgroundColor3 = ink("ember")' in entry
+assert 'flame.Visible = not bound' in entry
+assert 'gate.NextSelectionUp = close' in entry
+assert 'close.NextSelectionDown = gate' in entry
+assert 'label("LockedBadge"' in entry
 assert "void" in theme and "violetDeep" in theme and "lilac" in theme
 assert "pearl" in theme and "edge" in theme and "mist" in theme
 assert 'xp = table.freeze({ 214, 216, 220 })' in theme
@@ -108,7 +119,7 @@ assert 'Name = "EnemyFallback"' not in ui
 assert "tellLabel" not in ui
 assert "Theme.tellCue" in theme
 assert "enemyDisplayName" in theme
-assert "card.Selectable = false" in ui
+assert "flame.Activated:Connect" in ui
 assert "refreshEnemyFallback" in ui
 assert "Theme.foeTitle" in ui
 assert "actions.BackgroundTransparency = 1" in ui
@@ -142,20 +153,20 @@ assert "MouseButton1Down:Connect" not in theme
 assert "MouseButton1Up:Connect" not in theme
 assert "GuiService.SelectedObject = if powerChosen then gate else flame" in ui
 assert "layout.menu" in ui
-assert "Theme.sanctuaryCardBand" in ui
+assert "entry.resize(layout.sanctuary.w, layout.sanctuary.h)" in ui
 assert "FLOOR" in theme
 assert "LastInputTypeChanged" in ui
 assert "Theme.keybindLabel" in ui
 assert "CooldownSweep" in ui
 assert "Keybind" in ui
-assert 'Theme.copy.enterTower' in ui
+assert 'Theme.copy.enterTower' in entry
 assert 'Theme.copy.chooseFlame' in ui
-assert "createPowerCard" in ui
-assert "PowerCards" in ui
+assert "SanctuaryView.new(gui)" in ui
+assert "gate.Visible = powerChosen" in ui
 assert "clearedRewardBaseline" in ui
 assert "clearedRewardBaseline" in state
 assert "enteringResult" in ui
-assert "LockedBadge" in ui
+assert "LockedBadge" in entry
 assert "RewardXP" in ui and "RewardGold" in ui
 assert "LevelUp" in ui
 assert "require(script.Parent.Parent.UI.Slice0UITheme)" in ui
@@ -192,9 +203,9 @@ assert "Theme.bindClickMotion(button)" in ui
 assert "Theme.playPanelOpen(sanctuary)" in ui
 assert "Theme.playPanelClose(sanctuary)" in ui
 assert "Theme.playPanelClose(resultPanel)" in ui
-assert 'sanctuaryClose.Name = "Close"' in ui
-assert 'sanctuaryClose.Text = "X"' in ui
-assert "sanctuaryCloseConstraint.MinSize = Vector2.new(48, 48)" in ui
+assert 'close.Name = "Close"' in entry
+assert 'close.Text = "×"' in entry
+assert "Enum.KeyCode.KeypadEnter" in ui
 assert 'sanctuaryReopen.Name = "SanctuaryReopen"' in ui
 assert "skipButton.Visible = hasReturnDeadline" in ui
 

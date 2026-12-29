@@ -17,6 +17,7 @@ python3 tests/check_adapter.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
+luau tests/sanctuary.luau
 luau tests/cutscene_overlay.luau
 luau tests/cutscene.luau
 luau tests/victory_screen.luau

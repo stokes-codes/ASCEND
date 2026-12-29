@@ -63,6 +63,13 @@ Details and U01 acceptance: [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.m
 
 Checks for this docs change: `git diff --check`. Not run: Luau tests, Rojo build, Roblox Studio.
 
+### Sanctuary redesign for floors 1–5
+
+Original Astra owns the UI on `feature/ui-f1-5-redesign` from `27e93ea` while U01 is away. Flame selection and solo entry share one button position. A server snapshot switches the action. Lightning and Frost stay locked. Spencer owns persistence. The [inventory proposal](F1_5_INVENTORY_PROPOSAL.md) awaits Spencer and Joshua. Shop and equipment remain previews.
+
+- Passed the 41 existing commands, 80 viewport checks and action cases, Rojo build and Roblox-aware Luau analysis with solver V2. Legacy analysis reports the same three audio diagnostics as main. Disposable copies of #134 and #136 passed slow-save, U01, layout and build checks.
+- Studio pending. Open an isolated C13 test place, press Play and capture Choose Flame and Flame bound. Check narrow portrait, short landscape, desktop, touch, gamepad focus and Enter with chat open and closed. Collapse and reopen, visit the preview shop, then enter Floor 1 once. Check Output and return focus after defeat. Keep the frozen QA places unchanged.
+
 ### Copilot U01 victory-return UI follow-up
 
 The client displays the server-provided Cleared deadline, sends only `{runId}`
