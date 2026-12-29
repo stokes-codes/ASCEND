@@ -1,0 +1,344 @@
+--!strict
+-- Chests, armor and what a level gives, on this screen. The server owns all of it: this shows what the server said,
+-- sends one ID per press and plays the opening after the server took the Gold. Without the server's gear remotes
+-- (the real game does not start them) it stays asleep and the old shop preview opens instead.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
+local GearModels = require(script.Parent.Parent.Art.GearModels)
+local Gear = require(ReplicatedStorage.ASCEND.Gear)
+local GearLayout = require(script.Parent.Parent.UI.GearLayout)
+local GearPanel = require(script.Parent.Parent.UI.GearPanel)
+local GearState = require(script.Parent.Parent.UI.GearState)
+local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
+
+local REMOTE_TIMEOUT = 10
+-- An answer that takes longer is lost. The next press asks again and the server never charges twice.
+local ANSWER_SECONDS = 5
+local LIMB_TIMEOUT = 20
+local HUD = "ASCENDSlice0"
+
+export type Shop = {
+    ready: () -> boolean,
+    -- `state` is the last StateChanged. Later ones arrive here by themselves.
+    open: (state: any, onClosed: () -> ()) -> (),
+    close: () -> (),
+    -- Selects a card for a controller.
+    focus: () -> (),
+    -- The button in the Sanctuary, and what a press does.
+    offer: (visible: boolean) -> (),
+    onPress: (act: () -> ()) -> (),
+}
+
+local function new()
+    local player = Players.LocalPlayer
+    local view: GearPanel.Shown = {
+        gold = 0, owned = {}, worn = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
+    }
+    local gui: ScreenGui? = nil
+    local panel: GearPanel.Panel? = nil
+    local entry: TextButton? = nil
+    local requests: RemoteEvent? = nil
+    local opened, openedAt = false, 0
+    local whenClosed: (() -> ())? = nil
+    local whenPressed: (() -> ())? = nil
+    local offered = false
+    local opening: ChestOpening.Handle? = nil
+    local turning: RBXScriptConnection? = nil
+    local asked = 0
+    -- The number of the request that is waiting.
+    local token: number? = nil
+
+    local function render()
+        if panel then
+            panel.render(view)
+        end
+    end
+
+    local function dressNow()
+        local character = player.Character
+        if character and not opening then
+            GearModels.dress(character, view.worn)
+        end
+    end
+
+    local function readGear()
+        view.owned = GearState.readOwned(player:GetAttribute("OwnedArmor"))
+        local worn = player:GetAttribute("WornArmor")
+        view.worn = if type(worn) == "string" then worn else nil
+        -- These only change after a success, so an older "did not work" is not true any more.
+        view.message = nil
+        dressNow()
+        render()
+    end
+
+    local function close()
+        if not opened then
+            return
+        end
+        opened = false
+        view.message = nil
+        if turning then
+            turning:Disconnect()
+            turning = nil
+        end
+        if panel then
+            panel.setVisible(false)
+        end
+        local callback = whenClosed
+        whenClosed = nil
+        if callback then
+            callback()
+        end
+    end
+
+    local function selectFirst()
+        local shown = panel
+        if shown and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then
+            for _, card in shown.cards do
+                if GuiService.SelectedObject == card.button then
+                    return
+                end
+            end
+            for _, card in shown.cards do
+                if card.action then
+                    GuiService.SelectedObject = card.button
+                    return
+                end
+            end
+            GuiService.SelectedObject = shown.cards[1].button
+        end
+    end
+
+    -- Somebody picked up a controller. While a chest opens nothing is selected, because any press ends that scene.
+    local function focus()
+        if opened and not opening and gui and gui.Enabled then
+            selectFirst()
+        end
+    end
+
+    local function readState(state: any)
+        for _, key in { "gold", "level", "xp", "xpToNextLevel", "maxMana" } do
+            if type(state) == "table" and type(state[key]) == "number" then
+                (view :: any)[key] = state[key]
+            end
+        end
+    end
+
+    local function open(state: any, onClosed: () -> ())
+        local shown = panel
+        if opened or not shown then
+            return
+        end
+        readState(state)
+        opened, openedAt, whenClosed = true, os.clock(), onClosed
+        view.message = nil
+        render()
+        shown.setVisible(true)
+        turning = RunService.PreRender:Connect(function()
+            shown.turn(os.clock() - openedAt, view.owned, GuiService.ReducedMotionEnabled)
+        end)
+        selectFirst()
+    end
+
+    local function playOpening(armorId: string)
+        local character, screen = player.Character, player:FindFirstChildOfClass("PlayerGui")
+        if opening or not character or not screen then
+            return
+        end
+        local hud = screen:FindFirstChild(HUD)
+        GearModels.undress(character)
+        opening = ChestOpening.play(character, armorId, screen, function()
+            opening = nil
+            if hud and hud:IsA("ScreenGui") then
+                hud.Enabled = true
+            end
+            dressNow()
+            selectFirst()
+        end)
+        if opening then
+            GuiService.SelectedObject = nil
+            if hud and hud:IsA("ScreenGui") then
+                hud.Enabled = false
+            end
+        else
+            dressNow()
+        end
+    end
+
+    local function ask(action: "Buy" | "Wear", id: string)
+        local remote = requests
+        if not remote or view.pending then
+            return
+        end
+        view.pending, view.message = id, nil
+        asked += 1
+        local mine = asked
+        token = mine
+        render()
+        remote:FireServer({ action = action, id = id, token = mine })
+        task.delay(ANSWER_SECONDS, function()
+            if token == mine then
+                token, view.pending = nil, nil
+                view.message = GearState.refusal(nil)
+                render()
+            end
+        end)
+    end
+
+    local function onAnswer(answer: any)
+        local outcome = GearState.outcome(token, answer)
+        if outcome == "Ignore" then
+            return
+        end
+        token, view.pending = nil, nil
+        if outcome == "Refuse" then
+            view.message = GearState.refusal(answer.reason)
+        elseif outcome == "Open" and opened then
+            local chest = Gear.chestById(answer.id)
+            if chest then
+                playOpening(chest.armorId)
+            end
+        end
+        render()
+    end
+
+    local function onState(state: any)
+        readState(state)
+        render()
+    end
+
+    local function onRun(run: any)
+        -- A fight never waits for a menu.
+        if type(run) == "table" and (run.phase == "Combat" or run.phase == "Boss") then
+            if opening then
+                opening.finish()
+            end
+            close()
+        end
+    end
+
+    local function onCharacter(character: Model)
+        task.spawn(function()
+            -- A new body arrives part by part, and armor needs all of them.
+            local giveUp = os.clock() + LIMB_TIMEOUT
+            while player.Character == character and not GearModels.hasLimbs(character) and os.clock() < giveUp do
+                task.wait()
+            end
+            if player.Character == character then
+                dressNow()
+            end
+        end)
+    end
+
+    local function placeEntry()
+        local button, screen = entry, gui
+        if button and screen then
+            local size = screen.AbsoluteSize
+            local at = GearLayout.entry(size.X, size.Y, Theme.hudLayout(size.X, size.Y) :: any)
+            button.Position = UDim2.fromOffset(at.x, at.y)
+            button.Size = UDim2.fromOffset(at.w, at.h)
+            button.Text = if at.w < GearLayout.LONG then "CHESTS" else "CHESTS & ARMOR"
+        end
+    end
+
+    local function build()
+        local screen = Instance.new("ScreenGui")
+        screen.Name = "ASCENDGear"
+        screen.ResetOnSpawn = false
+        screen.DisplayOrder = 10
+        screen.Parent = player:WaitForChild("PlayerGui")
+        gui = screen
+        local button = Instance.new("TextButton")
+        button.Name = "OpenChests"
+        button.Selectable = true
+        button.Visible = offered
+        Theme.styleButton(button, "lilac")
+        Theme.bindHoverPress(button, "slate", "charcoal")
+        button.Parent = screen
+        button.Activated:Connect(function()
+            if whenPressed then
+                whenPressed()
+            end
+        end)
+        entry = button
+        screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeEntry)
+        placeEntry()
+        local made = GearPanel.new(screen, ask, close)
+        made.hideNow()
+        panel = made
+        -- Goes away together with the HUD: in story scenes, while a chest opens and on the way through a gate.
+        local hud = player.PlayerGui:WaitForChild(HUD, REMOTE_TIMEOUT)
+        if hud and hud:IsA("ScreenGui") then
+            hud:GetPropertyChangedSignal("Enabled"):Connect(function()
+                screen.Enabled = hud.Enabled
+            end)
+            screen.Enabled = hud.Enabled
+        end
+    end
+
+    local function connect()
+        local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
+        local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
+        if not network then
+            return
+        end
+        -- The folder arrives complete, so a remote that is missing now is not coming.
+        local request, answer = network:WaitForChild("GearRequest", 2), network:FindFirstChild("GearAnswer")
+        local state, run = network:FindFirstChild("StateChanged"), network:FindFirstChild("RunChanged")
+        if not (request and request:IsA("RemoteEvent") and answer and answer:IsA("RemoteEvent")
+            and state and state:IsA("RemoteEvent") and run and run:IsA("RemoteEvent")) then
+            return
+        end
+        build()
+        requests = request
+        answer.OnClientEvent:Connect(onAnswer)
+        state.OnClientEvent:Connect(onState)
+        run.OnClientEvent:Connect(onRun)
+        player:GetAttributeChangedSignal("OwnedArmor"):Connect(readGear)
+        player:GetAttributeChangedSignal("WornArmor"):Connect(readGear)
+        player.CharacterAdded:Connect(onCharacter)
+        -- The player's own look can change the size of the body after that.
+        player.CharacterAppearanceLoaded:Connect(onCharacter)
+        UserInputService.InputBegan:Connect(function(input)
+            if opened and not opening and input.KeyCode == Enum.KeyCode.ButtonB then
+                close()
+            end
+        end)
+        readGear()
+        if player.Character then
+            onCharacter(player.Character)
+        end
+    end
+
+    local shop: Shop = {
+        ready = function()
+            return requests ~= nil
+        end,
+        open = open,
+        close = close,
+        focus = focus,
+        offer = function(visible: boolean)
+            offered = visible
+            if entry then
+                entry.Visible = visible
+            end
+        end,
+        onPress = function(act: () -> ())
+            whenPressed = act
+        end,
+    }
+    return {
+        shop = shop,
+        init = function() end,
+        start = function()
+            task.spawn(connect)
+        end,
+    }
+end
+
+return table.freeze({ new = new })

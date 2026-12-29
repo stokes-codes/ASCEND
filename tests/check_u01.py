@@ -32,7 +32,7 @@ assert "Choose a starter power first" in state
 assert "chooseFlamePromptVisible" in ui
 
 # G01 owns combat keys in CombatController. Polish must keep the button bridge.
-assert "function Slice0UI.new(combat: CombatInput?)" in ui
+assert "function Slice0UI.new(combat: CombatInput?, gear: GearShop?)" in ui
 assert "local function sendAction(actionId: string, released: boolean?)" in ui
 assert "local function beginBlock()" in ui
 assert "local function endBlock()" in ui

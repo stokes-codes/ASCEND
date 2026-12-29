@@ -12,6 +12,8 @@ type Dependencies = {
     data: Services.DataService,
     progression: Services.ProgressionService,
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
+    -- Level and armor. Optional: only the play copy has armor.
+    getBoost: ((Player) -> { dealt: number, taken: number })?,
 }
 
 local function create(deps: Dependencies)
@@ -28,6 +30,7 @@ local function create(deps: Dependencies)
     local power = StarterPower.new()
     local stack = TowerWiring.create({
         data = deps.data, progression = deps.progression, getPower = power.GetPower,
+        getBoost = deps.getBoost,
         grantEncounterRewards = deps.grantEncounterRewards,
         CombatAction = event("CombatAction"), CombatTell = event("CombatTell"),
         StateChanged = event("StateChanged"), ActionRejected = event("ActionRejected"),
@@ -67,6 +70,10 @@ local function create(deps: Dependencies)
 
     return {
         components = components,
+        -- For GearWiring, which adds its remotes before the folder is published.
+        network = network,
+        isInRun = stack.isInRun,
+        publish = stack.combat.publish,
         disconnectNetwork = function()
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end

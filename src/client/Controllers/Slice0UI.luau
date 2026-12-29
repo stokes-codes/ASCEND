@@ -183,13 +183,23 @@ export type Controller = {
 }
 
 -- What the combat buttons need. CombatController owns the keys, aim and timing.
+-- The chests the server really sells. Without them the shop stays a preview.
+export type GearShop = {
+    ready: () -> boolean,
+    open: (state: any, onClosed: () -> ()) -> (),
+    close: () -> (),
+    focus: () -> (),
+    offer: (visible: boolean) -> (),
+    onPress: (act: () -> ()) -> (),
+}
+
 export type CombatInput = {
     press: (actionId: string) -> (),
     release: (actionId: string) -> (),
     setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
 }
 
-function Slice0UI.new(combat: CombatInput?): Controller
+function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     local self: any = {}
     local player = Players.LocalPlayer
     local streamRevisions: { [string]: number } = {}
@@ -929,6 +939,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         menuChip.Visible = sanctuaryReopen.Visible
         shopPlus.Visible = inSanctuary
         shopPlus.Active = inSanctuary
+        if gear then
+            gear.offer(inSanctuary and not shopOpen)
+        end
     end
 
     local function restResultChrome()
@@ -1351,6 +1364,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
             return
         end
         shopOpen = false
+        if gear then
+            gear.close()
+        end
         Theme.playPanelClose(shopPanel)
         refreshSanctuaryChrome()
     end
@@ -1360,6 +1376,11 @@ function Slice0UI.new(combat: CombatInput?): Controller
             return
         end
         shopOpen = true
+        if gear and gear.ready() then
+            gear.open(latestState, closeShop)
+            refreshSanctuaryChrome()
+            return
+        end
         shopStatus.Text = ""
         renderShopTab()
         Theme.playPanelOpen(shopPanel)
@@ -1836,6 +1857,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         shopPlus.Activated:Connect(function()
             openShop()
         end)
+        if gear then
+            gear.onPress(openShop)
+        end
         shopClose.Activated:Connect(function()
             closeShop()
         end)
@@ -1960,7 +1984,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         refreshKeybinds()
         UserInputService.LastInputTypeChanged:Connect(function()
             refreshKeybinds()
-            if latestRun == nil and currentInputKind() == "gamepad" then
+            if shopOpen and gear and gear.ready() then
+                gear.focus()
+            elseif latestRun == nil and currentInputKind() == "gamepad" then
                 GuiService.SelectedObject = if shopOpen
                     then shopClose
                     elseif sanctuaryCollapsed then sanctuaryReopen

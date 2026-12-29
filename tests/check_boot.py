@@ -85,7 +85,7 @@ for _, missing in {"none", "ASCEND", "Config", "Lifecycle", "invalid Config", "i
         assert(ok, tostring(err))
         local expected = "ASCEND,Config,Lifecycle"
         if IS_CLIENT then
-            expected = "ASCEND,Config,Lifecycle,Controllers,UI,Slice0UIState,Slice0UI,CombatController,AudioController,CutsceneController,FloorController,GateController"
+            expected = "ASCEND,Config,Lifecycle,Controllers,UI,Slice0UIState,Slice0UI,CombatController,AudioController,CutsceneController,FloorController,GateController,GearController"
         end
         assert(table.concat(waits, ",") == expected, table.concat(waits, ","))
         assert(#logs == 1 and string.find(logs[1], "[ASCEND] SIDE ready", 1, true))
@@ -163,7 +163,7 @@ do
     local ok, err = pcall(boot, game, function(msg) table.insert(logs, msg) end, script)
     assert(ok, tostring(err))
     assert(loaded, "client skipped game.Loaded")
-    assert(table.concat(waits, ",") == "ASCEND,Config,Lifecycle,Controllers,UI,Slice0UIState,Slice0UI,CombatController,AudioController,CutsceneController,FloorController,GateController",
+    assert(table.concat(waits, ",") == "ASCEND,Config,Lifecycle,Controllers,UI,Slice0UIState,Slice0UI,CombatController,AudioController,CutsceneController,FloorController,GateController,GearController",
         table.concat(waits, ","))
     assert(#logs == 1 and string.find(logs[1], "[ASCEND] Client ready", 1, true))
 end
@@ -183,7 +183,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert(module, "missing module")
         if module == ascend.Config then return Config end
         if module == ascend.Lifecycle then return Lifecycle end
-        if type(module) == "table" and (module.Name == "Slice0UI" or module.Name == "CombatController" or module.Name == "AudioController" or module.Name == "CutsceneController" or module.Name == "FloorController" or module.Name == "GateController") then
+        if type(module) == "table" and (module.Name == "Slice0UI" or module.Name == "CombatController" or module.Name == "AudioController" or module.Name == "CutsceneController" or module.Name == "FloorController" or module.Name == "GateController" or module.Name == "GearController") then
             return {
                 new = function()
                     return {

@@ -20,7 +20,10 @@ export type World = {
     spawnCharacter: (player: Player) -> (),
     -- Sets how much mana a player can hold. Without it everybody holds the full amount.
     getLevel: ((player: Player) -> number?)?,
+    -- What level and armor multiply damage with. Without it everybody fights at plain strength.
+    getBoost: ((player: Player) -> Boost)?,
 }
+export type Boost = { dealt: number, taken: number }
 export type Target = { id: string, position: vector }
 -- C19: internal to the gameplay folders, not a shared contract.
 export type Enemies = {
@@ -72,6 +75,8 @@ type DamageResult =
     { ok: true, hitEnemyIds: { string }, killedEnemyIds: { string } }
     | { ok: false, reason: Reason }
 
+local PLAIN: Boost = { dealt = 1, taken = 1 }
+
 local function fail(reason: Reason): { ok: false, reason: Reason }
     return { ok = false, reason = reason }
 end
@@ -84,6 +89,16 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         local getLevel = world.getLevel
         -- A profile that is still loading counts as a new player.
         return if getLevel then PlayerCombat.maxManaAt(getLevel(player) or 1) else nil
+    end
+
+    local function boostOf(player: Player): Boost
+        local getBoost = world.getBoost
+        return if getBoost then getBoost(player) else PLAIN
+    end
+
+    -- Whole points, so health bars and damage numbers agree. A hit that did something still does.
+    local function scaled(amount: number, by: number): number
+        return if by == 1 or amount <= 0 then amount else math.max(1, math.round(amount * by))
     end
 
     local function followLevel(player: Player, record: Record)
@@ -125,6 +140,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         attack.struck = true
         if pose and encounterId then
             local shape = attack.shape
+            local dealt = boostOf(player).dealt
             for _, target in enemies.getTargets(encounterId) do
                 if record.attack ~= attack then
                     break
@@ -133,7 +149,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
                     and HitShape.inArc(pose.position, attack.aim, target.position, shape.reach, shape.arcDegrees)
                 then
                     attack.hitIds[target.id] = true
-                    local outcome = enemies.damage(target.id, shape.damage, pose.position)
+                    local outcome = enemies.damage(target.id, scaled(shape.damage, dealt), pose.position)
                     if outcome ~= "Gone" then
                         table.insert(hitEnemyIds, target.id)
                     end
@@ -141,7 +157,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
                         table.insert(killedEnemyIds, target.id)
                     elseif outcome == "Hit" and shape.burn and record.attack == attack then
                         record.burns[target.id] = {
-                            damage = shape.burn.damagePerTick,
+                            damage = scaled(shape.burn.damagePerTick, dealt),
                             interval = shape.burn.tickInterval,
                             ticksLeft = shape.burn.ticks,
                             nextTickAt = now + shape.burn.tickInterval,
@@ -346,7 +362,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         local ping = world.getPing(player)
         local grace = if ping > 0 then math.min(ping, Tuning.Parry.maxLatencyGrace) else 0
         table.insert(record.hits, {
-            amount = amount,
+            amount = scaled(amount, boostOf(player).taken),
             sourceId = sourceId,
             frontal = frontal,
             canParry = canParry ~= false,

@@ -43,6 +43,8 @@ export type Runtime = {
     getSpawnPoints: (encounterId: string, floor: number) -> { Vector3 },
     -- Resends RunChanged, for RequestSnapshot. False when the player has no run.
     publish: (player: Player) -> boolean,
+    -- From the first floor until the player is back in the Sanctuary.
+    isInRun: (player: Player) -> boolean,
     -- For SkipReturnAdapter. Ends the countdown after a win, and ignores a run that is not this player's or is not won.
     skipReturn: (player: Player, runId: string) -> (),
     -- Register with Lifecycle.boot, after Combat.
@@ -156,6 +158,7 @@ local function create(hooks: Hooks): Runtime
             return if slot then slot.arena.spawnPoints else {}
         end,
         publish = tower.Publish,
+        isInRun = tower.IsInRun,
         skipReturn = function(player: Player, runId: string)
             tower.SkipReturn(player, runId)
         end,

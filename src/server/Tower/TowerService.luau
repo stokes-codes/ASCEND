@@ -377,6 +377,10 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         return run ~= nil
     end
 
+    function service.IsInRun(player: Player): boolean
+        return runs[player] ~= nil
+    end
+
     function service.Step()
         for player, run in table.clone(runs) do
             -- Returning one player may change another player's run.

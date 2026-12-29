@@ -1,0 +1,96 @@
+--!strict
+-- What the chest screen says. Only words and choices, no Roblox instances. The server decides again on every press.
+type Chest = { id: string, name: string, price: number, armorId: string }
+type Armor = { protection: number, power: number }
+export type View = {
+    gold: number,
+    owned: { [string]: boolean },
+    worn: string?,
+    -- The chest or armor the server has not answered about yet.
+    pending: string?,
+}
+export type Card = {
+    button: string,
+    look: "Buy" | "Short" | "Wear" | "Worn" | "Wait",
+    action: ("Buy" | "Wear")?,
+    id: string?,
+}
+
+local REFUSALS: { [string]: string } = {
+    NotEnoughGold = "Not enough Gold yet. Clear floors to earn more.",
+    InRun = "Return to the Sanctuary first.",
+    Owned = "This chest is already yours.",
+    NotOwned = "Open its chest first.",
+}
+
+local function percent(share: number): string
+    return `{math.round(share * 100)}%`
+end
+
+local function card(chest: Chest, view: View): Card
+    local armorId = chest.armorId
+    if view.pending == chest.id or view.pending == armorId then
+        return { button = "...", look = "Wait" }
+    elseif view.owned[armorId] then
+        if view.worn == armorId then
+            return { button = "WEARING", look = "Worn" }
+        end
+        return { button = "WEAR", look = "Wear", action = if view.pending then nil else "Wear", id = armorId }
+    elseif view.gold < chest.price then
+        return { button = `{chest.price - view.gold} MORE GOLD`, look = "Short" }
+    end
+    return { button = `OPEN  {chest.price} GOLD`, look = "Buy", action = if view.pending then nil else "Buy", id = chest.id }
+end
+
+local function effects(armor: Armor): { string }
+    local lines = {}
+    if armor.protection > 0 then
+        table.insert(lines, percent(armor.protection) .. " less damage taken")
+    end
+    if armor.power > 0 then
+        table.insert(lines, percent(armor.power) .. " more damage dealt")
+    end
+    return lines
+end
+
+local function levelLine(level: number, power: number, maxMana: number): string
+    local gives = if power > 0 then `     +{percent(power)} DAMAGE` else ""
+    return `LEVEL {level}{gives}     {math.floor(maxMana)} MANA`
+end
+
+-- `gain` is the damage the next level adds.
+local function nextLine(xp: number, needed: number, gain: number): string
+    local gives = if gain > 1e-6 then `: +{percent(gain)} damage` else ""
+    return `{math.max(0, needed - xp)} XP to the next level{gives}`
+end
+
+local function refusal(reason: any): string
+    return REFUSALS[tostring(reason)] or "That did not work. Try again."
+end
+
+-- What to do with an answer. `token` is the try that is waiting. An answer to an earlier try, one that ran out of time,
+-- is ignored: what it changed on the server still arrives through the attributes.
+local function outcome(token: number?, answer: any): "Ignore" | "Open" | "Done" | "Refuse"
+    if not token or type(answer) ~= "table" or answer.token ~= token then
+        return "Ignore"
+    elseif answer.action == "Buy" and (answer.ok == true or answer.reason == "Owned") then
+        -- Owned: only a chest that is not owned can be pressed, so an earlier try paid for it and its answer was late.
+        return "Open"
+    end
+    return if answer.ok == true then "Done" else "Refuse"
+end
+
+-- From the player's OwnedArmor attribute.
+local function readOwned(text: any): { [string]: boolean }
+    local owned = {}
+    if type(text) == "string" then
+        for armorId in string.gmatch(text, "[^,]+") do
+            owned[armorId] = true
+        end
+    end
+    return owned
+end
+
+return table.freeze({
+    card = card, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+})
