@@ -62,10 +62,10 @@ SCREEN_EDGE_BUDGET = 2
 PALETTE = {
     "altar_slate": "#4A4656",
     "altar_dark": "#2E2B38",
-    "power_flame": "#FF7A38",
+    "power_flame": "#FF5C1C",
     "power_flame_inner": "#FFC090",
-    "power_lightning": "#68C8FF",
-    "power_frost": "#8CE6FF",
+    "power_lightning": "#9C78FF",
+    "power_frost": "#78CEFF",
     "edge_dash": "#C8D4E6",
     "edge_cinder_outer": "#B8381A",
 }
@@ -90,10 +90,10 @@ class AltarPartSpec:
 ALTAR_PARTS: tuple[AltarPartSpec, ...] = (
     AltarPartSpec("AltarPlinth", 5, 0, False, True, None, None, "stepped gothic pedestal seated flush at Z=0.000; Proxy_AltarCollision carries physics"),
     AltarPartSpec("AltarRuneRing", 0, 12, False, False, "#FFFFFF", None, "suspended octagonal rune wheel at Z=2.65..2.85 for runtime spin & tint"),
-    AltarPartSpec("FlameShard", 1, 1, False, True, "#FFFFFF", "#FF7A38", "orbiting shard at 0 deg; untextured FlameShardCore tints #FF7A38"),
-    AltarPartSpec("LightningShard", 1, 1, False, True, "#FFFFFF", "#68C8FF", "orbiting shard at 120 deg; untextured LightningShardCore tints #68C8FF"),
-    AltarPartSpec("FrostShard", 1, 1, False, True, "#FFFFFF", "#8CE6FF", "orbiting shard at 240 deg; untextured FrostShardCore tints #8CE6FF"),
-    AltarPartSpec("AltarFlameRevealCrest", 0, 3, False, False, "#FFFFFF", "#FF7A38", "central reveal crest shown when free roll locks on Flame"),
+    AltarPartSpec("FlameShard", 1, 1, False, True, "#FFFFFF", "#FF5C1C", "orbiting shard at 0 deg; untextured FlameShardCore tints #FF5C1C (clone x2 for 6 slots)"),
+    AltarPartSpec("LightningShard", 1, 1, False, True, "#FFFFFF", "#9C78FF", "orbiting shard at 120 deg; untextured LightningShardCore tints violet #9C78FF distinct from Frost (clone x2 for 6 slots)"),
+    AltarPartSpec("FrostShard", 1, 1, False, True, "#FFFFFF", "#78CEFF", "orbiting shard at 240 deg; untextured FrostShardCore tints #78CEFF (clone x2 for 6 slots)"),
+    AltarPartSpec("AltarFlameRevealCrest", 0, 3, False, False, "#FFFFFF", "#FF5C1C", "central reveal crest shown when free roll locks on Flame"),
 )
 
 

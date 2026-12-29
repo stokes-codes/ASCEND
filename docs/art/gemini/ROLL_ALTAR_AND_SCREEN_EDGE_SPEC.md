@@ -20,10 +20,12 @@ Free opening roll altar positioned after the Sanctuary opening scene. **Free and
 |---|---:|---|---|---|
 | `AltarPlinth` | `220` | `Proxy_AltarCollision` *(excluded from `.glb`)* | — | Stepped gothic dark-slate pedestal (`4.2×4.2`, flush `Z=0.000`) |
 | `AltarRuneRing` | `144` | `false` / `Massless` | `AltarRuneRing` | Suspended octagonal rune wheel (`Z=2.65..2.85`) |
-| `FlameShard` | `56` | `false` / `Massless` | `FlameShardCore` → **`#FF7A38`** | Orbiting shard (`0°`) |
-| `LightningShard` | `56` | `false` / `Massless` | `LightningShardCore` → **`#68C8FF`** | Orbiting shard (`120°`) |
-| `FrostShard` | `56` | `false` / `Massless` | `FrostShardCore` → **`#8CE6FF`** | Orbiting shard (`240°`) |
-| `AltarFlameRevealCrest` | `36` | `false` / `Massless` | `AltarFlameRevealCrest` → **`#FF7A38`** | Central crest pulse when roll locks on Flame |
+| `FlameShard` | `56` | `false` / `Massless` | `FlameShardCore` → **`#FF5C1C`** | Orbiting shard (`0°`, clone ×2 for 6 slots) |
+| `LightningShard` | `56` | `false` / `Massless` | `LightningShardCore` → **`#9C78FF`** *(violet)* | Orbiting shard (`120°`, clone ×2 for 6 slots) |
+| `FrostShard` | `56` | `false` / `Massless` | `FrostShardCore` → **`#78CEFF`** | Orbiting shard (`240°`, clone ×2 for 6 slots) |
+| `AltarFlameRevealCrest` | `36` | `false` / `Massless` | `AltarFlameRevealCrest` → **`#FF5C1C`** | Central crest pulse when roll locks on Flame |
+
+**Integration mapping notes (per Original Astra `#8191896921` vs `#149`):** Map `Sanctuary_RollAltar` to `ASCENDAltar` root (do not spawn a second plain-part pedestal); recreate excluded `Proxy_AltarCollision` at `3.8 × 2.1 × 3.8` studs, center `Y +1.05` after axis conversion (check clearance vs stepped pedestal); clone each shard twice for 6 slots.
 
 **Textures:** `altar_slate_albedo.png`, `altar_slate_roughness.png`.
 
