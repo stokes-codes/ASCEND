@@ -63,6 +63,16 @@ Details and U01 acceptance: [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.m
 
 Checks for this docs change: `git diff --check`. Not run: Luau tests, Rojo build, Roblox Studio.
 
+### Sanctuary redesign for floors 1–5
+
+Original Astra owns the UI on `feature/ui-f1-5-redesign` from `27e93ea` while U01 is away. Flame selection and solo entry share one button position. A server snapshot switches the action. Lightning and Frost stay locked. Spencer owns persistence. The [inventory proposal](F1_5_INVENTORY_PROPOSAL.md) awaits Spencer and Joshua. Shop and equipment remain previews.
+
+- Passed the 41 existing commands, 80 viewport checks and action cases, Rojo build and Roblox-aware Luau analysis with solver V2. Legacy analysis reports the same three audio diagnostics as main. Disposable copies of #134 and #136 passed slow-save, U01, layout and build checks.
+- Confirmed level gains briefly tint the existing XP track and level number. Pure Luau tests cover initial sync, repeated and stale revisions, multi-level jumps and deferred display. In Studio check a single gain, a multi-level reward behind a hidden HUD and reduced motion (static highlight).
+- In the C13 Studio preview at 0500f74, desktop Enter selected Flame, empty chat Enter left it unselected, and the emulated phone shop returned to Flame bound. Portrait exposed collisions between the level and shop button and between preview text and controls.
+- Follow-up separates level and XP from the shop button, scrolls shop details, aligns the subtitle background with the bottom edge and gates entry while the HUD is disabled. Passed 28 extra HUD layouts, subtitle checks and disposable builds with #143 and #146. The updated Studio pass was blocked by window timeouts.
+- Remaining Studio checks include phone rotation and scrolling after the fix, controller focus, opening scene subtitles and Skip, reduced motion and level gains behind results, collapse/reopen, Floor 1 entry and return after defeat.
+
 ### Copilot U01 victory-return UI follow-up
 
 The client displays the server-provided Cleared deadline, sends only `{runId}`

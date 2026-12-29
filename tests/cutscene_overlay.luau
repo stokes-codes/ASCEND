@@ -68,6 +68,10 @@ local function assertOverlayLayout(width: number, height: number, insetRight: nu
 	assert(not Theme.rectsOverlap(layout.skip, layout.title), "title collides with Skip at " .. width)
 	assert(layout.topBar.y == 0 and layout.topBar.w == width, "top letterbox missing")
 	assert(layout.bottomBar.y + layout.bottomBar.h == height, "bottom letterbox missing")
+	local shownTop = height + CutsceneOverlay.bottomOffset(true, layout.bottomBar.h) - layout.bottomBar.h
+	local hiddenTop = height + CutsceneOverlay.bottomOffset(false, layout.bottomBar.h) - layout.bottomBar.h
+	assert(shownTop == layout.bottomBar.y and hiddenTop == height)
+	assert(layout.subtitle.y >= shownTop and layout.subtitle.y + layout.subtitle.h <= height)
 	assert(layout.subtitle.y > height * 0.55, "subtitle stays on the bottom band")
 	assert(layout.title.y < height * 0.3, "title stays on the top band")
 end
