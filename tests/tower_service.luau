@@ -66,6 +66,9 @@ local function tower(options: any?): any
             return t.loaded
         end,
         closeArena = function(encounterId: string) call(`close {encounterId}`) end,
+        originalCharacterDied = function(player: any, encounterId: string)
+            return player == t.player and t.deadEncounter == encounterId
+        end,
         openGate = function(encounterId: string, floor: number) call(`gate {encounterId} {floor}`) end,
         checkGate = function(player: any, encounterId: string)
             call(`check {player.name} {encounterId}`)
@@ -852,6 +855,32 @@ test("an unpaid win does not lead further up, and the reward stays owed", functi
     t.play(140)
     equal(t.grants[#t.grants].id, id)
 end)
+test("death while retrying releases the room without granting a replay or losing payment", function()
+    local t = tower({ lastFloor = 5, grantResult = { ok = false, reason = "Unavailable" } })
+    local id = t.begin()
+    t.service.OnEncounterCleared(id)
+    t.service.Step()
+    t.deadEncounter = "unrelated"
+    t.service.Step()
+    equal(last(t).phase, "Securing")
+    t.deadEncounter = id
+    t.service.Step()
+    equal(last(t).phase, "Returned")
+    equal(#t.returned, 1)
+    equal(t.count("spawn"), 1)
+    equal(t.count("gate"), 0)
+    local fresh = t.begin()
+    t.grantResult = { ok = true }
+    t.play(t.now + 12)
+    equal(#t.grants, 2)
+    equal(t.grants[2].id, id)
+    equal(last(t).encounterId, fresh)
+    equal(last(t).phase, "Combat")
+    t.service.OnEncounterCleared(fresh)
+    t.play(t.now + 6)
+    equal(t.count("gate"), 1, "first crossing still required")
+end)
+
 test("a player whose character is gone between floors goes home", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())
