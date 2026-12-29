@@ -87,9 +87,9 @@ print("Opening and tutorial first-report checks",count)
 -- Model a bounded retry against a single authenticated source. Revisions and
 -- sessions here are test inputs, not fields added to a shared contract.
 type Read={owner:number,session:number,revision:number,data:Save}
-local function restore(stats:Read, power:Read, reload:()->Read?, choiceFirst:boolean):(string,any)
+local function restore(stats:Read, power:Read, reload:()->Read?, choiceFirst:boolean, session:()->number):(string,any)
     local function current(r:Read):boolean
-        return r.owner==17 and r.session==2
+        return r.owner==17 and r.session==session()
     end
     if not current(stats) or not current(power) then return "Discard",nil end
     if stats.revision==power.revision then
@@ -98,8 +98,9 @@ local function restore(stats:Read, power:Read, reload:()->Read?, choiceFirst:boo
     end
     -- Never treat a failed read as an absent starter. Preserve the original
     -- data and surface a recovery state if the coherent reread is unusable.
-    local latest=reload()
-    if not latest then return "Recovery",nil end
+    local ok,latest=pcall(reload)
+    if not current(stats) then return "Discard",nil end
+    if not ok or not latest then return "Recovery",nil end
     if not current(latest) then return "Discard",nil end
     if latest.revision<math.max(stats.revision,power.revision) then return "Recovery",nil end
     local first=join(latest.data,choiceFirst)
@@ -124,7 +125,7 @@ for _,choiceFirst in {true,false} do
         local status,report=restore(a,b,function()
             attempts+=1
             return nextRead
-        end,choiceFirst)
+        end,choiceFirst,function() return 2 end)
         assert(status==expected and attempts==reads)
         if status=="Ready" then
             assert(report and report.powerId==id and not Shots.isNewcomer(report))
@@ -146,3 +147,38 @@ for _,choiceFirst in {true,false} do
     assert(bad.data.powerId=="unknown")
 end
 print("First report revision and recovery checks",20)
+
+-- A valid old response can arrive after the same user has rejoined.
+-- Neither success nor a failed read may change the replacement session.
+local races=0
+for _,choiceFirst in {true,false} do
+    for _,outcome in {"success","missing","error"} do
+        for _,replacement in {false,true} do
+            local active=2
+            local function session():number return active end
+            local stats:Read={owner=17,session=2,revision=1,data=saveAtExit(1,nil)}
+            local power:Read={owner=17,session=2,revision=2,data=saveAtExit(1,"Flame")}
+            local function reread():Read?
+                coroutine.yield()
+                if outcome=="error" then error("offline") end
+                return if outcome=="success" then power else nil
+            end
+            local worker=coroutine.create(function()
+                return restore(stats,power,reread,choiceFirst,session)
+            end)
+            assert(coroutine.resume(worker) and coroutine.status(worker)=="suspended")
+            if replacement then active=3 end
+            local ok,status,report=coroutine.resume(worker)
+            assert(ok and coroutine.status(worker)=="dead")
+            if replacement then
+                assert(status=="Discard" and report==nil,"old callback returned "..tostring(status))
+            elseif outcome=="success" then
+                assert(status=="Ready" and report.powerId=="Flame")
+            else
+                assert(status=="Recovery" and report==nil)
+            end
+            races+=1
+        end
+    end
+end
+print("Suspended reread checks",races)
