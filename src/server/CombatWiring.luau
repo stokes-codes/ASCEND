@@ -57,6 +57,9 @@ local function create(deps: Dependencies)
     local publishChanges: () -> ()
     local runtime = Runtime.create(deps.enemies, deps.onPlayerDefeated, function()
         publishChanges()
+    end, function(player: Player): number?
+        local profile = deps.data.GetProfile(player)
+        return if profile then profile.level else nil
     end)
     local revisions: {[Player]: number} = {}
     local watches: {[Player]: StateWatch.Watch} = {}

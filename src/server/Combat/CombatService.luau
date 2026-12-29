@@ -18,6 +18,8 @@ export type World = {
     setMoveMultiplier: (player: Player, multiplier: number) -> (),
     -- Must return at once and load the character in the background.
     spawnCharacter: (player: Player) -> (),
+    -- Sets how much mana a player can hold. Without it everybody holds the full amount.
+    getLevel: ((player: Player) -> number?)?,
 }
 export type Target = { id: string, position: vector }
 -- C19: internal to the gameplay folders, not a shared contract.
@@ -77,6 +79,19 @@ end
 local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Player, encounterId: string) -> ())
     local records: { [Player]: Record } = {}
     local nextAttack = 0
+
+    local function maxManaOf(player: Player): number?
+        local getLevel = world.getLevel
+        -- A profile that is still loading counts as a new player.
+        return if getLevel then PlayerCombat.maxManaAt(getLevel(player) or 1) else nil
+    end
+
+    local function followLevel(player: Player, record: Record)
+        local maxMana = maxManaOf(player)
+        if maxMana and maxMana ~= record.state.maxMana then
+            PlayerCombat.setMaxMana(record.state, maxMana)
+        end
+    end
 
     local function syncMovement(player: Player, record: Record)
         local state = record.state
@@ -186,6 +201,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     -- Brings one player up to now. Callbacks may unbind, respawn or remove the player at any point.
     local function settle(player: Player, record: Record, now: number)
         PlayerCombat.advance(record.state, now)
+        followLevel(player, record)
         -- Owner decision: a win beats a defeat in the same step. So everything that can kill an enemy goes first, and
         -- a clear drops the hits that are still waiting.
         settleAttack(player, record, now)
@@ -277,12 +293,13 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         if not record then
             return nil
         end
+        followLevel(player, record)
         local flags = PlayerCombat.flags(record.state, world.now())
         return {
             health = record.state.health,
             maxHealth = Tuning.Player.maxHealth,
             mana = record.state.mana,
-            maxMana = Tuning.Player.maxMana,
+            maxMana = record.state.maxMana,
             isDodging = flags.isDodging,
             isParrying = flags.isParrying,
             isBlocking = flags.isBlocking,
@@ -383,6 +400,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
         record.encounterId = encounterId
         record.hasActed = nil
+        followLevel(player, record)
         PlayerCombat.refill(record.state)
         return { ok = true }
     end
@@ -412,7 +430,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     -- Always starts fresh and outside any encounter. Tower binds the next one.
     function service.SpawnPlayer(player: Player)
         service.CleanupPlayer(player)
-        local record: Record = { state = PlayerCombat.new(world.now()), burns = {}, hits = {} }
+        local record: Record = { state = PlayerCombat.new(world.now(), maxManaOf(player)), burns = {}, hits = {} }
         records[player] = record
         world.spawnCharacter(player)
         syncMovement(player, record)
