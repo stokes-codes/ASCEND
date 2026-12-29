@@ -288,6 +288,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     fitText(progressLabel, 15)
     fitText(goldBadge, 16)
     fitText(xpLabel, 12)
+    local xpInk = xpLabel.TextColor3
 
     local function bindLevelCue()
         local tint = Instance.new("Frame")
@@ -1169,6 +1170,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         shopBalance.Text = UIState.formatNumber(state.gold)
         -- The last level has nothing left to earn.
         local isLast = state.xpToNextLevel <= 0
+        -- Dark on the full bar, or it cannot be read.
+        xpLabel.TextColor3 = if isLast then Color3.fromRGB(28, 22, 40) else xpInk
         xpLabel.Text = if isLast then "MAX" else UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
         Theme.setBarFill(xpFill, if isLast then 1 else Theme.fillRatio(state.xp, state.xpToNextLevel), animate)
     end
