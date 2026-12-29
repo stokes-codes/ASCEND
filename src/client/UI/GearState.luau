@@ -1,12 +1,14 @@
 --!strict
 -- What the chest screen says. Only words and choices, no Roblox instances. The server decides again on every press.
 type Chest = { id: string, name: string, price: number, armorId: string }
+type Sword = { id: string, price: number }
 type Armor = { protection: number, power: number }
 export type View = {
     gold: number,
     owned: { [string]: boolean },
     worn: string?,
-    -- The chest or armor the server has not answered about yet.
+    sword: string?,
+    -- The chest, armor or sword the server has not answered about yet.
     pending: string?,
 }
 export type Card = {
@@ -19,8 +21,8 @@ export type Card = {
 local REFUSALS: { [string]: string } = {
     NotEnoughGold = "Not enough Gold yet. Clear floors to earn more.",
     InRun = "Return to the Sanctuary first.",
-    Owned = "This chest is already yours.",
-    NotOwned = "Open its chest first.",
+    Owned = "That is already yours.",
+    NotOwned = "Buy it first.",
 }
 
 local function percent(share: number): string
@@ -40,6 +42,21 @@ local function card(chest: Chest, view: View): Card
         return { button = `{chest.price - view.gold} MORE GOLD`, look = "Short" }
     end
     return { button = `OPEN  {chest.price} GOLD`, look = "Buy", action = if view.pending then nil else "Buy", id = chest.id }
+end
+
+local function swordCard(sword: Sword, view: View): Card
+    -- The same rules as a chest whose content has its own name, in other words.
+    local shown = table.clone(view) :: View
+    shown.worn = view.sword
+    local result = card({ id = sword.id, name = "", price = sword.price, armorId = sword.id }, shown)
+    if result.look == "Buy" then
+        result.button = `BUY  {sword.price} GOLD`
+    elseif result.look == "Wear" then
+        result.button = "TAKE"
+    elseif result.look == "Worn" then
+        result.button = "IN HAND"
+    end
+    return result
 end
 
 local function effects(armor: Armor): { string }
@@ -92,5 +109,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+    card = card, swordCard = swordCard, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

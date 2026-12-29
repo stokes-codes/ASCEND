@@ -22,9 +22,10 @@ local input = "Gamepad1"
 local GuiService: any = { SelectedObject = nil }
 local UserInputService = { GetLastInputType = function() return { Name = input } end }
 local function button(name: string): any return { Name = name, Visible = true } end
-local panel: any = { cards = {
+local cards: any = {
     { button = button("one"), action = nil }, { button = button("two"), action = "Buy" }, { button = button("three"), action = "Buy" },
-} }
+}
+local panel: any = { cards = function() return cards end }
 local gui: any = { Enabled = true }
 local opened, opening = false, nil :: any
 SELECTING
@@ -45,11 +46,11 @@ shopOpen, opened = true, true
 switch()
 assert(selected() == "two", "the chest screen is open, but the controller is on " .. tostring(selected()))
 -- Already on a card, for example after touching the mouse: stay there.
-GuiService.SelectedObject = panel.cards[3].button
+GuiService.SelectedObject = cards[3].button
 switch()
 assert(selected() == "three")
 -- Nothing to buy or wear: the first card still gets it.
-for _, card in panel.cards do card.action = nil end
+for _, card in cards do card.action = nil end
 GuiService.SelectedObject = nil
 switch()
 assert(selected() == "one")

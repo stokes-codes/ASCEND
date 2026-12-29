@@ -9,6 +9,7 @@ local GearLayout = require("../src/client/UI/GearLayout") :: any
 local GearState = require("../src/client/UI/GearState") :: any
 local Theme = require("../src/client/UI/Slice0UITheme") :: any
 
+local SwordShapes = require("../src/client/Art/SwordShapes") :: any
 local failures: { string } = {}
 local count = 0
 local function test(name: string, body: () -> ())
@@ -64,6 +65,56 @@ test("nothing can be pressed while an answer is on its way", function()
     equal(waiting.button, "...")
     equal(waiting.action, nil)
     equal(GearState.card(Gear.chests[2], view({ gold = 500, pending = "cinder-cache" })).action, nil, "the other chest")
+end)
+-- Swords
+test("a sword is bought, taken in hand and shown as held", function()
+    local sword = { id = "cinder_edge", price = 120, power = 0.10 }
+    local function hold(change: any): any
+        local shown: any = { gold = 0, owned = {}, worn = "ashen_guard", sword = nil, pending = nil }
+        for key, value in change do shown[key] = value end
+        return GearState.swordCard(sword, shown)
+    end
+    local offer = hold({ gold = 120 })
+    equal(offer.button, "BUY  120 GOLD") equal(offer.action, "Buy") equal(offer.id, "cinder_edge")
+    equal(hold({ gold = 100 }).button, "20 MORE GOLD") equal(hold({ gold = 100 }).action, nil)
+    local mine = hold({ owned = { cinder_edge = true } })
+    equal(mine.button, "TAKE") equal(mine.action, "Wear") equal(mine.id, "cinder_edge")
+    equal(hold({ owned = { cinder_edge = true }, sword = "cinder_edge" }).button, "IN HAND")
+    equal(hold({ owned = { cinder_edge = true }, sword = "cinder_edge" }).action, nil)
+    equal(hold({ gold = 120, pending = "cinder_edge" }).look, "Wait")
+    equal(hold({ gold = 120, pending = "cinder-cache" }).action, nil, "one press at a time")
+end)
+test("every sword for sale has a shape a hand can hold", function()
+    local last = 0
+    for _, sword in Gear.swords do
+        local shape = SwordShapes.shapes[sword.id]
+        assert(shape, sword.id .. " has no shape")
+        local top, bottom = -math.huge, math.huge
+        for _, box in shape.boxes do
+            for index = 4, 6 do assert(box[index] > 0, "a box without a size") end
+            top, bottom = math.max(top, box[2] + box[5] / 2), math.min(bottom, box[2] - box[5] / 2)
+            assert(shape.paints[box[7]], "a box without a paint")
+        end
+        assert(bottom < 0 and top > 2.5, "the hand holds it at zero and the blade goes up")
+        near(shape.length, top)
+        assert(top > last, "a better sword is longer")
+        last = top
+    end
+end)
+test("the shop tabs are big enough to tap and stay in the header", function()
+    for _, screen in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 375, 667 }, { 390, 844 }, { 768, 1024 } } do
+        local layout = GearLayout.measure(screen[1], screen[2], 3)
+        equal(#layout.tabs, 2)
+        local left, right = layout.tabs[1], layout.tabs[2]
+        for _, tab in layout.tabs do
+            assert(tab.h >= 44 and tab.w >= 76, `{screen[1]}: too small`)
+            assert(tab.y >= 0 and tab.y + tab.h <= layout.level.y, "over the level line")
+        end
+        assert(left.x + left.w <= right.x, "tabs overlap")
+        assert(right.x + right.w <= layout.gold.x, "over the Gold")
+        assert(layout.gold.w >= 90 and layout.gold.x + layout.gold.w <= layout.close.x, `{screen[1]}: no room for the Gold`)
+        assert(layout.level.y + layout.level.h <= layout.header, "over the cards")
+    end
 end)
 test("effects are plain sentences", function()
     equal(table.concat(GearState.effects(ASHEN), "|"), "10% less damage taken")

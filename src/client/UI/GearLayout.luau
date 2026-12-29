@@ -5,6 +5,10 @@ export type Rect = { x: number, y: number, w: number, h: number }
 export type Layout = {
     panel: Rect,
     close: Rect,
+    -- The two pages of the shop, the Gold beside them and the level line below.
+    tabs: { Rect },
+    gold: Rect,
+    level: Rect,
     -- Height of the part above the cards.
     header: number,
     cards: { Rect },
@@ -54,13 +58,21 @@ local function entry(width: number, height: number, hud: { [string]: Rect }): Re
     return best :: Rect
 end
 
+local function pad(small: boolean): number
+    return if small then 8 else 14
+end
+
 local function measure(width: number, height: number, count: number): Layout
     local stacked = height > width and width < 700
     local small = width < 900 or height < 560
     local w = math.min(width - MARGIN * 2, if stacked then 520 else 1040)
     local h = math.min(height - MARGIN * 2, if stacked then 860 else 580)
-    local header = if small then 60 else 92
-    local pad = if small then 8 else 14
+    local header = if small then 70 else 92
+    local top = if small then 2 else 10
+    local goldWidth = if w < 500 then 92 else 170
+    local goldAt = w - 56 - goldWidth
+    local tab = math.min(160, (goldAt - 16 - pad(small)) / 2)
+    local pad = pad(small)
     local cards: { Rect } = {}
     local across, down = w - pad * 2, h - header - pad
     for index = 0, count - 1 do
@@ -99,6 +111,9 @@ local function measure(width: number, height: number, count: number): Layout
     return {
         panel = rect((width - w) / 2, (height - h) / 2, w, h),
         close = rect(w - 52, 6, 46, 46),
+        tabs = { rect(pad, top, tab, BUTTON), rect(pad + tab + 6, top, tab, BUTTON) },
+        gold = rect(goldAt, top, goldWidth, BUTTON),
+        level = rect(pad, top + BUTTON + 2, w - pad * 2, 20),
         header = header,
         cards = cards,
         inside = inside,

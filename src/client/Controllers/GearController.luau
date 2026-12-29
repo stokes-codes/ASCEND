@@ -1,5 +1,5 @@
 --!strict
--- Chests, armor and what a level gives, on this screen. The server owns all of it: this shows what the server said,
+-- Chests, armor, swords and what a level gives, on this screen. The server owns all of it: this shows what the server said,
 -- sends one ID per press and plays the opening after the server took the Gold. Without the server's gear remotes
 -- (the real game does not start them) it stays asleep and the old shop preview opens instead.
 local GuiService = game:GetService("GuiService")
@@ -14,6 +14,7 @@ local Gear = require(ReplicatedStorage.ASCEND.Gear)
 local GearLayout = require(script.Parent.Parent.UI.GearLayout)
 local GearPanel = require(script.Parent.Parent.UI.GearPanel)
 local GearState = require(script.Parent.Parent.UI.GearState)
+local SwordModels = require(script.Parent.Parent.Art.SwordModels)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
 local REMOTE_TIMEOUT = 10
@@ -37,7 +38,7 @@ export type Shop = {
 local function new()
     local player = Players.LocalPlayer
     local view: GearPanel.Shown = {
-        gold = 0, owned = {}, worn = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
+        gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
     }
     local gui: ScreenGui? = nil
     local panel: GearPanel.Panel? = nil
@@ -63,6 +64,7 @@ local function new()
         local character = player.Character
         if character and not opening then
             GearModels.dress(character, view.worn)
+            SwordModels.hold(character, view.sword)
         end
     end
 
@@ -70,6 +72,8 @@ local function new()
         view.owned = GearState.readOwned(player:GetAttribute("OwnedArmor"))
         local worn = player:GetAttribute("WornArmor")
         view.worn = if type(worn) == "string" then worn else nil
+        local sword = player:GetAttribute("WornSword")
+        view.sword = if type(sword) == "string" then sword else nil
         -- These only change after a success, so an older "did not work" is not true any more.
         view.message = nil
         dressNow()
@@ -99,18 +103,19 @@ local function new()
     local function selectFirst()
         local shown = panel
         if shown and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then
-            for _, card in shown.cards do
+            local cards = shown.cards()
+            for _, card in cards do
                 if GuiService.SelectedObject == card.button then
                     return
                 end
             end
-            for _, card in shown.cards do
+            for _, card in cards do
                 if card.action then
                     GuiService.SelectedObject = card.button
                     return
                 end
             end
-            GuiService.SelectedObject = shown.cards[1].button
+            GuiService.SelectedObject = cards[1].button
         end
     end
 
@@ -242,7 +247,7 @@ local function new()
             local at = GearLayout.entry(size.X, size.Y, Theme.hudLayout(size.X, size.Y) :: any)
             button.Position = UDim2.fromOffset(at.x, at.y)
             button.Size = UDim2.fromOffset(at.w, at.h)
-            button.Text = if at.w < GearLayout.LONG then "CHESTS" else "CHESTS & ARMOR"
+            button.Text = if at.w < GearLayout.LONG then "SHOP" else "ARMOR & SWORDS"
         end
     end
 
@@ -301,6 +306,7 @@ local function new()
         run.OnClientEvent:Connect(onRun)
         player:GetAttributeChangedSignal("OwnedArmor"):Connect(readGear)
         player:GetAttributeChangedSignal("WornArmor"):Connect(readGear)
+        player:GetAttributeChangedSignal("WornSword"):Connect(readGear)
         player.CharacterAdded:Connect(onCharacter)
         -- The player's own look can change the size of the body after that.
         player.CharacterAppearanceLoaded:Connect(onCharacter)
