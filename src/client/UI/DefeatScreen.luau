@@ -59,7 +59,7 @@ local function new(): DefeatScreen
     gui.Name = "ASCENDDefeat"
     gui.ResetOnSpawn = false
     gui.IgnoreGuiInset = true
-    -- Over the HUD and under the impact frame.
+    -- Over the HUD and the light of the killing hit.
     gui.DisplayOrder = 50
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Enabled = false

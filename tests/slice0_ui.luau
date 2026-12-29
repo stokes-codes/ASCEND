@@ -309,10 +309,13 @@ do
         end
         -- The body has to stay in view while it falls and lies still.
         assert(age > 1.5 or look.close == 0, "closes too early at " .. age)
-        assert(age < 0.8 or look.title == 1, "title late at " .. age)
+        assert(age < 1.1 or look.title == 1, "title late at " .. age)
+        -- The slash and the slow motion of the hit come first.
+        assert(age > 0.6 or look.title == 0, "words over the slash at " .. age)
+        assert(age > 0.3 or look.shade == 0, "darkens the slash at " .. age)
     end
     assert(defeatLook(TowerTuning.defeatDelay).close == 1, "dark when the new body arrives")
-    assert(defeatLook(0.3).titleScale > 1 and math.abs(defeatLook(1.5).titleScale - 1) < 0.01, "the title settles")
+    assert(defeatLook(0.75).titleScale > 1 and math.abs(defeatLook(1.5).titleScale - 1) < 0.01, "the title settles")
     assert(defeatLook(0.6).ash == true)
 end
 
@@ -322,7 +325,7 @@ for step = 0, 40 do
     assert(look.titleScale == 1 and look.ash == false, "moves with reduced motion")
     assert(look.title == 0 or look.rule == 1, "the line does not grow")
 end
-assert(defeatLook(1, true).title == 1 and defeatLook(2, true).close == 1)
+assert(defeatLook(1.1, true).title == 1 and defeatLook(2, true).close == 1)
 
 -- The way out starts dark and ends clear.
 assert(Theme.defeatLift(0) == 1 and Theme.defeatLift(10) == 0)

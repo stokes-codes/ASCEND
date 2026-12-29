@@ -21,7 +21,6 @@ local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
 local DefeatMotion = require(script.Parent.Parent.Effects.DefeatMotion)
 local FinalBlow = require(script.Parent.Parent.Effects.FinalBlow)
-local ImpactFrame = require(script.Parent.Parent.Effects.ImpactFrame)
 local LockedSkillPose = require(script.Parent.Parent.Effects.LockedSkillPose)
 local PlayerClips = require(script.Parent.Parent.Effects.PlayerClips)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
@@ -61,7 +60,7 @@ export type Controller = {
 }
 type Body = { character: Model, root: BasePart, humanoid: Humanoid }
 type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
-type Threat = { position: Vector3, blocks: { ImpactFrame.Block }, notedAt: number }
+type Threat = { position: Vector3, notedAt: number }
 type Defeat = {
     character: Model, startedAt: number, stage: string,
     -- Which way the body staggers, and the hip as the stagger left it.
@@ -474,14 +473,6 @@ function CombatController.new(): Controller
         release("Block")
     end
 
-    local function addBlocks(blocks: { ImpactFrame.Block }, model: Model)
-        for _, part in model:GetChildren() do
-            if part:IsA("BasePart") and part.Transparency < 1 then
-                table.insert(blocks, { size = part.Size, frame = part.CFrame })
-            end
-        end
-    end
-
     -- Before each physics step: the next part of a dodge, the turn toward the aim and the pose.
     local function noteThreat(body: Body, now: number)
         if threat and now - threat.notedAt < THREAT_SECONDS then
@@ -500,9 +491,7 @@ function CombatController.new(): Controller
         if not nearest or not root then
             return
         end
-        local blocks: { ImpactFrame.Block } = {}
-        addBlocks(blocks, nearest)
-        threat = { position = root.Position, blocks = blocks, notedAt = now }
+        threat = { position = root.Position, notedAt = now }
     end
 
     -- The kill that clears the floor: slow and dark for a moment, over the game as it plays on.
@@ -537,25 +526,25 @@ function CombatController.new(): Controller
         return FinalBlow.step(now)
     end
 
-    -- Holds the killing hit for an instant and then lets the body drop. True while a defeat is on screen.
+    -- The killing hit looks like the final kill: held, then slow and violet, then the body drops. True while a defeat is on screen.
     local function showDefeat(body: Body?, now: number): boolean
         local current = defeat
         if not current then
             return false
         end
         if not body or body.character ~= current.character then
-            ImpactFrame.hide()
+            FinalBlow.stop()
             defeat, threat = nil, nil
             return false
         end
         local root, humanoid = body.root, body.humanoid
         local reduced = GuiService.ReducedMotionEnabled
-        local stage = DefeatMotion.fall(now - current.startedAt, reduced)
+        local speed = FinalBlow.step(now)
+        local stage, age = DefeatMotion.fall(now - current.startedAt, reduced)
         local isNew = stage ~= current.stage
         current.stage = stage
         -- After a long frame the stagger can be over before it was seen.
         if (stage == "Stagger" or stage == "Limp") and current.throw == Vector3.zero then
-            ImpactFrame.hide()
             local away = if threat then root.Position - threat.position else Vector3.zero
             local look = root.CFrame.LookVector
             current.throw = Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z, reduced))
@@ -563,10 +552,9 @@ function CombatController.new(): Controller
             humanoid.AutoRotate = false
         end
         if stage == "Stagger" then
-            local age = now - current.startedAt - DefeatMotion.IMPACT
             local drop = PlayerClips.sample(fallPose, current.fall, age)
             writePose(body.character, fallPose, nil, drop * humanoid.HipHeight, {}, 0)
-            local slide = flat(current.throw) * DefeatMotion.slide(age)
+            local slide = flat(current.throw) * DefeatMotion.slide(age) * speed
             root.AssemblyLinearVelocity = slide + Vector3.yAxis * math.min(root.AssemblyLinearVelocity.Y, 0)
         elseif stage ~= "Limp" then
             root.AssemblyLinearVelocity = Vector3.zero
@@ -575,9 +563,6 @@ function CombatController.new(): Controller
                 local tracks: { AnimationTrack } = if animator then animator:GetPlayingAnimationTracks() else {}
                 for _, track in tracks do
                     track:AdjustSpeed(0)
-                end
-                if stage ~= "Hold" then
-                    ImpactFrame.show(stage, root, if threat then threat.blocks else {})
                 end
             end
         elseif isNew then
@@ -819,6 +804,8 @@ function CombatController.new(): Controller
                 character = fallen.character, startedAt = os.clock(), stage = "",
                 throw = Vector3.zero, fall = "Back", hip = nil, sunk = CFrame.identity,
             }
+            finish = nil
+            FinalBlow.start({}, fallen.root.Position, fallen.character)
         end
         if update.runId ~= runId then
             runId = update.runId
@@ -846,7 +833,6 @@ function CombatController.new(): Controller
         end
         if fighting and body then
             CombatEffects.prepare(body.character)
-            ImpactFrame.prepare(body.character)
         elseif not fighting then
             letGo()
             SkillEffects.stopAll()

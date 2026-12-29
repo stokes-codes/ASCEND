@@ -608,25 +608,31 @@ test("the four ways to fall look different and follow the blow", function()
     check(PlayerClips.fall(0, 0, 0, -1) == "Back", "an unknown blow falls backwards")
 end)
 
-test("a defeat shows the hit, then a short stagger, then the limp body, with time left to fall", function()
-    local order: { string } = {}
+-- Joshua, 2026-12-29: "Make the final death animation look like the final kill animation".
+test("a defeat is timed like the final kill: held, a stagger in slow motion, then limp at full speed", function()
+    local order: { string }, limpAt, before = {}, 0, -1
     for frame = 0, math.ceil(TowerTuning.defeatDelay / FRAME) do
-        local stage = DefeatMotion.fall(frame * FRAME, false)
+        local age = frame * FRAME
+        local stage, clock = DefeatMotion.fall(age, false)
         if order[#order] ~= stage then
             table.insert(order, stage)
+            limpAt = if stage == "Limp" then age else limpAt
         end
+        near(clock, FinishMotion.sample(age, false).clock, 1e-9, "one clock for the light and the body")
+        check(clock >= before, "time runs back")
+        before = clock
     end
-    check(table.concat(order, " ") == "White Black Stagger Limp", table.concat(order, " "))
+    check(table.concat(order, " ") == "Hold Stagger Limp", table.concat(order, " "))
+    check(limpAt > FinishMotion.SLOW, `limp in the middle of the slow motion, at {limpAt}`)
+    check(FinishMotion.sample(limpAt, false).speed == 1, "the limp body falls at its own speed")
+    check(TowerTuning.defeatDelay - limpAt >= 0.9, `only {TowerTuning.defeatDelay - limpAt} s to land`)
     check(DefeatMotion.STAGGER >= 0.3 and DefeatMotion.STAGGER <= 0.5, `staggers for {DefeatMotion.STAGGER}`)
-    check(TowerTuning.defeatDelay - DefeatMotion.IMPACT - DefeatMotion.STAGGER >= 1.3, "the limp body needs time to land")
-    local before = math.huge
+    local last = math.huge
     for frame = 0, math.ceil(DefeatMotion.STAGGER / FRAME) do
         local slide = DefeatMotion.slide(frame * FRAME)
-        check(slide <= before and slide > 0 and slide <= 1, "the stagger only slows down")
-        before = slide
+        check(slide <= last and slide > 0 and slide <= 1, "the stagger only slows down")
+        last = slide
     end
-    check(DefeatMotion.fall(0.01, true) == "Hold", "reduced motion has no flash")
-    check(DefeatMotion.fall(DefeatMotion.IMPACT, true) == "Limp", "reduced motion has no stagger")
 end)
 
 test("the win that ends a run kneels, rises, lifts a fist and stands, before the way home", function()
@@ -828,23 +834,6 @@ test("each defeat is shown once, also when it is reported again to a new body", 
     check(PlayerMotion.watchRun(state, nil) == false, "a broken report")
 end)
 
--- Defeat: an impact frame, then a limp body
-test("the impact frame flashes white and then black before the body goes limp", function()
-    local order, last = {}, nil
-    for frame = 0, 60 do
-        local age = frame * FRAME
-        local stage = DefeatMotion.stage(age, false)
-        if stage ~= last then
-            table.insert(order, stage)
-            last = stage
-        end
-    end
-    check(table.concat(order, " ") == "White Black Limp", table.concat(order, " "))
-    -- Long enough to see at 30 frames a second, short enough to feel like a hit and leave time to fall.
-    check(DefeatMotion.IMPACT >= 4 / 30 and DefeatMotion.IMPACT <= 0.25, `lasts {DefeatMotion.IMPACT}`)
-    check(DefeatMotion.IMPACT < TowerTuning.defeatDelay - 1.5, "over a second and a half left to fall")
-end)
-
 -- Joshua, 2026-12-29: "i still dont like the final kill frame". It cut away to a drawing. Now the fight itself stays on screen.
 test("the kill that clears the floor freezes, runs slowly and comes back to full speed", function()
     check(FinishMotion.HOLD >= 4 / 30 - 0.02 and FinishMotion.HOLD <= 0.2, `holds for {FinishMotion.HOLD}`)
@@ -933,9 +922,9 @@ test("with reduced motion the final kill only dims the light softly", function()
     check(last.dark == 0, "and is over")
 end)
 
-test("reduced motion shows no flash and still holds the hit", function()
+test("reduced motion holds the hit and has no stagger", function()
     for frame = 0, 60 do
-        local stage = DefeatMotion.stage(frame * FRAME, true)
+        local stage = DefeatMotion.fall(frame * FRAME, true)
         check(stage == (if frame * FRAME < DefeatMotion.IMPACT then "Hold" else "Limp"), stage)
     end
 end)

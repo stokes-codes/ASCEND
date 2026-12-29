@@ -69,7 +69,7 @@ export type CutsceneOverlayHandle = {
 	inspect: () -> OverlayInspect,
 }
 
--- Above the combat HUD (default 0) and under DefeatScreen (50) / the impact frame (100).
+-- Above the combat HUD (default 0) and under DefeatScreen (50).
 local DISPLAY_ORDER = 40
 local SKIP_LABEL = "SKIP  >>"
 local DEFAULT_WIDTH = 1280

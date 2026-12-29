@@ -428,16 +428,17 @@ local function smooth(value: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- What the defeat screen shows, in seconds after the defeat. The first 0.16 s are under the impact frame.
+-- What the defeat screen shows, in seconds after the defeat. The slash and the slow motion of the hit come first.
 -- It is dark after 1.95 s, just before the server brings the new body (C14, 2 s).
 function Theme.defeatLook(age: number, reduced: boolean): DefeatLook
-	local title = smooth((age - 0.2) / 0.5)
-	local settle = 1 - math.clamp((age - 0.2) / 1.1, 0, 1)
+	-- The slash and the slow motion of the killing hit come first.
+	local title = smooth((age - 0.65) / 0.4)
+	local settle = 1 - math.clamp((age - 0.65) / 0.9, 0, 1)
 	return {
-		shade = smooth(age / 0.45),
+		shade = smooth((age - 0.35) / 0.5),
 		title = title,
 		titleScale = if reduced then 1 else 1 + 0.22 * settle * settle * settle,
-		rule = if reduced then 1 else smooth((age - 0.35) / 0.6),
+		rule = if reduced then 1 else smooth((age - 0.75) / 0.5),
 		close = smooth((age - 1.6) / 0.35),
 		ash = not reduced,
 	}
