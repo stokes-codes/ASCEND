@@ -31,7 +31,8 @@ export type Reason = "Unavailable" | "Conflict" | "Cooldown" | "InsufficientMana
 export type ActionResult =
     { ok: true, attack: LiveAttack?, dash: Dash?, ignored: boolean? }
     | { ok: false, reason: Reason }
-export type Hit = { amount: number, hitAt: number, frontal: boolean }
+-- canParry is false for an attack that only a Block, a dodge or distance helps against.
+export type Hit = { amount: number, hitAt: number, frontal: boolean, canParry: boolean? }
 export type Flags = { isDodging: boolean, isParrying: boolean, isBlocking: boolean, hasIFrames: boolean }
 export type HitResult = {
     outcome: "Hit" | "Blocked" | "Parried" | "Evaded" | "Ignored",
@@ -266,7 +267,7 @@ local function resolveHit(state: State, hit: Hit, latencyGrace: number): HitResu
         return { outcome = "Ignored", damage = 0, killed = false }
     elseif isInvulnerable(state, hit.hitAt) then
         return { outcome = "Evaded", damage = 0, killed = false }
-    elseif hit.frontal and parryCovers(state, hit.hitAt, latencyGrace) then
+    elseif hit.canParry ~= false and hit.frontal and parryCovers(state, hit.hitAt, latencyGrace) then
         state.parryOpen = false
         state.mana = math.min(Tuning.Player.maxMana, state.mana + Tuning.Parry.manaRestored)
         return { outcome = "Parried", damage = 0, killed = false, stagger = Tuning.Parry.stagger }

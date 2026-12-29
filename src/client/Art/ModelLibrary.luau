@@ -17,6 +17,9 @@ local PLAIN: { [string]: Plain } = {
     Lantern = { color = Color3.fromRGB(150, 122, 190), material = Enum.Material.Neon },
     Eyes = { color = Color3.fromRGB(255, 179, 71), material = Enum.Material.Neon },
     Chest = { color = Color3.fromRGB(235, 200, 110), material = Enum.Material.Neon },
+    Painted = { color = Color3.fromRGB(255, 255, 255), material = Enum.Material.SmoothPlastic },
+    ColdLight = { color = Color3.fromRGB(167, 180, 194), material = Enum.Material.Neon },
+    Unlit = { color = Color3.fromRGB(58, 54, 66), material = Enum.Material.SmoothPlastic },
 }
 local ATTEMPTS = 3
 

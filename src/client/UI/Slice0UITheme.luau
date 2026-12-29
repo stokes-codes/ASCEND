@@ -730,13 +730,11 @@ function Theme.keybindLabel(actionId: string, kind: string): string
 end
 
 function Theme.enemyDisplayName(archetypeId: string): string
-	if archetypeId == "HollowStalker" then
-		return "Hollow Stalker"
-	end
 	if type(archetypeId) ~= "string" or archetypeId == "" then
 		return "Foe"
 	end
-	return archetypeId
+	-- HollowSentinel reads as Hollow Sentinel.
+	return (string.gsub(archetypeId, "(%l)(%u)", "%1 %2"))
 end
 
 function Theme.fallbackEnemyLabel(archetypeId: string, index: number, healthText: string, maxHealthText: string): string

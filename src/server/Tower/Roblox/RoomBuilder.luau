@@ -1,10 +1,14 @@
 --!strict
 -- Builds the plain solid room of Floors 2 to 5. Each player's screen covers it with the uploaded room.
+local CollectionService = game:GetService("CollectionService")
+
 local FloorPlans = require("../FloorPlans")
 local Greybox = require("./Greybox")
 
 -- Matches the entrance height of Floor 1.
 local STAND_HEIGHT = 3.5
+-- The walls that keep players on the bridge. A Cantor sees and shoots through them (Enemies/Roblox/EnemyRuntime).
+local UNSEEN_WALL, UNSEEN = "AscendUnseenWall", "^BridgeEdge"
 local STONE = Color3.fromRGB(58, 54, 68)
 
 local function vector(p: { number }): Vector3
@@ -25,6 +29,9 @@ local function create(floor: number, origin: Vector3, parent: Instance): Greybox
         part.CFrame = CFrame.new(origin + vector(solid.at)) * CFrame.Angles(0, math.rad(solid.turn), 0)
         part.Color = STONE
         part.Material = Enum.Material.Slate
+        if string.find(solid.name, UNSEEN) then
+            CollectionService:AddTag(part, UNSEEN_WALL)
+        end
         part.Parent = model
     end
     model.Parent = parent

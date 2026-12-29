@@ -924,6 +924,24 @@ test("leaving at the gate closes the arena, and a rejoined player starts new", f
     equal(t.count("open"), t.count("close"))
 end)
 
+test("a floor with a living boss is a Boss phase, and its win still counts down", function()
+    local t = tower({ lastFloor = 1 })
+    local id = t.begin()
+    equal(last(t).phase, "Combat")
+    equal(last(t).boss, nil)
+    t.enemies = { { enemyId = "b1", archetypeId = "HollowSentinel", health = 640, maxHealth = 900, isBoss = true } }
+    t.play(100.2)
+    equal(last(t).phase, "Boss")
+    equal(last(t).boss.name, "HollowSentinel")
+    equal(last(t).boss.health, 640)
+    equal(last(t).boss.maxHealth, 900)
+    t.enemies = {}
+    t.service.OnEncounterCleared(id)
+    equal(last(t).phase, "Cleared")
+    equal(last(t).boss, nil)
+    equal(last(t).returnsAt, t.now + 5)
+end)
+
 -- With the real CombatService and EnemyService
 local function game(): any
     local g: any = { now = 100, ping = 0, bodies = {}, order = {}, sent = {}, grants = {}, spawns = 0, facing = vector.create(0, 0, -1) }

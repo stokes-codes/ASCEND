@@ -31,7 +31,7 @@ local BEHIND = vector.create(0, 0, 5)
 local function arena(options: any?): any
     local a: any = {
         now = 100, ping = if options and options.ping then options.ping else 0, player = { name = "Ada" },
-        pose = { position = vector.zero, facing = FORWARD }, enemies = {}, order = {}, staggers = {}, dashes = {},
+        pose = { position = vector.zero, facing = FORWARD }, enemies = {}, order = {}, staggers = {}, dashes = {}, origins = {},
         speeds = {}, spawns = 0, defeats = {}, goneCalls = 0, onDamage = function() end, onDefeat = function() end,
     }
     local world = {
@@ -55,7 +55,8 @@ local function arena(options: any?): any
             end
             return list
         end,
-        damage = function(enemyId: string, amount: number)
+        damage = function(enemyId: string, amount: number, from: vector?)
+            table.insert(a.origins, from or "nowhere")
             local enemy = a.enemies[enemyId]
             if not enemy or enemy.health <= 0 then
                 a.goneCalls += 1
@@ -416,6 +417,34 @@ test("a parry negates the hit and staggers its source for 0.80 s", function()
     equal(#a.staggers, 1)
     equal(a.staggers[1].id, "e1")
     equal(a.staggers[1].seconds, 0.8)
+end)
+test("an attack that cannot be parried goes through a perfect parry, but not a Block or a dodge", function()
+    local function healthAfter(actionId: string): (number, number)
+        local a = arena()
+        a.enemy("e1", vector.create(0, 0, -5))
+        accepted(a.act(actionId))
+        a.run(100.1)
+        accepted(a.service.ApplyIncomingDamage(a.player, 20, "e1", false))
+        a.run(100.2)
+        return a.state().health, #a.staggers
+    end
+    local health, staggers = healthAfter("Parry")
+    equal(health, 80, "after a parry")
+    equal(staggers, 0, "staggers")
+    equal((healthAfter("Block")), 90, "after a Block")
+    equal((healthAfter("Dodge")), 100, "after a dodge")
+end)
+test("an enemy hears where a strike came from, and Burn comes from nowhere", function()
+    local a = arena()
+    a.pose.position = vector.create(1, 0, 2)
+    a.enemy("e1", vector.create(1, 0, -3)).health = 1000
+    accepted(a.act("Skill1"))
+    a.run(106)
+    equal(#a.origins > 1, true, "Skill1 burns")
+    equal(a.origins[1], vector.create(1, 0, 2), "strike")
+    for index = 2, #a.origins do
+        equal(a.origins[index], "nowhere", "Burn")
+    end
 end)
 test("a parry facing away from the enemy fails and does not stagger it", function()
     local a = arena()

@@ -1,6 +1,7 @@
 --!strict
 -- Connects EnemyService to real bodies, pathfinding, the server clock and Heartbeat.
 -- Keep rules out of this file: it needs Studio to test, and EnemyService does not.
+local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
@@ -11,15 +12,21 @@ local CombatService = require("../../Combat/CombatService")
 local EnemyService = require("../EnemyService")
 local ServiceTypes = require("../../ServiceTypes")
 local StalkerBody = require("./StalkerBody")
-local StalkerPose = require("../StalkerPose")
+local TellParts = require("./TellParts")
 local groundDash = require("../../Combat/Roblox/groundDash")
 
 local ENEMY_GROUP = "AscendEnemies"
 local PLAYER_GROUP = "AscendPlayers"
 -- Walls that exist on one screen only, to stop the camera (client/Art/FloorRooms).
 local CAMERA_GROUP = "CameraWalls"
--- From the middle of a body to just above its feet.
-local LOW = Vector3.new(0, 2.4, 0)
+-- Walls that nobody sees and that only stop a walk (Tower/Roblox/RoomBuilder).
+local UNSEEN_WALL = "AscendUnseenWall"
+-- From just above the feet to the ground.
+local ANKLE = 0.6
+-- How far apart the ground is checked, and how much it may change on the way. A ramp rises 0.5.
+local GROUND_STEP, GROUND_CHANGE = 2, 1.2
+-- From the middle of a player to just above their feet.
+local LOW_TARGET = Vector3.new(0, 2.4, 0)
 local REPATH_SECONDS = 0.5
 local WAYPOINT_REACHED = 2
 
@@ -30,7 +37,7 @@ export type Hooks = {
     getEncounterPlayer: (encounterId: string) -> Player?,
     -- Optional. Without it, only walking wakes distant enemies.
     hasPlayerActed: ((encounterId: string) -> boolean)?,
-    hitPlayer: (player: Player, amount: number, sourceId: string) -> (),
+    hitPlayer: (player: Player, amount: number, sourceId: string, canParry: boolean) -> (),
     onTell: (encounterId: string, tell: EnemyService.Tell) -> (),
     onCleared: (encounterId: string) -> (),
 }
@@ -48,6 +55,9 @@ type Actor = {
     cancelDash: (() -> ())?,
     waypoints: { Vector3 },
     pathRequestedAt: number,
+    -- Both go with the body, whatever happens to it.
+    ring: { BasePart },
+    bolt: BasePart?,
 }
 
 local function getRootPosition(player: Player): Vector3?
@@ -80,8 +90,9 @@ local function create(hooks: Hooks): Runtime
     folder.Name = "Enemies"
     local actors: { [string]: Actor } = {}
 
-    local function isPathClear(from: Vector3, to: Vector3): boolean
+    local function solidWorld(extra: { Instance }): RaycastParams
         local ignored: { Instance } = { folder }
+        table.move(extra, 1, #extra, 2, ignored)
         for _, player in Players:GetPlayers() do
             if player.Character then
                 table.insert(ignored, player.Character)
@@ -91,7 +102,46 @@ local function create(hooks: Hooks): Runtime
         params.FilterType = Enum.RaycastFilterType.Exclude
         params.FilterDescendantsInstances = ignored
         params.RespectCanCollide = true
-        return Workspace:Raycast(from, to - from, params) == nil
+        return params
+    end
+
+    local function isPathClear(from: Vector3, to: Vector3): boolean
+        return Workspace:Raycast(from, to - from, solidWorld({})) == nil
+    end
+
+    local function isSightClear(from: Vector3, to: Vector3): boolean
+        return Workspace:Raycast(from, to - from, solidWorld(CollectionService:GetTagged(UNSEEN_WALL))) == nil
+    end
+
+    local function groundBelow(position: Vector3, depth: number, params: RaycastParams): Vector3?
+        local hit = Workspace:Raycast(position, Vector3.yAxis * -depth, params)
+        return if hit then hit.Position else nil
+    end
+
+    -- Follows the ground from one point to the other and stops at the first drop, step or hole.
+    local function hasFloor(from: Vector3, to: Vector3): boolean
+        local params = solidWorld({})
+        local ground = groundBelow(from, 8, params)
+        if not ground then
+            return false
+        end
+        local way = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+        local steps = math.max(math.ceil(way.Magnitude / GROUND_STEP), 1)
+        local height = ground.Y
+        for index = 1, steps do
+            local at = from + way * (index / steps)
+            local found = groundBelow(Vector3.new(at.X, height + GROUND_CHANGE, at.Z), GROUND_CHANGE * 2, params)
+            if not found then
+                return false
+            end
+            height = found.Y
+        end
+        return true
+    end
+
+    -- An attack on a player in the air still lies on the ground below them.
+    local function onGround(position: Vector3): Vector3
+        return groundBelow(position, 40, solidWorld({})) or position - Vector3.yAxis * 3
     end
 
     -- Pathfinding yields, so it runs in the background and the Stalker follows the last finished route.
@@ -102,7 +152,9 @@ local function create(hooks: Hooks): Runtime
         end
         actor.pathRequestedAt = now
         task.spawn(function()
-            local path = PathfindingService:CreatePath({ AgentRadius = 2, AgentHeight = 6, AgentCanJump = false })
+            local path = PathfindingService:CreatePath({
+                AgentRadius = actor.body.plan.agentRadius, AgentHeight = actor.body.plan.height * 2, AgentCanJump = false,
+            })
             local ok = pcall(path.ComputeAsync, path, actor.body.root.Position, goal)
             if ok and path.Status == Enum.PathStatus.Success and actors[enemyId] == actor then
                 local waypoints: { Vector3 } = {}
@@ -120,7 +172,8 @@ local function create(hooks: Hooks): Runtime
     local function nextStep(enemyId: string, actor: Actor, goal: Vector3): Vector3
         local position = actor.body.root.Position
         -- The low line finds a ledge that the high one passes over. The way up is a ramp.
-        if isPathClear(position, goal) and isPathClear(position - LOW, goal - LOW) then
+        local low = Vector3.yAxis * (actor.body.plan.height - ANKLE)
+        if isPathClear(position, goal) and isPathClear(position - low, goal - LOW_TARGET) then
             table.clear(actor.waypoints)
             return goal
         end
@@ -142,6 +195,20 @@ local function create(hooks: Hooks): Runtime
         end
     end
 
+    local function setRing(actor: Actor, parts: { BasePart })
+        for _, part in actor.ring do
+            part:Destroy()
+        end
+        actor.ring = parts
+    end
+
+    local function setBolt(actor: Actor, bolt: BasePart?)
+        if actor.bolt then
+            actor.bolt:Destroy()
+        end
+        actor.bolt = bolt
+    end
+
     local world: EnemyService.World = {
         now = function(): number
             return Workspace:GetServerTimeNow()
@@ -158,6 +225,8 @@ local function create(hooks: Hooks): Runtime
                 cancelDash = nil,
                 waypoints = {},
                 pathRequestedAt = -math.huge,
+                ring = {},
+                bolt = nil,
             }
         end,
         removeBody = function(enemyId: string, died: boolean)
@@ -165,6 +234,8 @@ local function create(hooks: Hooks): Runtime
             if actor then
                 actors[enemyId] = nil
                 stopDash(actor)
+                setRing(actor, {})
+                setBolt(actor, nil)
                 StalkerBody.remove(actor.body, died)
             end
         end,
@@ -178,6 +249,12 @@ local function create(hooks: Hooks): Runtime
         end,
         isPathClear = function(from: vector, to: vector): boolean
             return isPathClear(from :: any, to :: any)
+        end,
+        isSightClear = function(from: vector, to: vector): boolean
+            return isSightClear(from :: any, to :: any)
+        end,
+        hasFloor = function(from: vector, to: vector): boolean
+            return hasFloor(from :: any, to :: any)
         end,
         chase = function(enemyId: string, position: vector, speed: number)
             local actor = actors[enemyId]
@@ -210,11 +287,35 @@ local function create(hooks: Hooks): Runtime
                 actor.cancelDash = groundDash(actor.body.root, direction, distance, duration)
             end
         end,
-        pose = function(enemyId: string, poseId: StalkerPose.PoseId)
+        pose = function(enemyId: string, poseId: string)
             local actor = actors[enemyId]
             if actor then
+                -- Every tell sets its pose first, and any other pose ends the one before it.
+                StalkerBody.clearMarkings(actor.body)
                 StalkerBody.pose(actor.body, poseId)
                 actor.body.model:SetAttribute("Pose", poseId)
+            end
+        end,
+        ring = function(enemyId: string, ring)
+            local actor = actors[enemyId]
+            if actor then
+                setRing(actor, if ring
+                    then TellParts.ring(onGround(ring.center :: any), ring.radius, ring.duration, folder, StalkerBody.look(actor.body))
+                    else {})
+            end
+        end,
+        bolt = function(enemyId: string, bolt)
+            local actor = actors[enemyId]
+            if actor then
+                setBolt(actor, if bolt
+                    then TellParts.bolt(bolt.position :: any, bolt.direction :: any, bolt.speed, folder, StalkerBody.look(actor.body))
+                    else nil)
+            end
+        end,
+        burst = function(enemyId: string, center: vector, radius: number)
+            local actor = actors[enemyId]
+            if actor then
+                TellParts.burst(onGround(center :: any), radius, folder, StalkerBody.look(actor.body))
             end
         end,
     }
@@ -225,16 +326,16 @@ local function create(hooks: Hooks): Runtime
             return if player then getRootPosition(player) :: any else nil
         end,
         hasTargetActed = hooks.hasPlayerActed,
-        hitTarget = function(encounterId: string, amount: number, sourceId: string)
+        hitTarget = function(encounterId: string, amount: number, sourceId: string, canParry: boolean)
             local player = hooks.getEncounterPlayer(encounterId)
             if player then
-                hooks.hitPlayer(player, amount, sourceId)
+                hooks.hitPlayer(player, amount, sourceId, canParry)
             end
         end,
         onTell = function(encounterId: string, tell: EnemyService.Tell)
             local actor = actors[tell.sourceId]
             if actor then
-                StalkerBody.showTell(actor.body, tell.tellId)
+                StalkerBody.showTell(actor.body, tell.tellId, tell.duration)
             end
             hooks.onTell(encounterId, tell)
         end,

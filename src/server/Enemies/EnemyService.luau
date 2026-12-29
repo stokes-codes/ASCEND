@@ -3,28 +3,57 @@
 -- Bodies, clock and the player are passed in, so this file has no Roblox instances.
 -- Step runs once per server frame. Nothing here yields.
 local CombatService = require("../Combat/CombatService")
-local HollowStalker = require("./HollowStalker")
+local AshCantor = require("./AshCantor")
+local Kinds = require("./Kinds")
+local Reach = require("./Reach")
 local Tuning = require("./Tuning")
 
-export type World = HollowStalker.Body & {
+export type World = {
+    getPose: (enemyId: string) -> Kinds.Pose?,
+    -- For walking and lunging.
+    isPathClear: (from: vector, to: vector) -> boolean,
+    -- For shooting. A wall that nobody can see does not stop it.
+    isSightClear: (from: vector, to: vector) -> boolean,
+    -- Whether the way between two points stays on floor it can walk, with no drop.
+    hasFloor: (from: vector, to: vector) -> boolean,
+    chase: (enemyId: string, position: vector, speed: number) -> (),
+    halt: (enemyId: string) -> (),
+    face: (enemyId: string, direction: vector) -> (),
+    lunge: (enemyId: string, direction: vector, distance: number, duration: number) -> (),
+    pose: (enemyId: string, poseId: string) -> (),
+    -- Both belong to one enemy, which has at most one of each. removeBody takes them along.
+    bolt: (enemyId: string, bolt: AshCantor.Bolt?) -> (),
+    ring: (enemyId: string, ring: Reach.Ring?) -> (),
+    burst: (enemyId: string, center: vector, radius: number) -> (),
     now: () -> number,
     getSpawnPoints: (encounterId: string, floor: number) -> { vector },
     spawnBody: (enemyId: string, archetypeId: string, position: vector) -> (),
     removeBody: (enemyId: string, died: boolean) -> (),
 }
-export type Tell = { sourceId: string, tellId: string, duration: number, startedAt: number }
+-- `center` is set when the attack lands on a fixed spot. It stays on the server: the player sees the ring there.
+export type Tell = { sourceId: string, tellId: string, duration: number, startedAt: number, center: vector? }
 export type Hooks = {
     -- Position of the living player bound to this encounter.
     getTargetPosition: (encounterId: string) -> vector?,
     -- Whether that player used a combat action in this encounter. Without it, only walking wakes distant enemies.
     hasTargetActed: ((encounterId: string) -> boolean)?,
-    hitTarget: (encounterId: string, amount: number, sourceId: string) -> (),
+    hitTarget: (encounterId: string, amount: number, sourceId: string, canParry: boolean) -> (),
     onTell: (encounterId: string, tell: Tell) -> (),
     -- C18: fires once, after the last wave has spawned and every enemy is dead. It may clear the encounter.
     onCleared: (encounterId: string) -> (),
 }
 export type Snapshot = { enemyId: string, archetypeId: string, health: number, maxHealth: number, isBoss: boolean }
-type Enemy = { id: string, health: number, stalker: HollowStalker.Stalker }
+type Enemy = { id: string, archetypeId: string, kind: Kinds.Kind, health: number, maxHealth: number, brain: Kinds.Brain }
+-- What every kind can sense. HollowStalker has the narrowest list and the others add to it.
+type Senses = {
+    body: World,
+    target: vector?,
+    awake: boolean,
+    random: (min: number, max: number) -> number,
+    canTell: (tellId: string) -> boolean,
+    tell: (enemyId: string, tellId: string, duration: number, center: vector?) -> (),
+    hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+}
 type Encounter = {
     id: string,
     floor: number,
@@ -33,14 +62,14 @@ type Encounter = {
     startedAt: number,
     enemies: { Enemy },
     enemiesSpawned: number,
-    senses: HollowStalker.Senses,
+    senses: Senses,
     -- Where the player was first seen, and on the last step.
     stoodAt: vector?,
     seenAt: vector?,
     random: (min: number, max: number) -> number,
 }
 
-local ARCHETYPE = "HollowStalker"
+local DEFAULT_KIND = "HollowStalker"
 
 -- Park-Miller generator, so a seed replays the same fight here and in Studio.
 local function seededRandom(seed: number): (min: number, max: number) -> number
@@ -65,13 +94,20 @@ local function new(world: World, hooks: Hooks)
     end
 
     -- Prefers an unused point away from the player, else the unused point farthest from them.
-    local function takeSpawnPoint(encounter: Encounter, points: { vector }): vector
+    -- `free` holds the numbers of the unused points, and `places` those this enemy may take.
+    local function takeSpawnPoint(encounter: Encounter, points: { vector }, free: { number }, places: { number }?): vector
+        local open: { number } = {}
+        for _, number in free do
+            if not places or table.find(places, number) then
+                table.insert(open, number)
+            end
+        end
         local target = hooks.getTargetPosition(encounter.id)
         local best, bestDistance = 1, -math.huge
-        local first = math.floor(encounter.random(0, #points))
-        for offset = 0, #points - 1 do
-            local index = (first + offset) % #points + 1
-            local distance = if target then vector.magnitude(points[index] - target) else math.huge
+        local first = math.floor(encounter.random(0, #open))
+        for offset = 0, #open - 1 do
+            local index = (first + offset) % #open + 1
+            local distance = if target then vector.magnitude(points[open[index]] - target) else math.huge
             if distance >= Tuning.minSpawnDistance then
                 best = index
                 break
@@ -79,21 +115,34 @@ local function new(world: World, hooks: Hooks)
                 best, bestDistance = index, distance
             end
         end
-        return table.remove(points, best) :: vector
+        local number = open[best]
+        table.remove(free, table.find(free, number))
+        return points[number]
     end
 
     local function spawnWave(encounter: Encounter)
         encounter.wavesSpawned += 1
-        local points = table.clone(world.getSpawnPoints(encounter.id, encounter.floor))
-        for _ = 1, encounter.waves[encounter.wavesSpawned].count do
+        local points = world.getSpawnPoints(encounter.id, encounter.floor)
+        local free: { number } = {}
+        for number in points do
+            table.insert(free, number)
+        end
+        local wave = encounter.waves[encounter.wavesSpawned]
+        for index = 1, wave.count do
+            local slot = if wave.slots then wave.slots[index] else nil
+            local archetypeId = if slot then slot.kind else DEFAULT_KIND
+            local kind = Kinds[archetypeId]
             encounter.enemiesSpawned += 1
             local id = `{encounter.id}:{encounter.enemiesSpawned}`
-            world.spawnBody(id, ARCHETYPE, takeSpawnPoint(encounter, points))
+            world.spawnBody(id, archetypeId, takeSpawnPoint(encounter, points, free, if slot then slot.places else nil))
             encounterOf[id] = encounter
             table.insert(encounter.enemies, {
                 id = id,
-                health = HollowStalker.maxHealth,
-                stalker = HollowStalker.new(id, encounter.senses, world.now()),
+                archetypeId = archetypeId,
+                kind = kind,
+                health = kind.maxHealth(encounter.floor),
+                maxHealth = kind.maxHealth(encounter.floor),
+                brain = kind.new(id, encounter.senses, world.now(), encounter.floor),
             })
         end
     end
@@ -108,7 +157,7 @@ local function new(world: World, hooks: Hooks)
         end
     end
 
-    local function newSenses(encounterId: string, random: (number, number) -> number): HollowStalker.Senses
+    local function newSenses(encounterId: string, random: (number, number) -> number): Senses
         local tellReadyAt: { [string]: number } = {}
         return {
             body = world,
@@ -118,13 +167,18 @@ local function new(world: World, hooks: Hooks)
             canTell = function(tellId: string): boolean
                 return world.now() >= (tellReadyAt[tellId] or -math.huge)
             end,
-            tell = function(enemyId: string, tellId: string, duration: number)
+            tell = function(enemyId: string, tellId: string, duration: number, center: vector?)
                 local now = world.now()
                 tellReadyAt[tellId] = now + Tuning.tellSpacing + random(0, Tuning.tellSpacingJitter)
-                hooks.onTell(encounterId, { sourceId = enemyId, tellId = tellId, duration = duration, startedAt = now })
+                hooks.onTell(encounterId, {
+                    sourceId = enemyId, tellId = tellId, duration = duration, startedAt = now, center = center,
+                })
             end,
-            hit = function(enemyId: string, amount: number)
-                hooks.hitTarget(encounterId, amount, enemyId)
+            hit = function(enemyId: string, amount: number, canParry: boolean)
+                -- Two hits can land in one step, and the first may have ended the encounter.
+                if encounterOf[enemyId] then
+                    hooks.hitTarget(encounterId, amount, enemyId, canParry)
+                end
             end,
         }
     end
@@ -164,7 +218,7 @@ local function new(world: World, hooks: Hooks)
             if encounterOf[enemy.id] == encounter then
                 local pose = world.getPose(enemy.id)
                 if pose then
-                    HollowStalker.step(enemy.stalker, encounter.senses, pose, now)
+                    enemy.kind.step(enemy.brain, encounter.senses, pose, now)
                 else
                     -- The body fell out of the world. It must not block the clear.
                     kill(encounter, enemy.id)
@@ -189,15 +243,18 @@ local function new(world: World, hooks: Hooks)
         return targets
     end
 
-    local function damage(enemyId: string, amount: number): "Hit" | "Killed" | "Gone"
+    local function damage(enemyId: string, amount: number, from: vector?): "Hit" | "Killed" | "Gone"
         assert(amount >= 0 and amount < math.huge, "damage must be finite and not negative")
         local encounter = encounterOf[enemyId]
         local enemy = if encounter then findEnemy(encounter, enemyId) else nil
         if not encounter or not enemy then
             return "Gone"
         end
-        enemy.health = math.max(0, enemy.health - amount)
+        local pose = world.getPose(enemyId)
+        local share = if pose then enemy.kind.damageTaken(enemy.brain, pose.position, from) else 1
+        enemy.health = math.max(0, enemy.health - (if share == 1 then amount else math.round(amount * share)))
         if enemy.health > 0 then
+            enemy.kind.damaged(enemy.brain, enemy.health)
             return "Hit"
         end
         kill(encounter, enemyId)
@@ -208,7 +265,7 @@ local function new(world: World, hooks: Hooks)
         local encounter = encounterOf[enemyId]
         local enemy = if encounter then findEnemy(encounter, enemyId) else nil
         if enemy then
-            HollowStalker.stagger(enemy.stalker, world, seconds, world.now())
+            enemy.kind.stagger(enemy.brain, world, seconds, world.now())
         end
     end
 
@@ -231,6 +288,15 @@ local function new(world: World, hooks: Hooks)
         for _, wave in authored.waves do
             if points < wave.count then
                 return { ok = false, reason = "Unavailable" }
+            end
+            local slots: { Tuning.Slot } = wave.slots or {}
+            for _, slot in slots do
+                local places: { number } = slot.places or {}
+                for _, place in places do
+                    if place > points then
+                        return { ok = false, reason = "Unavailable" }
+                    end
+                end
             end
         end
         local random = seededRandom(math.floor(seed))
@@ -279,10 +345,10 @@ local function new(world: World, hooks: Hooks)
         for _, enemy in encounter.enemies do
             table.insert(snapshots, {
                 enemyId = enemy.id,
-                archetypeId = ARCHETYPE,
+                archetypeId = enemy.archetypeId,
                 health = enemy.health,
-                maxHealth = HollowStalker.maxHealth,
-                isBoss = false,
+                maxHealth = enemy.maxHealth,
+                isBoss = enemy.kind.isBoss,
             })
         end
         return snapshots

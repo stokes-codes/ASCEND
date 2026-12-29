@@ -1,0 +1,392 @@
+--!strict
+-- How the enemies move on the player's own screen: walks, wind-ups, strikes. Angles in degrees, distances in studs, no
+-- Roblox instances. The server decides when and where an attack lands. These tests fail when an animation strikes at
+-- another moment, hides its warning, or looks like that of another enemy.
+local EnemyClips = require("../src/client/Effects/EnemyClips") :: any
+local StalkerMotion = require("../src/client/Effects/StalkerMotion") :: any
+local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
+local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
+local Future = require("../src/server/Enemies/FutureTuning") :: any
+
+local FRAME = 1 / 60
+local CHANNELS: { string } = StalkerMotion.CHANNELS
+local STUDS = { drop = true, rise = true, fore = true, side = true, dim = true }
+local ANGLES: { string } = {}
+for _, channel in CHANNELS do
+    if not (STUDS :: any)[channel] then
+        table.insert(ANGLES, channel)
+    end
+end
+-- Speeds as the animator gives them: as if the body were as tall as a Stalker.
+local KINDS: { [string]: { speed: number, recover: string } } = {
+    HollowStalker = { speed = EnemyTuning.HollowStalker.moveSpeed, recover = "StalkerRecover" },
+    AshCantor = { speed = Future.AshCantor.moveSpeed / 1.1, recover = "CantorRecover" },
+    VaultWarden = { speed = Future.VaultWarden.moveSpeed / 1.2, recover = "WardenRecover" },
+    HollowSentinel = { speed = Future.HollowSentinel.moveSpeed / 1.6, recover = "SentinelRecover" },
+}
+-- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
+local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
+    StalkerSwipe = { kind = "HollowStalker", windup = 0.55, lands = 0, rest = 0.45 },
+    StalkerLunge = { kind = "HollowStalker", windup = 0.8, lands = 0, rest = 0.28 + 0.45 },
+    CantorBolt = { kind = "AshCantor", windup = 0.7, lands = 0, rest = 0.45 },
+    CantorHymn = { kind = "AshCantor", windup = 1, lands = 0.35, rest = 0.45 },
+    CantorRetreat = { kind = "AshCantor", windup = 0.4, lands = 0, rest = 0.3 + 0.45 },
+    WardenSlam = { kind = "VaultWarden", windup = 0.95, lands = 0, rest = 0.8 },
+    WardenSweep = { kind = "VaultWarden", windup = 0.75, lands = 0, rest = 0.8 },
+    SentinelCleave = { kind = "HollowSentinel", windup = 0.8, lands = 0, rest = 0.65 },
+    SentinelPulse = { kind = "HollowSentinel", windup = 1.1, lands = 0, rest = 0.65 },
+    SentinelGlyph = { kind = "HollowSentinel", windup = 1.2, lands = 0.5, rest = 0.65 },
+    SentinelRush = { kind = "HollowSentinel", windup = 0.7, lands = 0, rest = 0.36 + 1.1 },
+}
+
+local failures: { string } = {}
+local count = 0
+local function test(name: string, body: () -> ())
+    count += 1
+    local ok, err = pcall(body)
+    if not ok then
+        table.insert(failures, `{name}: {err}`)
+    end
+end
+local function check(condition: boolean, message: string)
+    if not condition then
+        error(message, 2)
+    end
+end
+local function near(actual: number, expected: number, tolerance: number, label: string)
+    check(math.abs(actual - expected) <= tolerance, `{label}: expected {expected} within {tolerance}, got {actual}`)
+end
+
+-- Plays frames and returns every one of them. Each frame is copied, because StalkerMotion reuses its motion table.
+local function play(state: any, seconds: number, input: any): { any }
+    local frames: { any } = {}
+    for _ = 1, math.round(seconds / FRAME) do
+        local full: any = { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false }
+        for key, value in input do
+            full[key] = value
+        end
+        table.insert(frames, table.clone(StalkerMotion.step(state, full) :: any))
+    end
+    return frames
+end
+-- A whole attack, from standing: the frames of the wind-up, then those after it.
+local function attack(name: string, reduced: boolean?, windup: number?): ({ any }, { any })
+    local info = ATTACKS[name]
+    local state = StalkerMotion.new(1, info.kind)
+    play(state, 1, { reduced = reduced == true })
+    local seconds = windup or info.windup
+    local before, after = {}, {}
+    for index = 1, math.round((seconds + info.rest) / FRAME) do
+        local age = index * FRAME
+        local input = {
+            pose = if age <= seconds then name else KINDS[info.kind].recover, attack = name, attackAge = age,
+            attackSeconds = seconds, reduced = reduced == true,
+        }
+        table.insert(if age <= seconds then before else after, play(state, FRAME, input)[1])
+    end
+    return before, after
+end
+local function range(frames: { any }, key: string): number
+    local low: number, high: number = math.huge, -math.huge
+    for _, frame in frames do
+        low, high = math.min(low, frame[key]) :: number, math.max(high, frame[key]) :: number
+    end
+    return high - low
+end
+local function average(frames: { any }, key: string): number
+    local sum = 0
+    for _, frame in frames do
+        sum += frame[key]
+    end
+    return sum / #frames
+end
+-- The most any joint differs between two frames, and which.
+local function apart(one: any, two: any): (number, string)
+    local most, which = 0, ""
+    for _, channel in ANGLES do
+        local change = math.abs(one[channel] - two[channel])
+        if change > most then
+            most, which = change, channel
+        end
+    end
+    return most, which
+end
+local function total(one: any, two: any): number
+    local sum = 0
+    for _, channel in ANGLES do
+        sum += math.abs(one[channel] - two[channel])
+    end
+    return sum
+end
+local function walk(kind: string, reduced: boolean?): { any }
+    local state = StalkerMotion.new(1, kind)
+    play(state, 1, { speed = KINDS[kind].speed, reduced = reduced == true })
+    return play(state, 3, { speed = KINDS[kind].speed, reduced = reduced == true })
+end
+
+test("every attack of every enemy has its own clip, long enough for its warning", function()
+    for name in StalkerPose do
+        if name ~= "Idle" and name ~= "Stagger" and name ~= "SentinelKneel" and not string.find(name, "Recover$") then
+            check(EnemyClips.get(name) ~= nil, `{name} has no clip`)
+        end
+    end
+end)
+
+test("an enemy that stands still breathes, each in its own stance", function()
+    local stances: { [string]: any } = {}
+    for kind in KINDS do
+        local state = StalkerMotion.new(1, kind)
+        play(state, 1, {})
+        local frames = play(state, 6, {})
+        check(range(frames, "pitch") > 0.5 and range(frames, "pitch") < 8, `{kind} breathing moved {range(frames, "pitch")} degrees`)
+        check(range(frames, "leftLeg") < 8 and range(frames, "rightLeg") < 8, `{kind} keeps its feet planted`)
+        for other, stance in stances do
+            local difference = total(stance, frames[1])
+            check(difference > 60, `{kind} stands like {other}, only {difference} degrees apart`)
+        end
+        stances[kind] = frames[1]
+    end
+end)
+
+test("every enemy walks in its own way", function()
+    local stalker, cantor, warden, sentinel = walk("HollowStalker"), walk("AshCantor"), walk("VaultWarden"), walk("HollowSentinel")
+    check(average(stalker, "pitch") < -25, `the Stalker runs low, at {average(stalker, "pitch")} degrees`)
+    check(range(stalker, "leftArm") > 50, "the Stalker claws its way forward")
+    check(average(cantor, "rise") > 0.25, "the Cantor floats")
+    check(range(cantor, "leftLeg") < 20 and range(cantor, "rightLeg") < 20, "the Cantor does not step")
+    check(range(cantor, "rise") > 0.15, "the Cantor bobs")
+    check(range(warden, "roll") > 10, `the Warden sways with its weight, {range(warden, "roll")} degrees`)
+    check(average(warden, "leftArm") > 35, "the Warden walks behind its shield")
+    check(math.abs(average(sentinel, "pitch")) < 10 and range(sentinel, "roll") < 7, "the Sentinel walks upright")
+    check(range(sentinel, "leftLeg") > 40, "the Sentinel takes long steps")
+end)
+
+test("legs swing in turn, and steps follow the distance covered", function()
+    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel" } do
+        for index, frame in walk(kind) do
+            check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
+        end
+        local speed = KINDS[kind].speed
+        local function steps(atSpeed: number, frame: number): number
+            local state = StalkerMotion.new(1, kind)
+            local found, last = 0, 0
+            for _ = 1, math.round(280 / atSpeed / frame) do
+                local pose = StalkerMotion.step(state, { deltaTime = frame, speed = atSpeed, pose = "Idle", age = 100, reduced = false })
+                local apartNow = pose.leftLeg - pose.rightLeg
+                if last * apartNow < 0 then
+                    found += 1
+                end
+                last = apartNow
+            end
+            return found
+        end
+        local normal = steps(speed, FRAME)
+        check(normal >= 30 and normal <= 90, `{kind} takes {normal} steps in 280 studs`)
+        near(steps(speed / 2, FRAME), normal, 2, `{kind} steps at half speed`)
+        near(steps(speed, 1 / 30), normal, 2, `{kind} steps at 30 frames a second`)
+    end
+end)
+
+test("a wind-up is a clear pose, held until just before the blow", function()
+    for name, info in ATTACKS do
+        for _, reduced in { false, true } do
+            local before = attack(name, reduced)
+            local held = before[math.floor(#before * 0.8)]
+            local change = apart(before[1], held)
+            check(change > 40, `{name} winds up by only {change} degrees`)
+            local from = math.ceil(#before * 0.55)
+            for index = from, math.floor(#before * 0.86) do
+                local moved, which = apart(before[from], before[index])
+                check(moved < 30, `{name} is already moving its {which} by {moved} at {index} of {#before}`)
+            end
+        end
+        check(info.windup > 0, name)
+    end
+end)
+
+test("the blow falls when the attack lands, however long the wind-up was", function()
+    for name, info in ATTACKS do
+        for _, windup in { info.windup, info.windup * 0.75 } do
+            local before, after = attack(name, false, windup)
+            local held = before[math.floor(#before * 0.84)]
+            local index = math.max(1, math.round((info.lands + 0.07) / FRAME))
+            local moved, which = apart(held, after[index])
+            check(moved > 45, `{name} moved {moved} ({which}) at its blow`)
+        end
+    end
+end)
+
+test("no two attacks look the same, neither before nor after the blow", function()
+    local held: { [string]: any }, struck: { [string]: any } = {}, {}
+    for name, info in ATTACKS do
+        local before, after = attack(name)
+        held[name] = before[math.floor(#before * 0.8)]
+        struck[name] = after[math.max(1, math.round((info.lands + 0.08) / FRAME))]
+    end
+    for name in ATTACKS do
+        for other in ATTACKS do
+            if name < other then
+                check(total(held[name], held[other]) > 90, `{name} and {other} wind up alike`)
+                check(total(struck[name], struck[other]) > 90, `{name} and {other} strike alike`)
+            end
+        end
+    end
+end)
+
+test("after an attack the enemy is back in its stance, without a jump", function()
+    for name, info in ATTACKS do
+        local state = StalkerMotion.new(1, info.kind)
+        local stance = play(state, 1, {})
+        local last = stance[#stance]
+        for index = 1, math.round((info.windup + info.rest + 0.5) / FRAME) do
+            local age = index * FRAME
+            local pose = if age <= info.windup then name elseif age <= info.windup + info.rest then KINDS[info.kind].recover else "Idle"
+            local frame = play(state, FRAME, { pose = pose, attack = name, attackAge = age, attackSeconds = info.windup })[1]
+            local moved, which = apart(last, frame)
+            local striking = age > info.windup * 0.86 and age < info.windup + info.lands + 0.4
+            check(moved <= (if striking then 56 else 22), `{name} {which} jumped {moved} at {age}`)
+            last = frame
+        end
+        check(total(last, stance[1]) < 60, `{name} ends {total(last, stance[1])} degrees from its stance`)
+    end
+end)
+
+test("a guard is held for as long as it lasts", function()
+    local state = StalkerMotion.new(1, "VaultWarden")
+    play(state, 1, {})
+    local held: { any } = {}
+    for index = 1, math.round(1.7 / FRAME) do
+        local frame = play(state, FRAME, { pose = "WardenGuard", attack = "WardenGuard", attackAge = index * FRAME, attackSeconds = 0.5 })[1]
+        if index * FRAME > 0.5 then
+            table.insert(held, frame)
+        end
+    end
+    check(average(held, "leftArm") > 70 and range(held, "leftArm") < 8, "the shield stays up")
+end)
+
+test("a hit jolts an enemy for a moment and never bends a warning", function()
+    for kind in KINDS do
+        local hit, quiet = StalkerMotion.new(1, kind), StalkerMotion.new(1, kind)
+        play(hit, 1, {})
+        play(quiet, 1, {})
+        StalkerMotion.flinch(hit)
+        check(math.abs(play(hit, 0.05, {})[3].pitch - play(quiet, 0.05, {})[3].pitch) > 6, `{kind} does not react`)
+        near(play(hit, 0.6, {})[36].pitch, play(quiet, 0.6, {})[36].pitch, 0.1, `{kind} after the jolt`)
+    end
+    for name, info in ATTACKS do
+        local hit, quiet = StalkerMotion.new(1, info.kind), StalkerMotion.new(1, info.kind)
+        play(hit, 1, {})
+        play(quiet, 1, {})
+        StalkerMotion.flinch(hit)
+        for index = 1, math.round(info.windup / FRAME) do
+            local input = { pose = name, attack = name, attackAge = index * FRAME, attackSeconds = info.windup }
+            local difference = apart(play(hit, FRAME, input)[1], play(quiet, FRAME, input)[1])
+            check(difference < 1e-6, `a hit bends {name} by {difference}`)
+        end
+    end
+end)
+
+test("a parried enemy hitches once and then holds a swaying stagger", function()
+    local state = StalkerMotion.new(1, "HollowStalker")
+    play(state, 0.55, { pose = "StalkerSwipe", attack = "StalkerSwipe", attackAge = 0.4, attackSeconds = 0.55 })
+    local frames = play(state, 1.2, { pose = "Stagger", attack = "StalkerSwipe", attackAge = 0.6, attackSeconds = 0.55 })
+    check(range({ table.unpack(frames, 1, 20) }, "roll") > 6, "it hitches")
+    local late = range({ table.unpack(frames, 40) }, "roll")
+    check(late > 0.3 and late < 4, `held sway of {late} degrees`)
+    check(math.abs(frames[60].leftArm - 30) < 3, "the arms hang")
+    for index = 2, #frames do
+        check(apart(frames[index], frames[index - 1]) <= 30, `the stagger jumped at {index}`)
+    end
+end)
+
+test("an attack still counts when its time did not arrive", function()
+    local state = StalkerMotion.new(1, "VaultWarden")
+    play(state, 1, {})
+    local frames = play(state, 0.65, { pose = "WardenSlam" })
+    check(frames[#frames].rightArm > 120, "the maul goes up")
+end)
+
+test("a new enemy rises out of the floor and is up before it can attack", function()
+    for kind in KINDS do
+        local state = StalkerMotion.new(1, kind)
+        local settled = StalkerMotion.new(1, kind)
+        local function depth(age: number): number
+            local input = { deltaTime = FRAME, speed = 0, pose = "Idle", age = age, reduced = false }
+            local low = StalkerMotion.step(state, input).rise
+            input.age = 100
+            return StalkerMotion.step(settled, input).rise - low
+        end
+        check(depth(0) > 2, `{kind} starts below the floor`)
+        check(depth(0.2) < depth(0.1), `{kind} comes up`)
+        near(depth(0.7), 0, 1e-6, `{kind} is up by the earliest tell`)
+    end
+end)
+
+test("a dead enemy folds forward and sinks", function()
+    local start, finish = table.clone(StalkerMotion.collapse(0) :: any), table.clone(StalkerMotion.collapse(1) :: any)
+    for _, channel in CHANNELS do
+        near(start[channel], 0, 1e-6, `start {channel}`)
+    end
+    check(finish.pitch < -40 and finish.drop > 1 and finish.drop < 2.5, "folds forward without falling through the floor")
+end)
+
+test("enemies of one kind do not move in step with each other", function()
+    local one = play(StalkerMotion.new(1, "HollowStalker"), 1, { speed = 14 })
+    local two = play(StalkerMotion.new(2, "HollowStalker"), 1, { speed = 14 })
+    local most = 0
+    for index, frame in one do
+        most = math.max(most, math.abs(frame.leftLeg - two[index].leftLeg))
+    end
+    check(most > 5, `only {most} degrees apart`)
+end)
+
+test("reduced motion keeps the walk and the blow, and drops the shaking and swaying", function()
+    check(range(walk("HollowStalker", true), "leftLeg") > 40, "still walks")
+    check(range(walk("VaultWarden", true), "roll") < 1, "no sway")
+    for name, info in ATTACKS do
+        local before, after = attack(name, true)
+        local held = before[math.floor(#before * 0.84)]
+        local moved = apart(held, after[math.max(1, math.round((info.lands + 0.07) / FRAME))])
+        check(moved > 30, `{name} moved only {moved} with reduced motion`)
+        for index = math.ceil(#before * 0.66), math.floor(#before * 0.84) do
+            check(apart(before[index], before[index - 1]) < 3, `{name} shakes with reduced motion`)
+        end
+    end
+end)
+
+test("an enemy that starts to hunt rears up once, and one that never stood still does not", function()
+    for kind, info in KINDS do
+        local alerted, calm = StalkerMotion.new(1, kind), StalkerMotion.new(1, kind)
+        play(alerted, 1.2, {})
+        play(calm, 1.2, { age = 0 })
+        local loud = play(alerted, 0.4, { speed = info.speed })
+        local quiet = play(calm, 0.4, { speed = info.speed, age = 0.1 })
+        check(loud[8].leftSpread - quiet[8].leftSpread > 12, `{kind} gives no sign`)
+        near(play(alerted, 0.5, { speed = info.speed })[30].leftSpread, play(calm, 0.5, { speed = info.speed })[30].leftSpread, 0.5, `{kind} after it`)
+    end
+end)
+
+test("the motion table is used again, and every enemy has its own", function()
+    local one, two = StalkerMotion.new(1, "AshCantor"), StalkerMotion.new(2, "AshCantor")
+    local input = { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false }
+    check(StalkerMotion.step(one, input) == StalkerMotion.step(one, input), "one table for each enemy")
+    check(StalkerMotion.step(one, input) ~= StalkerMotion.step(two, input), "not shared")
+    check(StalkerMotion.collapse(0) == StalkerMotion.collapse(1), "collapse reuses its table")
+end)
+
+test("a heavy step is reported once, for the dust", function()
+    for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false } :: { [string]: boolean } do
+        local steps = 0
+        for _, frame in walk(kind) do
+            if frame.footfall ~= 0 then
+                steps += 1
+            end
+        end
+        check(if heavy then steps >= 4 and steps <= 12 else steps == 0, `{kind} reported {steps} heavy steps in 3 s`)
+    end
+end)
+
+if #failures > 0 then
+    error(`{#failures} of {count} failed:\n` .. table.concat(failures, "\n"))
+end
+print(`Enemy motion checks passed ({count})`)

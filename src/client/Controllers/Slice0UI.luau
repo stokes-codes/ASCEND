@@ -52,6 +52,8 @@ export type RunChanged = {
     boss: { name: string, health: number, maxHealth: number }?,
 }
 
+local BOSS_BAR_HEIGHT = 24
+
 local function createText(
     parent: Instance,
     name: string,
@@ -283,34 +285,26 @@ function Slice0UI.new(combat: CombatInput?): Controller
     runLabel.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(runLabel, 16, "ivory", true)
 
-    local enemyPanel =
-        createPanel(gui, "Enemies", UDim2.fromScale(0.26, 0.16), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
+    -- The boss bar, a thin strip under the floor name. The panel it replaces grew over the middle of the fight.
+    local enemyPanel = Instance.new("Frame")
+    enemyPanel.Name = "Enemies"
+    enemyPanel.BackgroundTransparency = 1
+    enemyPanel.AutomaticSize = Enum.AutomaticSize.None
     enemyPanel.Visible = false
-    local enemyConstraint = Instance.new("UISizeConstraint")
-    enemyConstraint.MaxSize = Vector2.new(260, 240)
-    enemyConstraint.Parent = enemyPanel
-    enemyPanel.AutomaticSize = Enum.AutomaticSize.Y
-    local enemyPad = Instance.new("UIPadding")
-    enemyPad.PaddingTop = UDim.new(0, 8)
-    enemyPad.PaddingBottom = UDim.new(0, 8)
-    enemyPad.PaddingLeft = UDim.new(0, 10)
-    enemyPad.PaddingRight = UDim.new(0, 10)
-    enemyPad.Parent = enemyPanel
-    local enemyStack = Instance.new("UIListLayout")
-    enemyStack.Padding = UDim.new(0, 4)
-    enemyStack.SortOrder = Enum.SortOrder.LayoutOrder
-    enemyStack.Parent = enemyPanel
+    enemyPanel.Parent = gui
     local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14)
-    enemiesTitle.Size = UDim2.new(1, 0, 0, 18)
-    enemiesTitle.LayoutOrder = 1
-    Theme.styleLabel(enemiesTitle, 14, "ivory", true)
     enemiesTitle.Visible = false
-    local bossLabel = createText(enemyPanel, "Boss", "", 13)
-    bossLabel.Size = UDim2.new(1, 0, 0, 16)
-    bossLabel.AutomaticSize = Enum.AutomaticSize.Y
-    bossLabel.TextWrapped = true
-    bossLabel.LayoutOrder = 2
-    Theme.styleLabel(bossLabel, 13, "ivory", false)
+    local bossTrack, bossFill, bossValue =
+        createBar(enemyPanel, "BossBar", "BossFill", 0, "crimson", "crimsonDeep", "crimsonSheen", nil)
+    bossTrack.Position = UDim2.fromScale(0, 0)
+    bossTrack.Size = UDim2.fromScale(1, 1)
+    bossValue.TextXAlignment = Enum.TextXAlignment.Right
+    bossValue.Size = UDim2.new(1, -10, 1, 0)
+    local bossLabel = createText(bossTrack, "Boss", "", 13)
+    bossLabel.Position = UDim2.fromOffset(10, 0)
+    bossLabel.Size = UDim2.new(1, -20, 1, 0)
+    bossLabel.ZIndex = 3
+    Theme.styleLabel(bossLabel, 13, "ivory", true)
     bossLabel.Visible = false
 
     local sanctuary =
@@ -829,6 +823,10 @@ function Slice0UI.new(combat: CombatInput?): Controller
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
+        -- A boss has the bar at the top of the screen.
+        if enemy.isBoss then
+            return
+        end
         local model = findEnemyModel(enemy.enemyId)
         if model == nil then
             return
@@ -845,7 +843,8 @@ function Slice0UI.new(combat: CombatInput?): Controller
         billboard.Name = "ASCENDEnemyBar"
         billboard.AlwaysOnTop = true
         billboard.Size = UDim2.fromOffset(118, 34)
-        billboard.StudsOffset = Vector3.new(0, 3.4, 0)
+        -- The adornee is the head. A Stalker of height 3 gets 3.4, as before.
+        billboard.StudsOffset = Vector3.new(0, 3.4 * (tonumber(model:GetAttribute("BodyHeight")) or 3) / 3, 0)
         billboard.Adornee = adornee
         billboard.Parent = gui
         local nameLabel = createText(billboard, "Name", Theme.enemyDisplayName(enemy.archetypeId), 11)
@@ -1158,8 +1157,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
         place(runPanel, layout.run, Vector2.new(0, 0))
         runPanel.AnchorPoint = Vector2.new(0, 0)
         enemyPanel.AnchorPoint = Vector2.new(0, 0)
-        enemyPanel.Position = UDim2.fromScale(layout.enemies.x / width, layout.enemies.y / height)
-        enemyPanel.Size = UDim2.fromScale(layout.enemies.w / width, 0)
+        local bossY = math.max(layout.enemies.y, layout.floor.y + layout.floor.h + 3)
+        enemyPanel.Position = UDim2.fromScale(layout.enemies.x / width, bossY / height)
+        enemyPanel.Size = UDim2.new(layout.enemies.w / width, 0, 0, BOSS_BAR_HEIGHT)
         place(sanctuary, layout.sanctuary)
         local cardTop, cardH = Theme.sanctuaryCardBand(layout.sanctuary.h)
         cardRow.Position = UDim2.new(0.04, 0, 0, cardTop)
@@ -1627,12 +1627,9 @@ function Slice0UI.new(combat: CombatInput?): Controller
 
         setCombat()
         if run.boss ~= nil then
-            bossLabel.Text = "[BOSS] "
-                .. run.boss.name
-                .. " "
-                .. UIState.formatNumber(run.boss.health)
-                .. "/"
-                .. UIState.formatNumber(run.boss.maxHealth)
+            bossLabel.Text = Theme.enemyDisplayName(run.boss.name)
+            bossValue.Text = UIState.formatNumber(run.boss.health) .. "/" .. UIState.formatNumber(run.boss.maxHealth)
+            Theme.setBarFill(bossFill, Theme.fillRatio(run.boss.health, run.boss.maxHealth), true)
             bossLabel.Visible = true
         else
             bossLabel.Visible = false

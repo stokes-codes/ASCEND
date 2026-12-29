@@ -26,6 +26,7 @@ local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
 local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
+local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 
@@ -885,6 +886,7 @@ function CombatController.new(): Controller
         UserInputService.WindowFocusReleased:Connect(letGo)
         RunService.PreSimulation:Connect(step)
         StalkerAnimator.start()
+        EnemyTells.start()
         WorldModels.start()
     end
 

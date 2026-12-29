@@ -281,7 +281,7 @@ combat.SpawnPlayer(b)
 assert(not hooks.getEncounterPlayer("floor1"))
 assert(combat.BindEncounter(a, "floor1").ok and hooks.getEncounterPlayer("floor1") == a)
 local health = combat.GetCombatState(a).health
-hooks.hitPlayer(a, 5, "stalker")
+hooks.hitPlayer(a, 5, "stalker", true)
 now += 0.1
 heartbeat.fire()
 assert(combat.GetCombatState(a).health == health - 5 and combat.GetCombatState(b).health == health)
@@ -303,6 +303,22 @@ assert(not hooks.getEncounterPlayer("floor2"))
 hooks.onCleared("floor2")
 assert(clears == 1)
 assert(#warnings == 3 and string.find(warnings[3], "floor2"))
+-- Whether a hit can be parried has to reach the combat rules.
+combat.SpawnPlayer(b)
+assert(combat.BindEncounter(b, "floor3").ok)
+b.GetNetworkPing = function() return 0 end
+local getTargets = deps.enemies.getTargets
+deps.enemies.getTargets = function() return {{id = "cantor", position = vector.create(0, 0, -5)}} end
+for _, canParry in {true, false} do
+    local before = combat.GetCombatState(b).health
+    now += 5
+    send(b, "Parry")
+    hooks.hitPlayer(b, 5, "cantor", canParry)
+    now += 0.01
+    heartbeat.fire()
+    assert(combat.GetCombatState(b).health == (if canParry then before else before - 5), "canParry was lost on the way")
+end
+deps.enemies.getTargets = getTargets
 encounters.combat.disconnectNetwork()
 print("C19/C23 encounter integration passed")
 

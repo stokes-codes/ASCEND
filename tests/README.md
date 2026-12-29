@@ -25,7 +25,11 @@ luau tests/combat.luau
 luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
+luau tests/future_enemies.luau
+luau tests/mixed_enemies.luau
+luau tests/enemy_bodies.luau
 luau tests/animation.luau
+luau tests/enemy_motion.luau
 luau tests/skill_look.luau
 luau tests/hero_models.luau
 luau tests/floor_rooms.luau
@@ -40,7 +44,7 @@ luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/skill_look.luau
+luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
 luau-analyze src/client/Effects/PortalLook.luau tests/portal_look.luau
@@ -48,7 +52,7 @@ luau-analyze src/server/Tower/GateLayout.luau tests/gate_layout.luau
 luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
-luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
+luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/enemy_bodies.luau
 luau-analyze src/server/Tower/*.luau tests/tower_service.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
@@ -327,16 +331,19 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 4. Sustain the fault through the 30-second backoff cap. Record what the
    player sees and whether controls recover after removing the fault.
 
-The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement fades
-to 0 during a tell, a hit flinch stops as soon as the tell starts, swipe and lunge recovers draw distinct slash and
-slam follow-through, reduced motion halves those angles, recover interruptions stay continuous, steps follow the
-distance covered, reactions are short and nothing jumps between frames. Motion tables are reused. Player checks
+The enemy motion check covers how all four enemies stand, walk and attack: every attack has its own clip, a wind-up is
+a clear pose held until just before the blow, the blow falls when the server lands it for any length of warning, no two
+attacks look alike, a hit never bends a warning, a guard is held, and nothing jumps between frames. Each enemy walks in
+its own way and steps follow the distance covered. Reduced motion keeps the walk and the blow and drops the shaking.
+
+The animation check covers the plain numbers behind player movement: reactions are short, nothing jumps between frames
+and pose tables are reused. Player checks
 cover the fight-ready guard, a held Block brace, a blocked-hit absorb against the held guard, a Parry window and
 successful deflection, an open hit flinch, Reduced Motion, pose-table reuse and a clean reset. It also covers the
 three-beat floor-cleared flourish, distinct 25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay
 after a Sanctuary reset, reduced-motion scaling and reused player pose tables. It also covers stunned sway and
 slumped shoulders, a held-Block guard-break recoil, idle breathing, combat-enter ready-up, Sanctuary power-attune
-silhouettes, a Stalker idle-to-hunt alert that fades out during swipe and lunge tells, and suppression of the
+silhouettes, and suppression of the
 floor-cleared flourish on a dead player.
 Locked `Skill2`, `Skill3` and
 `Ultimate` clips for Flame, Lightning and Frost are distinct, smooth, halved by Reduced Motion, and suppressed
@@ -448,7 +455,7 @@ spawns, display order, input, and return still need an integrated Studio run.
 `src/server/Tower/Tuning.luau` has `lastFloor`. At 1 the game is Slice 0: a win on Floor 1 returns to the Sanctuary.
 At 5 a win leads to the next floor. The first time, a gate opens after `nextFloorDelay` and waits until the player walks
 through it. Once they have been through a floor's gate, the timer alone takes them up, until they leave the server. Only
-Floor 5 has the countdown and Skip. Hollow Stalkers stand in for the other enemies.
+Floor 5 has the countdown and Skip.
 
 In Studio, on a copy with `lastFloor = 5`, check that:
 

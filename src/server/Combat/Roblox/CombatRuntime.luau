@@ -20,6 +20,8 @@ export type Runtime = {
     getCooldownEndsAt: (player: Player) -> { [string]: number }?,
     -- The living player bound to an encounter, for EnemyRuntime.
     getEncounterPlayer: (encounterId: string) -> Player?,
+    -- For EnemyRuntime only. ApplyIncomingDamage of the approved contract cannot say that a hit cannot be parried.
+    hitPlayer: (player: Player, amount: number, sourceId: string, canParry: boolean) -> CombatService.Result,
     hasActed: (encounterId: string) -> boolean,
     isFighting: (player: Player) -> boolean,
     holdVictoryCharacter: (player: Player) -> (),
@@ -185,7 +187,9 @@ local function create(
         HandleAction = combat.HandleAction,
         ApplyDamage = combat.ApplyDamage,
         GetCombatState = combat.GetCombatState,
-        ApplyIncomingDamage = combat.ApplyIncomingDamage,
+        ApplyIncomingDamage = function(player: Player, amount: number, sourceId: string)
+            return combat.ApplyIncomingDamage(player, amount, sourceId)
+        end,
         BindEncounter = combat.BindEncounter,
         UnbindEncounter = combat.UnbindEncounter,
         SpawnPlayer = function(player: Player)
@@ -214,6 +218,7 @@ local function create(
         end,
         getCooldownEndsAt = combat.GetCooldownEndsAt,
         getEncounterPlayer = combat.GetEncounterPlayer,
+        hitPlayer = combat.ApplyIncomingDamage,
         hasActed = combat.HasActed,
         isFighting = combat.IsFighting,
         component = {

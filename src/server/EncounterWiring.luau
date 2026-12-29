@@ -26,8 +26,8 @@ local function create(deps: Dependencies)
         hasPlayerActed = function(id)
             return combat.hasActed(id)
         end,
-        hitPlayer = function(player, amount, sourceId)
-            combat.service.ApplyIncomingDamage(player, amount, sourceId)
+        hitPlayer = function(player, amount, sourceId, canParry)
+            combat.hitPlayer(player, amount, sourceId, canParry)
         end,
         onCleared = function(id)
             -- Tower unbinds now to cancel queued hits. Only rewards wait.
