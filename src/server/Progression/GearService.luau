@@ -1,14 +1,16 @@
 --!strict
--- Owns which armor a player bought and which set they wear. Gold stays with DataService, which refuses to
+-- Owns which armor and swords a player bought, which set they wear and which sword they hold. Gold stays with DataService, which refuses to
 -- charge the same chest twice. Memory only, like the profile: a server restart loses everything (B01, B03).
 -- Nothing here yields, so checking the balance and paying cannot be interrupted.
 type Player = any
 type Chest = { id: string, price: number, armorId: string }
+type Sword = { id: string, price: number }
 type Boost = { dealt: number, taken: number }
 export type Catalog = {
     armor: { [string]: any },
     chestById: (id: string) -> Chest?,
-    boost: (level: number, armorId: string?) -> Boost,
+    swordById: (id: string) -> Sword?,
+    boost: (level: number, armorId: string?, swordId: string?) -> Boost,
 }
 type Profile = { level: number, gold: number }
 export type Dependencies = {
@@ -19,8 +21,9 @@ export type Dependencies = {
     isInRun: (player: Player) -> boolean,
 }
 export type Reason = "Invalid" | "InRun" | "Owned" | "NotOwned" | "NotEnoughGold"
+-- `armorId` is also the sword, when it was one.
 export type Result = { ok: true, armorId: string } | { ok: false, reason: Reason }
-export type Gear = { owned: { [string]: boolean }, worn: string? }
+export type Gear = { owned: { [string]: boolean }, worn: string?, sword: string? }
 -- `token` numbers a player's tries. The server only sends it back, so a late answer can be told from a new one.
 export type Request = { action: "Buy" | "Wear", id: string, token: number }
 export type GearService = {
@@ -72,40 +75,47 @@ local function new(deps: Dependencies): GearService
         if known then
             return known
         end
-        local record: Gear = { owned = {}, worn = nil }
+        local record: Gear = { owned = {}, worn = nil, sword = nil }
         records[userId] = record
         return record
     end
 
     local service = {}
 
-    function service.Buy(player: Player, chestId: string): Result
-        local chest = catalog.chestById(chestId)
+    function service.Buy(player: Player, offerId: string): Result
+        local chest, sword = catalog.chestById(offerId), catalog.swordById(offerId)
+        local offer: Sword? = sword or chest
+        local itemId = if chest then chest.armorId else offerId
         local profile = deps.getProfile(player)
-        if not chest or not profile then
+        if not offer or not profile then
             return fail("Invalid")
         elseif deps.isInRun(player) then
             return fail("InRun")
         end
         local record = recordOf(player)
-        if record.owned[chest.armorId] then
+        if record.owned[itemId] then
             return fail("Owned")
-        elseif profile.gold < chest.price then
+        elseif profile.gold < offer.price then
             return fail("NotEnoughGold")
         end
-        local paid = deps.applyGrant(player, "Gold", chest.price, "chest:" .. chest.id, function(latest)
-            latest.gold -= chest.price
+        local paid = deps.applyGrant(player, "Gold", offer.price, (if sword then "sword:" else "chest:") .. offerId, function(latest)
+            latest.gold -= offer.price
         end)
         if not paid.ok then
             return fail(if paid.reason == "Duplicate" then "Owned" else "Invalid")
         end
-        record.owned[chest.armorId] = true
-        record.worn = chest.armorId
-        return { ok = true, armorId = chest.armorId }
+        record.owned[itemId] = true
+        if sword then
+            record.sword = itemId
+        else
+            record.worn = itemId
+        end
+        return { ok = true, armorId = itemId }
     end
 
     function service.Wear(player: Player, armorId: string): Result
-        if not catalog.armor[armorId] or not deps.getProfile(player) then
+        local sword = catalog.swordById(armorId)
+        if not (catalog.armor[armorId] or sword) or not deps.getProfile(player) then
             return fail("Invalid")
         elseif deps.isInRun(player) then
             return fail("InRun")
@@ -114,18 +124,23 @@ local function new(deps: Dependencies): GearService
         if not record.owned[armorId] then
             return fail("NotOwned")
         end
-        record.worn = armorId
+        if sword then
+            record.sword = armorId
+        else
+            record.worn = armorId
+        end
         return { ok = true, armorId = armorId }
     end
 
     function service.Get(player: Player): Gear
         local record = recordOf(player)
-        return { owned = table.clone(record.owned), worn = record.worn }
+        return { owned = table.clone(record.owned), worn = record.worn, sword = record.sword }
     end
 
     function service.GetBoost(player: Player): Boost
         local profile = deps.getProfile(player)
-        return catalog.boost(if profile then profile.level else 1, recordOf(player).worn)
+        local record = recordOf(player)
+        return catalog.boost(if profile then profile.level else 1, record.worn, record.sword)
     end
 
     return service
