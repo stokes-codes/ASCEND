@@ -1,7 +1,11 @@
 -- Run: luau tests/cutscene.luau
--- The camera path of the Floor 1 reveal, in studs from the player's entrance: +x right, +y up, -z into the room.
+-- The camera paths of the short scenes. Floor 1 is in studs from the player's entrance: +x right, +y up, -z into the room.
 local CutsceneShots = require("../src/client/Effects/CutsceneShots") :: any
+local EnemyClips = require("../src/client/Effects/EnemyClips") :: any
+local FloorPlans = require("../src/server/Tower/FloorPlans") :: any
+local Future = require("../src/server/Enemies/FutureTuning") :: any
 local Layout = require("../src/server/Art/Layout") :: any
+local PlayerClips = require("../src/client/Effects/PlayerClips") :: any
 
 local count, failures = 0, {}
 local function test(name: string, run: () -> ())
@@ -86,6 +90,161 @@ test("it ends behind the player, looking the way they face", function()
     local at, look = CutsceneShots.sample(scene, CutsceneShots.duration(scene) - 0.001)
     check(math.abs(at.x) < 0.5 and at.z > 3, "behind")
     check(look.z < -5 and math.abs(look.x) < 0.5, "facing in")
+end)
+
+-- Visits every frame of a scene.
+local function every(shots: any, visit: (at: vector, look: vector, time: number) -> ())
+    for frame = 0, math.floor(CutsceneShots.duration(shots) / FRAME) - 1 do
+        local at, look = CutsceneShots.sample(shots, frame * FRAME)
+        visit(at, look, frame * FRAME)
+    end
+end
+-- The nearest the line of sight comes to a standing body, seen from above.
+local function clearance(at: vector, look: vector, x: number, z: number): number
+    local wayX, wayZ = look.x - at.x, look.z - at.z
+    local part = math.clamp(((x - at.x) * wayX + (z - at.z) * wayZ) / (wayX * wayX + wayZ * wayZ), 0, 1)
+    return math.sqrt((at.x + wayX * part - x) ^ 2 + (at.z + wayZ * part - z) ^ 2)
+end
+
+-- From its feet: +x its right, -z the way it faces, which is towards the entrance.
+test("the Sentinel's scene is over exactly when it may fight, and no longer than 3 s", function()
+    local well = CutsceneShots.SentinelWell
+    local seconds = CutsceneShots.duration(well.shots)
+    check(seconds <= 3, `{seconds} s`)
+    check(math.abs(well.from + seconds - Future.HollowSentinel.rise) < 1e-6, "ends with the rise")
+    check(well.from < EnemyClips.ENTRANCES.SentinelRise.lights, "shows its chest light up")
+end)
+test("the Sentinel's camera stays in the room, off the pillars and out of the body", function()
+    local plan = FloorPlans[5]
+    local spawn = plan.spawns[1]
+    every(CutsceneShots.SentinelWell.shots, function(at, look, time)
+        local x, z = spawn[1] - at.x, spawn[3] - at.z
+        local label = string.format("%.2f s at %.1f, %.1f, %.1f", time, x, at.y, z)
+        check(at.y > 0.8 and at.y < 14, "height " .. label)
+        check(at.z < -6, "too close " .. label)
+        for _, solid in plan.solids do
+            if solid.name ~= "Floor" then
+                local inside = math.abs(x - solid.at[1]) < solid.size[1] / 2 + 1 and math.abs(z - solid.at[3]) < solid.size[3] / 2 + 1
+                check(not inside, solid.name .. " " .. label)
+            end
+        end
+        local offset = look - at
+        check(math.abs(offset.y) / vector.magnitude(offset) < 0.8, "too steep " .. label)
+        check(clearance(at, look, 0, 0) < 2, "looks past it " .. label)
+    end)
+end)
+
+-- The opening is in studs from the middle of the Sanctuary's floor, -z towards the gate.
+local opening = CutsceneShots.Opening
+local home = Layout.sanctuary
+local fallen = home.spawnPadOffset
+test("the opening puts the player where the server's pad is", function()
+    check(opening.pad.x == fallen.x and opening.pad.z == fallen.z, "pad")
+end)
+test("the opening is short, in the room and never inside somebody", function()
+    local seconds = CutsceneShots.duration(opening.shots)
+    check(seconds >= 10 and seconds <= 17, `{seconds} s`)
+    every(opening.shots, function(at, look, time)
+        local label = string.format("%.2f s at %.1f, %.1f, %.1f", time, at.x, at.y, at.z)
+        check(math.abs(at.x) < home.width / 2 - 2 and math.abs(at.z) < home.depth / 2 - 2, "wall " .. label)
+        check(at.y > 1 and at.y < 12, "height " .. label)
+        local offset = look - at
+        check(math.abs(offset.y) / vector.magnitude(offset) < 0.8, "too steep " .. label)
+        local x, z = CutsceneShots.keeperAt(time)
+        check((at.x - x) ^ 2 + (at.z - z) ^ 2 > 1.8 ^ 2, "in the Keeper " .. label)
+        check(at.y > 7 or (at.x - fallen.x) ^ 2 + (at.z - fallen.z) ^ 2 > 2.5 ^ 2, "in the player " .. label)
+    end)
+end)
+test("nobody hides the Keeper while they speak, nor the gate at the end", function()
+    local cut2 = opening.shots[1].seconds
+    local cut3 = cut2 + opening.shots[2].seconds
+    local cut4 = cut3 + opening.shots[3].seconds
+    every(opening.shots, function(at, look, time)
+        local label = string.format("%.2f s", time)
+        local x, z = CutsceneShots.keeperAt(time)
+        if time >= cut2 and time < cut3 then
+            check(clearance(at, vector.create(x, 0, z), fallen.x, fallen.z) > 2.4, "the player hides the Keeper " .. label)
+            local toKeeper, ahead = math.atan2(x - at.x, at.z - z), math.atan2(look.x - at.x, at.z - look.z)
+            check(math.abs(math.deg(toKeeper - ahead)) < 30, "the Keeper is out of the picture " .. label)
+        elseif time >= cut4 + FRAME then
+            -- Over the player's head, or past them.
+            local rise = (look.y - at.y) / (at.z - look.z)
+            local over = at.y + rise * (at.z - fallen.z) > 6.2
+            check(over or clearance(at, look, fallen.x, fallen.z) > 2.4, "the player hides the gate " .. label)
+        end
+    end)
+end)
+test("the Keeper walks in from their own place, and stops in front of the player", function()
+    local x, z = CutsceneShots.keeperAt(0)
+    check(x == home.keeperOffset.x and z == home.keeperOffset.z, "starts at home")
+    local lastX, lastZ = x, z
+    for frame = 1, math.floor(CutsceneShots.duration(opening.shots) / FRAME) do
+        x, z = CutsceneShots.keeperAt(frame * FRAME)
+        local speed = math.sqrt((x - lastX) ^ 2 + (z - lastZ) ^ 2) / FRAME
+        check(speed < 8, `walks {speed} studs a second`)
+        lastX, lastZ = x, z
+    end
+    local distance = math.sqrt((x - fallen.x) ^ 2 + (z - fallen.z) ^ 2)
+    check(distance > 4 and distance < 9, `stops {distance} studs away`)
+    check(z < fallen.z, "in front")
+    -- The second picture shows them standing there.
+    local arrived = opening.shots[1].seconds
+    local nearX, nearZ = CutsceneShots.keeperAt(arrived)
+    check((nearX - x) ^ 2 + (nearZ - z) ^ 2 < 2.5 ^ 2, "is nearly there by then")
+end)
+test("every line can be read, and is said by somebody", function()
+    local seconds = CutsceneShots.duration(opening.shots)
+    local before = 0
+    for index, line in opening.lines do
+        local nextAt = if opening.lines[index + 1] then opening.lines[index + 1].at else seconds
+        check(line.at >= before, "order")
+        check(line.ends <= nextAt, `line {index} runs into the next one`)
+        local words = select(2, string.gsub(line.text, "%S+", ""))
+        check(line.ends - line.at >= 0.8 + words * 0.2, `line {index} is gone too soon`)
+        check(line.speaker == "Keeper" or line.speaker == "You", "speaker")
+        check(CutsceneShots.lineAt(opening.lines, line.at + 0.01) == line, `line {index} shows`)
+        before = line.ends
+    end
+    check(CutsceneShots.lineAt(opening.lines, 0) == nil, "starts in silence")
+    check(CutsceneShots.lineAt(opening.lines, opening.lines[1].ends + 0.01) == nil, "a pause is empty")
+end)
+test("the opening begins in the dark and is bright before the first cut", function()
+    check(CutsceneShots.darkness(0) == 1, "dark")
+    check(CutsceneShots.darkness(opening.shots[1].seconds - 1) == 0, "bright")
+    local last = 1
+    for frame = 0, 300 do
+        local dark = CutsceneShots.darkness(frame * FRAME)
+        check(dark <= last, "never gets darker again")
+        last = dark
+    end
+end)
+test("the player is on their feet before the camera shows their face", function()
+    check(PlayerClips.seconds("Arise") <= opening.shots[1].seconds + opening.shots[2].seconds, "stands up in time")
+end)
+test("reduced motion shows the same pictures without a moving camera", function()
+    local last: vector? = nil
+    local places = 0
+    for frame = 0, math.floor(CutsceneShots.duration(opening.shots) / FRAME) - 1 do
+        local at = CutsceneShots.sample(opening.shots, frame * FRAME, true)
+        if at ~= last then
+            places += 1
+            last = at
+        end
+    end
+    check(places == #opening.shots, `{places} pictures`)
+    check(CutsceneShots.sample(opening.shots, CutsceneShots.duration(opening.shots), true) == nil, "ends")
+end)
+test("only somebody who never played sees the opening", function()
+    local fresh = { level = 1, xp = 0, gold = 0 }
+    check(CutsceneShots.isNewcomer(fresh), "new")
+    for key, value in { level = 2, xp = 5, gold = 10, powerId = "Flame" } :: { [string]: any } do
+        local known: any = table.clone(fresh)
+        known[key] = value
+        check(not CutsceneShots.isNewcomer(known), `{key} {value}`)
+    end
+    for _, broken in { 5, {}, { level = "1", xp = 0, gold = 0 } } :: { any } do
+        check(not CutsceneShots.isNewcomer(broken), "broken data")
+    end
 end)
 
 if #failures > 0 then

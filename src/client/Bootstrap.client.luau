@@ -50,7 +50,7 @@ local GateController = require(script.Parent.Controllers.GateController)
 local combat = CombatController.new()
 local ui = Slice0UI.new(combat)
 local audio = AudioController.new()
-local cutscene = CutsceneController.new()
+local cutscene = CutsceneController.new(combat.arise, combat.settle)
 local floors = FloorController.new()
 local gates = GateController.new(audio.enterPortal)
 

@@ -17,6 +17,7 @@ local POSES = {
     VaultWarden = { "Idle", "WardenSlam", "WardenSweep", "WardenGuard", "WardenRecover" },
     HollowSentinel = {
         "Idle", "SentinelCleave", "SentinelPulse", "SentinelGlyph", "SentinelRush", "SentinelRecover", "SentinelKneel",
+        "SentinelRise",
     },
 }
 local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6 }

@@ -1,5 +1,6 @@
 --!strict
--- Whole-body moves of the player: how a killing blow makes them stagger, and the win that ends a run.
+-- Whole-body moves of the player: how a killing blow makes them stagger, the win that ends a run, and how they wake up
+-- in the Sanctuary.
 -- Degrees per joint and no Roblox instances. Positive pitch leans the body back and swings a limb forward, positive yaw
 -- turns left, positive roll tips left. A knee bends with negative pitch, an elbow with positive pitch.
 -- Nobody writes ankles or how far the body sinks: `plant` works them out, so a foot or a knee is always on the floor.
@@ -31,6 +32,12 @@ local STANCE: { [string]: Angles } = {
     Waist = { 6, 0, 0 }, Neck = { 8, 0, 0 },
     LeftShoulder = { 10, 0, -16 }, RightShoulder = { 14, 0, 16 }, LeftElbow = { 34, 0, 0 }, RightElbow = { 34, 0, 0 },
     LeftHip = { 6, 0, -8 }, RightHip = { -6, 0, 8 }, LeftKnee = { -6, 0, 0 }, RightKnee = { -6, 0, 0 },
+}
+
+local FALLEN: { [string]: Angles } = {
+    Root = { -8, 0, 0 }, Waist = { -36, 0, 0 }, Neck = { -34, 0, 0 },
+    LeftShoulder = { 34, 0, -8 }, RightShoulder = { 34, 0, 8 }, LeftElbow = { 14, 0, 0 }, RightElbow = { 14, 0, 0 },
+    LeftHip = { 8, 0, -6 }, LeftKnee = { -100, 0, 0 }, RightHip = { 8, 0, 6 }, RightKnee = { -100, 0, 0 },
 }
 
 local CLIPS: { [string]: Clip } = {
@@ -132,7 +139,38 @@ local CLIPS: { [string]: Clip } = {
         }),
         key(3.9, "smooth", STANCE),
     },
-    -- The same win with reduced motion.
+    -- The opening: on both knees in the dark, a slow breath, the head finds the light, one foot, then up.
+    Arise = {
+        key(0, "smooth", FALLEN),
+        key(1.6, "smooth", {
+            Root = { -6, 0, 0 }, Waist = { -26, 0, 0 }, Neck = { -30, 0, 0 },
+            LeftShoulder = { 26, 0, -8 }, RightShoulder = { 26, 0, 8 }, LeftElbow = { 16, 0, 0 }, RightElbow = { 16, 0, 0 },
+            LeftHip = { 6, 0, -6 }, LeftKnee = { -98, 0, 0 }, RightHip = { 6, 0, 6 }, RightKnee = { -98, 0, 0 },
+        }),
+        key(3.0, "smooth", FALLEN),
+        key(4.4, "smooth", {
+            Root = { -4, 0, 0 }, Waist = { -14, 4, 0 }, Neck = { 16, 14, 0 },
+            LeftShoulder = { 20, 0, -8 }, RightShoulder = { 20, 0, 8 }, LeftElbow = { 18, 0, 0 }, RightElbow = { 18, 0, 0 },
+            LeftHip = { 4, 0, -6 }, LeftKnee = { -96, 0, 0 }, RightHip = { 4, 0, 6 }, RightKnee = { -96, 0, 0 },
+        }),
+        key(6.2, "smooth", {
+            Root = { -4, 0, 0 }, Waist = { -14, 4, 0 }, Neck = { 20, 14, 0 },
+            LeftShoulder = { 22, 0, -8 }, RightShoulder = { 20, 0, 8 }, LeftElbow = { 18, 0, 0 }, RightElbow = { 18, 0, 0 },
+            LeftHip = { 4, 0, -6 }, LeftKnee = { -96, 0, 0 }, RightHip = { 4, 0, 6 }, RightKnee = { -96, 0, 0 },
+        }),
+        key(7.0, "smooth", {
+            Root = { -6, 0, 0 }, Waist = { -20, 4, 0 }, Neck = { 14, 8, 0 },
+            LeftShoulder = { 56, 0, 2 }, RightShoulder = { 20, 0, 12 }, LeftElbow = { 46, 0, 0 }, RightElbow = { 24, 0, 0 },
+            LeftHip = { 92, 0, -4 }, LeftKnee = { -122, 0, 0 }, RightHip = { 4, 0, 6 }, RightKnee = { -94, 0, 0 },
+        }),
+        key(7.9, "smooth", {
+            Root = { -10, 0, 0 }, Waist = { -14, 4, 0 }, Neck = { 16, 6, 0 },
+            LeftShoulder = { 34, 0, -8 }, RightShoulder = { 6, 0, 14 }, LeftElbow = { 40, 0, 0 }, RightElbow = { 30, 0, 0 },
+            LeftHip = { 44, 0, -6 }, LeftKnee = { -56, 0, 0 }, RightHip = { 0, 0, 6 }, RightKnee = { -42, 0, 0 },
+        }),
+        key(9.0, "smooth", STANCE),
+    },
+    -- The same win, or the same waking up, with reduced motion.
     Calm = { key(0.5, "smooth", STANCE) },
 }
 

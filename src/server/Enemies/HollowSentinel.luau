@@ -1,6 +1,6 @@
 --!strict
--- HollowSentinel behavior: three phases by health, a kneel between them, and one warned attack at a time. Decides
--- only, like HollowStalker. An attack keeps the direction it had when its tell started.
+-- HollowSentinel behavior: it gets up, then three phases by health, a kneel between them, and one warned attack at a
+-- time. Decides only, like HollowStalker. An attack keeps the direction it had when its tell started.
 local HitShape = require("../Combat/HitShape")
 local Reach = require("./Reach")
 local Tuning = require("./FutureTuning").HollowSentinel
@@ -8,7 +8,7 @@ local Tuning = require("./FutureTuning").HollowSentinel
 export type Pose = { position: vector, facing: vector }
 export type AttackId = "SentinelCleave" | "SentinelPulse" | "SentinelGlyph" | "SentinelRush"
 export type TellId = AttackId | "SentinelRecover"
-export type PoseId = TellId | "Idle" | "SentinelKneel"
+export type PoseId = TellId | "Idle" | "SentinelRise" | "SentinelKneel"
 export type Body = {
     isPathClear: (from: vector, to: vector) -> boolean,
     chase: (enemyId: string, position: vector, speed: number) -> (),
@@ -30,7 +30,10 @@ export type Senses = {
     tell: (enemyId: string, tellId: TellId, duration: number, center: vector?) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
 }
-type Stage = "Waiting" | "Hunting" | "Warning" | "Rushing" | "Recover" | "Kneel"
+-- While it gets up it turns only for a player who is somewhere else entirely, as after coming through the gate.
+local TURNS_BELOW = 0.5
+
+type Stage = "Rising" | "Waiting" | "Hunting" | "Warning" | "Rushing" | "Recover" | "Kneel"
 export type Sentinel = {
     id: string,
     -- 1 to 3. `duePhase` is the phase its health calls for, reached one kneel at a time.
@@ -47,13 +50,13 @@ export type Sentinel = {
 }
 
 local function new(id: string, senses: Senses, now: number): Sentinel
-    senses.body.pose(id, "Idle")
+    senses.body.pose(id, "SentinelRise")
     return {
         id = id,
         phase = 1,
         duePhase = 1,
-        stage = "Waiting",
-        stageEndsAt = now + Tuning.firstWait,
+        stage = "Rising",
+        stageEndsAt = now + Tuning.rise,
         attack = nil,
         aim = vector.create(0, 0, -1),
         glyph = nil,
@@ -73,9 +76,10 @@ local function phase(sentinel: Sentinel): number
     return sentinel.phase
 end
 
--- The share of a hit that gets through. It takes nothing from the moment a kneel is due until the kneel ends.
+-- The share of a hit that gets through. It takes nothing while it gets up, nor from the moment a kneel is due until the
+-- kneel ends.
 local function damageTaken(sentinel: Sentinel): number
-    return if sentinel.stage == "Kneel" or sentinel.duePhase > sentinel.phase then 0 else 1
+    return if sentinel.stage == "Rising" or sentinel.stage == "Kneel" or sentinel.duePhase > sentinel.phase then 0 else 1
 end
 
 -- Provisional: the docs do not say what a Parry does to it, so it is negated without a stagger, like a Warden hit.
@@ -170,7 +174,11 @@ local function recover(sentinel: Sentinel, senses: Senses, seconds: number, now:
 end
 
 local function advance(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
-    if sentinel.stage == "Warning" and sentinel.attack == "SentinelRush" then
+    if sentinel.stage == "Rising" then
+        sentinel.stage = "Waiting"
+        sentinel.stageEndsAt = now + Tuning.firstWait
+        senses.body.pose(sentinel.id, "Idle")
+    elseif sentinel.stage == "Warning" and sentinel.attack == "SentinelRush" then
         sentinel.stage = "Rushing"
         sentinel.stageEndsAt = now + Tuning.Rush.duration
         sentinel.sweepFrom = pose.position
@@ -227,6 +235,16 @@ local function glyphHits(sentinel: Sentinel, senses: Senses, now: number): boole
     return target ~= nil and vector.magnitude(target - glyph) <= Tuning.Glyph.radius
 end
 
+local function lookUp(sentinel: Sentinel, senses: Senses, pose: Pose)
+    if senses.target then
+        local direction = Reach.flatDirection(pose.position, senses.target, sentinel.aim)
+        if vector.dot(direction, pose.facing) < TURNS_BELOW then
+            sentinel.aim = direction
+            senses.body.face(sentinel.id, direction)
+        end
+    end
+end
+
 -- Moves through at most one stage per step, so a stall can never skip a tell.
 local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     if sentinel.duePhase > sentinel.phase and sentinel.stage ~= "Kneel" then
@@ -237,7 +255,9 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     local isDue = now >= sentinel.stageEndsAt
     local stage: Stage = sentinel.stage
     local damage: number? = nil
-    if stage == "Rushing" and rushHits(sentinel, target, pose.position) then
+    if stage == "Rising" then
+        lookUp(sentinel, senses, pose)
+    elseif stage == "Rushing" and rushHits(sentinel, target, pose.position) then
         damage = Tuning.Rush.damage
     elseif stage == "Warning" and isDue and target then
         damage = strikeDamage(sentinel, target, pose.position)

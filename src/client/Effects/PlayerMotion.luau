@@ -2,7 +2,7 @@
 -- What your own body adds to the normal Roblox animations: leaning into a run, a raised guard in a fight, a held
 -- Block brace, a Parry window, the dive of a dodge, the absorb of a blocked hit, the jolt of an open hit, idle
 -- breathing, a combat-enter ready-up, a Sanctuary power attune, a stunned sway, a guard-break recoil, and the
--- floor-cleared / checkpoint flourish, and the win that ends a run. Degrees per joint, no Roblox instances. CombatPose still draws the attacks.
+-- floor-cleared / checkpoint flourish, the win that ends a run, and the waking up of the opening. Degrees per joint, no Roblox instances. CombatPose still draws the attacks.
 -- CombatController writes these offsets on Motor6D.Transform. Death stays with the defeat owner.
 local MotionMath = require("./MotionMath")
 local PlayerClips = require("./PlayerClips")
@@ -46,7 +46,7 @@ local STAND_EPS = 0.08
 
 -- Positive pitch raises an arm or leans the body back. Positive yaw turns left, positive roll tips left.
 export type Joint = { pitch: number, yaw: number, roll: number }
-export type Cue = "None" | "Floor" | "Checkpoint" | "Victory"
+export type Cue = "None" | "Floor" | "Checkpoint" | "Victory" | "Arise"
 export type Beat = "None" | "Brace" | "Surge" | "Settle" | "Hold"
 export type State = {
     pitch: number,
@@ -64,6 +64,8 @@ export type State = {
     cueWeight: number,
     -- Time since the clear, also while the pose waits for the player to stand still.
     cueSince: number,
+    -- The scene that asked for the pose is over.
+    cueEnds: boolean,
     runId: string?,
     floor: number?,
     phase: string?,
@@ -172,6 +174,7 @@ local function new(): State
         cueFloor = 0,
         cueWeight = 0,
         cueSince = 0,
+        cueEnds = false,
         runId = nil,
         floor = nil,
         phase = nil,
@@ -218,6 +221,7 @@ local function clearCue(state: State)
     state.cueFloor = 0
     state.cueWeight = 0
     state.cueSince = 0
+    state.cueEnds = false
     clearJoints(state.cuePose)
     clearJoints(state.bracePose)
     clearJoints(state.surgePose)
@@ -430,8 +434,8 @@ local function writeCheckpointKeys(state: State, floor: number, reduced: boolean
 end
 
 local function cueDuration(cue: Cue): number
-    if cue == "Victory" then
-        return PlayerClips.seconds("Victory")
+    if cue == "Victory" or cue == "Arise" then
+        return PlayerClips.seconds(cue)
     end
     return if cue == "Checkpoint" then CHECKPOINT_SECONDS else FLOOR_SECONDS
 end
@@ -466,8 +470,8 @@ local function sampleCue(state: State, reduced: boolean)
         writeFloorKeys(state, reduced)
     elseif cue == "Checkpoint" then
         writeCheckpointKeys(state, state.cueFloor, reduced)
-    elseif cue == "Victory" then
-        PlayerClips.sample(state.cuePose, if reduced then "Calm" else "Victory", state.cueAge)
+    elseif cue == "Victory" or cue == "Arise" then
+        PlayerClips.sample(state.cuePose, if reduced then "Calm" else cue, state.cueAge)
         return
     else
         clearJoints(state.cuePose)
@@ -511,6 +515,23 @@ local function cueAdvance(state: State, floor: number, endsRun: boolean?)
     state.cueSince = 0
     state.cueFloor = floor
     state.cueWeight = 1
+end
+
+-- The opening scene. The body is on its knees from the first frame. False when it cannot be shown now.
+local function arise(state: State): boolean
+    if state.dead or (state.phase ~= nil and state.phase ~= "Defeat") then
+        return false
+    end
+    clearCue(state)
+    state.cue = "Arise"
+    state.cueWeight = 1
+    return true
+end
+
+local function settle(state: State)
+    if state.cue == "Arise" then
+        state.cueEnds = true
+    end
 end
 
 -- Reads a RunChanged snapshot. The flourish waits for Cleared / Conquest and never starts in Combat or Boss.
@@ -707,7 +728,7 @@ local function step(state: State, input: Input): ({ [string]: Joint }, { [string
         0
     )
 
-    if input.fighting then
+    if input.fighting or state.cueEnds then
         clearAttune(state)
         if state.cue ~= "None" then
             state.cueWeight = MotionMath.approach(state.cueWeight, 0, deltaTime / CUE_FADE)
@@ -757,6 +778,8 @@ end
 return table.freeze({
     new = new,
     step = step,
+    arise = arise,
+    settle = settle,
     hurt = hurt,
     parried = parried,
     cueAdvance = cueAdvance,

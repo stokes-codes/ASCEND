@@ -40,7 +40,8 @@ return table.freeze({
         phaseAt = table.freeze({ 0.66, 0.33 }),
         kneel = 1.50,
         moveSpeed = 12, -- Provisional.
-        firstWait = 1.0, -- Provisional. Before its first attack.
+        rise = 5.0, -- Provisional. It kneels when the floor begins and gets up. client/Effects/EnemyClips follows this.
+        firstWait = 1.0, -- Provisional. From when it stands to its first attack.
         recover = table.freeze({ 0.90, 0.65, 0.65 }),
         Cleave = table.freeze({ windup = table.freeze({ 0.80, 0.80, 0.60 }), reach = 12, arcDegrees = 120, damage = 20 }),
         Pulse = table.freeze({ windup = 1.10, radius = 14, damage = 22 }),

@@ -89,6 +89,13 @@ local function stage(kind: any, target: vector?, options: any?): any
         return s.tells[#s.tells]
     end
     senses.target = target
+    -- Every other test begins when the Sentinel has got up.
+    if kind == HollowSentinel and not s.kneeling then
+        senses.target = nil
+        s.target = nil
+        s.run(5 + FRAME)
+        s.target, senses.target = target, target
+    end
     return s
 end
 
@@ -441,6 +448,37 @@ local function sentinel(share: number, target: vector, options: any?): any
     end
     return s
 end
+
+test("the Sentinel gets up for five seconds before it fights", function()
+    for _, distance in { 8, 40 } do
+        local s = stage(HollowSentinel, at(0, -distance), { kneeling = true })
+        equal(s.pose, "SentinelRise")
+        s.run(4.9)
+        equal(s.pose, "SentinelRise", "still rising")
+        equal(#s.tells, 0, "no attack")
+        equal(#s.hits, 0, "no hit")
+        equal(s.goal, nil, "no step")
+        equal(HollowSentinel.damageTaken(s.enemy), 0, "takes nothing")
+        s.run(0.15)
+        equal(s.pose, "Idle", "up")
+        equal(HollowSentinel.damageTaken(s.enemy), 1, "can be hurt")
+        s.run(0.8)
+        equal(#s.tells, 0, "a moment to breathe")
+    end
+end)
+
+test("the Sentinel kneels towards the player and does not follow every step", function()
+    local s = stage(HollowSentinel, at(0, 50), { kneeling = true })
+    s.run(0.1)
+    equal(s.facing, at(0, 1), "towards the entrance")
+    s.target = at(20, 50)
+    s.run(1)
+    equal(s.facing, at(0, 1), "keeps still")
+    -- The body can be there before the player is.
+    s.target = at(0, -50)
+    s.run(1)
+    equal(s.facing, at(0, -1), "the player arrived somewhere else")
+end)
 
 test("the Sentinel has 900 health and starts in phase 1", function()
     equal(HollowSentinel.maxHealth, 900)

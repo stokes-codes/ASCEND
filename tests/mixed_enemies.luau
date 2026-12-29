@@ -316,6 +316,10 @@ test("the Sentinel kneels twice and takes nothing while it does", function()
     local a = arena(5)
     local id = a.ids[1]
     local function left(): number return a.service.GetSnapshots("run1")[1].health end
+    equal(a.bodies[id].pose, "SentinelRise")
+    equal(a.service.Enemies.damage(id, 50, a.target), "Hit")
+    equal(left(), 900, "getting up")
+    a.run(5.1)
     a.target = a.bodies[id].position + vector.create(0, 0, 8)
     for _, health in { 590, 290 } do
         equal(a.service.Enemies.damage(id, left() - health, a.target), "Hit")
@@ -336,6 +340,7 @@ end)
 test("one blow cannot skip a phase of the Sentinel", function()
     local a = arena(5)
     local id = a.ids[1]
+    a.run(5.1)
     equal(a.service.Enemies.damage(id, 890, vector.zero), "Hit")
     local kneels, last = 0, nil
     a.run(4, function()
@@ -343,7 +348,7 @@ test("one blow cannot skip a phase of the Sentinel", function()
         if pose == "SentinelKneel" and last ~= pose then kneels += 1 end
         last = pose
         equal(a.service.Enemies.damage(id, 5000), "Hit", "protected")
-        return a.now > 102.9
+        return a.now > 108
     end)
     equal(kneels >= 1, true, "kneels")
     a.run(1)

@@ -382,6 +382,43 @@ local HELD: { [string]: Pose } = {
     },
 }
 
+-- How an enemy enters a floor. `at` is in seconds since it appeared. The server leaves it alone for as long.
+-- `lights` and `lifts` are the moments that EnemyTells draws.
+local KNEELING: Pose = {
+    pitch = -30, drop = 0.5, head = -34, leftArm = 40, leftSpread = -8, rightArm = 70, rightSpread = 6,
+    leftLeg = 46, rightLeg = -50, wrist = -30, dim = 1,
+}
+local function kneeling(changes: Pose): Pose
+    local pose = table.clone(KNEELING)
+    for channel, value in changes do
+        pose[channel] = value
+    end
+    return pose
+end
+local ENTRANCES: { [string]: { seconds: number, lights: number, lifts: number, keys: { Key } } } = {
+    -- A dead statue. The chest catches fire, the head comes up, then it stands and lifts the bar.
+    SentinelRise = { seconds = 5, lights = 2.15, lifts = 4.25,
+        keys = {
+            key(2.1, "smooth", KNEELING),
+            key(2.6, "out", kneeling({ pitch = -25, dim = 0 })),
+            key(3.05, "smooth", kneeling({ pitch = -18, head = 6, dim = 0 })),
+            key(3.85, "smooth", {
+                pitch = -5, yaw = 12, head = 2, headYaw = -10, leftArm = 18, leftSpread = 16, rightArm = 46, rightSpread = 20,
+                leftLeg = 12, rightLeg = -14, wrist = -10,
+            }),
+            key(4.25, "smooth", {
+                pitch = 13, yaw = -8, head = 4, headYaw = 6, leftArm = 24, leftSpread = 34, rightArm = 164, rightSpread = 10,
+                leftLeg = 8, rightLeg = -14, wrist = 0,
+            }),
+            key(4.5, "smooth", {
+                pitch = 14, yaw = -8, head = 5, headYaw = 6, leftArm = 26, leftSpread = 36, rightArm = 167, rightSpread = 10,
+                leftLeg = 8, rightLeg = -14, wrist = 0,
+            }),
+            key(5, "smooth", EMPTY),
+        },
+    },
+}
+
 local function get(name: string): Clip?
     return CLIPS[name]
 end
@@ -425,4 +462,9 @@ local function sample(out: Pose, name: string, stance: Pose, age: number, second
     end
 end
 
-return table.freeze({ CHANNELS = CHANNELS, STANCES = STANCES, HELD = HELD, get = get, sample = sample, write = write })
+local function enter(out: Pose, name: string, stance: Pose, age: number)
+    local keys = ENTRANCES[name].keys
+    along(out, keys, keys[1].pose, math.max(age, 0), stance)
+end
+
+return table.freeze({ ENTRANCES = ENTRANCES, enter = enter, CHANNELS = CHANNELS, STANCES = STANCES, HELD = HELD, get = get, sample = sample, write = write })
