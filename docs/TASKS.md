@@ -505,9 +505,12 @@ handle both phases before activation. Claude owns the Studio play copy.
 The two-player Tower fixture now suspends one payment during the other
 player’s advance, disconnects the waiting player and verifies that a late
 reply cannot move a replacement. The optional B01 wiring fixture also rejects
-a join schedule and runs the retained callback. Only an explicit recovery
-scan after scheduler recovery restores that session. This trigger is tested
-in the fixture only. The future production composition must own the retry.
+two join scheduling attempts and runs retained callbacks. Original Astra
+owns the proposed heartbeat retry in the fake composition. It retries the
+registered owner’s scan after 1s then 2s, caps backoff at 30s and cancels
+on leave. No grant, rejoin or manual scan is needed for the idle player.
+Real runtime wiring and Studio lifecycle tests remain pending. Rerun the
+delayed profile case with U01 once a compatible client is available.
 
 ### C18 Studio handoff after 7ad08de
 

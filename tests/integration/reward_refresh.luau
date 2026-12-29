@@ -18,15 +18,49 @@ do
     end
     assert(publish(one) == false)
     local rejectSchedule, failures, unexpected = true, 0, {}
+    -- Proposed composition for #45. Only ScheduleFailed needs an external
+    -- wakeup. An ordinary storage retry already belongs to RewardRecovery.
+    local owners, pending = {}, {}
     local runtime = require("../../Data/RewardRuntime").new(journal, function(_, job)
         table.insert(timers, job)
         -- Even a retained callback must be inert after the scheduler rejects it.
         if rejectSchedule then error("scheduler unavailable") end
     end, publish, function(uid, reason)
-        if uid == one.UserId and reason == "ScheduleFailed" then
+        if reason == "ScheduleFailed" then
             failures += 1
+            local owner = owners[uid]
+            if owner and not pending[uid] then
+                pending[uid] = { owner = owner, due = now + 1, delay = 1 }
+            end
         else
             table.insert(unexpected, reason)
+        end
+    end)
+    local function join(who)
+        local uid = who.UserId
+        owners[uid], pending[uid] = who, nil
+        return runtime.join(who)
+    end
+    local leaving = players.PlayerRemoving:Connect(function(who)
+        local uid = who.UserId
+        if owners[uid] == who then
+            owners[uid], pending[uid] = nil, nil
+        end
+        runtime.leave(who)
+    end)
+    local retry = heartbeat:Connect(function()
+        for uid, job in pending do
+            if now < job.due then continue end
+            if owners[uid] ~= job.owner or runtime.service.GetProfile(job.owner) then
+                pending[uid] = nil
+                continue
+            end
+            -- Keep the reservation through synchronous ScheduleFailed reports.
+            job.delay = math.min(30, job.delay * 2)
+            job.due = now + job.delay
+            if runtime.recover(uid) and pending[uid] == job then
+                pending[uid] = nil
+            end
         end
     end)
     local function drain()
@@ -43,15 +77,35 @@ do
     })
     publishProfile = assert(session.publishProfile, "missing session refresh callback")
     Lifecycle.boot(session.components)
-    assert(not runtime.join(one) and failures == 1)
+    -- Retire a rejected join before its deadline. A same-ID replacement
+    -- must not inherit that timer or receive a second profile publication.
+    local departing = player()
+    departing.UserId = one.UserId
+    assert(not join(departing) and pending[one.UserId])
+    players.PlayerRemoving.fire(departing)
+    assert(not next(pending))
+    assert(not join(one) and failures == 2)
+    drain()
+    heartbeat.fire()
+    assert(failures == 2 and #timers == 0)
+    now += 1
+    heartbeat.fire()
+    assert(failures == 3 and #timers == 1)
     rejectSchedule = false
-    assert(runtime.join(two))
+    assert(join(two))
     drain()
     assert(runtime.service.GetProfile(one) == nil and runtime.service.GetProfile(two))
     assert(#root.Network.StateChanged.messages == 1 and root.Network.StateChanged.messages[1].owner == two)
-    -- The failed join registered a session, so retry its scan, not the join.
-    assert(runtime.recover(one.UserId))
+    -- No new grant, request, rejoin or manual scan can rescue this idle owner.
+    now += 1.9
+    heartbeat.fire()
+    assert(#timers == 0)
+    now += 0.2
+    heartbeat.fire()
+    heartbeat.fire()
+    assert(#timers == 1 and not next(pending))
     drain()
+    assert(runtime.service.GetProfile(one) and writes == 0)
     local net = root.Network
     local snapshots, runs = net.StateChanged.messages, net.RunChanged.messages
     net.ChoosePower.OnServerEvent.fire(one, {powerId = "Flame"})
@@ -76,7 +130,7 @@ do
     track(replacement)
     players.GetPlayers = function() return {replacement, two} end
     players.PlayerAdded.fire(replacement)
-    assert(runtime.join(replacement))
+    assert(join(replacement))
     runtime.leave(one)
     deferred[#deferred]()
     assert(publish(one) == false and publish(replacement) == false)
@@ -88,9 +142,16 @@ do
     for i = 1, before do assert(snapshots[i].value.gold == 0) end
     assert(runtime.service.GetProfile(two).gold == 0 and runtime.service.GetProfile(one) == nil)
     assert(runs[#runs].value.phase == "Returned")
-    assert(failures == 1 and #unexpected == 0, table.concat(unexpected, ", "))
+    drain()
+    now += 31
+    heartbeat.fire()
+    assert(#timers == 0 and writes == 2 and #snapshots == before + 1)
+    retry:Disconnect()
+    leaving:Disconnect()
+    assert(failures == 3 and #unexpected == 0, table.concat(unexpected, ", "))
     runtime.stop()
     session.disconnectNetwork()
+    print("Idle join recovery passed after two schedule rejections and cancelled stale owner retry")
     print("Delayed B01 refresh passed after Returned and same-owner reconnect without RequestSnapshot")
     return
 end
