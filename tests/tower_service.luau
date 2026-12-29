@@ -10,7 +10,10 @@ local failures: { string } = {}
 local count = 0
 local function test(name: string, body: () -> ())
     count += 1
-    local ok, err = pcall(body)
+    local ok, err = pcall(function()
+        body()
+        return true
+    end)
     if not ok then
         table.insert(failures, name .. "\n    " .. tostring(err))
     end
@@ -37,7 +40,7 @@ local FRAME = 1 / 60
 local function tower(options: any?): any
     local t: any = {
         now = 100, calls = {}, sent = {}, grants = {}, returned = {}, failed = {}, enemies = {}, ids = 0,
-        onGrant = function() end, afterReturn = function() end,
+        onClear = function() end, onGrant = function() end, afterReturn = function() end,
         power = "Flame", loaded = true, combatReady = true,
         -- Slice 0 ends after Floor 1.
         lastFloor = 1, gate = "Waiting",
@@ -87,7 +90,10 @@ local function tower(options: any?): any
                 call(`enemies {encounterId} {floor} {seed}`)
                 return t.spawnResult
             end,
-            ClearEncounter = function(encounterId: string) call(`clear {encounterId}`) end,
+            ClearEncounter = function(encounterId: string)
+                call(`clear {encounterId}`)
+                t.onClear(encounterId)
+            end,
         },
         getSnapshots = function(_encounterId: string) return table.clone(t.enemies) end,
         getPower = function(_player: any) return t.power end,
@@ -265,7 +271,7 @@ test("a clear ends combat at once and grants 48 XP and 40 Gold once", function()
     t.service.OnEncounterCleared(id)
     equal(t.count(`unbind Ada {id}`), 1)
     equal(t.count(`clear {id}`), 1)
-    equal(last(t).phase, "Cleared")
+    equal(last(t).phase, "Securing")
     -- The grant may wait on other services, so it never runs inside the combat step that got the kill.
     equal(#t.grants, 0)
     t.play(110)
@@ -295,6 +301,8 @@ test("only a win carries the time of the automatic return, and resending keeps i
     equal(last(t).returnsAt, nil)
     t.play(103)
     t.service.OnEncounterCleared(id)
+    equal(last(t).phase, "Securing")
+    t.service.Step()
     equal(last(t).phase, "Cleared")
     equal(last(t).returnsAt, t.now + 5)
     local deadline = last(t).returnsAt
@@ -314,6 +322,8 @@ test("Skip returns a winner at once, only once, and still pays the reward", func
     local t = tower()
     local id = t.begin()
     t.service.OnEncounterCleared(id)
+    equal(last(t).phase, "Securing")
+    t.service.Step()
     accepted(t.service.SkipReturn(t.player, "run1"))
     equal(t.count("spawn Ada"), 1)
     equal(t.count(`close {id}`), 1)
@@ -349,6 +359,8 @@ test("Skip only works for the owner of that run", function()
     end
     refused(t.service.SkipReturn(t.player, nil), "Invalid")
     equal(t.count("spawn"), 0)
+    equal(last(t).phase, "Securing")
+    t.service.Step()
     accepted(t.service.SkipReturn(t.other, "run2"))
     equal(t.count("spawn Bo"), 1)
     equal(t.count("spawn Ada"), 0)
@@ -356,6 +368,8 @@ end)
 test("a late Skip from an earlier run does not end the next one", function()
     local t = tower()
     t.service.OnEncounterCleared(t.begin())
+    equal(last(t).phase, "Securing")
+    t.service.Step()
     accepted(t.service.SkipReturn(t.player, "run1"))
     t.service.OnEncounterCleared(t.begin())
     refused(t.service.SkipReturn(t.player, "run1"), "Invalid")
@@ -427,7 +441,10 @@ test("a reward that cannot be paid never holds the player, and is retried until 
     local t = tower({ grantResult = { ok = false, reason = "Unavailable" } })
     local id = t.begin()
     t.service.OnEncounterCleared(id)
-    t.play(105.1)
+    t.play(109.9)
+    equal(t.count("spawn"), 0)
+    t.play(110.1)
+    equal(last(t).phase, "Returned")
     equal(t.count("spawn"), 1)
     t.play(200)
     -- 1 s, then twice as long each time, up to 30 s.
@@ -482,7 +499,8 @@ test("an unpaid reward can still be completed after the return, once", function(
     local id = t.begin()
     t.service.OnEncounterCleared(id)
     refused(t.service.CompleteFloor(t.player, id), "Unavailable")
-    accepted(t.service.SkipReturn(t.player, "run1"))
+    refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
+    t.play(110.1)
     t.begin()
     refused(t.service.CompleteFloor({ name = "Bo" }, id), "Invalid")
     t.grantResult = { ok = true }
@@ -533,8 +551,54 @@ local function pauseInGrant(t: any): (any, () -> ())
         coroutine.yield()
     end
     coroutine.wrap(t.service.Step)()
-    return t.grants[1].player, function() coroutine.resume(paused) end
+    return t.grants[1].player, function()
+        assert(coroutine.resume(paused))
+        assert(coroutine.status(paused) == "dead")
+    end
 end
+test("a pending save cannot be skipped or start the countdown, even on replay", function()
+    local t = tower()
+    t.service.OnEncounterCleared(t.begin())
+    local _, resume = pauseInGrant(t)
+    t.play(106)
+    t.service.Publish(t.player)
+    equal(last(t).phase, "Securing")
+    equal(last(t).returnsAt, nil)
+    refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
+    resume()
+    equal(last(t).phase, "Cleared")
+    equal(last(t).returnsAt, t.now + 5)
+    t.play(110.99)
+    equal(#t.returned, 0)
+    t.play(111.1)
+    equal(#t.returned, 1)
+end)
+test("late success cannot show victory over a replacement run", function()
+    local t = tower()
+    t.service.OnEncounterCleared(t.begin())
+    local _, resume = pauseInGrant(t)
+    t.play(110.1)
+    equal(last(t).phase, "Returned")
+    local nextId = t.begin()
+    resume()
+    equal(last(t).encounterId, nextId)
+    equal(last(t).phase, "Combat")
+    equal(#t.grants, 1)
+end)
+test("an ambiguous or malformed response never confirms a win", function()
+    local invalid: { any } = { { ok = "yes" }, { reason = "Duplicate" }, { ok = false, reason = "Unavailable" } }
+    for _, answer in invalid do
+        local t = tower({ grantResult = answer })
+        t.service.OnEncounterCleared(t.begin())
+        t.service.Step()
+        equal(last(t).phase, "Securing")
+        equal(last(t).returnsAt, nil)
+        t.grantResult = { ok = false, reason = "Duplicate" }
+        t.play(101.1)
+        equal(last(t).phase, "Cleared")
+        equal(#t.grants, 2)
+    end
+end)
 test("leaving while a grant is in flight never respawns the player", function()
     local t = tower()
     t.service.OnEncounterCleared(t.begin())
@@ -594,6 +658,8 @@ test("a clear after defeat, or a defeat after a clear, changes nothing", functio
     id = t.begin()
     t.service.OnEncounterCleared(id)
     t.service.OnPlayerDefeated(t.player, id)
+    equal(last(t).phase, "Securing")
+    t.service.Step()
     equal(last(t).phase, "Cleared")
 end)
 test("a defeat for another encounter is ignored", function()
@@ -684,6 +750,9 @@ test("a win below the last floor leads to the next one, in the same run", functi
     local t = tower({ lastFloor = 5, gate = "Through" })
     local first = t.begin()
     t.service.OnEncounterCleared(first)
+    equal(last(t).phase, "Securing")
+    equal(last(t).returnsAt, nil)
+    t.service.Step()
     equal(last(t).phase, "Cleared")
     -- No countdown to Sanctuary, so the HUD offers no Skip.
     equal(last(t).returnsAt, nil)
@@ -715,6 +784,9 @@ test("each floor pays its own reward once, and the last one goes home", function
         equal(last(t).phase, "Combat")
         equal(last(t).floor, floor)
         t.service.OnEncounterCleared(last(t).encounterId)
+        equal(last(t).phase, "Securing")
+        equal(last(t).returnsAt, nil)
+        t.service.Step()
         equal(last(t).returnsAt, if floor == 5 then t.now + 5 else nil)
         t.play(t.now + 6)
         equal(#t.grants, floor)
@@ -759,13 +831,23 @@ local function goesHome(t: any)
     accepted(t.service.BeginRun(t.player, "Solo"))
     equal(last(t).floor, 1)
 end
+local function unpaidReturn(t: any)
+    equal(last(t).phase, "Securing")
+    equal(#t.returned, 0)
+    t.play(110.1)
+    equal(last(t).phase, "Returned")
+    equal(last(t).returnsAt, nil)
+    equal(t.count("gate"), 0)
+    equal(t.count("open"), t.count("close"))
+    equal(#t.returned, 1)
+end
 test("an unpaid win does not lead further up, and the reward stays owed", function()
     local t = tower({ lastFloor = 5, gate = "Through", grantResult = { ok = false, reason = "Unavailable" } })
     local id = t.begin()
     t.service.OnEncounterCleared(id)
     t.play(105.4)
     equal(t.count("open"), 1)
-    goesHome(t)
+    unpaidReturn(t)
     t.grantResult = { ok = true }
     t.play(140)
     equal(t.grants[#t.grants].id, id)
@@ -847,6 +929,69 @@ test("a floor whose gate was used goes up by the timer, also in a later run", fu
     equal(last(t).floor, 2)
     equal(t.count("gate"), 2)
 end)
+test("a suspended owner cannot stall a peer or advance a rejoined player", function()
+    local t = tower({ lastFloor = 5, gate = "Through" })
+    local departed = t.player
+    departed.UserId = 101
+    t.other = { name = "Bo", UserId = 202 }
+    local first, second = t.begin(), t.begin(t.other)
+    t.service.OnEncounterCleared(first)
+    local _, resume = pauseInGrant(t)
+    t.service.OnEncounterCleared(second)
+    t.service.Step()
+    t.play(105.4)
+    equal(t.service.Publish(t.other), true)
+    equal(last(t).floor, 2)
+    local peerId = last(t).encounterId
+    equal(t.service.Publish(departed), true)
+    equal(last(t).phase, "Securing")
+    t.service.HandlePlayerLeaving(departed)
+    t.player = { name = "Ada", UserId = 101 }
+    local replacementId = t.begin()
+    local countBefore = #t.sent
+    resume()
+    equal(#t.sent, countBefore)
+    t.play(112)
+    equal(t.service.Publish(t.player), true)
+    equal(last(t).encounterId, replacementId)
+    equal(last(t).phase, "Combat")
+    equal(t.service.Publish(t.other), true)
+    equal(last(t).encounterId, peerId)
+    equal(t.count("gate"), 1)
+    equal(#t.grants, 2)
+    equal(t.grants[1].id, first)
+    equal(t.grants[2].id, second)
+    equal(#t.returned, 0)
+end)
+test("a replacement body cannot inherit the timed replay", function()
+    local t = tower({ lastFloor = 5, gate = "Through" })
+    t.service.OnEncounterCleared(t.begin())
+    t.play(105.4)
+    t.service.OnPlayerDefeated(t.player, last(t).encounterId)
+    t.play(108)
+    t.service.OnEncounterCleared(t.begin())
+    t.play(111.9)
+    t.gate = "Gone"
+    t.play(112.2)
+    equal(#t.returned, 2)
+    equal(t.count("open"), 3)
+    equal(#t.grants, 2)
+end)
+test("delayed settlement starts the inter-floor clock and never exposes Skip", function()
+    local t = tower({ lastFloor = 5, gate = "Through" })
+    t.service.OnEncounterCleared(t.begin())
+    local _, resume = pauseInGrant(t)
+    t.play(106)
+    equal(last(t).phase, "Securing")
+    resume()
+    equal(last(t).phase, "Cleared")
+    refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
+    t.play(109.99)
+    equal(t.count("gate"), 0)
+    t.play(111.4)
+    equal(last(t).floor, 2)
+    equal(#t.grants, 1)
+end)
 test("a gate that was never used stays new, and every player has their own", function()
     local t = tower({ lastFloor = 5 })
     t.other = { name = "Bo" }
@@ -906,7 +1051,7 @@ test("an unpaid win opens no gate", function()
     t.service.OnEncounterCleared(t.begin())
     t.play(104.1)
     equal(t.count("gate"), 0)
-    goesHome(t)
+    unpaidReturn(t)
 end)
 test("leaving at the gate closes the arena, and a rejoined player starts new", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
@@ -937,6 +1082,9 @@ test("a floor with a living boss is a Boss phase, and its win still counts down"
     equal(last(t).boss.maxHealth, 900)
     t.enemies = {}
     t.service.OnEncounterCleared(id)
+    equal(last(t).phase, "Securing")
+    equal(last(t).returnsAt, nil)
+    t.service.Step()
     equal(last(t).phase, "Cleared")
     equal(last(t).boss, nil)
     equal(last(t).returnsAt, t.now + 5)
@@ -1048,7 +1196,7 @@ test("a hit still in its latency grace cannot kill the player after the clear", 
     for _, id in g.order do
         g.enemies.Enemies.damage(id, 60)
     end
-    equal(last(g).phase, "Cleared")
+    equal(last(g).phase, "Securing")
     g.play(109)
     equal(last(g).phase, "Cleared")
     equal(g.combat.GetCombatState(g.player).health, 100)
@@ -1124,3 +1272,6 @@ if #failures > 0 then
     error(`{#failures} of {count} tower checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end
 print(`Tower checks passed ({count})`)
+
+-- Reuse the deterministic Tower fixture in the optional B01 integration suite.
+return { tower = tower, equal = equal, last = last }

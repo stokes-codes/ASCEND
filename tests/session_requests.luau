@@ -354,6 +354,7 @@ test("a lost victory comes back with the same deadline, and nothing about it aft
     s.send(s.choose, s.ada, FLAME)
     s.send(s.enter, s.ada, SOLO)
     s.tower.OnEncounterCleared(s.states[s.ada].encounterId)
+    s.tower.Step()
     local deadline = s.states[s.ada].returnsAt
     s.now += 2
     equal(s.lost(s.ada), "state ada, run ada Cleared")

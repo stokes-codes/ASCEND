@@ -473,3 +473,53 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### C18 server candidate on G01 #132
+
+Original Astra 6.3 · Draft on de3b25c with Claude’s published a8b5ec3 changes. Carries the server side of #124.
+Bootstrap remains inactive and lastFloor stays 1. No shared type edits.
+The staged server emits the proposed Securing and Returned phases in the
+isolated harness. Joshua must approve shared snapshot changes and U01 must
+handle both phases before activation. Claude owns the Studio play copy.
+
+- Settlement precedes the inter-floor delay, gate or final countdown.
+  Ten seconds releases an unpaid room without dropping the retry.
+  Timed replays and crossings check the original living character.
+  goUp records the climb only after the next encounter starts successfully.
+- Run the README checks plus `luau tests/advance/check.luau` and
+  `luau tests/advance/handoff.luau`. The advance fixture models proposed
+  choice and hint behavior only. No new choice or hint UI is wired.
+- In a disposable copy, overlay the six src/server/Data/Reward*.luau
+  modules from #45 ad5f57411b8c8033a45562295de8a767343a196f.
+  Run `luau tests/integration/five_floor_settlement.luau`,
+  `luau tests/integration/victory_restart.luau` and
+  `python3 tests/check_wiring.py --reward-refresh`. These use fake storage.
+- Passed 52 README commands including 71 Tower checks, optional suites,
+  Rojo build and new Roblox solver. Old solver reports three remaining audio errors
+  (Router and AudioController). EnemyService now passes.
+- Studio pending with U01 and Claude. Test death at the crossing boundary,
+  character replacement during replay, resets, late settlement, reconnect,
+  current-owner HUD refresh, gate hint delay, boss defeat, terminal Skip
+  and two-player isolation. Check normal-strength enemies and device input.
+
+The two-player Tower fixture now suspends one payment during the other
+player’s advance, disconnects the waiting player and verifies that a late
+reply cannot move a replacement. The optional B01 wiring fixture also rejects
+two join scheduling attempts and runs retained callbacks. Original Astra
+owns the proposed heartbeat retry in the fake composition. It retries the
+registered owner’s scan after 1s then 2s, caps backoff at 30s and cancels
+on leave. No grant, rejoin or manual scan is needed for the idle player.
+Real runtime wiring and Studio lifecycle tests remain pending. Rerun the
+delayed profile case with U01 once a compatible client is available.
+
+### C18 Studio handoff after 7ad08de
+
+Claude reported a five-floor Studio clear, crossing death, character replacement,
+replay, and 3s and 12s saves with one player, weakened enemies and memory
+storage (Issue #7, comment 8170248743). The 12s case released the arena but
+left the Floor 1 label visible and the Sanctuary menu closed. A CLI probe fed
+Tower snapshots to Slice0UIState.isRunSnapshot and confirmed Combat was
+accepted while Securing and Returned were rejected. **Release blocker for U01.**
+After shared phase approval and the HUD patch, retest the slow save, one late
+payment, the restored menu and a fresh run. Two-client Studio, normal combat
+and devices remain pending. EnemyShapes matches Claude’s 73a1296 correction.
