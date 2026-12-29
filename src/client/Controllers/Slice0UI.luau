@@ -203,6 +203,7 @@ export type GearShop = {
     open: (state: any, onClosed: () -> ()) -> (),
     close: () -> (),
     focus: () -> (),
+    inSettings: () -> boolean,
     offer: (visible: boolean) -> (),
     onPress: (act: () -> ()) -> (),
 }
@@ -428,13 +429,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     -- Skills that open later get their own row over the bar, so the five buttons of the first floors stay where they are.
     local skillRow = Instance.new("Frame")
     skillRow.Name = "Skills"
-    skillRow.AnchorPoint = Vector2.new(0.5, 1)
     skillRow.BackgroundTransparency = 1
     skillRow.Visible = false
     skillRow.Parent = gui
-    actions:GetPropertyChangedSignal("Visible"):Connect(function()
-        skillRow.Visible = actions.Visible
-    end)
     local actionIds = { "Basic", "Dodge", "Parry", "Block", "Skill1", "Skill2", "Skill3", "Ultimate" }
     local actionLayout = Instance.new("UIListLayout")
     actionLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -1119,19 +1116,23 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         end
     end
 
+    local function scaleOf(part: GuiObject): UIScale
+        local scale = part:FindFirstChild("HudSize")
+        if scale and scale:IsA("UIScale") then
+            return scale
+        end
+        local made = Instance.new("UIScale")
+        made.Name = "HudSize"
+        made.Parent = part
+        return made
+    end
+
     -- The size the player chose. Each part grows from its own corner, so it stays on the screen.
     local function dock(part: GuiObject, anchor: Vector2)
         local at, size = part.Position, part.Size
         part.AnchorPoint = anchor
         part.Position = UDim2.fromScale(at.X.Scale + size.X.Scale * anchor.X, at.Y.Scale + size.Y.Scale * anchor.Y)
-        local scale = part:FindFirstChild("HudSize") :: UIScale?
-        if not scale then
-            local made = Instance.new("UIScale")
-            made.Name = "HudSize"
-            made.Parent = part
-            scale = made
-        end
-        (scale :: UIScale).Scale = Settings.scale()
+        scaleOf(part).Scale = Settings.scale()
     end
 
     local function applyHudLayout()
@@ -1182,14 +1183,22 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         shopBody.Size = UDim2.new(1, -24, 1, -(bodyTop + 12))
         place(sanctuaryReopen, layout.menu)
         sanctuaryReopen.AnchorPoint = Vector2.new(0, 0)
-        place(actions, layout.actions)
-        dock(vitals, Vector2.new(0, 1))
         dock(progress, Vector2.new(1, 0))
-        dock(actions, Vector2.new(0.5, 1))
-        place(skillRow, {
-            x = width / 2 - 90, y = layout.actions.y + layout.actions.h * (1 - Settings.scale()) - 58, w = 180, h = 52,
-        })
-        dock(skillRow, Vector2.new(0.5, 1))
+        -- The bars and the two rows keep clear of each other. In the Sanctuary there are no rows, only the bars.
+        local rows = Theme.fightRows(width, height, Settings.scale())
+        for part, rect in { [actions] = rows.actions, [skillRow] = rows.skills } :: { [Frame]: Theme.LayoutRect } do
+            part.AnchorPoint = Vector2.zero
+            part.Position = UDim2.fromOffset(rect.x, rect.y)
+            part.Size = UDim2.fromOffset(rect.w / rows.scale, rect.h / rows.scale)
+            scaleOf(part).Scale = rows.scale
+        end
+        if actions.Visible then
+            vitals.AnchorPoint = Vector2.zero
+            vitals.Position = UDim2.fromOffset(rows.vitals.x, rows.vitals.y)
+            scaleOf(vitals).Scale = Settings.scale()
+        else
+            dock(vitals, Vector2.new(0, 1))
+        end
         if victoryCinematic then
             applyVictoryResultLayout(width, height)
         else
@@ -1445,7 +1454,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         local focusedFlame = GuiService.SelectedObject == flame
         gate.Visible = powerChosen
         setFlameCardSelected(powerChosen)
-        if powerChosen and focusedFlame and sanctuary.Visible and not shopOpen then
+        if powerChosen and focusedFlame and sanctuary.Visible and not shopOpen and not (gear and gear.inSettings()) then
             GuiService.SelectedObject = gate
         end
         refreshSanctuaryChrome()
@@ -1855,7 +1864,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
             local action = SanctuaryLayout.action(
                 latestState ~= nil and latestState.powerId ~= nil,
                 gui.Enabled and sanctuary.Visible,
-                shopOpen or sanctuaryCollapsed or latestRun ~= nil
+                shopOpen or sanctuaryCollapsed or latestRun ~= nil or (gear ~= nil and gear.inSettings())
             )
             if action ~= expected or os.clock() - lastEntry < 0.25 then return end
             lastEntry = os.clock()
@@ -2027,9 +2036,16 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
             applyHudLayout()
             paintActions()
         end)
+        actions:GetPropertyChangedSignal("Visible"):Connect(function()
+            skillRow.Visible = actions.Visible
+            applyHudLayout()
+        end)
         UserInputService.LastInputTypeChanged:Connect(function()
             refreshKeybinds()
-            if shopOpen and gear and gear.ready() then
+            paintActions()
+            if gear and gear.inSettings() then
+                gear.focus()
+            elseif shopOpen and gear and gear.ready() then
                 gear.focus()
             elseif latestRun == nil and currentInputKind() == "gamepad" then
                 GuiService.SelectedObject = if shopOpen

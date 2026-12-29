@@ -85,6 +85,35 @@ test("HUD choices change, refuse nonsense and go back", function()
     equal(Settings.scale(), 1)
 end)
 
+local function apart(a: any, b: any): boolean
+    return a.x + a.w <= b.x + 0.01 or b.x + b.w <= a.x + 0.01 or a.y + a.h <= b.y + 0.01 or b.y + b.h <= a.y + 0.01
+end
+test("in a fight the two rows and the health bar never cover each other, at any size", function()
+    local function check(width: number, height: number, scale: number)
+        local rows = Theme.fightRows(width, height, scale)
+        local name = `{width}x{height} at {scale}`
+        for _, key in { "actions", "skills", "vitals" } do
+            local r = rows[key]
+            assert(r.x >= 0 and r.y >= 0 and r.x + r.w <= width + 0.01 and r.y + r.h <= height + 0.01, `{name}: {key} leaves the screen`)
+        end
+        assert(apart(rows.actions, rows.skills), name .. ": rows")
+        assert(apart(rows.actions, rows.vitals), name .. ": vitals and actions")
+        assert(apart(rows.skills, rows.vitals), name .. ": vitals and skills")
+        assert(rows.scale <= scale and rows.scale >= math.min(scale, 0.8), `{name}: buttons {rows.scale}`)
+        -- The buttons really are that wide.
+        assert(math.abs(rows.actions.w - (5 * 58 + 4 * 8) * rows.scale) < 0.01 and math.abs(rows.skills.w - (3 * 50 + 2 * 8) * rows.scale) < 0.01, name)
+    end
+    for _, scale in { 0.85, 1, 1.15 } do
+        for width = 320, 1920, 16 do
+            for height = 320, 1080, 20 do check(width, height, scale) end
+        end
+        check(390, 844, scale)
+        check(844, 390, scale)
+    end
+    local big = Theme.fightRows(1437, 722, 1)
+    equal(big.scale, 1, "a big screen keeps its buttons")
+end)
+
 -- Skills on this side
 test("a closed skill is refused at the key, an open one goes out", function()
     local gate = ActionGate.new()

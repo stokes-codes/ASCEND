@@ -1,11 +1,12 @@
 --!strict
 -- The settings tab: one row per action with its key, and the choices for the HUD. Settings holds the values.
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Settings = require(script.Parent.Settings)
 local Theme = require(script.Parent.Slice0UITheme)
 
-export type Panel = { open: () -> (), close: () -> (), isOpen: () -> boolean, first: GuiButton }
+export type Panel = { open: () -> (), close: () -> (), isOpen: () -> boolean, focus: () -> () }
 
 local ROW, GAP, HEADER = 44, 6, 58
 local HINT = "Press a key to change it. A controller keeps its own buttons."
@@ -18,6 +19,10 @@ local CHOICES: { { id: string, name: string } } = {
 
 local function ink(name: string): Color3
     return assert(Theme.color(name), name)
+end
+
+local function onController(): boolean
+    return UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) ~= nil
 end
 
 local function text(parent: Instance, name: string, copy: string, size: number, color: string, title: boolean): TextLabel
@@ -68,6 +73,11 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     panel.Position = UDim2.fromScale(0.5, 0.5)
     panel.Visible = false
     panel.Parent = gui
+    -- A controller stays inside while this is open.
+    panel.SelectionGroup = true
+    for _, way in { "SelectionBehaviorUp", "SelectionBehaviorDown", "SelectionBehaviorLeft", "SelectionBehaviorRight" } do
+        (panel :: any)[way] = Enum.SelectionBehavior.Stop
+    end
     Theme.stylePanel(panel)
     Theme.styleMistPanel(panel)
     local title = text(panel, "Title", "Settings", 26, "ivory", true)
@@ -132,6 +142,10 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         local button = row(actionId, Settings.NAMES[actionId], 1, index)
         keys[actionId] = button
         button.Activated:Connect(function()
+            -- These are keys of a keyboard.
+            if onController() then
+                return
+            end
             waiting = if waiting == actionId then nil else actionId
             note.Text = if waiting then `Press the new key for {Settings.NAMES[actionId]}.` else HINT
             render()
@@ -157,7 +171,8 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
 
     UserInputService.InputBegan:Connect(function(input: InputObject)
         local actionId = waiting
-        if not actionId or input.UserInputType ~= Enum.UserInputType.Keyboard then
+        -- Not `processed`: the dodge key always arrives as processed, and it can be picked too.
+        if not actionId or input.UserInputType ~= Enum.UserInputType.Keyboard or UserInputService:GetFocusedTextBox() then
             return
         end
         waiting = nil
@@ -170,6 +185,18 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         render()
     end)
     Settings.onChanged(render)
+
+    -- Scrolls the row of the selected button into view.
+    local function reveal()
+        local selected = GuiService.SelectedObject
+        if not panel.Visible or not selected or not selected:IsDescendantOf(body) then
+            return
+        end
+        local row = selected.Parent :: Frame
+        local top, shown = row.Position.Y.Offset, body.AbsoluteWindowSize.Y
+        local at = math.clamp(body.CanvasPosition.Y, top + ROW + GAP - shown, top)
+        body.CanvasPosition = Vector2.new(0, math.max(at, 0))
+    end
 
     local function resize()
         local screen = gui.AbsoluteSize
@@ -189,13 +216,34 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
             item.frame.Position = UDim2.fromOffset(if wide and item.column == 2 then across + 10 else 0, line * (ROW + GAP))
             item.frame.Size = UDim2.fromOffset(across, ROW)
         end
+        task.defer(reveal)
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(reveal)
     resize()
     render()
     Theme.hidePanelNow(panel)
 
     local opened = false
+    -- A controller starts at the HUD, because the keys belong to a keyboard.
+    local function focus()
+        local controller = onController()
+        for _, button in keys do
+            button.Selectable = not controller
+        end
+        if not opened or not controller then
+            return
+        end
+        if waiting then
+            waiting, note.Text = nil, HINT
+            render()
+        end
+        local selected = GuiService.SelectedObject
+        if not selected or not selected:IsDescendantOf(panel) or not selected.Selectable then
+            GuiService.SelectedObject = choices.size
+        end
+        reveal()
+    end
     local function shut()
         if not opened then
             return
@@ -210,13 +258,15 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     return {
         open = function()
             opened, shade.Visible = true, true
+            body.CanvasPosition = Vector2.zero
             Theme.playPanelOpen(panel)
+            focus()
         end,
         close = shut,
         isOpen = function()
             return opened
         end,
-        first = keys.Dodge,
+        focus = focus,
     }
 end
 

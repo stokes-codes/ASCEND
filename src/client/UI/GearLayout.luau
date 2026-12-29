@@ -70,6 +70,17 @@ local function entry(width: number, height: number, hud: { [string]: Rect }, tak
     return best :: Rect, false
 end
 
+-- The places of the shop button and the settings button. A window too small for both lets them share one place.
+local function entries(width: number, height: number, hud: { [string]: Rect }): (Rect, Rect)
+    local at = entry(width, height, hud)
+    local other, fits = entry(width, height, hud, at)
+    if fits then
+        return at, other
+    end
+    local shop = 64
+    return rect(at.x, at.y, shop, BUTTON), rect(at.x + shop + 4, at.y, BUTTON, BUTTON)
+end
+
 local function pad(small: boolean): number
     return if small then 8 else 14
 end
@@ -103,7 +114,17 @@ local function measure(width: number, height: number, count: number): Layout
     local edge = if small then 6 else 12
     local name, lines = if small then 20 else 28, if small then 34 else 46
     local inside
-    if stacked then
+    if stacked and card.h < edge * 2 + name + lines + BUTTON then
+        -- Too low for a button under the text, so it goes beside it.
+        local left, last = card.w * 0.34, card.w * 0.3
+        local middle = card.w - left - last - edge * 3
+        inside = {
+            picture = rect(edge, edge, left - edge, card.h - edge * 2),
+            name = rect(left + edge, edge, middle, name),
+            effects = rect(left + edge, edge + name, middle, card.h - edge * 2 - name),
+            button = rect(card.w - edge - last, (card.h - BUTTON) / 2, last, BUTTON),
+        }
+    elseif stacked then
         local left = card.w * 0.4
         local right = card.w - left - edge * 2
         inside = {
@@ -138,4 +159,4 @@ local function measure(width: number, height: number, count: number): Layout
     }
 end
 
-return table.freeze({ measure = measure, entry = entry, LONG = LONG })
+return table.freeze({ measure = measure, entry = entry, entries = entries, LONG = LONG })

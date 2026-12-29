@@ -266,6 +266,44 @@ function Theme.rectsOverlap(a: LayoutRect, b: LayoutRect): boolean
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 end
 
+-- Where the two rows of buttons and the health bar really are in a fight, after the size the player chose (`scale`).
+-- A row holds buttons of 58 (or 50) with gaps of 8, all times the `scale` in the answer.
+function Theme.fightRows(
+	width: number,
+	height: number,
+	scale: number
+): { scale: number, actions: LayoutRect, skills: LayoutRect, vitals: LayoutRect }
+	local hud = Theme.hudLayout(width, height)
+	local margin = hud.vitals.x
+	local full, later = 5 * 58 + 4 * 8, 3 * 50 + 2 * 8
+	-- The limits of the bar itself, from Slice0UI.
+	local vitalsW, vitalsH = math.clamp(hud.vitals.w, 148, 340) * scale, math.clamp(hud.vitals.h, 44, 72) * scale
+	local bottom = height - margin
+	if height > width or width < 560 then
+		-- One over the other: the row, the health bar, the later skills.
+		local k = math.min(scale, (width - margin * 2) / full)
+		local actionsY = bottom - 58 * k
+		local vitalsY = actionsY - 6 - vitalsH
+		return {
+			scale = k,
+			actions = { x = (width - full * k) / 2, y = actionsY, w = full * k, h = 58 * k },
+			vitals = { x = margin, y = vitalsY, w = vitalsW, h = vitalsH },
+			skills = { x = (width - later * k) / 2, y = vitalsY - 6 - 50 * k, w = later * k, h = 50 * k },
+		}
+	end
+	-- Side by side. The row stays in the middle unless the health bar needs the room.
+	local left, right = margin + vitalsW + 8, width - margin - hud.menu.w
+	local k = math.min(scale, (right - left) / full)
+	local x = math.max(left, (width - full * k) / 2)
+	local actionsY = bottom - 58 * k
+	return {
+		scale = k,
+		actions = { x = x, y = actionsY, w = full * k, h = 58 * k },
+		vitals = { x = margin, y = bottom - vitalsH, w = vitalsW, h = vitalsH },
+		skills = { x = x + (full - later) * k / 2, y = actionsY - 6 - 50 * k, w = later * k, h = 50 * k },
+	}
+end
+
 function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect }
 	local viewW = if type(width) == "number" and width > 0 then width else 1280
 	local viewH = if type(height) == "number" and height > 0 then height else 720

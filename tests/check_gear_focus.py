@@ -28,13 +28,18 @@ local cards: any = {
 local panel: any = { cards = function() return cards end }
 local gui: any = { Enabled = true }
 local opened, opening = false, nil :: any
+-- The settings lie over everything else while they are open.
+local inSettings = false
+local settings: any = { isOpen = function() return inSettings end, focus = function() GuiService.SelectedObject = { Name = "settings" } end }
 SELECTING
-local gear: any = { ready = function() return true end, focus = (focus :: any) }
+local gear: any = { ready = function() return true end, focus = (focus :: any), inSettings = function() return inSettings end }
 local latestRun, shopOpen, sanctuaryCollapsed = nil :: any, false, false
 local shopClose, sanctuaryReopen, gate, flame = button("shopClose"), button("reopen"), button("gate"), button("flame")
 gate.Visible = false
 local function currentInputKind() return if string.find(input, "Gamepad") then "gamepad" else "mouse" end
 local function refreshKeybinds() end
+local painted = 0
+local function paintActions() painted += 1 end
 local function switch()
 SWITCHED
 end
@@ -42,6 +47,11 @@ local function selected(): string? return GuiService.SelectedObject and GuiServi
 
 switch()
 assert(selected() == "flame")
+assert(painted == 1, "the skill buttons follow the input: a finger needs them")
+inSettings = true
+switch()
+assert(selected() == "settings", "the settings are open, but the controller is on " .. tostring(selected()))
+inSettings = false
 shopOpen, opened = true, true
 switch()
 assert(selected() == "two", "the chest screen is open, but the controller is on " .. tostring(selected()))

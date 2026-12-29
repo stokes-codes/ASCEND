@@ -212,8 +212,24 @@ test("the screen fits phones, tablets and desktops", function()
     end
 end)
 
+test("the text of a card never runs under its button, down to tiny windows", function()
+    for width = 320, 920, 8 do
+        for height = 320, 920, 8 do
+            local inside = GearLayout.measure(width, height, 3).inside
+            for a, first in { "picture", "name", "effects", "button" } do
+                for b, second in { "picture", "name", "effects", "button" } do
+                    local r, q = inside[first], inside[second]
+                    assert(a >= b or r.y + r.h <= q.y + 0.01 or q.y + q.h <= r.y + 0.01 or r.x + r.w <= q.x + 0.01 or q.x + q.w <= r.x + 0.01,
+                        `{width}x{height} {first} covers {second}`)
+                end
+                assert(inside[first].w >= 60 and inside[first].h >= 20, `{width}x{height} {first} is too small`)
+            end
+        end
+    end
+end)
+
 test("the button in the Sanctuary never covers another control", function()
-    local checked, short, without = 0, 0, 0
+    local checked, short, shared = 0, 0, 0
     local function check(width: number, height: number, real: boolean?)
         local hud = Theme.hudLayout(width, height)
         local at = GearLayout.entry(width, height, hud)
@@ -225,21 +241,26 @@ test("the button in the Sanctuary never covers another control", function()
             assert(at.x >= r.x + r.w or r.x >= at.x + at.w or at.y >= r.y + r.h or r.y >= at.y + at.h,
                 `{name} covers {key}: {at.x},{at.y} {at.w}x{at.h}`)
         end
-        -- The settings button goes beside it, not on it.
-        local other, fits = GearLayout.entry(width, height, hud, at)
         checked += 1
         if at.w < 168 then
             short += 1
         end
-        if not fits then
-            assert(not real, name .. " has no room for the settings button")
-            without += 1
-            return
+        -- The settings button goes beside it, not on it. On a tiny window they share the place.
+        local shop, other = GearLayout.entries(width, height, hud)
+        assert(shop.h >= 44 and shop.w >= 60 and other.h >= 44 and other.w >= 44, name .. " too small to touch")
+        if other.w < 88 then
+            shared += 1
+            assert(not real, name .. " has to share the place")
         end
-        assert(other.w >= 88 and other.x >= 0 and other.x + other.w <= width and other.y >= 0 and other.y + other.h <= height, name .. " settings button")
-        for _, r in { at, hud.sanctuary, hud.progress, hud.floor, hud.vitals, hud.menu } do
-            assert(other.x >= r.x + r.w or r.x >= other.x + other.w or other.y >= r.y + r.h or r.y >= other.y + other.h,
-                `{name}: the settings button at {other.x},{other.y} {other.w}x{other.h} covers something at {r.x},{r.y} {r.w}x{r.h}`)
+        local all = { shop, other, hud.sanctuary, hud.progress, hud.floor, hud.vitals, hud.menu }
+        for index = 1, 2 do
+            local mine = all[index]
+            assert(mine.x >= 0 and mine.x + mine.w <= width and mine.y >= 0 and mine.y + mine.h <= height, name .. " leaves the screen")
+            for k = index + 1, #all do
+                local r = all[k]
+                assert(mine.x >= r.x + r.w or r.x >= mine.x + mine.w or mine.y >= r.y + r.h or r.y >= mine.y + mine.h,
+                    `{name}: button {index} covers {k}`)
+            end
         end
     end
     for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 568 }, { 375, 667 }, { 320, 480 }, { 390, 844 },
@@ -249,8 +270,10 @@ test("the button in the Sanctuary never covers another control", function()
     for width = 320, 1920, 40 do
         for height = 320, 1080, 38 do check(width, height) end
     end
-    print(`  button places checked: {checked}, short label on {short}, no settings button on {without}`)
-    assert(without <= 12, "too many screens without a settings button")
+    for width = 320, 440, 4 do
+        for height = 320, 480, 4 do check(width, height) end
+    end
+    print(`  button places checked: {checked}, short label on {short}, shared place on {shared}`)
 end)
 
 -- Armor on a body

@@ -30,8 +30,10 @@ export type Shop = {
     -- `state` is the last StateChanged. Later ones arrive here by themselves.
     open: (state: any, onClosed: () -> ()) -> (),
     close: () -> (),
-    -- Selects a card for a controller.
+    -- Selects something for a controller, in the settings or in the shop.
     focus: () -> (),
+    -- While this is true, nothing behind the settings may answer a key.
+    inSettings: () -> boolean,
     -- The button in the Sanctuary, and what a press does.
     offer: (visible: boolean) -> (),
     onPress: (act: () -> ()) -> (),
@@ -45,8 +47,6 @@ local function new()
     local gui: ScreenGui? = nil
     local panel: GearPanel.Panel? = nil
     local entry: TextButton? = nil
-    -- A screen can be too small for the second button.
-    local settingsFits = true
     local settingsEntry: TextButton? = nil
     local settings: SettingsPanel.Panel? = nil
     local choosePower: RemoteEvent? = nil
@@ -128,7 +128,9 @@ local function new()
 
     -- Somebody picked up a controller. While a chest opens nothing is selected, because any press ends that scene.
     local function focus()
-        if opened and not opening and gui and gui.Enabled then
+        if settings and settings.isOpen() then
+            settings.focus()
+        elseif opened and not opening and gui and gui.Enabled then
             selectFirst()
         end
     end
@@ -282,15 +284,13 @@ local function new()
         if button and screen then
             local size = screen.AbsoluteSize
             local hud = Theme.hudLayout(size.X, size.Y) :: any
-            local at = GearLayout.entry(size.X, size.Y, hud)
+            local at, place = GearLayout.entries(size.X, size.Y, hud)
             button.Position = UDim2.fromOffset(at.x, at.y)
             button.Size = UDim2.fromOffset(at.w, at.h)
             button.Text = if at.w < GearLayout.LONG then "SHOP" else "SHOP & POWERS"
             local other = settingsEntry
             if other then
-                local place, fits = GearLayout.entry(size.X, size.Y, hud, at)
-                settingsFits = fits
-                other.Visible = offered and fits
+                other.Text = if place.w < 88 then "SET" else "SETTINGS"
                 other.Position = UDim2.fromOffset(place.x, place.y)
                 other.Size = UDim2.fromOffset(place.w, place.h)
             end
@@ -325,13 +325,15 @@ local function new()
         Theme.styleButton(other, "lilac")
         Theme.bindHoverPress(other, "slate", "charcoal")
         other.Parent = screen
-        local made = SettingsPanel.new(screen, function() end)
+        local made = SettingsPanel.new(screen, function()
+            -- Back to where the controller came from, unless a run started.
+            if other.Visible and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then
+                GuiService.SelectedObject = other
+            end
+        end)
         settings = made
         other.Activated:Connect(function()
             made.open()
-            if UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then
-                GuiService.SelectedObject = made.first
-            end
         end)
         settingsEntry = other
         Settings.onChanged(render)
@@ -400,13 +402,16 @@ local function new()
         open = open,
         close = close,
         focus = focus,
+        inSettings = function()
+            return settings ~= nil and settings.isOpen()
+        end,
         offer = function(visible: boolean)
             offered = visible
             if entry then
                 entry.Visible = visible
             end
             if settingsEntry then
-                settingsEntry.Visible = visible and settingsFits
+                settingsEntry.Visible = visible
             end
         end,
         onPress = function(act: () -> ())
