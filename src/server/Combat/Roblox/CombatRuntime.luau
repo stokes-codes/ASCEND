@@ -38,7 +38,9 @@ local function create(
     enemies: CombatService.Enemies,
     onPlayerDefeated: (player: Player, encounterId: string) -> (),
     -- Runs once per frame, right after the combat rules.
-    afterStep: () -> ()
+    afterStep: () -> (),
+    -- Nil while the profile is loading.
+    getLevel: (player: Player) -> number?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
@@ -75,6 +77,7 @@ local function create(
     end
 
     local combat = CombatService.new({
+        getLevel = getLevel,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,

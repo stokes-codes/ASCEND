@@ -180,7 +180,7 @@ now += 5
 heartbeat.fire()
 assert(#updates(a, function() now += 1/60 end) == 0, "An idle fighter must not flood the HUD")
 local dodge = updates(a, function() send(a, "Dodge") end)
-assert(#dodge == 1 and dodge[1].isDodging and dodge[1].mana == 90, "Dodge must reach the HUD by itself")
+assert(#dodge == 1 and dodge[1].isDodging and dodge[1].mana == 50 and dodge[1].maxMana == 60, "Dodge must reach the HUD by itself")
 assert(dodge[1].cooldownEndsAt.Dodge == now + 1.1)
 assert(#updates(a, function() now += 0.3 end) == 1, "The end of a dodge must reach the HUD")
 assert(#updates(b, function() now += 1 end) == 0, "Nobody else hears about this fight")

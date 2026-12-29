@@ -43,6 +43,7 @@ local function arena(options: any?): any
         end,
         setMoveMultiplier = function(_player: any, multiplier: number) table.insert(a.speeds, multiplier) end,
         spawnCharacter = function(_player: any) a.spawns += 1 end,
+        getLevel = if options and options.level then function(_player: any) return options.level end else nil,
     }
     local enemies = {
         getTargets = function(encounterId: string)
@@ -673,6 +674,47 @@ test("every encounter starts at full health and mana, and keeps running cooldown
     equal(a.state().health, 100)
     equal(a.state().mana, 100)
     equal(a.service.GetCooldownEndsAt(a.player).Skill1, ready)
+end)
+
+test("the first level fights with 50 mana, and the next level raises it from the next frame on", function()
+    local options = { level = 1 }
+    local a = arena(options)
+    a.service.BindEncounter(a.player, "run1")
+    equal(a.state().maxMana, 50)
+    near(a.state().mana, 50)
+    equal(a.act("Dodge").ok, true)
+    near(a.state().mana, 40)
+    options.level = 2
+    a.run(a.now + 1 / 60)
+    equal(a.state().maxMana, 60)
+    near(a.state().mana, 50, "with the ten of the new level")
+    a.run(a.now + 10)
+    near(a.state().mana, 60)
+end)
+-- The reward and the message about it come in the same frame, after the last step.
+test("the state read right after a level gain already has the new maximum", function()
+    local options = { level = 1 }
+    local a = arena(options)
+    options.level = 2
+    equal(a.state().maxMana, 60)
+    near(a.state().mana, 60)
+end)
+test("a new body and a new fight keep the mana of the level", function()
+    local options = { level = 3 }
+    local a = arena(options)
+    equal(a.state().maxMana, 70)
+    options.level = 4
+    a.service.BindEncounter(a.player, "run1")
+    near(a.state().mana, 80, "a fight starts full")
+    a.service.SpawnPlayer(a.player)
+    near(a.state().mana, 80)
+end)
+test("a player whose level is not known yet starts like the first level", function()
+    local options: any = { level = 1 }
+    local a = arena(options)
+    options.level = nil
+    a.service.SpawnPlayer(a.player)
+    equal(a.state().maxMana, 50)
 end)
 
 if #failures > 0 then
