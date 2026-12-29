@@ -322,8 +322,11 @@ local function create(hooks: Hooks): Runtime
             end
         end,
         mark = function(encounterId: string, archetypeId: string, marks)
-            for _, part in marked[encounterId] or {} do
-                part:Destroy()
+            local before = marked[encounterId]
+            if before then
+                for _, part in before do
+                    part:Destroy()
+                end
             end
             local parts: { BasePart } = {}
             local plan = BodyPlans[archetypeId]
@@ -335,7 +338,10 @@ local function create(hooks: Hooks): Runtime
                 local center = onGround((mark.center :: any) + Vector3.yAxis)
                 table.move(TellParts.ring(center, mark.radius, mark.duration, folder, look), 1, 2, #parts + 1, parts)
             end
-            marked[encounterId] = if #parts > 0 then parts else nil
+            marked[encounterId] = nil
+            if #parts > 0 then
+                marked[encounterId] = parts
+            end
         end,
     }
 
