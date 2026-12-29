@@ -6,6 +6,7 @@ local CombatPose = require("../src/client/Effects/CombatPose") :: any
 local LockedSkillPose = require("../src/client/Effects/LockedSkillPose") :: any
 local PowerFlourish = require("../src/client/Effects/PowerFlourish") :: any
 local DefeatMotion = require("../src/client/Effects/DefeatMotion") :: any
+local PlayerClips = require("../src/client/Effects/PlayerClips") :: any
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
 local CombatTiming = require("../src/client/Combat/Timing") :: any
 local Config = require("../src/shared/Config") :: any
@@ -498,6 +499,243 @@ test("reduced motion keeps floor and checkpoint readable with smaller angles", f
     PlayerMotion.cueAdvance(quiet, 100)
     local low = jointPeak(playCue(quiet, PlayerMotion.CHECKPOINT_SECONDS, true), "LeftShoulder", "pitch")
     check(low > 40 and low < high, `reduced checkpoint arms of {low} against {high}`)
+end)
+
+-- Whole-body moves: the stagger of a defeat, the legs of a floor clear and the win that ends a run.
+local FALLS = { "Back", "Front", "Left", "Right" }
+
+local function limits(pose: any, label: string)
+    for _, side in { "Left", "Right" } do
+        check(pose[side .. "Knee"].pitch <= 0.01, `{label}: {side} knee bends forward {pose[side .. "Knee"].pitch}`)
+        check(pose[side .. "Knee"].pitch >= -135, `{label}: {side} knee folds too far`)
+        check(pose[side .. "Elbow"].pitch >= -0.01, `{label}: {side} elbow bends backward {pose[side .. "Elbow"].pitch}`)
+    end
+end
+
+local function copyBody(pose: any): any
+    local copy: { [string]: any } = {}
+    for name, joint in pose do
+        copy[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+    end
+    return copy
+end
+
+local function bodyDistance(a: any, b: any): number
+    local total = 0
+    for name, joint in a do
+        for _, axis in PLAYER_AXES do
+            total += math.abs(joint[axis] - b[name][axis])
+        end
+    end
+    return total
+end
+
+-- How deep the lowest foot or knee is under the hip, in parts of the hip height. Worked out here on its own.
+local function lowest(pose: any): number
+    local deepest = 0
+    for _, side in { "Left", "Right" } do
+        local thigh = math.rad(pose.Root.pitch + pose[side .. "Hip"].pitch)
+        local shin = thigh + math.rad(pose[side .. "Knee"].pitch)
+        local knee = 0.42 * math.cos(thigh)
+        deepest = math.max(deepest, knee + 0.08, knee + 0.42 * math.cos(shin) + 0.16)
+    end
+    return deepest
+end
+
+test("every whole-body move bends like a body, stays on the floor and never snaps", function()
+    for _, name in { "Back", "Front", "Left", "Right", "Victory", "Calm" } do
+        local pose, previous = PlayerClips.new(), nil
+        local seconds = PlayerClips.seconds(name)
+        for frame = 0, math.ceil(seconds / FRAME) + 5 do
+            local drop = PlayerClips.sample(pose, name, frame * FRAME)
+            limits(pose, `{name} at {frame * FRAME}`)
+            near(lowest(pose) + drop, 1, 1e-6, `{name} at {frame * FRAME} leaves the floor`)
+            if frame == 0 then
+                check(bodyDistance(pose, PlayerClips.new()) < 1e-6, `{name} starts from the normal pose`)
+            end
+            if previous then
+                for joint, now in pose do
+                    for _, axis in PLAYER_AXES do
+                        local step = math.abs(now[axis] - previous[joint][axis])
+                        -- A killing blow may be sharp. A celebration may not.
+                        check(step <= (if name == "Victory" or name == "Calm" then 14 else 34), `{name} {joint} {axis} jumps {step}`)
+                    end
+                end
+            end
+            previous = copyBody(pose)
+        end
+    end
+end)
+
+test("a foot lies flat under a standing leg and its toes point back under a kneeling one", function()
+    local pose = PlayerClips.new()
+    pose.RightHip.pitch, pose.RightKnee.pitch = 20, -40
+    PlayerClips.plant(pose)
+    near(pose.RightAnkle.pitch, 20, 1e-6, "the sole stays level")
+    pose.RightHip.pitch, pose.RightKnee.pitch = 0, -92
+    PlayerClips.plant(pose)
+    check(pose.RightAnkle.pitch < -30, `the toes point into the floor: {pose.RightAnkle.pitch}`)
+end)
+
+test("the four ways to fall look different and follow the blow", function()
+    local mid: { [string]: any }, last: { [string]: any } = {}, {}
+    for _, name in FALLS do
+        local pose = PlayerClips.new()
+        PlayerClips.sample(pose, name, DefeatMotion.STAGGER * 0.35)
+        mid[name] = copyBody(pose)
+        local drop = PlayerClips.sample(pose, name, DefeatMotion.STAGGER)
+        last[name] = copyBody(pose)
+        check(drop > 0.2, `{name} does not give way at the knees: {drop}`)
+        near(PlayerClips.seconds(name), DefeatMotion.STAGGER, 1e-9, `{name} fills the stagger`)
+    end
+    for i, a in FALLS do
+        for j = i + 1, #FALLS do
+            local b = FALLS[j]
+            check(bodyDistance(mid[a], mid[b]) > 120, `{a} and {b} look alike in the middle`)
+            check(bodyDistance(last[a], last[b]) > 90, `{a} and {b} look alike at the end`)
+        end
+    end
+    check(last.Back.Waist.pitch > 10 and last.Front.Waist.pitch < -10, "a blow from the front bends back, one from behind bends forward")
+    check(mid.Right.Waist.roll < -10 and mid.Left.Waist.roll > 10, "a blow from the side tips the body away from it")
+
+    -- Looking along -Z. The first two numbers are where the blow pushes the body.
+    check(PlayerClips.fall(0, 1, 0, -1) == "Back", "pushed backwards")
+    check(PlayerClips.fall(0, -1, 0, -1) == "Front", "pushed forwards")
+    check(PlayerClips.fall(1, 0, 0, -1) == "Right", "pushed to the right")
+    check(PlayerClips.fall(-1, 0, 0, -1) == "Left", "pushed to the left")
+    check(PlayerClips.fall(0, 1, 1, 0) == "Right", "the side counts from where the body looks")
+    check(PlayerClips.fall(0, 0, 0, -1) == "Back", "an unknown blow falls backwards")
+end)
+
+test("a defeat shows the hit, then a short stagger, then the limp body, with time left to fall", function()
+    local order: { string } = {}
+    for frame = 0, math.ceil(TowerTuning.defeatDelay / FRAME) do
+        local stage = DefeatMotion.fall(frame * FRAME, false)
+        if order[#order] ~= stage then
+            table.insert(order, stage)
+        end
+    end
+    check(table.concat(order, " ") == "White Black Stagger Limp", table.concat(order, " "))
+    check(DefeatMotion.STAGGER >= 0.3 and DefeatMotion.STAGGER <= 0.5, `staggers for {DefeatMotion.STAGGER}`)
+    check(TowerTuning.defeatDelay - DefeatMotion.IMPACT - DefeatMotion.STAGGER >= 1.3, "the limp body needs time to land")
+    local before = math.huge
+    for frame = 0, math.ceil(DefeatMotion.STAGGER / FRAME) do
+        local slide = DefeatMotion.slide(frame * FRAME)
+        check(slide <= before and slide > 0 and slide <= 1, "the stagger only slows down")
+        before = slide
+    end
+    check(DefeatMotion.fall(0.01, true) == "Hold", "reduced motion has no flash")
+    check(DefeatMotion.fall(DefeatMotion.IMPACT, true) == "Limp", "reduced motion has no stagger")
+end)
+
+test("the win that ends a run kneels, rises, lifts a fist and stands, before the way home", function()
+    local pose = PlayerClips.new()
+    local deepest, deepestAt, highest, highestAt, drop = 0, 0, 0, 0, 0
+    local seconds = PlayerClips.seconds("Victory")
+    for frame = 0, math.ceil(seconds / FRAME) do
+        local age = frame * FRAME
+        drop = PlayerClips.sample(pose, "Victory", age)
+        if drop > deepest then
+            deepest, deepestAt = drop, age
+        end
+        if pose.RightShoulder.pitch > highest then
+            highest, highestAt = pose.RightShoulder.pitch, age
+        end
+    end
+    check(deepest > 0.38, `only sinks {deepest}`)
+    check(deepestAt > DefeatMotion.FINISH, "the kneel comes after the drawn frame of the final kill")
+    check(highest > 150, `the fist only reaches {highest}`)
+    check(highestAt > deepestAt + 0.8, "the fist comes after the kneel")
+    check(drop < 0.04, `ends {drop} too low`)
+    check(seconds <= TowerTuning.victoryDelay - 1, `lasts {seconds}`)
+    check(pose.RightShoulder.pitch < 60, "the arm comes down again")
+
+    local calm = PlayerClips.new()
+    for frame = 0, 120 do
+        check(PlayerClips.sample(calm, "Calm", frame * FRAME) < 0.06, "reduced motion does not kneel")
+        check(calm.RightShoulder.pitch < 60, "reduced motion does not throw the arm up")
+    end
+end)
+
+local function winSnapshot(floor: number, phase: string, goesHome: boolean): any
+    return { version = 1, runId = "run-win", floor = floor, phase = phase, returnsAt = if goesHome then 100 else nil, enemies = {} }
+end
+
+local function won(floor: number, goesHome: boolean): any
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, winSnapshot(floor, "Combat", false))
+    PlayerMotion.watchRun(state, winSnapshot(floor, "Cleared", goesHome))
+    return state
+end
+
+-- Plays `seconds` and returns the last limbs and drop, copied.
+local function live(state: any, seconds: number, input: any): (any, number)
+    local limbs, drop = nil, 0
+    for _ = 1, math.round(seconds / FRAME) do
+        local full = { deltaTime = FRAME, forward = 0, side = 0, fighting = false, reduced = false }
+        for key, value in input do
+            (full :: any)[key] = value
+        end
+        local _
+        _, limbs, drop = PlayerMotion.step(state, full)
+    end
+    return if limbs then copyBody(limbs) else nil, drop
+end
+
+test("only the win that ends a run uses the long move, and a floor clear now uses the legs", function()
+    check(PlayerMotion.cueKind(won(5, true)) == "Victory", "the last floor plays the long win")
+    check(PlayerMotion.cueKind(won(1, true)) == "Victory", "so does Floor 1 while it is the last floor")
+    check(PlayerMotion.cueKind(won(3, false)) == "Floor", "a floor with a gate keeps the short one")
+    check(PlayerMotion.cueKind(won(25, true)) == "Checkpoint", "a checkpoint keeps its own")
+
+    local limbs, drop = live(won(3, false), PlayerMotion.FLOOR_BRACE, {})
+    check(limbs ~= nil and limbs.LeftKnee.pitch < -25, "the knees take the weight in the brace")
+    check(drop > 0.04, `the body sinks only {drop}`)
+    limbs, drop = live(won(3, false), PlayerMotion.FLOOR_BRACE + PlayerMotion.FLOOR_SURGE, {})
+    check(limbs.LeftKnee.pitch > -14 and drop < 0.05, "the legs drive up in the surge")
+    local kneel, low = live(won(5, true), 0.9, {})
+    check(low > 0.35 and kneel.RightKnee.pitch < -60, "the long win kneels")
+    local _, calm = live(won(5, true), 0.9, { reduced = true })
+    check(calm < 0.06, "reduced motion stays on its feet")
+end)
+
+test("walking or jumping lets go of a win smoothly, and it does not come back", function()
+    for _, input in { { forward = 1 }, { side = -1 }, { airborne = true } } do
+        local state = won(5, true)
+        local _, before = live(state, 0.9, {})
+        local previous = before
+        for _ = 1, 30 do
+            local _, now = live(state, FRAME, input)
+            check(math.abs(now - previous) < 0.08, `jumps from {previous} to {now}`)
+            previous = now
+        end
+        check(PlayerMotion.cueKind(state) == "None", "still posing half a second later")
+        local limbs = live(state, 0.5, {})
+        check(limbs == nil, "the pose came back after walking")
+    end
+end)
+
+test("a player who is still running at the last blow poses when they stop, but not much later", function()
+    local state = won(5, true)
+    local _, running = live(state, 1, { forward = 1 })
+    check(running < 0.03, `kneels while running: {running}`)
+    local _, stopped = live(state, 0.9, {})
+    check(stopped > 0.35, "the win plays after a short run")
+
+    local late = won(5, true)
+    live(late, PlayerMotion.WAIT_SECONDS + 0.2, { forward = 1 })
+    check(PlayerMotion.cueKind(late) == "None", "the win waits forever")
+end)
+
+test("death and a new fight drop the limbs of a win at once", function()
+    local state = won(5, true)
+    live(state, 0.9, {})
+    local limbs = live(state, FRAME, { dead = true })
+    check(limbs == nil, "a dead body keeps kneeling")
+    local again = won(3, false)
+    live(again, 0.3, {})
+    PlayerMotion.watchRun(again, winSnapshot(4, "Combat", false))
+    check(live(again, FRAME, { fighting = true }) == nil, "the next fight starts in a win pose")
 end)
 
 test("pose and cue tables are reused every frame", function()

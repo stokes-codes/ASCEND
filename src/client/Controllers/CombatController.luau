@@ -22,6 +22,7 @@ local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
 local DefeatMotion = require(script.Parent.Parent.Effects.DefeatMotion)
 local ImpactFrame = require(script.Parent.Parent.Effects.ImpactFrame)
 local LockedSkillPose = require(script.Parent.Parent.Effects.LockedSkillPose)
+local PlayerClips = require(script.Parent.Parent.Effects.PlayerClips)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
@@ -59,7 +60,11 @@ type Dash = { root: BasePart, direction: vector, position: vector, elapsed: numb
 -- The kill that cleared the floor, while its impact frame is on screen.
 type Finish = { root: BasePart, blocks: { ImpactFrame.Block }, from: CFrame, startedAt: number, stage: string }
 type Threat = { position: Vector3, blocks: { ImpactFrame.Block }, notedAt: number }
-type Defeat = { character: Model, startedAt: number, stage: string }
+type Defeat = {
+    character: Model, startedAt: number, stage: string,
+    -- Which way the body staggers, and the hip as the stagger left it.
+    throw: Vector3, fall: string, hip: Instance?, sunk: CFrame,
+}
 type Playing = { name: string, startedAt: number, seconds: number, holds: boolean }
 
 local KEYS: { [Enum.KeyCode]: string } = {
@@ -116,6 +121,7 @@ function CombatController.new(): Controller
     local motion = PlayerMotion.new()
     local flourish = PowerFlourish.new()
     local threat: Threat? = nil
+    local fallPose = PlayerClips.new()
     local defeat: Defeat? = nil
     local finish: Finish? = nil
     local posedCharacter: Model? = nil
@@ -136,6 +142,7 @@ function CombatController.new(): Controller
         busy = false :: boolean?,
         stunned = false :: boolean?,
         dead = false :: boolean?,
+        airborne = false :: boolean?,
     }
     local flourishInput: PowerFlourish.Input = {
         deltaTime = 0,
@@ -275,6 +282,44 @@ function CombatController.new(): Controller
             table.clear(layers)
         end
         return joints
+    end
+
+    -- Runs after the normal animation, so `moved` and `limbs` lean on top of it. `pose` then replaces the joints it names.
+    -- `sink` is how many studs the hips go down.
+    local function writePose(
+        character: Model, moved: { [string]: any }, limbs: { [string]: any }?, sink: number, pose: { [string]: any }, weight: number
+    )
+        for _, joint in poseJoints(character) do
+            local motor = joint :: any
+            local layer = layers[joint]
+            local added, target = moved[joint.Name] or (limbs and limbs[joint.Name]), pose[joint.Name]
+            local animated: CFrame = motor.Transform
+            -- A joint that no animation moved this frame still holds what was written last. Adding to that would pile up.
+            local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
+            if not added and not target then
+                -- An arm or leg that a win has let go of.
+                if layer then
+                    motor.Transform = base
+                    layers[joint] = nil
+                end
+                continue
+            end
+            local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
+            if target then
+                -- Unlocked CombatPose joints have no roll, so this stays 0 and keeps Basic, Skill1, Dodge, Block and Parry unchanged.
+                result = result:Lerp(turned(target.pitch, target.yaw, target.roll or 0), weight)
+            end
+            if sink > 0 and joint.Name == "Root" then
+                result = CFrame.new(0, -sink, 0) * result
+            end
+            motor.Transform = result
+            if layer then
+                layer.base = base
+                layer.written = result
+            else
+                layers[joint] = { base = base, written = result }
+            end
+        end
     end
 
     local function refreshWallFilter(character: Model)
@@ -515,10 +560,26 @@ function CombatController.new(): Controller
             return false
         end
         local root, humanoid = body.root, body.humanoid
-        local stage = DefeatMotion.stage(now - current.startedAt, GuiService.ReducedMotionEnabled)
+        local reduced = GuiService.ReducedMotionEnabled
+        local stage = DefeatMotion.fall(now - current.startedAt, reduced)
         local isNew = stage ~= current.stage
         current.stage = stage
-        if stage ~= "Limp" then
+        -- After a long frame the stagger can be over before it was seen.
+        if (stage == "Stagger" or stage == "Limp") and current.throw == Vector3.zero then
+            ImpactFrame.hide()
+            local away = if threat then root.Position - threat.position else Vector3.zero
+            local look = root.CFrame.LookVector
+            current.throw = Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z, reduced))
+            current.fall = PlayerClips.fall(away.X, away.Z, look.X, look.Z)
+            humanoid.AutoRotate = false
+        end
+        if stage == "Stagger" then
+            local age = now - current.startedAt - DefeatMotion.IMPACT
+            local drop = PlayerClips.sample(fallPose, current.fall, age)
+            writePose(body.character, fallPose, nil, drop * humanoid.HipHeight, {}, 0)
+            local slide = flat(current.throw) * DefeatMotion.slide(age)
+            root.AssemblyLinearVelocity = slide + Vector3.yAxis * math.min(root.AssemblyLinearVelocity.Y, 0)
+        elseif stage ~= "Limp" then
             root.AssemblyLinearVelocity = Vector3.zero
             if isNew then
                 local animator = humanoid:FindFirstChildOfClass("Animator")
@@ -531,11 +592,21 @@ function CombatController.new(): Controller
                 end
             end
         elseif isNew then
-            ImpactFrame.hide()
-            local away = if threat then root.Position - threat.position else Vector3.zero
-            local look = root.CFrame.LookVector
-            local throw = Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z, GuiService.ReducedMotionEnabled))
+            -- The hip keeps its place, or the body would jump up as it goes limp.
+            for joint, layer in layers do
+                if joint.Name == "Root" and not reduced then
+                    current.hip, current.sunk = joint, layer.written
+                end
+            end
+            local throw = current.throw
+            if not reduced then
+                throw = flat(throw) * DefeatMotion.slide(DefeatMotion.STAGGER) + Vector3.yAxis * DefeatMotion.DROP_LIFT
+            end
             Ragdoll.drop(body.character, root, humanoid, throw)
+        end
+        local hip = current.hip
+        if hip then
+            (hip :: any).Transform = current.sunk
         end
         return true
     end
@@ -660,7 +731,8 @@ function CombatController.new(): Controller
             or lockedPlaying
         motionInput.stunned = stunned
         motionInput.dead = snapshotHealth <= 0 or humanoid.Health <= 0
-        local moved = PlayerMotion.step(motion, motionInput)
+        motionInput.airborne = humanoid.FloorMaterial == Enum.Material.Air
+        local moved, limbs, drop = PlayerMotion.step(motion, motionInput)
         flourishInput.deltaTime = deltaTime
         flourishInput.reduced = reduced
         flourishInput.busy = motionInput.busy
@@ -674,27 +746,7 @@ function CombatController.new(): Controller
                 layered.roll += joint.roll
             end
         end
-        -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
-        for _, joint in poseJoints(body.character) do
-            local motor = joint :: any
-            local animated: CFrame = motor.Transform
-            local layer = layers[joint]
-            -- A joint that no animation moved this frame still holds what was written last. Adding to that would pile up.
-            local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
-            local added, target = moved[joint.Name], pose[joint.Name]
-            local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
-            if target then
-                -- Unlocked CombatPose joints have no roll, so this stays 0 and keeps Basic, Skill1, Dodge, Block and Parry unchanged.
-                result = result:Lerp(turned(target.pitch, target.yaw, target.roll or 0), weight)
-            end
-            motor.Transform = result
-            if layer then
-                layer.base = base
-                layer.written = result
-            else
-                layers[joint] = { base = base, written = result }
-            end
-        end
+        writePose(body.character, moved, limbs, drop * humanoid.HipHeight, pose, weight)
     end
 
     local function onState(update: any)
@@ -773,7 +825,10 @@ function CombatController.new(): Controller
         local isNewDefeat = PlayerMotion.watchRun(motion, update)
         local fallen = if isNewDefeat then getBody() else nil
         if fallen then
-            defeat = { character = fallen.character, startedAt = os.clock(), stage = "" }
+            defeat = {
+                character = fallen.character, startedAt = os.clock(), stage = "",
+                throw = Vector3.zero, fall = "Back", hip = nil, sunk = CFrame.identity,
+            }
         end
         if update.runId ~= runId then
             runId = update.runId

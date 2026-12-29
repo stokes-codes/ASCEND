@@ -521,7 +521,8 @@ test("combat poses only name cached joints", function()
     equal(PoseJoints.usable("Waist", "Motor6D", true), true)
     equal(PoseJoints.usable("Root", "Motor6D", true), true)
     equal(PoseJoints.usable("Neck", "Motor6D", true), true)
-    equal(PoseJoints.usable("LeftHip", "Motor6D", true), false)
+    equal(PoseJoints.usable("LeftHip", "Motor6D", true), true)
+    equal(PoseJoints.usable("LeftWrist", "Motor6D", true), false)
     equal(PoseJoints.usable("RightShoulder", "Part", false), false)
     for _, name in { "Basic1", "Basic2", "Basic3", "Skill1", "Dodge", "Parry", "Block" } do
         local pose = CombatPose.sample(name, 0.5)
@@ -532,8 +533,11 @@ test("combat poses only name cached joints", function()
 end)
 
 test("the joint cache is complete only when every joint has arrived", function()
-    equal(PoseJoints.count, 5)
-    for _, joint in { "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder" } do
+    equal(PoseJoints.count, 13)
+    for _, joint in {
+        "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow",
+        "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle",
+    } do
         equal(PoseJoints.wanted(joint), true, joint)
     end
 end)
