@@ -54,6 +54,9 @@ export type Controller = {
     release: (actionId: string) -> (),
     -- Called when a press cannot work yet, so the HUD can say why.
     setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
+    -- For the opening scene: the body is on its knees and gets up. False while there is no body to show it on.
+    arise: () -> boolean,
+    settle: () -> (),
 }
 type Body = { character: Model, root: BasePart, humanoid: Humanoid }
 type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
@@ -952,6 +955,14 @@ function CombatController.new(): Controller
         release = release,
         setOnRefused = function(callback: (string, string) -> ())
             onRefused = callback
+        end,
+        arise = function(): boolean
+            local character = Players.LocalPlayer.Character
+            -- A new body forgets every pose the first time it is seen here.
+            return character ~= nil and posedCharacter == character and not fighting and PlayerMotion.arise(motion)
+        end,
+        settle = function()
+            PlayerMotion.settle(motion)
         end,
     }
     return controller

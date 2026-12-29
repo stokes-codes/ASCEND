@@ -682,6 +682,62 @@ local function live(state: any, seconds: number, input: any): (any, number)
     return if limbs then copyBody(limbs) else nil, drop
 end
 
+test("the opening begins on both knees, gets up like a body and ends on its feet", function()
+    local pose, previous = PlayerClips.new(), nil
+    local seconds = PlayerClips.seconds("Arise")
+    local before = 1
+    for frame = 0, math.ceil(seconds / FRAME) + 5 do
+        local age = frame * FRAME
+        local drop = PlayerClips.sample(pose, "Arise", age)
+        limits(pose, `Arise at {age}`)
+        near(lowest(pose) + drop, 1, 1e-6, `Arise at {age} leaves the floor`)
+        if frame == 0 then
+            check(drop > 0.35 and pose.LeftKnee.pitch < -80 and pose.RightKnee.pitch < -80, "starts on both knees")
+            check(pose.Neck.pitch < -15, "the head hangs")
+        end
+        if previous then
+            for joint, now in pose do
+                for _, axis in PLAYER_AXES do
+                    local step = math.abs(now[axis] - previous[joint][axis])
+                    check(step <= 8, `Arise {joint} {axis} jumps {step}`)
+                end
+            end
+            check(drop - before < 0.02, `sinks again at {age}`)
+        end
+        previous, before = copyBody(pose), drop
+    end
+    check(before < 0.04, `ends {before} too low`)
+end)
+
+test("the opening pose only starts on a living body at home, and fades when it is told to stop", function()
+    local state = PlayerMotion.new()
+    check(PlayerMotion.arise(state), "starts at home")
+    local limbs, drop = live(state, FRAME * 2, {})
+    check(limbs ~= nil and drop > 0.35, "is on its knees at once")
+    PlayerMotion.settle(state)
+    local _, partly = live(state, 0.1, {})
+    check(partly > 0.02 and partly < 0.35, `does not snap up, {partly}`)
+    limbs = live(state, 0.5, {})
+    check(limbs == nil and PlayerMotion.cueKind(state) == "None", "lets go")
+
+    local fighting = PlayerMotion.new()
+    PlayerMotion.watchRun(fighting, winSnapshot(1, "Combat", false))
+    check(not PlayerMotion.arise(fighting), "not in a fight")
+    local dead = PlayerMotion.new()
+    PlayerMotion.noteDead(dead, true)
+    check(not PlayerMotion.arise(dead), "not on a dead body")
+
+    local calm = PlayerMotion.new()
+    PlayerMotion.arise(calm)
+    local _, low = live(calm, 0.5, { reduced = true })
+    check(low < 0.06, "reduced motion stands")
+    -- Stopping something else does nothing.
+    local win = won(5, true)
+    PlayerMotion.settle(win)
+    live(win, 0.5, {})
+    check(PlayerMotion.cueKind(win) == "Victory", "a win is left alone")
+end)
+
 test("only the win that ends a run uses the long move, and a floor clear now uses the legs", function()
     check(PlayerMotion.cueKind(won(5, true)) == "Victory", "the last floor plays the long win")
     check(PlayerMotion.cueKind(won(1, true)) == "Victory", "so does Floor 1 while it is the last floor")

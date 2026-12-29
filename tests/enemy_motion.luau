@@ -126,10 +126,46 @@ end
 
 test("every attack of every enemy has its own clip, long enough for its warning", function()
     for name in StalkerPose do
-        if name ~= "Idle" and name ~= "Stagger" and name ~= "SentinelKneel" and not string.find(name, "Recover$") then
+        if name ~= "Idle" and name ~= "Stagger" and name ~= "SentinelKneel" and name ~= "SentinelRise" and not string.find(name, "Recover$") then
             check(EnemyClips.get(name) ~= nil, `{name} has no clip`)
         end
     end
+end)
+
+-- The server keeps the Sentinel harmless for exactly as long as this lasts.
+test("the Sentinel kneels in the dark, lights up, stands and lifts its weapon", function()
+    local rise = Future.HollowSentinel.rise
+    local state = StalkerMotion.new(1, "HollowSentinel")
+    local frames = {}
+    for index = 1, math.round((rise + 1) / FRAME) do
+        local age = index * FRAME
+        table.insert(frames, play(state, FRAME, { age = age, pose = if age <= rise then "SentinelRise" else "Idle" })[1])
+    end
+    local function when(age: number): any return frames[math.round(age / FRAME)] end
+    for _, age in { 0.05, 1, 1.95 } do
+        local pose = when(age)
+        check(pose.dim > 0.95, `its chest is lit at {age} s`)
+        check(math.abs(pose.leftLeg) > 40 and pose.pitch < -20 and pose.head < -20, `it does not kneel at {age} s`)
+        near(pose.rise, 0, 1e-6, "it does not come out of the floor")
+    end
+    check(when(2.7).dim < 0.1, "its chest stays dark")
+    check(math.abs(when(2.7).leftLeg) > 40, "the light comes before it moves")
+    check(math.abs(when(3.9).leftLeg) < 25 and when(3.9).pitch > -15, "it does not stand")
+    local highest, at = 0, 0
+    for index, frame in frames do
+        if frame.rightArm > highest then highest, at = frame.rightArm, index * FRAME end
+    end
+    check(highest > 140, `it lifts its weapon to {highest} degrees`)
+    check(at > 4 and at < 4.7, `at {at} s`)
+    local stance = EnemyClips.STANCES.HollowSentinel
+    for _, joint in { "pitch", "rightArm", "leftArm", "leftLeg" } do
+        near(when(rise)[joint], stance[joint], 4, `ready, {joint}`)
+    end
+    for index = 2, #frames do
+        local change, joint = apart(frames[index - 1], frames[index])
+        check(change < 14, `{joint} jumps {change} degrees at {index * FRAME} s`)
+    end
+    near(EnemyClips.ENTRANCES.SentinelRise.seconds, rise, 1e-6, "as long as the server waits")
 end)
 
 test("an enemy that stands still breathes, each in its own stance", function()

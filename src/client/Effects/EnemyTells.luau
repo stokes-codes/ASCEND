@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local CombatEffects = require(script.Parent.CombatEffects)
 local EffectKit = require(script.Parent.EffectKit)
+local EnemyClips = require(script.Parent.EnemyClips)
 local EnemyShapes = require(script.Parent.EnemyShapes)
 local MotionMath = require(script.Parent.MotionMath)
 local TellTiming = require(script.Parent.TellTiming)
@@ -492,7 +493,7 @@ local RINGS: { [string]: Drawing } = {
     end,
 }
 
-type Watch = { warnedAt: number?, act: Act?, kneeling: EffectKit.Scene?, puffAt: number }
+type Watch = { warnedAt: number?, act: Act?, kneeling: EffectKit.Scene?, puffAt: number, entered: number }
 type Shot = { scene: EffectKit.Scene, origin: CFrame, startedAt: number, speed: number, parts: { Part } }
 
 local watched: { [Model]: Watch } = {}
@@ -565,10 +566,33 @@ local function newAct(model: Model, warnedAt: number): Act?
     }, draw)
 end
 
+-- The two moments of an entrance: the chest catches fire, and the weapon goes up.
+local function enter(watch: Watch, root: BasePart, entrance: any, age: number)
+    local moment = if age >= entrance.lifts then 2 elseif age >= entrance.lights then 1 else 0
+    if moment <= watch.entered then
+        return
+    end
+    watch.entered = moment
+    local scene = getGround()
+    local floor = root.Position - Vector3.yAxis * number(root.Parent :: Instance, "BodyHeight", 4.8)
+    if moment == 1 then
+        EffectKit.flash(scene, root.Position + root.CFrame.LookVector * 2, 22, 3, 0.9)
+        EffectKit.burst(scene, root.Position + root.CFrame.LookVector * 1.4, {
+            texture = SPARKS, count = 26, size = 0.5, speed = 7, life = 0.8, rise = 3,
+        })
+    else
+        EffectKit.burst(scene, floor, {
+            texture = SMOKE, count = 24, size = 3, speed = 11, life = 1, rise = 1, colors = DUST, glow = 0.1,
+        })
+        EnemyShapes.rubble(scene, floor, 9, 3, 13)
+        quake(floor, 70, 0.4)
+    end
+end
+
 local function watchEnemy(model: Model, now: number)
     local watch = watched[model]
     if not watch then
-        local created: Watch = { warnedAt = nil, act = nil, kneeling = nil, puffAt = 0 }
+        local created: Watch = { warnedAt = nil, act = nil, kneeling = nil, puffAt = 0, entered = 0 }
         watch = created
         watched[model] = created
     end
@@ -600,7 +624,14 @@ local function watchEnemy(model: Model, now: number)
         end
     end
 
-    if (pose == "SentinelKneel" and not isDead) ~= (watch.kneeling ~= nil) then
+    local entrance = EnemyClips.ENTRANCES[pose]
+    local entering = if entrance and not isDead then now - number(model, "SpawnedAt", now) else 0
+    if root and entrance and entering > 0 then
+        enter(watch, root, entrance, entering)
+    end
+
+    local isSealed = pose == "SentinelKneel" or (entrance ~= nil and entering >= entrance.lights)
+    if (isSealed and not isDead) ~= (watch.kneeling ~= nil) then
         local color = model:GetAttribute("TellColor")
         if watch.kneeling then
             EffectKit.close(watch.kneeling)

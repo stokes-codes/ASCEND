@@ -118,6 +118,12 @@ local poses: { [PoseId]: Pose } = {
         left = { raise = 14, spread = 14 }, right = { raise = 56, spread = -20 },
         armsGlow = false, chestGlow = 0.2, chestScale = 1, blend = 0.12,
     },
+    -- Down on one knee until the player's own screen makes it get up.
+    SentinelRise = {
+        lean = -28, drop = 1.7, armRaise = 0, armSpread = 0, legSpread = 26,
+        left = { raise = 34, spread = 6 }, right = { raise = 62, spread = 4 },
+        armsGlow = false, chestGlow = 1, chestScale = 1.2, blend = 0.35,
+    },
     SentinelKneel = {
         lean = -28, drop = 1.7, armRaise = 0, armSpread = 0, legSpread = 26,
         left = { raise = 34, spread = 6 }, right = { raise = 62, spread = 4 }, sealed = true,

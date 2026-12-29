@@ -191,9 +191,10 @@ local function step(state: State, input: Input): Motion
     local pose = state.pose
     local isWarning = EnemyClips.get(pose) ~= nil
     local held = EnemyClips.HELD[pose]
+    local enters = EnemyClips.ENTRANCES[pose] ~= nil
     -- The recover after an attack is the rest of that attack.
-    local isAttack = not held and (isWarning or (string.find(pose, RECOVER) ~= nil and state.attack ~= ""))
-    local isLoose = not held and not isAttack
+    local isAttack = not held and not enters and (isWarning or (string.find(pose, RECOVER) ~= nil and state.attack ~= ""))
+    local isLoose = not held and not enters and not isAttack
 
     local wasWalk = state.walk
     state.walk = MotionMath.approach(state.walk, if isLoose then math.min(input.speed / gait.speed, 1) else 0, deltaTime / START_WALKING)
@@ -205,7 +206,7 @@ local function step(state: State, input: Input): Motion
     -- A foot lands each time the legs are the furthest apart.
     motion.footfall = if gait.heavy and state.walk > 0.5 and wasPlanted * math.cos(state.stride) < 0 then 1 else 0
 
-    local label = if held then pose elseif isAttack then state.attack else "Loose"
+    local label = if held or enters then pose elseif isAttack then state.attack else "Loose"
     if label ~= state.label or (isWarning and state.poseAge <= deltaTime) then
         for _, channel in CHANNELS do
             state.from[channel] = state.shown[channel]
@@ -233,6 +234,9 @@ local function step(state: State, input: Input): Motion
         if part < 1 then
             shake = clip.shake * part * part * sway
         end
+    elseif enters then
+        -- By the server's clock, so it stands when the server lets it fight.
+        EnemyClips.enter(motion, pose, stance, input.age)
     elseif held then
         EnemyClips.write(motion, held, held, stance, 1)
         if pose == "Stagger" then
@@ -263,7 +267,7 @@ local function step(state: State, input: Input): Motion
     if isLoose then
         addAlert(state, motion, if input.reduced then 0.5 else 1)
     end
-    if not isWarning then
+    if not isWarning and not enters then
         motion.pitch += FLINCH * MotionMath.jolt(state.flinchAge) * (if input.reduced then 0.5 else 1)
         if input.age < RISE_SECONDS then
             local left = 1 - MotionMath.smooth(input.age / RISE_SECONDS)
