@@ -266,6 +266,18 @@ function Theme.rectsOverlap(a: LayoutRect, b: LayoutRect): boolean
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 end
 
+-- `hudLayout` as it is drawn in the Sanctuary: with the limits of the two boxes from Slice0UI and the size the player chose.
+-- The Gold box grows from the upper right corner, the bars from the lower left.
+function Theme.sanctuaryHud(width: number, height: number, scale: number): { [string]: LayoutRect }
+	local hud = Theme.hudLayout(width, height)
+	local gold, bars = hud.progress, hud.vitals
+	local goldW, goldH = math.clamp(gold.w, 132, 260) * scale, math.clamp(gold.h, 44, 80) * scale
+	local barsW, barsH = math.clamp(bars.w, 148, 340) * scale, math.clamp(bars.h, 44, 72) * scale
+	hud.progress = { x = gold.x + gold.w - goldW, y = gold.y, w = goldW, h = goldH }
+	hud.vitals = { x = bars.x, y = bars.y + bars.h - barsH, w = barsW, h = barsH }
+	return hud
+end
+
 -- Where the two rows of buttons and the health bar really are in a fight, after the size the player chose (`scale`).
 -- A row holds buttons of 58 (or 50) with gaps of 8, all times the `scale` in the answer.
 function Theme.fightRows(

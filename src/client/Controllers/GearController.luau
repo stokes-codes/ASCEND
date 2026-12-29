@@ -283,7 +283,7 @@ local function new()
         local button, screen = entry, gui
         if button and screen then
             local size = screen.AbsoluteSize
-            local hud = Theme.hudLayout(size.X, size.Y) :: any
+            local hud = Theme.sanctuaryHud(size.X, size.Y, Settings.scale()) :: any
             local at, place = GearLayout.entries(size.X, size.Y, hud)
             button.Position = UDim2.fromOffset(at.x, at.y)
             button.Size = UDim2.fromOffset(at.w, at.h)
@@ -336,7 +336,10 @@ local function new()
             made.open()
         end)
         settingsEntry = other
-        Settings.onChanged(render)
+        Settings.onChanged(function()
+            render()
+            placeEntry()
+        end)
         screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeEntry)
         placeEntry()
         local shown = GearPanel.new(screen, ask, close)

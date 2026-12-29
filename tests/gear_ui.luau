@@ -230,10 +230,10 @@ end)
 
 test("the button in the Sanctuary never covers another control", function()
     local checked, short, shared = 0, 0, 0
-    local function check(width: number, height: number, real: boolean?)
-        local hud = Theme.hudLayout(width, height)
+    local function checkAt(width: number, height: number, scale: number, real: boolean?)
+        local hud = Theme.sanctuaryHud(width, height, scale)
         local at = GearLayout.entry(width, height, hud)
-        local name = `{width}x{height}`
+        local name = `{width}x{height} at {scale}`
         assert(at.h >= 44 and at.w >= 88, name .. " is too small to touch")
         assert(at.x >= 0 and at.y >= 0 and at.x + at.w <= width and at.y + at.h <= height, name .. " leaves the screen")
         for _, key in { "sanctuary", "progress", "floor", "vitals", "menu" } do
@@ -263,7 +263,16 @@ test("the button in the Sanctuary never covers another control", function()
             end
         end
     end
-    for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 568 }, { 375, 667 }, { 320, 480 }, { 390, 844 },
+    local function check(width: number, height: number, real: boolean?)
+        for _, scale in { 0.85, 1, 1.15 } do
+            -- A phone may let the buttons share one place, but only when the player made everything larger.
+            checkAt(width, height, scale, real and scale <= 1)
+        end
+    end
+    -- The limits of the box and its size, as the HUD draws it, from the right edge.
+    local large = Theme.sanctuaryHud(320, 480, 1.15).progress
+    assert(math.abs(large.x - 160.2) < 0.1 and math.abs(large.x + large.w - 312) < 0.1 and math.abs(large.h - 57.5) < 0.1)
+    for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 568 }, { 375, 667 }, { 390, 844 },
         { 768, 1024 }, { 1437, 722 }, { 1920, 1080 } } do
         check(size[1], size[2], true)
     end
@@ -273,6 +282,7 @@ test("the button in the Sanctuary never covers another control", function()
     for width = 320, 440, 4 do
         for height = 320, 480, 4 do check(width, height) end
     end
+    check(320, 480)
     print(`  button places checked: {checked}, short label on {short}, shared place on {shared}`)
 end)
 
