@@ -63,8 +63,11 @@ luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
 luau tests/art02.luau
+luau tests/gear.luau
+luau tests/gear_ui.luau
 python3 tests/check_art02.py
 luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
+luau-analyze src/shared/Gear.luau src/client/Art/ArmorFit.luau src/client/Art/GearBoxes.luau src/client/Effects/ChestMotion.luau src/client/UI/GearLayout.luau src/client/UI/GearState.luau tests/gear_ui.luau
 luau-compile --null src/*/*.luau src/client/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau src/server/Art/*.luau tests/*.luau
 ```
 

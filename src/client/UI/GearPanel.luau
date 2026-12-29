@@ -139,7 +139,9 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear", id: string
     close.BackgroundTransparency = 1
     close.Selectable = true
     close.Parent = panel
-    close.Activated:Connect(onClose)
+    close.Activated:Connect(function()
+        onClose()
+    end)
 
     local cards: { CardParts } = {}
     for index, chest in Gear.chests do
