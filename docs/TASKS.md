@@ -523,3 +523,23 @@ accepted while Securing and Returned were rejected. **Release blocker for U01.**
 After shared phase approval and the HUD patch, retest the slow save, one late
 payment, the restored menu and a fresh run. Two-client Studio, normal combat
 and devices remain pending. EnemyShapes matches Claude’s 73a1296 correction.
+
+### C18 solo early return during a pending save
+
+Original Astra · Isolated proposal on #134 bd99331. Check the original
+arena character for confirmed death while Securing, including when a grant
+resumes before the next heartbeat. Release the room with Returned and keep
+the same transaction pending. Missing or replaced characters alone still
+use the existing timeout.
+
+- Passed 52 README commands including 72 Tower checks, HUD 0/3/12s,
+  advance, rejected entries, cast teardown, Rojo build and new Roblox solver.
+  Old solver still reports the three inherited audio errors.
+- With the disposable #45 ad5f574 overlay described above, run
+  `luau tests/integration/early_return.luau`. All 18 combinations passed
+  with fake writes, including lost replies and a fresh run before payment.
+- Claude to verify in isolated solo Studio. Reset two seconds into a 12s
+  save. Expect one prompt return, no gate or victory overlay, an available
+  Sanctuary menu and one late payment. Start again before the payment and
+  verify the new fight remains active. Repeat alive as a timeout control.
+  Live storage and activation remain outside this proposal.

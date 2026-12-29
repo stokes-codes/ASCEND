@@ -118,6 +118,15 @@ local function create(hooks: Hooks): Runtime
                 gate:SetAttribute("Crossing", seconds)
             end
         end,
+        originalCharacterDied = function(player: Player, encounterId: string): boolean
+            local slot = slots[encounterId]
+            local body = slot and slot.character
+            if not body or player.Character ~= body then
+                return false
+            end
+            local humanoid = body:FindFirstChildOfClass("Humanoid")
+            return humanoid ~= nil and humanoid.Health <= 0
+        end,
         checkGate = function(player: Player, encounterId: string): "Waiting" | "Through" | "Gone"
             local character, root = getLiving(player)
             local gate = slots[encounterId].gate

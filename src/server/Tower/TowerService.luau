@@ -27,6 +27,8 @@ export type World = {
     openArena: (encounterId: string, floor: number) -> (),
     -- False while the character is missing or still loading.
     enterArena: (player: Player, encounterId: string) -> boolean,
+    -- Optional for worlds without character instances. Missing bodies are not proof of death.
+    originalCharacterDied: ((Player, string) -> boolean)?,
     closeArena: (encounterId: string) -> (),
     openGate: (encounterId: string, floor: number) -> (),
     -- "Gone" when the character died or is missing.
@@ -247,6 +249,13 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         end
     end
 
+    -- Returning a dead player releases the room only. The separate owed entry
+    -- can still settle after respawn, including during the next run.
+    local function releasePending(player: Player, run: Run): boolean
+        local died = world.originalCharacterDied
+        return world.now() >= run.leavesAt or (died ~= nil and died(player, run.encounterId))
+    end
+
     -- The only call that may yield. Repeating it never grants twice.
     local function pay(reward: Reward): Result
         if reward.state == "Granted" then
@@ -266,12 +275,12 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             -- A suspended write can outlive its player, run or arena.
             local run = runs[reward.player]
             if run and run.reward == reward and run.phase == "Securing" then
-                local now = world.now()
-                if now >= run.leavesAt then
+                -- A suspended grant can resume before the next heartbeat.
+                if releasePending(reward.player, run) then
                     returnToSanctuary(reward.player, run)
                 else
                     run.phase = "Cleared"
-                    run.leavesAt = now + (if run.goesHome then Tuning.victoryDelay else Tuning.nextFloorDelay)
+                    run.leavesAt = world.now() + (if run.goesHome then Tuning.victoryDelay else Tuning.nextFloorDelay)
                     publish(reward.player, run)
                 end
             end
@@ -400,10 +409,14 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             -- Returning one player may change another player's run.
             if runs[player] ~= run then
                 continue
+            elseif run.phase == "Securing" then
+                if releasePending(player, run) then
+                    returnToSanctuary(player, run)
+                end
             elseif run.phase ~= "Combat" then
                 if world.now() < run.leavesAt then
                     continue
-                elseif run.goesHome or run.phase == "Securing" then
+                elseif run.goesHome then
                     returnToSanctuary(player, run)
                 else
                     leaveFloor(player, run)
