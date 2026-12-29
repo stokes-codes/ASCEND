@@ -3,9 +3,6 @@
 -- Times are seconds, distances are studs, arcs are full angles in degrees.
 -- places are the spawn points of the room this enemy may take, by number. Without them it takes any.
 export type Slot = { kind: string, places: { number }? }
--- Without slots a wave is Hollow Stalkers.
-export type Wave = { count: number, spawnAfter: number, slots: { Slot }? }
-export type Encounter = { waves: { Wave } }
 -- How hard the enemies of one floor push. Health, damage and warning times are not in here.
 export type Pressure = {
     -- The wait between two attacks of one enemy. Without it each kind uses its own.
@@ -21,7 +18,13 @@ export type Pressure = {
     -- Without these a Stalker uses its own.
     stalkerSpeed: number?,
     lungeCooldown: number?,
+    -- How many times longer a Stalker warns. Without it 1.
+    warning: number?,
 }
+-- Without slots a wave is Hollow Stalkers. `pressure` holds from this wave on, instead of the floor's, and `health` is a
+-- multiplier.
+export type Wave = { count: number, spawnAfter: number, slots: { Slot }?, pressure: Pressure?, health: number? }
+export type Encounter = { waves: { Wave } }
 
 -- A wave arrives spawnAfter seconds into the encounter, or as soon as every earlier enemy is dead.
 local floorOne: Encounter = {
@@ -78,7 +81,22 @@ local pressures: { [number]: Pressure } = {
     [4] = pressure(0.40, 0.70, 0.35, 0.8, 1.0, 2, 16, 5),
 }
 
+-- The first floor of somebody who has never cleared one: one Stalker to learn on, in slow motion, then two groups at
+-- a time that work up to the normal speed. Each comes when the one before is dead. Provisional numbers.
+local function lesson(count: number, warning: number, idle: number, health: number): Wave
+    return table.freeze({
+        count = count, spawnAfter = math.huge, health = health,
+        pressure = table.freeze({
+            idle = table.freeze({ min = idle, max = idle + 0.4 }) :: any,
+            chain = 0, lead = 0, flank = 0, together = 1, stalkerSpeed = 10, lungeCooldown = 9, warning = warning,
+        }) :: any,
+    }) :: any
+end
+
 return table.freeze({
+    firstRun = table.freeze({
+        waves = table.freeze({ lesson(1, 4, 1, 4), lesson(2, 2, 0.9, 1), lesson(2, 1, 0.7, 1) }) :: any,
+    }) :: any,
     pressure = table.freeze(pressures),
     -- For a floor without its own: the documented numbers and nothing extra.
     calm = table.freeze({
