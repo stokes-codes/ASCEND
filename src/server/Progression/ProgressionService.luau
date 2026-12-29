@@ -10,25 +10,28 @@ export type ProgressionService = {
     GetXpToNextLevel: (level: number) -> number,
 }
 
+-- 0 at the last level.
 local function GetXpToNextLevel(level: number): number
+    if level >= Tuning.levelCap then
+        return 0
+    end
     local last = #Tuning.xpToNext
     if level <= last then
         return Tuning.xpToNext[level]
     end
-    local needed = Tuning.xpToNext[last]
-    for above = 1, level - last do
-        needed += Tuning.laterStep + Tuning.laterStepGrowth * (above // 2)
-    end
-    return needed
+    return Tuning.xpToNext[last] + Tuning.laterStep * (level - last)
 end
 
 local function new(applyGrant: DataService.ApplyGrant): ProgressionService
     local function GrantExperience(player: Player, amount: number, transactionId: string): Result
         return applyGrant(player, "Experience", amount, transactionId, function(profile)
             profile.xp += amount
-            while profile.xp >= GetXpToNextLevel(profile.level) do
+            while profile.level < Tuning.levelCap and profile.xp >= GetXpToNextLevel(profile.level) do
                 profile.xp -= GetXpToNextLevel(profile.level)
                 profile.level += 1
+            end
+            if profile.level >= Tuning.levelCap then
+                profile.xp = 0
             end
         end)
     end

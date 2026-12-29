@@ -1,8 +1,6 @@
 --!strict
 -- What the hints of the first floor say next. It follows the fight instead of a script: an attack teaches how to defend,
 -- the time between two attacks how to strike. Plain data, no Roblox instances. TutorialController draws it.
-local Theme = require("../UI/Slice0UITheme")
-
 -- In the order they are taught.
 local DEFENCES = table.freeze({ "Dodge", "Block", "Parry" })
 local LESSONS = table.freeze({ "Approach", "Basic", "Skill1", "Dodge", "Block", "Parry" })
@@ -16,6 +14,10 @@ local TRIES = 3
 local ATTACKS = { StalkerSwipe = true, StalkerLunge = true }
 local DONE_BY = { Dodge = "isDodging", Block = "isBlocking" }
 
+-- What the buttons and keys are called on the screen (UI/Slice0UITheme).
+export type Names = {
+    actionNames: { [string]: string }, controllerKeybinds: { [string]: string }, keybinds: { [string]: string },
+}
 export type InputKind = "keyboard" | "gamepad" | "touch"
 export type Tell = { sourceId: string, tellId: string, duration: number, startedAt: number }
 export type State = { isDodging: boolean, isBlocking: boolean, isParrying: boolean, skillUsed: boolean }
@@ -145,11 +147,11 @@ local function hint(plan: Plan, now: number, distance: number, canUseSkill: bool
 end
 
 -- The sentence, and what to press.
-local function words(id: string, kind: InputKind): (string, string)
+local function words(id: string, kind: InputKind, names: Names): (string, string)
     local key = if id == "Approach" then WALK[kind]
-        elseif kind == "touch" then Theme.actionNames[id]
-        elseif kind == "gamepad" then Theme.controllerKeybinds[id]
-        else Theme.keybinds[id]
+        elseif kind == "touch" then names.actionNames[id]
+        elseif kind == "gamepad" then names.controllerKeybinds[id]
+        else names.keybinds[id]
     return WORDS[id], if key == "LMB" then "CLICK" elseif id == "Block" then `HOLD {string.upper(key)}` else string.upper(key)
 end
 

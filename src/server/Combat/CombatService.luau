@@ -91,6 +91,11 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         return if getLevel then PlayerCombat.maxManaAt(getLevel(player) or 1) else nil
     end
 
+    local function maxHealthOf(player: Player): number?
+        local getLevel = world.getLevel
+        return if getLevel then PlayerCombat.maxHealthAt(getLevel(player) or 1) else nil
+    end
+
     local function boostOf(player: Player): Boost
         local getBoost = world.getBoost
         return if getBoost then getBoost(player) else PLAIN
@@ -105,6 +110,10 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         local maxMana = maxManaOf(player)
         if maxMana and maxMana ~= record.state.maxMana then
             PlayerCombat.setMaxMana(record.state, maxMana)
+        end
+        local maxHealth = maxHealthOf(player)
+        if maxHealth and maxHealth ~= record.state.maxHealth then
+            PlayerCombat.setMaxHealth(record.state, maxHealth)
         end
     end
 
@@ -313,7 +322,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         local flags = PlayerCombat.flags(record.state, world.now())
         return {
             health = record.state.health,
-            maxHealth = Tuning.Player.maxHealth,
+            maxHealth = record.state.maxHealth,
             mana = record.state.mana,
             maxMana = record.state.maxMana,
             isDodging = flags.isDodging,
@@ -446,7 +455,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     -- Always starts fresh and outside any encounter. Tower binds the next one.
     function service.SpawnPlayer(player: Player)
         service.CleanupPlayer(player)
-        local record: Record = { state = PlayerCombat.new(world.now(), maxManaOf(player)), burns = {}, hits = {} }
+        local record: Record = { state = PlayerCombat.new(world.now(), maxManaOf(player), maxHealthOf(player)), burns = {}, hits = {} }
         records[player] = record
         world.spawnCharacter(player)
         syncMovement(player, record)

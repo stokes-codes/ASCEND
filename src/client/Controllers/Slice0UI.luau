@@ -1167,8 +1167,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         progressLabel.Text = Theme.copy.level .. " " .. UIState.formatNumber(state.level)
         goldBadge.Text = UIState.formatNumber(state.gold)
         shopBalance.Text = UIState.formatNumber(state.gold)
-        xpLabel.Text = UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
-        Theme.setBarFill(xpFill, Theme.fillRatio(state.xp, state.xpToNextLevel), animate)
+        -- The last level has nothing left to earn.
+        local isLast = state.xpToNextLevel <= 0
+        xpLabel.Text = if isLast then "MAX" else UIState.formatNumber(state.xp) .. "/" .. UIState.formatNumber(state.xpToNextLevel)
+        Theme.setBarFill(xpFill, if isLast then 1 else Theme.fillRatio(state.xp, state.xpToNextLevel), animate)
     end
 
     local function clearShopCards()

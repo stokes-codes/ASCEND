@@ -152,7 +152,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
                 elseif run.goesHome then Tuning.victoryDelay
                 else Tuning.nextFloorDelay)
         if phase == "Cleared" then
-            local floor = Tuning.floors[run.floor]
+            local floor = assert(Tuning.floorAt(run.floor), "no such floor")
             local reward: Reward = {
                 player = player,
                 transactionId = run.encounterId,
@@ -205,7 +205,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
 
     local function goUp(player: Player, run: Run)
         local floor, left = run.floor + 1, run.encounterId
-        local encounterId = `{run.id}:{Tuning.floors[floor].encounter}`
+        local encounterId = `{run.id}:{assert(Tuning.floorAt(floor), "no such floor").encounter}`
         if enterFloor(player, encounterId, floor).ok then
             world.closeArena(left)
             local known = climbed[player] or {}
@@ -282,9 +282,9 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         elseif not deps.combat.GetCombatState(player) or not deps.getPower(player) then
             return fail("Unavailable")
         end
-        local floor = 1
+        local floor = Tuning.firstFloor
         local id = world.newRunId()
-        local encounterId = `{id}:{Tuning.floors[floor].encounter}`
+        local encounterId = `{id}:{assert(Tuning.floorAt(floor), "no such floor").encounter}`
 
         local result, moved = enterFloor(player, encounterId, floor)
         if not result.ok then

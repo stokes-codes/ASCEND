@@ -120,12 +120,18 @@ local function new()
         return nil
     end
 
+    -- Floors above the built ones use their rooms again. The server says which.
+    local function roomNumber(room: Model, floor: number): number
+        return tonumber(room:GetAttribute("Room")) or floor
+    end
+
     -- Does not wait for the uploaded room: the plain one is open above too.
-    local function holdCamera(encounterId: string, number: number)
+    local function holdCamera(encounterId: string, floorNumber: number)
         local room = findRoom(encounterId)
         if not room or current ~= encounterId then
             return
         end
+        local number = roomNumber(room, floorNumber)
         local function measure()
             local solids = {}
             for _, block in room:GetChildren() do
@@ -152,11 +158,14 @@ local function new()
         end
     end
 
-    local function enter(encounterId: string, number: number)
+    local function enter(encounterId: string, floorNumber: number)
+        local room = findRoom(encounterId)
+        if not room then
+            return
+        end
+        local number = roomNumber(room, floorNumber)
         local floor = FloorLayout.floors[number]
-        local ready = floor ~= nil and ensure(number)
-        local room = if ready then findRoom(encounterId) else nil
-        if room and current == encounterId and FloorRooms.show(number, room:GetPivot()) then
+        if floor and ensure(number) and room.Parent and current == encounterId and FloorRooms.show(number, room:GetPivot()) then
             covering = room.ChildAdded:Connect(cover)
             for _, block in room:GetChildren() do
                 cover(block)
@@ -164,10 +173,9 @@ local function new()
             setLight(floor)
         end
         -- Get the next one ready during this fight.
-        local tower = Workspace:FindFirstChild("Tower")
-        local last = tower and tower:GetAttribute("LastFloor")
-        if type(last) == "number" and number < last and FloorLayout.floors[number + 1] then
-            ensure(number + 1)
+        local after = tonumber(room:GetAttribute("NextRoom"))
+        if after and FloorLayout.floors[after] then
+            ensure(after)
         end
     end
 

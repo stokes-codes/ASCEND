@@ -67,9 +67,9 @@ test("something that is not a player has no profile and gets nothing", function(
 end)
 
 -- XP and levels
-test("each level needs the XP in the approved table, and keeps its pattern after level 10", function()
+test("each level needs the XP in the approved table, and grows evenly after level 10", function()
     local s = services()
-    local expected = { 40, 55, 70, 90, 110, 135, 160, 190, 220, 255, 290, 330, 370, 415 }
+    local expected = { 40, 55, 70, 90, 110, 135, 160, 190, 220, 255, 261, 267, 273, 279 }
     for level, xp in expected do
         equal(s.progression.GetXpToNextLevel(level), xp, `level {level}`)
     end

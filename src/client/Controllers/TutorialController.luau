@@ -104,7 +104,9 @@ local function buildCard(onSkip: () -> ()): Card
     skip.TextColor3 = ink("lilac")
     skip.TextStrokeTransparency = 0.6
     skip.Selectable = false
-    skip.Activated:Connect(onSkip)
+    skip.Activated:Connect(function()
+        onSkip()
+    end)
     skip.Parent = panel
     gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
     return { gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
@@ -178,7 +180,7 @@ local function new()
 
     local function draw(shown: Card, hint: LessonPlan.Hint, now: number)
         local kind = Theme.inputKind(UserInputService:GetLastInputType().Name) :: any
-        local text, key = LessonPlan.words(hint.id, kind)
+        local text, key = LessonPlan.words(hint.id, kind, Theme :: any)
         local isPraise = now < praisedUntil and not hint.isDefence
         shown.text.Text = if hint.id == "Parry" and hint.isNow then "NOW!" else text
         shown.key.Text = key

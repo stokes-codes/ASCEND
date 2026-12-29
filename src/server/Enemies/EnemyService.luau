@@ -260,7 +260,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local senses: Senses
         senses = {
             body = world,
-            target = nil,
+            target = nil :: vector?,
             velocity = vector.zero,
             pressure = pressure,
             sideOf = function(enemyId: string): number
@@ -432,7 +432,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             return { ok = false, reason = "Duplicate" }
         end
         local isLearning = hooks.isLearning ~= nil and hooks.isLearning(encounterId, floor)
-        local authored = if isLearning then Tuning.firstRun else Tuning.encounters[floor]
+        local authored = if isLearning then Tuning.firstRun else Tuning.encounterAt(floor)
         if not authored then
             return { ok = false, reason = "Unavailable" }
         end
@@ -461,7 +461,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             enemies = {},
             enemiesSpawned = 0,
             coming = nil,
-            senses = newSenses(encounterId, random, (pressures or Tuning.pressure)[floor] or Tuning.calm),
+            senses = newSenses(encounterId, random, if pressures then pressures[floor] or Tuning.calm else Tuning.pressureAt(floor)),
             seenTime = world.now(),
             random = random,
         }

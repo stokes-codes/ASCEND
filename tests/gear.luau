@@ -67,12 +67,13 @@ test("three chests with fixed contents and rising prices", function()
 end)
 
 -- Strength
-test("each level adds 3 percent damage, up to 15 percent at level 6", function()
-    for level, expected in { 1, 1.03, 1.06, 1.09, 1.12, 1.15, 1.15 } do
+test("each level adds 3 percent damage, up to level 100", function()
+    for level, expected in { 1, 1.03, 1.06, 1.09, 1.12, 1.15, 1.18 } do
         near(Gear.boost(level, nil).dealt, expected, `level {level}`)
         equal(Gear.boost(level, nil).taken, 1)
     end
-    near(Gear.boost(40, nil).dealt, 1.15)
+    near(Gear.boost(100, nil).dealt, 3.97)
+    near(Gear.boost(101, nil).dealt, 3.97)
 end)
 test("armor adds to the level", function()
     near(Gear.boost(1, "ashen_guard").dealt, 1)

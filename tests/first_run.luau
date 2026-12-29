@@ -4,6 +4,7 @@
 -- Joshua, 2026-12-29: "on the very first level make it a tutorial your first play through"
 local EnemyService = require("../src/server/Enemies/EnemyService") :: any
 local FirstRun = require("../src/shared/FirstRun") :: any
+local Theme = require("../src/client/UI/Slice0UITheme") :: any
 local LessonPlan = require("../src/client/Combat/LessonPlan") :: any
 local Tuning = require("../src/server/Enemies/Tuning") :: any
 
@@ -230,7 +231,7 @@ end)
 test("every hint has words for keyboard, controller and touch", function()
     for _, id in LessonPlan.LESSONS do
         for _, kind in { "keyboard", "gamepad", "touch" } do
-            local text, key = LessonPlan.words(id, kind)
+            local text, key = LessonPlan.words(id, kind, Theme)
             check(#text > 0 and #text <= 48, `{id} {kind}: {text}`)
             check(#key > 0 and #key <= 12, `{id} {kind}: {key}`)
         end
