@@ -26,7 +26,7 @@ local DISPLAY_ORDER = -2
 type Piece = { part: BasePart, frame: CFrame, side: number, out: Vector3, turn: Vector3, transparency: number }
 type Playing = {
     startedAt: number, reduced: boolean, at: Vector3, across: Vector3,
-    folder: Folder, pieces: { Piece }, light: ColorCorrectionEffect, outline: Highlight?, gui: ScreenGui, lines: { { frame: Frame, height: number } },
+    folder: Model, pieces: { Piece }, light: ColorCorrectionEffect, outline: Highlight?, gui: ScreenGui, lines: { { frame: Frame, height: number } },
     camera: Camera, field: number, written: number?,
 }
 local playing: Playing? = nil
@@ -117,7 +117,8 @@ local function start(models: { Model }, at: Vector3)
     gui.ResetOnSpawn = false
     gui.DisplayOrder = DISPLAY_ORDER
     gui.Parent = playerGui
-    local folder = Instance.new("Folder")
+    -- A model, because a Highlight does not work on a folder.
+    local folder = Instance.new("Model")
     folder.Name = "ASCENDFinalBlow"
     folder.Parent = Workspace
     local slope = math.rad(SLOPE)
