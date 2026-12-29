@@ -1,0 +1,313 @@
+--!strict
+-- Chests, armor and what a level gives, on this screen. The server owns all of it: this shows what the server said,
+-- sends one ID per press and plays the opening after the server took the Gold. Without the server's gear remotes
+-- (the real game does not start them) it stays asleep and the old shop preview opens instead.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
+local GearModels = require(script.Parent.Parent.Art.GearModels)
+local GearPanel = require(script.Parent.Parent.UI.GearPanel)
+local GearState = require(script.Parent.Parent.UI.GearState)
+local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
+
+local REMOTE_TIMEOUT = 10
+-- An answer that takes longer is lost. The next press asks again and the server never charges twice.
+local ANSWER_SECONDS = 5
+local HUD = "ASCENDSlice0"
+
+export type Shop = {
+    ready: () -> boolean,
+    -- `state` is the last StateChanged. Later ones arrive here by themselves.
+    open: (state: any, onClosed: () -> ()) -> (),
+    close: () -> (),
+    -- The button in the Sanctuary, and what a press does.
+    offer: (visible: boolean) -> (),
+    onPress: (act: () -> ()) -> (),
+}
+
+local function new()
+    local player = Players.LocalPlayer
+    local view: GearPanel.Shown = {
+        gold = 0, owned = {}, worn = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
+    }
+    local gui: ScreenGui? = nil
+    local panel: GearPanel.Panel? = nil
+    local entry: TextButton? = nil
+    local requests: RemoteEvent? = nil
+    local opened, openedAt = false, 0
+    local whenClosed: (() -> ())? = nil
+    local whenPressed: (() -> ())? = nil
+    local offered = false
+    local opening: ChestOpening.Handle? = nil
+    local turning: RBXScriptConnection? = nil
+    local asked = 0
+
+    local function render()
+        if panel then
+            panel.render(view)
+        end
+    end
+
+    local function dressNow()
+        local character = player.Character
+        if character and not opening then
+            GearModels.dress(character, view.worn)
+        end
+    end
+
+    local function readGear()
+        view.owned = GearState.readOwned(player:GetAttribute("OwnedArmor"))
+        local worn = player:GetAttribute("WornArmor")
+        view.worn = if type(worn) == "string" then worn else nil
+        dressNow()
+        render()
+    end
+
+    local function close()
+        if not opened then
+            return
+        end
+        opened = false
+        view.message = nil
+        if turning then
+            turning:Disconnect()
+            turning = nil
+        end
+        if panel then
+            panel.setVisible(false)
+        end
+        local callback = whenClosed
+        whenClosed = nil
+        if callback then
+            callback()
+        end
+    end
+
+    local function selectFirst()
+        local shown = panel
+        if shown and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then
+            for _, card in shown.cards do
+                if card.action then
+                    GuiService.SelectedObject = card.button
+                    return
+                end
+            end
+            GuiService.SelectedObject = shown.cards[1].button
+        end
+    end
+
+    local function readState(state: any)
+        for _, key in { "gold", "level", "xp", "xpToNextLevel", "maxMana" } do
+            if type(state) == "table" and type(state[key]) == "number" then
+                (view :: any)[key] = state[key]
+            end
+        end
+    end
+
+    local function open(state: any, onClosed: () -> ())
+        local shown = panel
+        if opened or not shown then
+            return
+        end
+        readState(state)
+        opened, openedAt, whenClosed = true, os.clock(), onClosed
+        view.message = nil
+        render()
+        shown.setVisible(true)
+        turning = RunService.PreRender:Connect(function()
+            shown.turn(os.clock() - openedAt, view.owned, GuiService.ReducedMotionEnabled)
+        end)
+        selectFirst()
+    end
+
+    local function playOpening(armorId: string)
+        local character, screen = player.Character, player:FindFirstChildOfClass("PlayerGui")
+        local ours = gui
+        if opening or not character or not screen or not ours then
+            return
+        end
+        local hud = screen:FindFirstChild(HUD)
+        GearModels.undress(character)
+        opening = ChestOpening.play(character, armorId, screen, function()
+            opening = nil
+            ours.Enabled = true
+            if hud and hud:IsA("ScreenGui") then
+                hud.Enabled = true
+            end
+            dressNow()
+            selectFirst()
+        end)
+        if opening then
+            ours.Enabled = false
+            if hud and hud:IsA("ScreenGui") then
+                hud.Enabled = false
+            end
+        else
+            dressNow()
+        end
+    end
+
+    local function ask(action: "Buy" | "Wear", id: string)
+        local remote = requests
+        if not remote or view.pending then
+            return
+        end
+        view.pending, view.message = id, nil
+        asked += 1
+        local mine = asked
+        render()
+        remote:FireServer({ action = action, id = id })
+        task.delay(ANSWER_SECONDS, function()
+            if asked == mine and view.pending then
+                view.pending = nil
+                view.message = GearState.refusal(nil)
+                render()
+            end
+        end)
+    end
+
+    local function onAnswer(answer: any)
+        if type(answer) ~= "table" then
+            return
+        end
+        view.pending = nil
+        if answer.ok ~= true then
+            view.message = GearState.refusal(answer.reason)
+        elseif answer.action == "Buy" and type(answer.armorId) == "string" and opened then
+            playOpening(answer.armorId)
+        end
+        render()
+    end
+
+    local function onState(state: any)
+        readState(state)
+        render()
+    end
+
+    local function onRun(run: any)
+        -- A fight never waits for a menu.
+        if type(run) == "table" and (run.phase == "Combat" or run.phase == "Boss") then
+            if opening then
+                opening.finish()
+            end
+            close()
+        end
+    end
+
+    local function onCharacter(character: Model)
+        -- The body parts arrive one by one.
+        if not player:HasAppearanceLoaded() then
+            task.delay(0.5, function()
+                if player.Character == character then
+                    dressNow()
+                end
+            end)
+            player.CharacterAppearanceLoaded:Once(function(loaded)
+                if player.Character == loaded then
+                    dressNow()
+                end
+            end)
+        else
+            task.defer(dressNow)
+        end
+    end
+
+    local function placeEntry()
+        local button, screen = entry, gui
+        if button and screen then
+            local size = screen.AbsoluteSize
+            local progress = Theme.hudLayout(size.X, size.Y).progress
+            button.Position = UDim2.fromOffset(progress.x + progress.w - 168, progress.y + progress.h + 8)
+        end
+    end
+
+    local function build()
+        local screen = Instance.new("ScreenGui")
+        screen.Name = "ASCENDGear"
+        screen.ResetOnSpawn = false
+        screen.DisplayOrder = 10
+        screen.Parent = player:WaitForChild("PlayerGui")
+        gui = screen
+        local button = Instance.new("TextButton")
+        button.Name = "OpenChests"
+        button.Size = UDim2.fromOffset(168, 44)
+        button.Text = "CHESTS & ARMOR"
+        button.Selectable = true
+        button.Visible = offered
+        Theme.styleButton(button, "lilac")
+        Theme.bindHoverPress(button, "slate", "charcoal")
+        button.Parent = screen
+        button.Activated:Connect(function()
+            if whenPressed then
+                whenPressed()
+            end
+        end)
+        entry = button
+        screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeEntry)
+        placeEntry()
+        panel = GearPanel.new(screen, ask, close)
+        panel.hideNow()
+    end
+
+    local function connect()
+        local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
+        local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
+        if not network then
+            return
+        end
+        -- The folder arrives complete, so a remote that is missing now is not coming.
+        local request, answer = network:WaitForChild("GearRequest", 2), network:FindFirstChild("GearAnswer")
+        local state, run = network:FindFirstChild("StateChanged"), network:FindFirstChild("RunChanged")
+        if not (request and request:IsA("RemoteEvent") and answer and answer:IsA("RemoteEvent")
+            and state and state:IsA("RemoteEvent") and run and run:IsA("RemoteEvent")) then
+            return
+        end
+        build()
+        requests = request
+        answer.OnClientEvent:Connect(onAnswer)
+        state.OnClientEvent:Connect(onState)
+        run.OnClientEvent:Connect(onRun)
+        player:GetAttributeChangedSignal("OwnedArmor"):Connect(readGear)
+        player:GetAttributeChangedSignal("WornArmor"):Connect(readGear)
+        player.CharacterAdded:Connect(onCharacter)
+        UserInputService.InputBegan:Connect(function(input)
+            if opened and not opening and input.KeyCode == Enum.KeyCode.ButtonB then
+                close()
+            end
+        end)
+        readGear()
+        if player.Character then
+            onCharacter(player.Character)
+        end
+    end
+
+    local shop: Shop = {
+        ready = function()
+            return requests ~= nil
+        end,
+        open = open,
+        close = close,
+        offer = function(visible: boolean)
+            offered = visible
+            if entry then
+                entry.Visible = visible
+            end
+        end,
+        onPress = function(act: () -> ())
+            whenPressed = act
+        end,
+    }
+    return {
+        shop = shop,
+        init = function() end,
+        start = function()
+            task.spawn(connect)
+        end,
+    }
+end
+
+return table.freeze({ new = new })

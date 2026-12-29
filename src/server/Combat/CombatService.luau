@@ -75,7 +75,7 @@ type DamageResult =
     { ok: true, hitEnemyIds: { string }, killedEnemyIds: { string } }
     | { ok: false, reason: Reason }
 
-local PLAIN: Boost = table.freeze({ dealt = 1, taken = 1 })
+local PLAIN: Boost = { dealt = 1, taken = 1 }
 
 local function fail(reason: Reason): { ok: false, reason: Reason }
     return { ok = false, reason = reason }

@@ -17,25 +17,32 @@ local LEVEL_POWER = 0.03
 local LEVEL_POWER_MOST = 0.15
 
 local chests: { Chest } = {
-    table.freeze({ id = "cinder-cache", name = "Cinder Cache", price = 80, armorId = "ashen_guard" }),
-    table.freeze({ id = "keeper-reliquary", name = "Keeper Reliquary", price = 150, armorId = "sanctuary_iron" }),
-    table.freeze({ id = "depths-strongbox", name = "Depths Strongbox", price = 300, armorId = "sentinel_plate" }),
+    { id = "cinder-cache", name = "Cinder Cache", price = 80, armorId = "ashen_guard" },
+    { id = "keeper-reliquary", name = "Keeper Reliquary", price = 150, armorId = "sanctuary_iron" },
+    { id = "depths-strongbox", name = "Depths Strongbox", price = 300, armorId = "sentinel_plate" },
 }
 
 local armor: { [string]: Armor } = {
-    ashen_guard = table.freeze({
+    ashen_guard = {
         id = "ashen_guard", name = "Ashen Guard", line = "Soot-dark plate from the lower halls.",
         protection = 0.10, power = 0,
-    }),
-    sanctuary_iron = table.freeze({
+    },
+    sanctuary_iron = {
         id = "sanctuary_iron", name = "Sanctuary Iron", line = "Forged for those who went back up.",
         protection = 0.10, power = 0.08,
-    }),
-    sentinel_plate = table.freeze({
+    },
+    sentinel_plate = {
         id = "sentinel_plate", name = "Sentinel Plate", line = "Cut from the same cold iron as the Sentinel.",
         protection = 0.15, power = 0.15,
-    }),
+    },
 }
+
+for _, chest in chests do
+    table.freeze(chest)
+end
+for _, set in armor do
+    table.freeze(set)
+end
 
 local function chestById(id: string): Chest?
     for _, chest in chests do

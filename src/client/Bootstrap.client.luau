@@ -40,6 +40,8 @@ local floorModule = controllers:WaitForChild("FloorController", 10)
 assert(floorModule and floorModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.FloorController")
 local gateModule = controllers:WaitForChild("GateController", 10)
 assert(gateModule and gateModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.GateController")
+local gearModule = controllers:WaitForChild("GearController", 10)
+assert(gearModule and gearModule:IsA("ModuleScript"), "Missing ASCEND client Controllers.GearController")
 
 local Slice0UI = require(script.Parent.Controllers.Slice0UI)
 local CombatController = require(script.Parent.Controllers.CombatController)
@@ -47,8 +49,10 @@ local AudioController = require(script.Parent.Controllers.AudioController)
 local CutsceneController = require(script.Parent.Controllers.CutsceneController)
 local FloorController = require(script.Parent.Controllers.FloorController)
 local GateController = require(script.Parent.Controllers.GateController)
+local GearController = require(script.Parent.Controllers.GearController)
 local combat = CombatController.new()
-local ui = Slice0UI.new(combat)
+local gear = GearController.new()
+local ui = Slice0UI.new(combat, gear.shop)
 local audio = AudioController.new()
 local cutscene = CutsceneController.new()
 local floors = FloorController.new()
@@ -57,6 +61,7 @@ local gates = GateController.new(audio.enterPortal)
 Lifecycle.boot({
     {name = "CombatController", init = combat.init, start = combat.start},
     {name = "Slice0UI", init = ui.init, start = ui.start},
+    {name = "GearController", init = gear.init, start = gear.start},
     {name = "AudioController", init = audio.init, start = audio.start},
     {name = "CutsceneController", init = cutscene.init, start = cutscene.start},
     {name = "FloorController", init = floors.init, start = floors.start},

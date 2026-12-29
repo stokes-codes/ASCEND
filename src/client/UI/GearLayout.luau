@@ -1,0 +1,78 @@
+--!strict
+-- Where everything on the chest screen goes. Wide screens show the chests side by side, tall phones one under another.
+-- Plain numbers, so tests can check every screen size.
+export type Rect = { x: number, y: number, w: number, h: number }
+export type Layout = {
+    panel: Rect,
+    close: Rect,
+    -- Height of the part above the cards.
+    header: number,
+    cards: { Rect },
+    -- Places inside one card. All cards are the same size.
+    inside: { picture: Rect, name: Rect, effects: Rect, button: Rect },
+    stacked: boolean,
+    small: boolean,
+}
+
+local MARGIN = 10
+local GAP = 8
+local BUTTON = 44
+
+local function rect(x: number, y: number, w: number, h: number): Rect
+    return { x = math.floor(x), y = math.floor(y), w = math.floor(w), h = math.floor(h) }
+end
+
+local function measure(width: number, height: number, count: number): Layout
+    local stacked = height > width and width < 700
+    local small = width < 900 or height < 560
+    local w = math.min(width - MARGIN * 2, if stacked then 520 else 1040)
+    local h = math.min(height - MARGIN * 2, if stacked then 860 else 580)
+    local header = if small then 60 else 92
+    local pad = if small then 8 else 14
+    local cards: { Rect } = {}
+    local across, down = w - pad * 2, h - header - pad
+    for index = 0, count - 1 do
+        if stacked then
+            local each = (down - GAP * (count - 1)) / count
+            table.insert(cards, rect(pad, header + (each + GAP) * index, across, each))
+        else
+            local each = (across - GAP * (count - 1)) / count
+            table.insert(cards, rect(pad + (each + GAP) * index, header, each, down))
+        end
+    end
+
+    local card = cards[1]
+    local edge = if small then 6 else 12
+    local name, lines = if small then 20 else 28, if small then 34 else 46
+    local inside
+    if stacked then
+        local left = card.w * 0.4
+        local right = card.w - left - edge * 2
+        inside = {
+            picture = rect(edge, edge, left - edge, card.h - edge * 2),
+            name = rect(left + edge, edge, right, name),
+            effects = rect(left + edge, edge + name, right, lines),
+            button = rect(left + edge, card.h - edge - BUTTON, right, BUTTON),
+        }
+    else
+        local button = card.h - edge - BUTTON
+        local effects = button - 4 - lines
+        inside = {
+            picture = rect(edge, edge, card.w - edge * 2, effects - name - edge * 2),
+            name = rect(edge, effects - name, card.w - edge * 2, name),
+            effects = rect(edge, effects, card.w - edge * 2, lines),
+            button = rect(edge, button, card.w - edge * 2, BUTTON),
+        }
+    end
+    return {
+        panel = rect((width - w) / 2, (height - h) / 2, w, h),
+        close = rect(w - 52, 6, 46, 46),
+        header = header,
+        cards = cards,
+        inside = inside,
+        stacked = stacked,
+        small = small,
+    }
+end
+
+return table.freeze({ measure = measure })
