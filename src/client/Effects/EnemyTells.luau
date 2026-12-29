@@ -657,7 +657,7 @@ local function newShot(ball: BasePart, now: number): Shot
     local shell = EffectKit.addPart(scene, Vector3.one * size * 1.35, ball.CFrame, scene.main, 0.55)
     core.Shape, shell.Shape = Enum.PartType.Ball, Enum.PartType.Ball
     local parts = { core, shell }
-    for _ = 1, 3 do
+    for _ = 1, if scene.reduced then 0 else 3 do
         local mote = EffectKit.addPart(scene, Vector3.one * 0.26, ball.CFrame, scene.core, 0)
         local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
         top.Position, bottom.Position = Vector3.yAxis * 0.13, Vector3.yAxis * -0.13
@@ -677,6 +677,7 @@ local function newShot(ball: BasePart, now: number): Shot
     light.Color = scene.main
     light.Range = 14
     light.Brightness = 2
+    light.Enabled = not scene.reduced
     light.Parent = core
     EffectKit.stream(scene, core, 3, 55, { texture = SMOKE, count = 0, size = 1.8, speed = 1.5, life = 0.5, glow = 0.1 })
     EffectKit.stream(scene, core, 3, 30, { texture = SPARKS, count = 0, size = 0.5, speed = 4, life = 0.4 })
