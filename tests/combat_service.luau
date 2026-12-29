@@ -44,6 +44,7 @@ local function arena(options: any?): any
         setMoveMultiplier = function(_player: any, multiplier: number) table.insert(a.speeds, multiplier) end,
         spawnCharacter = function(_player: any) a.spawns += 1 end,
         getLevel = if options and options.level then function(_player: any) return options.level end else nil,
+        getBoost = if options and options.boost then function(_player: any) return options.boost end else nil,
     }
     local enemies = {
         getTargets = function(encounterId: string)
@@ -674,6 +675,42 @@ test("every encounter starts at full health and mana, and keeps running cooldown
     equal(a.state().health, 100)
     equal(a.state().mana, 100)
     equal(a.service.GetCooldownEndsAt(a.player).Skill1, ready)
+end)
+
+---- Levels and armor
+
+test("a boost makes every blow and the burn stronger, in whole points", function()
+    local a = arena({ boost = { dealt = 1.15, taken = 1 } })
+    local enemy = a.enemy("e1", vector.create(0, 0, -5), 500)
+    accepted(a.act("Basic"))
+    a.run(a.now + 0.35)
+    accepted(a.act("Basic"))
+    a.run(a.now + 0.35)
+    accepted(a.act("Basic"))
+    a.run(a.now + 0.6)
+    accepted(a.act("Skill1"))
+    a.run(a.now + 4)
+    -- 10, 12, 18, 22 and three times 4, each by 1.15 and rounded.
+    equal(table.concat(enemy.hits, " "), "12 14 21 25 5 5 5")
+end)
+test("protection takes a share off a hit before Block does", function()
+    local a = arena({ boost = { dealt = 1, taken = 0.85 } })
+    a.enemy("e1", vector.create(0, 0, -5))
+    accepted(a.service.ApplyIncomingDamage(a.player, 20, "e1"))
+    a.run(a.now + 0.5)
+    equal(a.state().health, 83)
+    accepted(a.act("Block"))
+    a.run(a.now + 0.1)
+    accepted(a.service.ApplyIncomingDamage(a.player, 20, "e1"))
+    a.run(a.now + 0.2)
+    equal(a.state().health, 74.5)
+end)
+test("armor never makes a real hit harmless", function()
+    local a = arena({ boost = { dealt = 1, taken = 0.1 } })
+    a.enemy("e1", vector.create(0, 0, -5))
+    accepted(a.service.ApplyIncomingDamage(a.player, 2, "e1"))
+    a.run(a.now + 0.2)
+    equal(a.state().health, 99)
 end)
 
 test("the first level fights with 50 mana, and the next level raises it from the next frame on", function()

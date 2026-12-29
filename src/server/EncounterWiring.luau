@@ -40,7 +40,7 @@ local function create(deps: Dependencies)
     })
     combat = CombatWiring.create({
         enemies = enemies.enemies, onPlayerDefeated = deps.onPlayerDefeated,
-        data = deps.data, progression = deps.progression, getPower = deps.getPower,
+        data = deps.data, progression = deps.progression, getPower = deps.getPower, getBoost = deps.getBoost,
         CombatAction = deps.CombatAction, ActionRejected = deps.ActionRejected,
         StateChanged = deps.StateChanged,
     })

@@ -13,6 +13,8 @@ export type PlayerDependencies = {
     data: Services.DataService,
     progression: Services.ProgressionService,
     getPower: (Player) -> Types.PowerId?,
+    -- What level and armor multiply damage with. Optional: only the play copy has armor.
+    getBoost: ((Player) -> Combat.Boost)?,
     CombatAction: RemoteEvent,
     ActionRejected: RemoteEvent,
     StateChanged: RemoteEvent,
@@ -60,7 +62,7 @@ local function create(deps: Dependencies)
     end, function(player: Player): number?
         local profile = deps.data.GetProfile(player)
         return if profile then profile.level else nil
-    end)
+    end, deps.getBoost)
     local revisions: {[Player]: number} = {}
     local watches: {[Player]: StateWatch.Watch} = {}
     local active = false

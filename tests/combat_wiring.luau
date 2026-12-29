@@ -776,8 +776,10 @@ do
     local store = require("../../Data/DataService").new()
     local progression = require("../../Progression/ProgressionService").new(store.applyGrant)
     local economy = require("../../Economy/EconomyService").new(store.applyGrant)
+    local boosted = {}
     local config = {
         data = store.service, progression = progression,
+        getBoost = function(p) boosted[p] = true return {dealt = 1, taken = 1} end,
         grantEncounterRewards = require("../../Progression/EncounterRewards").new(progression, economy),
     }
     local session = loadSession()
@@ -932,7 +934,9 @@ do
         hooks.onCleared(aRun.encounterId)
         local win = runs[#runs].value
         assert(win.runId == aRun.runId and win.returnsAt == now + 5)
+        assert(serverStack.isInRun(one) and serverStack.isInRun(two) and not boosted[two])
         hooks.hitPlayer(two, 10000, "enemy2")
+        assert(boosted[two], "level and armor never reach combat")
         advance(0.25)
         local defeatAt = now
         local defeat = runs[#runs].value
@@ -950,6 +954,7 @@ do
         assert(loads[two] == bLoads, "early defeat return")
         advance(defeatAt + 2 - now)
         assert(loads[two] == bLoads + 1, "defeat did not return")
+        assert(not serverStack.isInRun(one) and not serverStack.isInRun(two))
         advance(4)
         assert(loads[one] == aLoads + 1 and loads[two] == bLoads + 1, "duplicate return")
         assert(store.service.GetProfile(one).gold == 80 and store.service.GetProfile(two).gold == 0)

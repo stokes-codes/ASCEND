@@ -29,7 +29,7 @@ local function create(deps: Dependencies)
     local tower: TowerRuntime.Runtime
     local lookup: (string) -> Player?
     local encounters = EncounterWiring.create({
-        data = deps.data, progression = deps.progression, getPower = deps.getPower,
+        data = deps.data, progression = deps.progression, getPower = deps.getPower, getBoost = deps.getBoost,
         CombatAction = deps.CombatAction, ActionRejected = deps.ActionRejected,
         StateChanged = deps.StateChanged,
         getSpawnPoints = function(id, floor) return tower.getSpawnPoints(id, floor) end,
@@ -89,6 +89,7 @@ local function create(deps: Dependencies)
         combat = combat,
         tower = tower.service,
         publishRun = tower.publish,
+        isInRun = tower.isInRun,
         disconnectNetwork = function()
             if disconnectSkip then disconnectSkip() end
             combat.disconnectNetwork()
