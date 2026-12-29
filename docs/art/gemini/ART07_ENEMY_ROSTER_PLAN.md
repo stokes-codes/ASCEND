@@ -7,7 +7,7 @@
   - Major canon bosses remain strictly locked: **Cinderlock** (F25, Forgotten Depths), **Glasscrown** (F50, Crimson Abyss), **Riftmason** (F75, Shattered Realm), **The Uncrowned** (F100, Fallen Kingdom).
   - **False-summit spoiler lock:** Zero player-facing mentions of the false summit or `+50` post-conquest floors anywhere before Floor 100.
   - **Non-graphic defeat rule:** All defeated Hollows fade to ash, soot, or cooling shards. No blood, dismemberment, or corpse spectacle.
-  - **Tell-gold readability law:** Every hostile attack uses pose + geometric floor shape + dark-rimmed `#EBC86E` `CombatTell` outline. All resting emissive chest/eye/ornament colors must maintain **Euclidean RGB distance `>= 120`** from `tellGold` `#F5C542`.
+  - **Per-enemy signature tell rule (updated overnight per Joshua `#8168883284`):** **No yellow/gold enemy warnings.** Every hostile attack uses pose + solid/dashed geometric floor shape + that archetype's own distinct hue with a bright core & dark contrast rim (matching `#132`: `Stalker` red `#E21E34`, `Cantor` violet `#9822FF`, `Warden` teal `#18D6B0`, `Sentinel` pale blue `#78A0FF`). Resting emissive distance checks against deprecated `#F5C542` are retained below as historical color-separation references.
   - **Zero mere recolors:** Every archetype carries a distinct silhouette profile (height, width, posture, weapon/prop outline, gait) rather than tint-swapping `HollowStalker`, `AshCantor`, or `VaultWarden`.
 
 ---
@@ -71,7 +71,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Hunched foundry laborer with an oversized square soot-black butcher iron cleaver slung low on the right side, crooked iron neck collar, charred leather apron over matte slate ribs. Reuses modular riveted iron straps from `ART-06`.
 - **Personality / Lore Tie:** Climber who scavenged ironwork from the lower kilns before hollowing; swings wide and heavy rather than darting.
 - **Proposed Abilities *(unapproved)*:** *Cleaver Chop* (slow overhead line), *Backhand Drag* (wide short arc that kicks ash).
-- **Readable Tells:** Blade drags flat sparking soot on ground, rises above right shoulder with `WeaponGlow` gold rim before chopping down.
+- **Readable Tells:** Blade drags flat sparking soot on ground, rises above right shoulder with `WeaponGlow` ember-red rim before chopping down.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Slouched forward 12°, right arm hanging past knee holding cleaver.
   - *Move:* Limping heavy stride, cleaver tip hovering 0.2 studs off floor.
@@ -97,7 +97,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Distinct from `AshCantor` via an asymmetrical crooked **belfry iron stave** topped with a cracked hanging brass-iron bell (`1.5×` head height) and pleated ash-slate skirt.
 - **Personality / Lore Tie:** Tower bell-ringers whose chime still pulses through the lower halls.
 - **Proposed Abilities *(unapproved)*:** *Toll Pulse* (slow expanding ground ring with clear inner safe zone), *Chime Bolt* (single slow harmonic orb).
-- **Readable Tells:** Lifts stave overhead and draws the striker back; bell clapper glows gold before ringing out.
+- **Readable Tells:** Lifts stave overhead and draws the striker back; bell clapper glows vivid violet before ringing out.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Upright, stave planted vertically, subtle sway of hanging bell.
   - *Move:* Measured gliding walk with stave angled diagonally behind.
@@ -110,7 +110,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Thin vertical silhouette carrying a tall iron **caged tablet/ledger** across the back and floating stylus-dagger beside the right palm; pale parchment-stone mask with cold blue `#4B7AA8` runes.
 - **Personality / Lore Tie:** Former tally-keepers recording every climber's ascent until the ink burned dry.
 - **Proposed Abilities *(unapproved)*:** *Etched Sigil* (delayed rectangular ground rune), *Line Volley* (3 sequential thin bolts).
-- **Readable Tells:** Stylus traces a visible gold line in the air matching the floor sigil orientation before activating.
+- **Readable Tells:** Stylus traces a visible frost-blue line in the air matching the floor sigil orientation before activating.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Erect posture, tablet tilted slightly open, hovering right hand.
   - *Move:* Smooth hovering drift just above floor (`0.2` studs visual bob).
@@ -123,7 +123,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Low-slung quadruped (`3.4` tall × `5.4` long) built from arched blackened iron ribs, collared cinder-grate jaw, jagged dorsal spine fin, whip-tail spike, and matte charcoal flank plates. Totally non-humanoid read!
 - **Personality / Lore Tie:** Pack hunters formed from swift scout remnants that circle behind distracted climbers.
 - **Proposed Abilities *(unapproved)*:** *Pounce Snap* (fast lane lunge with lateral dodge window), *Flank Dart* (reposition dash leaving light ash scuffs).
-- **Readable Tells:** Haunches compress low to the stone, dorsal fin flattens, `JawGlow` lights gold along a straight floor lane before pounce.
+- **Readable Tells:** Haunches compress low to the stone, dorsal fin flattens, `JawGlow` lights ember-crimson along a straight floor lane before pounce.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Prowling crouch, head sweeping left-right, slow chest grate pulse.
   - *Move:* Bounding low gallop, tail straight back as counterweight.
@@ -136,7 +136,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Slender airborne-hovering figure (`~1.5` studs off floor) with wide tattered ash-cloth moth wings framed by thin blackened iron ribs and twin curved antennae.
 - **Personality / Lore Tie:** Drawn endlessly to sanctuary hearths and player flame/lightning sparks.
 - **Proposed Abilities *(unapproved)*:** *Ash Drift Dash* (diagonal strafe passing overhead), *Soot Dust Fan* (short ground cone dropped directly below).
-- **Readable Tells:** Wings flare vertically flat showing gold-rimmed leading edges before diving forward.
+- **Readable Tells:** Wings flare vertically flat showing violet-rimmed leading edges before diving forward.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Slow figure-eight wingbeat, tucked feet.
   - *Move:* Banking glide with angled torso.
@@ -149,7 +149,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Squat wide silhouette (`7.4 × 5.0`) dominated by a curved **furnace-grate tower shield** bolted to the left forearm with vertical glowing iron bars (distinct from `VaultWarden`'s flat rectangular stone slab shield).
 - **Personality / Lore Tie:** Gate-keepers of the deeper kiln shafts who brace narrow halls and block frontal rushes.
 - **Proposed Abilities *(unapproved)*:** *Grate Brace* (directional front guard), *Vent Bash* (short frontal knockback cone).
-- **Readable Tells:** Shield slams vertically into floor locking a solid dark-bordered front arc; horizontal bars flash gold prior to bash.
+- **Readable Tells:** Shield slams vertically into floor locking a solid dark-bordered front arc; horizontal bars flash cold teal prior to bash.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Rear foot braced wide, curved grate angled 25° across chest.
   - *Move:* Heavy piston march, shield held steady.
@@ -175,7 +175,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Tall stooped lantern-keeper silhouette (`6.8 × 4.6` yoke span) supporting an **arched horizontal iron shoulder yoke** with two heavy swinging iron braziers suspended on chains, capped by a barred lantern-cage hood.
 - **Personality / Lore Tie:** Attendants who tended the Tower's dark corridors; their twin braziers link nearby Hollows with faint muted embers.
 - **Proposed Abilities *(unapproved)*:** *Kindle Link* (tethers 1 nearby ally with a thin visible line granting brief stagger resistance — interruptible by hitting Acolyte), *Drop Ember Ward* (temporary floor hazard ring around feet).
-- **Readable Tells:** Yoke tilts symmetrically as twin `BrazierGlow` cores flare pale gold before tether or ground drop activates; tether line is visually unmistakable so players target the support first.
+- **Readable Tells:** Yoke tilts symmetrically as twin `BrazierGlow` cores flare vivid violet before tether or ground drop activates; tether line is visually unmistakable so players target the support first.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Slightly stooped forward under yoke weight, gentle brazier sway.
   - *Move:* Slow solemn cadence, twin braziers trailing behind shoulder line.
@@ -188,7 +188,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Delicate tall robed figure with a **curved crescent harp/rib-frame** bolted over both shoulders and cold blue-violet `#4B7AA8` humming cords.
 - **Personality / Lore Tie:** Last echo of the Choir; hums quiet chords that mend weakened armor seams on nearby enemies.
 - **Proposed Abilities *(unapproved)*:** *Quiet Chord* (slow interruptible restoration pulse on 1 damaged ally), *Discordant Note* (weak pushback ring when rushed).
-- **Readable Tells:** Raises both hands onto shoulder harp cords; thin gold-rimmed floor link connects mender to recipient throughout channel.
+- **Readable Tells:** Raises both hands onto shoulder harp cords; thin cold-blue rimmed floor link connects mender to recipient throughout channel.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Upright, fingertips poised near lower harp frame.
   - *Move:* Quiet drifting walk, robe hem trailing smoothly.
@@ -201,7 +201,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Wide-hipped hunched bearer carrying an **iron foundry bucket/hopper backpack** dripping cooling slag lines and a short curved iron scoop shovel.
 - **Personality / Lore Tie:** Spreads glowing kiln slag to deny safe footing and force players to reposition across arenas.
 - **Proposed Abilities *(unapproved)*:** *Slag Arc* (lobs 1–2 slow lobbed slag globs creating short-lived ground hazard discs with crisp dark borders), *Scoop Sweep* (weak self-defense arc).
-- **Readable Tells:** Shovel lifts visibly from hopper showing glowing gold clump; lob arc + landing circle lock clearly well before impact.
+- **Readable Tells:** Shovel lifts visibly from hopper showing glowing ember-crimson clump; lob arc + landing circle lock clearly well before impact.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Balanced wide under heavy backpack load, shovel across waist.
   - *Move:* Swaying waddle compensating for hopper weight.
@@ -227,7 +227,7 @@ Three sharply contrasting silhouettes prioritized first for owner review: **`Cin
 - **Silhouette & Materials:** Massive broad executioner (`8.2 × 5.2` shoulder width) sporting **asymmetric split horned iron pauldrons**, a riveted kiln-grate chest cage, heavy plated boots, and **twin chained iron morningstar flails** (`LeftFlail`, `RightFlail`). Immediately dwarfs regular enemies while reading unmistakably different from `VaultWarden` and `HollowSentinel`.
 - **Personality / Lore Tie:** Warden-tier brute guarding the deeper tenth-floor kiln vault; punishes passive standing with sweeping dual chains.
 - **Proposed Abilities *(unapproved)*:** *Cross Flail Cleave* (wide twin-arc slam), *Chain Whirlwind* (telegraphed 360° mid-ring with brief dizzy recovery window), *Hook Yank* (straight line chain tug toward safe punish offset).
-- **Readable Tells:** Both horned shoulders hunch inward as twin `FlailGlow` spiked heads lift clear of the floor and tint gold; safe gap or ring radius draws cleanly before spin begins.
+- **Readable Tells:** Both horned shoulders hunch inward as twin `FlailGlow` spiked heads lift clear of the floor and tint ember-crimson; safe gap or ring radius draws cleanly before spin begins.
 - **Movement & Animation Reference Poses:**
   - *Idle:* Wide intimidating stance, twin flails hanging taut slightly behind knees.
   - *Move:* Heavy alternating stomp, shoulder horns bobbing slightly.

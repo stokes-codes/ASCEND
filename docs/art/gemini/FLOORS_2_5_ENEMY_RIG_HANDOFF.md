@@ -30,9 +30,9 @@
 | `Torso` | `Torso` | `(0.00, 0.00, 3.30)` | `[0.0, 0.44, -0.11]` | PBR | Open `0.36`-stud sternum cleft exposes `Chest` at `0°/20°/40°` |
 | `Head` | `Head` | `(0.00, -0.10, 5.15)` | `[0.0, 0.70, -0.09]` | PBR | Draped cowl + flush marble choir-mask + anchored collar |
 | `LeftArm` | `LeftArm` | `(-1.12, 0.00, 4.78)` | `[0.0, -0.72, 0.0]` | PBR | Upper choir sleeve |
-| `LeftForearm` | `LeftArm` | `(-1.12, 0.00, 4.78)` | `[0.0, -2.61, 0.04]` | **Untextured** | Dark slate `#3E3949` at rest, tint pale-gold on casts |
+| `LeftForearm` | `LeftArm` | `(-1.12, 0.00, 4.78)` | `[0.0, -2.61, 0.04]` | **Untextured** | Dark slate `#3E3949` at rest, tint violet `#9822FF` (core `#F0CDFF`) on casts per `#132` |
 | `RightArm` | `RightArm` | `(1.12, 0.00, 4.78)` | `[0.0, -0.72, 0.0]` | PBR | Upper choir sleeve |
-| `RightForearm` | `RightArm` | `(1.12, 0.00, 4.78)` | `[0.0, -2.61, 0.04]` | **Untextured** | Dark slate `#3E3949` at rest, tint pale-gold on casts |
+| `RightForearm` | `RightArm` | `(1.12, 0.00, 4.78)` | `[0.0, -2.61, 0.04]` | **Untextured** | Dark slate `#3E3949` at rest, tint violet `#9822FF` (core `#F0CDFF`) on casts per `#132` |
 | `LeftLeg` | `LeftLeg` | `(-0.34, 0.00, 2.25)` | `[0.0, -1.06, 0.05]` | PBR | Pointed boot + hem |
 | `RightLeg` | `RightLeg` | `(0.34, 0.00, 2.25)` | `[0.0, -1.06, 0.05]` | PBR | Pointed boot + hem |
 | `Chest` | `Chest` | `(0.00, -0.48, 3.96)` | `[0.0, 0.0, 0.0]` | **Untextured Neon** | Resting `#966EDC` |
@@ -40,7 +40,7 @@
 - **Animation Reference Poses (Animator handoff — matches `#100` / `#92`):**
   - *Idle:* Tall erect sway, empty dark forearms hanging beside hips.
   - *Move:* Smooth quiet gliding walk (minimal shoulder bounce).
-  - *Cast Bolt / Hymn:* Raise `LeftForearm`/`RightForearm` forward/overhead as forearms tint pale-gold inside `CombatTell` window; drop palms on release.
+  - *Cast Bolt / Hymn:* Raise `LeftForearm`/`RightForearm` forward/overhead as forearms tint violet `#9822FF` (no yellow/gold enemy warnings per `#8168883284`); drop palms on release.
   - *Retreat (melee step-back):* Short lean backward keeping chest crystal visible.
   - *Stagger:* Torso snaps back 16°, forearms dim immediately.
   - *Defeat:* Cowl bows low, chest crystal dims, dissolves to ash.
@@ -69,14 +69,14 @@ blender --background --factory-startup --python-exit-code 1 \
 | `RightLeg` | `RightLeg` | `(0.78, 0.00, 2.65)` | `[0.0, -1.24, 0.03]` | PBR | Greaved boot |
 | `Chest` | `Chest` | `(0.00, -0.78, 4.35)` | `[0.0, 0.0, -0.005]` | **Untextured Neon** | Cold vertical slit `#A7B4C2` |
 | `VaultShield` | `LeftArm` | `(-1.62, 0.00, 5.20)` | `[-0.80, -2.37, 0.28]` | PBR | Outer face `|X| = 2.80` |
-| `ShieldGlow` *(in `d423c96`)* | `LeftArm` | `(-1.62, 0.00, 5.20)` | *per manifest* | **Untextured `#FFFFFF`** | Dark rest; tint `#A7B4C2` / tell gold on `WardenGuard` |
+| `ShieldGlow` *(in `d423c96`)* | `LeftArm` | `(-1.62, 0.00, 5.20)` | *per manifest* | **Untextured `#FFFFFF`** | Dark rest; tint `#A7B4C2` / teal `#18D6B0` on `WardenGuard` per `#132` |
 | `VaultMaul` | `RightArm` | `(1.62, 0.00, 5.20)` | `[0.56, -2.87, 0.07]` | PBR | Hangs low neutral |
-| `WeaponGlow` *(in `d423c96`)* | `RightArm` | `(1.62, 0.00, 5.20)` | *per manifest* | **Untextured `#FFFFFF`** | Dark rest; tint tell gold on `WardenSlam`/`WardenSweep` |
+| `WeaponGlow` *(in `d423c96`)* | `RightArm` | `(1.62, 0.00, 5.20)` | *per manifest* | **Untextured `#FFFFFF`** | Dark rest; tint teal `#18D6B0` (core `#C8FFF0`) on `WardenSlam`/`WardenSweep` per `#132` |
 
 - **Animation Reference Poses:**
   - *Idle:* Grounded wide brace, shield angled slightly forward, maul resting low.
   - *WardenGuard (`0.50 s` raise + `1.20 s` hold):* Shield swings flush across front chest; `ShieldGlow` lights softly.
-  - *WardenSlam (`0.95 s` wind-up) / WardenSweep (`0.75 s` wind-up):* Maul rises high overhead (Slam) or cocks back wide right (Sweep); `WeaponGlow` tints pale gold.
+  - *WardenSlam (`0.95 s` wind-up) / WardenSweep (`0.75 s` wind-up):* Maul rises high overhead (Slam) or cocks back wide right (Sweep); `WeaponGlow` tints teal `#18D6B0` per `#132`.
   - *Stagger:* Shield forced wide left exposing chest slit.
   - *Defeat:* Kneels behind planted shield, cools to ash.
 
@@ -105,7 +105,7 @@ blender --background --factory-startup --python-exit-code 1 \
 | `RightLeg` | `RightLeg` | `(1.02, 0.00, 3.60)` | `[0.0, -1.675, 0.04]` | PBR | Straight-leg crouch default |
 | `Chest` | `Chest` | `(0.00, -0.96, 5.75)` | `[0.0, 0.0, 0.0]` | **Untextured Neon** | Cold slit `#A7B4C2`, brightens P2/P3 |
 | `SentinelBar` | `LeftArm` | `(-2.15, 0.00, 6.95)` | `[-0.57, -2.98, 0.05]` | PBR | Heavy ceremonial bar-weapon |
-| `WeaponGlow` | `LeftArm` | `(-2.15, 0.00, 6.95)` | `[-0.57, -5.10, 0.05]` | **Untextured `#FFFFFF`** | Dark matte `#3A3642` at rest; tell gold on wind-ups |
+| `WeaponGlow` | `LeftArm` | `(-2.15, 0.00, 6.95)` | `[-0.57, -5.10, 0.05]` | **Untextured `#FFFFFF`** | Dark matte `#3A3642` at rest; tint pale blue `#78A0FF` (core `#F0F5FF`) on wind-ups per `#132` |
 
 - **Animation Reference Poses:**
   - *Idle:* Monumental upright stillness inside Floor 5 `28`-stud ceiling, `SentinelBar` vertical at side.
