@@ -40,6 +40,10 @@ local ROLLED = "Flame"
 local ROLL_WAIT = 10
 -- Under the bars and Skip.
 local DARK_ORDER = 39
+-- What the words at the altar say: E, a click, a tap, or X on a controller.
+local ROLL_KEYS = { [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonX] = true }
+-- After this long without an answer the menu comes back, so nobody is stuck without a power.
+local POWER_WAIT = 3
 -- A scene that holds the player still is not ended by the keys they walk with.
 local WALK_KEYS = {
     [Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true,
@@ -91,11 +95,35 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     local overlay: CutsceneOverlay.CutsceneOverlayHandle? = nil
     local playing: Playing? = nil
     local hiddenHud: ScreenGui? = nil
+    -- The power the server says you have, and until when the menu waits for that answer. The menu would ask for it again.
+    local power: string?, powerDue = nil, 0
     local floor, fighting = 0, false
     -- The server's number. Hits in a fight never change Humanoid.Health.
     local health: number? = nil
     -- Once per visit to the game. A retry goes straight to the fight.
     local seen: { [string]: boolean } = {}
+
+    local function hideHud()
+        local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+        local hud = if playerGui then playerGui:FindFirstChild(HUD) else nil
+        if hud and hud:IsA("ScreenGui") and hud.Enabled then
+            hud.Enabled = false
+            hiddenHud = hud
+        end
+    end
+
+    local function showHud()
+        -- Not before this key press is over: the menu would take the Return that skipped the scene as its own.
+        task.defer(function()
+            while not playing and not power and os.clock() < powerDue do
+                task.wait()
+            end
+            if not playing and hiddenHud then
+                hiddenHud.Enabled = true
+                hiddenHud = nil
+            end
+        end)
+    end
 
     local function finish()
         local current = playing
@@ -113,13 +141,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if overlay then
             overlay.hide()
         end
-        -- Not before this key press is over: the menu would take the Return that skipped the scene as its own.
-        task.defer(function()
-            if not playing and hiddenHud then
-                hiddenHud.Enabled = true
-                hiddenHud = nil
-            end
-        end)
+        showHud()
         -- Leave it alone if something else took the camera in the meantime.
         if current.camera.CameraType == Enum.CameraType.Scriptable then
             current.camera.CameraType = current.cameraType
@@ -168,8 +190,6 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if playing or not camera or not shown or not character or not root or not humanoid then
             return false
         end
-        local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-        local hud = playerGui and playerGui:FindFirstChild(HUD)
         local current: Playing = {
             scene = scene, startedAt = os.clock(), startAt = root.Position,
             character = character, root = root, humanoid = humanoid,
@@ -177,10 +197,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         }
         playing = current
         camera.CameraType = Enum.CameraType.Scriptable
-        if hud and hud:IsA("ScreenGui") and hud.Enabled then
-            hud.Enabled = false
-            hiddenHud = hud
-        end
+        hideHud()
         shown.show({ title = scene.title, subtitle = scene.subtitle, onSkip = finish })
         if not scene.patient then
             table.insert(current.connections, UserInputService.InputBegan:Connect(function(input, processed)
@@ -343,6 +360,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
         if fighting or not character or not root or not playerGui then
             onDone()
+            showHud()
             return
         end
         local scenery, reduced = CutsceneShots.Roll, GuiService.ReducedMotionEnabled
@@ -352,16 +370,17 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         local startedAt, rolledAt = os.clock(), nil :: number?
         local pressed, asked, said = false, false, nil :: string?
         local function ask()
-            if not asked then
+            if not asked and not power then
                 asked = true
+                powerDue = os.clock() + POWER_WAIT
                 choosePower(ROLLED)
             end
         end
         local connection = UserInputService.InputBegan:Connect(function(input, processed)
             local kind = input.UserInputType
-            local isPress = kind == Enum.UserInputType.Keyboard or kind == Enum.UserInputType.MouseButton1
-                or kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.Gamepad1
-            if isPress and not processed and not WALK_KEYS[input.KeyCode] and os.clock() - startedAt > INPUT_GRACE then
+            local isPress = ROLL_KEYS[input.KeyCode] or kind == Enum.UserInputType.MouseButton1
+                or kind == Enum.UserInputType.Touch
+            if isPress and not processed and os.clock() - startedAt > INPUT_GRACE then
                 pressed = true
             end
         end)
@@ -403,6 +422,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             connection:Disconnect()
             wheel.close()
             onDone()
+            showHud()
         end
     end
 
@@ -412,6 +432,8 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         local dark, sheet = makeDark()
         local deadline = os.clock() + OPENING_SECONDS
         while not fighting do
+            -- The menu works behind the dark too, and a key would press it.
+            hideHud()
             local _, root = getBody()
             local middle = KeeperWalk.findMiddle()
             local keeper = if root then KeeperWalk.find() else nil
@@ -462,6 +484,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             task.wait()
         end
         dark:Destroy()
+        showHud()
     end
 
     local function once(name: string, enter: () -> ())
@@ -495,6 +518,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if health and update.health < health then
             finish()
         end
+        power = if type(update.powerId) == "string" then update.powerId else nil
         -- Only the first report tells whether somebody is new.
         if health == nil and not fighting and CutsceneShots.isNewcomer(update) then
             once("Opening", enterOpening)

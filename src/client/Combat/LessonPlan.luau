@@ -11,8 +11,11 @@ local READABLE = 0.9
 -- Before the blow lands. A parry holds 0.18 seconds, and a hand needs a moment to follow the sign.
 local NOW_FROM = 0.32
 local TRIES = 3
+-- News from the server is this late at most. A dodge first seen later began after the blow.
+local NEWS = 0.1
+-- The result of a parry can still arrive this long after the blow.
+local RESULT = 0.3
 local ATTACKS = { StalkerSwipe = true, StalkerLunge = true }
-local DONE_BY = { Dodge = "isDodging", Block = "isBlocking" }
 
 -- What the buttons and keys are called on the screen (UI/Slice0UITheme).
 export type Names = {
@@ -32,7 +35,8 @@ export type Plan = {
     learned: { [string]: boolean },
     strikes: number,
     tries: { [string]: number },
-    attack: { sourceId: string, lesson: string, startedAt: number, landsAt: number }?,
+    attack: { sourceId: string, lesson: string, startedAt: number, landsAt: number, hasLanded: boolean }?,
+    isBlocking: boolean,
 }
 
 local WORDS: { [string]: string } = {
@@ -46,7 +50,7 @@ local WORDS: { [string]: string } = {
 local WALK = { keyboard = "W A S D", gamepad = "LEFT STICK", touch = "DRAG LEFT" }
 
 local function new(): Plan
-    return { learned = {}, strikes = 0, tries = {}, attack = nil }
+    return { learned = {}, strikes = 0, tries = {}, attack = nil, isBlocking = false }
 end
 
 local function learn(plan: Plan, id: string)
@@ -74,6 +78,7 @@ local function noteTell(plan: Plan, tell: Tell, now: number)
         if not plan.learned[id] then
             plan.attack = {
                 sourceId = tell.sourceId, lesson = id, startedAt = tell.startedAt, landsAt = tell.startedAt + tell.duration,
+                hasLanded = false,
             }
             return
         end
@@ -88,15 +93,15 @@ local function noteAlive(plan: Plan, alive: { [string]: boolean })
     end
 end
 
-local function noteState(plan: Plan, state: State, _now: number)
+local function noteState(plan: Plan, state: State, now: number)
     if state.skillUsed then
         learn(plan, "Skill1")
     end
     local attack = plan.attack
-    local flag = if attack then DONE_BY[attack.lesson] else nil
-    if attack and flag and (state :: any)[flag] then
-        learn(plan, attack.lesson)
+    if attack and attack.lesson == "Dodge" and state.isDodging and now <= attack.landsAt + NEWS then
+        learn(plan, "Dodge")
     end
+    plan.isBlocking = state.isBlocking
 end
 
 local function noteParried(plan: Plan)
@@ -113,7 +118,15 @@ end
 -- `distance` is that to the nearest enemy, and `canUseSkill` whether there is mana for it now.
 local function hint(plan: Plan, now: number, distance: number, canUseSkill: boolean): Hint?
     local attack = plan.attack
-    if attack and now > attack.landsAt + 0.3 then
+    -- A block counts when it is up as the blow lands.
+    if attack and not attack.hasLanded and now >= attack.landsAt then
+        attack.hasLanded = true
+        if attack.lesson == "Block" and plan.isBlocking then
+            learn(plan, "Block")
+            attack = nil
+        end
+    end
+    if attack and now > attack.landsAt + RESULT then
         plan.attack = nil
         local tries = (plan.tries[attack.lesson] or 0) + 1
         plan.tries[attack.lesson] = tries
@@ -125,7 +138,7 @@ local function hint(plan: Plan, now: number, distance: number, canUseSkill: bool
     local function say(id: string): Hint
         return { id = id, isDefence = false, left = 1, isNow = false, count = plan.strikes, of = STRIKES }
     end
-    if attack then
+    if attack and not attack.hasLanded then
         local left = attack.landsAt - now
         local shown = say(attack.lesson)
         shown.isDefence = true

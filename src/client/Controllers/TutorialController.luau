@@ -25,7 +25,10 @@ local PRAISE_SECONDS, END_SECONDS = 0.8, 3
 local SKILL_MANA = 22
 local TINT_SECONDS = 0.25
 
+local SKIP_KEY = Enum.KeyCode.DPadDown
+
 type Card = {
+    skip: TextButton,
     gui: ScreenGui, scale: UIScale, key: TextLabel, text: TextLabel, note: TextLabel, bar: Frame, fill: Frame,
 }
 
@@ -96,7 +99,7 @@ local function buildCard(onSkip: () -> ()): Card
     skip.Name = "SkipTips"
     skip.AnchorPoint = Vector2.new(0.5, 0)
     skip.Position = UDim2.new(0.5, 0, 1, 4)
-    skip.Size = UDim2.fromOffset(120, 44)
+    skip.Size = UDim2.fromOffset(180, 44)
     skip.BackgroundTransparency = 1
     skip.Text = "Skip tips"
     skip.Font = Enum.Font.GothamMedium
@@ -109,7 +112,7 @@ local function buildCard(onSkip: () -> ()): Card
     end)
     skip.Parent = panel
     gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-    return { gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
+    return { skip = skip, gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
 end
 
 local function getTint(): ColorCorrectionEffect
@@ -138,6 +141,7 @@ local function new()
     local learned = 0
     local isSlow = false
     local link: RBXScriptConnection? = nil
+    local skipKey: RBXScriptConnection? = nil
 
     -- A calmer, colder picture while the player has time to think.
     local function setSlow(slow: boolean)
@@ -156,6 +160,10 @@ local function new()
         if link then
             link:Disconnect()
             link = nil
+        end
+        if skipKey then
+            skipKey:Disconnect()
+            skipKey = nil
         end
         trail.hide()
         setSlow(false)
@@ -184,6 +192,7 @@ local function new()
         local isPraise = now < praisedUntil and not hint.isDefence
         shown.text.Text = if hint.id == "Parry" and hint.isNow then "NOW!" else text
         shown.key.Text = key
+        shown.skip.Text = if kind == "gamepad" then "Skip tips: D-pad down" else "Skip tips"
         shown.key.BackgroundColor3 = ink(if hint.isDefence and hint.isNow then "ember" else "ivory")
         shown.note.Text = if isPraise then "Good." elseif hint.id == "Basic" then `{hint.count} of {hint.of}` else ""
         shown.bar.Visible = hint.isDefence
@@ -265,9 +274,16 @@ local function new()
             return
         end
         running = true
-        card = buildCard(function()
+        local function skipAll()
             over = true
             stop()
+        end
+        card = buildCard(skipAll)
+        -- A controller has no pointer for the button. This key does nothing in a fight.
+        skipKey = UserInputService.InputBegan:Connect(function(input, processed)
+            if input.KeyCode == SKIP_KEY and not processed then
+                skipAll()
+            end
         end)
         link = RunService.RenderStepped:Connect(step)
     end

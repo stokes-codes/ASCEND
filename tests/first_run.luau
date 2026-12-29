@@ -160,6 +160,9 @@ local function did(plan: any, at: number, what: string)
     LessonPlan.noteState(plan, QUIET, at + 0.1)
 end
 
+local function hold(plan: any, at: number)
+    LessonPlan.noteState(plan, { isDodging = false, isBlocking = true, isParrying = false, skillUsed = false }, at)
+end
 test("first walk up to it, then strike three times, then the power", function()
     local plan = LessonPlan.new()
     check(LessonPlan.hint(plan, 0, 25, true).id == "Approach", "walk")
@@ -180,12 +183,66 @@ test("each slow attack teaches the next way to defend, whatever else is open", f
         local at = index * 10
         swipe(plan, at)
         check(LessonPlan.hint(plan, at + 0.1, 5, true).id == step[1], `{step[1]} comes first`)
-        did(plan, at + 1, step[2])
-        local after = LessonPlan.hint(plan, at + 1.2, 5, true)
-        check(after == nil or after.id ~= step[1], `{step[1]} is learned`)
+        if step[1] == "Block" then
+            hold(plan, at + 1)
+            LessonPlan.hint(plan, at + 2.2, 5, true)
+        else
+            did(plan, at + 1, step[2])
+        end
+        local after = LessonPlan.hint(plan, at + 2.25, 5, true)
+        check(plan.learned[step[1]] and (after == nil or after.id ~= step[1]), `{step[1]} is learned`)
     end
     swipe(plan, 30)
     check(LessonPlan.hint(plan, 30.1, 5, true).id == "Parry", "then parry")
+end)
+-- Found by Original Astra in review, 2026-12-29.
+test("the warning is gone the moment the blow lands", function()
+    for _, id in { "Dodge", "Block", "Parry" } do
+        local plan = LessonPlan.new()
+        for _, before in { "Dodge", "Block", "Parry" } do
+            if before == id then
+                break
+            end
+            LessonPlan.learn(plan, before)
+        end
+        swipe(plan, 0, 2.2)
+        check(LessonPlan.hint(plan, 2.19, 5, true).id == id, `{id} is shown until then`)
+        for _, at in { 2.21, 2.4 } do
+            local after = LessonPlan.hint(plan, at, 5, true)
+            check(after == nil or not (after.isDefence or after.isNow), `{id} still shown at {at}`)
+        end
+    end
+end)
+test("a dodge after the blow does not count, one that is reported a moment late does", function()
+    local late, slow = LessonPlan.new(), LessonPlan.new()
+    swipe(late, 0, 2.2)
+    did(late, 2.35, "isDodging")
+    check(not late.learned.Dodge, "150 ms after the blow")
+    swipe(slow, 0, 2.2)
+    LessonPlan.hint(slow, 2.21, 5, true)
+    did(slow, 2.25, "isDodging")
+    check(slow.learned.Dodge, "the news needed 50 ms")
+end)
+test("only a block that is up when the blow lands counts", function()
+    local function block(from: number, to: number): boolean
+        local plan = LessonPlan.new()
+        LessonPlan.learn(plan, "Dodge")
+        swipe(plan, 0, 2.2)
+        for step = 0, 26 do
+            local at = step / 10
+            if math.abs(at - from) < 1e-6 then
+                hold(plan, at)
+            elseif math.abs(at - to) < 1e-6 then
+                LessonPlan.noteState(plan, QUIET, at)
+            end
+            LessonPlan.hint(plan, at, 5, true)
+        end
+        return plan.learned.Block == true
+    end
+    check(not block(0.1, 0.2), "let go two seconds before")
+    check(not block(2.4, 2.6), "raised after the blow")
+    check(block(0.1, 2.5), "held from the start")
+    check(block(2.0, 2.3), "raised in time")
 end)
 test("the parry hint says when, and only a parry that stopped a blow counts", function()
     local plan = LessonPlan.new()
