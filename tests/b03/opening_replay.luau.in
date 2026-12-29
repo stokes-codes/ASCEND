@@ -1,0 +1,85 @@
+--!strict
+-- Offline only. Overlay #151 219a229 src/client/Effects/CutsceneShots.luau,
+-- src/server/Powers/StarterPower.luau and src/shared/FirstRun.luau.
+-- Copy to tests/b03/opening_replay.luau and run with Luau.
+-- A simulated first health report, not a Studio network or camera test.
+local Shots=require("../../src/client/Effects/CutsceneShots")
+local Starter=require("../../src/server/Powers/StarterPower")
+local FirstRun=require("../../src/shared/FirstRun")
+type Profile={level:number,xp:number,gold:number}
+type Save={profile:Profile,powerId:string?}
+local function powerService(player:any, profile:Profile)
+    return Starter.new({
+        level=function(who)
+            assert(who==player)
+            return profile.level
+        end,
+        isInRun=function() return false end,
+    })
+end
+
+-- Both inputs are projections of one trusted snapshot. A completed read
+-- returning no choice is different from a read that has not finished.
+local function join(saved:Save, choiceFirst:boolean):any
+    local player={UserId=17}
+    local profile:Profile?=nil
+    local choice:string?=nil
+    local choiceReady=false
+    local first:any=nil
+    local function publish()
+        local loaded=profile
+        if first or not loaded or not choiceReady then return end
+        local powers=powerService(player,loaded)
+        if choice~=nil and not powers.ChoosePower(player,choice).ok then return end
+        first={health=100,level=loaded.level,xp=loaded.xp,gold=loaded.gold,
+            powerId=powers.GetPower(player)}
+    end
+    if choiceFirst then
+        choice,choiceReady=saved.powerId,true
+    else
+        profile=saved.profile
+    end
+    publish()
+    assert(first==nil)
+    profile=saved.profile
+    choice,choiceReady=saved.powerId,true
+    publish()
+    return first
+end
+
+local function saveAtExit(level:number, request:string?):Save
+    local player={UserId=17}
+    local profile={level=level,xp=if level==1 then 0 else 8,gold=if level==1 then 0 else 40}
+    local powers=powerService(player,profile)
+    if request then assert(powers.ChoosePower(player,request).ok) end
+    local save:Save={profile=table.clone(profile),powerId=powers.GetPower(player)}
+    powers.CleanupPlayer(player)
+    assert(powers.GetPower(player)==nil)
+    return save
+end
+
+local count=0
+for _,choiceFirst in {true,false} do
+    local function check(saved:Save, opening:boolean, learning:boolean)
+        local first=assert(join(saved,choiceFirst))
+        assert(first.powerId==saved.powerId and first.level==saved.profile.level)
+        assert(first.xp==saved.profile.xp and first.gold==saved.profile.gold)
+        assert(Shots.isNewcomer(first)==opening and FirstRun.isLearning(first,1)==learning)
+        count+=1
+    end
+    check(saveAtExit(1,nil),true,true)
+    -- Skip and normal acceptance both use the same fixed starter request.
+    check(saveAtExit(1,"Flame"),false,true)
+    check(saveAtExit(2,"Flame"),false,false)
+    for _,id in {"Frost","Lightning"} do
+        local saved=saveAtExit(5,id)
+        check(saved,false,false)
+        local wrong={level=1,xp=0,gold=0}
+        local player={UserId=17}
+        local early=powerService(player,wrong).ChoosePower(player,id)
+        assert(not early.ok and early.reason=="Unavailable")
+        assert(join({profile=wrong,powerId=id},choiceFirst)==nil)
+    end
+    assert(join({profile={level=5,xp=0,gold=0},powerId="unknown"},choiceFirst)==nil)
+end
+print("Opening and tutorial first-report checks",count)
