@@ -7,7 +7,7 @@ Built per Joshua's v40 feedback relayed by Claude (#8191752470):
 Matches the 3 armor tiers in PR #137 (`f1_5_armor_kit.py`):
   1. AshenGuard_Sword    (Tier 1, ashen_guard)    — 3.60 stud broadsword, 220 tris
   2. SanctuaryIron_Sword (Tier 2, sanctuary_iron) — 4.20 stud gothic longsword (+BladeRuneStrip), 276 tris
-  3. SentinelPlate_Sword (Tier 3, sentinel_plate) — 4.75 stud notched greatsword (+BladeCoreSlit), 320 tris
+  3. SentinelPlate_Sword (Tier 3, sentinel_plate) — 4.68 stud notched greatsword (+BladeCoreSlit), 320 tris
 
 Constraints:
   - Right-hand grip: R15 RightHand / RightGripAttachment; R6 Right Arm fallback.
@@ -141,14 +141,14 @@ SWORD_SPECS: tuple[SwordSpec, ...] = (
         name="SentinelPlate_Sword",
         tier_id="sentinel_plate",
         tier=3,
-        length_studs=4.75,
+        length_studs=4.68,
         beveled_boxes=7,
         plain_boxes=1,
         albedo_texture="sentinel_sword_albedo.png",
         accent_mesh="BladeCoreSlit",
         blade_bbox_min=(-0.74, -0.18, -0.82),
-        blade_bbox_max=(0.74, 0.18, 3.93),
-        note="Notched monolith greatsword echoing HollowSentinel (#109) & Sentinel Plate (#137) w/ untextured #FFFFFF BladeCoreSlit",
+        blade_bbox_max=(0.74, 0.18, 3.86),
+        note="Notched monolith greatsword echoing HollowSentinel (#109) & Sentinel Plate (#137) w/ untextured #FFFFFF BladeCoreSlit (split blades end at 2.28 + 3.16/2 = 3.86)",
     ),
 )
 
@@ -216,6 +216,7 @@ def build_manifest() -> dict[str, Any]:
             "swords_shared_roughness.png",
         ],
         "runtimePowerTints": RUNTIME_POWER_TINTS,
+        "importNote": "Crossguard spans Blender X while SwordShapes.luau stand-in spans Roblox Z — apply 90 deg Y turn on import and align RightGripAttachment vs fixed RightHand/Right Arm weld.",
         "swords": swords_out,
     }
 
@@ -451,7 +452,7 @@ def _build_sanctuary_sword(mat: Any, white_mat: Any, col: Any) -> list[Any]:
 
 
 def _build_sentinel_sword(mat: Any, white_mat: Any, col: Any) -> list[Any]:
-    # 7 beveled boxes (308 tris) + plain BladeCoreSlit (12 tris) = 320 tris (Z = -0.82 .. 3.93)
+    # 7 beveled boxes (308 tris) + plain BladeCoreSlit (12 tris) = 320 tris (Z = -0.82 .. 3.86)
     bm = bmesh.new()
     _add_box(bm, (0.0, 0.0, -0.66), (0.34, 0.28, 0.32))
     _add_box(bm, (0.0, 0.0, 0.00), (0.16, 0.18, 1.00))

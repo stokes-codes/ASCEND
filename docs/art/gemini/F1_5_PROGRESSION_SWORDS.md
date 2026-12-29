@@ -20,7 +20,9 @@ All swords are non-colliding visual overlays (`CanCollide = false`, `CanQuery = 
 |---|---|---|---:|---:|---|
 | `ashen_guard_sword` | `AshenGuard_Sword` | `ashen_guard` (T1) | `3.60` | **`220 / 420`** | — |
 | `sanctuary_iron_sword` | `SanctuaryIron_Sword` | `sanctuary_iron` (T2) | `4.20` | **`276 / 420`** | `BladeRuneStrip` (`emission = 0.0`) |
-| `sentinel_plate_sword` | `SentinelPlate_Sword` | `sentinel_plate` (T3) | `4.75` | **`320 / 420`** | `BladeCoreSlit` (`emission = 0.0`) |
+| `sentinel_plate_sword` | `SentinelPlate_Sword` | `sentinel_plate` (T3) | `4.68` | **`320 / 420`** | `BladeCoreSlit` (`emission = 0.0`) |
+
+**Import orientation note (per Original Astra `#8193040382`):** Blender `+Z` maps to Roblox `+Y`; the crossguard spans Blender `X` while `SwordShapes.luau` spans Roblox `Z` — apply a **90° turn around the blade axis** on import and align `RightGripAttachment` vs fixed `RightHand` / `Right Arm` weld offsets. `SentinelPlate_Sword` bounds reconciled to `Z = -0.82 .. 3.86` (`4.68` studs exact).
 
 **Shared textures (`4` pure-Python 256×256 RGB PNGs):** `ashen_sword_albedo.png`, `sanctuary_sword_albedo.png`, `sentinel_sword_albedo.png`, `swords_shared_roughness.png`.
 

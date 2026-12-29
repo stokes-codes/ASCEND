@@ -81,6 +81,9 @@ def main() -> None:
             fail(f"{sid}: {s['plannedTriangles']} > budget {kit.SWORD_TRIANGLE_BUDGET}")
         if s["hand"] != "Right" or s["r15Part"] != "RightHand" or s["r6Part"] != "Right Arm":
             fail(f"{sid}: must grip in right hand (R15 RightHand / R6 Right Arm)")
+        computed_len = round(s["bboxMaxBlender"][2] - s["bboxMinBlender"][2], 4)
+        if abs(computed_len - s["lengthStuds"]) > 1e-4:
+            fail(f"{sid}: bbox Z length {computed_len} != lengthStuds {s['lengthStuds']}")
         if s["canCollide"] or s["canQuery"] or s["canTouch"] or not s["massless"]:
             fail(f"{sid}: visual sword must be non-colliding, non-query, non-touch, massless")
         if s["accentMesh"] is not None:
