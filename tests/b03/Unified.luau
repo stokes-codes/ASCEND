@@ -73,16 +73,21 @@ local function bind(factory:any, uid:number, issued:Ledger, update:Update)
     -- Recompute on every conflict, including a concurrent settlement.
     local function claim(id:string, catalog:Ledger):string
         local result = "Unavailable"
-        update(key, function(raw:any):any
+        local proposed = false
+        local saved = update(key, function(raw:any):any
             local journal, chest = decode(raw)
             local candidate, answer = Chest.claim(chest, uid, id, issued, catalog)
             result = answer
-            if candidate == chest then return nil end
+            proposed = candidate ~= chest
+            if not proposed then return nil end
             local changed = table.clone(journal)
             changed.profile = table.clone(journal.profile)
             changed.profile.gold = candidate.gold
             return pack(changed, candidate)
         end)
+        -- A session change can cancel after the transform ran. Only a
+        -- read-only replay may report its result without a committed value.
+        if proposed and not saved then return "Unavailable" end
         return result
     end
     return {migrate=migrate, journal=factory(rewardUpdate), claim=claim}

@@ -18,3 +18,9 @@ Schema 2 wraps an intact schema 1 journal with owner and inventory. Only journal
 The injected update must atomically commit a returned value or throw, cancel on nil and retry against the latest value on contention. Never publish a provisional result. On unknown outcome retry the same ID after reload. Immutable issuance and valid catalog terms through commit remain prerequisites. An independent closed-ID history is still needed to detect deleted refusals during restores. Validate receipt capacity, rollback and migration cost before live use. Existing #45 writers reject the envelope. Coordinate all readers and writers before any cutover. Do not downgrade, discard inventory or run a mixed fleet.
 
 The fixture drops one reply at each migration, refusal, payout and purchase boundary. It also discards a provisional refusal when a concurrent settlement wins. Equipment, narrative flags, power effects, snapshot contracts, Studio and real backend behavior are outside this rehearsal.
+
+## Solo reconnect control
+
+The adapter must return the committed value on write. If a session change cancels a proposed edit, return nil or throw. The claim reports Unavailable on cancellation of a proposed write. A read-only replay can still return the stored outcome. Check the server session on every attempt, including retries, and suppress replies to a departed session. Keep already admitted reward recovery independent of that session.
+
+The six reconnect cases simulate replacement before the edit, after a discarded proposal and after a commit with a lost reply. They cover both sufficient and insufficient funds. Use server-issued confirmation IDs across reconnects. A UI request token can restart on join. The fixture does not implement a production session lease.

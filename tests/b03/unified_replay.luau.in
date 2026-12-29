@@ -128,3 +128,64 @@ do
     assert(#failures==0,"Metadata reload or next grant failed: "..table.concat(failures,", "))
     print("Ticket metadata excluded across all four outcomes")
 end
+-- A reconnect may change the session without changing Gold or inventory.
+-- The fake backend issues one confirmation per session. The UI token can
+-- restart at 1. It is deliberately absent from every persisted identifier.
+for _,timing in {"before","discard","committed"} do
+    for _,opening in {40,80} do
+        local disk:any=nil
+        local session,writes=1,0
+        local function save(key:string,edit:(any)->any):any
+            assert(key=="profile/17")
+            local out=edit(disk)
+            if out then
+                disk=out
+                writes+=1
+            end
+            return out
+        end
+        local function boot()
+            return Unified.bind(Journal.new,17,issued,save)
+        end
+        local journal=boot().journal
+        assert(journal.grantEncounterRewards(who,"start",48,opening).ok)
+        assert(journal.enqueue(17,"pending",57,55).ok)
+        local original=session
+        local old=Unified.bind(Journal.new,17,issued,function(key,edit)
+            if timing=="before" then session+=1 end
+            if original~=session then return nil end
+            if timing=="discard" then
+                -- The first transform computed a result, but reconnect won
+                -- the compare-and-swap. Cancel without saving that candidate.
+                assert(edit(disk))
+                session+=1
+                if original~=session then return nil end
+            end
+            save(key,edit)
+            session+=1
+            error("lost confirmation reply")
+        end)
+        local ok,result=pcall(old.claim,"early",offers)
+        local committed=timing=="committed"
+        if committed then
+            assert(not ok and writes==4 and disk.inventory.claims.early)
+        else
+            assert(ok and result=="Unavailable",timing.." returned "..tostring(result))
+            assert(writes==3 and not disk.inventory.claims.early)
+        end
+        assert(session==2)
+        -- Background settlement of admitted debt survives session replacement.
+        assert(journal.resume(17).ok and boot().journal.resume(17).ok)
+        local paid=committed and opening>=terms.price
+        assert(disk.journal.profile.gold==opening+55-(if paid then terms.price else 0))
+        if committed then
+            assert(boot().claim("early",offers)==(if paid then "Duplicate" else "InsufficientGold"))
+        end
+        -- A new explicit confirmation has a different server ID.
+        assert(boot().claim("later",offers)==(if paid then "Owned" else "Granted"))
+        assert(boot().claim("later",offers)==(if paid then "Owned" else "Duplicate"))
+        assert(disk.journal.profile.gold==opening+55-terms.price)
+        assert(writes==(if committed then 6 else 5))
+    end
+end
+print("Six solo reconnect and confirmation boundaries passed")
