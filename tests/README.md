@@ -70,6 +70,7 @@ luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
 luau tests/art02.luau
 luau tests/gear.luau
 luau tests/gear_ui.luau
+luau tests/max_level.luau
 python3 tests/check_art02.py
 luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
 luau-analyze src/shared/Gear.luau src/client/Art/ArmorFit.luau src/client/Art/GearBoxes.luau src/client/Effects/ChestMotion.luau src/client/UI/GearLayout.luau src/client/UI/GearState.luau tests/gear_ui.luau
