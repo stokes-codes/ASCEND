@@ -26,6 +26,7 @@ local PlayerClips = require(script.Parent.Parent.Effects.PlayerClips)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
+local ScreenEffects = require(script.Parent.Parent.Effects.ScreenEffects)
 local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
 local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
@@ -402,6 +403,12 @@ function CombatController.new(): Controller
             face(aim, seconds)
             play("Skill1", seconds)
             CombatEffects.sweep(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active)
+            -- With the flames, not with the key.
+            task.delay(attack.windup, function()
+                if lastAction == "Skill1" and fighting and root.Parent then
+                    ScreenEffects.play("Power", aim)
+                end
+            end)
         elseif LockedSkillPose.locked(id) then
             -- Slice 0 still rejects these actions. The pose is ready for Milestone 1 and stays off while stunned or dead.
             if stunned or snapshotDead then
@@ -424,6 +431,7 @@ function CombatController.new(): Controller
             face(aim, Timing.Dodge.duration)
             play("Dodge", Timing.Dodge.duration)
             CombatEffects.dodge(body.character, Timing.Dodge.duration)
+            ScreenEffects.play("Dash", aim)
         elseif id == "Parry" then
             face(aim, Timing.Parry.window)
             play("Parry", Timing.Parry.window + FOLLOW_THROUGH)
@@ -540,6 +548,7 @@ function CombatController.new(): Controller
             end
         end
         finish = body.root
+        ScreenEffects.stop()
         FinalBlow.start(models, at)
     end
 
@@ -806,6 +815,7 @@ function CombatController.new(): Controller
                 PlayerMotion.hurt(motion, serverBlocking or update.isBlocking == true)
             elseif result.parried and lastAction == "Parry" then
                 CombatEffects.parried(body.root, body.humanoid)
+                ScreenEffects.play("Parry")
                 PlayerMotion.parried(motion)
             end
         end
@@ -841,6 +851,7 @@ function CombatController.new(): Controller
                 watched = watch(fallen.root), height = fallen.root.Position.Y + WATCH_HEIGHT,
             }
             finish = nil
+            ScreenEffects.stop()
             FinalBlow.start({}, fallen.root.Position, fallen.character)
         end
         if update.runId ~= runId then
