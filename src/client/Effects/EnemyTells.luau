@@ -60,6 +60,7 @@ local function charge(act: Act, name: string, rate: number, size: number, textur
     light.Color = act.scene.main
     light.Range = 9
     light.Brightness = 0
+    light.Enabled = not act.scene.reduced
     light.Parent = holder
     EffectKit.everyFrame(act.scene, function(age)
         if part.Parent then
@@ -492,7 +493,7 @@ local RINGS: { [string]: Drawing } = {
 }
 
 type Watch = { warnedAt: number?, act: Act?, kneeling: EffectKit.Scene?, puffAt: number }
-type Shot = { scene: EffectKit.Scene, origin: CFrame, startedAt: number, speed: number, parts: { Part }, ended: boolean }
+type Shot = { scene: EffectKit.Scene, origin: CFrame, startedAt: number, speed: number, parts: { Part } }
 
 local watched: { [Model]: Watch } = {}
 local rings: { [BasePart]: Act } = {}
@@ -680,7 +681,7 @@ local function newShot(ball: BasePart, now: number): Shot
     EffectKit.stream(scene, core, 3, 55, { texture = SMOKE, count = 0, size = 1.8, speed = 1.5, life = 0.5, glow = 0.1 })
     EffectKit.stream(scene, core, 3, 30, { texture = SPARKS, count = 0, size = 0.5, speed = 4, life = 0.4 })
     return {
-        scene = scene, origin = ball.CFrame, startedAt = number(ball, "StartedAt", now), speed = number(ball, "Speed", 0), parts = parts, ended = false,
+        scene = scene, origin = ball.CFrame, startedAt = number(ball, "StartedAt", now), speed = number(ball, "Speed", 0), parts = parts,
     }
 end
 
@@ -714,6 +715,20 @@ local function endShot(shot: Shot)
     end)
 end
 
+-- Without a living enemy the fight is over. What the server takes away then did not go off.
+local function isFighting(folder: Instance?): boolean
+    if not folder then
+        return false
+    end
+    for _, child in folder:GetChildren() do
+        local root = if child:IsA("Model") then child.PrimaryPart else nil
+        if root and not root.Anchored then
+            return true
+        end
+    end
+    return false
+end
+
 local function step()
     local folder = Workspace:FindFirstChild("Enemies")
     local now = Workspace:GetServerTimeNow()
@@ -731,7 +746,7 @@ local function step()
     for face, act in rings do
         if face.Parent ~= folder then
             rings[face] = nil
-            if now - act.startedAt >= act.seconds - EARLY then
+            if now - act.startedAt >= act.seconds - EARLY and isFighting(folder) then
                 strike(act)
             else
                 cancel(act)
@@ -741,7 +756,11 @@ local function step()
     for ball, shot in shots do
         if ball.Parent ~= folder then
             shots[ball] = nil
-            endShot(shot)
+            if isFighting(folder) then
+                endShot(shot)
+            else
+                EffectKit.close(shot.scene)
+            end
         end
     end
     if not folder then
