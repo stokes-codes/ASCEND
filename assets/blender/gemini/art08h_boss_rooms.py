@@ -392,78 +392,129 @@ def _add_high_sconces(rm: MeshBuilder, hw: float, ys: Sequence[float], z: float 
             ], mat_idx=2)
 
 
-# --------------------------- Room 1: F25 Cinderlock Foundry (96x96x30) ---------------------------
+# --------------------------- Room 1: F25 Cinderlock Foundry (96x96x30 — Chamfered Octagon V2) ---------------------------
 
 def _build_f25_cinderlock() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
+    """V2 showpiece answering Claude #8227523837: chamfered octagonal foundry, cut-ashlar walls,
+    stepped plinth foot, recessed arched grate bays, mid string-course, crenelated battlement crown,
+    4x4 cut flagstone floor (mat_idx=3, zero warning marks), distinct warm soot-basalt + copper palette."""
     w, d, h = 96.0, 96.0, 30.0
     hw, hd = w * 0.5, d * 0.5
-    rm = MeshBuilder()
-    fl = _add_shell_and_gate(rm, w, d, h)
-
-    # 6 massive canted furnace piers (at X=+-40, Y=-28,0,+28 — min dist 40.0 > 32.0!)
-    for py in (-28.0, 0.0, 28.0):
-        for sgn in (-1.0, 1.0):
-            px = sgn * 40.0
-            rm.box((px, py, 1.6), (7.6, 7.6, 3.2), taper_top=(0.82, 0.82), mat_idx=1)
-            rm.box((px, py, 14.5), (5.8, 5.8, 22.8), rot=(0.0, 0.0, math.pi * 0.25), taper_top=(0.76, 0.76), mat_idx=0)
-            rm.box((px, py, 26.8), (7.4, 7.4, 2.4), taper_top=(0.94, 0.94), mat_idx=1)
-            rm.torus((px, py, 15.0), 3.4, 0.48, major_segs=8, minor_segs=4, mat_idx=1)
-
-    # Unforgettable centerpiece: TITAN BLAST FURNACE filling north apse (Y=+38.5..+48.0, Z=0..29.5)
-    ap = MeshBuilder()
-    ap.box((0.0, 44.0, 13.5), (34.0, 8.6, 27.0), taper_top=(0.82, 0.88), mat_idx=0)
-    # Vaulted iron furnace hood mouth framing glowing deep hearth (behind bars!)
+    fl = MeshBuilder()
+    # Grounded monumental 4x4 cut court-slab floor (mat_idx=3, matte stone, ZERO emissives!)
+    fl.box((0.0, 0.0, -1.0), (w + 6.0, d + 6.0, 2.0), mat_idx=3)
+    # Subtle matte outer octagonal stone border curb (strictly outside r=38 combat circle!)
     for sgn in (-1.0, 1.0):
-        ap.tube([
-            (sgn * 10.6, 39.2, 0.0),
-            (sgn * 10.6, 38.8, 12.0),
-            (sgn * 7.8, 38.6, 19.6),
-            (sgn * 2.8, 38.5, 23.0),
-        ], [2.4, 2.3, 2.1, 1.9], segs=6, mat_idx=1)
-        # Twin towering blast-bellows chimney stacks flanking hood
-        ap.loft([
-            _make_ring((sgn * 15.8, 43.2, 0.0), 3.6, 3.6, 8),
-            _make_ring((sgn * 15.8, 43.2, 16.0), 3.0, 3.0, 8),
-            _make_ring((sgn * 16.4, 43.2, 29.0), 2.5, 2.5, 8),
-        ], mat_idx=1)
-        ap.torus((sgn * 16.4, 43.2, 28.4), 3.0, 0.55, major_segs=10, minor_segs=4, mat_idx=1)
-        # Diagonal colossal iron forge anchor chains tying hood to outer north wall
-        ap.chain((sgn * 11.2, 39.4, 21.0), (sgn * 26.0, 44.5, 28.5), links=6, width=1.4, tube_r=0.28, mat_idx=1)
-    # Glowing deep hearth recessed behind 5 thick vertical furnace grate bars
+        fl.box((sgn * 43.0, 0.0, 0.14), (6.0, 50.0, 0.28), mat_idx=0)
+        fl.box((0.0, sgn * 43.0, 0.14), (50.0, 6.0, 0.28), mat_idx=0)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            fl.box((sx * 36.0, sy * 36.0, 0.14), (24.0, 6.0, 0.28), rot=(0.0, 0.0, sx * sy * -math.pi * 0.25), mat_idx=0)
+
+    rm = MeshBuilder()
+    # Primary N/W/E walls + split S wall for 12W x 14H gothic entry portal (shorter straight spans to meet chamfers!)
+    rm.box((0.0, hd + 1.5, h * 0.5), (56.0, 3.0, h), mat_idx=0)
+    rm.box((-hw - 1.5, 0.0, h * 0.5), (3.0, 56.0, h), mat_idx=0)
+    rm.box((hw + 1.5, 0.0, h * 0.5), (3.0, 56.0, h), mat_idx=0)
+    rm.box((-17.0, -hd - 1.5, h * 0.5), (22.0, 3.0, h), mat_idx=0)
+    rm.box((17.0, -hd - 1.5, h * 0.5), (22.0, 3.0, h), mat_idx=0)
+    rm.box((0.0, -hd - 1.5, 14.0 + (h - 14.0) * 0.5), (12.4, 3.2, h - 14.0), mat_idx=0)
+
+    # 4 massive 45-deg chamfered octagonal corner walls (non-rectangle silhouette!)
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            ang = sx * sy * -math.pi * 0.25
+            cx, cy = sx * 38.0, sy * 38.0
+            rm.box((cx, cy, h * 0.5), (34.0, 4.0, h), rot=(0.0, 0.0, ang), mat_idx=0)
+            # Stepped plinth foot (baseboard) + corbeled mid string-course ledge + top cornice
+            nx, ny = -sx * 0.7071, -sy * 0.7071
+            rm.box((cx + nx * 1.6, cy + ny * 1.6, 1.8), (33.0, 2.4, 3.6), rot=(0.0, 0.0, ang), taper_top=(0.98, 0.72), mat_idx=1)
+            rm.box((cx + nx * 1.4, cy + ny * 1.4, 15.2), (33.0, 2.0, 1.8), rot=(0.0, 0.0, ang), mat_idx=1)
+            # Stepped crenelated battlements breaking the straight top edge!
+            for off in (-10.0, 0.0, 10.0):
+                tx = cx + math.cos(ang) * off + nx * 1.2
+                ty = cy + math.sin(ang) * off + ny * 1.2
+                rm.box((tx, ty, h + 1.8), (5.0, 3.4, 3.6), rot=(0.0, 0.0, ang), taper_top=(0.82, 0.82), mat_idx=1)
+            # Recessed arched furnace-bay ribs & hanging smelter chain inside every chamfer alcove!
+            for off in (-8.5, 8.5):
+                bx = cx + math.cos(ang) * off + nx * 2.1
+                by = cy + math.sin(ang) * off + ny * 2.1
+                rm.box((bx, by, 14.0), (2.4, 2.6, 28.0), rot=(0.0, 0.0, ang), taper_top=(0.82, 0.82), mat_idx=1)
+            rm.tube([
+                (cx + math.cos(ang) * -8.5 + nx * 2.2, cy + math.sin(ang) * -8.5 + ny * 2.2, 20.0),
+                (cx + nx * 2.4, cy + ny * 2.4, 25.0),
+                (cx + math.cos(ang) * 8.5 + nx * 2.2, cy + math.sin(ang) * 8.5 + ny * 2.2, 20.0),
+            ], [1.2, 1.4, 1.2], segs=5, mat_idx=1)
+            # Twin forged iron blast pipes inside chamfer bay
+            for off in (-3.2, 3.2):
+                px = cx + math.cos(ang) * off + nx * 1.8
+                py = cy + math.sin(ang) * off + ny * 1.8
+                rm.tube([(px, py, 3.2), (px, py, 23.0)], [0.68, 0.62], segs=6, mat_idx=1)
+            rm.chain((cx + nx * 2.8, cy + ny * 2.8, 23.5), (cx + nx * 3.0, cy + ny * 3.0, 12.0), links=5, width=0.85, tube_r=0.18, mat_idx=1)
+
+    # Stepped plinth foot, mid string-course ledge, recessed arched bays & crenelated top along W/E straight walls!
+    for sgn in (-1.0, 1.0):
+        rm.box((sgn * (hw - 0.8), 0.0, 1.8), (2.6, 54.0, 3.6), taper_top=(0.76, 0.98), mat_idx=1)
+        rm.box((sgn * (hw - 0.7), 0.0, 15.2), (2.2, 54.0, 1.8), mat_idx=1)
+        # Crenelated merlons along top edge
+        for my in (-22.0, -11.0, 0.0, 11.0, 22.0):
+            rm.box((sgn * (hw - 0.6), my, h + 2.0), (3.6, 5.4, 4.0), taper_top=(0.82, 0.84), mat_idx=1)
+        # Protruding twin-ribbed furnace buttresses framing 2 deep recessed arched grate bays per side
+        for py in (-24.0, -8.0, 8.0, 24.0):
+            rm.box((sgn * (hw - 1.6), py, 14.5), (3.6, 3.4, 29.0), taper_top=(0.78, 0.86), mat_idx=1)
+            rm.box((sgn * (hw - 1.8), py, 1.8), (4.6, 4.8, 3.6), taper_top=(0.82, 0.84), mat_idx=0)
+        for by in (-16.0, 0.0, 16.0):
+            rm.tube([(sgn * (hw - 1.6), by - 7.4, 20.5), (sgn * (hw - 1.8), by, 25.4), (sgn * (hw - 1.6), by + 7.4, 20.5)], [1.1, 1.3, 1.1], segs=5, mat_idx=1)
+            for gy in (-3.6, -1.2, 1.2, 3.6):
+                rm.tube([(sgn * (hw - 1.0), by + gy, 3.4), (sgn * (hw - 1.0), by + gy, 21.8)], [0.34, 0.34], segs=5, mat_idx=1)
+        # South wall stepped plinth & merlons flanking entry gate
+        rm.box((sgn * 17.0, -hd + 0.8, 1.8), (21.0, 2.4, 3.6), taper_top=(0.98, 0.76), mat_idx=1)
+        rm.box((sgn * 17.0, -hd + 0.7, 15.2), (21.0, 2.0, 1.8), mat_idx=1)
+        for mx in (11.0, 21.0):
+            rm.box((sgn * mx, -hd + 0.6, h + 1.8), (5.0, 3.4, 3.6), taper_top=(0.82, 0.82), mat_idx=1)
+
+    # Sculpted gothic south entry gate jambs & pointed arch crown
+    for sgn in (-1.0, 1.0):
+        rm.box((sgn * 6.8, -hd - 0.3, 7.0), (2.4, 3.8, 14.0), taper_top=(0.88, 0.92), mat_idx=1)
+        rm.box((sgn * 6.8, -hd - 0.3, 0.9), (3.4, 4.4, 1.8), taper_top=(0.82, 0.84), mat_idx=0)
+    rm.tube([(-6.8, -hd - 0.2, 13.6), (-4.0, -hd - 0.2, 16.4), (0.0, -hd - 0.2, 18.2), (4.0, -hd - 0.2, 16.4), (6.8, -hd - 0.2, 13.6)], [1.15, 1.05, 1.3, 1.05, 1.15], segs=6, mat_idx=1)
+    _add_high_sconces(rm, hw - 1.2, (-16.0, 0.0, 16.0), z=12.5)
+
+    # Monumental North Centerpiece: TITAN BLAST FURNACE & CHAINED ANVIL APSE (Y=+38.5..+48.0)
+    ap = MeshBuilder()
+    ap.box((0.0, 44.0, 13.8), (34.0, 8.6, 27.6), taper_top=(0.82, 0.88), mat_idx=0)
+    for sgn in (-1.0, 1.0):
+        ap.tube([(sgn * 10.6, 39.2, 0.0), (sgn * 10.6, 38.8, 12.0), (sgn * 7.8, 38.6, 19.6), (sgn * 2.8, 38.5, 23.4)], [2.4, 2.3, 2.1, 1.9], segs=6, mat_idx=1)
+        ap.loft([_make_ring((sgn * 15.8, 43.2, 0.0), 3.6, 3.6, 8), _make_ring((sgn * 15.8, 43.2, 16.0), 3.0, 3.0, 8), _make_ring((sgn * 16.4, 43.2, 29.8), 2.5, 2.5, 8)], mat_idx=1)
+        ap.torus((sgn * 16.4, 43.2, 29.0), 3.1, 0.58, major_segs=10, minor_segs=4, mat_idx=1)
+        ap.chain((sgn * 11.2, 39.4, 21.4), (sgn * 25.4, 44.2, 29.0), links=6, width=1.4, tube_r=0.28, mat_idx=1)
     ap.box((0.0, 41.2, 8.8), (15.6, 1.8, 15.2), mat_idx=2)
     for bx in (-6.0, -3.0, 0.0, 3.0, 6.0):
         ap.tube([(bx, 39.4, 0.8), (bx, 39.4, 17.6)], [0.46, 0.44], segs=5, mat_idx=1)
-    # Stepped iron anvil hearth apron strictly north of Y=+36.0
     ap.box((0.0, 38.8, 1.2), (22.0, 4.4, 2.4), taper_top=(0.90, 0.82), mat_idx=1)
-    _add_high_sconces(rm, hw, (-20.0, 14.0), z=12.0)
+    ap.torus((0.0, 38.2, 24.4), 3.6, 0.52, major_segs=10, minor_segs=4, mat_idx=1)
+    ap.chain((0.0, 38.2, 29.4), (0.0, 38.2, 24.4), links=3, width=0.9, tube_r=0.18, mat_idx=1)
 
-    # RoofVisual: heavy iron-rib vaulting + twin suspended giant crucible ring chandeliers (Z=20..30)
-    rf = MeshBuilder()
-    for ry in (-32.0, 0.0, 32.0):
-        rf.tube([
-            (-hw, ry, 25.0),
-            (-28.0, ry, 29.8),
-            (0.0, ry, 31.4),
-            (28.0, ry, 29.8),
-            (hw, ry, 25.0),
-        ], [1.6, 1.7, 2.0, 1.7, 1.6], segs=6, mat_idx=1)
-    # Dark coffered ceiling slab (strictly roof collection)
-    rf.box((0.0, 0.0, 32.0), (w + 6.0, d + 6.0, 2.4), mat_idx=0)
-    for cy in (-14.0, 14.0):
-        rf.torus((0.0, cy, 22.8), 6.2, 0.72, major_segs=12, minor_segs=5, mat_idx=1)
-        rf.chain((0.0, cy, 31.2), (0.0, cy, 23.4), links=4, width=0.8, tube_r=0.16, mat_idx=1)
-        for k in range(4):
-            a = k * math.pi * 0.5 + 0.4
-            fx, fy = 6.2 * math.cos(a), cy + 6.2 * math.sin(a)
-            rf.loft([
-                _make_ring((fx, fy, 23.2), 0.7, 0.7, 6),
-                _make_ring((fx, fy, 24.8), 0.3, 0.3, 6),
-            ], mat_idx=2)
-
-    # Ground NorthFurnaceApse exactly flush to Z=0.0 (zero below-floor tube lip)
     ap_min_z = min(v[2] for v in ap.verts)
     if abs(ap_min_z) > 1e-6:
         ap.verts = [(v[0], v[1], v[2] - ap_min_z) for v in ap.verts]
+
+    # RoofVisual: 8 radiating soaring octagonal furnace ribs + giant suspended smelter fire-wheel chandelier
+    rf = MeshBuilder()
+    for k in range(8):
+        a = k * math.pi * 0.25
+        rf.tube([(46.0 * math.cos(a), 46.0 * math.sin(a), 27.6), (26.0 * math.cos(a), 26.0 * math.sin(a), 32.0), (10.5 * math.cos(a), 10.5 * math.sin(a), 33.4)], [1.6, 1.7, 1.5], segs=6, mat_idx=1)
+    rf.box((0.0, 0.0, 34.4), (w + 6.0, d + 6.0, 2.4), mat_idx=0)
+    rf.torus((0.0, 0.0, 32.8), 10.5, 1.1, major_segs=16, minor_segs=5, mat_idx=1)
+    # Colossal suspended iron fire-wheel chandelier high overhead (Z=21.5..32.6)
+    rf.torus((0.0, 0.0, 22.0), 8.2, 0.78, major_segs=16, minor_segs=5, mat_idx=1)
+    for k in range(4):
+        a = k * math.pi * 0.5 + 0.785
+        rf.chain((10.0 * math.cos(a), 10.0 * math.sin(a), 32.6), (8.2 * math.cos(a), 8.2 * math.sin(a), 22.6), links=5, width=0.8, tube_r=0.16, mat_idx=1)
+    for k in range(8):
+        a = k * math.pi * 0.25
+        fx, fy = 8.2 * math.cos(a), 8.2 * math.sin(a)
+        rf.loft([_make_ring((fx, fy, 22.5), 0.75, 0.75, 6), _make_ring((fx, fy, 24.4), 0.30, 0.30, 6)], mat_idx=2)
     return {"Floor": fl, "ShellAndPiers": rm, "NorthFurnaceApse": ap}, {"VaultAndChandeliers": rf}
 
 
@@ -725,16 +776,14 @@ ROOM_SPECS: dict[str, RoomSpec] = {
         depth=96.0,
         height=30.0,
         contains_false_summit_reveal=False,
-        palette={"main": "#5E5B62", "trim": "#8E7F72", "accent": "#D95A2C"},
-        centerpiece_note="Colossal hooded Titan Blast Furnace & chained anvil hearth on north wall",
+        palette={"main": "#66554E", "trim": "#9B6F50", "accent": "#E05A24", "floor": "#6A615E"},
+        centerpiece_note="Chamfered octagonal foundry w/ cut-ashlar walls, recessed grate bays, battlements & Titan Blast Furnace",
         collision_proxies=_wall_proxies(96.0, 96.0, 30.0) + (
-            ("Proxy_NorthApse", (0.0, 42.6, 13.5), (34.0, 10.8, 27.0)),
-            ("Proxy_PierW1", (-40.0, -28.0, 14.0), (6.0, 6.0, 28.0)),
-            ("Proxy_PierE1", (40.0, -28.0, 14.0), (6.0, 6.0, 28.0)),
-            ("Proxy_PierW2", (-40.0, 0.0, 14.0), (6.0, 6.0, 28.0)),
-            ("Proxy_PierE2", (40.0, 0.0, 14.0), (6.0, 6.0, 28.0)),
-            ("Proxy_PierW3", (-40.0, 28.0, 14.0), (6.0, 6.0, 28.0)),
-            ("Proxy_PierE3", (40.0, 28.0, 14.0), (6.0, 6.0, 28.0)),
+            ("Proxy_NorthApse", (0.0, 42.6, 13.8), (34.0, 10.8, 27.6)),
+            ("Proxy_ChamferNW", (-38.0, 38.0, 15.0), (14.0, 14.0, 30.0)),
+            ("Proxy_ChamferNE", (38.0, 38.0, 15.0), (14.0, 14.0, 30.0)),
+            ("Proxy_ChamferSW", (-38.0, -38.0, 15.0), (14.0, 14.0, 30.0)),
+            ("Proxy_ChamferSE", (38.0, -38.0, 15.0), (14.0, 14.0, 30.0)),
         ),
         lights=(
             {"name": "Key_FurnaceHearth", "type": "SPOT", "shadowed": True, "color": "#E88B5A", "energy": 6500.0, "positionBlender": [0.0, 28.0, 24.0]},
@@ -886,47 +935,94 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
     spec = ROOM_SPECS[room_id]
     c_main = hex_to_rgb(spec.palette["main"])
     c_trim = hex_to_rgb(spec.palette["trim"])
+    c_floor = hex_to_rgb(spec.palette.get("floor", spec.palette["main"]))
     seed_off = seed + sum(ord(ch) for ch in room_id) * 47
 
     rows_ma: list[bytes] = []
     rows_mr: list[bytes] = []
     rows_ta: list[bytes] = []
     rows_tr: list[bytes] = []
+    rows_fa: list[bytes] = []
+    rows_fr: list[bytes] = []
     for y in range(size):
-        v = y / size
-        ma, mr, ta, tr = bytearray(), bytearray(), bytearray(), bytearray()
+        v = (y + 0.5) / size
+        ma, mr, ta, tr, fa, fr = bytearray(), bytearray(), bytearray(), bytearray(), bytearray(), bytearray()
+        # Running-bond 8x4 cut-ashlar wall blocks (Floors 2-5 approved style — ZERO cloudy pillows!)
+        gy_w = v * 8.0
+        ri_w = int(math.floor(gy_w)) % 8
+        fy_w = gy_w - math.floor(gy_w)
+        # Monumental 4x4 cut court-slab floor blocks
+        gy_f = v * 4.0
+        ri_f = int(math.floor(gy_f)) % 4
+        fy_f = gy_f - math.floor(gy_f)
         for x in range(size):
-            u = x / size
-            n1 = _fbm(u, v, 6, 3, seed_off)
-            n2 = _fbm(u, v, 12, 2, seed_off + 73)
-            # Strictly integer 2*pi periodic strata — zero edge discontinuity, zero pillowing, zero 2px grids
-            strata = 0.08 * math.sin(2.0 * math.pi * v * 3.0 + n1 * 1.4) + 0.05 * math.cos(2.0 * math.pi * u * 2.0)
-            shade = 0.90 + (n1 - 0.5) * 0.62 + (n2 - 0.5) * 0.24 + strata
-            r0 = _clamp_u8(c_main[0] * shade + 6.0)
-            g0 = _clamp_u8(c_main[1] * shade + 6.0)
-            b0 = _clamp_u8(c_main[2] * shade + 6.0)
-            rg0 = _clamp_u8(196 + 88 * (0.5 - n1) + 24 * (0.5 - n2))  # matte stone variance std >= 10
-            ma.extend((r0, g0, b0))
-            mr.extend((rg0, rg0, rg0))
+            u = (x + 0.5) / size
+            n1 = _fbm(u, v, 4, 3, seed_off)
+            n2 = _fbm(u, v, 16, 2, seed_off + 73)
+            n_st = _fbm(u, v * 0.25, 8, 2, seed_off + 91)
 
-            brush = 0.07 * math.sin(2.0 * math.pi * u * 4.0)
+            # Wall: 8x4 running-bond ashlar blocks w/ dark mortar joints, bevels & soot streaks
+            gx_w = u * 4.0 + (0.5 if (ri_w % 2 == 1) else 0.0)
+            ci_w = int(math.floor(gx_w)) % 4
+            fx_w = gx_w - math.floor(gx_w)
+            edge_w = min(fx_w, 1.0 - fx_w, fy_w, 1.0 - fy_w)
+            if edge_w < 0.064:
+                ma.extend((_clamp_u8(20 + n2 * 6), _clamp_u8(18 + n2 * 6), _clamp_u8(22 + n2 * 7)))
+                mr.extend((246, 246, 246))
+            else:
+                bvar = (_hash2(ci_w, ri_w, seed_off + 55) - 0.5) * 26.0
+                soot = max(0.0, n_st - 0.48) * 1.2
+                bev = 10.0 if (fx_w < 0.12 or fy_w < 0.12) else 0.0
+                ma.extend((
+                    _clamp_u8(c_main[0] + bvar + bev + (n1 - 0.5) * 18.0 - soot * 18.0),
+                    _clamp_u8(c_main[1] + bvar + bev + (n1 - 0.5) * 16.0 - soot * 18.0),
+                    _clamp_u8(c_main[2] + bvar + bev + (n1 - 0.5) * 18.0 - soot * 16.0),
+                ))
+                rg0 = _clamp_u8(206 + soot * 30.0 + (n2 - 0.5) * 20.0)
+                mr.extend((rg0, rg0, rg0))
+
+            # Trim: brushed hammered copper-bronze / forged iron
+            brush = 0.08 * math.sin(2.0 * math.pi * u * 4.0)
             tshade = 0.90 + (n2 - 0.5) * 0.58 + brush
-            r1 = _clamp_u8(c_trim[0] * tshade + 4.0)
-            g1 = _clamp_u8(c_trim[1] * tshade + 4.0)
-            b1 = _clamp_u8(c_trim[2] * tshade + 4.0)
+            ta.extend((_clamp_u8(c_trim[0] * tshade + 4.0), _clamp_u8(c_trim[1] * tshade + 4.0), _clamp_u8(c_trim[2] * tshade + 4.0)))
             rg1 = _clamp_u8(116 + 70 * (0.5 - n2))
-            ta.extend((r1, g1, b1))
             tr.extend((rg1, rg1, rg1))
+
+            # Floor: 4x4 monumental cut court slabs w/ mortar, subtle cracks & matte roughness
+            gx_f = u * 4.0 + (0.5 if (ri_f % 2 == 1) else 0.0)
+            ci_f = int(math.floor(gx_f)) % 4
+            fx_f = gx_f - math.floor(gx_f)
+            edge_f = min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f)
+            crack = (_hash2(ci_f, ri_f, seed_off + 137) > 0.56) and (abs((fx_f - fy_f) + 0.14 * (n2 - 0.5)) < 0.020)
+            if edge_f < 0.060 + 0.014 * (n2 - 0.5) or crack:
+                fa.extend((_clamp_u8(22 + n2 * 7), _clamp_u8(20 + n2 * 7), _clamp_u8(24 + n2 * 7)))
+                fr.extend((248, 248, 248))
+            else:
+                svar = (_hash2(ci_f, ri_f, seed_off + 99) - 0.5) * 28.0
+                sbev = 12.0 if (fx_f < 0.13 or fy_f < 0.13) else 0.0
+                fa.extend((
+                    _clamp_u8(c_floor[0] + svar + sbev + (n1 - 0.5) * 20.0),
+                    _clamp_u8(c_floor[1] + svar + sbev + (n1 - 0.5) * 19.0),
+                    _clamp_u8(c_floor[2] + svar + sbev + (n1 - 0.5) * 21.0),
+                ))
+                rgf = _clamp_u8(204 + (n2 - 0.5) * 28.0 + (1.0 - edge_f) * 14.0)
+                fr.extend((rgf, rgf, rgf))
         rows_ma.append(bytes(ma))
         rows_mr.append(bytes(mr))
         rows_ta.append(bytes(ta))
         rows_tr.append(bytes(tr))
-    return {
+        rows_fa.append(bytes(fa))
+        rows_fr.append(bytes(fr))
+    out_pngs = {
         f"{room_id}_main_albedo.png": _encode_png_rgb(size, size, rows_ma),
         f"{room_id}_main_roughness.png": _encode_png_rgb(size, size, rows_mr),
         f"{room_id}_trim_albedo.png": _encode_png_rgb(size, size, rows_ta),
         f"{room_id}_trim_roughness.png": _encode_png_rgb(size, size, rows_tr),
     }
+    if "floor" in spec.palette:
+        out_pngs[f"{room_id}_floor_albedo.png"] = _encode_png_rgb(size, size, rows_fa)
+        out_pngs[f"{room_id}_floor_roughness.png"] = _encode_png_rgb(size, size, rows_fr)
+    return out_pngs
 
 
 def layout_summary(room_id: str) -> dict[str, Any]:
@@ -1100,11 +1196,14 @@ def _generate_one(room_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     for fn, data in pngs.items():
         (tex_dir / fn).write_bytes(data)
 
-    mats = (
+    mats_list = [
         _make_textured_mat(f"{room_id}_main", tex_dir / f"{room_id}_main_albedo.png", tex_dir / f"{room_id}_main_roughness.png", metallic=0.06),
         _make_textured_mat(f"{room_id}_trim", tex_dir / f"{room_id}_trim_albedo.png", tex_dir / f"{room_id}_trim_roughness.png", metallic=0.38),
         _make_accent_mat(f"{room_id}_accent", spec.palette["accent"], emission_strength=2.6),
-    )
+    ]
+    if "floor" in spec.palette:
+        mats_list.append(_make_textured_mat(f"{room_id}_floor", tex_dir / f"{room_id}_floor_albedo.png", tex_dir / f"{room_id}_floor_roughness.png", metallic=0.04))
+    mats = tuple(mats_list)
 
     col_room = bpy.data.collections.new("Room")
     col_roof = bpy.data.collections.new("RoofVisual")

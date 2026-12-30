@@ -143,15 +143,15 @@ def main() -> None:
                     if 0.5 * br._vlen(cr) <= 1e-7:
                         fail(f"{rid}: degenerate triangle detected")
 
-        # Seamless readable PBR PNG check
-        pngs = br.generate_texture_pngs(rid, size=64, seed=2026)
-        if len(pngs) != 4:
-            fail(f"{rid}: expected 4 PNGs, got {len(pngs)}")
+        # Seamless readable PBR PNG check (4 or 6 PNGs when dedicated cut-slab floor map present; test real 256x256 wrap!)
+        pngs = br.generate_texture_pngs(rid, size=256, seed=2026)
+        if len(pngs) not in (4, 6):
+            fail(f"{rid}: expected 4 or 6 PNGs, got {len(pngs)}")
         albedo_lumas = []
         for fn, data in pngs.items():
             w, h, px = _decode_png_rgb(data)
             mean, std, edge_diff = _luma_stats(px, w, h)
-            if (w, h) != (64, 64) or std < 8.0:
+            if (w, h) != (256, 256) or std < 8.0:
                 fail(f"{fn}: bad PNG or low std={std:.2f}")
             if edge_diff > 10.0:
                 fail(f"{fn}: seam jump too large (edge_diff={edge_diff:.2f} > 10.0)")
