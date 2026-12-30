@@ -251,14 +251,17 @@ def _build_slag_bridge() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]
     w, d, h = 52.0, 96.0, 30.0
     hw, hd = w * 0.5, d * 0.5
     fl = MeshBuilder()
-    # Wide 22-stud matte irregular-slab bridge deck (mat_idx=3)
-    fl.box((0.0, 0.0, -1.0), (22.0, d + 4.0, 2.0), mat_idx=3)
+    # Wide 22-stud matte irregular-slab bridge deck (mat_idx=3) + airtight perimeter retaining skirts below Z=0
+    fl.box((0.0, 0.0, -1.0), (22.0, d + 6.0, 2.0), mat_idx=3)
     for sgn in (-1.0, 1.0):
-        fl.box((sgn * 18.5, 0.0, -5.0), (15.0, d + 4.0, 2.0), mat_idx=3)
-        fl.box((sgn * 11.6, 0.0, -2.5), (1.4, d + 2.0, 5.0), mat_idx=1)
+        fl.box((sgn * 19.0, 0.0, -5.0), (18.0, d + 6.0, 2.0), mat_idx=3)
+        fl.box((sgn * 11.6, 0.0, -3.05), (1.4, d + 6.0, 6.3), mat_idx=1)
+        fl.box((sgn * (hw + 1.5), 0.0, -3.0), (3.8, d + 7.0, 7.0), mat_idx=0)
         # Under-bridge stone piers dropping into slag trench for depth
         for py in (-28.0, 0.0, 28.0):
             fl.box((sgn * 10.6, py, -3.2), (2.8, 3.6, 6.4), mat_idx=0)
+    fl.box((0.0, hd + 1.5, -3.0), (w + 7.4, 3.8, 7.0), mat_idx=0)
+    fl.box((0.0, -hd - 1.5, -3.25), (w + 7.4, 3.8, 6.5), mat_idx=0)
 
     rm = MeshBuilder()
     _add_walls_and_gate(rm, w, d, h)
