@@ -21,6 +21,16 @@ local function clamp(from: vector, to: vector, elapsed: number, distance: number
     return vector.create(from.x + offset.x * scale, to.y, from.z + offset.z * scale)
 end
 
+export type Dash = { at: number, distance: number }
+-- The ground of every dash since one began. Another may start before the first is checked: a dodge and then Volt Dash.
+local function ground(dashes: { Dash }, since: number): number
+    local total = 0
+    for _, dash in dashes do
+        total += if dash.at >= since then dash.distance else 0
+    end
+    return total
+end
+
 -- After clamp, keep the pull-back on the dodge-start side of a wall. `hitDistance` is how far a ray from `from`
 -- toward `allowed` travels before a wall, or nil when the way is clear. The result never goes past `allowed`.
 local function stopBeforeWall(from: vector, allowed: vector, hitDistance: number?): vector
@@ -37,4 +47,4 @@ local function stopBeforeWall(from: vector, allowed: vector, hitDistance: number
     return vector.create(from.x + offset.x * scale, allowed.y, from.z + offset.z * scale)
 end
 
-return table.freeze({ clamp = clamp, stopBeforeWall = stopBeforeWall })
+return table.freeze({ clamp = clamp, ground = ground, stopBeforeWall = stopBeforeWall })

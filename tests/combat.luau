@@ -637,6 +637,12 @@ end)
 
 ---- DodgeLimit
 
+test("a dash that starts before the last one is checked adds its ground", function()
+    local dashes = { { at = 9.9, distance = 16 }, { at = 10, distance = 12 }, { at = 10.3, distance = 16 } }
+    equal(DodgeLimit.ground(dashes, 10), 28)
+    equal(DodgeLimit.ground(dashes, 10.3), 16)
+    equal(DodgeLimit.ground({}, 10), 0)
+end)
 test("a dodge with walking around it is left alone", function()
     equal(DodgeLimit.clamp(vector.zero, vector.create(12, 0, 0), 0.53), nil)
     equal(DodgeLimit.clamp(vector.zero, vector.create(16, 0, 0), 0.53), nil, "12 studs and a quarter second of walking")

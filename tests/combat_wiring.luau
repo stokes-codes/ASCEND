@@ -95,7 +95,10 @@ local a, b = player(), player()
 players.GetPlayers = function() return {a, b} end
 local profiles = {}
 local input, rejected, state = remote("CombatAction"), remote("ActionRejected"), remote("StateChanged")
+-- The skills a player opened, for one part of the test.
+local skillsOf = nil
 local deps = {
+    getSkills = function() return skillsOf end,
     enemies = {getTargets = function() return {} end, damage = function() return "Gone" end, stagger = function() return false end, slow = function() end},
     onPlayerDefeated = function() error("unexpected defeat") end,
     data = {GetProfile = function(p) return profiles[p] end},
@@ -214,12 +217,37 @@ rayHit = {Distance = 0.4}
 delayed[2]()
 assert(root.CFrame.position.x == 0 and root.CFrame.position.y == 7, "A wall inside the body gap must still pull back")
 rayHit = nil
+-- Volt Dash right after a dodge: 12 studs and up to 16 more before the dodge is checked.
+-- Straight to the service: the message limit runs on the real clock, and this file takes only milliseconds.
+local function press(id)
+    assert(bridge.service.HandleAction(a, {actionId = id, aim = vector.create(0,0,-1), released = false}).ok, id)
+end
+now += 5
+root.CFrame, root.Position = pose, vector.zero
+skillsOf = require("../../../shared/Skills").open("Lightning", 1)
+press("Dodge")
+now += 0.3
+root.Position = vector.create(12, 0, 0)
+press("Skill1")
+assert(#delayed == 4, "The server must check both")
+now += 0.23
+root.Position = vector.create(26, 0, 0)
+delayed[3]()
+assert(root.CFrame == pose, "A dodge and a Volt Dash in a row must not be pulled back")
+now += 0.3
+root.Position = vector.create(32, 0, 0)
+delayed[4]()
+assert(root.CFrame == pose, "The Volt Dash itself is measured from where it began")
+root.Position = vector.create(60, 0, 0)
+delayed[4]()
+assert(root.CFrame ~= pose, "Too far after a Volt Dash must be pulled back")
+skillsOf = nil
 root.CFrame, root.Position = pose, vector.zero
 now += 5
 send(a, "Dodge")
 root.Position = vector.create(500, 0, 0)
 assert(#updates(a, function() bridge.service.UnbindEncounter(a, "arena") end) == 1, "The end of a fight must reach the HUD")
-delayed[3]()
+delayed[5]()
 assert(root.CFrame == pose, "Moving to the Sanctuary is not a dodge")
 root.Position = vector.zero
 assert(#updates(a, function() now += 1 end) == 0, "Outside a fight the other publishers own the HUD")
