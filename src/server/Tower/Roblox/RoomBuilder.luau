@@ -30,7 +30,11 @@ local MATERIALS: { { [string]: Enum.Material } } = {
     { stone = Enum.Material.Slate, trim = Enum.Material.Rock, metal = Enum.Material.Metal },
     { stone = Enum.Material.Limestone, trim = Enum.Material.Marble, metal = Enum.Material.Metal },
 }
-local LAMP_RANGE, LAMP_BRIGHTNESS = 34, 1.6
+-- Flames are paler than what burns, or a whole room turns into one color.
+local LAMP_RANGE, LAMP_BRIGHTNESS, LAMP_PALE = 32, 1.3, 0.45
+-- The light from above, against the color of the flames. One for each realm.
+local BEAMS = { Color3.fromRGB(164, 182, 222), Color3.fromRGB(206, 170, 206), Color3.fromRGB(170, 190, 236), Color3.fromRGB(236, 222, 190) }
+local BEAM_RANGE, BEAM_BRIGHTNESS = 58, 1.5
 
 local function arenaOf(model: Model, origin: Vector3, entry: { number }, spawns: { { number } }): Greybox.Arena
     local entrance = origin + vector(entry) + Vector3.yAxis * STAND_HEIGHT
@@ -50,6 +54,7 @@ local function createMixed(floor: number, plan: RoomPlans.Plan, origin: Vector3,
     -- The player's screen sets its light by these.
     model:SetAttribute("Ambient", rgb(mood.ambient))
     model:SetAttribute("Haze", rgb(mood.haze))
+    model:SetAttribute("Tint", rgb(mood.trim))
     local function addPart(part: BasePart, size: { number }, place: CFrame, look: string)
         part.Anchored = true
         part.Size = vector(size)
@@ -65,20 +70,24 @@ local function createMixed(floor: number, plan: RoomPlans.Plan, origin: Vector3,
     end
     for _, piece in plan.decor do
         local part = Instance.new("Part")
-        part.Name = "Decor"
+        part.Name = if piece.plain then "Plain" else "Decor"
         part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
         part.CastShadow = piece.look ~= "glow"
         addPart(part, piece.size, CFrame.new(vector(piece.at)) * CFrame.Angles(0, math.rad(piece.turn), math.rad(piece.tilt)), piece.look)
     end
-    for _, at in plan.lamps do
+    local function addLight(at: { number }, color: Color3, range: number, brightness: number)
         local holder = Instance.new("Attachment")
         local light = Instance.new("PointLight")
-        light.Color = rgb(mood.glow)
-        light.Range = LAMP_RANGE
-        light.Brightness = LAMP_BRIGHTNESS
+        light.Color, light.Range, light.Brightness = color, range, brightness
         light.Parent = holder
         holder.Parent = model:FindFirstChild("Floor")
         holder.WorldPosition = origin + vector(at)
+    end
+    for _, at in plan.lamps do
+        addLight(at, rgb(mood.glow):Lerp(Color3.new(1, 1, 1), LAMP_PALE), LAMP_RANGE, LAMP_BRIGHTNESS)
+    end
+    for _, at in plan.beams do
+        addLight(at, BEAMS[mix.realm], BEAM_RANGE, BEAM_BRIGHTNESS)
     end
     model.Parent = parent
     return arenaOf(model, origin, plan.entry, plan.spawns)

@@ -10,10 +10,13 @@ export type Solid = {
     name: string, at: { number }, size: { number }, turn: number, look: string, ramp: boolean?, ground: boolean?,
 }
 -- Not solid. `tilt` turns it over sideways, in degrees.
-export type Decor = { at: { number }, size: { number }, turn: number, tilt: number, look: string }
+-- `plain` ones make way for the uploaded pieces.
+export type Decor = { at: { number }, size: { number }, turn: number, tilt: number, look: string, plain: boolean? }
 export type Plan = {
     entry: { number }, gate: { number }, spawns: { { number } },
     solids: { Solid }, decor: { Decor }, lamps: { { number } },
+    -- Light without a flame: over the way in, over the middle, and on the landmark.
+    beams: { { number } },
 }
 type Room = Plan & { width: number, depth: number, free: { { number } } }
 
@@ -31,8 +34,8 @@ local COVER_AT: { [string]: { { number } } } = {
 local COVER_SIZE = {
     { { 5, 2.6, 2.6 }, { 3.4, 4.2, 3.4 } },
     { { 7, 2.2, 2.2 }, { 2.6, 5.4, 2.6 } },
-    { { 4.4, 3.4, 4.4 }, { 6, 5, 2 } },
-    { { 6.6, 2.8, 3 }, { 3, 6, 3 } },
+    { { 4.4, 3.4, 4.4 }, { 5, 5, 2.4 } },
+    { { 6.6, 2.8, 3 }, { 3, 5.4, 3 } },
 }
 
 local function add(room: Room, name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, look: string, turn: number?): Solid
@@ -68,7 +71,7 @@ end
 -- A rectangle of floor and four walls around it.
 local function shell(width: number, depth: number): Room
     local room: Room = {
-        width = width, depth = depth, free = {}, solids = {}, decor = {}, lamps = {}, spawns = {},
+        width = width, depth = depth, free = {}, solids = {}, decor = {}, lamps = {}, beams = {}, spawns = {},
         entry = { 0, 0, depth / 2 - 8 }, gate = { 0, 0, -depth / 2 + 14 },
     }
     add(room, "Floor", 0, -1, 0, width + 4, 2, depth + 4, "stone").ground = true
@@ -159,13 +162,13 @@ local shapes: { [string]: Shape } = {
     end },
     SplitWall = { landmark = { 0, -40 }, build = function()
         local room = shell(76, 88)
-        add(room, "MiddleBlock", 0, 6, 2, 26, 12, 4, "stone")
-        add(room, "WestBlock", -33, 6, 2, 10, 12, 4, "stone")
-        add(room, "EastBlock", 33, 6, 2, 10, 12, 4, "stone")
+        add(room, "MiddleBlock", 0, 10, 2, 26, 20, 4, "stone")
+        add(room, "WestBlock", -33, 10, 2, 10, 20, 4, "stone")
+        add(room, "EastBlock", 33, 10, 2, 10, 20, 4, "stone")
         for _, piece in { { 0, 27 }, { -33, 11 }, { 33, 11 } } do
-            adorn(room, piece[1], 12.3, 2, piece[2], 1, 5, "trim")
+            adorn(room, piece[1], 20.3, 2, piece[2], 1, 5, "trim")
         end
-        adorn(room, -9, 13.6, 2, 5, 3, 3.6, "stone", 0, 9)
+        adorn(room, -9, 21.4, 2, 5, 3, 3.6, "stone", 0, 9)
         lamp(room, -13, 5.4, 7)
         lamp(room, 13, 5.4, 7)
         room.gate[3] = -26
@@ -321,6 +324,9 @@ local function of(floor: number): Plan?
     end
     local shape = shapes[mix.layout]
     local room = shape.build(mix.realm)
+    for _, piece in room.decor do
+        piece.plain = piece.look == "trim"
+    end
 
     for index, piece in RoomLandmarks[mix.landmark] do
         local at, size = piece.at, piece.size
@@ -333,6 +339,10 @@ local function of(floor: number): Plan?
     end
 
     local halfX, halfZ = room.width / 2, room.depth / 2
+    room.beams = {
+        { room.entry[1], 17, room.entry[3] - 8 }, { 0, 19, if shape.landmark[2] > -10 then -20 else -2 },
+        { shape.landmark[1], 12, shape.landmark[2] + 13 },
+    }
     for _, wish in PLACES do
         local spot = near(room, math.round(wish[1] * halfX), math.round(wish[2] * halfZ), PLACE_ROOM, function(x, z)
             return isAway({ room.entry }, x, z, ENTRY_ROOM) and isAway({ room.gate }, x, z, 7) and isAway(room.spawns, x, z, PLACES_APART)
@@ -357,6 +367,7 @@ local function of(floor: number): Plan?
             local turn = ((floor * 5 + index * 2) % 4) * 15 - 22.5
             add(room, `Cover{index}`, spot[1], spot[2] + size[2] / 2, spot[3], size[1], size[2], size[3], if index % 2 == 0 then "trim" else "stone", turn)
             adorn(room, spot[1], spot[2] + size[2], spot[3], size[1] + 0.5, 0.4, size[3] + 0.5, "trim", turn)
+            room.decor[#room.decor].plain = true
         end
     end
 
@@ -367,7 +378,7 @@ local function of(floor: number): Plan?
                 if piece.tilt then piece.tilt = -piece.tilt end
             end
         end
-        for _, list in { room.spawns, room.lamps, { room.entry, room.gate } } do
+        for _, list in { room.spawns, room.lamps, room.beams, { room.entry, room.gate } } do
             for _, point in list do point[1] = -point[1] end
         end
     end

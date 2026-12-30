@@ -12,6 +12,7 @@ local Art = script.Parent.Parent.Art
 local FloorLayout = require(Art.FloorLayout)
 local FloorRooms = require(Art.FloorRooms)
 local RoomCamera = require(Art.RoomCamera)
+local RoomDresser = require(Art.RoomDresser)
 
 local REMOTE_TIMEOUT = 10
 -- How long the server's room may take to show here.
@@ -134,7 +135,7 @@ local function new()
         local function measure()
             local solids = {}
             for _, block in room:GetChildren() do
-                if block:IsA("BasePart") then
+                if block:IsA("BasePart") and block.Name ~= "Decor" and block.Name ~= "Plain" then
                     table.insert(solids, { name = block.Name, position = block.Position :: any, size = block.Size :: any })
                 end
             end
@@ -175,11 +176,16 @@ local function new()
         local ambient, haze = room:GetAttribute("Ambient"), room:GetAttribute("Haze")
         if not floor and typeof(ambient) == "Color3" and typeof(haze) == "Color3" and current == encounterId then
             setLight(ambient, haze)
+            if RoomDresser.load(number) and room.Parent and current == encounterId then
+                RoomDresser.show(room, number)
+            end
         end
         -- Get the next one ready during this fight.
         local after = tonumber(room:GetAttribute("NextRoom"))
         if after and FloorLayout.floors[after] then
             ensure(after)
+        elseif after then
+            RoomDresser.load(after)
         end
     end
 
