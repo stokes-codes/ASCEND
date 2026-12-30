@@ -32,7 +32,7 @@ local function fight(name: string, seconds: number, start: vector, player: ((Fig
         ring = function(_: string, ring: any) f.ring = ring if ring then table.insert(f.rings, ring) end end,
         burst = function() f.bursts += 1 end,
         isPathClear = function() return not f.blocked end,
-        hasFloor = function() return true end,
+        hasFloor = function() return true end, hasRoom = function() return true end,
     }
     f.senses = {
         body = body, target = start, velocity = vector.zero, awake = true, pressure = { chain = 0, lead = 0, flank = 0, together = 9 },

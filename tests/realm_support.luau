@@ -22,7 +22,7 @@ local function fight(kinds: { string }): Fight
         spawnBody = function(id: string, _: string, at: vector) f.at[id] = at end,
         removeBody = function(id: string) f.removed[id] = true end,
         getPose = function(id: string) return { position = f.at[id], facing = vector.create(0, 0, 1) } end,
-        isPathClear = function() return true end, isSightClear = function() return true end, hasFloor = function() return true end,
+        isPathClear = function() return true end, isSightClear = function() return true end, hasFloor = function() return true end, hasRoom = function() return true end,
         chase = function(id: string, _: vector, speed: number) f.speeds[id] = speed end,
         halt = nothing, face = nothing, lunge = nothing, bolt = nothing, pose = nothing, ring = nothing, moveRing = nothing, scar = nothing,
         warp = nothing, burst = nothing, mark = nothing,

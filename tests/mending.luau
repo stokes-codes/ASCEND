@@ -17,7 +17,7 @@ local function fight(kinds: { string }, seconds: number, prepare: (any, { any })
         now = function() return now end, getSpawnPoints = function() return places end,
         spawnBody = function(id: string, _: string, at: vector) places_[id] = at end,
         removeBody = function() end, getPose = function(id: string) return { position = places_[id], facing = vector.create(0, 0, 1) } end,
-        isPathClear = function() return true end, isSightClear = function() return true end, hasFloor = function() return true end,
+        isPathClear = function() return true end, isSightClear = function() return true end, hasFloor = function() return true end, hasRoom = function() return true end,
         chase = function() end, halt = function() end, face = function() end, lunge = function() end, bolt = function() end,
         pose = function(id: string, pose: string) poses[id] = pose end, ring = function() end, burst = function() end, mark = function() end,
     }

@@ -39,7 +39,7 @@ local function arena(floor: number, isLearning: boolean?): any
         end,
         isPathClear = function() return true end,
         isSightClear = function() return true end,
-        hasFloor = function() return true end,
+        hasFloor = function() return true end, hasRoom = function() return true end,
         chase = function(id: string, goal: vector, speed: number) a.bodies[id].goal, a.bodies[id].speed = goal, speed end,
         halt = function(id: string) a.bodies[id].goal = nil end,
         face = function(id: string, way: vector) a.bodies[id].facing = way end,

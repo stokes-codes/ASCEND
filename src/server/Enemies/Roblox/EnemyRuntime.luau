@@ -127,12 +127,12 @@ local function create(hooks: Hooks): Runtime
         return if hit then hit.Position else nil
     end
 
-    -- Follows the ground from one point to the other and stops at the first drop, step or hole.
-    local function hasFloor(from: Vector3, to: Vector3): boolean
+    -- Follows the ground from one point to the other: how high it is at the end, or nil at the first drop, step or hole.
+    local function floorAt(from: Vector3, to: Vector3): number?
         local params = solidWorld({})
         local ground = groundBelow(from, 8, params)
         if not ground then
-            return false
+            return nil
         end
         local way = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
         local steps = math.max(math.ceil(way.Magnitude / GROUND_STEP), 1)
@@ -141,11 +141,28 @@ local function create(hooks: Hooks): Runtime
             local at = from + way * (index / steps)
             local found = groundBelow(Vector3.new(at.X, height + GROUND_CHANGE, at.Z), GROUND_CHANGE * 2, params)
             if not found then
-                return false
+                return nil
             end
             height = found.Y
         end
-        return true
+        return height
+    end
+
+    -- The box starts above the step a body can take, so that the ground and a ramp do not count.
+    local function hasRoom(plan: BodyPlans.Plan, from: Vector3, to: Vector3): boolean
+        local ground = floorAt(from, to)
+        if not ground then
+            return false
+        end
+        local params = solidWorld({})
+        local around = OverlapParams.new()
+        around.FilterType = params.FilterType
+        around.FilterDescendantsInstances = params.FilterDescendantsInstances
+        around.RespectCanCollide = true
+        around.MaxParts = 1
+        local width, height = plan.agentRadius * 2, plan.height * 2 - GROUND_CHANGE
+        local middle = CFrame.new(to.X, ground + GROUND_CHANGE + height / 2, to.Z)
+        return #Workspace:GetPartBoundsInBox(middle, Vector3.new(width, height, width), around) == 0
     end
 
     -- An attack on a player in the air still lies on the ground below them.
@@ -281,7 +298,11 @@ local function create(hooks: Hooks): Runtime
             return isSightClear(from :: any, to :: any)
         end,
         hasFloor = function(from: vector, to: vector): boolean
-            return hasFloor(from :: any, to :: any)
+            return floorAt(from :: any, to :: any) ~= nil
+        end,
+        hasRoom = function(enemyId: string, from: vector, to: vector): boolean
+            local actor = actors[enemyId]
+            return actor ~= nil and hasRoom(actor.body.plan, from :: any, to :: any)
         end,
         chase = function(enemyId: string, position: vector, speed: number)
             local actor = actors[enemyId]

@@ -51,7 +51,7 @@ local function fight(info: any, start: vector, floor: number?): any
             order = function(_: string, order: number) f.order = order end,
             shades = function(_: string, shades: any) f.shades = shades end,
             drop = function(_: string, ring: any) if ring then table.insert(f.drops, { at = f.now, ring = ring }) else f.cleared = true end end,
-            burst = function() f.bursts += 1 end, isPathClear = function() return true end, hasFloor = function() return true end,
+            burst = function() f.bursts += 1 end, isPathClear = function() return true end, hasFloor = function() return true end, hasRoom = function() return true end,
         },
         target = start, velocity = vector.zero, awake = true, pressure = { chain = 0, lead = 0, flank = 0, together = 9 },
         random = function(low: number, high: number): number
@@ -488,7 +488,7 @@ do
     check(judgment.behind / 14 + 0.5 < judgment.windup and verdict.behind / 14 < verdict.windup, "and there is time for it")
     check(goes.last() == "CrownStuck" and goes.strike(1) == verdict.opens and verdict.recover >= 2.5, "then he has nothing left for a while")
     local walled = fight(only("Uncrowned", { "CrownJudgment" }), vector.create(0, 0, -12))
-    walled.senses.body.hasFloor = function() return false end
+    walled.senses.body.hasRoom = function() return false end
     check(walled.run(6, function(): boolean? return walled.ring ~= nil end), "there is always a light")
     check(vector.magnitude(walled.ring.center - walled.senses.target) < 1, "at the worst right here")
 end

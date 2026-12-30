@@ -80,6 +80,12 @@ local function wait(fighter: Fighter, senses: any, now: number)
     senses.body.pose(fighter.id, "Idle")
 end
 
+-- Whether somebody can get from `from` to `spot` and the whole body of this fighter fits there.
+local function isOpen(fighter: Fighter, senses: any, from: vector, spot: vector): boolean
+    local body = senses.body
+    return body.isPathClear(from, spot) and body.hasRoom(fighter.id, from, spot)
+end
+
 -- Behind the player, or beside them when there is a wall or no floor. Nil when there is no room on any side.
 local function wayBehind(fighter: Fighter, senses: any, behind: number, seconds: number): vector?
     local target = senses.target
@@ -95,7 +101,7 @@ local function wayBehind(fighter: Fighter, senses: any, behind: number, seconds:
     end
     for _, side in SIDES do
         local spot = target + turned(fighter.aim, side) * behind
-        if senses.body.isPathClear(target, spot) and senses.body.hasFloor(target, spot) then
+        if isOpen(fighter, senses, target, spot) then
             return spot
         end
     end
@@ -111,7 +117,7 @@ local function wayAround(fighter: Fighter, senses: any, move: Depths.Move): vect
     local first = math.min(math.floor(senses.random(0, 1) * count), count - 1)
     for step = first, first + count - 1 do
         local spot = target + turned(fighter.aim, 2 * math.pi * step / count) * move.behind :: number
-        if senses.body.isPathClear(target, spot) and senses.body.hasFloor(target, spot) then
+        if isOpen(fighter, senses, target, spot) then
             return spot
         end
     end
@@ -125,7 +131,7 @@ local function wayOut(fighter: Fighter, senses: any, far: number): vector
     for _, share in { 1, 0.6 } do
         for step = first, first + HAVEN_SIDES - 1 do
             local spot = target + turned(fighter.aim, 2 * math.pi * step / HAVEN_SIDES) * far * share
-            if senses.body.isPathClear(target, spot) and senses.body.hasFloor(target, spot) then
+            if isOpen(fighter, senses, target, spot) then
                 return spot
             end
         end

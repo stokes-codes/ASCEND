@@ -60,7 +60,7 @@ local function fight(info: any, start: vector, seed: number?): Fight
         scar = function(_: string, scar: any) f.scar = scar if scar then table.insert(f.scars, { at = f.now, scar = scar }) end end,
         burst = function(_: string, center: vector) table.insert(f.bursts, center) end,
         isPathClear = function(from: vector, to: vector) return not f.blocked(from, to) end,
-        hasFloor = function() return true end,
+        hasFloor = function() return true end, hasRoom = function() return true end,
     }
     f.senses = {
         body = body, target = start, velocity = vector.zero, awake = true, pressure = { chain = 0, lead = 0, flank = 0, together = 9 },

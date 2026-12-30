@@ -17,6 +17,8 @@ export type World = {
     isSightClear: (from: vector, to: vector) -> boolean,
     -- Whether the way between two points stays on floor it can walk, with no drop.
     hasFloor: (from: vector, to: vector) -> boolean,
+    -- The same, and the whole body of this enemy fits where it ends. A low crate is under the line that isPathClear draws.
+    hasRoom: (enemyId: string, from: vector, to: vector) -> boolean,
     chase: (enemyId: string, position: vector, speed: number) -> (),
     halt: (enemyId: string) -> (),
     face: (enemyId: string, direction: vector) -> (),

@@ -64,7 +64,7 @@ local function arena(floor: number, options: any?): any
         end,
         isPathClear = function() return true end,
         isSightClear = function() return a.sight end,
-        hasFloor = function() return true end,
+        hasFloor = function() return true end, hasRoom = function() return true end,
         chase = function(enemyId: string, goal: vector) alive(enemyId).goal = goal end,
         halt = function(enemyId: string) alive(enemyId).goal = nil end,
         face = function(enemyId: string, direction: vector) alive(enemyId).facing = direction end,
