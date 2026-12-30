@@ -1,0 +1,279 @@
+--!strict
+-- One behavior for every enemy that is only data: hunt, warn, strike, perhaps strike again, recover, wait. Decides only,
+-- like HollowStalker. An attack keeps the direction or the spot it had when its warning started.
+local Depths = require("./DepthsTuning")
+local FloorScaling = require("./FloorScaling")
+local HitShape = require("../Combat/HitShape")
+local Reach = require("./Reach")
+
+export type Pose = { position: vector, facing: vector }
+type Stage = "Waiting" | "Hunting" | "Warning" | "Dashing" | "Between" | "Recover" | "Staggered"
+export type Fighter = {
+    id: string, info: Depths.Info, floor: number, stage: Stage, stageEndsAt: number, aim: vector, hunting: boolean,
+    move: Depths.Move?, readyAt: { [string]: number },
+    -- Where the ring lies, where the dash was a step ago, and which way the shield points.
+    spot: vector?, dashFrom: vector?, shield: vector, steppedAt: number,
+    side: number, spacingUntil: number?,
+}
+
+local AGGRO_RANGE = 40
+-- Longest walk to make room before it attacks anyway.
+local SPACING_SECONDS = 1.2
+-- How far ahead it looks for a wall or the end of the floor when it walks off.
+local BACK_LOOK = 4
+-- From one blow to the warning of the second, as in Tuning.chainGap: long enough to see the first.
+local BETWEEN_SECONDS = 0.25
+local PROWL_STEP = math.rad(40)
+-- Seconds a ring is placed ahead of somebody who runs, before the floor's own share.
+local RING_LEAD = 0.45
+
+local function turned(direction: vector, angle: number): vector
+    local cos, sin = math.cos(angle), math.sin(angle)
+    return vector.create(direction.x * cos - direction.z * sin, 0, direction.x * sin + direction.z * cos)
+end
+
+local function enter(fighter: Fighter, stage: Stage, endsAt: number)
+    fighter.stage, fighter.stageEndsAt = stage, endsAt
+end
+
+local function wait(fighter: Fighter, senses: any, now: number)
+    local idle = (senses.pressure and senses.pressure.idle) or fighter.info.idle
+    -- One that runs around needs the time for it.
+    if fighter.info.prowl then
+        idle = fighter.info.idle
+        fighter.side = if senses.random(0, 1) < 0.5 then -1 else 1
+    end
+    enter(fighter, "Waiting", now + senses.random(idle.min, idle.max))
+    fighter.move = nil
+    senses.body.pose(fighter.id, "Idle")
+end
+
+local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, move: Depths.Move)
+    local body = senses.body
+    body.halt(fighter.id)
+    if senses.target then
+        fighter.aim = Reach.flatDirection(pose.position, senses.target, fighter.aim)
+    end
+    body.face(fighter.id, fighter.aim)
+    fighter.move, fighter.spacingUntil = move, nil
+    fighter.readyAt[move.id] = now + (move.cooldown or 0)
+    enter(fighter, "Warning", now + move.windup)
+    if move.shape == "Ring" and senses.target then
+        local lead = if senses.pressure then senses.pressure.lead else 0
+        fighter.spot = Reach.ahead(senses.target, senses.velocity, RING_LEAD, lead)
+        body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
+    end
+    body.pose(fighter.id, move.id)
+    local lands = move.windup + (if move.shape == "Line" then (move.duration :: number) / 2 else 0)
+    senses.tell(fighter.id, move.id, move.windup, fighter.spot, lands)
+end
+
+local function recover(fighter: Fighter, senses: any, now: number)
+    local move = fighter.move
+    enter(fighter, "Recover", now + ((move and move.recover) or fighter.info.recover))
+    senses.body.pose(fighter.id, fighter.info.prefix .. "Recover")
+end
+
+local function followOf(fighter: Fighter): Depths.Move?
+    local follow = fighter.move and fighter.move.follow
+    for _, move in fighter.info.moves do
+        if follow and move.id == follow then
+            return move
+        end
+    end
+    return nil
+end
+
+local function afterBlow(fighter: Fighter, senses: any, now: number)
+    if followOf(fighter) then
+        enter(fighter, "Between", now + BETWEEN_SECONDS)
+        senses.body.pose(fighter.id, fighter.info.prefix .. "Recover")
+    else
+        recover(fighter, senses, now)
+    end
+end
+
+local function choose(fighter: Fighter, senses: any, position: vector, distance: number, now: number): Depths.Move?
+    local found: { Depths.Move } = {}
+    for _, move in fighter.info.moves do
+        if not move.follows and distance >= move.minRange and distance <= move.maxRange and now >= (fighter.readyAt[move.id] or 0)
+            and (move.shape ~= "Line" or senses.body.isPathClear(position, senses.target)) then
+            table.insert(found, move)
+        end
+    end
+    return found[math.min(math.floor(senses.random(0, 1) * #found) + 1, #found)]
+end
+
+local function hunt(fighter: Fighter, senses: any, pose: Pose, now: number)
+    local target, body = senses.target, senses.body
+    local position = pose.position
+    local distance = if target then vector.magnitude(target - position) else math.huge
+    fighter.hunting = fighter.hunting or senses.awake == true or distance <= AGGRO_RANGE
+    if not target or not fighter.hunting then
+        body.halt(fighter.id)
+        return
+    end
+    fighter.aim = Reach.flatDirection(position, target, fighter.aim)
+    if fighter.info.keep and distance < fighter.info.keep then
+        local back = position - fighter.aim * BACK_LOOK
+        fighter.spacingUntil = fighter.spacingUntil or now + SPACING_SECONDS
+        if now < fighter.spacingUntil :: number and body.isPathClear(position, back) and body.hasFloor(position, back) then
+            body.chase(fighter.id, back, fighter.info.moveSpeed)
+            return
+        end
+    end
+    local move = choose(fighter, senses, position, distance, now)
+    if move then
+        body.halt(fighter.id)
+        local lands = move.windup + (if move.shape == "Line" then (move.duration :: number) / 2 else 0)
+        if senses.canTell(move.id, fighter.id, lands) then
+            begin(fighter, senses, pose, now, move)
+        end
+    elseif distance > 4 then
+        body.chase(fighter.id, target, fighter.info.moveSpeed)
+    else
+        body.halt(fighter.id)
+    end
+end
+
+local function prowl(fighter: Fighter, senses: any, pose: Pose)
+    local radius, target = fighter.info.prowl, senses.target
+    if not radius or not target or not fighter.hunting then
+        return
+    end
+    local out = Reach.flatDirection(target, pose.position, -fighter.aim)
+    local to = target + turned(out, PROWL_STEP * fighter.side) * radius
+    if not senses.body.isPathClear(pose.position, to) or not senses.body.hasFloor(pose.position, to) then
+        fighter.side = -fighter.side
+        senses.body.halt(fighter.id)
+        return
+    end
+    senses.body.chase(fighter.id, to, fighter.info.moveSpeed)
+end
+
+local function turnShield(fighter: Fighter, senses: any, position: vector, seconds: number)
+    local shield = fighter.info.shield
+    if not shield or not senses.target then
+        return
+    end
+    local want = Reach.flatDirection(position, senses.target, fighter.shield)
+    local now = fighter.shield
+    local gap = math.atan2(now.x * want.z - now.z * want.x, vector.dot(now, want))
+    local most = math.rad(shield.turn) * seconds
+    fighter.shield = turned(now, math.clamp(gap, -most, most))
+end
+
+-- Whether the attack that just went off hits. A dash is checked on its way instead.
+local function strikes(fighter: Fighter, move: Depths.Move, target: vector?, position: vector): boolean
+    if not target then
+        return false
+    elseif move.shape == "Fan" then
+        return HitShape.inArc(position, fighter.aim, target, move.reach :: number, move.arcDegrees :: number)
+    elseif move.shape == "Circle" then
+        return vector.magnitude(target - position) <= move.radius :: number
+    elseif move.shape == "Ring" and fighter.spot then
+        return vector.magnitude(target - fighter.spot) <= move.radius :: number
+    end
+    return false
+end
+
+-- Moves through at most one stage per step, so a stall can never skip a warning.
+local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
+    local body, move, target = senses.body, fighter.move, senses.target
+    turnShield(fighter, senses, pose.position, math.max(now - fighter.steppedAt, 0))
+    fighter.steppedAt = now
+    local hits = false
+    if fighter.stage == "Dashing" and move and fighter.dashFrom and target then
+        hits = Reach.passes(fighter.dashFrom, pose.position, target, move.hitRadius :: number)
+        fighter.dashFrom = if hits then nil else pose.position
+    end
+    if now < fighter.stageEndsAt then
+        if fighter.stage == "Waiting" then
+            prowl(fighter, senses, pose)
+        end
+    elseif fighter.stage == "Warning" and move then
+        hits = strikes(fighter, move, target, pose.position)
+        if move.shape == "Line" then
+            enter(fighter, "Dashing", now + move.duration :: number)
+            fighter.dashFrom = pose.position
+            body.pose(fighter.id, fighter.info.prefix .. "Recover")
+            body.lunge(fighter.id, fighter.aim, move.distance, move.duration)
+        else
+            if move.shape == "Ring" then
+                body.ring(fighter.id, nil)
+            end
+            if move.shape ~= "Fan" then
+                body.burst(fighter.id, fighter.spot or pose.position, move.radius)
+            end
+            fighter.spot = nil
+            afterBlow(fighter, senses, now)
+        end
+    elseif fighter.stage == "Dashing" then
+        body.halt(fighter.id)
+        fighter.dashFrom = nil
+        afterBlow(fighter, senses, now)
+    elseif fighter.stage == "Between" then
+        local follow = followOf(fighter)
+        if follow and target then
+            begin(fighter, senses, pose, now, follow)
+        else
+            recover(fighter, senses, now)
+        end
+    elseif fighter.stage == "Recover" or fighter.stage == "Staggered" then
+        wait(fighter, senses, now)
+    else
+        fighter.stage = "Hunting"
+        hunt(fighter, senses, pose, now)
+    end
+    -- Last, because a hit can end the encounter and remove it.
+    if hits and move then
+        senses.hit(fighter.id, FloorScaling.damage(move.damage, fighter.floor), move.shape ~= "Ring")
+    end
+end
+
+local function stagger(fighter: Fighter, body: any, seconds: number, now: number): boolean
+    if not fighter.info.staggers then
+        return false
+    end
+    body.halt(fighter.id)
+    if fighter.spot then
+        body.ring(fighter.id, nil)
+    end
+    fighter.move, fighter.spot, fighter.dashFrom, fighter.spacingUntil = nil, nil, nil, nil
+    enter(fighter, "Staggered", now + seconds)
+    body.pose(fighter.id, "Stagger")
+    return true
+end
+
+-- A shield is up only while it hunts and waits.
+local function damageTaken(fighter: Fighter, position: vector, from: vector?): number
+    local shield = fighter.info.shield
+    if not shield or not from or (fighter.stage ~= "Hunting" and fighter.stage ~= "Waiting") then
+        return 1
+    end
+    return if HitShape.inArc(position, fighter.shield, from, math.huge, shield.arcDegrees) then shield.share else 1
+end
+
+-- What EnemyService needs of an enemy (Kinds.Kind).
+local function kind(name: string)
+    local info = Depths[name]
+    return table.freeze({
+        isBoss = false,
+        maxHealth = function(floor: number): number
+            return FloorScaling.health(info.maxHealth, floor)
+        end,
+        new = function(id: string, senses: any, now: number, floor: number): Fighter
+            local ahead = vector.create(0, 0, -1)
+            local fighter: Fighter = {
+                id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
+                readyAt = {}, spot = nil, dashFrom = nil, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
+            }
+            wait(fighter, senses, now)
+            return fighter
+        end,
+        step = step, stagger = stagger, damageTaken = damageTaken,
+        damaged = function() end,
+    })
+end
+
+return table.freeze({ kind = kind, begin = begin })

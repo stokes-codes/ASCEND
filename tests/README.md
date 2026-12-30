@@ -35,6 +35,7 @@ luau tests/room_mix.luau
 luau tests/room_plans.luau
 luau tests/room_dress.luau
 luau tests/wave_mix.luau
+luau tests/fighter.luau
 luau tests/screen_look.luau
 luau tests/enemy_bodies.luau
 luau tests/animation.luau
@@ -61,7 +62,7 @@ luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/cli
 luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/LimbRig.luau tests/limb_rig.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau src/client/Effects/ScreenLook.luau tests/screen_look.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
-luau-analyze src/server/Enemies/WaveMix.luau tests/wave_mix.luau src/client/Art/RoomDress.luau tests/room_dress.luau src/client/Art/RoomCamera.luau tests/room_camera.luau
+luau-analyze src/server/Enemies/Fighter.luau src/server/Enemies/DepthsTuning.luau tests/fighter.luau src/server/Enemies/WaveMix.luau tests/wave_mix.luau src/client/Art/RoomDress.luau tests/room_dress.luau src/client/Art/RoomCamera.luau tests/room_camera.luau
 luau-analyze src/client/Effects/PortalLook.luau tests/portal_look.luau
 luau-analyze src/server/Tower/GateLayout.luau tests/gate_layout.luau
 luau tests/gate_layout.luau

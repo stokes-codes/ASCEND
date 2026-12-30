@@ -1,0 +1,239 @@
+--!strict
+-- The enemies of Floors 6 to 10, played against a stand-in for the player. No bodies yet: this is only what they decide.
+local Depths = require("../src/server/Enemies/DepthsTuning") :: any
+local Fighter = require("../src/server/Enemies/Fighter") :: any
+
+local FRAME = 1 / 30
+local RUN = 14 -- Slower than the player really runs.
+local count = 0
+local function check(passed: boolean, label: string)
+    count += 1
+    if not passed then
+        error(label, 2)
+    end
+end
+
+type Fight = { [string]: any }
+-- `player(fight)` may move fight.target. The enemy walks, dashes and turns as the server would make it.
+local function fight(name: string, seconds: number, start: vector, player: ((Fight) -> ())?, floor: number?, seed: number?): Fight
+    local f: Fight = {
+        now = 0, at = vector.zero, facing = vector.create(0, 0, -1), target = start, tells = {}, hits = {}, poses = {}, rings = {}, bursts = 0,
+        walk = nil, dash = nil, blocked = false,
+    }
+    local state = (seed or 7) * 7919 % 2147483647
+    local body = {
+        chase = function(_: string, to: vector, speed: number) f.walk = { to = to, speed = speed } end,
+        halt = function() f.walk = nil f.dash = nil end,
+        face = function(_: string, direction: vector) f.facing = direction end,
+        pose = function(_: string, pose: string) table.insert(f.poses, { id = pose, at = f.now }) end,
+        lunge = function(_: string, direction: vector, distance: number, duration: number)
+            f.dash = { step = direction * (distance / duration), till = f.now + duration }
+        end,
+        ring = function(_: string, ring: any) f.ring = ring if ring then table.insert(f.rings, ring) end end,
+        burst = function() f.bursts += 1 end,
+        isPathClear = function() return not f.blocked end,
+        hasFloor = function() return true end,
+    }
+    f.senses = {
+        body = body, target = start, velocity = vector.zero, awake = true, pressure = { chain = 0, lead = 0, flank = 0, together = 9 },
+        random = function(low: number, high: number): number
+            state = state * 48271 % 2147483647
+            return low + (high - low) * (state / 2147483647)
+        end,
+        canTell = function() return f.refuse ~= true end,
+        tell = function(_: string, id: string, duration: number, center: vector?)
+            table.insert(f.tells, { id = id, at = f.now, duration = duration, center = center, from = f.at, facing = f.facing })
+        end,
+        hit = function(_: string, amount: number, canParry: boolean)
+            table.insert(f.hits, { at = f.now, amount = amount, canParry = canParry, tell = f.tells[#f.tells], target = f.target, from = f.at })
+        end,
+    }
+    f.kind = Fighter.kind(name)
+    f.brain = f.kind.new("e1", f.senses, 0, floor or 6)
+    f.run = function(more: number, moves: ((Fight) -> ())?)
+        for _ = 1, math.round(more / FRAME) do
+            f.now += FRAME
+            local before: any = f.target
+            if moves then
+                moves(f)
+            end
+            f.senses.target = f.target
+            f.senses.velocity = if f.target and before then ((f.target :: any) - before) / FRAME else vector.zero
+            if f.dash then
+                f.at += f.dash.step * math.min(FRAME, math.max(f.dash.till - f.now + FRAME, 0))
+            elseif f.walk then
+                local way = f.walk.to - f.at
+                local far = vector.magnitude(way)
+                if far > 1e-3 then
+                    f.at += way / far * math.min(far, f.walk.speed * FRAME)
+                end
+            end
+            f.kind.step(f.brain, f.senses, { position = f.at, facing = f.facing }, f.now)
+        end
+    end
+    f.run(seconds, player)
+    return f
+end
+local function each(body: (string, any) -> ())
+    for name, info in Depths do
+        body(name, info)
+    end
+end
+local function moveOf(info: any, id: string): any
+    for _, move in info.moves do
+        if move.id == id then
+            return move
+        end
+    end
+    return nil
+end
+
+local names = 0
+each(function(name, info)
+    names += 1
+    local ids: { [string]: boolean } = {}
+    check(#info.moves >= 2, `{name} needs two attacks or more`)
+    for _, move in info.moves do
+        check(string.sub(move.id, 1, #info.prefix) == info.prefix and not ids[move.id], `{move.id}: its own name`)
+        ids[move.id] = true
+        -- Joshua's fights: 0.55 s is the shortest warning so far. A second blow may come sooner, never under 0.4 s.
+        check(move.windup >= (if move.follows then 0.4 else 0.55), `{move.id} warns for {move.windup} s`)
+        check(move.follow == nil or moveOf(info, move.follow) ~= nil, `{move.id} is followed by nothing`)
+        check(move.damage >= 8 and move.damage <= 26, `{move.id} deals {move.damage}`)
+        -- Somebody in the middle can walk out in the time there is, or parry it.
+        local time = move.windup + (move.hold or 0)
+        if move.shape == "Ring" then
+            check(move.radius <= RUN * time, `nobody gets out of {move.id}`)
+        end
+    end
+end)
+check(names == 7, `{names} enemies, not 7`)
+
+each(function(name, info)
+    -- Somebody who stands still, near and far.
+    local used: { [string]: boolean } = {}
+    for seed, far in { 4, 12, 24, 7 } do
+        local f = fight(name, 40, vector.create(0, 0, -far), nil, 6, seed)
+        check(#f.hits > 0, `{name} never hits somebody who stands still {far} studs away`)
+        local last: any = nil
+        for _, tell in f.tells do
+            local move = moveOf(info, tell.id)
+            if move then
+                used[tell.id] = true
+                check(last == nil or tell.at >= last.at + last.duration - 1e-6, `{name}: {tell.id} warns during {last and last.id}`)
+                last = tell
+            end
+        end
+        for _, hit in f.hits do
+            local move = moveOf(info, hit.tell.id)
+            check(move ~= nil, `{name} hits without a warning`)
+            check(hit.at >= hit.tell.at + move.windup - 1e-6, `{hit.tell.id} hits {hit.at - hit.tell.at} s after its warning`)
+            check(hit.canParry == (move.shape ~= "Ring"), `{hit.tell.id}: only what lies on the floor cannot be parried`)
+        end
+        -- One blow for each warning at most.
+        check(#f.hits <= #f.tells, `{name}: {#f.hits} hits`)
+    end
+    -- With its back to a wall it uses what it has for close by.
+    local cornered = fight(name, 0, vector.create(0, 0, -4))
+    cornered.blocked = true
+    cornered.run(30)
+    for _, tell in cornered.tells do
+        used[tell.id] = true
+    end
+    for _, move in info.moves do
+        check(used[move.id] == true, `{name} never uses {move.id}`)
+    end
+end)
+
+each(function(name, info)
+    -- Every blow hits where its shape is and nowhere else.
+    for _, move in info.moves do
+        local f = fight(name, 0, vector.create(0, 0, -5))
+        Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, move)
+        local aside = if move.shape == "Ring" or move.shape == "Circle" then vector.create(0, 0, move.radius + 6)
+            else vector.create(0, 0, 9)
+        f.run(move.windup + (move.hold or 0) + 0.3, function(now)
+            now.target = aside
+        end)
+        check(#f.hits == 0 or f.hits[1].tell.id ~= move.id, `{move.id} hits somebody who left`)
+    end
+    -- A stagger ends the attack, also the ring on the floor.
+    local f = fight(name, 0, vector.create(0, 0, -5))
+    if info.staggers then
+        for _, move in info.moves do
+            Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, f.now, move)
+            f.run(move.windup / 2)
+            local before = #f.hits
+            check(f.kind.stagger(f.brain, f.senses.body, 1.2, f.now) == true, `{name} can be staggered`)
+            f.run(1.1)
+            check(#f.hits == before and f.ring == nil, `{move.id} goes on after a stagger`)
+        end
+    else
+        check(f.kind.stagger(f.brain, f.senses.body, 1.2, 0) == false, `{name} cannot be staggered`)
+    end
+    -- Refused by the others, it waits. Without a player it stands.
+    f = fight(name, 0, vector.create(0, 0, -5))
+    f.refuse = true
+    f.run(6)
+    check(#f.tells == 0 and #f.hits == 0, `{name} attacks out of turn`)
+    f = fight(name, 0, vector.create(0, 0, -5))
+    f.target = nil
+    f.run(4)
+    check(#f.hits == 0 and f.walk == nil, `{name} walks after nobody`)
+    -- Higher floors hurt more, and it is the same fight every time.
+    check(f.kind.maxHealth(10) > f.kind.maxHealth(6), `{name} has more health higher up`)
+    local low, high = fight(name, 20, vector.create(0, 0, -4), nil, 6), fight(name, 20, vector.create(0, 0, -4), nil, 10)
+    check(high.hits[1].amount > low.hits[1].amount, `{name} hurts more higher up`)
+    local again = fight(name, 20, vector.create(0, 0, -4), nil, 6)
+    check(#again.tells == #low.tells and #again.hits == #low.hits, `{name} fights differently with the same seed`)
+end)
+
+-- What makes each one itself --
+do
+    -- The hound never stands still in front of you: between its attacks it goes around.
+    local f = fight("CinderHound", 0, vector.create(0, 0, -8))
+    local around: number, last: number? = 0, nil
+    f.run(20, function(now: any)
+        local way: any = (now.at :: any) - (now.target :: any)
+        local angle: number = math.atan2(way.x, way.z)
+        if last then
+            around += math.abs((angle - last + math.pi) % (2 * math.pi) - math.pi)
+        end
+        last = angle
+    end)
+    check(around > math.pi, `the hound went around by {math.deg(around)} degrees`)
+end
+for _, name in { "BrazierAcolyte", "AshBellCantor", "SlagSower" } do
+    -- These keep away from you.
+    local f = fight(name, 0, vector.create(0, 0, -5))
+    f.run(12)
+    local far = vector.magnitude(f.at - f.target)
+    check(far > 8, `{name} stays {far} studs away`)
+    -- With a wall behind it, it fights where it is.
+    f = fight(name, 0, vector.create(0, 0, -5))
+    f.blocked = true
+    f.run(15)
+    check(#f.tells > 1, `{name} in a corner does nothing`)
+end
+do
+    -- The shield holds from the front only, and not while it attacks.
+    local f = fight("GrateBulwark", 0, vector.create(0, 0, -30))
+    local front, behind = vector.create(0, 0, -5), vector.create(0, 0, 5)
+    check(f.kind.damageTaken(f.brain, f.at, front) < 1, "the grate holds from the front")
+    check(f.kind.damageTaken(f.brain, f.at, behind) == 1, "not from behind")
+    check(f.kind.damageTaken(f.brain, f.at, nil) == 1, "and burning ignores it")
+    Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, moveOf(Depths.GrateBulwark, "BulwarkSlam"))
+    check(f.kind.damageTaken(f.brain, f.at, front) == 1, "it is open while it attacks")
+    -- The elite swings one flail after the other.
+    f = fight("IroncladFlayer", 30, vector.create(0, 0, -5))
+    local pairs_ = 0
+    for index, tell in f.tells do
+        local move = moveOf(Depths.IroncladFlayer, tell.id)
+        if move and move.follow then
+            check(f.tells[index + 1] == nil or f.tells[index + 1].id == move.follow, `{tell.id} then {f.tells[index + 1] and f.tells[index + 1].id}`)
+            pairs_ += 1
+        end
+    end
+    check(pairs_ > 0, "the flails come in pairs")
+end
+print(`Fighter checks passed ({count})`)
