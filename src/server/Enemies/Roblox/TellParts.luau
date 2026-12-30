@@ -42,9 +42,12 @@ local function describe(part: BasePart, look: Look)
     part:SetAttribute("StartedAt", Workspace:GetServerTimeNow())
 end
 
+-- How high over the floor the outline of a ring lies.
+local OUTLINE_HEIGHT = 0.05
+
 -- `seconds` is the time until it goes off.
 local function ring(ground: Vector3, radius: number, seconds: number, parent: Instance, look: Look): { BasePart }
-    local outline = disc("TellOutline", ground, 0.05, radius + OUTLINE_WIDTH, OUTLINE)
+    local outline = disc("TellOutline", ground, OUTLINE_HEIGHT, radius + OUTLINE_WIDTH, OUTLINE)
     outline.Material = Enum.Material.SmoothPlastic
     outline.Transparency = 0.2
     outline.Parent = parent
@@ -54,6 +57,13 @@ local function ring(ground: Vector3, radius: number, seconds: number, parent: In
     face:SetAttribute("Seconds", seconds)
     face.Parent = parent
     return { outline, face }
+end
+
+-- Floor that stays dangerous for `seconds`.
+local function scar(ground: Vector3, radius: number, seconds: number, parent: Instance, look: Look): { BasePart }
+    local parts = ring(ground, radius, seconds, parent, look)
+    parts[2].Name = "TellScar"
+    return parts
 end
 
 local function bolt(from: Vector3, direction: Vector3, speed: number, parent: Instance, look: Look): BasePart
@@ -72,4 +82,4 @@ local function burst(ground: Vector3, radius: number, parent: Instance, look: Lo
     Debris:AddItem(part, BURST_SECONDS)
 end
 
-return table.freeze({ ring = ring, bolt = bolt, burst = burst })
+return table.freeze({ OUTLINE_HEIGHT = OUTLINE_HEIGHT, scar = scar, ring = ring, bolt = bolt, burst = burst })

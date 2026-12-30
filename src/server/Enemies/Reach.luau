@@ -24,4 +24,13 @@ local function ahead(target: vector, velocity: vector?, seconds: number, lead: n
     return if velocity then target + velocity * (seconds * lead) else target
 end
 
-return table.freeze({ ahead = ahead, flatDirection = flatDirection, passes = passes })
+-- Whether `target` stands on one of four strips that go out from `from`, the first one `turn` degrees off `aim`.
+local function inCross(from: vector, aim: vector, target: vector, reach: number, width: number, turn: number): boolean
+    local way = vector.create(target.x - from.x, 0, target.z - from.z)
+    local cos, sin = math.cos(math.rad(turn)), math.sin(math.rad(turn))
+    local arm = vector.create(aim.x * cos - aim.z * sin, 0, aim.x * sin + aim.z * cos)
+    local along, aside = math.abs(vector.dot(way, arm)), math.abs(way.x * arm.z - way.z * arm.x)
+    return math.max(along, aside) <= reach and math.min(along, aside) <= width / 2
+end
+
+return table.freeze({ inCross = inCross, ahead = ahead, flatDirection = flatDirection, passes = passes })

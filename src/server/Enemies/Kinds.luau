@@ -1,11 +1,13 @@
 --!strict
 -- One way to talk to every enemy's rules, so EnemyService never asks which enemy it has.
 local AshCantor = require("./AshCantor")
+local Fallen = require("./FallenTuning")
 local Fighter = require("./Fighter")
 local FloorScaling = require("./FloorScaling")
 local HollowSentinel = require("./HollowSentinel")
 local HollowStalker = require("./HollowStalker")
 local SentinelShardling = require("./SentinelShardling")
+local Shattered = require("./ShatteredTuning")
 local VaultWarden = require("./VaultWarden")
 
 export type Pose = HollowStalker.Pose
@@ -145,4 +147,10 @@ local kinds: { [string]: Kind } = {
     EchoCantor = Fighter.kind("EchoCantor") :: any,
     GlassTribune = Fighter.kind("GlassTribune") :: any,
 }
+-- Floors 51 to 100. No floor sends them yet: they still need their bodies.
+for _, realm in { Shattered, Fallen } do
+    for name, info in realm do
+        kinds[name] = Fighter.from(info) :: any
+    end
+end
 return table.freeze(kinds)

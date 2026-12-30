@@ -3,6 +3,8 @@
 -- Joints sit where Gemini's models have theirs, so a model can cover its body part by part.
 local CrimsonBodies = require("./CrimsonBodies")
 local DepthsBodies = require("./DepthsBodies")
+local FallenBodies = require("./FallenBodies")
+local ShatteredBodies = require("./ShatteredBodies")
 
 export type Rgb = { number }
 export type Limb = { at: { number }, size: { number } }
@@ -147,7 +149,7 @@ local plans: { [string]: Plan } = {
     HollowStalker = stalker, AshCantor = cantor, VaultWarden = warden, HollowSentinel = sentinel,
     SentinelShardling = shardling,
 }
-for _, realm in { DepthsBodies, CrimsonBodies } :: { any } do
+for _, realm in { DepthsBodies, CrimsonBodies, ShatteredBodies, FallenBodies } :: { any } do
     for name, plan in realm :: { [string]: Plan } do
         plans[name] = plan
     end

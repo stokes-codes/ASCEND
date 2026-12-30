@@ -50,6 +50,28 @@ local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, Hollow
     MirrorDuelist = 7.08, ShardLancer = 7.09, CrimsonVeil = 5.55, PaneShatterer = 6.18,
     PrismAegis = 7.6, EchoCantor = 6.94, GlassTribune = 8.74 } -- To the top of the head.
 
+-- The enemies of Floors 51 to 100: their attacks from the tables, their heights from Gemini's models.
+local REALMS = { require("../src/server/Enemies/ShatteredTuning") :: any, require("../src/server/Enemies/FallenTuning") :: any }
+for _, realm in REALMS do
+    for kind, info in realm do
+        local list = { "Idle", info.prefix .. "Recover" }
+        for _, move in info.moves do
+            table.insert(list, move.id)
+        end
+        if info.staggers then
+            table.insert(list, "Stagger")
+        end
+        (POSES :: any)[kind] = list
+    end
+end
+for kind, tall in {
+    SeamCutter = 6.96, PlumblineCaster = 6.72, ShardStrider = 6.2, KeystoneGuard = 6.95, MortarBinder = 6.18, RiftTiller = 6.22,
+    SurveyorArchon = 7.98, OathbreakerKnight = 7.24, DecreeHerald = 7.02, CrownlessScout = 5.62, ThroneWarden = 7.63, BannerSquire = 5.96,
+    CenserSeneschal = 6.72, RegentHollow = 8.64,
+} :: { [string]: number } do
+    (HEIGHT :: any)[kind] = tall
+end
+
 for kind in Kinds do
     local plan = BodyPlans[kind]
     assert(plan, `{kind} has no body`)
@@ -130,8 +152,8 @@ for _, tellId in { "StalkerLunge", "SentinelRush" } do
 end
 assert(TellShape.area("WardenSlam") == nil and TellShape.area("CantorBolt") == nil)
 
--- Every enemy warns in its own color. None is yellow, and each stands out from the floor. Those of Floors 26 to 50 never
--- meet the ones below them, so they only have to differ from each other.
+-- Every enemy warns in its own color. None is yellow, and each stands out from the floor. Those of Floors 26 to 50, 51 to 75
+-- and 76 to 100 keep to themselves, so they only have to differ from each other.
 local Crimson = require("../src/server/Enemies/CrimsonBodies") :: any
 local Theme = require("../src/server/Art/Theme") :: any
 local function hue(color: { number }): number
@@ -142,6 +164,14 @@ local function hue(color: { number }): number
     end
     local part = if high == r then ((g - b) / (high - low)) % 6 elseif high == g then (b - r) / (high - low) + 2 else (r - g) / (high - low) + 4
     return part * 60
+end
+local function realmOf(kind: string): number
+    for index, realm in { Crimson, table.unpack(REALMS) } do
+        if realm[kind] then
+            return index
+        end
+    end
+    return 0
 end
 local colors: { [string]: { number } } = {}
 for kind, plan in BodyPlans do
@@ -154,7 +184,7 @@ for kind, plan in BodyPlans do
         local apart = math.abs(main[1] - color[1]) + math.abs(main[2] - color[2]) + math.abs(main[3] - color[3])
         -- A shardling is a piece of the Sentinel and warns in its color.
         local family = (kind == "SentinelShardling" and other == "HollowSentinel") or (kind == "HollowSentinel" and other == "SentinelShardling")
-        local meet = (Crimson[kind] == nil) == (Crimson[other] == nil)
+        local meet = realmOf(kind) == realmOf(other)
         assert(not meet or family == (apart == 0) and (family or apart > 150), `{kind} and {other} look alike`)
     end
     colors[kind] = main

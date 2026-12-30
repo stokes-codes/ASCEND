@@ -60,6 +60,7 @@ type Actor = {
     pathRequestedAt: number,
     -- Both go with the body, whatever happens to it.
     ring: { BasePart },
+    scar: { BasePart },
     bolt: BasePart?,
 }
 
@@ -207,6 +208,13 @@ local function create(hooks: Hooks): Runtime
         actor.ring = parts
     end
 
+    local function setScar(actor: Actor, parts: { BasePart })
+        for _, part in actor.scar do
+            part:Destroy()
+        end
+        actor.scar = parts
+    end
+
     local function setBolt(actor: Actor, bolt: BasePart?)
         if actor.bolt then
             actor.bolt:Destroy()
@@ -231,6 +239,7 @@ local function create(hooks: Hooks): Runtime
                 waypoints = {},
                 pathRequestedAt = -math.huge,
                 ring = {},
+                scar = {},
                 bolt = nil,
             }
         end,
@@ -240,6 +249,7 @@ local function create(hooks: Hooks): Runtime
                 actors[enemyId] = nil
                 stopDash(actor)
                 setRing(actor, {})
+                setScar(actor, {})
                 setBolt(actor, nil)
                 StalkerBody.remove(actor.body, died)
             end
@@ -307,6 +317,42 @@ local function create(hooks: Hooks): Runtime
                 setRing(actor, if ring
                     then TellParts.ring(onGround(ring.center :: any), ring.radius, ring.duration, folder, StalkerBody.look(actor.body))
                     else {})
+            end
+        end,
+        moveRing = function(enemyId: string, center: vector)
+            local actor = actors[enemyId]
+            if actor and actor.ring[1] then
+                local ground = onGround(center :: any)
+                for _, part in actor.ring do
+                    local over = part.Position.Y - actor.ring[1].Position.Y
+                    part.CFrame = part.CFrame.Rotation + ground + Vector3.yAxis * (TellParts.OUTLINE_HEIGHT + over)
+                end
+            end
+        end,
+        scar = function(enemyId: string, scar)
+            local actor = actors[enemyId]
+            if actor then
+                setScar(actor, if scar
+                    then TellParts.scar(onGround(scar.center :: any), scar.radius, scar.duration, folder, StalkerBody.look(actor.body))
+                    else {})
+            end
+        end,
+        warp = function(enemyId: string, position: vector)
+            local actor = actors[enemyId]
+            if actor then
+                stopDash(actor)
+                table.clear(actor.waypoints)
+                local root = actor.body.root
+                local ground = onGround(position :: any)
+                root.CFrame = root.CFrame.Rotation + ground + Vector3.yAxis * actor.body.plan.height
+                root.AssemblyLinearVelocity = Vector3.zero
+            end
+        end,
+        aura = function(enemyId: string, name: string, endsAt: number?, from: string?)
+            local actor = actors[enemyId]
+            if actor then
+                actor.body.model:SetAttribute(name .. "EndsAt", endsAt)
+                actor.body.model:SetAttribute(name .. "From", if endsAt then from else nil)
             end
         end,
         bolt = function(enemyId: string, bolt)

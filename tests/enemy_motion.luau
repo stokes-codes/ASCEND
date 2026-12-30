@@ -129,6 +129,20 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     TribuneRain = { kind = "GlassTribune", windup = 1.1, lands = 0, rest = 1 },
 }
 
+-- Those of Floors 51 to 100, from their tables.
+local REALMS = { require("../src/server/Enemies/ShatteredTuning") :: any, require("../src/server/Enemies/FallenTuning") :: any }
+local BodyPlans = require("../src/server/Enemies/BodyPlans") :: any
+local NEW: { string } = {}
+for _, realm in REALMS do
+    for kind, info in realm do
+        table.insert(NEW, kind)
+        KINDS[kind] = { speed = info.moveSpeed / (BodyPlans[kind].height / 3), recover = info.prefix .. "Recover" }
+        for _, move in info.moves do
+            ATTACKS[move.id] = { kind = kind, windup = move.windup, lands = 0, rest = (move.duration or 0) + info.recover }
+        end
+    end
+end
+
 local failures: { string } = {}
 local count = 0
 local function test(name: string, body: () -> ())
@@ -325,6 +339,19 @@ test("the enemies of the Abyss move like what they are", function()
     check(average(tribune, "pitch") > -4 and range(tribune, "rightArm") < 10, "the Tribune walks upright, its glaive like a staff")
 end)
 
+test("the enemies of Floors 51 to 100 move like what they are", function()
+    local seam, plumb, shard, keystone = walk("SeamCutter"), walk("PlumblineCaster"), walk("ShardStrider"), walk("KeystoneGuard")
+    check(range(seam, "leftLeg") > 40 and average(seam, "pitch") < -12, "the Cutter plods, bent under its slabs")
+    check(range(plumb, "leftLeg") < 14 and range(plumb, "roll") < 4, "the Caster hangs as still as its weights")
+    check(range(shard, "leftLeg") > 60 and average(shard, "pitch") < -20, "the Strider runs low")
+    check(average(keystone, "leftArm") > 45 and range(keystone, "leftArm") < 18, "the Guard walks behind its stone")
+    local oath, scout, throne, regent = walk("OathbreakerKnight"), walk("CrownlessScout"), walk("ThroneWarden"), walk("RegentHollow")
+    check(range(oath, "leftLeg") > 30, "the Knight strides")
+    check(range(scout, "leftLeg") > 60 and average(scout, "drop") > 0.1, "the Scout runs crouched")
+    check(average(throne, "leftArm") > 45, "the Warden keeps its shield up")
+    check(math.abs(average(regent, "pitch")) < 8, "the Regent does not bend")
+end)
+
 -- A Hound has no arms: only its body, head and legs show.
 test("a Hound's attacks show on the parts it has", function()
     local seen = { "pitch", "yaw", "roll", "head", "headYaw", "headRoll", "leftLeg", "rightLeg" }
@@ -343,7 +370,7 @@ end)
 test("legs swing in turn, and steps follow the distance covered", function()
     for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer", "SootCleaver", "BrazierAcolyte", "GrateBulwark", "SlagSower",
         "KilnReaver", "RelicPhalanx", "CinderScribe", "CenserWarden", "ChoirMender", "FurnacePrecentor",
-        "MirrorDuelist", "ShardLancer", "CrimsonVeil", "PaneShatterer", "PrismAegis", "EchoCantor", "GlassTribune" } do
+        "MirrorDuelist", "ShardLancer", "CrimsonVeil", "PaneShatterer", "PrismAegis", "EchoCantor", "GlassTribune", table.unpack(NEW) } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end
@@ -561,7 +588,9 @@ test("a heavy step is reported once, for the dust", function()
         KilnReaver = true, MothVesper = false, RelicPhalanx = false, CinderScribe = false,
         CenserWarden = false, ChoirMender = false, FurnacePrecentor = true,
         MirrorDuelist = false, ShardLancer = false, CrimsonVeil = false, PaneShatterer = true,
-        PrismAegis = true, EchoCantor = false, GlassTribune = true } :: { [string]: boolean } do
+        PrismAegis = true, EchoCantor = false, GlassTribune = true,
+        SeamCutter = true, PlumblineCaster = false, ShardStrider = false, KeystoneGuard = true, MortarBinder = false, RiftTiller = true,
+        CrownlessScout = false, ThroneWarden = true, BannerSquire = false } :: { [string]: boolean } do
         local steps = 0
         for _, frame in walk(kind) do
             if frame.footfall ~= 0 then

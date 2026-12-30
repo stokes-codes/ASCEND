@@ -5,8 +5,13 @@
 -- Fan and Circle go off around the enemy, Line is a dash, Ring lies on the floor where the player was going. Mend hurts
 -- nobody: it gives hurt enemies within `radius` a `share` of their full health back, `most` times in a fight.
 -- Guard hurts nobody either: hit it from the front while it lasts, and only `share` gets through and `follow` comes at once.
+-- Halo goes off around the enemy and leaves out everything nearer than `inner`. Cross is four strips of `width` from the
+-- enemy outwards. Blink puts the enemy `behind` studs behind the player. Decree is an order for the whole room: whoever
+-- walks as it ends (Still), or stands (Move), is hit. Bond lets only `share` of a hit through to one of the others for
+-- `seconds`, until somebody hits the binder. Rally makes the others `speed` times as fast and `force` times as strong.
+export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally"
 export type Move = {
-    id: string, shape: "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard", windup: number, damage: number,
+    id: string, shape: Shape, windup: number, damage: number,
     -- How far away the player may be for it to begin.
     minRange: number, maxRange: number,
     reach: number?, arcDegrees: number?, radius: number?, distance: number?, duration: number?, hitRadius: number?,
@@ -14,6 +19,13 @@ export type Move = {
     -- The attack that always comes after it. That one has `follows` and is never chosen on its own.
     follow: string?, follows: boolean?,
     share: number?, most: number?,
+    inner: number?, width: number?, turn: number?, behind: number?, rule: ("Still" | "Move")?, seconds: number?, speed: number?, force: number?,
+    -- Keeps the direction of the attack before it.
+    keepsAim: boolean?,
+    -- A ring that goes where the player goes, up to so many seconds before it drops.
+    tracks: number?,
+    -- What a ring leaves on the floor: `damage` every so many seconds for whoever stands in it.
+    lingers: { seconds: number, every: number, damage: number }?,
 }
 export type Info = {
     -- What the names of its attacks and poses begin with.
@@ -59,4 +71,31 @@ local function ring(id: string, windup: number, radius: number, damage: number, 
     return move
 end
 
-return table.freeze({ fan = fan, circle = circle, line = line, ring = ring })
+local function special(id: string, shape: Shape, windup: number, maxRange: number, damage: number, cooldown: number, own: any, more: any?): Move
+    local move: any = { id = id, shape = shape, windup = windup, minRange = 0, maxRange = maxRange, damage = damage, cooldown = cooldown }
+    for _, values in { own, more or {} } do
+        for key, value in values do
+            move[key] = value
+        end
+    end
+    return move
+end
+local function halo(id: string, windup: number, inner: number, radius: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Halo", windup, radius - 1, damage, cooldown, { inner = inner, radius = radius }, more)
+end
+local function cross(id: string, windup: number, reach: number, width: number, turn: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Cross", windup, reach - 2, damage, cooldown, { reach = reach, width = width, turn = turn, keepsAim = turn ~= 0 }, more)
+end
+local function blink(id: string, windup: number, maxRange: number, behind: number, follow: string, cooldown: number): Move
+    return special(id, "Blink", windup, maxRange, 0, cooldown, { minRange = 4, behind = behind, radius = 3, follow = follow })
+end
+local function decree(id: string, rule: "Still" | "Move", windup: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Decree", windup, 32, damage, cooldown, { rule = rule }, more)
+end
+local function support(id: string, shape: "Bond" | "Rally", windup: number, radius: number, cooldown: number, own: any): Move
+    return special(id, shape, windup, 40, 0, cooldown, own, { radius = radius })
+end
+
+return table.freeze({
+    fan = fan, circle = circle, line = line, ring = ring, halo = halo, cross = cross, blink = blink, decree = decree, support = support,
+})

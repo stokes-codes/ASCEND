@@ -1,6 +1,8 @@
 --!strict
 -- Who waits on Floors 6 to 100. Every floor puts its groups together in another way. Data only. Provisional: which groups
 -- there are, and that the monsters of Floors 6 to 25 also hunt above Floor 50, until those floors have their own.
+local Realm = require("./RealmWaves")
+
 local S, W = "HollowStalker", "VaultWarden"
 local HOUND, CLEAVER, BELL, MOTH, FLAYER = "CinderHound", "SootCleaver", "AshBellCantor", "MothVesper", "IroncladFlayer"
 local REAVER, SOWER, BULWARK, PHALANX = "KilnReaver", "SlagSower", "GrateBulwark", "RelicPhalanx"
@@ -67,15 +69,18 @@ local ABYSS_ANSWERS: { { string } } = {
     { SHATTERER, AEGIS }, { DUELIST, LANCER, ECHO }, { SHATTERER, VEIL, VEIL }, { AEGIS, ECHO, ECHO }, { LANCER, ECHO, VEIL },
     { AEGIS, LANCER }, { SHATTERER, DUELIST },
 }
-local ABYSS_FROM, ABYSS_TO = 26, 50
+local ABYSS: Realm.Lists = { from = 26, to = 50, debut = DEBUT, own = OWN, openings = ABYSS_OPENINGS, answers = ABYSS_ANSWERS }
+local DEPTHS: Realm.Lists = { from = 6, to = 100, debut = DEBUT, own = OWN, openings = OPENINGS, answers = ANSWERS }
+-- The first one that has the floor counts. Realm.SHATTERED and Realm.FALLEN join before DEPTHS when their models are in the game.
+local LISTS = { ABYSS, DEPTHS }
 
 -- The next group on the list in which nobody is still a stranger on this floor.
-local function pick(list: { { string } }, number: number, floor: number): { string }
+local function pick(list: { { string } }, number: number, floor: number, debut: { [string]: number }): { string }
     for index = number, number + #list - 1 do
         local group = list[index % #list + 1]
         local known = true
         for _, kind in group do
-            known = known and (DEBUT[kind] or 0) <= floor
+            known = known and (debut[kind] or 0) <= floor
         end
         if known then
             return group
@@ -85,21 +90,28 @@ local function pick(list: { { string } }, number: number, floor: number): { stri
 end
 
 -- Two waves, then `extra` more. The lists of a realm have no common length, so their pairs take long to come back.
-local function of(floor: number, extra: number): { { string } }
-    local abyss = floor >= ABYSS_FROM and floor <= ABYSS_TO
-    local openings, answers = if abyss then ABYSS_OPENINGS else OPENINGS, if abyss then ABYSS_ANSWERS else ANSWERS
+local function mix(lists: Realm.Lists, floor: number, extra: number): { { string } }
     local waves: { { string } } = {}
     for index = 1, 2 + extra do
-        local own = OWN[floor] and OWN[floor][index]
+        local own = lists.own[floor] and lists.own[floor][index]
         if own then
             waves[index] = own
         elseif index % 2 == 1 then
-            waves[index] = pick(openings, floor * (if index == 1 then 1 else 5) + index - 1, floor)
+            waves[index] = pick(lists.openings, floor * (if index == 1 then 1 else 5) + index - 1, floor, lists.debut)
         else
-            waves[index] = pick(answers, if index == 2 then floor * 3 else floor * 7 + 1, floor)
+            waves[index] = pick(lists.answers, if index == 2 then floor * 3 else floor * 7 + 1, floor, lists.debut)
         end
     end
     return waves
 end
 
-return table.freeze({ of = of })
+local function of(floor: number, extra: number): { { string } }
+    for _, lists in LISTS do
+        if floor >= lists.from and floor <= lists.to then
+            return mix(lists, floor, extra)
+        end
+    end
+    error(`nobody for floor {floor}`)
+end
+
+return table.freeze({ of = of, mix = mix })

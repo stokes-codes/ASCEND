@@ -7,7 +7,9 @@
 -- is the moment it lands, so a swing is half way there. A joint that a key leaves out is in the enemy's stance.
 local CrimsonClips = require("./CrimsonClips")
 local DepthsClips = require("./DepthsClips")
+local FallenClips = require("./FallenClips")
 local MotionMath = require("./MotionMath")
+local ShatteredClips = require("./ShatteredClips")
 
 export type Pose = { [string]: number }
 export type Key = { at: number, ease: string, pose: Pose }
@@ -455,7 +457,7 @@ local ENTRANCES: { [string]: { seconds: number, lights: number, lifts: number, k
     },
 }
 
-for _, realm in { DepthsClips, CrimsonClips } do
+for _, realm in { DepthsClips, CrimsonClips, ShatteredClips, FallenClips } :: { any } do
     for name, stance in realm.STANCES do
         STANCES[name] = stance
     end

@@ -7,12 +7,15 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local AuraLook = require(script.Parent.AuraLook)
 local CombatEffects = require(script.Parent.CombatEffects)
+local DecreePrompt = require(script.Parent.Parent.UI.DecreePrompt)
 local DepthsTells = require(script.Parent.DepthsTells)
 local EffectKit = require(script.Parent.EffectKit)
 local EnemyClips = require(script.Parent.EnemyClips)
 local EnemyShapes = require(script.Parent.EnemyShapes)
 local MotionMath = require(script.Parent.MotionMath)
+local RealmTells = require(script.Parent.RealmTells)
 local TellTiming = require(script.Parent.TellTiming)
 
 local FIRE, SPARKS, SMOKE, GLINT = EffectKit.FIRE, EffectKit.SPARKS, EffectKit.SMOKE, EffectKit.GLINT
@@ -21,7 +24,9 @@ local DUST = ColorSequence.new(Color3.fromRGB(118, 108, 126), Color3.fromRGB(60,
 local LEAVES = 2.2
 -- The server takes a ring away as it goes off. Its message can be a little ahead of this clock.
 local EARLY = 0.15
-local HIDDEN = { Tell = true, TellOutline = true, TellRing = true, TellBolt = true, TellBurst = true }
+-- How much of its way a ring that follows somebody catches up in a frame.
+local FOLLOWS = 0.35
+local HIDDEN = { Tell = true, TellOutline = true, TellRing = true, TellScar = true, TellBolt = true, TellBurst = true }
 
 type Act = {
     scene: EffectKit.Scene,
@@ -32,6 +37,8 @@ type Act = {
     frame: CFrame,
     seconds: number,
     from: number, reach: number, degrees: number, width: number,
+    -- How far a cross is turned aside.
+    turn: number?,
     startedAt: number,
     struck: boolean,
     show: (part: number) -> (),
@@ -526,7 +533,7 @@ local RINGS: { [string]: Drawing } = {
     end,
 }
 
-type Watch = { warnedAt: number?, act: Act?, kneeling: EffectKit.Scene?, puffAt: number, entered: number }
+type Watch = { warnedAt: number?, act: Act?, kneeling: EffectKit.Scene?, puffAt: number, entered: number, auras: { [string]: AuraLook.Aura }, ordered: Act? }
 type Shot = { scene: EffectKit.Scene, origin: CFrame, startedAt: number, speed: number, parts: { Part } }
 
 local watched: { [Model]: Watch } = {}
@@ -554,14 +561,20 @@ local function open(name: string, main: Color3, core: any): EffectKit.Scene
     return scene
 end
 
-local depthsAttacks, depthsRings, plain = DepthsTells.make({
+local kit = {
     shapes = EnemyShapes, effects = EffectKit, charge = charge, dust = dust, quake = quake, ahead = ahead, streak = streak,
-})
-for name, draw in depthsAttacks do
-    ATTACKS[name] = draw :: any
+}
+local depthsAttacks, depthsRings, plain = DepthsTells.make(kit)
+local realmAttacks, realmRings, SCARS = RealmTells.make(kit)
+for _, attacks in { depthsAttacks, realmAttacks } do
+    for name, draw in attacks do
+        ATTACKS[name] = draw :: any
+    end
 end
-for name, draw in depthsRings do
-    RINGS[name] = draw :: any
+for _, drawings in { depthsRings, realmRings } do
+    for name, draw in drawings do
+        RINGS[name] = draw :: any
+    end
 end
 
 local function begin(act: Act, draw: Drawing): Act
@@ -604,7 +617,7 @@ local function newAct(model: Model, warnedAt: number): Act?
         scene = open("ASCENDEnemyAttack", color, model:GetAttribute("TellCore")),
         model = model, name = name :: string, frame = frame, seconds = math.max(number(model, "TellSeconds", 0.8), 0.05),
         from = number(model, "TellFrom", 0), reach = number(model, "TellReach", 0),
-        degrees = number(model, "TellDegrees", 0), width = number(model, "TellWidth", 0),
+        degrees = number(model, "TellDegrees", 0), width = number(model, "TellWidth", 0), turn = number(model, "TellTurn", 0),
         startedAt = warnedAt, struck = false, show = nothing, strike = nothing,
     }, draw)
 end
@@ -635,7 +648,7 @@ end
 local function watchEnemy(model: Model, now: number)
     local watch = watched[model]
     if not watch then
-        local created: Watch = { warnedAt = nil, act = nil, kneeling = nil, puffAt = 0, entered = 0 }
+        local created: Watch = { warnedAt = nil, act = nil, kneeling = nil, puffAt = 0, entered = 0, auras = {} }
         watch = created
         watched[model] = created
     end
@@ -649,12 +662,23 @@ local function watchEnemy(model: Model, now: number)
             cancel(watch.act)
         end
         watch.act = if isDead then nil else newAct(model, warnedAt)
+        local order = if watch.act then RealmTells.ORDERS[watch.act.name] else nil
+        if watch.act and order then
+            DecreePrompt.show(order, watch.act.seconds, warnedAt + watch.act.seconds, function()
+                return Workspace:GetServerTimeNow()
+            end)
+            watch.ordered = watch.act
+        end
     end
     local act = watch.act
     if act and not act.struck then
         local age = now - act.startedAt
         if isDead or pose == "Stagger" or pose == "SentinelKneel" then
             cancel(act)
+            -- Nobody has to obey somebody who was interrupted.
+            if watch.ordered == act then
+                DecreePrompt.hide()
+            end
         elseif act.name == "WardenGuard" then
             -- It lasts as long as the server holds the pose.
             if pose ~= "WardenGuard" then
@@ -666,6 +690,8 @@ local function watchEnemy(model: Model, now: number)
             act.show(TellTiming.fill(age, act.seconds))
         end
     end
+
+    AuraLook.watch(model, watch.auras, isDead)
 
     local entrance = EnemyClips.ENTRANCES[pose]
     local entering = if entrance and not isDead then now - number(model, "SpawnedAt", now) else 0
@@ -710,10 +736,14 @@ local function watchRing(face: BasePart, now: number)
             model = nil, name = tostring(face:GetAttribute("Style")), frame = CFrame.new(face.Position),
             seconds = math.max(number(face, "Seconds", 1), 0.05), from = 0, reach = radius, degrees = 360, width = 0,
             startedAt = number(face, "StartedAt", now), struck = false, show = nothing, strike = nothing,
-        }, RINGS[tostring(face:GetAttribute("Style"))] or RINGS.WardenSlam)
+        }, (if face.Name == "TellScar" then SCARS :: any else RINGS)[tostring(face:GetAttribute("Style"))] or RINGS.WardenSlam)
         rings[face] = act
     end
     if not act.struck then
+        -- Some rings go where the player goes. The server moves them in steps, this makes a line of it.
+        if (face.Position - act.frame.Position).Magnitude > 0.02 then
+            act.frame = CFrame.new(act.frame.Position:Lerp(face.Position, FOLLOWS))
+        end
         local part = TellTiming.fill(now - act.startedAt, act.seconds)
         if part >= 1 then
             strike(act)
@@ -815,6 +845,10 @@ local function step()
             if watch.kneeling then
                 EffectKit.close(watch.kneeling)
             end
+            if watch.ordered and not watch.ordered.struck then
+                DecreePrompt.hide()
+            end
+            AuraLook.drop(watch.auras)
             watched[model] = nil
         end
     end
@@ -846,7 +880,7 @@ local function step()
             watchEnemy(child, now)
         elseif child:IsA("BasePart") and HIDDEN[child.Name] then
             child.LocalTransparencyModifier = 1
-            if child.Name == "TellRing" then
+            if child.Name == "TellRing" or child.Name == "TellScar" then
                 watchRing(child, now)
             elseif child.Name == "TellBolt" then
                 local shot = shots[child] or newShot(child, now)

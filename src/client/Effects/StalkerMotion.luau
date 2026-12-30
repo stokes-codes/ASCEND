@@ -5,6 +5,8 @@
 -- is what hits are measured from. A warning is never bent by a hit.
 local CrimsonClips = require("./CrimsonClips")
 local DepthsClips = require("./DepthsClips")
+local FallenClips = require("./FallenClips")
+local ShatteredClips = require("./ShatteredClips")
 local EnemyClips = require("./EnemyClips")
 local MotionMath = require("./MotionMath")
 
@@ -166,7 +168,7 @@ local GAITS: { [string]: Gait } = {
         motion.dim += still * 0.15 * (1 + breath)
     end },
 }
-for _, realm in { DepthsClips, CrimsonClips } do
+for _, realm in { DepthsClips, CrimsonClips, ShatteredClips, FallenClips } :: { any } do
     for name, gait in realm.GAITS do
         GAITS[name] = gait :: any
     end

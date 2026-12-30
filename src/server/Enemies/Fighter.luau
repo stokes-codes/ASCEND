@@ -18,6 +18,10 @@ export type Fighter = {
     mends: number,
     -- Somebody hit it while it held up its guard.
     struck: boolean,
+    -- The floor it broke, and since when its bond holds.
+    crack: { center: vector, radius: number, endsAt: number, nextAt: number, every: number, damage: number }?,
+    bondEndsAt: number?,
+    wounded: boolean,
 }
 
 local AGGRO_RANGE = 40
@@ -30,6 +34,16 @@ local BETWEEN_SECONDS = 0.25
 local PROWL_STEP = math.rad(40)
 -- Seconds a ring is placed ahead of somebody who runs, before the floor's own share.
 local RING_LEAD = 0.45
+-- Studs a second. A decree calls less than the first standing and more than the second walking.
+local STANDS, WALKS = 4, 6
+-- These help the others or move itself, so they never wait for the blows of the others.
+local NO_BLOW = { Mend = true, Guard = true, Bond = true, Rally = true, Blink = true }
+-- What lies on the floor, and an order, cannot be parried.
+local NO_PARRY = { Ring = true, Decree = true }
+-- A Blink aims at where the player will be after this part of the warning, but never further than this: a dodge is over soon.
+local BLINK_LEAD, BLINK_FAR = 0.8, 9
+-- Where it may come up around that place, straight behind the player first.
+local SIDES = { 0, math.pi / 2, -math.pi / 2, math.pi }
 
 local function turned(direction: vector, angle: number): vector
     local cos, sin = math.cos(angle), math.sin(angle)
@@ -52,9 +66,28 @@ local function wait(fighter: Fighter, senses: any, now: number)
     senses.body.pose(fighter.id, "Idle")
 end
 
--- When the blow falls. Healing and a guard are no blows and never waits for those of the others.
+-- Behind the player, or beside them when there is a wall or no floor. Nil when there is no room on any side.
+local function wayBehind(fighter: Fighter, senses: any, behind: number, seconds: number): vector?
+    local target = senses.target
+    if target and senses.velocity then
+        local way = vector.create(senses.velocity.x, 0, senses.velocity.z) * (seconds * BLINK_LEAD)
+        local going = target + vector.normalize(way) * math.min(vector.magnitude(way), BLINK_FAR)
+        if vector.magnitude(way) > 0.1 and senses.body.isPathClear(target, going) and senses.body.hasFloor(target, going) then
+            target = going
+        end
+    end
+    for _, side in if target then SIDES else {} do
+        local spot = target + turned(fighter.aim, side) * behind
+        if senses.body.isPathClear(target, spot) and senses.body.hasFloor(target, spot) then
+            return spot
+        end
+    end
+    return nil
+end
+
+-- When the blow falls.
 local function landsIn(move: Depths.Move): number?
-    if move.shape == "Mend" or move.shape == "Guard" then
+    if NO_BLOW[move.shape] then
         return nil
     end
     return move.windup + (if move.shape == "Line" then (move.duration :: number) / 2 else 0)
@@ -63,7 +96,7 @@ end
 local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, move: Depths.Move)
     local body = senses.body
     body.halt(fighter.id)
-    if senses.target then
+    if senses.target and not move.keepsAim then
         fighter.aim = Reach.flatDirection(pose.position, senses.target, fighter.aim)
     end
     body.face(fighter.id, fighter.aim)
@@ -74,6 +107,11 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
         local lead = if senses.pressure then senses.pressure.lead else 0
         fighter.spot = Reach.ahead(senses.target, senses.velocity, RING_LEAD, lead)
         body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
+    elseif move.shape == "Blink" then
+        fighter.spot = wayBehind(fighter, senses, move.behind :: number, move.windup)
+        if fighter.spot then
+            body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
+        end
     end
     body.pose(fighter.id, move.id)
     senses.tell(fighter.id, move.id, move.windup, fighter.spot, landsIn(move))
@@ -113,6 +151,10 @@ local function choose(fighter: Fighter, senses: any, position: vector, distance:
     for _, move in fighter.info.moves do
         if move.shape == "Mend" then
             if fighter.mends < move.most :: number and now >= (fighter.readyAt[move.id] or 0) and senses.isHurt(fighter.id, move.radius, move.share) then
+                return move
+            end
+        elseif move.shape == "Bond" or move.shape == "Rally" then
+            if now >= (fighter.readyAt[move.id] or 0) and senses.hasFriend(fighter.id, move.radius, move.shape) then
                 return move
             end
         elseif not move.follows and distance >= move.minRange and distance <= move.maxRange and now >= (fighter.readyAt[move.id] or 0)
@@ -182,7 +224,8 @@ local function turnShield(fighter: Fighter, senses: any, position: vector, secon
 end
 
 -- Whether the attack that just went off hits. A dash is checked on its way instead.
-local function strikes(fighter: Fighter, move: Depths.Move, target: vector?, position: vector): boolean
+local function strikes(fighter: Fighter, move: Depths.Move, senses: any, position: vector): boolean
+    local target: vector? = senses.target
     if not target then
         return false
     elseif move.shape == "Fan" then
@@ -191,8 +234,61 @@ local function strikes(fighter: Fighter, move: Depths.Move, target: vector?, pos
         return vector.magnitude(target - position) <= move.radius :: number
     elseif move.shape == "Ring" and fighter.spot then
         return vector.magnitude(target - fighter.spot) <= move.radius :: number
+    elseif move.shape == "Halo" then
+        local far = vector.magnitude(target - position)
+        return far >= move.inner :: number and far <= move.radius :: number
+    elseif move.shape == "Cross" then
+        return Reach.inCross(position, fighter.aim, target, move.reach :: number, move.width :: number, move.turn :: number)
+    elseif move.shape == "Decree" then
+        local speed = vector.magnitude(senses.velocity)
+        return if move.rule == "Still" then speed > STANDS else speed < WALKS
     end
     return false
+end
+
+-- What happens as a warning ends, apart from the blow itself.
+local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position: vector, now: number)
+    local body, spot = senses.body, fighter.spot
+    if spot then
+        body.ring(fighter.id, nil)
+    end
+    if move.shape == "Mend" then
+        fighter.mends += 1
+        senses.mend(fighter.id, move.radius, move.share)
+    elseif move.shape == "Bond" then
+        senses.bond(fighter.id, move.radius, move.share, move.seconds)
+        fighter.bondEndsAt, fighter.wounded = now + move.seconds :: number, false
+    elseif move.shape == "Rally" then
+        senses.rally(fighter.id, move.radius, move.seconds, move.speed, move.force)
+    elseif move.shape == "Blink" then
+        if spot then
+            body.warp(fighter.id, spot)
+        end
+    elseif move.radius then
+        body.burst(fighter.id, spot or position, move.radius)
+    end
+    local open = move.lingers
+    if open and spot then
+        fighter.crack = {
+            center = spot, radius = move.radius :: number, endsAt = now + open.seconds, nextAt = now + open.every, every = open.every, damage = open.damage,
+        }
+        body.scar(fighter.id, { center = spot, radius = move.radius, duration = open.seconds })
+    end
+    fighter.spot = nil
+end
+
+-- Whether the floor it broke burns the player now. Goes on whatever the enemy itself does.
+local function burns(fighter: Fighter, senses: any, now: number): boolean
+    local crack = fighter.crack
+    if not crack or now < crack.nextAt then
+        return false
+    elseif now >= crack.endsAt then
+        fighter.crack = nil
+        senses.body.scar(fighter.id, nil)
+        return false
+    end
+    crack.nextAt += crack.every
+    return senses.target ~= nil and vector.magnitude(senses.target - crack.center) <= crack.radius
 end
 
 -- Moves through at most one stage per step, so a stall can never skip a warning.
@@ -200,6 +296,12 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     local body, move, target = senses.body, fighter.move, senses.target
     turnShield(fighter, senses, pose.position, math.max(now - fighter.steppedAt, 0))
     fighter.steppedAt = now
+    local crack = fighter.crack
+    local burned = burns(fighter, senses, now)
+    if fighter.bondEndsAt and (fighter.wounded or now >= fighter.bondEndsAt) then
+        fighter.bondEndsAt = nil
+        senses.unbind(fighter.id)
+    end
     local hits = false
     if fighter.stage == "Dashing" and move and fighter.dashFrom and target then
         hits = Reach.passes(fighter.dashFrom, pose.position, target, move.hitRadius :: number)
@@ -211,9 +313,12 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     elseif now < fighter.stageEndsAt then
         if fighter.stage == "Waiting" then
             prowl(fighter, senses, pose)
+        elseif fighter.stage == "Warning" and move and move.tracks and target and now < fighter.stageEndsAt - move.tracks then
+            fighter.spot = target
+            body.moveRing(fighter.id, target)
         end
     elseif fighter.stage == "Warning" and move then
-        hits = strikes(fighter, move, target, pose.position)
+        hits = strikes(fighter, move, senses, pose.position)
         if move.shape == "Line" then
             enter(fighter, "Dashing", now + move.duration :: number)
             fighter.dashFrom = pose.position
@@ -223,16 +328,7 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
             -- Nobody hit it. It lowers its guard and is open.
             recover(fighter, senses, now)
         else
-            if move.shape == "Ring" then
-                body.ring(fighter.id, nil)
-            end
-            if move.shape == "Mend" then
-                fighter.mends += 1
-                senses.mend(fighter.id, move.radius, move.share)
-            elseif move.shape ~= "Fan" then
-                body.burst(fighter.id, fighter.spot or pose.position, move.radius)
-            end
-            fighter.spot = nil
+            goOff(fighter, senses, move, pose.position, now)
             afterBlow(fighter, senses, now)
         end
     elseif fighter.stage == "Dashing" then
@@ -254,7 +350,10 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     end
     -- Last, because a hit can end the encounter and remove it.
     if hits and move then
-        senses.hit(fighter.id, FloorScaling.damage(move.damage, fighter.floor), move.shape ~= "Ring")
+        senses.hit(fighter.id, FloorScaling.damage(move.damage, fighter.floor), not NO_PARRY[move.shape])
+    end
+    if burned and crack then
+        senses.hit(fighter.id, FloorScaling.damage(crack.damage, fighter.floor), false)
     end
 end
 
@@ -285,12 +384,11 @@ local function damageTaken(fighter: Fighter, position: vector, from: vector?): n
 end
 
 local function damaged(fighter: Fighter)
-    fighter.struck = isGuarding(fighter)
+    fighter.struck, fighter.wounded = isGuarding(fighter), true
 end
 
 -- What EnemyService needs of an enemy (Kinds.Kind).
-local function kind(name: string)
-    local info = Depths[name]
+local function from(info: Depths.Info)
     return table.freeze({
         isBoss = false,
         maxHealth = function(floor: number): number
@@ -301,7 +399,7 @@ local function kind(name: string)
             local fighter: Fighter = {
                 id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
                 readyAt = {}, spot = nil, dashFrom = nil, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
-                mends = 0, struck = false,
+                mends = 0, struck = false, crack = nil, bondEndsAt = nil, wounded = false,
             }
             wait(fighter, senses, now)
             return fighter
@@ -310,4 +408,8 @@ local function kind(name: string)
     })
 end
 
-return table.freeze({ kind = kind, begin = begin })
+local function kind(name: string)
+    return from(Depths[name])
+end
+
+return table.freeze({ kind = kind, from = from, begin = begin })

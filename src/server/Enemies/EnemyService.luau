@@ -25,6 +25,13 @@ export type World = {
     -- Both belong to one enemy, which has at most one of each. removeBody takes them along.
     bolt: (enemyId: string, bolt: AshCantor.Bolt?) -> (),
     ring: (enemyId: string, ring: Reach.Ring?) -> (),
+    -- Puts the ring it has somewhere else, and what a ring left on the floor.
+    moveRing: (enemyId: string, center: vector) -> (),
+    scar: (enemyId: string, scar: Reach.Ring?) -> (),
+    -- Out of one place and into another, without a way between.
+    warp: (enemyId: string, position: vector) -> (),
+    -- What another enemy does for this one, for the eye only. No `endsAt` ends it.
+    aura: (enemyId: string, name: "Bond" | "Rally", endsAt: number?, from: string?) -> (),
     burst: (enemyId: string, center: vector, radius: number) -> (),
     -- Where helpers of an encounter are about to come up. Replaces the marks before, so an empty list removes them.
     mark: (encounterId: string, archetypeId: string, marks: { Reach.Ring }) -> (),
@@ -49,10 +56,14 @@ export type Hooks = {
 }
 export type Snapshot = { enemyId: string, archetypeId: string, health: number, maxHealth: number, isBoss: boolean }
 type Slow = { multiplier: number, endsAt: number }
+-- `from` is the enemy it comes from. It ends with that one.
+type Bond = { from: string, share: number, endsAt: number }
+type Rally = { from: string, speed: number, force: number, endsAt: number }
 type Enemy = {
     id: string, archetypeId: string, kind: Kinds.Kind, health: number, maxHealth: number, brain: Kinds.Brain,
     -- A short slow lies on top of the long one.
     slow: Slow?, deepSlow: Slow?,
+    bond: Bond?, rally: Rally?,
 }
 -- What every kind can sense. HollowStalker has the narrowest list and the others add to it.
 type Senses = {
@@ -72,6 +83,11 @@ type Senses = {
     -- Whether another enemy near this one misses at least half of that share, and giving every hurt one the share back.
     isHurt: (enemyId: string, radius: number, share: number) -> boolean,
     mend: (enemyId: string, radius: number, share: number) -> (),
+    -- Whether somebody near is without what this one could do for them.
+    hasFriend: (enemyId: string, radius: number, shape: "Bond" | "Rally") -> boolean,
+    bond: (enemyId: string, radius: number, share: number, seconds: number) -> (),
+    unbind: (enemyId: string) -> (),
+    rally: (enemyId: string, radius: number, seconds: number, speed: number, force: number) -> (),
 }
 -- Helpers that are marked on the floor and not there yet.
 type Coming = { archetypeId: string, points: { vector }, at: number }
@@ -104,7 +120,7 @@ local function seededRandom(seed: number): (min: number, max: number) -> number
 end
 
 -- These warn without attacking, so they never count as an attack in the air.
-local NO_ATTACK = { StalkerRecover = true, WardenGuard = true, CantorRetreat = true, CantorRecover = true, WardenRecover = true, MenderMend = true, DuelistGuard = true }
+local NO_ATTACK = { StalkerRecover = true, WardenGuard = true, CantorRetreat = true, CantorRecover = true, WardenRecover = true, MenderMend = true, DuelistGuard = true, MortarSeal = true, BannerCadence = true }
 -- A dash is faster than this and says nothing about where the player is going.
 local TOP_SPEED = 20
 local SMOOTH_SECONDS = 0.12
@@ -135,7 +151,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         if enemy and enemy.deepSlow and now < enemy.deepSlow.endsAt then
             share = math.min(share, enemy.deepSlow.multiplier)
         end
-        world.chase(enemyId, position, speed * share)
+        local rally = if enemy then enemy.rally else nil
+        world.chase(enemyId, position, speed * share * (if rally then rally.speed else 1))
     end
 
     -- Prefers an unused point away from the player, else the unused point farthest from them.
@@ -244,11 +261,29 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         world.mark(encounter.id, archetypeId, marks)
     end
 
+    -- Ends what `from` does for the others, or whatever has run out when there is no `from`.
+    local function release(encounter: Encounter, name: "Bond" | "Rally", from: string?)
+        local now = world.now()
+        for _, enemy in encounter.enemies do
+            local held: any = if name == "Bond" then enemy.bond else enemy.rally
+            if held and (if from then held.from == from else now >= held.endsAt) then
+                if name == "Bond" then
+                    enemy.bond = nil
+                else
+                    enemy.rally = nil
+                end
+                world.aura(enemy.id, name, nil)
+            end
+        end
+    end
+
     local function kill(encounter: Encounter, enemyId: string)
         local enemy, index = findEnemy(encounter, enemyId)
         table.remove(encounter.enemies, index)
         encounterOf[enemyId] = nil
         world.removeBody(enemyId, true)
+        release(encounter, "Bond", enemyId)
+        release(encounter, "Rally", enemyId)
         -- Whatever a boss called up falls with it.
         if enemy and enemy.kind.isBoss then
             dropComing(encounter)
@@ -263,8 +298,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         end
     end
 
-    -- A healer does nothing for itself, for others of its kind or for a boss. Otherwise two of them never fall.
-    local function hurtNear(healerId: string, radius: number): { Enemy }
+    -- A helper does nothing for itself, for others of its kind or for a boss. Otherwise two of them never fall.
+    local function friendsNear(healerId: string, radius: number): { Enemy }
         local found: { Enemy } = {}
         local encounter, pose = encounterOf[healerId], world.getPose(healerId)
         local healer = if encounter then findEnemy(encounter, healerId) else nil
@@ -272,9 +307,18 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             return found
         end
         for _, enemy in encounter.enemies do
-            local at = if enemy.health < enemy.maxHealth and enemy.archetypeId ~= healer.archetypeId and not enemy.kind.isBoss
+            local at = if enemy.archetypeId ~= healer.archetypeId and not enemy.kind.isBoss
                 then world.getPose(enemy.id) else nil
             if at and vector.magnitude(at.position - pose.position) <= radius then
+                table.insert(found, enemy)
+            end
+        end
+        return found
+    end
+    local function hurtNear(healerId: string, radius: number): { Enemy }
+        local found: { Enemy } = {}
+        for _, enemy in friendsNear(healerId, radius) do
+            if enemy.health < enemy.maxHealth then
                 table.insert(found, enemy)
             end
         end
@@ -342,8 +386,11 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             end,
             hit = function(enemyId: string, amount: number, canParry: boolean)
                 -- Two hits can land in one step, and the first may have ended the encounter.
-                if encounterOf[enemyId] then
-                    hooks.hitTarget(encounterId, amount, enemyId, canParry)
+                local encounter = encounterOf[enemyId]
+                local enemy = if encounter then findEnemy(encounter, enemyId) else nil
+                if enemy then
+                    local force = if enemy.rally then enemy.rally.force else 1
+                    hooks.hitTarget(encounterId, if force == 1 then amount else math.round(amount * force), enemyId, canParry)
                 end
             end,
             summon = function(enemyId: string, archetypeId: string, count: number)
@@ -363,6 +410,39 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             mend = function(enemyId: string, radius: number, share: number)
                 for _, enemy in hurtNear(enemyId, radius) do
                     enemy.health = math.min(enemy.maxHealth, enemy.health + math.round(enemy.maxHealth * share))
+                end
+            end,
+            hasFriend = function(enemyId: string, radius: number, shape: "Bond" | "Rally"): boolean
+                for _, enemy in friendsNear(enemyId, radius) do
+                    if (if shape == "Bond" then enemy.bond else enemy.rally) == nil then
+                        return true
+                    end
+                end
+                return false
+            end,
+            -- The one with the most health left, because it will be there the longest.
+            bond = function(enemyId: string, radius: number, share: number, seconds: number)
+                local best: Enemy? = nil
+                for _, enemy in friendsNear(enemyId, radius) do
+                    if not enemy.bond and (not best or enemy.health > best.health) then
+                        best = enemy
+                    end
+                end
+                if best then
+                    best.bond = { from = enemyId, share = share, endsAt = world.now() + seconds }
+                    world.aura(best.id, "Bond", world.now() + seconds, enemyId)
+                end
+            end,
+            unbind = function(enemyId: string)
+                local encounter = encounterOf[enemyId]
+                if encounter then
+                    release(encounter, "Bond", enemyId)
+                end
+            end,
+            rally = function(enemyId: string, radius: number, seconds: number, speed: number, force: number)
+                for _, enemy in friendsNear(enemyId, radius) do
+                    enemy.rally = { from = enemyId, speed = speed, force = force, endsAt = world.now() + seconds }
+                    world.aura(enemy.id, "Rally", world.now() + seconds, enemyId)
                 end
             end,
         }
@@ -418,6 +498,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             end
         end
         watchTarget(encounter, now)
+        release(encounter, "Bond")
+        release(encounter, "Rally")
         for _, enemy in table.clone(encounter.enemies) do
             -- A callback may have cleared this encounter or killed this enemy.
             if encounterOf[enemy.id] == encounter then
@@ -457,6 +539,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         end
         local pose = world.getPose(enemyId)
         local share = if pose then enemy.kind.damageTaken(enemy.brain, pose.position, from) else 1
+        share *= if enemy.bond then enemy.bond.share else 1
         enemy.health = math.max(0, enemy.health - (if share == 1 then amount else math.round(amount * share)))
         if enemy.health > 0 then
             enemy.kind.damaged(enemy.brain, enemy.health)
