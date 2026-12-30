@@ -17,6 +17,11 @@ local BODIES: { [string]: { tall: number, legs: { string }, weaponOn: string? } 
     CinderHound = { tall = 3.44, legs = { "FrontLeftLeg", "FrontRightLeg", "BackLeftLeg", "BackRightLeg" } },
     IroncladFlayer = { tall = 8.05, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
     AshBellCantor = { tall = 7.17, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    SootCleaver = { tall = 6.38, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    -- Its bowls hang on the yoke across its shoulders.
+    BrazierAcolyte = { tall = 6.97, legs = { "LeftLeg", "RightLeg" }, weaponOn = "Torso" },
+    GrateBulwark = { tall = 7.18, legs = { "LeftLeg", "RightLeg" } },
+    SlagSower = { tall = 6, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
 }
 for name, want in BODIES do
     local plan = BodyPlans[name]

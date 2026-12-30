@@ -24,8 +24,13 @@ local POSES = {
     CinderHound = { "Idle", "HoundPounce", "HoundBite", "HoundRecover", "Stagger" },
     IroncladFlayer = { "Idle", "FlayerLeft", "FlayerRight", "FlayerWhirl", "FlayerCharge", "FlayerRecover" },
     AshBellCantor = { "Idle", "BellKnell", "BellToll", "BellRecover", "Stagger" },
+    SootCleaver = { "Idle", "CleaverChop", "CleaverDrag", "CleaverRecover", "Stagger" },
+    BrazierAcolyte = { "Idle", "AcolyteCoals", "AcolyteCoalsAgain", "AcolytePour", "AcolyteRecover", "Stagger" },
+    GrateBulwark = { "Idle", "BulwarkShove", "BulwarkSlam", "BulwarkRecover" },
+    SlagSower = { "Idle", "SowerSlag", "SowerScoop", "SowerRecover", "Stagger" },
 }
-local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6, SentinelShardling = 2.9, CinderHound = 3.1, IroncladFlayer = 8.05, AshBellCantor = 7.17 }
+local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6, SentinelShardling = 2.9, CinderHound = 3.1, IroncladFlayer = 8.05, AshBellCantor = 7.17,
+    SootCleaver = 6.38, BrazierAcolyte = 6.97, GrateBulwark = 7.18, SlagSower = 6 }
 
 for kind in Kinds do
     local plan = BodyPlans[kind]

@@ -13,6 +13,7 @@ local function arm(raise: number, spread: number): Arm
     return { raise = raise, spread = spread }
 end
 local NONE = arm(0, 0)
+local SHIELD = { "ShieldGlow" }
 local WEAPON, SECOND, BOTH = { "WeaponGlow" }, { "SecondGlow" }, { "WeaponGlow", "SecondGlow" }
 
 local poses: { [string]: any } = {
@@ -29,5 +30,22 @@ local poses: { [string]: any } = {
     BellToll = pose(22, 0, 0.3, arm(62, 70), arm(16, 16), WEAPON),
     BellKnell = pose(8, 0, 0.3, arm(92, -18), arm(90, -8), WEAPON),
     BellRecover = pose(-26, 0.3, 0.16, arm(20, 10), arm(16, 8)),
+
+    CleaverChop = pose(12, 0, 0.28, arm(60, -10), arm(150, 4), WEAPON, 10),
+    CleaverDrag = pose(-14, 0.5, 0.24, arm(40, 10), arm(24, 60), WEAPON, 14),
+    CleaverRecover = pose(-30, 0.5, 0.16, arm(-10, 20), arm(20, 6), nil, 10),
+
+    AcolyteCoals = pose(8, 0, 0.28, arm(24, 24), arm(-16, 24), WEAPON),
+    AcolyteCoalsAgain = pose(8, 0, 0.2, arm(-16, 24), arm(24, 24), SECOND),
+    AcolytePour = pose(20, 0, 0.3, arm(40, 46), arm(40, 46), BOTH),
+    AcolyteRecover = pose(-24, 0.3, 0.16, arm(10, 14), arm(10, 14)),
+
+    BulwarkShove = pose(10, 0.4, 0.25, arm(-18, 8), arm(-30, 20), SHIELD, 12),
+    BulwarkSlam = pose(16, 0, 0.28, arm(118, -10), arm(70, 0), SHIELD, 12),
+    BulwarkRecover = pose(-24, 0.6, 0.18, arm(20, 0), arm(-20, 24), nil, 14),
+
+    SowerSlag = pose(6, 0.2, 0.3, arm(30, 20), arm(-16, 14), WEAPON),
+    SowerScoop = pose(-10, 0.4, 0.2, arm(-10, 30), arm(34, -24), WEAPON, 12),
+    SowerRecover = pose(-18, 0.3, 0.14, arm(-6, 20), arm(24, 8)),
 }
 return table.freeze(poses)

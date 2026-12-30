@@ -122,9 +122,13 @@ local kinds: { [string]: Kind } = {
     VaultWarden = table.freeze(warden) :: any,
     HollowSentinel = table.freeze(sentinel) :: any,
     SentinelShardling = table.freeze(shardling) :: any,
-    -- Floors 6 to 25. The other four of DepthsTuning join when they have a body.
+    -- Floors 6 to 25.
     CinderHound = Fighter.kind("CinderHound") :: any,
     IroncladFlayer = Fighter.kind("IroncladFlayer") :: any,
     AshBellCantor = Fighter.kind("AshBellCantor") :: any,
+    SootCleaver = Fighter.kind("SootCleaver") :: any,
+    BrazierAcolyte = Fighter.kind("BrazierAcolyte") :: any,
+    GrateBulwark = Fighter.kind("GrateBulwark") :: any,
+    SlagSower = Fighter.kind("SlagSower") :: any,
 }
 return table.freeze(kinds)

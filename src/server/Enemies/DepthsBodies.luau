@@ -1,6 +1,6 @@
 --!strict
 -- Bodies of the first enemies of Floors 6 to 25. BodyPlans explains the fields. Every place and size is measured from
--- Gemini's built models (ART-07 V2, 75d60c8), whose left is our right because they are turned to face -Z.
+-- Gemini's built models (ART-07 V2, 75d60c8 and 50b22a2), whose left is our right because they are turned to face -Z.
 local IRON, HORN, GLOW_AT_REST = { 92, 88, 98 }, { 150, 134, 112 }, { 58, 54, 66 }
 
 local hound = {
@@ -66,4 +66,91 @@ local bell = {
     tellColor = { 255, 50, 205 }, tellCore = { 255, 205, 242 },
 }
 
-return table.freeze({ CinderHound = hound, IroncladFlayer = flayer, AshBellCantor = bell })
+local cleaver = {
+    height = 3.2, root = { 2.4, 2.8, 1.6 }, hip = -1.12, shoulder = { 1.37, 1.6 }, armLength = 2.8, legLength = 2.08, legOffset = 0.64,
+    agentRadius = 2.5,
+    limbs = {
+        Torso = { at = { 0, -0.16, 0.05 }, size = { 2.48, 3.9, 1.95 } },
+        Head = { at = { 0.04, 2.35, -0.22 }, size = { 1.07, 1.66, 1.23 } },
+        Chest = { at = { -0.02, 0.28, -0.72 }, size = { 0.65, 0.64, 0.39 } },
+        RightArm = { at = { 1.4, 0.44, -0.3 }, size = { 1.3, 2.47, 1.76 } },
+        LeftArm = { at = { -1.34, -0.07, -0.4 }, size = { 1.07, 3.2, 1.8 } },
+        RightLeg = { at = { 0.64, -2.16, 0.08 }, size = { 0.81, 2.08, 0.97 } },
+        LeftLeg = { at = { -0.64, -2.15, -0.24 }, size = { 0.81, 2.1, 1.13 } },
+    },
+    decor = {
+        { name = "Weapon", limb = "RightArm", at = { 1.46, -0.78, -2.26 }, size = { 0.36, 2.36, 3.32 }, color = IRON, material = "CorrodedMetal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.5, -1.56, -2.84 }, size = { 0.24, 1.04, 2.28 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 62, 56, 58 }, chestColor = { 226, 60, 30 }, material = "Fabric",
+    tellColor = { 165, 0, 125 }, tellCore = { 255, 190, 238 },
+}
+
+-- Its bowls hang on the yoke, so they swing when it turns or bows.
+local acolyte = {
+    height = 3.45, root = { 2, 2.4, 1.2 }, hip = -1.98, shoulder = { 1.19, 1.45 }, armLength = 1.4, legLength = 1.47, legOffset = 0.43,
+    agentRadius = 2.5,
+    limbs = {
+        Torso = { at = { -0.11, -0.57, 0.06 }, size = { 2.12, 4.64, 1.72 } },
+        Head = { at = { 0, 2.57, -0.2 }, size = { 1.34, 1.89, 1 } },
+        Chest = { at = { -0.01, 0.57, -0.53 }, size = { 0.53, 0.56, 0.37 } },
+        RightArm = { at = { 1.19, 0.76, -0.28 }, size = { 1.21, 1.39, 0.91 } },
+        LeftArm = { at = { -1.19, 0.76, -0.27 }, size = { 1.21, 1.39, 0.92 } },
+        RightLeg = { at = { 0.43, -2.72, -0.18 }, size = { 0.4, 1.47, 0.76 } },
+        LeftLeg = { at = { -0.43, -2.72, -0.18 }, size = { 0.4, 1.47, 0.76 } },
+    },
+    decor = {
+        { name = "Yoke", limb = "Torso", at = { 0, 1.54, 0.45 }, size = { 4.98, 2.18, 0.81 }, color = HORN, material = "Wood" },
+        { name = "Weapon", limb = "Torso", at = { 2.02, 0.81, 0.05 }, size = { 1.45, 2.57, 1.45 }, color = IRON, material = "Metal" },
+        { name = "WeaponGlow", limb = "Torso", at = { 2.02, 1.1, -0.02 }, size = { 0.96, 1.18, 0.96 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "SecondWeapon", limb = "Torso", at = { -2.02, 0.81, 0.05 }, size = { 1.45, 2.57, 1.45 }, color = IRON, material = "Metal" },
+        { name = "SecondGlow", limb = "Torso", at = { -2.02, 1.1, -0.02 }, size = { 0.96, 1.18, 0.96 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 60, 54, 72 }, chestColor = { 120, 90, 230 }, material = "Fabric",
+    tellColor = { 30, 70, 255 }, tellCore = { 190, 215, 255 },
+}
+
+local bulwark = {
+    height = 3.6, root = { 3, 3, 2 }, hip = -1.47, shoulder = { 1.85, 1.96 }, armLength = 2.7, legLength = 2.13, legOffset = 0.82,
+    agentRadius = 3,
+    limbs = {
+        Torso = { at = { 0, 0.25, 0.03 }, size = { 3.17, 4.8, 2.66 } },
+        Head = { at = { 0, 2.7, -0.12 }, size = { 1.48, 1.76, 1.44 } },
+        Chest = { at = { -0.02, 0.35, -0.9 }, size = { 0.76, 0.78, 0.43 } },
+        RightArm = { at = { 1.85, 0.54, -0.51 }, size = { 1.52, 2.85, 2.38 } },
+        LeftArm = { at = { -1.85, 0.72, -0.25 }, size = { 1.52, 2.49, 1.85 } },
+        RightLeg = { at = { 0.82, -2.53, -0.12 }, size = { 1.05, 2.13, 1.32 } },
+        LeftLeg = { at = { -0.82, -2.53, -0.12 }, size = { 1.05, 2.13, 1.32 } },
+    },
+    decor = {
+        { name = "Shield", limb = "LeftArm", at = { -1.98, 0.07, -1.32 }, size = { 2.9, 6.75, 0.72 }, color = IRON, material = "Metal" },
+        { name = "ShieldGlow", limb = "LeftArm", at = { -1.98, -0.73, -1.39 }, size = { 2.92, 4.69, 0.5 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 62, 78, 84 }, chestColor = { 60, 150, 210 }, material = "CorrodedMetal",
+    tellColor = { 205, 255, 245 }, tellCore = { 244, 255, 252 },
+}
+
+local sower = {
+    height = 3, root = { 2.2, 2.6, 1.6 }, hip = -1, shoulder = { 1.25, 1.55 }, armLength = 2.1, legLength = 2, legOffset = 0.56,
+    agentRadius = 2.5,
+    limbs = {
+        Torso = { at = { 0, 0.56, 0.5 }, size = { 2.12, 4.8, 2.6 } },
+        Head = { at = { 0, 2.27, -0.26 }, size = { 1.56, 1.45, 1.71 } },
+        Chest = { at = { -0.02, 0.25, -0.65 }, size = { 0.61, 0.54, 0.41 } },
+        RightArm = { at = { 1.27, 0.63, -0.37 }, size = { 1.02, 1.91, 1.57 } },
+        LeftArm = { at = { -1.24, 0.32, -0.77 }, size = { 0.89, 2.41, 2.29 } },
+        RightLeg = { at = { 0.56, -2, -0.31 }, size = { 0.59, 2.01, 1.04 } },
+        LeftLeg = { at = { -0.57, -2, 0.14 }, size = { 0.61, 1.99, 0.86 } },
+    },
+    decor = {
+        { name = "Weapon", limb = "RightArm", at = { 1.46, -0.39, -2.46 }, size = { 1.69, 1.25, 4.12 }, color = IRON, material = "Metal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.4, -0.39, -3.67 }, size = { 1.28, 0.66, 1.87 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 74, 64, 54 }, chestColor = { 240, 90, 30 }, material = "Fabric",
+    tellColor = { 80, 225, 40 }, tellCore = { 215, 255, 200 },
+}
+
+return table.freeze({
+    CinderHound = hound, IroncladFlayer = flayer, AshBellCantor = bell, SootCleaver = cleaver, BrazierAcolyte = acolyte,
+    GrateBulwark = bulwark, SlagSower = sower,
+})

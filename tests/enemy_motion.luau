@@ -28,6 +28,10 @@ local KINDS: { [string]: { speed: number, recover: string } } = {
     CinderHound = { speed = Depths.CinderHound.moveSpeed / 0.617, recover = "HoundRecover" },
     IroncladFlayer = { speed = Depths.IroncladFlayer.moveSpeed / 1.367, recover = "FlayerRecover" },
     AshBellCantor = { speed = Depths.AshBellCantor.moveSpeed / 1.183, recover = "BellRecover" },
+    SootCleaver = { speed = Depths.SootCleaver.moveSpeed / 1.067, recover = "CleaverRecover" },
+    BrazierAcolyte = { speed = Depths.BrazierAcolyte.moveSpeed / 1.15, recover = "AcolyteRecover" },
+    GrateBulwark = { speed = Depths.GrateBulwark.moveSpeed / 1.2, recover = "BulwarkRecover" },
+    SlagSower = { speed = Depths.SlagSower.moveSpeed, recover = "SowerRecover" },
 }
 -- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
 local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
@@ -51,6 +55,15 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     FlayerCharge = { kind = "IroncladFlayer", windup = 0.85, lands = 0, rest = 0.45 + 1 },
     BellKnell = { kind = "AshBellCantor", windup = 1.1, lands = 0, rest = 0.7 },
     BellToll = { kind = "AshBellCantor", windup = 1.1, lands = 0, rest = 0.7 },
+    CleaverChop = { kind = "SootCleaver", windup = 0.95, lands = 0, rest = 0.9 },
+    CleaverDrag = { kind = "SootCleaver", windup = 0.7, lands = 0, rest = 0.9 },
+    AcolyteCoals = { kind = "BrazierAcolyte", windup = 0.95, lands = 0, rest = 0.6 },
+    AcolyteCoalsAgain = { kind = "BrazierAcolyte", windup = 0.7, lands = 0, rest = 0.6 },
+    AcolytePour = { kind = "BrazierAcolyte", windup = 0.9, lands = 0, rest = 0.6 },
+    BulwarkShove = { kind = "GrateBulwark", windup = 0.75, lands = 0, rest = 0.28 + 1.1 },
+    BulwarkSlam = { kind = "GrateBulwark", windup = 0.85, lands = 0, rest = 1.1 },
+    SowerSlag = { kind = "SlagSower", windup = 1, lands = 0, rest = 0.4 },
+    SowerScoop = { kind = "SlagSower", windup = 0.65, lands = 0, rest = 0.4 },
 }
 
 local failures: { string } = {}
@@ -220,6 +233,12 @@ test("the enemies of the depths move like what they are", function()
     check(range(flayer, "leftArm") > 30 and range(flayer, "roll") > 8, "the Flayer swings its flails as it walks")
     check(range(bell, "leftLeg") < 34 and range(bell, "headRoll") > 12, "the Bell Cantor shuffles and its bell swings")
     check(average(bell, "rise") < 0.1, "the Bell Cantor does not float like the Ash Cantor")
+    local cleaver, acolyte, bulwark, sower = walk("SootCleaver"), walk("BrazierAcolyte"), walk("GrateBulwark"), walk("SlagSower")
+    check(range(cleaver, "leftLeg") - range(cleaver, "rightLeg") > 10, "the Cleaver limps on the side of its weapon")
+    check(average(cleaver, "rightTwist") < -90, "the Cleaver drags its blade behind it")
+    check(range(acolyte, "roll") > 10 and range(acolyte, "leftLeg") < 46, "the Acolyte's yoke swings over short steps")
+    check(average(bulwark, "yaw") < -8 and range(bulwark, "leftArm") < 14, "the Bulwark keeps its grate in front of it")
+    check(range(sower, "yaw") > 14, "the Sower swings its ladle from side to side")
 end)
 
 -- A Hound has no arms: only its body, head and legs show.
@@ -238,7 +257,7 @@ test("a Hound's attacks show on the parts it has", function()
 end)
 
 test("legs swing in turn, and steps follow the distance covered", function()
-    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer" } do
+    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer", "SootCleaver", "BrazierAcolyte", "GrateBulwark", "SlagSower" } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end
@@ -451,7 +470,8 @@ test("the motion table is used again, and every enemy has its own", function()
 end)
 
 test("a heavy step is reported once, for the dust", function()
-    for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false, IroncladFlayer = true, CinderHound = false } :: { [string]: boolean } do
+    for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false, IroncladFlayer = true, CinderHound = false,
+        GrateBulwark = true, SootCleaver = false, BrazierAcolyte = false, SlagSower = false } :: { [string]: boolean } do
         local steps = 0
         for _, frame in walk(kind) do
             if frame.footfall ~= 0 then
