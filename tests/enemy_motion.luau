@@ -36,6 +36,9 @@ local KINDS: { [string]: { speed: number, recover: string } } = {
     MothVesper = { speed = Depths.MothVesper.moveSpeed, recover = "MothRecover" },
     RelicPhalanx = { speed = Depths.RelicPhalanx.moveSpeed / 1.217, recover = "PhalanxRecover" },
     CinderScribe = { speed = Depths.CinderScribe.moveSpeed / 1.183, recover = "ScribeRecover" },
+    CenserWarden = { speed = Depths.CenserWarden.moveSpeed / 1.15, recover = "CenserRecover" },
+    ChoirMender = { speed = Depths.ChoirMender.moveSpeed / 1.167, recover = "MenderRecover" },
+    FurnacePrecentor = { speed = Depths.FurnacePrecentor.moveSpeed / 1.583, recover = "PrecentorRecover" },
 }
 -- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
 local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
@@ -79,6 +82,16 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     ScribeVerseAgain = { kind = "CinderScribe", windup = 0.55, lands = 0, rest = 0.6 },
     ScribeVerseLast = { kind = "CinderScribe", windup = 0.7, lands = 0, rest = 0.6 },
     ScribeLine = { kind = "CinderScribe", windup = 0.85, lands = 0, rest = 0.6 },
+    CenserSwing = { kind = "CenserWarden", windup = 1, lands = 0, rest = 0.85 },
+    CenserCast = { kind = "CenserWarden", windup = 0.8, lands = 0, rest = 0.85 },
+    CenserDrag = { kind = "CenserWarden", windup = 0.5, lands = 0, rest = 0.85 },
+    MenderMend = { kind = "ChoirMender", windup = 1.4, lands = 0, rest = 0.7 },
+    MenderNote = { kind = "ChoirMender", windup = 0.95, lands = 0, rest = 0.7 },
+    MenderChord = { kind = "ChoirMender", windup = 0.7, lands = 0, rest = 0.7 },
+    PrecentorSweep = { kind = "FurnacePrecentor", windup = 0.9, lands = 0, rest = 1 },
+    PrecentorReturn = { kind = "FurnacePrecentor", windup = 0.55, lands = 0, rest = 1 },
+    PrecentorOrgan = { kind = "FurnacePrecentor", windup = 1.3, lands = 0, rest = 1 },
+    PrecentorSermon = { kind = "FurnacePrecentor", windup = 1, lands = 0, rest = 1 },
 }
 
 local failures: { string } = {}
@@ -259,6 +272,10 @@ test("the enemies of the depths move like what they are", function()
     check(average(moth, "rise") > 0.3 and range(moth, "leftSpread") > 40 and range(moth, "leftLeg") < 12, "the Moth flies on its wings")
     check(average(phalanx, "leftArm") > 35 and range(phalanx, "leftArm") < 10 and range(phalanx, "roll") < 5, "the Phalanx marches straight behind its shields")
     check(average(scribe, "head") > 14 and range(scribe, "rightArm") < 10 and range(scribe, "leftArm") < 10, "the Scribe reads while it walks")
+    local censer, mender, precentor = walk("CenserWarden"), walk("ChoirMender"), walk("FurnacePrecentor")
+    check(range(censer, "rightArm") > 24 and range(censer, "leftArm") < 8, "the Warden's censer swings as it walks, and nothing else")
+    check(range(mender, "leftLeg") < 26 and range(mender, "rightArm") < 8 and average(mender, "rightArm") > 50, "the Mender prays while it walks")
+    check(range(precentor, "rightArm") > 14 and math.abs(average(precentor, "pitch")) < 8 and range(precentor, "leftLeg") > 30, "the Precentor strides upright and plants its crozier")
 end)
 
 -- A Hound has no arms: only its body, head and legs show.
@@ -278,7 +295,7 @@ end)
 
 test("legs swing in turn, and steps follow the distance covered", function()
     for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer", "SootCleaver", "BrazierAcolyte", "GrateBulwark", "SlagSower",
-        "KilnReaver", "RelicPhalanx", "CinderScribe" } do
+        "KilnReaver", "RelicPhalanx", "CinderScribe", "CenserWarden", "ChoirMender", "FurnacePrecentor" } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end
@@ -493,7 +510,8 @@ end)
 test("a heavy step is reported once, for the dust", function()
     for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false, IroncladFlayer = true, CinderHound = false,
         GrateBulwark = true, SootCleaver = false, BrazierAcolyte = false, SlagSower = false,
-        KilnReaver = true, MothVesper = false, RelicPhalanx = false, CinderScribe = false } :: { [string]: boolean } do
+        KilnReaver = true, MothVesper = false, RelicPhalanx = false, CinderScribe = false,
+        CenserWarden = false, ChoirMender = false, FurnacePrecentor = true } :: { [string]: boolean } do
         local steps = 0
         for _, frame in walk(kind) do
             if frame.footfall ~= 0 then

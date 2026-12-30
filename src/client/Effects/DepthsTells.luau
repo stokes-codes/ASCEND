@@ -342,6 +342,101 @@ local function make(kit: any): ({ [string]: Drawing }, { [string]: Drawing }, Dr
             end
         end,
 
+        CenserSwing = function(act)
+            kit.charge(act, "WeaponGlow", 60, 1.4, effects.FIRE)
+            return nothing, nothing
+        end,
+        -- The chain shoots out, link after link, and the censer bursts at its end.
+        CenserCast = function(act)
+            local scene = act.scene
+            local area = shapes.fan(scene, act.frame, act.reach, act.degrees)
+            kit.charge(act, "WeaponGlow", 50, 1.2, effects.FIRE)
+            return area.show, function()
+                area.strike()
+                shapes.beam(scene, kit.ahead(act, 1, 2.6), kit.ahead(act, act.reach - 1, 1), 0.4, 0.3)
+                local at = kit.ahead(act, act.reach - 2, 0)
+                effects.after(scene, 0.05, function()
+                    shapes.shock(scene, at, 3.4, 0.3, 0.7)
+                    kit.dust(scene, at, 18, 3.4, 16)
+                    effects.burst(scene, at + Vector3.yAxis, {
+                        texture = effects.FIRE, count = 20, size = 1.1, speed = 18, life = 0.5, spread = 70, direction = Vector3.yAxis,
+                    })
+                    kit.quake(at, 14, 0.4)
+                end)
+            end
+        end,
+        -- The smoke is pulled back with the chain, from the far edge to its feet.
+        CenserDrag = function(act)
+            local scene, half = act.scene, act.degrees / 2
+            local area = shapes.fan(scene, act.frame, act.reach, act.degrees)
+            kit.charge(act, "WeaponGlow", 60, 1.2, effects.FIRE)
+            return area.show, function()
+                area.strike()
+                for index = 0, 2 do
+                    effects.after(scene, 0.035 * index, function()
+                        shapes.slash(scene, act.frame, {
+                            radius = act.reach - 3 * index, thickness = 1.7, from = -half, to = half, height = 1.4, tilt = 5, seconds = 0.09, linger = 0.26,
+                        })
+                    end)
+                end
+                kit.dust(scene, kit.ahead(act, act.reach * 0.5, 0), 20, 3, 14)
+            end
+        end,
+
+        -- No danger, so nothing on the floor: light runs up the harp and rises from it.
+        MenderMend = function(act)
+            local scene = act.scene
+            kit.charge(act, "WeaponGlow", 80, 0.7, effects.GLINT)
+            return nothing, function()
+                local at = act.frame.Position
+                shapes.pillar(scene, at, 1.4, 16, 0.6)
+                effects.flash(scene, at + Vector3.yAxis * 6, 22, 2, 0.5)
+                effects.burst(scene, at + Vector3.yAxis * 6, {
+                    texture = effects.GLINT, count = 60, size = 0.7, speed = 14, life = 1.2, spread = 180, direction = Vector3.yAxis,
+                })
+            end
+        end,
+        MenderNote = function(act)
+            kit.charge(act, "WeaponGlow", 45, 0.5, effects.GLINT)
+            return nothing, nothing
+        end,
+        -- A scream: waves run away from its mouth, each one wider.
+        MenderChord = function(act)
+            local scene, half = act.scene, act.degrees / 2
+            local area = shapes.fan(scene, act.frame, act.reach, act.degrees)
+            kit.charge(act, "WeaponGlow", 60, 0.6, effects.GLINT)
+            return area.show, function()
+                area.strike()
+                for wave = 1, 3 do
+                    effects.after(scene, 0.05 * (wave - 1), function()
+                        shapes.slash(scene, act.frame, {
+                            radius = act.reach * wave / 3, thickness = 0.5 + 0.2 * wave, from = half, to = -half, height = 3.4 - 0.5 * wave, tilt = 0,
+                            seconds = 0.05, linger = 0.24,
+                        })
+                    end)
+                end
+                kit.quake(act.frame.Position, 14, 0.4)
+            end
+        end,
+
+        -- A wide cut with fire falling from it.
+        PrecentorSweep = function(act)
+            return swing(act, "WeaponGlow", -1, 5, 2.4)
+        end,
+        PrecentorReturn = function(act)
+            return swing(act, "WeaponGlow", 1, -7, 3)
+        end,
+        PrecentorOrgan = function(act)
+            for _, pipe in { "SecondGlow", "LeftPipeGlow", "RightPipeGlow" } do
+                kit.charge(act, pipe, 60, 1.6, effects.FIRE)
+            end
+            return nothing, nothing
+        end,
+        PrecentorSermon = function(act)
+            kit.charge(act, "SecondGlow", 70, 1.4, effects.FIRE)
+            return nothing, nothing
+        end,
+
         -- The signs lie on the floor, not at its hand.
         ScribeVerse = function(act)
             kit.charge(act, "WeaponGlow", 40, 0.5, effects.GLINT)
@@ -541,7 +636,92 @@ local function make(kit: any): ({ [string]: Drawing }, { [string]: Drawing }, Dr
             kit.quake(center, act.reach * 1.6, 0.3)
         end
     end
+    -- The censer flies once around, with its smoke behind it.
+    local function smoke(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        return area.show, function()
+            area.strike()
+            for step = 0, 5 do
+                effects.after(scene, 0.025 * step, function()
+                    local turn = act.frame * CFrame.Angles(0, math.rad(60 - 60 * step), 0)
+                    shapes.slash(scene, turn, {
+                        radius = act.reach, thickness = 2, from = 34, to = -34, height = 1.6, tilt = 0, seconds = 0.05, linger = 0.34,
+                    })
+                    kit.dust(scene, (turn * CFrame.new(0, 0.5, -act.reach * 0.75)).Position, 7, 3.6, 9)
+                end)
+            end
+            kit.quake(center, act.reach * 2, 0.5)
+        end
+    end
+    -- Rings of sound that close in on the spot and jump out again.
+    local function note(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        local sign = shapes.star(scene, center, act.reach * 0.55, 9, 1, 0.14, 0.3)
+        shapes.spin(scene, sign, center, 1.6)
+        return area.show, function()
+            area.strike()
+            effects.fadeAll(sign, 0.2)
+            for wave = 0, 1 do
+                effects.after(scene, wave * 0.08, function()
+                    shapes.shock(scene, center, act.reach * (0.7 + 0.3 * wave), 0.3, 0.45)
+                end)
+            end
+            shapes.pillar(scene, center, 0.7, 9, 0.35)
+            effects.burst(scene, center + Vector3.yAxis, {
+                texture = effects.GLINT, count = 26, size = 0.6, speed = 17, life = 0.6, spread = 60, direction = Vector3.yAxis,
+            })
+        end
+    end
+    -- The pipes of an organ shoot out of the floor all around, the tallest at its back.
+    local function organ(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        return area.show, function()
+            area.strike()
+            for pipe = 0, 15 do
+                local angle = math.rad(22.5 * pipe)
+                effects.after(scene, 0.012 * math.min(pipe, 16 - pipe), function()
+                    local out = (act.frame * CFrame.Angles(0, angle, 0)).LookVector
+                    local tall = 9 - 5 * math.cos(angle)
+                    shapes.pillar(scene, center + out * act.reach * 0.86, 0.9, tall, 0.45)
+                    shapes.pillar(scene, center + out * act.reach * 0.5, 0.6, tall * 0.7, 0.35)
+                end)
+            end
+            shapes.shock(scene, center, act.reach, 0.36, 1.2)
+            effects.flash(scene, center + Vector3.yAxis * 4, 30, 3.4, 0.45)
+            kit.quake(center, act.reach * 2, 1)
+        end
+    end
+    -- A nave of light: a cross on the floor, and fire that comes down along it.
+    local function sermon(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        local cross = shapes.star(scene, center, act.reach * 0.9, 4, 2, 0.3, 0.35)
+        falling(act, 26)
+        return area.show, function()
+            area.strike()
+            effects.fadeAll(cross, 0.4)
+            shapes.pillar(scene, center, act.reach * 0.3, 22, 0.5)
+            shapes.shock(scene, center, act.reach, 0.34, 1)
+            for arm = 0, 3 do
+                local out = CFrame.Angles(0, math.rad(90 * arm), 0).LookVector
+                for step = 1, 3 do
+                    effects.after(scene, 0.03 * step, function()
+                        effects.burst(scene, center + out * act.reach * 0.28 * step + Vector3.yAxis * 0.4, {
+                            texture = effects.FIRE, count = 7, size = 1.2, speed = 12, life = 0.45, spread = 25, direction = Vector3.yAxis,
+                        })
+                    end)
+                end
+            end
+            shapes.rubble(scene, center, 8, act.reach * 0.5, 16)
+            effects.flash(scene, center + Vector3.yAxis * 3, 22, 3, 0.4)
+            kit.quake(center, act.reach * 2, 0.7)
+        end
+    end
     local rings: { [string]: Drawing } = {
+        CenserSwing = smoke, ChoirMender = note, PrecentorOrgan = organ, FurnacePrecentor = sermon,
         KilnReaver = erupt, MothDust = dust, CinderScribe = verse,
         FlayerWhirl = whirl, IroncladFlayer = whirl, BellToll = bell, AshBellCantor = bell, AcolytePour = pour, BrazierAcolyte = coals,
         SlagSower = slag,

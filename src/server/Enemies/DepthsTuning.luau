@@ -2,15 +2,17 @@
 -- The enemies of Floors 6 to 25. Fighter plays them. Every number is provisional.
 -- Times are seconds, distances are studs, arcs are full angles in degrees, health and damage are those of Floor 1.
 
--- Fan and Circle go off around the enemy, Line is a dash, Ring lies on the floor where the player was going.
+-- Fan and Circle go off around the enemy, Line is a dash, Ring lies on the floor where the player was going. Mend hurts
+-- nobody: it gives hurt enemies within `radius` a `share` of their full health back, `most` times in a fight.
 export type Move = {
-    id: string, shape: "Fan" | "Circle" | "Line" | "Ring", windup: number, damage: number,
+    id: string, shape: "Fan" | "Circle" | "Line" | "Ring" | "Mend", windup: number, damage: number,
     -- How far away the player may be for it to begin.
     minRange: number, maxRange: number,
     reach: number?, arcDegrees: number?, radius: number?, distance: number?, duration: number?, hitRadius: number?,
     cooldown: number?, recover: number?,
     -- The attack that always comes after it. That one has `follows` and is never chosen on its own.
     follow: string?, follows: boolean?,
+    share: number?, most: number?,
 }
 export type Info = {
     -- What the names of its attacks and poses begin with.
@@ -110,6 +112,30 @@ local depths: { [string]: Info } = {
         moves = {
             ring("ScribeVerse", 0.9, 5, 11, { follow = "ScribeVerseAgain" }), ring("ScribeVerseAgain", 0.55, 5, 11, { follows = true, follow = "ScribeVerseLast" }),
             ring("ScribeVerseLast", 0.7, 7.5, 15, { follows = true }), fan("ScribeLine", 0.85, 18, 16, 16, { cooldown = 4 }),
+        },
+    },
+    -- Slow and tall. Its censer swings around it, or flies out on its chain and is dragged back through you.
+    CenserWarden = {
+        prefix = "Censer", maxHealth = 110, moveSpeed = 9, idle = { min = 0.6, max = 1.1 }, recover = 0.85, staggers = true,
+        moves = {
+            circle("CenserSwing", 1.0, 10, 20, 4), fan("CenserCast", 0.8, 15, 28, 16, { follow = "CenserDrag" }),
+            fan("CenserDrag", 0.5, 12, 80, 14, { follows = true }),
+        },
+    },
+    -- Hit this one first. It heals the others, and a stagger stops the song.
+    ChoirMender = {
+        prefix = "Mender", maxHealth = 50, moveSpeed = 10, idle = { min = 0.8, max = 1.2 }, recover = 0.7, staggers = true, keep = 16,
+        moves = {
+            { id = "MenderMend", shape = "Mend", windup = 1.4, minRange = 0, maxRange = 40, damage = 0, radius = 30, share = 0.25, most = 3, cooldown = 7 } :: Move,
+            ring("MenderNote", 0.95, 6.5, 12, { minRange = 7 }), fan("MenderChord", 0.7, 9, 160, 12, { cooldown = 3 }),
+        },
+    },
+    -- The elite of the upper Depths. Its crozier sweeps out and back, its pipes blow around it, and it preaches fire at you.
+    FurnacePrecentor = {
+        prefix = "Precentor", maxHealth = 340, moveSpeed = 9, idle = { min = 0.5, max = 0.9 }, recover = 1.0, staggers = false,
+        moves = {
+            fan("PrecentorSweep", 0.9, 12, 160, 20, { follow = "PrecentorReturn" }), fan("PrecentorReturn", 0.55, 12, 160, 16, { follows = true }),
+            circle("PrecentorOrgan", 1.3, 14, 24, 7), ring("PrecentorSermon", 1.0, 8, 18, { minRange = 9, cooldown = 6 }),
         },
     },
     -- The elite of Floor 10: left flail, right flail, and both at once around itself.

@@ -14,6 +14,8 @@ export type Fighter = {
     -- Where the ring lies, where the dash was a step ago, and which way the shield points.
     spot: vector?, dashFrom: vector?, shield: vector, steppedAt: number,
     side: number, spacingUntil: number?,
+    -- How often it has healed.
+    mends: number,
 }
 
 local AGGRO_RANGE = 40
@@ -48,6 +50,14 @@ local function wait(fighter: Fighter, senses: any, now: number)
     senses.body.pose(fighter.id, "Idle")
 end
 
+-- When the blow falls. Healing is no blow and never waits for those of the others.
+local function landsIn(move: Depths.Move): number?
+    if move.shape == "Mend" then
+        return nil
+    end
+    return move.windup + (if move.shape == "Line" then (move.duration :: number) / 2 else 0)
+end
+
 local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, move: Depths.Move)
     local body = senses.body
     body.halt(fighter.id)
@@ -64,8 +74,7 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
         body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
     end
     body.pose(fighter.id, move.id)
-    local lands = move.windup + (if move.shape == "Line" then (move.duration :: number) / 2 else 0)
-    senses.tell(fighter.id, move.id, move.windup, fighter.spot, lands)
+    senses.tell(fighter.id, move.id, move.windup, fighter.spot, landsIn(move))
 end
 
 local function recover(fighter: Fighter, senses: any, now: number)
@@ -96,7 +105,11 @@ end
 local function choose(fighter: Fighter, senses: any, position: vector, distance: number, now: number): Depths.Move?
     local found: { Depths.Move } = {}
     for _, move in fighter.info.moves do
-        if not move.follows and distance >= move.minRange and distance <= move.maxRange and now >= (fighter.readyAt[move.id] or 0)
+        if move.shape == "Mend" then
+            if fighter.mends < move.most :: number and now >= (fighter.readyAt[move.id] or 0) and senses.isHurt(fighter.id, move.radius, move.share) then
+                return move
+            end
+        elseif not move.follows and distance >= move.minRange and distance <= move.maxRange and now >= (fighter.readyAt[move.id] or 0)
             and (move.shape ~= "Line" or senses.body.isPathClear(position, senses.target)) then
             table.insert(found, move)
         end
@@ -125,8 +138,7 @@ local function hunt(fighter: Fighter, senses: any, pose: Pose, now: number)
     local move = choose(fighter, senses, position, distance, now)
     if move then
         body.halt(fighter.id)
-        local lands = move.windup + (if move.shape == "Line" then (move.duration :: number) / 2 else 0)
-        if senses.canTell(move.id, fighter.id, lands) then
+        if senses.canTell(move.id, fighter.id, landsIn(move)) then
             begin(fighter, senses, pose, now, move)
         end
     elseif distance > 4 then
@@ -202,7 +214,10 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
             if move.shape == "Ring" then
                 body.ring(fighter.id, nil)
             end
-            if move.shape ~= "Fan" then
+            if move.shape == "Mend" then
+                fighter.mends += 1
+                senses.mend(fighter.id, move.radius, move.share)
+            elseif move.shape ~= "Fan" then
                 body.burst(fighter.id, fighter.spot or pose.position, move.radius)
             end
             fighter.spot = nil
@@ -267,6 +282,7 @@ local function kind(name: string)
             local fighter: Fighter = {
                 id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
                 readyAt = {}, spot = nil, dashFrom = nil, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
+                mends = 0,
             }
             wait(fighter, senses, now)
             return fighter

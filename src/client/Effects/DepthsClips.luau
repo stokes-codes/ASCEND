@@ -64,6 +64,19 @@ local STANCES: { [string]: Pose } = {
     CinderScribe = {
         pitch = -8, roll = 3, head = 20, headRoll = -5, leftArm = 52, leftSpread = -20, rightArm = 40, rightSpread = -6, leftLeg = 2, rightLeg = -3,
     },
+    -- Tall and stiff, one hand behind its back, the censer held away from its robe.
+    CenserWarden = {
+        pitch = 3, yaw = 6, head = 8, headYaw = -6, leftArm = -26, leftSpread = -8, rightArm = 42, rightSpread = 18, wrist = -30, leftLeg = 3, rightLeg = -3,
+    },
+    -- Hands folded, eyes down, barely touching the floor.
+    ChoirMender = {
+        pitch = -3, rise = 0.08, head = 16, headRoll = 6, leftArm = 66, leftSpread = -34, rightArm = 66, rightSpread = -34, leftLeg = -2, rightLeg = -2,
+    },
+    -- Straight as a pillar. The crozier stands beside it, the other hand holds back a choir nobody else can see.
+    FurnacePrecentor = {
+        pitch = 4, head = -3, leftArm = 38, leftSpread = 34, rightArm = 24, rightSpread = 12, wrist = -24, leftLeg = 3, rightLeg = -3,
+        leftLegSpread = 5, rightLegSpread = 5,
+    },
 }
 
 local CLIPS: { [string]: Clip } = {
@@ -749,6 +762,278 @@ local CLIPS: { [string]: Clip } = {
             key(0.57, "smooth", EMPTY),
         },
     },
+
+    -- Coils up with the censer across its body, then lets it fly all the way around.
+    CenserSwing = { shake = 2,
+        wind = {
+            key(0.5, "out", {
+                pitch = -8, yaw = 52, roll = 6, drop = 0.3, head = 6, headYaw = -44, leftArm = 24, leftSpread = 44, rightArm = 66, rightSpread = -44, wrist = 0,
+                leftLeg = -12, rightLeg = 14, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(0.86, "smooth", {
+                pitch = -10, yaw = 66, roll = 8, drop = 0.45, head = 6, headYaw = -54, leftArm = 26, leftSpread = 54, rightArm = 70, rightSpread = -54, wrist = 0,
+                leftLeg = -15, rightLeg = 17, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(1, "in", {
+                pitch = -6, yaw = 24, roll = 2, drop = 0.3, head = 4, headYaw = -20, leftArm = 14, leftSpread = 50, rightArm = 78, rightSpread = -8, wrist = 0,
+                leftLeg = -4, rightLeg = 6, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+        },
+        after = {
+            key(0.1, "out", {
+                pitch = 6, yaw = -60, roll = -8, drop = 0.1, head = 0, headYaw = 40, leftArm = -20, leftSpread = 40, rightArm = 84, rightSpread = 84, wrist = 8,
+                leftLeg = 20, rightLeg = -22, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(0.34, "smooth", {
+                pitch = 4, yaw = -76, roll = -9, drop = 0.15, head = 0, headYaw = 50, leftArm = -18, leftSpread = 34, rightArm = 74, rightSpread = 92, wrist = 4,
+                leftLeg = 22, rightLeg = -24, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(0.82, "smooth", EMPTY),
+        },
+    },
+    -- Lets the censer fall behind its shoulder and throws it out on the whole chain.
+    CenserCast = { shake = 1.5,
+        wind = {
+            key(0.5, "out", {
+                pitch = 14, yaw = -18, fore = -0.4, head = -8, headYaw = 14, leftArm = 58, leftSpread = -4, rightArm = 142, rightSpread = 20, wrist = 34,
+                leftLeg = 16, rightLeg = -20,
+            }),
+            key(0.86, "smooth", {
+                pitch = 19, yaw = -24, fore = -0.6, head = -12, headYaw = 18, leftArm = 66, leftSpread = -6, rightArm = 164, rightSpread = 24, wrist = 46,
+                leftLeg = 20, rightLeg = -24,
+            }),
+            key(1, "in", {
+                pitch = 0, yaw = -6, head = 0, headYaw = 4, leftArm = 40, leftSpread = 6, rightArm = 124, rightSpread = 14, wrist = 20, leftLeg = 8, rightLeg = -10,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -30, yaw = 22, drop = 0.4, fore = 0.9, head = 20, headYaw = -18, leftArm = -36, leftSpread = 26, rightArm = 82, rightSpread = -4, wrist = 14,
+                leftLeg = -28, rightLeg = 28,
+            }),
+            key(0.24, "smooth", {
+                pitch = -28, yaw = 20, drop = 0.4, fore = 0.8, head = 18, headYaw = -16, leftArm = -32, leftSpread = 24, rightArm = 80, rightSpread = -4, wrist = 10,
+                leftLeg = -26, rightLeg = 26,
+            }),
+            key(0.8, "smooth", EMPTY),
+        },
+    },
+    -- Leans in with the chain in both hands and tears it back across you.
+    CenserDrag = { shake = 2,
+        wind = {
+            key(0.45, "out", {
+                pitch = -22, yaw = -34, drop = 0.4, fore = 0.4, head = 16, headYaw = 28, leftArm = 62, leftSpread = 0, rightArm = 74, rightSpread = 56, wrist = -10,
+                leftLeg = 24, rightLeg = -26, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.86, "smooth", {
+                pitch = -26, yaw = -44, drop = 0.5, fore = 0.6, head = 18, headYaw = 36, leftArm = 70, leftSpread = 0, rightArm = 78, rightSpread = 70, wrist = -10,
+                leftLeg = 28, rightLeg = -30, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(1, "in", {
+                pitch = -8, yaw = -8, drop = 0.4, fore = 0.1, head = 8, headYaw = 6, leftArm = 48, leftSpread = 10, rightArm = 58, rightSpread = 26, wrist = -20,
+                leftLeg = 8, rightLeg = -10, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = 14, yaw = 50, drop = 0.5, fore = -0.5, head = -8, headYaw = -42, leftArm = 4, leftSpread = 52, rightArm = 26, rightSpread = -36, wrist = -44,
+                leftLeg = -24, rightLeg = 26, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.26, "smooth", {
+                pitch = 11, yaw = 46, drop = 0.45, fore = -0.4, head = -6, headYaw = -38, leftArm = 2, leftSpread = 46, rightArm = 24, rightSpread = -32, wrist = -40,
+                leftLeg = -21, rightLeg = 23, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.8, "smooth", EMPTY),
+        },
+    },
+
+    -- Unfolds its arms low and wide, and lifts the song up with them.
+    MenderMend = { shake = 0,
+        wind = {
+            key(0.5, "smooth", {
+                pitch = -8, rise = 0.15, head = 18, headRoll = 0, leftArm = 34, leftSpread = 62, rightArm = 34, rightSpread = 62, leftLeg = -8, rightLeg = -8,
+            }),
+            key(0.86, "smooth", {
+                pitch = -10, rise = 0.25, head = 20, headRoll = 0, leftArm = 32, leftSpread = 78, rightArm = 32, rightSpread = 78, leftLeg = -10, rightLeg = -10,
+            }),
+            key(1, "in", {
+                pitch = 2, rise = 0.5, head = 0, headRoll = 0, leftArm = 70, leftSpread = 74, rightArm = 70, rightSpread = 74, leftLeg = -12, rightLeg = -12,
+            }),
+        },
+        after = {
+            key(0.12, "out", {
+                pitch = 16, rise = 0.95, head = -26, headRoll = 0, leftArm = 138, leftSpread = 46, rightArm = 138, rightSpread = 46, leftLeg = -18, rightLeg = -12,
+            }),
+            key(0.36, "smooth", {
+                pitch = 14, rise = 0.9, head = -24, headRoll = 0, leftArm = 134, leftSpread = 42, rightArm = 134, rightSpread = 42, leftLeg = -16, rightLeg = -11,
+            }),
+            key(0.68, "smooth", EMPTY),
+        },
+    },
+    -- Reaches over its shoulder for one string and flings the note away.
+    MenderNote = { shake = 1,
+        wind = {
+            key(0.5, "out", {
+                pitch = 0, yaw = 26, roll = 6, head = 4, headYaw = -22, headRoll = -8, leftArm = 44, leftSpread = 10, rightArm = 122, rightSpread = -38,
+                leftLeg = -6, rightLeg = 6,
+            }),
+            key(0.86, "smooth", {
+                pitch = 0, yaw = 34, roll = 8, head = 2, headYaw = -28, headRoll = -10, leftArm = 40, leftSpread = 16, rightArm = 134, rightSpread = -50,
+                leftLeg = -8, rightLeg = 8,
+            }),
+            key(1, "in", {
+                pitch = -4, yaw = 6, roll = 2, head = 8, headYaw = -6, headRoll = -2, leftArm = 32, leftSpread = 24, rightArm = 112, rightSpread = -4,
+                leftLeg = -2, rightLeg = 2,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -12, yaw = -34, roll = -6, fore = 0.3, head = 14, headYaw = 28, headRoll = 6, leftArm = 14, leftSpread = 34, rightArm = 82, rightSpread = 62,
+                leftLeg = 14, rightLeg = -16,
+            }),
+            key(0.24, "smooth", {
+                pitch = -11, yaw = -30, roll = -5, fore = 0.25, head = 14, headYaw = 24, headRoll = 5, leftArm = 18, leftSpread = 30, rightArm = 78, rightSpread = 56,
+                leftLeg = 12, rightLeg = -14,
+            }),
+            key(0.66, "smooth", EMPTY),
+        },
+    },
+    -- Draws breath with its elbows back, then screams.
+    MenderChord = { shake = 2,
+        wind = {
+            key(0.5, "out", {
+                pitch = 14, rise = 0.1, head = -14, headRoll = 0, leftArm = -34, leftSpread = 26, rightArm = -34, rightSpread = 26, leftLeg = 6, rightLeg = -12,
+            }),
+            key(0.86, "smooth", {
+                pitch = 18, rise = 0.15, head = -20, headRoll = 0, leftArm = -48, leftSpread = 32, rightArm = -48, rightSpread = 32, leftLeg = 8, rightLeg = -14,
+            }),
+            key(1, "in", {
+                pitch = -4, head = 0, headRoll = 0, leftArm = -8, leftSpread = 40, rightArm = -8, rightSpread = 40, leftLeg = 4, rightLeg = -6,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -40, drop = 0.3, fore = 0.6, head = 22, headRoll = 0, leftArm = 44, leftSpread = 64, rightArm = 44, rightSpread = 64, leftLeg = 24, rightLeg = -30,
+            }),
+            key(0.28, "smooth", {
+                pitch = -37, drop = 0.3, fore = 0.5, head = 20, headRoll = 0, leftArm = 40, leftSpread = 58, rightArm = 40, rightSpread = 58, leftLeg = 22, rightLeg = -28,
+            }),
+            key(0.66, "smooth", EMPTY),
+        },
+    },
+
+    -- Lays the crozier down flat behind its right side and mows.
+    PrecentorSweep = { shake = 2.5,
+        wind = {
+            key(0.5, "out", {
+                pitch = -2, yaw = -48, roll = -5, drop = 0.4, head = 2, headYaw = 40, leftArm = 44, leftSpread = 10, rightArm = 70, rightSpread = 66, wrist = -140,
+                leftLeg = 16, rightLeg = -18, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+            key(0.86, "smooth", {
+                pitch = -3, yaw = -62, roll = -7, drop = 0.55, head = 2, headYaw = 52, leftArm = 48, leftSpread = 4, rightArm = 74, rightSpread = 84, wrist = -150,
+                leftLeg = 20, rightLeg = -22, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+            key(1, "in", {
+                pitch = -10, yaw = -18, roll = -2, drop = 0.5, fore = 0.2, head = 6, headYaw = 14, leftArm = 24, leftSpread = 26, rightArm = 78, rightSpread = 42, wrist = -160,
+                leftLeg = 6, rightLeg = -8, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -18, yaw = 48, roll = 6, drop = 0.5, fore = 0.5, head = 10, headYaw = -40, leftArm = -20, leftSpread = 46, rightArm = 80, rightSpread = -36, wrist = -160,
+                leftLeg = -22, rightLeg = 24, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+            key(0.28, "smooth", {
+                pitch = -16, yaw = 52, roll = 6, drop = 0.5, fore = 0.4, head = 9, headYaw = -42, leftArm = -16, leftSpread = 42, rightArm = 78, rightSpread = -42, wrist = -150,
+                leftLeg = -21, rightLeg = 23, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+            key(0.96, "smooth", EMPTY),
+        },
+    },
+    -- And back again.
+    PrecentorReturn = { shake = 2.5,
+        wind = {
+            key(0.45, "out", {
+                pitch = -12, yaw = 50, roll = 7, drop = 0.6, head = 8, headYaw = -42, leftArm = -14, leftSpread = 40, rightArm = 82, rightSpread = -48, wrist = -124,
+                leftLeg = -20, rightLeg = 22, leftLegSpread = 13, rightLegSpread = 13,
+            }),
+            key(0.86, "smooth", {
+                pitch = -12, yaw = 64, roll = 9, drop = 0.7, head = 8, headYaw = -52, leftArm = -22, leftSpread = 48, rightArm = 86, rightSpread = -62, wrist = -140,
+                leftLeg = -24, rightLeg = 26, leftLegSpread = 13, rightLegSpread = 13,
+            }),
+            key(1, "in", {
+                pitch = -8, yaw = 18, roll = 2, drop = 0.5, fore = 0.1, head = 6, headYaw = -14, leftArm = 4, leftSpread = 40, rightArm = 84, rightSpread = -20, wrist = -160,
+                leftLeg = -6, rightLeg = 8, leftLegSpread = 13, rightLegSpread = 13,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -4, yaw = -54, roll = -7, drop = 0.4, fore = 0.4, head = 2, headYaw = 44, leftArm = 46, leftSpread = 52, rightArm = 86, rightSpread = 74, wrist = -164,
+                leftLeg = 24, rightLeg = -26, leftLegSpread = 13, rightLegSpread = 13,
+            }),
+            key(0.3, "smooth", {
+                pitch = -4, yaw = -60, roll = -8, drop = 0.4, fore = 0.3, head = 2, headYaw = 48, leftArm = 44, leftSpread = 48, rightArm = 82, rightSpread = 78, wrist = -150,
+                leftLeg = 23, rightLeg = -25, leftLegSpread = 13, rightLegSpread = 13,
+            }),
+            key(0.96, "smooth", EMPTY),
+        },
+    },
+    -- Raises the crozier upright over its head. The pipes fill, and it stamps the floor.
+    PrecentorOrgan = { shake = 3,
+        wind = {
+            key(0.55, "out", {
+                pitch = 10, rise = 0.15, head = -16, leftArm = 118, leftSpread = 60, rightArm = 128, rightSpread = 10, wrist = -128, leftLeg = 6, rightLeg = -6,
+                leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.86, "smooth", {
+                pitch = 14, rise = 0.3, head = -22, leftArm = 134, leftSpread = 70, rightArm = 150, rightSpread = 10, wrist = -150, leftLeg = 8, rightLeg = -8,
+                leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(1, "in", {
+                pitch = 2, rise = 0, head = -8, leftArm = 104, leftSpread = 76, rightArm = 104, rightSpread = 8, wrist = -104, leftLeg = 14, rightLeg = -14,
+                leftLegSpread = 9, rightLegSpread = 9,
+            }),
+        },
+        after = {
+            key(0.1, "out", {
+                pitch = -20, drop = 0.7, fore = 0.2, head = 10, leftArm = 58, leftSpread = 96, rightArm = 50, rightSpread = 4, wrist = -40, leftLeg = 34, rightLeg = -34,
+                leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.44, "smooth", {
+                pitch = -18, drop = 0.65, fore = 0.2, head = 6, leftArm = 60, leftSpread = 90, rightArm = 48, rightSpread = 4, wrist = -40, leftLeg = 33, rightLeg = -33,
+                leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.96, "smooth", EMPTY),
+        },
+    },
+    -- Conducts with the empty hand: up, a breath of silence, and down on you.
+    PrecentorSermon = { shake = 1.5,
+        wind = {
+            key(0.5, "out", {
+                pitch = 8, yaw = 18, roll = 3, head = -8, headYaw = -14, leftArm = 134, leftSpread = 24, rightArm = 20, rightSpread = 20, wrist = -20,
+                leftLeg = -10, rightLeg = 8,
+            }),
+            key(0.86, "smooth", {
+                pitch = 11, yaw = 24, roll = 4, head = -12, headYaw = -18, leftArm = 158, leftSpread = 26, rightArm = 18, rightSpread = 24, wrist = -18,
+                leftLeg = -12, rightLeg = 10,
+            }),
+            key(1, "in", {
+                pitch = -2, yaw = 0, roll = 0, head = 0, headYaw = 0, leftArm = 118, leftSpread = 12, rightArm = 22, rightSpread = 20, wrist = -22,
+                leftLeg = 6, rightLeg = -4,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -18, yaw = -30, roll = -4, drop = 0.2, fore = 0.5, head = 12, headYaw = 26, leftArm = 62, leftSpread = -16, rightArm = 12, rightSpread = 32, wrist = -12,
+                leftLeg = 30, rightLeg = -26,
+            }),
+            key(0.32, "smooth", {
+                pitch = -16, yaw = -28, roll = -4, drop = 0.2, fore = 0.4, head = 10, headYaw = 24, leftArm = 58, leftSpread = -14, rightArm = 14, rightSpread = 30, wrist = -14,
+                leftLeg = 28, rightLeg = -24,
+            }),
+            key(0.96, "smooth", EMPTY),
+        },
+    },
 }
 
 local GAITS: { [string]: Gait } = {
@@ -922,6 +1207,52 @@ local GAITS: { [string]: Gait } = {
         motion.leftLeg += swing * 22 - 2 * walk
         motion.rightLeg += -swing * 22 + 3 * walk
         motion.dim += still * 0.16 * (1 + breath)
+    end },
+    -- A procession: the censer swings once with every pair of steps, and lags behind the hand.
+    CenserWarden = { speed = 7.8, strideStuds = 8.4, heavy = false, add = function(motion, walk, state, sway)
+        local swing, still = math.sin(state.stride) * walk, 1 - walk
+        local breath, idle = math.sin(state.time * TAU / 3.8), math.sin(state.time * TAU / 2.6)
+        motion.pitch += breath * 1.2 * still - 4 * walk
+        motion.roll += swing * 2.4 * sway
+        motion.head += 2 * walk
+        motion.rightArm += 3 * idle * still + 16 * swing
+        motion.wrist += 9 * math.sin(state.time * TAU / 2.6 - 0.7) * still + 22 * math.sin(state.stride - 0.9) * walk
+        motion.leftArm += 1.2 * breath
+        motion.leftLeg += swing * 27 - 3 * walk
+        motion.rightLeg += -swing * 27 + 3 * walk
+        motion.dim += still * 0.14 * (1 + breath)
+    end },
+    -- Glides on small steps, its head nodding with a song.
+    ChoirMender = { speed = 8.6, strideStuds = 6.6, heavy = false, add = function(motion, walk, state, sway)
+        local swing, still = math.sin(state.stride) * walk, 1 - walk
+        local breath, song = math.sin(state.time * TAU / 3.1), math.sin(state.time * TAU / 1.9)
+        motion.pitch += breath * 1.6 * still - 6 * walk
+        motion.roll += 2.5 * song * sway
+        motion.rise += (0.06 + 0.06 * breath) * sway
+        motion.headRoll += 5 * song * sway
+        motion.headYaw += 4 * breath * sway
+        motion.leftArm += 1.4 * breath
+        motion.rightArm += 1.4 * breath
+        motion.leftLeg += swing * 11
+        motion.rightLeg += -swing * 11
+        motion.dim += still * 0.2 * (1 + song)
+    end },
+    -- Strides upright and plants the crozier with every second step.
+    FurnacePrecentor = { speed = 5.7, strideStuds = 6.8, heavy = true, add = function(motion, walk, state, sway)
+        local swing, still = math.sin(state.stride) * walk, 1 - walk
+        local breath, lift = math.sin(state.time * TAU / 4.2), math.max(math.cos(state.stride), 0) * walk
+        motion.pitch += breath * 1.4 * still - 4 * walk
+        motion.yaw += -swing * 5 * sway
+        motion.headYaw += swing * 4 * sway
+        motion.roll += swing * 3 * sway
+        motion.drop += 0.08 * math.abs(math.sin(state.stride)) * walk
+        motion.leftArm += 3 * breath * still - 6 * swing
+        motion.leftSpread += 2 * breath * still
+        motion.rightArm += breath * still + 24 * lift
+        motion.wrist += -breath * still - 24 * lift
+        motion.leftLeg += swing * 28 + 3 * walk
+        motion.rightLeg += -swing * 28 - 3 * walk
+        motion.dim += still * 0.2 * (1 + breath)
     end },
 }
 

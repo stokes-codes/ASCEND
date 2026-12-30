@@ -134,5 +134,8 @@ local kinds: { [string]: Kind } = {
     MothVesper = Fighter.kind("MothVesper") :: any,
     RelicPhalanx = Fighter.kind("RelicPhalanx") :: any,
     CinderScribe = Fighter.kind("CinderScribe") :: any,
+    CenserWarden = Fighter.kind("CenserWarden") :: any,
+    ChoirMender = Fighter.kind("ChoirMender") :: any,
+    FurnacePrecentor = Fighter.kind("FurnacePrecentor") :: any,
 }
 return table.freeze(kinds)

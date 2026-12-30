@@ -69,6 +69,9 @@ type Senses = {
     tell: (enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?) -> (),
     hit: (enemyId: string, amount: number, canParry: boolean) -> (),
     summon: (enemyId: string, archetypeId: string, count: number) -> (),
+    -- Whether another enemy near this one misses at least half of that share, and giving every hurt one the share back.
+    isHurt: (enemyId: string, radius: number, share: number) -> boolean,
+    mend: (enemyId: string, radius: number, share: number) -> (),
 }
 -- Helpers that are marked on the floor and not there yet.
 type Coming = { archetypeId: string, points: { vector }, at: number }
@@ -101,13 +104,13 @@ local function seededRandom(seed: number): (min: number, max: number) -> number
 end
 
 -- These warn without attacking, so they never count as an attack in the air.
-local NO_ATTACK = { StalkerRecover = true, WardenGuard = true, CantorRetreat = true, CantorRecover = true, WardenRecover = true }
+local NO_ATTACK = { StalkerRecover = true, WardenGuard = true, CantorRetreat = true, CantorRecover = true, WardenRecover = true, MenderMend = true }
 -- A dash is faster than this and says nothing about where the player is going.
 local TOP_SPEED = 20
 local SMOOTH_SECONDS = 0.12
 
--- `pressures` is for tests. The game uses Tuning's.
-local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pressure }?)
+-- `pressures` and `waves` are for tests. The game uses Tuning's.
+local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pressure }?, waves: { Tuning.Wave }?)
     local encounters: { [string]: Encounter } = {}
     local encounterOf: { [string]: Encounter } = {}
 
@@ -260,6 +263,24 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         end
     end
 
+    -- A healer does nothing for itself, for others of its kind or for a boss. Otherwise two of them never fall.
+    local function hurtNear(healerId: string, radius: number): { Enemy }
+        local found: { Enemy } = {}
+        local encounter, pose = encounterOf[healerId], world.getPose(healerId)
+        local healer = if encounter then findEnemy(encounter, healerId) else nil
+        if not encounter or not healer or not pose then
+            return found
+        end
+        for _, enemy in encounter.enemies do
+            local at = if enemy.health < enemy.maxHealth and enemy.archetypeId ~= healer.archetypeId and not enemy.kind.isBoss
+                then world.getPose(enemy.id) else nil
+            if at and vector.magnitude(at.position - pose.position) <= radius then
+                table.insert(found, enemy)
+            end
+        end
+        return found
+    end
+
     local function newSenses(encounterId: string, random: (number, number) -> number, pressure: Tuning.Pressure): Senses
         local tellReadyAt: { [string]: number } = {}
         local landsAt: { [string]: number } = {}
@@ -329,6 +350,19 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
                 local encounter = encounterOf[enemyId]
                 if encounter then
                     summon(encounter, archetypeId, count)
+                end
+            end,
+            isHurt = function(enemyId: string, radius: number, share: number): boolean
+                for _, enemy in hurtNear(enemyId, radius) do
+                    if enemy.maxHealth - enemy.health >= enemy.maxHealth * share / 2 then
+                        return true
+                    end
+                end
+                return false
+            end,
+            mend = function(enemyId: string, radius: number, share: number)
+                for _, enemy in hurtNear(enemyId, radius) do
+                    enemy.health = math.min(enemy.maxHealth, enemy.health + math.round(enemy.maxHealth * share))
                 end
             end,
         }
@@ -466,7 +500,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             return { ok = false, reason = "Duplicate" }
         end
         local isLearning = hooks.isLearning ~= nil and hooks.isLearning(encounterId, floor)
-        local authored = if isLearning then Tuning.firstRun else Tuning.encounterAt(floor)
+        local authored = if waves then { waves = waves } elseif isLearning then Tuning.firstRun else Tuning.encounterAt(floor)
         if not authored then
             return { ok = false, reason = "Unavailable" }
         end

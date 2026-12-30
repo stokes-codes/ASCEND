@@ -27,6 +27,10 @@ local BODIES: { [string]: { tall: number, legs: { string }, weaponOn: string? } 
     MothVesper = { tall = 5.98, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
     RelicPhalanx = { tall = 7.28, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
     CinderScribe = { tall = 7.12, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    CenserWarden = { tall = 6.95, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    -- Its harp stands on its back.
+    ChoirMender = { tall = 7.02, legs = { "LeftLeg", "RightLeg" }, weaponOn = "Torso" },
+    FurnacePrecentor = { tall = 9.54, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
 }
 for name, want in BODIES do
     local plan = BodyPlans[name]
@@ -85,7 +89,7 @@ for name, info in Depths do
     end
     check(info.prefix ~= nil, name)
 end
-check(shapes == 28, `{shapes} attacks`)
+check(shapes == 38, `{shapes} attacks`)
 -- A warning nobody can see is an unfair hit: each of their attacks is drawn, and so is any attack without a look of its own.
 local DepthsTells = require("../src/client/Effects/DepthsTells") :: any
 local attacks, rings, plain = DepthsTells.make({})

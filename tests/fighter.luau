@@ -18,7 +18,7 @@ type Fight = { [string]: any }
 local function fight(name: string, seconds: number, start: vector, player: ((Fight) -> ())?, floor: number?, seed: number?): Fight
     local f: Fight = {
         now = 0, at = vector.zero, facing = vector.create(0, 0, -1), target = start, tells = {}, hits = {}, poses = {}, rings = {}, bursts = 0,
-        walk = nil, dash = nil, blocked = false,
+        walk = nil, dash = nil, blocked = false, hurt = true, mends = {},
     }
     local state = (seed or 7) * 7919 % 2147483647
     local body = {
@@ -41,6 +41,10 @@ local function fight(name: string, seconds: number, start: vector, player: ((Fig
             return low + (high - low) * (state / 2147483647)
         end,
         canTell = function() return f.refuse ~= true end,
+        isHurt = function(): boolean return f.hurt end,
+        mend = function(_: string, radius: number, share: number)
+            table.insert(f.mends, { at = f.now, radius = radius, share = share })
+        end,
         tell = function(_: string, id: string, duration: number, center: vector?)
             table.insert(f.tells, { id = id, at = f.now, duration = duration, center = center, from = f.at, facing = f.facing })
         end,
@@ -99,7 +103,7 @@ each(function(name, info)
         -- Joshua's fights: 0.55 s is the shortest warning so far. A second blow may come sooner, never under 0.4 s.
         check(move.windup >= (if move.follows then 0.4 else 0.55), `{move.id} warns for {move.windup} s`)
         check(move.follow == nil or moveOf(info, move.follow) ~= nil, `{move.id} is followed by nothing`)
-        check(move.damage >= 8 and move.damage <= 26, `{move.id} deals {move.damage}`)
+        check(if move.shape == "Mend" then move.damage == 0 else move.damage >= 8 and move.damage <= 26, `{move.id} deals {move.damage}`)
         -- Somebody in the middle can walk out in the time there is, or parry it.
         local time = move.windup + (move.hold or 0)
         if move.shape == "Ring" then
@@ -107,7 +111,7 @@ each(function(name, info)
         end
     end
 end)
-check(names == 11, `{names} enemies, not 11`)
+check(names == 14, `{names} enemies, not 14`)
 
 each(function(name, info)
     -- Somebody who stands still, near and far.
@@ -203,7 +207,7 @@ do
     end)
     check(around > math.pi, `the hound went around by {math.deg(around)} degrees`)
 end
-for _, name in { "BrazierAcolyte", "AshBellCantor", "SlagSower", "CinderScribe" } do
+for _, name in { "BrazierAcolyte", "AshBellCantor", "SlagSower", "CinderScribe", "ChoirMender" } do
     -- These keep away from you.
     local f = fight(name, 0, vector.create(0, 0, -5))
     f.run(12)
@@ -276,5 +280,59 @@ do
         dives += if tell.id == "MothDive" then 1 else 0
     end
     check(Depths.MothVesper.prowl > Depths.CinderHound.prowl and dives > 1, "the moth does not dive")
+end
+do
+    -- The Mender heals when somebody is hurt, three times and no more. Nobody hurt, nobody healed.
+    local f = fight("ChoirMender", 60, vector.create(0, 0, -20))
+    check(#f.mends == 3, `it healed {#f.mends} times`)
+    check(f.mends[2].at - f.mends[1].at >= 6, "it heals without a break")
+    check(f.mends[1].share <= 0.3, "it heals too much")
+    for _, tell in f.tells do
+        for _, hit in f.hits do
+            check(tell.id ~= "MenderMend" or hit.tell.id ~= "MenderMend", "healing hurts the player")
+        end
+    end
+    f = fight("ChoirMender", 0, vector.create(0, 0, -20))
+    f.hurt = false
+    f.run(20)
+    check(#f.mends == 0 and #f.hits > 0, "it sings to the healthy")
+    -- A stagger stops it. That is the answer to it.
+    f = fight("ChoirMender", 0, vector.create(0, 0, -5))
+    local mend = moveOf(Depths.ChoirMender, "MenderMend")
+    check(mend.windup >= 1.2, "nobody gets there in time")
+    Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, mend)
+    f.run(mend.windup * 0.8)
+    f.kind.stagger(f.brain, f.senses.body, 1.2, f.now)
+    f.run(1)
+    check(#f.mends == 0, "it heals after a stagger")
+    -- The Warden's censer goes out and comes back.
+    f = fight("CenserWarden", 30, vector.create(0, 0, -11))
+    local casts = 0
+    for index, tell in f.tells do
+        if tell.id == "CenserCast" and f.tells[index + 1] then
+            check(f.tells[index + 1].id == "CenserDrag", "the censer stays away")
+            casts += 1
+        end
+    end
+    check(casts > 0, "it never throws its censer")
+    f = fight("CenserWarden", 30, vector.create(0, 0, -4))
+    local closeBy: { [string]: number } = {}
+    for _, tell in f.tells do
+        closeBy[tell.id] = (closeBy[tell.id] or 0) + 1
+    end
+    check((closeBy.CenserSwing or 0) > 1 and (closeBy.CenserCast or 0) > 1, "it does one thing only when you stand close")
+    -- Those that burn the floor from afar walk most of the time, or nobody ever fights them.
+    for _, name in { "KilnReaver", "FurnacePrecentor" } do
+        f = fight(name, 20, vector.create(0, 0, -60), function(now)
+            now.target = now.at + vector.create(0, 0, -20)
+        end)
+        f.senses.awake = true
+        check(#f.tells >= 2 and #f.tells <= 4, `{name} attacks {#f.tells} times in 20 s from afar`)
+    end
+    -- The Precentor is the hardest of them, and its crozier swings both ways.
+    for name, info in Depths do
+        check(name == "FurnacePrecentor" or info.maxHealth <= Depths.FurnacePrecentor.maxHealth, `{name} has more health`)
+    end
+    check(moveOf(Depths.FurnacePrecentor, "PrecentorSweep").follow == "PrecentorReturn", "it swings once")
 end
 print(`Fighter checks passed ({count})`)

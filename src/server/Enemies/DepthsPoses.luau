@@ -14,6 +14,7 @@ local function arm(raise: number, spread: number): Arm
 end
 local NONE = arm(0, 0)
 local SHIELD = { "ShieldGlow" }
+local PIPES = { "SecondGlow", "LeftPipeGlow", "RightPipeGlow" }
 local WEAPON, SECOND, BOTH = { "WeaponGlow" }, { "SecondGlow" }, { "WeaponGlow", "SecondGlow" }
 
 local poses: { [string]: any } = {
@@ -65,6 +66,22 @@ local poses: { [string]: any } = {
     ScribeVerseAgain = pose(4, 0, 0.18, arm(48, -18), arm(94, -40), WEAPON),
     ScribeVerseLast = pose(14, -0.2, 0.2, arm(96, 26), arm(150, 26), WEAPON),
     ScribeLine = pose(0, 0.2, 0.28, arm(40, 0), arm(60, 64), WEAPON),
+    CenserSwing = pose(-6, 0.4, 0.28, arm(20, 40), arm(70, -46), WEAPON, 12),
+    CenserCast = pose(14, 0, 0.25, arm(60, -8), arm(160, 12), WEAPON, 10),
+    CenserDrag = pose(-20, 0.4, 0.18, arm(56, 10), arm(74, 60), WEAPON, 12),
+    CenserRecover = pose(-14, 0.2, 0.16, arm(-10, 12), arm(30, 10)),
+
+    MenderMend = pose(-6, 0, 0.3, arm(36, 74), arm(36, 74), WEAPON),
+    MenderNote = pose(2, 0, 0.28, arm(40, 0), arm(120, -34), WEAPON),
+    MenderChord = pose(14, 0, 0.2, arm(-46, 26), arm(-46, 26), WEAPON),
+    MenderRecover = pose(-16, 0.1, 0.16, arm(48, -20), arm(48, -20)),
+
+    PrecentorSweep = pose(0, 0.4, 0.28, arm(30, 30), arm(76, 80), WEAPON, 14),
+    PrecentorReturn = pose(-6, 0.4, 0.2, arm(-20, 40), arm(80, -50), WEAPON, 14),
+    PrecentorOrgan = pose(12, -0.2, 0.3, arm(146, 44), arm(140, 16), PIPES, 12),
+    PrecentorSermon = pose(8, 0, 0.28, arm(150, 12), arm(22, 14), PIPES),
+    PrecentorRecover = pose(-14, 0.4, 0.16, arm(24, 24), arm(36, 12), nil, 12),
+
     ScribeRecover = pose(-18, 0.2, 0.16, arm(48, -16), arm(36, 0)),
 }
 return table.freeze(poses)

@@ -236,7 +236,76 @@ local scribe = {
     tellColor = { 60, 255, 255 }, tellCore = { 215, 255, 255 },
 }
 
+-- The censer hangs on its chain from the right hand and swings with the wrist.
+local censer = {
+    height = 3.45, root = { 2.2, 2.8, 1.6 }, hip = -1.54, shoulder = { 1.3, 1.75 }, armLength = 2.2, legLength = 1.91, legOffset = 0.49,
+    agentRadius = 2.5,
+    limbs = {
+        Torso = { at = { 0, -0.37, -0.06 }, size = { 1.96, 4.92, 1.83 } },
+        Head = { at = { 0, 2.8, -0.08 }, size = { 1.63, 1.39, 1.55 } },
+        Chest = { at = { 0, 1.21, -0.58 }, size = { 0.63, 0.63, 0.15 } },
+        RightArm = { at = { 1.35, 1.11, -0.24 }, size = { 0.65, 1.54, 0.99 } },
+        LeftArm = { at = { -1.33, 0.28, -0.28 }, size = { 0.63, 3.19, 1.08 } },
+        RightLeg = { at = { 0.49, -2.49, -0.18 }, size = { 0.47, 1.91, 0.83 } },
+        LeftLeg = { at = { -0.49, -2.49, -0.18 }, size = { 0.47, 1.91, 0.83 } },
+    },
+    decor = {
+        { name = "Weapon", limb = "RightArm", at = { 1.32, -0.31, -0.52 }, size = { 0.28, 1.72, 0.28 }, color = IRON, material = "Metal" },
+        { name = "WeaponHead", limb = "RightArm", at = { 1.32, -1.86, -0.52 }, size = { 2.12, 1.7, 2.12 }, color = IRON, material = "CorrodedMetal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.32, -1.59, -0.52 }, size = { 1.44, 0.64, 1.44 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 62, 70, 64 }, chestColor = { 70, 190, 120 }, material = "Fabric",
+    tellColor = { 25, 130, 70 }, tellCore = { 190, 255, 215 },
+}
+
+-- A harp stands on its back. Its strings light up.
+local mender = {
+    height = 3.5, root = { 2, 2.6, 1.4 }, hip = -1.99, shoulder = { 0.95, 1.1 }, armLength = 1.4, legLength = 1.51, legOffset = 0.32,
+    agentRadius = 2,
+    limbs = {
+        Torso = { at = { 0, -0.83, 0.04 }, size = { 2.04, 4.38, 1.69 } },
+        Head = { at = { 0, 2.21, -0.1 }, size = { 1.6, 1.58, 0.81 } },
+        Chest = { at = { 0, 0.05, -0.5 }, size = { 0.5, 0.5, 0.31 } },
+        RightArm = { at = { 1.09, 0.69, -0.35 }, size = { 0.73, 0.97, 1.03 } },
+        LeftArm = { at = { -1.09, 0.69, -0.35 }, size = { 0.73, 0.97, 1.03 } },
+        RightLeg = { at = { 0.32, -2.75, -0.15 }, size = { 0.33, 1.51, 0.63 } },
+        LeftLeg = { at = { -0.32, -2.75, -0.15 }, size = { 0.33, 1.51, 0.63 } },
+    },
+    decor = {
+        { name = "Harp", limb = "Torso", at = { 0, 1.76, 0.83 }, size = { 4.39, 3.53, 0.34 }, color = HORN, material = "Wood" },
+        { name = "WeaponGlow", limb = "Torso", at = { 0, 1.88, 0.86 }, size = { 2.2, 2.4, 0.1 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 96, 92, 84 }, chestColor = { 150, 230, 160 }, material = "Fabric",
+    tellColor = { 135, 240, 140 }, tellCore = { 230, 255, 232 },
+}
+
+-- The pipes of a furnace organ rise behind it. The crozier is taller than a person.
+local precentor = {
+    height = 4.75, root = { 3, 4, 2 }, hip = -2.22, shoulder = { 1.7, 1.7 }, armLength = 3.2, legLength = 2.53, legOffset = 0.7,
+    agentRadius = 3,
+    limbs = {
+        Torso = { at = { 0, -1.05, 0.02 }, size = { 2.88, 5.84, 2.21 } },
+        Head = { at = { 0, 2.92, -0.13 }, size = { 1.79, 1.9, 1.1 } },
+        Chest = { at = { -0.02, 0.17, -0.76 }, size = { 0.8, 0.92, 0.47 } },
+        RightArm = { at = { 1.87, 0.72, -0.23 }, size = { 1.34, 2.37, 1.58 } },
+        LeftArm = { at = { -1.87, 0.87, -0.17 }, size = { 1.34, 2.08, 1.47 } },
+        RightLeg = { at = { 0.7, -3.485, -0.17 }, size = { 0.6, 2.53, 0.98 } },
+        LeftLeg = { at = { -0.7, -3.485, -0.17 }, size = { 0.6, 2.53, 0.98 } },
+    },
+    decor = {
+        { name = "Weapon", limb = "RightArm", at = { 1.84, -0.53, -1.33 }, size = { 0.19, 7.2, 1.23 }, color = HORN, material = "Metal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.84, 2.58, -1.42 }, size = { 0.6, 0.58, 0.52 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "Pipes", limb = "Torso", at = { 0, 1.51, 1.08 }, size = { 3.59, 5.03, 0.61 }, color = IRON, material = "CorrodedMetal" },
+        { name = "SecondGlow", limb = "Torso", at = { 0, 4.39, 1.1 }, size = { 0.46, 0.8, 0.43 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "RightPipeGlow", limb = "Torso", at = { 1.2, 3.23, 1.1 }, size = { 0.46, 0.8, 0.43 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "LeftPipeGlow", limb = "Torso", at = { -1.2, 3.23, 1.1 }, size = { 0.46, 0.8, 0.43 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 70, 56, 54 }, chestColor = { 250, 90, 30 }, material = "CorrodedMetal",
+    tellColor = { 0, 60, 140 }, tellCore = { 185, 225, 255 },
+}
+
 return table.freeze({
     CinderHound = hound, IroncladFlayer = flayer, AshBellCantor = bell, SootCleaver = cleaver, BrazierAcolyte = acolyte,
     GrateBulwark = bulwark, SlagSower = sower, KilnReaver = reaver, MothVesper = moth, RelicPhalanx = phalanx, CinderScribe = scribe,
+    CenserWarden = censer, ChoirMender = mender, FurnacePrecentor = precentor,
 })
