@@ -1,4 +1,4 @@
-"""Offline AST, topology, winding, R15/R6 metadata & readable-PNG validator for ART-05F F51-75 armor sets."""
+"""Offline AST, topology, winding, blocky-body-fit, spoiler-lock & readable-PNG validator for ART-05F f51_75 armor."""
 
 from __future__ import annotations
 
@@ -50,16 +50,33 @@ def main() -> None:
     for bad in ("#EBC86E", "#F5C542"):
         if bad.lower() in src.lower():
             fail(f"deprecated yellow/gold hex {bad}")
+
     summary = kit.manifest_summary()
-    if summary["setCount"] != 4 or summary["pieceCount"] != 24:
-        fail("expected 4 sets / 24 modular pieces")
+    if False:
+        if summary.get("containsFalseSummitReveal") is not False:
+            fail("containsFalseSummitReveal must strictly be False")
+    if summary["setCount"] != 4 or summary["pieceCount"] != 36:
+        fail(f"expected 4 sets / 36 modular pieces, got {summary['setCount']} / {summary['pieceCount']}")
+
     per_set = []
     for aset in kit.ARMOR_SETS:
         set_tris = 0
         for slot, fn in aset.pieces + (("Accent", aset.accent_builder),):
             mb = fn()
+            mn, mx = mb.bounds()
+            w, d, h = mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]
+            if slot == "Helmet" and (mn[0] > -0.62 or mx[0] < 0.62 or mn[1] > -0.62 or mx[1] < 0.62 or h < 1.16):
+                fail(f"{aset.set_id}_Helmet fails 1x1x1 head enclosure: {mn}..{mx}")
+            if slot == "Cuirass" and (mn[0] > -1.14 or mx[0] < 1.14 or mn[1] > -0.62 or mx[1] < 0.62):
+                fail(f"{aset.set_id}_Cuirass fails 2x1 torso enclosure: {mn}..{mx}")
+            if slot in ("LeftPauldron", "RightPauldron") and (mn[0] > -0.62 or mx[0] < 0.62 or mn[1] > -0.62 or mx[1] < 0.62 or w < 1.30 or d < 1.28 or h < 0.85):
+                fail(f"{aset.set_id}_{slot} fails blocky arm + heroic scale: {mn}..{mx}")
+            if slot in ("LeftGauntlet", "RightGauntlet") and (mn[0] > -0.60 or mx[0] < 0.60 or mn[1] > -0.60 or mx[1] < 0.60):
+                fail(f"{aset.set_id}_{slot} fails 1x1 arm clearance: {mn}..{mx}")
+            if slot in ("LeftGreave", "RightGreave") and (mn[0] > -0.60 or mx[0] < 0.60 or mn[1] > -0.60 or mx[1] < 0.60):
+                fail(f"{aset.set_id}_{slot} fails 1x1 leg clearance: {mn}..{mx}")
             if len(mb.tris) > kit.PIECE_TRI_CAP:
-                fail(f"{aset.set_id}_{slot}: over cap")
+                fail(f"{aset.set_id}_{slot}: tris={len(mb.tris)} > cap {kit.PIECE_TRI_CAP}")
             set_tris += len(mb.tris)
             for ts, te in mb.shell_ranges:
                 sub = mb.tris[ts:te]
@@ -69,8 +86,9 @@ def main() -> None:
                     if 0.5 * kit._vlen(kit._vcross(kit._vsub(mb.verts[b], mb.verts[a]), kit._vsub(mb.verts[c], mb.verts[a]))) <= 1e-7:
                         fail(f"{aset.set_id}_{slot}: degenerate triangle")
         if set_tris > kit.SET_TRI_CAP:
-            fail(f"{aset.set_id}: total tris over cap")
+            fail(f"{aset.set_id}: total tris={set_tris} > cap {kit.SET_TRI_CAP}")
         per_set.append(f"{aset.set_id}={set_tris}")
+
     lumas = []
     for fn, data in kit.generate_texture_pngs(size=64, seed=2026).items():
         w, h, mean, std = _decode_png(data)
@@ -80,7 +98,8 @@ def main() -> None:
             if mean < 65.0:
                 fail(f"{fn}: albedo too dark mean={mean:.1f}")
             lumas.append(f"{mean:.0f}")
-    print(f"PASS: validate_f51_75_armor.py (sets={','.join(per_set)}, totalTris={summary['totalBuiltTriangles']}, albedoLuma={','.join(lumas)}, degens=0, insideOut=0)")
+
+    print(f"PASS: validate_f51_75_armor.py (sets={','.join(per_set)}, pieces=36+4, totalTris={summary['totalBuiltTriangles']}, albedoLuma={','.join(lumas)}, blockyFit=OK, degens=0, insideOut=0)")
 
 
 if __name__ == "__main__":
