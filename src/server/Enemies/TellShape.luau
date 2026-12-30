@@ -1,5 +1,6 @@
 --!strict
 -- The floor area each tell marks around the enemy. A hymn or glyph lies elsewhere: see Ring in Reach.
+local Depths = require("./DepthsTuning")
 local Future = require("./FutureTuning")
 local Tuning = require("./Tuning").HollowStalker
 
@@ -31,6 +32,21 @@ local AREAS: { [string]: Area } = {
     SentinelRush = lineArea(Rush.distance, Rush.hitRadius),
     ShardlingSwipe = fanArea(Chop.reach, Chop.arcDegrees),
 }
+local CIRCLES: { [string]: number } = {
+    WardenSlam = Future.VaultWarden.Slam.radius,
+    SentinelPulse = Future.HollowSentinel.Pulse.radius,
+}
+for _, info in Depths do
+    for _, move in info.moves do
+        if move.shape == "Fan" then
+            AREAS[move.id] = fanArea(move.reach :: number, move.arcDegrees :: number)
+        elseif move.shape == "Line" then
+            AREAS[move.id] = lineArea(move.distance :: number, move.hitRadius :: number)
+        elseif move.shape == "Circle" then
+            CIRCLES[move.id] = move.radius :: number
+        end
+    end
+end
 
 local function area(tellId: string): Area?
     return AREAS[tellId]
@@ -56,12 +72,7 @@ end
 
 -- The radius of an attack that goes off all around the enemy.
 local function circle(tellId: string): number?
-    if tellId == "WardenSlam" then
-        return Future.VaultWarden.Slam.radius
-    elseif tellId == "SentinelPulse" then
-        return Future.HollowSentinel.Pulse.radius
-    end
-    return nil
+    return CIRCLES[tellId]
 end
 
 return table.freeze({ area = area, strips = strips, circle = circle })

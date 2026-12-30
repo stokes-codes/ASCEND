@@ -1,0 +1,79 @@
+--!strict
+-- Bodies and floor markings for the first enemies of Floors 6 to 25, before their models are uploaded.
+local BodyPlans = require("../src/server/Enemies/BodyPlans") :: any
+local Depths = require("../src/server/Enemies/DepthsTuning") :: any
+local LimbRig = require("../src/client/Effects/LimbRig") :: any
+local TellShape = require("../src/server/Enemies/TellShape") :: any
+
+local count = 0
+local function check(passed: boolean, label: string)
+    count += 1
+    if not passed then
+        error(label, 2)
+    end
+end
+-- How tall Gemini's models are, and what they stand on.
+local BODIES: { [string]: { tall: number, legs: { string }, weaponOn: string? } } = {
+    CinderHound = { tall = 3.44, legs = { "FrontLeftLeg", "FrontRightLeg", "BackLeftLeg", "BackRightLeg" } },
+    IroncladFlayer = { tall = 8.05, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    AshBellCantor = { tall = 7.17, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+}
+for name, want in BODIES do
+    local plan = BodyPlans[name]
+    check(plan ~= nil and Depths[name] ~= nil, `{name} has a body and attacks`)
+    local low: number, high: number = math.huge, -math.huge
+    for limb, box in plan.limbs do
+        low, high = math.min(low, box.at[2] - box.size[2] / 2) :: number, math.max(high, box.at[2] + box.size[2] / 2) :: number
+        local side = if string.find(limb, "Left") then -1 elseif string.find(limb, "Right") then 1 else 0
+        check(side == 0 or box.at[1] * side > 0, `{name}: {limb} is on the wrong side`)
+        check(side == 0 or LimbRig.swing(limb, setmetatable({}, { __index = function() return 0 end }), 0, false, LimbRig.new()), `{name}: nothing moves {limb}`)
+    end
+    -- Horns, tails and bells count too.
+    for _, piece in plan.decor do
+        low, high = math.min(low, piece.at[2] - piece.size[2] / 2), math.max(high, piece.at[2] + piece.size[2] / 2)
+    end
+    local bottom, top = low :: number, high :: number
+    check(math.abs(bottom + plan.height) < 0.1, `{name} stands {bottom + plan.height} studs off the floor`)
+    check(math.abs(top - bottom - want.tall) < 0.15, `{name} is {top - bottom} studs tall, its model {want.tall}`)
+    for _, leg in want.legs do
+        check(plan.limbs[leg] ~= nil and LimbRig.isLeg(leg), `{name} has no {leg}`)
+    end
+    check(plan.limbs.Torso and plan.limbs.Head and plan.limbs.Chest, `{name} has a torso, a head and a chest`)
+    -- They look to -Z, like every enemy.
+    check(plan.limbs.Head.at[3] <= 0 and plan.limbs.Chest.at[3] < 0, `{name} looks backwards`)
+    for _, piece in plan.decor do
+        check(plan.limbs[piece.limb] ~= nil, `{name}: {piece.name} hangs on nothing`)
+    end
+    if want.weaponOn then
+        local found = false
+        for _, piece in plan.decor do
+            found = found or (piece.name == "WeaponGlow" and piece.limb == want.weaponOn)
+        end
+        check(found, `{name} has nothing that glows in its hand`)
+    end
+    -- Yellow warnings were rejected on 2026-12-29.
+    local r, g, b = table.unpack(plan.tellColor)
+    check(not (r > 180 and g > 150 and b < 110), `{name} warns in yellow`)
+end
+
+-- What is drawn on the floor is what hits.
+local shapes = 0
+for name, info in Depths do
+    for _, move in info.moves do
+        local area, circle = TellShape.area(move.id), TellShape.circle(move.id)
+        if move.shape == "Fan" then
+            check(area.reach == move.reach and area.degrees == move.arcDegrees and area.from == 0, `{move.id}: the fan`)
+            check(#TellShape.strips(move.id) > 1, `{move.id}: its strips`)
+        elseif move.shape == "Line" then
+            check(area.reach == move.distance + move.hitRadius and area.width == move.hitRadius * 2 and area.degrees == 0, `{move.id}: the line`)
+        elseif move.shape == "Circle" then
+            check(circle == move.radius and area == nil, `{move.id}: the circle`)
+        else
+            check(area == nil and circle == nil, `{move.id} is marked by its own ring`)
+        end
+        shapes += 1
+    end
+    check(info.prefix ~= nil, name)
+end
+check(shapes == 17, `{shapes} attacks`)
+print(`Depths body checks passed ({count})`)
