@@ -11,6 +11,7 @@ local function near(actual: any, expected: number, slack: number, label: string)
 end
 
 local LIMBS = { "Torso", "Head", "Chest", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+local FOUR_LEGS = { "Torso", "Head", "Chest", "FrontLeftLeg", "FrontRightLeg", "BackLeftLeg", "BackRightLeg" }
 local POSES = {
     HollowStalker = { "Idle", "StalkerSwipe", "StalkerLunge", "StalkerRecover", "Stagger" },
     AshCantor = { "Idle", "CantorBolt", "CantorHymn", "CantorRetreat", "CantorRecover", "Stagger" },
@@ -20,13 +21,16 @@ local POSES = {
         "SentinelRise",
     },
     SentinelShardling = { "Idle", "ShardlingSwipe", "ShardlingRecover", "Stagger" },
+    CinderHound = { "Idle", "HoundPounce", "HoundBite", "HoundRecover", "Stagger" },
+    IroncladFlayer = { "Idle", "FlayerLeft", "FlayerRight", "FlayerWhirl", "FlayerCharge", "FlayerRecover" },
+    AshBellCantor = { "Idle", "BellKnell", "BellToll", "BellRecover", "Stagger" },
 }
-local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6, SentinelShardling = 2.9 }
+local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6, SentinelShardling = 2.9, CinderHound = 3.1, IroncladFlayer = 8.05, AshBellCantor = 7.17 }
 
 for kind in Kinds do
     local plan = BodyPlans[kind]
     assert(plan, `{kind} has no body`)
-    for _, name in LIMBS do
+    for _, name in if kind == "CinderHound" then FOUR_LEGS else LIMBS do
         assert(plan.limbs[name], `{kind} has no {name}`)
     end
     -- Feet on the ground, and a hip where the legs begin.

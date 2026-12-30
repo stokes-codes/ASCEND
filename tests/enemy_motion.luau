@@ -8,6 +8,7 @@ local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
 local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
 local Future = require("../src/server/Enemies/FutureTuning") :: any
 
+local Depths = require("../src/server/Enemies/DepthsTuning") :: any
 local FRAME = 1 / 60
 local CHANNELS: { string } = StalkerMotion.CHANNELS
 local STUDS = { drop = true, rise = true, fore = true, side = true, dim = true }
@@ -24,6 +25,9 @@ local KINDS: { [string]: { speed: number, recover: string } } = {
     VaultWarden = { speed = Future.VaultWarden.moveSpeed / 1.2, recover = "WardenRecover" },
     HollowSentinel = { speed = Future.HollowSentinel.moveSpeed / 1.6, recover = "SentinelRecover" },
     SentinelShardling = { speed = Future.SentinelShardling.moveSpeed / 0.5, recover = "ShardlingRecover" },
+    CinderHound = { speed = Depths.CinderHound.moveSpeed / 0.617, recover = "HoundRecover" },
+    IroncladFlayer = { speed = Depths.IroncladFlayer.moveSpeed / 1.367, recover = "FlayerRecover" },
+    AshBellCantor = { speed = Depths.AshBellCantor.moveSpeed / 1.183, recover = "BellRecover" },
 }
 -- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
 local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
@@ -39,6 +43,14 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     SentinelGlyph = { kind = "HollowSentinel", windup = 1.2, lands = 0.5, rest = 0.65 },
     SentinelRush = { kind = "HollowSentinel", windup = 0.7, lands = 0, rest = 0.36 + 1.1 },
     ShardlingSwipe = { kind = "SentinelShardling", windup = 0.9, lands = 0, rest = 0.7 },
+    HoundPounce = { kind = "CinderHound", windup = 0.6, lands = 0, rest = 0.3 + 0.5 },
+    HoundBite = { kind = "CinderHound", windup = 0.55, lands = 0, rest = 0.5 },
+    FlayerLeft = { kind = "IroncladFlayer", windup = 0.8, lands = 0, rest = 1 },
+    FlayerRight = { kind = "IroncladFlayer", windup = 0.5, lands = 0, rest = 1 },
+    FlayerWhirl = { kind = "IroncladFlayer", windup = 1.2, lands = 0, rest = 1 },
+    FlayerCharge = { kind = "IroncladFlayer", windup = 0.85, lands = 0, rest = 0.45 + 1 },
+    BellKnell = { kind = "AshBellCantor", windup = 1.1, lands = 0, rest = 0.7 },
+    BellToll = { kind = "AshBellCantor", windup = 1.1, lands = 0, rest = 0.7 },
 }
 
 local failures: { string } = {}
@@ -202,8 +214,31 @@ test("every enemy walks in its own way", function()
     check(math.abs(average(shardling, "leftArm")) < 30, "the shardling does not run like a Stalker")
 end)
 
+test("the enemies of the depths move like what they are", function()
+    local hound, flayer, bell = walk("CinderHound"), walk("IroncladFlayer"), walk("AshBellCantor")
+    check(range(hound, "leftLeg") > 60 and range(hound, "pitch") > 8, "the Hound bounds")
+    check(range(flayer, "leftArm") > 30 and range(flayer, "roll") > 8, "the Flayer swings its flails as it walks")
+    check(range(bell, "leftLeg") < 34 and range(bell, "headRoll") > 12, "the Bell Cantor shuffles and its bell swings")
+    check(average(bell, "rise") < 0.1, "the Bell Cantor does not float like the Ash Cantor")
+end)
+
+-- A Hound has no arms: only its body, head and legs show.
+test("a Hound's attacks show on the parts it has", function()
+    local seen = { "pitch", "yaw", "roll", "head", "headYaw", "headRoll", "leftLeg", "rightLeg" }
+    for _, name in { "HoundPounce", "HoundBite" } do
+        local before, after = attack(name)
+        local wind, blow = 0, 0
+        for _, channel in seen do
+            local held = before[math.floor(#before * 0.8)][channel]
+            wind = math.max(wind, math.abs(held - before[1][channel])) :: number
+            blow = math.max(blow, math.abs(after[4][channel] - held)) :: number
+        end
+        check(wind > 35 and blow > 45, `{name} shows {wind} degrees of warning and {blow} of blow`)
+    end
+end)
+
 test("legs swing in turn, and steps follow the distance covered", function()
-    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling" } do
+    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer" } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end
@@ -416,7 +451,7 @@ test("the motion table is used again, and every enemy has its own", function()
 end)
 
 test("a heavy step is reported once, for the dust", function()
-    for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false } :: { [string]: boolean } do
+    for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false, IroncladFlayer = true, CinderHound = false } :: { [string]: boolean } do
         local steps = 0
         for _, frame in walk(kind) do
             if frame.footfall ~= 0 then

@@ -1,6 +1,7 @@
 --!strict
 -- One way to talk to every enemy's rules, so EnemyService never asks which enemy it has.
 local AshCantor = require("./AshCantor")
+local Fighter = require("./Fighter")
 local FloorScaling = require("./FloorScaling")
 local HollowSentinel = require("./HollowSentinel")
 local HollowStalker = require("./HollowStalker")
@@ -121,5 +122,9 @@ local kinds: { [string]: Kind } = {
     VaultWarden = table.freeze(warden) :: any,
     HollowSentinel = table.freeze(sentinel) :: any,
     SentinelShardling = table.freeze(shardling) :: any,
+    -- Floors 6 to 25. The other four of DepthsTuning join when they have a body.
+    CinderHound = Fighter.kind("CinderHound") :: any,
+    IroncladFlayer = Fighter.kind("IroncladFlayer") :: any,
+    AshBellCantor = Fighter.kind("AshBellCantor") :: any,
 }
 return table.freeze(kinds)

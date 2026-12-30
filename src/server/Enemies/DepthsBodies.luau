@@ -4,7 +4,7 @@
 local IRON, HORN, GLOW_AT_REST = { 92, 88, 98 }, { 150, 134, 112 }, { 58, 54, 66 }
 
 local hound = {
-    height = 1.85, root = { 1.2, 1.6, 3 }, hip = -0.3, shoulder = { 0.64, -0.25 }, armLength = 1.6, legLength = 1.6, legOffset = 0.62,
+    height = 1.85, root = { 1.2, 1.6, 3 }, hip = -0.25, shoulder = { 0.64, -0.25 }, armLength = 1.6, legLength = 1.6, legOffset = 0.62,
     agentRadius = 2.5,
     limbs = {
         Torso = { at = { 0, 0.05, -0.01 }, size = { 1.46, 2.33, 3.24 } },
@@ -46,7 +46,7 @@ local flayer = {
 }
 
 local bell = {
-    height = 3.55, root = { 2, 2.4, 1.2 }, hip = -1.9, shoulder = { 1.02, 1.17 }, armLength = 2.2, legLength = 1.64, legOffset = 0.38,
+    height = 3.55, root = { 2, 2.4, 1.2 }, hip = -1.9, shoulder = { 1.02, 1.17 }, armLength = 2.2, legLength = 1.65, legOffset = 0.38,
     agentRadius = 2,
     limbs = {
         Torso = { at = { 0, -0.57, 0.09 }, size = { 2, 5.29, 1.76 } },

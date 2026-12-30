@@ -3,6 +3,7 @@
 -- Plain numbers, no Roblox instances. StalkerAnimator puts them on the body. EnemyClips says how each attack is acted out.
 -- The server decides which attack it is and when it lands, and this keeps to that clock. It never moves the root, which
 -- is what hits are measured from. A warning is never bent by a hit.
+local DepthsClips = require("./DepthsClips")
 local EnemyClips = require("./EnemyClips")
 local MotionMath = require("./MotionMath")
 
@@ -164,6 +165,9 @@ local GAITS: { [string]: Gait } = {
         motion.dim += still * 0.15 * (1 + breath)
     end },
 }
+for name, gait in DepthsClips.GAITS do
+    GAITS[name] = gait :: any
+end
 
 -- Stationary into a hunt: one crouch and head-snap. Coming out of the floor is not one.
 local function watchHunt(state: State, input: Input, wasWalk: number)

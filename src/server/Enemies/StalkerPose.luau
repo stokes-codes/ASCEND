@@ -2,6 +2,8 @@
 -- Greybox poses for each thing an enemy does, from docs/SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md and
 -- docs/MILESTONE_1_FIVE_FLOOR.md.
 -- The brief describes them in words. The numbers here are placeholders until real animation exists.
+local DepthsPoses = require("./DepthsPoses")
+
 export type PoseId = string
 export type Arm = { raise: number, spread: number }
 export type Pose = {
@@ -146,4 +148,7 @@ for _, pose in poses do
     table.freeze(pose)
 end
 
+for name, pose in DepthsPoses do
+    poses[name] = pose
+end
 return table.freeze(poses)
