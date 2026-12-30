@@ -4,6 +4,7 @@
 -- The brief describes them in words. The numbers here are placeholders until real animation exists.
 local CrimsonPoses = require("./CrimsonPoses")
 local DepthsPoses = require("./DepthsPoses")
+local BossPoses = require("./BossPoses")
 local FallenPoses = require("./FallenPoses")
 local ShatteredPoses = require("./ShatteredPoses")
 
@@ -151,7 +152,7 @@ for _, pose in poses do
     table.freeze(pose)
 end
 
-for _, realm in { DepthsPoses, CrimsonPoses, ShatteredPoses, FallenPoses } do
+for _, realm in { DepthsPoses, CrimsonPoses, ShatteredPoses, FallenPoses, BossPoses } do
     for name, pose in realm do
         poses[name] = pose
     end

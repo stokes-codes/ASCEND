@@ -1,5 +1,7 @@
 --!strict
--- What the enemies of Floors 51 to 100 mark on the floor is what hits, and every attack has a look of its own.
+-- What the enemies of Floors 51 to 100 and the bosses mark on the floor is what hits, and every attack has a look of its own.
+local BossTells = require("../src/client/Effects/BossTells") :: any
+local BossTuning = require("../src/server/Enemies/BossTuning") :: any
 local BodyPlans = require("../src/server/Enemies/BodyPlans") :: any
 local Fallen = require("../src/server/Enemies/FallenTuning") :: any
 local RealmTells = require("../src/client/Effects/RealmTells") :: any
@@ -29,8 +31,15 @@ local function marked(tellId: string, at: vector): boolean
     return false
 end
 
-local attacks, rings, scars = RealmTells.make({})
-for _, realm in { Shattered, Fallen } do
+local attacks, rings, scars, tools = RealmTells.make({})
+for index, drawings in { BossTells.make({}, tools) } do
+    for name, draw in drawings do
+        local into = if index == 1 then attacks else rings
+        check(into[name] == nil, `{name} is drawn twice`)
+        into[name] = draw
+    end
+end
+for _, realm in { Shattered, Fallen, BossTuning } do
     for kind, info in realm do
         check(BodyPlans[kind] ~= nil, `{kind} has no body`)
         for _, move in info.moves do
@@ -43,6 +52,9 @@ for _, realm in { Shattered, Fallen } do
                 end
             elseif move.shape == "Circle" then
                 check(circle == move.radius and type(rings[move.id]) == "function", `{move.id}: the circle`)
+            elseif move.shape == "Wave" then
+                check(area.reach == move.radius and area.degrees == move.gap and area.turn == move.turn and area.grows == move.seconds, `{move.id}: the wave`)
+                check(#TellShape.strips(move.id) == 0, `{move.id} would mark its gap`)
             elseif move.shape == "Halo" then
                 check(area.from == move.inner and area.reach == move.radius and area.degrees == 360, `{move.id}: the halo`)
             elseif move.shape == "Cross" then

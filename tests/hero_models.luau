@@ -80,13 +80,13 @@ end
 local fighters: { string } = {}
 for _, realm in {
     require("../src/server/Enemies/DepthsTuning") :: any, require("../src/server/Enemies/ShatteredTuning") :: any,
-    require("../src/server/Enemies/FallenTuning") :: any,
+    require("../src/server/Enemies/FallenTuning") :: any, require("../src/server/Enemies/BossTuning") :: any,
 } do
     for kind in realm do
         table.insert(fighters, kind)
     end
 end
-assert(#fighters == 35, `{#fighters} kinds with attacks`)
+assert(#fighters == 36, `{#fighters} kinds with attacks`)
 for _, kind in fighters do
     local enemy, plan = Layout.enemies[kind], BodyPlans[kind]
     assert(enemy, kind .. " has no model")

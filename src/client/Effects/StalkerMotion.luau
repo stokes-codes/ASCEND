@@ -3,6 +3,7 @@
 -- Plain numbers, no Roblox instances. StalkerAnimator puts them on the body. EnemyClips says how each attack is acted out.
 -- The server decides which attack it is and when it lands, and this keeps to that clock. It never moves the root, which
 -- is what hits are measured from. A warning is never bent by a hit.
+local BossClips = require("./BossClips")
 local CrimsonClips = require("./CrimsonClips")
 local DepthsClips = require("./DepthsClips")
 local FallenClips = require("./FallenClips")
@@ -168,7 +169,7 @@ local GAITS: { [string]: Gait } = {
         motion.dim += still * 0.15 * (1 + breath)
     end },
 }
-for _, realm in { DepthsClips, CrimsonClips, ShatteredClips, FallenClips } :: { any } do
+for _, realm in { DepthsClips, CrimsonClips, ShatteredClips, FallenClips, BossClips } :: { any } do
     for name, gait in realm.GAITS do
         GAITS[name] = gait :: any
     end

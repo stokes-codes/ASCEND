@@ -130,7 +130,7 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
 }
 
 -- Those of Floors 51 to 100, from their tables.
-local REALMS = { require("../src/server/Enemies/ShatteredTuning") :: any, require("../src/server/Enemies/FallenTuning") :: any }
+local REALMS = { require("../src/server/Enemies/ShatteredTuning") :: any, require("../src/server/Enemies/FallenTuning") :: any, require("../src/server/Enemies/BossTuning") :: any }
 local BodyPlans = require("../src/server/Enemies/BodyPlans") :: any
 local NEW: { string } = {}
 for _, realm in REALMS do
@@ -230,7 +230,7 @@ end
 
 test("every attack of every enemy has its own clip, long enough for its warning", function()
     for name in StalkerPose do
-        if name ~= "Idle" and name ~= "Stagger" and name ~= "SentinelKneel" and name ~= "SentinelRise" and not string.find(name, "Recover$") then
+        if name ~= "Idle" and name ~= "Stagger" and name ~= "SentinelRise" and not EnemyClips.HELD[name] and not string.find(name, "Recover$") then
             check(EnemyClips.get(name) ~= nil, `{name} has no clip`)
         end
     end

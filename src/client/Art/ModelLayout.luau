@@ -3,6 +3,7 @@
 -- The meshes come from assets/blender, are centered on their own middle and use studs. The Stalker is turned to
 -- face -Z, which swaps its sides: the artist's LeftArm is the RightArm here.
 
+local BossModels = require("./BossModels")
 local CrimsonModels = require("./CrimsonModels")
 local DepthsModels = require("./DepthsModels")
 local FallenModels = require("./FallenModels")
@@ -101,7 +102,7 @@ local enemies: { [string]: Enemy } = {
 }
 
 -- Those of Floors 6 to 50. Their textures come in pairs, for the body and for the bone or metal on it.
-for _, realm in { DepthsModels, CrimsonModels, ShatteredModels, FallenModels } :: { any } do
+for _, realm in { DepthsModels, CrimsonModels, ShatteredModels, FallenModels, BossModels } :: { any } do
     for name, pieces in realm do
         local prefix = name .. "_"
         local looks: { [string]: string } = { Chest = "ColdLight" }

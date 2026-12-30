@@ -51,7 +51,7 @@ local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, Hollow
     PrismAegis = 7.6, EchoCantor = 6.94, GlassTribune = 8.74 } -- To the top of the head.
 
 -- The enemies of Floors 51 to 100: their attacks from the tables, their heights from Gemini's models.
-local REALMS = { require("../src/server/Enemies/ShatteredTuning") :: any, require("../src/server/Enemies/FallenTuning") :: any }
+local REALMS = { require("../src/server/Enemies/ShatteredTuning") :: any, require("../src/server/Enemies/FallenTuning") :: any, require("../src/server/Enemies/BossTuning") :: any }
 for _, realm in REALMS do
     for kind, info in realm do
         local list = { "Idle", info.prefix .. "Recover" }
@@ -67,7 +67,7 @@ end
 for kind, tall in {
     SeamCutter = 6.96, PlumblineCaster = 6.72, ShardStrider = 6.2, KeystoneGuard = 6.95, MortarBinder = 6.18, RiftTiller = 6.22,
     SurveyorArchon = 7.98, OathbreakerKnight = 7.24, DecreeHerald = 7.02, CrownlessScout = 5.62, ThroneWarden = 7.63, BannerSquire = 6.51,
-    CenserSeneschal = 6.72, RegentHollow = 8.64,
+    CenserSeneschal = 6.72, RegentHollow = 8.64, Cinderlock = 11.4,
 } :: { [string]: number } do
     (HEIGHT :: any)[kind] = tall
 end

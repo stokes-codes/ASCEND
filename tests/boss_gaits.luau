@@ -30,7 +30,7 @@ for _, kind in {"Cinderlock", "Glasscrown", "Riftmason", "Uncrowned"} do
             assert(normal.leftLeg * normal.rightLeg <= 0)
             assert(normal.leftLeg == reduced.leftLeg and normal.rightLeg == reduced.rightLeg)
             assert(reduced.side == 0 and reduced.rise == 0 and reduced.drop == 0)
-            assert(math.abs(normal.leftArm - Boss.STANCES[kind].leftArm) <= 8, kind)
+            assert(math.abs(normal.rightArm - Boss.STANCES[kind].rightArm) <= 8, kind)
             for key, value in normal do
                 assert(channels[key] and math.abs(value) < 180, key)
             end
@@ -38,7 +38,7 @@ for _, kind in {"Cinderlock", "Glasscrown", "Riftmason", "Uncrowned"} do
         end
     end
     assert(high-low > 0.5 and high-low < 8)
-    assert(sample(kind, math.pi/2, 1, 0).leftLeg > 0)
-    assert(sample(kind, -math.pi/2, 1, 0).leftLeg < 0)
+    assert(sample(kind, math.pi/2, 1, 0).rightLeg > 0)
+    assert(sample(kind, -math.pi/2, 1, 0).rightLeg < 0)
 end
 print("Boss gait samples passed", count)

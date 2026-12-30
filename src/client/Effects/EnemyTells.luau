@@ -16,6 +16,7 @@ local EnemyClips = require(script.Parent.EnemyClips)
 local EnemyShapes = require(script.Parent.EnemyShapes)
 local MotionMath = require(script.Parent.MotionMath)
 local RealmTells = require(script.Parent.RealmTells)
+local BossTells = require(script.Parent.BossTells)
 local TellTiming = require(script.Parent.TellTiming)
 
 local FIRE, SPARKS, SMOKE, GLINT = EffectKit.FIRE, EffectKit.SPARKS, EffectKit.SMOKE, EffectKit.GLINT
@@ -37,8 +38,8 @@ type Act = {
     frame: CFrame,
     seconds: number,
     from: number, reach: number, degrees: number, width: number,
-    -- How far a cross is turned aside.
-    turn: number?,
+    -- How far a cross is turned aside, or the gap of a wave. How many seconds a wave runs.
+    turn: number?, grows: number?,
     startedAt: number,
     struck: boolean,
     show: (part: number) -> (),
@@ -565,13 +566,14 @@ local kit = {
     shapes = EnemyShapes, effects = EffectKit, charge = charge, dust = dust, quake = quake, ahead = ahead, streak = streak,
 }
 local depthsAttacks, depthsRings, plain = DepthsTells.make(kit)
-local realmAttacks, realmRings, SCARS = RealmTells.make(kit)
-for _, attacks in { depthsAttacks, realmAttacks } do
+local realmAttacks, realmRings, SCARS, tools = RealmTells.make(kit)
+local bossAttacks, bossRings = BossTells.make(kit, tools)
+for _, attacks in { depthsAttacks, realmAttacks, bossAttacks } do
     for name, draw in attacks do
         ATTACKS[name] = draw :: any
     end
 end
-for _, drawings in { depthsRings, realmRings } do
+for _, drawings in { depthsRings, realmRings, bossRings } do
     for name, draw in drawings do
         RINGS[name] = draw :: any
     end
@@ -618,6 +620,7 @@ local function newAct(model: Model, warnedAt: number): Act?
         model = model, name = name :: string, frame = frame, seconds = math.max(number(model, "TellSeconds", 0.8), 0.05),
         from = number(model, "TellFrom", 0), reach = number(model, "TellReach", 0),
         degrees = number(model, "TellDegrees", 0), width = number(model, "TellWidth", 0), turn = number(model, "TellTurn", 0),
+        grows = number(model, "TellGrows", 0),
         startedAt = warnedAt, struck = false, show = nothing, strike = nothing,
     }, draw)
 end
@@ -673,7 +676,7 @@ local function watchEnemy(model: Model, now: number)
     local act = watch.act
     if act and not act.struck then
         local age = now - act.startedAt
-        if isDead or pose == "Stagger" or pose == "SentinelKneel" then
+        if isDead or pose == "Stagger" or pose == "SentinelKneel" or string.find(pose, "Break$") then
             cancel(act)
             -- Nobody has to obey somebody who was interrupted.
             if watch.ordered == act then
@@ -699,7 +702,7 @@ local function watchEnemy(model: Model, now: number)
         enter(watch, root, entrance, entering)
     end
 
-    local isSealed = pose == "SentinelKneel" or (entrance ~= nil and entering >= entrance.lights)
+    local isSealed = pose == "SentinelKneel" or pose == "ForgeBreak" or (entrance ~= nil and entering >= entrance.lights)
     if (isSealed and not isDead) ~= (watch.kneeling ~= nil) then
         local color = model:GetAttribute("TellColor")
         if watch.kneeling then

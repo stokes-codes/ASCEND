@@ -940,6 +940,32 @@
         "ColorMap": "rbxassetid://86375835801372",
         "RoughnessMap": "rbxassetid://104170141612217"
       }
+    },
+    {
+      "name": "Cinderlock_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://131418964734214",
+        "RoughnessMap": "rbxassetid://120117385551237"
+      }
+    },
+    {
+      "name": "Cinderlock_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://91763526839574",
+        "RoughnessMap": "rbxassetid://135626632553068"
+      }
     }
   ]
 }

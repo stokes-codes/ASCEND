@@ -9,7 +9,8 @@ local ORDERS: { [string]: string } = { DecreeStill = "Still", RegentEdict = "Sti
 
 local function nothing() end
 
-local function make(kit: any): (Drawings, Drawings, Drawings)
+-- The last table has the tools that BossTells draws with too.
+local function make(kit: any): (Drawings, Drawings, Drawings, { [string]: any })
     local shapes, effects = kit.shapes, kit.effects
 
     local function sparks(scene: any, at: Vector3, count: number, speed: number, direction: Vector3?, spread: number?)
@@ -494,7 +495,7 @@ local function make(kit: any): (Drawings, Drawings, Drawings)
             end
         end,
     }
-    return attacks, rings, scars
+    return attacks, rings, scars, { cut = cut, rush = rush, lights = lights, burstRing = burstRing, sparks = sparks }
 end
 
 return table.freeze({ make = make, ORDERS = table.freeze(ORDERS) })

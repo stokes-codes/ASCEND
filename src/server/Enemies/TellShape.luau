@@ -1,6 +1,7 @@
 --!strict
 -- The floor area each tell marks around the enemy. A hymn or glyph lies elsewhere: see Ring in Reach.
 local Depths = require("./DepthsTuning")
+local Bosses = require("./BossTuning")
 local Fallen = require("./FallenTuning")
 local Future = require("./FutureTuning")
 local Shattered = require("./ShatteredTuning")
@@ -13,8 +14,9 @@ local SWIPE_SLICES = 12
 export type Strip = { degrees: number, from: number, to: number, width: number }
 
 -- What an attack covers in front of the enemy. A fan has `degrees` and starts at 0. A line has a `width`.
+-- A wave leaves out `degrees` around `turn` and takes `grows` seconds to its reach. The players' screens draw it.
 -- A halo is a fan all the way round that starts at `from`. A cross is a line four times, the first `turn` degrees aside.
-export type Area = { from: number, reach: number, degrees: number, width: number, turn: number? }
+export type Area = { from: number, reach: number, degrees: number, width: number, turn: number?, grows: number? }
 
 local function fanArea(reach: number, degrees: number): Area
     return { from = 0, reach = reach, degrees = degrees, width = 0 }
@@ -39,7 +41,7 @@ local CIRCLES: { [string]: number } = {
     WardenSlam = Future.VaultWarden.Slam.radius,
     SentinelPulse = Future.HollowSentinel.Pulse.radius,
 }
-for _, realm in { Depths, Shattered, Fallen } do
+for _, realm in { Depths, Shattered, Fallen, Bosses } do
     for _, info in realm do
         for _, move in info.moves do
             if move.shape == "Fan" then
@@ -50,6 +52,10 @@ for _, realm in { Depths, Shattered, Fallen } do
                 CIRCLES[move.id] = move.radius :: number
             elseif move.shape == "Halo" then
                 AREAS[move.id] = { from = move.inner :: number, reach = move.radius :: number, degrees = 360, width = 0 }
+            elseif move.shape == "Wave" then
+                AREAS[move.id] = {
+                    from = 0, reach = move.radius :: number, degrees = move.gap :: number, width = 0, turn = move.turn, grows = move.seconds,
+                }
             elseif move.shape == "Cross" then
                 AREAS[move.id] = { from = 0, reach = move.reach :: number, degrees = 0, width = move.width :: number, turn = move.turn }
             end
@@ -64,7 +70,7 @@ end
 -- The same area as flat strips.
 local function strips(tellId: string): { Strip }
     local covered = AREAS[tellId]
-    if not covered then
+    if not covered or covered.grows then
         return {}
     elseif covered.turn then
         local arms: { Strip } = {}

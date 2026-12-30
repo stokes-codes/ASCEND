@@ -301,6 +301,7 @@ local function showTell(body: StalkerBody, tellId: string, duration: number)
     model:SetAttribute("TellDegrees", if area then area.degrees else 0)
     model:SetAttribute("TellWidth", if area then area.width else 0)
     model:SetAttribute("TellTurn", if area then area.turn else nil)
+    model:SetAttribute("TellGrows", if area then area.grows else nil)
     -- Last: a new time is what starts the drawing.
     model:SetAttribute("TellAt", Workspace:GetServerTimeNow())
     for _, shape in TellShape.strips(tellId) do
