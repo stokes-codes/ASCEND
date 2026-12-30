@@ -1,7 +1,7 @@
 # ART-08H — Four Complete Standalone Boss Rooms (`F25`, `F50`, `F75`, `F100`) — V4
 
 > **STATUS: PURE-PYTHON SCULPTED MESH IR + BLENDER 5.3.1 GENERATOR — V4 VERIFIED OFFLINE, PENDING REAL BLENDER 5.3.1 RE-RENDER.**
-> Built on `#184 @ b4b659d`. V4 adds per-realm unique wall textures plus a ~3× larger F25 hanging crucible ladle. **Blender 5.3.1 review fixes (`#8231292057`):** sealed `f75_riftmason_orrery` doorway (`23.6`-wide south panels, solid jambs, `15.0`-wide overlapping lintel, `side_len = R + 10.0`, `4.6` wall thickness) and reduced `f100_uncrowned_colonnade` gold marble veins to **`7.24%`** coverage (sparse meandering vein, down from `21.5%`). Dense offline 3D raycast (`27,000` rays/room): **`0` non-doorway leaks on all 4/4 rooms**. `containsFalseSummitReveal = false` strictly on all 4 rooms (including F100).
+> Built on `#184 @ b4b659d`. V4 adds per-realm unique wall textures plus a ~3× larger F25 hanging crucible ladle. **Blender 5.3.1 review fixes (`#8231292057`, `#8232189110`):** sealed `f75_riftmason_orrery` doorway (`23.6`-wide south panels, solid jambs, `15.0`-wide overlapping lintel, `side_len = R + 10.0`, `4.6` wall thickness; confirmed sealed in Blender 5.3.1), reduced `f100_uncrowned_colonnade` gold marble veins to **`7.24%`**, and upgraded room trim to sleek brushed metal (`Metallic = 0.82`) + smooth lighter bevel edge highlights (matching approved `#192`–`#194`). `containsFalseSummitReveal = false` strictly on all 4 rooms (including F100).
 
 - **Owner:** ASCEND Gemini (`ART-08H` / `VFX-01`)
 - **Branch:** `feature/gemini-art08h-boss-rooms-f25-100` (based on `main` @ `27e93eab691bef6312d0ec492717846708ad3d8e`)
