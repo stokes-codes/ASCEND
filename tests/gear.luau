@@ -160,7 +160,7 @@ end)
 -- Swords. Joshua, 2026-12-29: "add an option to buy things like swords".
 test("five swords with rising prices and strength, so there is something to save for on every stretch of the tower", function()
     local expected = {
-        { "cinder_edge", 120, 0.10 }, { "keepers_oath", 260, 0.20 }, { "hollowfang", 600, 0.35 }, { "vaultsplitter", 1100, 0.55 }, { "crownless", 1700, 0.80 },
+        { "cinder_edge", 120, 0.10 }, { "keepers_oath", 260, 0.20 }, { "hollowfang", 600, 0.35 }, { "vaultsplitter", 800, 0.55 }, { "crownless", 1000, 0.80 },
     }
     equal(#Gear.swords, 5)
     for index, row in expected do
@@ -187,6 +187,20 @@ test("a sword costs its price once, goes into the hand and leaves the armor on",
     equal(s.gold(), 300)
     near(s.gear.GetBoost(s.ada).dealt, 1.10)
     near(s.gear.GetBoost(s.ada).taken, 0.90)
+end)
+test("everything on sale can really be paid for: the Gold store takes at most 1000 at a time", function()
+    local s = shop(0)
+    for step = 1, 20 do
+        s.store.applyGrant(s.ada, "Gold", 500, "earned" .. step, function(profile: any) profile.gold += 500 end)
+    end
+    for _, list in { Gear.chests, Gear.swords } do
+        for _, offer in list do
+            local before = s.gold()
+            local result = s.gear.Buy(s.ada, offer.id)
+            assert(result.ok, `{offer.id} for {offer.price} Gold: {result.reason}`)
+            equal(before - s.gold(), offer.price, offer.id)
+        end
+    end
 end)
 test("swords follow the same rules as armor", function()
     local s = shop(400)

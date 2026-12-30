@@ -48,8 +48,9 @@ local swords: { Sword } = {
     { id = "cinder_edge", name = "Cinder Edge", line = "Still warm from the first floor.", price = 120, power = 0.10, sharpTo = 12 },
     { id = "keepers_oath", name = "Keeper's Oath", line = "Carried by those who guard the gate.", price = 260, power = 0.20, sharpTo = 25 },
     { id = "hollowfang", name = "Hollowfang", line = "It remembers every Stalker it cut.", price = 600, power = 0.35, sharpTo = 45 },
-    { id = "vaultsplitter", name = "Vaultsplitter", line = "It opened walls that were never meant to open.", price = 1100, power = 0.55, sharpTo = 70 },
-    { id = "crownless", name = "Crownless", line = "Made for the one who would not sit down.", price = 1700, power = 0.80, sharpTo = 100 },
+    -- No price above 1000: that is the most the Gold store moves at once (maxGrant in server/Data/Tuning).
+    { id = "vaultsplitter", name = "Vaultsplitter", line = "It opened walls that were never meant to open.", price = 800, power = 0.55, sharpTo = 70 },
+    { id = "crownless", name = "Crownless", line = "Made for the one who would not sit down.", price = 1000, power = 0.80, sharpTo = 100 },
 }
 
 for _, chest in chests do
