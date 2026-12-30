@@ -11,10 +11,12 @@
   - `docs/art/gemini/ART08K_SHATTERED_SPECIAL_ROOMS.md`
 
 ## Included Special Rooms (Realm 3 — Shattered Realm F51–F75)
-- `f51_75_rift_causeway` (`SplitCauseway`, `62×100×34`)
-- `f51_75_surveyor_nave` (`SkewedNave`, `76×92×34`)
-- `f51_75_astrolabe_well` (`HexWell`, `92×92×34` — aligned flat-top hex roof & floor!)
-- `f51_75_shattered_cloister` (`CloisterCourt`, `84×92×34`)
+- `f51_75_rift_causeway` (`SplitCauseway`, `62×100×34`, `1,564` tris) — added perimeter retaining skirt walls (`Z=-6.5..+0.5`, south sill flush at `Z=0.0`) & full-length inner trench walls (`#8231292057`).
+- `f51_75_surveyor_nave` (`SkewedNave`, `76×92×34`, `1,468` tris)
+- `f51_75_astrolabe_well` (`HexWell`, `92×92×34`, `1,008` tris — aligned flat-top hex roof & floor + solid door jambs, overlapping lintel & `side_len = R + 10.0`).
+- `f51_75_shattered_cloister` (`CloisterCourt`, `84×92×34`, `1,156` tris)
+
+Dense offline 3D raycast (`27,000` rays/room): **`0` non-doorway leaks on all 4/4 rooms**.
 
 ## Commands
 ```sh

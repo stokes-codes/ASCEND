@@ -236,14 +236,17 @@ def _add_sconces(rm: MeshBuilder, pts: Sequence[tuple[float, float, float]], z: 
 
 def _build_rift_causeway() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
     w, d, h = 62.0, 100.0, 34.0
-    hw = w * 0.5
+    hw, hd = w * 0.5, d * 0.5
     fl = MeshBuilder()
     fl.box((0.0, 0.0, -1.0), (26.0, d + 6.0, 2.0), mat_idx=3)
     for sgn in (-1.0, 1.0):
-        fl.box((sgn * 22.0, 0.0, -5.0), (18.0, d + 6.0, 2.0), mat_idx=3)
-        fl.box((sgn * 13.5, 0.0, -2.5), (1.2, d + 2.0, 5.0), mat_idx=1)
+        fl.box((sgn * 22.5, 0.0, -5.0), (20.0, d + 6.0, 2.0), mat_idx=3)
+        fl.box((sgn * 13.5, 0.0, -3.05), (1.2, d + 6.0, 6.3), mat_idx=1)
+        fl.box((sgn * (hw + 1.5), 0.0, -3.0), (3.8, d + 7.0, 7.0), mat_idx=0)
         for py in (-30.0, 0.0, 30.0):
             fl.box((sgn * 12.2, py, -3.2), (3.2, 4.0, 6.4), mat_idx=0)
+    fl.box((0.0, hd + 1.5, -3.0), (w + 7.4, 3.8, 7.0), mat_idx=0)
+    fl.box((0.0, -hd - 1.5, -3.25), (w + 7.4, 3.8, 6.5), mat_idx=0)
 
     rm = MeshBuilder()
     _add_walls_and_gate(rm, w, d, h)
@@ -319,18 +322,19 @@ def _build_astrolabe_well() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuild
 
     rm = MeshBuilder()
     apothem = R * math.cos(math.pi / 6.0)
-    side_len = R + 6.0
+    side_len = R + 10.0
     for i in range(6):
         ang = -math.pi * 0.5 + i * math.pi / 3.0
         cx, cy = apothem * math.cos(ang), apothem * math.sin(ang)
         tan_ang = ang + math.pi * 0.5
         if i == 0:
             for sgn in (-1.0, 1.0):
-                rm.box((sgn * 17.5, -apothem, h * 0.5), (22.0, 4.2, h), mat_idx=0)
-            rm.box((0.0, -apothem, 14.0 + (h - 14.0) * 0.5), (13.0, 4.2, h - 14.0), mat_idx=0)
+                rm.box((sgn * 17.5, -apothem, h * 0.5), (23.6, 4.6, h), mat_idx=0)
+                rm.box((sgn * 6.4, -apothem + 0.6, 7.0), (2.0, 4.2, 14.0), mat_idx=1)
+            rm.box((0.0, -apothem, 13.8 + (h - 13.8) * 0.5), (15.0, 4.6, h - 13.8), mat_idx=0)
             rm.tube([(-6.4, -apothem + 1.4, 13.6), (-3.6, -apothem + 1.4, 16.8), (0.0, -apothem + 1.4, 18.6), (3.6, -apothem + 1.4, 16.8), (6.4, -apothem + 1.4, 13.6)], [1.0, 0.95, 1.15, 0.95, 1.0], segs=6, mat_idx=1)
         else:
-            rm.box((cx, cy, h * 0.5), (side_len, 4.2, h), rot=(0.0, 0.0, tan_ang), mat_idx=0)
+            rm.box((cx, cy, h * 0.5), (side_len, 4.6, h), rot=(0.0, 0.0, tan_ang), mat_idx=0)
         va = ang + math.pi / 6.0
         vx, vy = (R - 3.0) * math.cos(va), (R - 3.0) * math.sin(va)
         rm.box((vx, vy, 17.0), (5.8, 5.8, 30.0), rot=(0.0, 0.07 if i % 2 == 0 else -0.07, va + 0.2), taper_top=(0.82, 0.82), mat_idx=1)
