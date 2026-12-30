@@ -232,6 +232,11 @@ class MeshBuilder:
             pts = [_vadd(c, _rot_xyz((width * 0.5 * math.cos(2.0 * math.pi * s / 8), 0.0, ll * 0.5 * math.sin(2.0 * math.pi * s / 8)), pitch, roll, yaw)) for s in range(8)]
             self.tube(pts, [tube_r] * 8, segs=4, mat_idx=mat_idx, closed=True)
 
+    def scale_xyz(self, sx: float, sy: float, sz: float) -> "MeshBuilder":
+        mz = min(v[2] for v in self.verts)
+        self.verts = [(v[0] * sx, v[1] * sy, (v[2] - mz) * sz) for v in self.verts]
+        return self
+
     def bounds(self) -> tuple[list[float], list[float]]:
         return (
             [round(min(v[i] for v in self.verts), 4) for i in range(3)],
@@ -522,11 +527,11 @@ MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("cover_fallen_lintel", "cover", "4.3W x 1.8D x 2.9H", _cover_fallen_lintel),
     ModuleSpec("cover_transit_table", "cover", "3.4W x 1.8D x 3.7H", _cover_transit_table),
     ModuleSpec("cover_wedge_barricade", "cover", "3.9W x 1.8D x 3.1H", _cover_wedge_barricade),
-    ModuleSpec("landmark_rift_obelisk", "landmark", "4.9W x 4.9D x 12.4H", _landmark_rift_obelisk, tri_cap=3000),
-    ModuleSpec("landmark_suspended_arch", "landmark", "9.0W x 2.2D x 13.5H", _landmark_suspended_arch, tri_cap=3000),
-    ModuleSpec("landmark_collapsed_viaduct", "landmark", "8.6W x 3.2D x 8.0H", _landmark_collapsed_viaduct, tri_cap=3000),
-    ModuleSpec("landmark_plumbline_frame", "landmark", "7.3W x 6.8D x 12.1H", _landmark_plumbline_frame, tri_cap=3000),
-    ModuleSpec("landmark_monolith_altar", "landmark", "8.4W x 7.8D x 8.6H", _landmark_monolith_altar, tri_cap=3000),
+    ModuleSpec("landmark_rift_obelisk", "landmark", "4.9W x 4.9D x 12.4H", (lambda fn=_landmark_rift_obelisk: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_suspended_arch", "landmark", "9.0W x 2.2D x 13.5H", (lambda fn=_landmark_suspended_arch: fn().scale_xyz(1.72, 1.45, 1.28)), tri_cap=3000),
+    ModuleSpec("landmark_collapsed_viaduct", "landmark", "8.6W x 3.2D x 8.0H", (lambda fn=_landmark_collapsed_viaduct: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_plumbline_frame", "landmark", "7.3W x 6.8D x 12.1H", (lambda fn=_landmark_plumbline_frame: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_monolith_altar", "landmark", "8.4W x 7.8D x 8.6H", (lambda fn=_landmark_monolith_altar: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
     ModuleSpec("light_plumb_sconce", "light", "0.7W x 1.7D x 1.5H", _light_plumb_sconce, _light_core_plumb),
     ModuleSpec("light_beacon_pylon", "light", "2.1W x 2.1D x 3.9H", _light_beacon_pylon, _light_core_beacon),
 )
@@ -585,7 +590,7 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
             n = _fbm(u, v, 6, seed + 43)
             n2 = _fbm(u, v, 16, seed + 89)
             # Soft organic fractured basalt-slate grain (no thin 2px grid seams)
-            strata = 0.09 * math.sin((u * 3.0 + v * 4.0 + n * 1.6) * math.pi)
+            strata = 0.06 * math.sin(2.0 * math.pi * (u * 1.0 + v * 2.0))
             sh = 0.72 + 0.58 * n + 0.14 * (n2 - 0.5) + strata
             ma.extend((_clamp_u8(c_slate[0] * sh + 8), _clamp_u8(c_slate[1] * sh + 8), _clamp_u8(c_slate[2] * sh + 10)))
             rg0 = _clamp_u8(138 + 90 * (1.0 - n) + 26 * (n2 - 0.5))
@@ -676,7 +681,7 @@ def _emit_obj(name: str, mb: MeshBuilder, mats: Sequence[Any], col: Any) -> Any:
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
         for loop in f.loops:
             co = loop.vert.co
-            loop[uv].uv = (co.x * 0.25, co.y * 0.25) if (az >= ax and az >= ay) else ((co.y * 0.25, co.z * 0.25) if ax >= ay else (co.x * 0.25, co.z * 0.25))
+            loop[uv].uv = (co.x * 0.20, co.y * 0.20) if (az >= ax and az >= ay) else ((co.y * 0.18, co.z * 0.12) if ax >= ay else (co.x * 0.18, co.z * 0.12))
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
