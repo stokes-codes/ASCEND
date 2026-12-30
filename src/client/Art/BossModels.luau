@@ -24,7 +24,27 @@ local cinderlock = {
     WeaponGlow = piece(134633170647262, "WeaponGlow", { -0.001, 0, 0 }, { 2.282, 1.37, 2.64 }, true),
     Weapon_Trim = piece(111708085295025, "Weapon", { 0, 0.004, -0.003 }, { 3.08, 3.328, 5.64 }),
 }
+local glasscrown = {
+    Chest = piece(108151042313675, "Chest", { 0, 0, 0 }, { 1.44, 2.2, 0.624 }),
+    CrownGlow = piece(133742140308410, "CrownGlow", { 0, 0, 0 }, { 0.64, 1.3, 0.64 }, true),
+    Halo_Trim = piece(94721002466150, "Halo", { 0, 0, 0 }, { 4.26, 4.153, 0.36 }),
+    Head_Main = piece(75902025599598, "Head", { 0, -0.82, -0.02 }, { 1.76, 1.2, 1.76 }),
+    Head_Trim = piece(91432862458610, "Head", { 0, 0.496, 0 }, { 3.179, 1.869, 2.24 }),
+    LeftArm_Main = piece(71952080504064, "LeftArm", { 0.004, 0.132, 0.112 }, { 2.198, 3.157, 1.837 }),
+    LeftArm_Trim = piece(119698509090302, "LeftArm", { -0.535, -1.298, -0.601 }, { 0.812, 0.835, 0.84 }),
+    LeftLeg_Main = piece(130970119129361, "LeftLeg", { 0.019, 0.105, 0.261 }, { 1.121, 3.454, 1.177 }),
+    LeftLeg_Trim = piece(82240595059150, "LeftLeg", { -0.09, -1.57, -0.05 }, { 0.98, 0.52, 1.58 }),
+    Mantle_Trim = piece(101906071201161, "Mantle", { 0, 0.002, 0.002 }, { 5.309, 7.245, 0.881 }),
+    RightArm_Main = piece(140279260284419, "RightArm", { 0.002, 0.169, 0.083 }, { 2.226, 3.509, 1.998 }),
+    RightArm_Trim = piece(86806922996028, "RightArm", { 0.606, -1.493, -0.683 }, { 0.806, 0.85, 0.804 }),
+    RightLeg_Main = piece(73849455553351, "RightLeg", { -0.019, 0.105, 0.261 }, { 1.121, 3.454, 1.177 }),
+    RightLeg_Trim = piece(91942840629244, "RightLeg", { 0.09, -1.57, -0.05 }, { 0.98, 0.52, 1.58 }),
+    Torso_Main = piece(76379786523878, "Torso", { 0, -0.535, 0.02 }, { 4.3, 5.95, 2.148 }),
+    Torso_Trim = piece(111132377695311, "Torso", { 0, 0.676, -0.293 }, { 5.986, 5.682, 1.587 }),
+    WeaponGlow = piece(128106952759443, "WeaponGlow", { 0, 0.003, 0.004 }, { 0.72, 2.152, 1.181 }, true),
+    Weapon_Trim = piece(132699932107891, "Weapon", { 0, -0.004, -0.002 }, { 0.381, 10.733, 1.806 }),
+}
 
 return table.freeze({
-    Cinderlock = cinderlock,
+    Cinderlock = cinderlock, Glasscrown = glasscrown,
 })

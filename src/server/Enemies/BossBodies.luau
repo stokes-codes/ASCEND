@@ -25,4 +25,28 @@ local cinderlock = {
     tellColor = { 255, 64, 24 }, tellCore = { 255, 206, 184 },
 }
 
-return table.freeze({ Cinderlock = cinderlock })
+-- A queen of mirror glass under a ring of blades, with a halberd as tall as she is.
+local glasscrown = {
+    height = 6.2, root = { 3.6, 3.72, 2.16 }, hip = -2.54, shoulder = { 2, 1.99 }, armLength = 3.84, legLength = 3.66, legOffset = 1.03,
+    agentRadius = 3,
+    limbs = {
+        Torso = { at = { 0, 0.91, -0.1 }, size = { 5.99, 7.03, 2.18 } },
+        Head = { at = { 0, 4.87, -0.16 }, size = { 3.18, 2.85, 2.24 } },
+        Chest = { at = { 0, 0.55, -1.32 }, size = { 1.44, 2.2, 0.62 } },
+        RightArm = { at = { 1.94, 0.37, -0.64 }, size = { 2.23, 3.84, 2.17 } },
+        LeftArm = { at = { -1.95, 0.59, -0.58 }, size = { 2.2, 3.43, 2.05 } },
+        RightLeg = { at = { 1.03, -4.37, -0.27 }, size = { 1.16, 3.66, 1.69 } },
+        LeftLeg = { at = { -1.03, -4.37, -0.27 }, size = { 1.16, 3.66, 1.69 } },
+    },
+    decor = {
+        { name = "Weapon", limb = "RightArm", at = { 2.55, -0.18, -1.73 }, size = { 0.38, 10.73, 1.81 }, color = { 178, 184, 206 }, material = "Metal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 2.55, 4.94, -2.61 }, size = { 0.72, 2.15, 1.18 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "CrownGlow", limb = "Head", at = { 0, 5.4, -0.86 }, size = { 0.64, 1.3, 0.64 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "Halo", limb = "Head", at = { 0, 4.8, 0.55 }, size = { 4.26, 4.15, 0.36 }, color = { 178, 184, 206 }, material = "Metal" },
+        { name = "Mantle", limb = "Torso", at = { 0, 2.38, 1.34 }, size = { 5.31, 7.25, 0.88 }, color = { 178, 184, 206 }, material = "Metal" },
+    },
+    color = { 74, 70, 92 }, chestColor = { 255, 96, 196 }, material = "Slate",
+    tellColor = { 236, 84, 255 }, tellCore = { 250, 224, 255 },
+}
+
+return table.freeze({ Cinderlock = cinderlock, Glasscrown = glasscrown })

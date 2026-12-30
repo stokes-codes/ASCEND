@@ -56,6 +56,13 @@ for _, realm in { Depths, Shattered, Fallen, Bosses } do
                 AREAS[move.id] = {
                     from = 0, reach = move.radius :: number, degrees = move.gap :: number, width = 0, turn = move.turn, grows = move.seconds,
                 }
+            elseif move.shape == "Beam" then
+                AREAS[move.id] = {
+                    from = 0, reach = move.reach :: number, degrees = move.arcDegrees :: number, width = move.width :: number, turn = move.turn,
+                    grows = move.seconds,
+                }
+            elseif move.shape == "Echo" then
+                AREAS[move.id] = { from = 0, reach = move.radius :: number, degrees = 120, width = 0, grows = move.seconds }
             elseif move.shape == "Cross" then
                 AREAS[move.id] = { from = 0, reach = move.reach :: number, degrees = 0, width = move.width :: number, turn = move.turn }
             end

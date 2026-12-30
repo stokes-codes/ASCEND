@@ -70,7 +70,176 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
         end
     end
 
+    -- A ray like the hand of a clock. The warning shows where it starts and which way it goes: the floor it will pass lights up
+    -- in that direction. What stays dark is safe.
+    local function ray(act: any)
+        local scene, sections = act.scene, 16
+        local step = act.degrees / sections
+        local function toward(degrees: number): CFrame
+            return act.frame * CFrame.Angles(0, math.rad(-degrees), 0)
+        end
+        kit.charge(act, "WeaponGlow", 70, 1.2, effects.GLINT)
+        local wide = 2 * act.reach * math.tan(math.rad(math.abs(step) / 2))
+        local plates: { any } = {}
+        for index = 1, sections do
+            for ring = 1, 2 do
+                local deep = act.reach / 2
+                local frame = toward(act.turn + (index - 0.5) * step) * CFrame.new(0, 0.05, -(ring - 0.5) * deep)
+                local plate = effects.addPart(scene, Vector3.new(wide * ring / 2 * 0.9, 0.05, deep * 0.95), frame, scene.main, 1)
+                table.insert(plates, plate)
+            end
+        end
+        local start = effects.addPart(scene, Vector3.new(act.width, 0.1, act.reach), toward(act.turn) * CFrame.new(0, 0.12, -act.reach / 2), scene.core, 0.75)
+        return function(part: number)
+            start.Transparency = 0.75 - 0.6 * part
+            for index, plate in plates do
+                -- The light runs ahead of the ray, twice while she aims.
+                local place = math.ceil(index / 2) / sections
+                local near = 1 - math.min(math.abs((part * 2) % 1 - place) * 5, 1)
+                plate.Transparency = 0.93 - 0.1 * part - 0.35 * near
+            end
+        end, function()
+            start:Destroy()
+            effects.flash(scene, kit.ahead(act, 3, 4), 24, 4, 0.3)
+            local beam = effects.addPart(scene, Vector3.new(0.7, 0.7, act.reach), act.frame, scene.core, 0)
+            local glow = effects.addPart(scene, Vector3.new(act.width, 1.8, act.reach), act.frame, scene.main, 0.55)
+            local trail = effects.addPart(scene, Vector3.new(act.width, 0.08, act.reach), act.frame, scene.main, 0.2)
+            effects.stream(scene, glow, act.grows, 60, {
+                texture = effects.GLINT, count = 0, size = 0.9, speed = 5, life = 0.5, rise = 3, spread = 60, direction = Vector3.yAxis,
+            })
+            effects.run(scene, act.grows, function(part: number)
+                local frame = toward(act.turn + act.degrees * part)
+                beam.CFrame = frame * CFrame.new(0, 2.6, -act.reach / 2)
+                glow.CFrame = beam.CFrame
+                trail.CFrame = frame * CFrame.new(0, 0.1, -act.reach / 2)
+                for index, plate in plates do
+                    if math.ceil(index / 2) / sections <= part then
+                        plate.Transparency = 1
+                    end
+                end
+            end, function()
+                effects.fadeAll({ beam, glow, trail }, 0.2)
+                effects.fadeAll(plates, 0.1)
+            end)
+        end
+    end
+
+    -- Three thirds of the floor. Each lights up once, in the order in which they will strike, and then it is dark again.
+    local function echo(act: any)
+        local scene, center, sections = act.scene, act.frame.Position, 5
+        local order = tonumber(act.model:GetAttribute("TellOrder")) or 123
+        local turnOf = { math.floor(order / 100), math.floor(order / 10) % 10, order % 10 }
+        local step = act.degrees / sections
+        local wide = 2 * act.reach * math.tan(math.rad(step / 2))
+        kit.charge(act, "CrownGlow", 60, 1, effects.GLINT)
+        local thirds: { { any } } = {}
+        for place, third in turnOf do
+            thirds[place] = {}
+            for index = 1, sections do
+                for ring = 1, 2 do
+                    local deep = act.reach / 2
+                    local turn = (third - 1) * 120 - act.degrees / 2 + (index - 0.5) * step
+                    local frame = act.frame * CFrame.Angles(0, math.rad(-turn), 0) * CFrame.new(0, 0.05, -(ring - 0.5) * deep)
+                    local plate = effects.addPart(scene, Vector3.new(wide * ring / 2 * 0.94, 0.06, deep * 0.97), frame, scene.main, 1)
+                    table.insert(thirds[place], plate)
+                end
+            end
+        end
+        return function(part: number)
+            for place, plates in thirds do
+                local since = part * 3 - (place - 1)
+                -- Up at once and slowly out, so that every light is seen on its own.
+                local light = if since < 0 or since > 1 then 0 elseif since < 0.15 then since / 0.15 else 1 - math.max(since - 0.55, 0) / 0.45
+                for _, plate in plates do
+                    plate.Transparency = 1 - 0.75 * light
+                end
+            end
+        end, function()
+            for place, plates in thirds do
+                effects.after(scene, (place - 1) * act.grows, function()
+                    for _, plate in plates do
+                        plate.Color, plate.Transparency = scene.core, 0.1
+                    end
+                    effects.fadeAll(plates, 0.45)
+                    kit.quake(center, act.reach + 6, 0.5)
+                    local middle = act.frame * CFrame.Angles(0, math.rad(-(turnOf[place] - 1) * 120), 0)
+                    for _, far in { 8, 17, 26 } do
+                        tools.sparks(scene, (middle * CFrame.new(0, 0.5, -far)).Position, 14, 20)
+                    end
+                end)
+            end
+        end
+    end
+
+    -- Images of her around the player, copied from the real one every frame. They swing like her, but only her crown shines.
+    local function images(act: any)
+        local model, scene = act.model, act.scene
+        local at, count = model:GetAttribute("ShadesAt"), tonumber(model:GetAttribute("Shades")) or 1
+        local frames = { act.frame }
+        local pairs: { { real: BasePart, copy: BasePart, turn: CFrame } } = {}
+        if typeof(at) == "Vector3" then
+            for index = 1, count - 1 do
+                local turn = CFrame.new(at) * CFrame.Angles(0, 2 * math.pi * index / count, 0) * CFrame.new(-at)
+                table.insert(frames, turn * act.frame)
+                for _, part in model:GetDescendants() do
+                    if part:IsA("BasePart") and part.Transparency < 0.9 then
+                        local copy = part:Clone()
+                        for _, child in copy:GetDescendants() do
+                            if not child:IsA("SurfaceAppearance") and not child:IsA("SpecialMesh") then
+                                child:Destroy()
+                            end
+                        end
+                        copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CanTouch = true, false, false, false
+                        copy.Transparency = math.max(part.Transparency, 0.12)
+                        if string.find(part.Name, "Glow") or part.Name == "Chest" then
+                            copy.Material, copy.Color = Enum.Material.Glass, Color3.fromRGB(70, 62, 84)
+                        end
+                        copy.Parent = scene.folder
+                        table.insert(pairs, { real = part, copy = copy, turn = turn })
+                    end
+                end
+            end
+            kit.charge(act, "CrownGlow", 90, 1.5, effects.GLINT)
+            effects.everyFrame(scene, function(age: number): boolean
+                if age > act.seconds + 0.1 then
+                    return true
+                end
+                for _, pair in pairs do
+                    pair.copy.CFrame = pair.turn * pair.real.CFrame
+                end
+                return false
+            end)
+        end
+        kit.charge(act, "WeaponGlow", 40, 0.8, effects.GLINT)
+        local fans: { any } = {}
+        for index, frame in frames do
+            fans[index] = shapes.fan(scene, frame, act.reach, act.degrees)
+        end
+        return function(part: number)
+            for _, fan in fans do
+                fan.show(part)
+            end
+        end, function()
+            for _, fan in fans do
+                fan.strike()
+            end
+            for _, pair in pairs do
+                pair.copy:Destroy()
+            end
+            for index = 2, #frames do
+                tools.sparks(scene, frames[index].Position + Vector3.yAxis * 5, 40, 16)
+            end
+            shapes.slash(scene, act.frame, { radius = act.reach, thickness = 2.4, from = 40, to = -50, height = 4, tilt = 48, seconds = 0.14, linger = 0.3 })
+            tools.sparks(scene, kit.ahead(act, act.reach * 0.7, 1), 20, 20)
+            kit.quake(act.frame.Position, act.reach + 8, 0.8)
+        end
+    end
+
     local attacks: Drawings = {
+        MirrorSweep = tools.cut("WeaponGlow", 1, -6, 3.2, 1.6, 0.13),
+        MirrorThrust = tools.rush("WeaponGlow", 0.32, 4, 2),
+        MirrorStep = tools.lights("CrownGlow"), MirrorShades = tools.lights("CrownGlow", "Chest", "WeaponGlow"),
+        MirrorReap = images, MirrorBeam = ray, MirrorReturn = ray, MirrorEcho = echo,
         ForgeCrescent = tools.cut("WeaponGlow", -1, 8, 3.4, 3, 0.16),
         ForgeBackhand = tools.cut("WeaponGlow", 1, -14, 1.8, 2.4, 0.14),
         ForgeLunge = tools.rush("WeaponGlow", 0.4, 5, 3),
@@ -78,6 +247,11 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
         ForgeEmbers = embers, ForgeFlare = embers,
     }
     local rings: Drawings = {
+        -- Where she steps out of the light: a star of glass.
+        Glasscrown = tools.burstRing(7, 3, 0.8, function(scene: any, center: Vector3, reach: number)
+            shapes.pillar(scene, center, reach * 0.7, 14, 0.3)
+            tools.sparks(scene, center + Vector3.yAxis * 3, 34, 18)
+        end),
         -- The hammer goes in to the shaft: stones, cracks that glow, and fire out of the open furnace for as long as it sticks.
         ForgeBreaker = tools.burstRing(6, 1, 0.5, function(scene: any, center: Vector3, reach: number)
             shapes.rubble(scene, center, 14, reach * 0.7, 20)

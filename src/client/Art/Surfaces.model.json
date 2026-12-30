@@ -966,6 +966,32 @@
         "ColorMap": "rbxassetid://91763526839574",
         "RoughnessMap": "rbxassetid://135626632553068"
       }
+    },
+    {
+      "name": "Glasscrown_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://119744486723885",
+        "RoughnessMap": "rbxassetid://107589942555880"
+      }
+    },
+    {
+      "name": "Glasscrown_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://121410934515209",
+        "RoughnessMap": "rbxassetid://72137931347229"
+      }
     }
   ]
 }

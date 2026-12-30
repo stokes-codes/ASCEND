@@ -55,6 +55,11 @@ for _, realm in { Shattered, Fallen, BossTuning } do
             elseif move.shape == "Wave" then
                 check(area.reach == move.radius and area.degrees == move.gap and area.turn == move.turn and area.grows == move.seconds, `{move.id}: the wave`)
                 check(#TellShape.strips(move.id) == 0, `{move.id} would mark its gap`)
+            elseif move.shape == "Beam" then
+                check(area.reach == move.reach and area.degrees == move.arcDegrees and area.turn == move.turn and area.width == move.width and area.grows == move.seconds, `{move.id}: the ray`)
+                check(#TellShape.strips(move.id) == 0, `{move.id} does not start as a strip`)
+            elseif move.shape == "Echo" then
+                check(area.reach == move.radius and area.degrees == 120 and area.grows == move.seconds and #TellShape.strips(move.id) == 0, `{move.id}: the thirds`)
             elseif move.shape == "Halo" then
                 check(area.from == move.inner and area.reach == move.radius and area.degrees == 360, `{move.id}: the halo`)
             elseif move.shape == "Cross" then
