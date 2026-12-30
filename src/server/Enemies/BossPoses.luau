@@ -28,9 +28,24 @@ local poses: { [string]: any } = {
     -- The images are gone and she holds her face: the glass over her heart is cracked open.
     MirrorStuck = pose(-22, 0.8, 0.12, arm(112, -20), arm(20, 14)),
     MirrorBreak = pose(16, 0.2, 0.3, arm(60, 96), arm(60, 96)),
+
+    RiftSwing = pose(-6, 0.3, 0.24, arm(52, 20), arm(48, 94), WEAPON),
+    RiftMaul = pose(14, -0.3, 0.34, arm(150, -20), arm(170, -6), WEAPON),
+    RiftGate = pose(-10, 0.4, 0.22, arm(96, 40), arm(20, 10), { "PlumbGlow" }),
+    RiftCharge = pose(-28, 0.8, 0.2, arm(80, -20), arm(40, -14), WEAPON),
+    RiftGrid = pose(-16, 0.7, 0.28, arm(40, 30), arm(100, 0), WEAPON),
+    RiftRelay = pose(6, 0, 0.24, arm(100, -10), arm(120, 40), WEAPON),
+    RiftWell = pose(8, -0.1, 0.3, arm(140, 40), arm(10, 20), { "PlumbGlow" }),
+    RiftCrumble = pose(-8, 0.2, 0.24, arm(110, 0), arm(-20, 30), { "PlumbGlow" }),
+    RiftRecover = pose(-6, 0.3, 0.2, arm(24, 14), arm(16, 16)),
+    -- The maul went through the floor and holds him by both hands.
+    RiftStuck = pose(-34, 1, 0.12, arm(66, -20), arm(70, -10)),
+    RiftBreak = pose(18, 0.4, 0.3, arm(96, 70), arm(96, 70)),
 }
 poses.ForgeStuck.chestGlow, poses.ForgeStuck.chestScale = 1, 1.5
 poses.ForgeBreak.sealed, poses.ForgeBreak.chestGlow, poses.ForgeBreak.chestScale = true, 0.4, 0.8
 poses.MirrorStuck.chestGlow, poses.MirrorStuck.chestScale = 1, 1.5
 poses.MirrorBreak.sealed, poses.MirrorBreak.chestGlow, poses.MirrorBreak.chestScale = true, 0.4, 0.8
+poses.RiftStuck.chestGlow, poses.RiftStuck.chestScale = 1, 1.5
+poses.RiftBreak.sealed, poses.RiftBreak.chestGlow, poses.RiftBreak.chestScale = true, 0.4, 0.8
 return table.freeze(poses)

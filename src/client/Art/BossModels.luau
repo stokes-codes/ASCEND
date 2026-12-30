@@ -44,7 +44,26 @@ local glasscrown = {
     WeaponGlow = piece(128106952759443, "WeaponGlow", { 0, 0.003, 0.004 }, { 0.72, 2.152, 1.181 }, true),
     Weapon_Trim = piece(132699932107891, "Weapon", { 0, -0.004, -0.002 }, { 0.381, 10.733, 1.806 }),
 }
+local riftmason = {
+    Chest = piece(123129439424347, "Chest", { 0, 0, 0 }, { 0.58, 2.45, 0.36 }),
+    Head_Main = piece(102757532542563, "Head", { 0, -0.48, 0 }, { 1.62, 1.72, 1.48 }),
+    Head_Trim = piece(105413010440459, "Head", { 0, 0.087, 0 }, { 2.38, 2.517, 2.264 }),
+    Keystones_Trim = piece(105368529744263, "Keystones", { -0.001, 0.002, -0.003 }, { 6.217, 2.846, 0.991 }),
+    LeftArm_Main = piece(102192550958174, "LeftArm", { -0.004, 0.168, 0.041 }, { 2.644, 3.879, 2.043 }),
+    LeftArm_Trim = piece(77759727632552, "LeftArm", { -0.611, -1.66, -0.633 }, { 0.856, 0.913, 0.875 }),
+    LeftLeg_Main = piece(116628549118652, "LeftLeg", { -0.002, 0.1, 0.262 }, { 1.381, 3.677, 1.494 }),
+    LeftLeg_Trim = piece(100917107968473, "LeftLeg", { -0.12, -1.66, -0.08 }, { 1.15, 0.56, 1.85 }),
+    PlumbGlow = piece(92780416219360, "PlumbGlow", { 0, -0.005, 0 }, { 0.56, 1.65, 0.56 }, true),
+    RightArm_Main = piece(79355253339825, "RightArm", { 0, 0.168, 0.052 }, { 2.68, 4.122, 2.226 }),
+    RightArm_Trim = piece(122447764648901, "RightArm", { 0.615, -1.78, -0.724 }, { 0.858, 0.912, 0.871 }),
+    RightLeg_Main = piece(87211197289560, "RightLeg", { 0.002, 0.1, 0.262 }, { 1.381, 3.677, 1.494 }),
+    RightLeg_Trim = piece(131120011897136, "RightLeg", { 0.12, -1.66, -0.08 }, { 1.15, 0.56, 1.85 }),
+    Torso_Main = piece(128166696736135, "Torso", { 0, 0.009, -0.24 }, { 4.76, 8.683, 2.832 }),
+    Torso_Trim = piece(126805414394392, "Torso", { 0, -0.26, 0 }, { 4.85, 8.17, 3.783 }),
+    WeaponGlow = piece(82996698931006, "WeaponGlow", { 0, 0, 0 }, { 1.36, 1.36, 1.5 }, true),
+    Weapon_Trim = piece(103201349691495, "Weapon", { 0, 0.001, 0.003 }, { 1.92, 3.657, 5.746 }),
+}
 
 return table.freeze({
-    Cinderlock = cinderlock, Glasscrown = glasscrown,
+    Cinderlock = cinderlock, Glasscrown = glasscrown, Riftmason = riftmason,
 })

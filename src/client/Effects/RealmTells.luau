@@ -495,6 +495,7 @@ local function make(kit: any): (Drawings, Drawings, Drawings, { [string]: any })
             end
         end,
     }
+    scars.Riftmason = scars.RiftTiller
     return attacks, rings, scars, { cut = cut, rush = rush, lights = lights, burstRing = burstRing, sparks = sparks }
 end
 

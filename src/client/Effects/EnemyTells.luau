@@ -17,6 +17,7 @@ local EnemyShapes = require(script.Parent.EnemyShapes)
 local MotionMath = require(script.Parent.MotionMath)
 local RealmTells = require(script.Parent.RealmTells)
 local BossTells = require(script.Parent.BossTells)
+local GravityPull = require(script.Parent.GravityPull)
 local TellTiming = require(script.Parent.TellTiming)
 
 local FIRE, SPARKS, SMOKE, GLINT = EffectKit.FIRE, EffectKit.SPARKS, EffectKit.SMOKE, EffectKit.GLINT
@@ -40,6 +41,8 @@ type Act = {
     from: number, reach: number, degrees: number, width: number,
     -- How far a cross is turned aside, or the gap of a wave. How many seconds a wave runs.
     turn: number?, grows: number?,
+    -- A ring that pulls the player to its middle, so many studs a second.
+    pulls: { radius: number, speed: number }?,
     startedAt: number,
     struck: boolean,
     show: (part: number) -> (),
@@ -563,7 +566,7 @@ local function open(name: string, main: Color3, core: any): EffectKit.Scene
 end
 
 local kit = {
-    shapes = EnemyShapes, effects = EffectKit, charge = charge, dust = dust, quake = quake, ahead = ahead, streak = streak,
+    shapes = EnemyShapes, effects = EffectKit, charge = charge, dust = dust, quake = quake, ahead = ahead, streak = streak, pull = GravityPull.pull,
 }
 local depthsAttacks, depthsRings, plain = DepthsTells.make(kit)
 local realmAttacks, realmRings, SCARS, tools = RealmTells.make(kit)
@@ -674,6 +677,11 @@ local function watchEnemy(model: Model, now: number)
         end
     end
     local act = watch.act
+    if act and act.struck and (act.grows or 0) > 0 and string.find(pose, "Break$") then
+        -- A new phase ends what was still going on over the floor.
+        act.grows = 0
+        EffectKit.close(act.scene)
+    end
     if act and not act.struck then
         local age = now - act.startedAt
         if isDead or pose == "Stagger" or pose == "SentinelKneel" or pose == "MirrorStuck" or string.find(pose, "Break$") then
@@ -702,7 +710,7 @@ local function watchEnemy(model: Model, now: number)
         enter(watch, root, entrance, entering)
     end
 
-    local isSealed = pose == "SentinelKneel" or pose == "ForgeBreak" or pose == "MirrorBreak" or (entrance ~= nil and entering >= entrance.lights)
+    local isSealed = pose == "SentinelKneel" or pose == "ForgeBreak" or pose == "MirrorBreak" or pose == "RiftBreak" or (entrance ~= nil and entering >= entrance.lights)
     if (isSealed and not isDead) ~= (watch.kneeling ~= nil) then
         local color = model:GetAttribute("TellColor")
         if watch.kneeling then
@@ -739,7 +747,9 @@ local function watchRing(face: BasePart, now: number)
             model = nil, name = tostring(face:GetAttribute("Style")), frame = CFrame.new(face.Position),
             seconds = math.max(number(face, "Seconds", 1), 0.05), from = 0, reach = radius, degrees = 360, width = 0,
             startedAt = number(face, "StartedAt", now), struck = false, show = nothing, strike = nothing,
-        }, (if face.Name == "TellScar" then SCARS :: any else RINGS)[tostring(face:GetAttribute("Style"))] or RINGS.WardenSlam)
+            pulls = if face:GetAttribute("PullSpeed") then { radius = number(face, "PullRadius", 0), speed = number(face, "PullSpeed", 0) } else nil,
+        }, (if face.Name == "TellScar" then SCARS :: any else RINGS)[tostring(face:GetAttribute("Move"))]
+            or (if face.Name == "TellScar" then SCARS :: any else RINGS)[tostring(face:GetAttribute("Style"))] or RINGS.WardenSlam)
         rings[face] = act
     end
     if not act.struck then

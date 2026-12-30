@@ -240,7 +240,114 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
         end
     end
 
+    -- The floor as a chessboard. The first color fills up while he winds up, the second only shows its edges and fills after.
+    local function board(act: any)
+        local scene, tile, count = act.scene, act.width, math.floor(act.reach / act.width)
+        kit.charge(act, "WeaponGlow", 60, 1.2, effects.GLINT)
+        local colors: { { any } } = { {}, {} }
+        for along = -count, count - 1 do
+            for aside = -count, count - 1 do
+                local frame = act.frame * CFrame.new((aside + 0.5) * tile, 0.05, -(along + 0.5) * tile)
+                local plate = effects.addPart(scene, Vector3.new(tile - 0.5, 0.06, tile - 0.5), frame, scene.main, 1)
+                table.insert(colors[(along + aside) % 2 + 1], plate)
+            end
+        end
+        local function fill(plates: { any }, transparency: number)
+            for _, plate in plates do
+                plate.Transparency = transparency
+            end
+        end
+        local function blow(plates: { any })
+            for index, plate in plates do
+                plate.Color, plate.Transparency = scene.core, 0.05
+                effects.tween(plate, 0.12, { Size = plate.Size + Vector3.yAxis * 1.6 })
+                if index % 4 == 0 then
+                    tools.sparks(scene, plate.Position, 8, 22)
+                end
+            end
+            effects.fadeAll(plates, 0.4)
+            kit.quake(act.frame.Position, act.reach + 8, 0.8)
+        end
+        return function(part: number)
+            fill(colors[1], 0.92 - 0.42 * part)
+            fill(colors[2], 0.97)
+        end, function()
+            blow(colors[1])
+            effects.run(scene, act.grows, function(part: number)
+                fill(colors[2], 0.92 - 0.42 * part)
+            end, function()
+                blow(colors[2])
+            end)
+        end
+    end
+
+    -- Dust and light run to the middle, faster and faster, and so does the player.
+    local function well(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local far = act.pulls.radius
+        local area = shapes.circle(scene, center, act.reach)
+        local hole = effects.disc(scene, center + Vector3.yAxis * 0.07, 1.2, Color3.new(0, 0, 0), 0.05)
+        local waves: { any } = {}
+        for index = 1, 3 do
+            waves[index] = shapes.ring(scene, center, far, 0.35, 0.1, scene.main, 0.6)
+        end
+        local last = os.clock()
+        return function(part: number)
+            local now = os.clock()
+            kit.pull(center, far, act.pulls.speed, now - last)
+            last = now
+            area.show(part)
+            hole.Size = Vector3.new(0.05, 2.4 + 5 * part, 2.4 + 5 * part)
+            for index, wave in waves do
+                local way = (part * (2 + part) + index / 3) % 1
+                shapes.sizeRing(wave, center, math.max(far * (1 - way), 0.6), 0.1)
+                for _, piece in wave do
+                    piece.Transparency = 1 - 0.6 * way
+                end
+            end
+        end, function()
+            area.strike()
+            for _, wave in waves do
+                effects.fadeAll(wave, 0.1)
+            end
+            effects.fade(hole, 0.5)
+            shapes.pillar(scene, center, act.reach * 0.8, 26, 0.35)
+            shapes.shock(scene, center, act.reach * 1.6, 0.4, 0.9)
+            shapes.rubble(scene, center, 16, act.reach * 0.6, 26)
+            kit.quake(center, act.reach * 3, 1)
+        end
+    end
+
+    -- A gate on the floor where he will come out: a tall frame of light that opens.
+    local function gate(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local eye = (workspace.CurrentCamera :: Camera).CFrame.Position
+        local face = CFrame.lookAt(center, Vector3.new(eye.X, center.Y, eye.Z))
+        local edge = shapes.ring(scene, center, act.reach, 0.3, 0.1, scene.core, 0.1)
+        local veil = effects.addPart(scene, Vector3.new(0.4, 13, 0.3), face * CFrame.new(0, 6.5, 0), scene.main, 0.45)
+        local sides = {}
+        for index, side in { -1, 1 } do
+            sides[index] = effects.addPart(scene, Vector3.new(0.6, 14, 0.6), face * CFrame.new(side * 0.4, 7, 0), scene.core, 0)
+        end
+        return function(part: number)
+            local wide = 0.4 + 6.6 * effects.easeOut(part)
+            veil.Size = Vector3.new(wide, 13, 0.3)
+            for index, side in { -1, 1 } do
+                sides[index].CFrame = face * CFrame.new(side * wide / 2, 7, 0)
+            end
+        end, function()
+            effects.fadeAll({ veil, sides[1], sides[2] }, 0.6)
+            effects.fadeAll(edge, 0.4)
+            effects.flash(scene, center + Vector3.yAxis * 6, 26, 5, 0.4)
+            tools.sparks(scene, center + Vector3.yAxis * 6, 30, 20)
+        end
+    end
+
     local attacks: Drawings = {
+        RiftSwing = tools.cut("WeaponGlow", -1, 12, 3, 3.4, 0.17), RiftMaul = tools.lights("WeaponGlow", "Chest"),
+        RiftGate = tools.lights("PlumbGlow", "Chest"), RiftCharge = tools.rush("Chest", 0.4, 6, 3.4),
+        RiftGrid = board, RiftRelay = board,
+        RiftWell = tools.lights("PlumbGlow"), RiftCrumble = tools.lights("PlumbGlow", "Chest"),
         MirrorSweep = tools.cut("WeaponGlow", 1, -6, 3.2, 1.6, 0.13),
         MirrorThrust = tools.rush("WeaponGlow", 0.32, 4, 2),
         MirrorStep = tools.lights("CrownGlow"), MirrorShades = tools.lights("CrownGlow", "Chest", "WeaponGlow"),
@@ -252,6 +359,20 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
         ForgeEmbers = embers, ForgeFlare = embers,
     }
     local rings: Drawings = {
+        Riftmason = gate, RiftWell = well,
+        RiftCrumble = tools.burstRing(4, 1, -1.2, function(scene: any, center: Vector3, reach: number)
+            shapes.rubble(scene, center, 12, reach * 0.8, 18)
+        end),
+        RiftMaul = tools.burstRing(8, 3, 0.3, function(scene: any, center: Vector3, reach: number)
+            shapes.rubble(scene, center, 18, reach * 0.8, 24)
+            local lines, open = shapes.cracks(scene, center, reach, 12)
+            open(1)
+            effects.after(scene, 1.6, function()
+                effects.fadeAll(lines, 0.4)
+            end)
+            tools.sparks(scene, center + Vector3.yAxis * 0.5, 36, 24)
+            kit.quake(center, reach + 25, 1.1)
+        end),
         -- Where she steps out of the light: a star of glass.
         Glasscrown = tools.burstRing(7, 3, 0.8, function(scene: any, center: Vector3, reach: number)
             shapes.pillar(scene, center, reach * 0.7, 14, 0.3)

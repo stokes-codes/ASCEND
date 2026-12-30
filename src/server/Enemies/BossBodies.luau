@@ -49,4 +49,27 @@ local glasscrown = {
     tellColor = { 236, 84, 255 }, tellCore = { 250, 224, 255 },
 }
 
-return table.freeze({ Cinderlock = cinderlock, Glasscrown = glasscrown })
+-- A mason sewn up with rope, a plumb line for a face and the keystones of the tower on his shoulders.
+local riftmason = {
+    height = 6.6, root = { 3.6, 3.96, 2.16 }, hip = -2.72, shoulder = { 2.28, 2.17 }, armLength = 4.46, legLength = 3.88, legOffset = 1.2,
+    agentRadius = 3,
+    limbs = {
+        Torso = { at = { 0, -0.75, 0.04 }, size = { 4.85, 8.7, 3.78 } },
+        Head = { at = { 0, 5.23, -0.25 }, size = { 2.38, 2.69, 2.26 } },
+        Chest = { at = { 0, 0.5, -1.42 }, size = { 0.58, 2.45, 0.36 } },
+        RightArm = { at = { 2.22, 0.24, -0.6 }, size = { 2.68, 4.46, 2.32 } },
+        LeftArm = { at = { -2.22, 0.37, -0.49 }, size = { 2.64, 4.22, 2.13 } },
+        RightLeg = { at = { 1.2, -4.66, -0.27 }, size = { 1.38, 3.88, 2.01 } },
+        LeftLeg = { at = { -1.2, -4.66, -0.27 }, size = { 1.38, 3.88, 2.01 } },
+    },
+    decor = {
+        { name = "Weapon", limb = "RightArm", at = { 2.85, -3.04, -1.94 }, size = { 1.92, 3.66, 5.75 }, color = { 120, 132, 150 }, material = "Metal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 2.85, -3.55, -5.4 }, size = { 1.36, 1.36, 1.5 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "Keystones", limb = "Torso", at = { 0, 4.28, 1.9 }, size = { 6.22, 2.85, 0.99 }, color = { 120, 132, 150 }, material = "Metal" },
+        { name = "PlumbGlow", limb = "Head", at = { 0, 4.43, -1.06 }, size = { 0.56, 1.65, 0.56 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 52, 60, 74 }, chestColor = { 64, 220, 255 }, material = "Slate",
+    tellColor = { 28, 150, 255 }, tellCore = { 200, 240, 255 },
+}
+
+return table.freeze({ Cinderlock = cinderlock, Glasscrown = glasscrown, Riftmason = riftmason })

@@ -216,6 +216,70 @@ local CLIPS: { [string]: Clip } = {
         { pitch = -14, drop = 0.4, leftArm = 24, leftSpread = 66, rightArm = -12, rightSpread = 18, head = 20, headRoll = -8, wrist = 6 },
         0.12, 1, 2.5
     ),
+    -- The whole mason swings, the maul only comes along.
+    RiftSwing = heave(
+        { yaw = -44, pitch = -20, drop = 0.7, roll = -10, rightArm = 40, rightSpread = 70, leftArm = 86, leftSpread = -40, head = 14, headYaw = 36, leftLeg = 36, rightLeg = -20, wrist = 24 },
+        { yaw = -58, pitch = -24, drop = 0.9, roll = -14, rightArm = 34, rightSpread = 84, leftArm = 96, leftSpread = -48, head = 18, headYaw = 46, leftLeg = 42, rightLeg = -24, wrist = 34 },
+        { yaw = 0, pitch = -16, drop = 0.4, rightArm = 70, rightSpread = 30, leftArm = 60, leftSpread = -20, headYaw = 0 },
+        { yaw = 70, pitch = -8, roll = 12, rightArm = 74, rightSpread = -34, leftArm = -10, leftSpread = 70, headYaw = -46, leftLeg = -34, rightLeg = 38 },
+        0.16, 0.85, 3
+    ),
+    -- One knee up, the maul far behind his back, and then the whole room hears it.
+    RiftMaul = heave(
+        { pitch = 20, yaw = -14, rise = 0.2, rightArm = 160, rightSpread = 6, leftArm = 130, leftSpread = -36, leftLeg = 50, rightLeg = -8, head = -10, wrist = 40 },
+        { pitch = 28, yaw = -20, rise = 0.5, rightArm = 184, rightSpread = 10, leftArm = 150, leftSpread = -42, leftLeg = 70, rightLeg = -12, head = -18, wrist = 60 },
+        { pitch = -50, drop = 1.1, fore = 0.9, rightArm = 66, rightSpread = -10, leftArm = 60, leftSpread = -24, leftLeg = 30, rightLeg = -50, head = 34, wrist = -20 },
+        { pitch = -54, drop = 1.2, fore = 1, rightArm = 60, rightSpread = -12, leftArm = 56, leftSpread = -26, leftLeg = 26, rightLeg = -58, head = 38, wrist = -26 },
+        0.1, 0.9, 5
+    ),
+    -- Pushes the air open with a flat hand, like a door of stone.
+    RiftGate = heave(
+        { yaw = 38, pitch = -10, drop = 0.4, leftArm = 50, leftSpread = 60, rightArm = 26, rightSpread = 24, headYaw = -30, leftLeg = -20, rightLeg = 26 },
+        { yaw = 50, pitch = -14, drop = 0.5, leftArm = 40, leftSpread = 78, rightArm = 30, rightSpread = 30, headYaw = -42, leftLeg = -26, rightLeg = 32 },
+        { yaw = -20, pitch = -14, fore = 0.4, leftArm = 92, leftSpread = 0, rightArm = 0, rightSpread = 30, headYaw = 14 },
+        { yaw = -48, pitch = -20, fore = 0.8, leftArm = 100, leftSpread = -14, rightArm = -30, rightSpread = 40, headYaw = 36, leftLeg = 40, rightLeg = -34 },
+        0.16, 0.6, 1.5
+    ),
+    -- Shoulder first, the maul held across him like a gate bar.
+    RiftCharge = heave(
+        { pitch = -36, yaw = 30, drop = 0.9, fore = -0.5, leftArm = 96, leftSpread = -44, rightArm = 70, rightSpread = -30, head = 20, headYaw = -26, leftLeg = -36, rightLeg = 34 },
+        { pitch = -44, yaw = 40, drop = 1.1, fore = -0.8, leftArm = 104, leftSpread = -52, rightArm = 76, rightSpread = -36, head = 26, headYaw = -36, leftLeg = -44, rightLeg = 40 },
+        { pitch = -30, yaw = 20, fore = 0.9, leftArm = 60, leftSpread = 0, rightArm = 60, rightSpread = 10, head = 18 },
+        { pitch = -18, yaw = -40, fore = 1.1, leftArm = 20, leftSpread = 64, rightArm = 50, rightSpread = 76, head = 8, headYaw = 30, leftLeg = 46, rightLeg = -44 },
+        0.3, 1, 3
+    ),
+    -- Knocks on the floor with the head of the maul, and the floor answers in squares.
+    RiftGrid = heave(
+        { pitch = -8, roll = 10, rightArm = 96, rightSpread = 16, leftArm = 16, leftSpread = 34, head = 16, wrist = -70, rise = 0.2 },
+        { pitch = -4, roll = 14, rightArm = 112, rightSpread = 20, leftArm = 10, leftSpread = 42, head = 20, wrist = -92, rise = 0.4 },
+        { pitch = -24, drop = 0.6, rightArm = 40, rightSpread = 8, leftArm = 24, leftSpread = 40, head = 24, wrist = -30 },
+        { pitch = -30, drop = 0.8, rightArm = 28, rightSpread = 4, leftArm = 34, leftSpread = 60, head = 30, wrist = -20, roll = -8 },
+        0.12, 1, 3
+    ),
+    -- Turns the maul over and knocks with the other end, from the other side.
+    RiftRelay = heave(
+        { pitch = 6, yaw = -30, roll = -12, rightArm = 120, rightSpread = 50, leftArm = 104, leftSpread = 10, head = -8, headYaw = 26, wrist = 70 },
+        { pitch = 9, yaw = -38, roll = -16, rightArm = 134, rightSpread = 60, leftArm = 116, leftSpread = 14, head = -12, headYaw = 34, wrist = 96 },
+        { pitch = -20, yaw = 10, drop = 0.4, rightArm = 60, rightSpread = 0, leftArm = 50, leftSpread = 10, wrist = 20 },
+        { pitch = -26, yaw = 34, drop = 0.6, rightArm = 50, rightSpread = -26, leftArm = 26, leftSpread = 30, head = 12, headYaw = -30, wrist = 10, leftLeg = -16, rightLeg = 24 },
+        0.12, 1, 3
+    ),
+    -- Lifts something heavy that nobody sees, and drops it.
+    RiftWell = heave(
+        { pitch = 5, leftArm = 116, leftSpread = 56, rightArm = 46, rightSpread = 46, rise = 0.2, head = 22, leftLegSpread = 14, rightLegSpread = 14 },
+        { pitch = 10, leftArm = 136, leftSpread = 66, rightArm = 56, rightSpread = 60, rise = 0.5, head = 26, leftLegSpread = 18, rightLegSpread = 18 },
+        { pitch = -16, leftArm = 60, leftSpread = 20, rightArm = 30, rightSpread = 24, drop = 0.4, head = 10 },
+        { pitch = -32, leftArm = 14, leftSpread = 10, rightArm = 14, rightSpread = 14, drop = 1, head = 28, leftLegSpread = 18, rightLegSpread = 18 },
+        0.12, 0.9, 4
+    ),
+    -- Draws a stone out of the wall of air with two fingers and lets the floor miss it.
+    RiftCrumble = heave(
+        { yaw = 16, pitch = 6, leftArm = 74, leftSpread = 10, leftTwist = 50, rightArm = -26, rightSpread = 26, head = -4, headRoll = 12 },
+        { yaw = 24, pitch = 9, leftArm = 84, leftSpread = 14, leftTwist = 74, rightArm = -34, rightSpread = 32, head = -6, headRoll = 18 },
+        { yaw = 0, pitch = -4, leftArm = 60, leftSpread = 30, leftTwist = 0, rightArm = -10, rightSpread = 24, headRoll = 0 },
+        { yaw = -28, pitch = -8, leftArm = 30, leftSpread = 88, leftTwist = -50, rightArm = 6, rightSpread = 22, head = 6, headYaw = 22, headRoll = -10 },
+        0.14, 0.7, 2
+    ),
 }
 local HELD: { [string]: Pose } = {
     ForgeStuck = STUCK,
@@ -231,6 +295,14 @@ local HELD: { [string]: Pose } = {
     -- Every mirror on her cracks at once: up on her toes, wide open, very still.
     MirrorBreak = {
         pitch = 14, rise = 0.6, head = -30, rightArm = 30, rightSpread = 112, leftArm = 30, leftSpread = 112, leftLegSpread = 4, rightLegSpread = 4,
+    },
+    RiftStuck = {
+        pitch = -54, drop = 1.2, fore = 1, rightArm = 60, rightSpread = -12, leftArm = 56, leftSpread = -26, leftLeg = 26, rightLeg = -58, head = 38,
+        wrist = -26,
+    },
+    -- The ropes tear: he straightens up for the first time in years.
+    RiftBreak = {
+        pitch = 18, rise = 0.5, head = -28, leftArm = 100, leftSpread = 74, rightArm = 100, rightSpread = 74, leftLegSpread = 14, rightLegSpread = 14,
     },
 }
 

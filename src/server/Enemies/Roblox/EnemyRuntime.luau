@@ -314,9 +314,17 @@ local function create(hooks: Hooks): Runtime
         ring = function(enemyId: string, ring)
             local actor = actors[enemyId]
             if actor then
-                setRing(actor, if ring
+                local parts = if ring
                     then TellParts.ring(onGround(ring.center :: any), ring.radius, ring.duration, folder, StalkerBody.look(actor.body))
-                    else {})
+                    else {}
+                if ring then
+                    for _, part in parts do
+                        part:SetAttribute("Move", ring.move)
+                        part:SetAttribute("PullRadius", ring.pulls and ring.pulls.radius)
+                        part:SetAttribute("PullSpeed", ring.pulls and ring.pulls.speed)
+                    end
+                end
+                setRing(actor, parts)
             end
         end,
         moveRing = function(enemyId: string, center: vector)

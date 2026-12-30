@@ -61,6 +61,9 @@ for _, realm in { Depths, Shattered, Fallen, Bosses } do
                     from = 0, reach = move.reach :: number, degrees = move.arcDegrees :: number, width = move.width :: number, turn = move.turn,
                     grows = move.seconds,
                 }
+            elseif move.shape == "Grid" then
+                -- `width` is one square.
+                AREAS[move.id] = { from = 0, reach = move.radius :: number, degrees = 360, width = move.tile :: number, grows = move.seconds }
             elseif move.shape == "Echo" then
                 AREAS[move.id] = { from = 0, reach = move.radius :: number, degrees = 120, width = 0, grows = move.seconds }
             elseif move.shape == "Cross" then

@@ -992,6 +992,32 @@
         "ColorMap": "rbxassetid://121410934515209",
         "RoughnessMap": "rbxassetid://72137931347229"
       }
+    },
+    {
+      "name": "Riftmason_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://76617927878865",
+        "RoughnessMap": "rbxassetid://106248755553293"
+      }
+    },
+    {
+      "name": "Riftmason_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://133292967655500",
+        "RoughnessMap": "rbxassetid://135039365469819"
+      }
     }
   ]
 }
