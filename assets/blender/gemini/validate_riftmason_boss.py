@@ -97,8 +97,8 @@ def main() -> None:
         total += p["plannedTriangles"]
     if total != s["plannedTriangles"]:
         fail(f"total tris mismatch: {total} != {s['plannedTriangles']}")
-    if parts["FloatingKeystones"]["bboxMinBlender"][1] <= parts["LeftArm"]["bboxMaxBlender"][1]:
-        fail("FloatingKeystones must clear behind arms in Blender +Y")
+    if parts["FloatingKeystones"]["bboxMinBlender"][1] < 1.525:
+        fail("FloatingKeystones must clear dynamic maul_tell shoulder peak (>= 1.525 Y)")
 
     # Verify verified Blender handedness rule: game RightArm = Blender LeftArm (-X)
     for wname in ("RiftTrowelMaul", "WeaponGlow"):

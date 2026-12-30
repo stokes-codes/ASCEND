@@ -121,12 +121,12 @@ PART_BOXES: dict[str, tuple[BoxTuple, ...]] = {
     "RightArm": _make_arm_boxes(2.90),
     "LeftLeg": _make_leg_boxes(-1.15),
     "RightLeg": _make_leg_boxes(1.15),
-    # Shifted behind rear upper arms (arms maxY=0.95; keystones minY=1.025 -> +0.075 clearance)
+    # Shifted +0.50 in Blender +Y for dynamic shoulder clearance (#8206148571: minY=1.525 vs maul_tell peak 1.47475 -> +0.05025 clear)
     "FloatingKeystones": (
-        ((-3.65, 1.50, 10.65), (1.70, 0.95, 2.60), (0.0, -0.18, 0.0)),
-        ((3.65, 1.50, 10.65), (1.70, 0.95, 2.60), (0.0, 0.18, 0.0)),
-        ((-3.15, 1.50, 8.35), (1.35, 0.85, 1.50), (0.0, 0.12, 0.0)),
-        ((3.15, 1.50, 8.35), (1.35, 0.85, 1.50), (0.0, -0.12, 0.0)),
+        ((-3.65, 2.00, 10.65), (1.70, 0.95, 2.60), (0.0, -0.18, 0.0)),
+        ((3.65, 2.00, 10.65), (1.70, 0.95, 2.60), (0.0, 0.18, 0.0)),
+        ((-3.15, 2.00, 8.35), (1.35, 0.85, 1.50), (0.0, 0.12, 0.0)),
+        ((3.15, 2.00, 8.35), (1.35, 0.85, 1.50), (0.0, -0.12, 0.0)),
     ),
     "RiftTrowelMaul": (
         ((-2.90, -0.35, 3.30), (0.40, 0.40, 4.10), (0.18, 0.0, 0.0)),
@@ -148,7 +148,7 @@ PART_SPECS: tuple[PartSpec, ...] = (
     PartSpec("RightArm", "RightArm", (2.65, 0.0, 8.70), 4, 0, True, note="off-hand mason arm in Blender +X (= game LeftArm)"),
     PartSpec("LeftLeg", "LeftLeg", (-1.15, 0.0, 3.80), 4, 0, True, note="monolithic stone pillar greave flush at Z=0.000"),
     PartSpec("RightLeg", "RightLeg", (1.15, 0.0, 3.80), 4, 0, True, note="monolithic stone pillar greave flush at Z=0.000"),
-    PartSpec("FloatingKeystones", "Torso", (0.0, 1.35, 9.80), 4, 0, True, note="hovering flank arch-stones shifted to minY=1.025 behind arms (pre-bevel width 9.4380 W)"),
+    PartSpec("FloatingKeystones", "Torso", (0.0, 1.85, 9.80), 4, 0, True, note="hovering flank arch-stones (shifted +0.50 Y for dynamic shoulder clearance, minY=1.525)"),
     PartSpec("RiftTrowelMaul", "LeftArm", (-2.65, 0.0, 8.70), 5, 0, True, note="square keystone chisel-maul mounted to Blender LeftArm (-X = game RightArm)"),
     PartSpec("RiftCore", "Torso", (0.0, -1.25, 7.10), 0, 1, False, "#FFFFFF", "untextured pure-white torso seam core; tint #A45BFF at runtime"),
     PartSpec("PlumbGlow", "Head", (0.0, -1.02, 11.45), 0, 1, False, "#FFFFFF", "untextured pure-white helm plumb-line; tint #A45BFF at runtime"),
