@@ -650,9 +650,12 @@ def generate_texture_pngs(enemy_id: str, size: int = 256, seed: int = 2026) -> d
             else:
                 ma.extend((_clamp_u8(c_main[0] * sh + 8.0), _clamp_u8(c_main[1] * sh + 8.0), _clamp_u8(c_main[2] * sh + 12.0)))
                 rg0 = _clamp_u8(184 + 44 * (0.5 - n1)); mr.extend((rg0, rg0, rg0))
-            ts = 0.92 + (n2 - 0.5) * 0.42 + 0.08 * math.sin(2.0 * math.pi * u * 4.0)
-            ta.extend((_clamp_u8(c_trim[0] * ts + 6.0), _clamp_u8(c_trim[1] * ts + 5.0), _clamp_u8(c_trim[2] * ts + 3.0)))
-            rg1 = _clamp_u8(96 + 56 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
+            u2, v2 = (u * 2.0) % 1.0, (v * 2.0) % 1.0
+            ed_d = min(u2, 1.0 - u2, v2, 1.0 - v2)
+            edge_hl = max(0.0, 1.0 - ed_d / 0.16) ** 2
+            ts = 0.94 + (n2 - 0.5) * 0.07 + 0.06 * math.sin(2.0 * math.pi * (u + v)) + 0.24 * edge_hl
+            ta.extend((_clamp_u8(c_trim[0] * ts + 18.0 * edge_hl), _clamp_u8(c_trim[1] * ts + 16.0 * edge_hl), _clamp_u8(c_trim[2] * ts + 12.0 * edge_hl)))
+            rg1 = _clamp_u8(94 - 46 * edge_hl + 14 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
         rma.append(bytes(ma)); rmr.append(bytes(mr)); rta.append(bytes(ta)); rtr.append(bytes(tr))
     return {
         f"{enemy_id}_main_albedo.png": _encode_png_rgb(size, size, rma),
@@ -725,7 +728,7 @@ def _generate_one(enemy_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     cm = bpy.data.materials.new(f"{enemy_id}_chest"); cm.use_nodes = True; cb = cm.node_tree.nodes.get("Principled BSDF")
     cb.inputs["Base Color"].default_value = _hex_rgba(spec.palette["chest"]); cb.inputs["Emission Color"].default_value = _hex_rgba(spec.palette["chest"]); cb.inputs["Emission Strength"].default_value = 3.8
     gm = bpy.data.materials.new(f"{enemy_id}_tell_glow"); gm.use_nodes = True; gm.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    mats = {"main": tmat(f"{enemy_id}_main", td / f"{enemy_id}_main_albedo.png", td / f"{enemy_id}_main_roughness.png", 0.14), "trim": tmat(f"{enemy_id}_trim", td / f"{enemy_id}_trim_albedo.png", td / f"{enemy_id}_trim_roughness.png", 0.56), "chest": cm, "glow": gm}
+    mats = {"main": tmat(f"{enemy_id}_main", td / f"{enemy_id}_main_albedo.png", td / f"{enemy_id}_main_roughness.png", 0.14), "trim": tmat(f"{enemy_id}_trim", td / f"{enemy_id}_trim_albedo.png", td / f"{enemy_id}_trim_roughness.png", 0.82), "chest": cm, "glow": gm}
     col = bpy.data.collections.new(enemy_id); bpy.context.scene.collection.children.link(col)
     meshes = build_enemy_meshes(enemy_id); objs = []
     for p in spec.parts:
