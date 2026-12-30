@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Art = script.Parent.Parent.Art
 local FloorLayout = require(Art.FloorLayout)
 local FloorRooms = require(Art.FloorRooms)
+local RoomArrival = require(Art.RoomArrival)
 local RoomCamera = require(Art.RoomCamera)
 local RoomDresser = require(Art.RoomDresser)
 
@@ -161,6 +162,13 @@ local function new()
     local function enter(encounterId: string, floorNumber: number)
         local room = findRoom(encounterId)
         if not room then
+            return
+        end
+        local function isWanted(): boolean
+            return current == encounterId and room.Parent ~= nil
+        end
+        -- When the rest never comes, what is here still gets its light.
+        if not RoomArrival.wait(room, ARRIVE_SECONDS, isWanted, os.clock, function() task.wait() end) and not isWanted() then
             return
         end
         local number = roomNumber(room, floorNumber)

@@ -96,6 +96,8 @@ local function createMixed(floor: number, plan: RoomPlans.Plan, origin: Vector3,
     for _, at in plan.beams do
         addLight(at, BEAMS[mix.realm], BEAM_RANGE, BEAM_BRIGHTNESS)
     end
+    -- The player's screen waits for this many before it lights and covers the room.
+    model:SetAttribute("Parts", #model:GetChildren())
     model.Parent = parent
     return arenaOf(model, origin, plan.entry, plan.spawns)
 end

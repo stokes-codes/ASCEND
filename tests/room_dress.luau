@@ -67,4 +67,30 @@ end
 local different = 0
 for _ in kits do different += 1 end
 check(different >= 4, `{different} kinds of walls`)
+
+-- A room reaches the screen in pieces, its lights last. Whoever dresses it waits for all of it.
+local RoomArrival = require("../src/client/Art/RoomArrival") :: any
+local function arrives(expected: any, first: number, each: number, wantedFor: number): (boolean, number, number)
+    local here, clock = first, 0
+    local room = {
+        GetAttribute = function(_, name: string): any return if name == "Parts" then expected else nil end,
+        GetChildren = function(_): { any } return table.create(here, true) end,
+    }
+    local whole = RoomArrival.wait(room, 5, function() return clock < wantedFor end, function() return clock end, function()
+        clock += 1 / 60
+        here += each
+    end)
+    return whole, here, clock
+end
+local whole: boolean, here: number, clock: number = arrives(102, 34, 10, 100)
+check(whole and here >= 102 and clock < 0.2, "waits until every part is here")
+whole, here, clock = arrives(102, 102, 0, 100)
+check(whole and clock == 0, "a whole room is not waited for")
+whole, here, clock = arrives(102, 34, 0, 100)
+check(not whole and clock >= 5 and clock < 5.1, "gives up when the rest never comes")
+whole, here, clock = arrives(102, 34, 0, 1)
+check(not whole and clock < 1.1, "stops when the player is somewhere else by now")
+whole, here, clock = arrives(nil, 34, 0, 100)
+check(whole and clock == 0, "a room that does not say how many parts it has is taken as it is")
+
 print(`Room dress checks passed ({count}), at most {most} parts`)
