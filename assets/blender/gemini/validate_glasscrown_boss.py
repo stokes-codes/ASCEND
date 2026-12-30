@@ -97,8 +97,8 @@ def main() -> None:
         total += p["plannedTriangles"]
     if total != s["plannedTriangles"]:
         fail(f"total tris mismatch: {total} != {s['plannedTriangles']}")
-    if parts["GlassMantle"]["bboxMinBlender"][1] <= parts["LeftArm"]["bboxMaxBlender"][1]:
-        fail("GlassMantle must clear behind arms in Blender +Y")
+    if parts["GlassMantle"]["bboxMinBlender"][1] < 1.23:
+        fail("GlassMantle must clear dynamic sweep_tell shoulder peak (>= 1.23 Y)")
 
     # Verify verified Blender handedness rule: game RightArm = Blender LeftArm (-X)
     for wname in ("PrismHalberd", "WeaponGlow"):

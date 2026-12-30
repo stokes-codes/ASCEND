@@ -127,11 +127,12 @@ PART_BOXES: dict[str, tuple[BoxTuple, ...]] = {
         ((1.45, 0.52, 11.20), (0.36, 0.26, 1.55), (0.0, 0.45, 0.0)),
         ((0.0, 0.52, 10.10), (2.90, 0.22, 0.34), (0.0, 0.0, 0.0)),
     ),
+    # Shifted +0.37 in Blender +Y for dynamic shoulder clearance (#8206148571: minY=1.23 vs sweep_tell peak 1.17875 -> +0.05125 clear)
     "GlassMantle": (
-        ((-2.60, 1.05, 7.65), (2.60, 0.38, 3.80), (0.0, -0.28, 0.0)),
-        ((2.60, 1.05, 7.65), (2.60, 0.38, 3.80), (0.0, 0.28, 0.0)),
-        ((-1.75, 1.18, 4.95), (1.95, 0.34, 3.30), (0.0, -0.14, 0.0)),
-        ((1.75, 1.18, 4.95), (1.95, 0.34, 3.30), (0.0, 0.14, 0.0)),
+        ((-2.60, 1.42, 7.65), (2.60, 0.38, 3.80), (0.0, -0.28, 0.0)),
+        ((2.60, 1.42, 7.65), (2.60, 0.38, 3.80), (0.0, 0.28, 0.0)),
+        ((-1.75, 1.55, 4.95), (1.95, 0.34, 3.30), (0.0, -0.14, 0.0)),
+        ((1.75, 1.55, 4.95), (1.95, 0.34, 3.30), (0.0, 0.14, 0.0)),
     ),
     "PrismHalberd": (
         ((-2.60, -0.22, 3.85), (0.28, 0.28, 6.20), (0.14, 0.0, 0.0)),
@@ -154,7 +155,7 @@ PART_SPECS: tuple[PartSpec, ...] = (
     PartSpec("LeftLeg", "LeftLeg", (-0.95, 0.0, 3.60), 4, 0, True, note="armored sovereign greave flush at Z=0.000"),
     PartSpec("RightLeg", "RightLeg", (0.95, 0.0, 3.60), 4, 0, True, note="armored sovereign greave flush at Z=0.000"),
     PartSpec("CrownHalo", "Head", (0.0, 0.45, 10.90), 4, 0, True, note="floating shattered quartz halo arc behind crown"),
-    PartSpec("GlassMantle", "Torso", (0.0, 0.95, 7.60), 4, 0, True, note="wide jagged dorsal crystal mantle (pre-bevel width 8.7489 W)"),
+    PartSpec("GlassMantle", "Torso", (0.0, 1.32, 7.60), 4, 0, True, note="wide jagged dorsal crystal mantle (shifted +0.37 Y for dynamic shoulder clearance, minY=1.23)"),
     PartSpec("PrismHalberd", "LeftArm", (-2.30, 0.0, 8.20), 5, 0, True, note="tall crystal halberd mounted to Blender LeftArm (-X = game RightArm)"),
     PartSpec("PrismCore", "Torso", (0.0, -1.18, 6.75), 0, 1, False, "#FFFFFF", "untextured pure-white chest prism; tint #E04A7A at runtime"),
     PartSpec("CrownShardGlow", "Head", (0.0, -0.82, 11.15), 0, 1, False, "#FFFFFF", "untextured pure-white crown crest shard; tint #E04A7A at runtime"),
