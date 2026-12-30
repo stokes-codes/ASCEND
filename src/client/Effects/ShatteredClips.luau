@@ -56,7 +56,7 @@ local CLIPS: { [string]: Clip } = {
     -- Tears the blade up out of the cut, and the cut runs on.
     SeamRip = strike(
         {
-            pitch = -34, drop = 0.7, yaw = -30, rightArm = -30, rightSpread = 24, leftArm = 40, leftSpread = 40,
+            wrist = 30, pitch = -34, drop = 0.62, yaw = -30, rightArm = -30, rightSpread = 24, leftArm = 40, leftSpread = 40,
             leftLeg = 40, rightLeg = -36,
         },
         {
@@ -108,7 +108,7 @@ local CLIPS: { [string]: Clip } = {
     -- Folds itself up, and unfolds somewhere else.
     ShardBlink = strike(
         {
-            drop = 0.8, pitch = -26, yaw = 36, leftArm = 86, leftSpread = -44, rightArm = 86, rightSpread = -44,
+            drop = 0.8, pitch = -26, yaw = 36, leftArm = 86, leftSpread = -34, rightArm = 86, rightSpread = -34,
             leftLeg = 26, rightLeg = -30, head = 8,
         },
         { drop = 0.2, pitch = 4, leftArm = 60, leftSpread = 40, rightArm = 60, rightSpread = 40, rise = 0.3 },
@@ -176,7 +176,7 @@ local CLIPS: { [string]: Clip } = {
     -- Lifts the stone with both hands and lets it fall on its edge.
     KeystoneFall = strike(
         {
-            leftArm = 150, leftSpread = -14, rightArm = 140, rightSpread = -20, pitch = 20, rise = 0.2, head = 14,
+            leftArm = 150, leftSpread = 38, rightArm = 140, rightSpread = -20, pitch = 20, rise = 0.2, head = 14,
             leftTwist = 0, leftLegSpread = 14, rightLegSpread = 14,
         },
         { leftArm = 86, rightArm = 80, leftSpread = -10, rightSpread = -14, pitch = -6, leftTwist = 0 },
@@ -237,7 +237,7 @@ local CLIPS: { [string]: Clip } = {
     -- Low through the ground and up to the other side.
     TillerScoop = strike(
         {
-            yaw = -56, pitch = -26, drop = 0.5, rightArm = -16, rightSpread = 60, leftArm = 34, leftSpread = -24,
+            wrist = 16, yaw = -56, pitch = -26, drop = 0.35, rightArm = -16, rightSpread = 60, leftArm = 34, leftSpread = -24,
             roll = -12, headYaw = 40,
         },
         { yaw = 4, pitch = -28, rightArm = 30, rightSpread = 40, drop = 0.6 },
@@ -269,8 +269,8 @@ local CLIPS: { [string]: Clip } = {
     ),
     -- Turns the rule by half a corner.
     ArchonRevision = strike(
-        { rightArm = 74, rightSpread = 92, leftArm = 104, leftSpread = -30, yaw = -44, headYaw = 36, wrist = 40 },
-        { rightArm = 84, rightSpread = 50, leftArm = 70, yaw = 0 },
+        { rightArm = 74, rightSpread = 92, leftArm = 104, leftSpread = -30, yaw = -44, headYaw = 36, wrist = 84 },
+        { rightArm = 84, rightSpread = 50, leftArm = 70, yaw = 0, wrist = 48 },
         {
             rightArm = 92, rightSpread = -26, leftArm = 14, leftSpread = 70, yaw = 46, headYaw = -30, wrist = -20,
             pitch = -10,
@@ -285,7 +285,7 @@ local CLIPS: { [string]: Clip } = {
         },
         { yaw = 6, rightArm = 76, rightSpread = 10 },
         {
-            yaw = -60, rightArm = 80, rightSpread = 88, leftArm = 50, leftSpread = -10, roll = -10, headYaw = 44,
+            wrist = -65, yaw = -60, rightArm = 80, rightSpread = 88, leftArm = 50, leftSpread = -10, roll = -10, headYaw = 44,
             drop = 0.3,
         },
         0.1, 0.6, 1
@@ -298,7 +298,7 @@ local CLIPS: { [string]: Clip } = {
         },
         { leftArm = 130, pitch = 4, head = 8 },
         {
-            leftArm = 50, leftSpread = -20, rightArm = 20, rightSpread = 84, pitch = -14, head = -20, yaw = 20,
+            wrist = 60, leftArm = 50, leftSpread = -20, rightArm = 20, rightSpread = 84, pitch = -14, head = -20, yaw = 20,
             drop = 0.4,
         },
         0.1, 0.5, 0.5

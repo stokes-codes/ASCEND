@@ -82,7 +82,7 @@ local CLIPS: { [string]: Clip } = {
     -- Runs with the blade behind it.
     OathCharge = strike(
         {
-            pitch = -28, drop = 0.4, rightArm = -44, rightSpread = 44, leftArm = 70, leftSpread = -34, leftLeg = 40,
+            pitch = -28, drop = 0.12, rightArm = -44, rightSpread = 51, leftArm = 70, leftSpread = -34, leftLeg = 40,
             rightLeg = -40, head = 20, fore = -0.4,
         },
         { pitch = -34, rightArm = 10, rightSpread = 50, leftArm = 40, leftLeg = 0, rightLeg = 0, head = 24 },
@@ -111,7 +111,7 @@ local CLIPS: { [string]: Clip } = {
         { rightArm = 80, rightSpread = -34, leftArm = 80, leftSpread = -34, pitch = -14, head = -14, drop = 0.3 },
         { rightArm = 90, leftArm = 90, leftSpread = 30, rightSpread = 30, pitch = 4 },
         {
-            rightArm = 26, leftArm = 134, leftSpread = 70, rightSpread = 100, pitch = 14, head = 14, roll = -12,
+            wrist = -70, rightArm = 26, leftArm = 134, leftSpread = 70, rightSpread = 100, pitch = 14, head = 14, roll = -12,
             yaw = 16, rise = 0.3,
         },
         0.1, 0.55, 1
@@ -132,7 +132,7 @@ local CLIPS: { [string]: Clip } = {
     -- Pulls the cloak over its face.
     ScoutVanish = strike(
         {
-            pitch = -40, drop = 1, leftArm = -30, rightArm = 100, rightSpread = -50, leftSpread = 40, head = 30,
+            pitch = -40, drop = 0.8, leftArm = -30, rightArm = 100, rightSpread = -50, leftSpread = 40, head = 30,
             leftLeg = 40, rightLeg = -44, roll = -10,
         },
         { pitch = -10, drop = 0.2, rightArm = 70, rightSpread = 30, leftArm = 20, rise = 0.2 },
@@ -171,7 +171,7 @@ local CLIPS: { [string]: Clip } = {
     -- Walks into you and pushes the shield aside.
     ThroneWall = strike(
         {
-            leftArm = 104, leftSpread = -34, rightArm = -52, drop = 0.6, pitch = -20, yaw = 10, head = 10,
+            leftArm = 104, leftSpread = -10, rightArm = -52, drop = 0.6, pitch = -20, yaw = 10, head = 10,
             fore = -0.3, leftLeg = 30, rightLeg = -30,
         },
         { leftArm = 60, leftSpread = 10, pitch = -6, fore = 0.5 },
@@ -185,9 +185,9 @@ local CLIPS: { [string]: Clip } = {
     ThroneReap = strike(
         {
             yaw = -58, rightArm = 40, rightSpread = 104, leftArm = 14, leftSpread = 60, roll = -14, headYaw = 44,
-            wrist = -20,
+            wrist = -49,
         },
-        { yaw = 0, rightArm = 70, rightSpread = 40 },
+        { yaw = 0, rightArm = 70, rightSpread = 40, wrist = -20 },
         {
             yaw = 64, rightArm = 70, rightSpread = -44, leftArm = 64, leftSpread = 58, roll = 14, headYaw = -46,
             drop = 0.4,
