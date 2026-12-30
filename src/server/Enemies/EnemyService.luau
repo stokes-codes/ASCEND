@@ -33,6 +33,10 @@ export type World = {
     -- What another enemy does for this one, for the eye only. No `endsAt` ends it.
     aura: (enemyId: string, name: "Bond" | "Rally", endsAt: number?, from: string?) -> (),
     burst: (enemyId: string, center: vector, radius: number) -> (),
+    -- For the eye only: the order in which thirds of the floor light up (132 is the first, the third, the second), and how
+    -- many of it seem to stand around a place, itself among them.
+    order: (enemyId: string, order: number) -> (),
+    shades: (enemyId: string, shades: { center: vector, count: number }?) -> (),
     -- Where helpers of an encounter are about to come up. Replaces the marks before, so an empty list removes them.
     mark: (encounterId: string, archetypeId: string, marks: { Reach.Ring }) -> (),
     now: () -> number,

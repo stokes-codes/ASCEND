@@ -337,6 +337,19 @@ local function create(hooks: Hooks): Runtime
                     else {})
             end
         end,
+        order = function(enemyId: string, order: number)
+            local actor = actors[enemyId]
+            if actor then
+                actor.body.model:SetAttribute("TellOrder", order)
+            end
+        end,
+        shades = function(enemyId: string, shades)
+            local actor = actors[enemyId]
+            if actor then
+                actor.body.model:SetAttribute("ShadesAt", if shades then onGround(shades.center :: any) else nil)
+                actor.body.model:SetAttribute("Shades", if shades then shades.count else nil)
+            end
+        end,
         warp = function(enemyId: string, position: vector)
             local actor = actors[enemyId]
             if actor then
