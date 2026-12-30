@@ -347,11 +347,16 @@ def _make_set(set_id: str) -> "ArmorSetSpec":
             m.cyl((0.0, 0.0, 0.42), 1.02, 0.82, 0.24, segs=8, mat_idx=1)
         elif set_id == "banner_knight":
             _inner_helmet(m, mat_idx=0)
-            # Sweeping tall feathered crest plume
+            # Visor faceplate + recessed horizontal eye slit + sweeping feathered crest plume
+            m.box((0.0, -0.68, 0.26), (1.22, 0.18, 0.22), mat_idx=1)
+            m.box((0.0, -0.69, 0.12), (1.04, 0.14, 0.11), mat_idx=2)
+            m.box((0.0, -0.67, -0.22), (1.14, 0.18, 0.44), mat_idx=1)
             m.tube([(0.0, -0.18, 0.72), (0.0, 0.24, 1.42), (0.0, 1.02, 1.62), (0.0, 1.48, 0.88)], [0.22, 0.34, 0.28, 0.08], segs=6, mat_idx=2)
         elif set_id == "throne_seneschal":
             _inner_helmet(m, mat_idx=0)
-            # Towering gothic chair-back high collar rising straight behind the head
+            # Recessed masked eye slit + towering gothic chair-back high collar behind head
+            m.box((0.0, -0.68, 0.32), (1.24, 0.18, 0.20), mat_idx=1)
+            m.box((0.0, -0.69, 0.16), (1.02, 0.14, 0.11), mat_idx=2)
             m.box((0.0, 0.74, 0.68), (1.76, 0.28, 2.38), taper=(0.76, 1.0), mat_idx=1)
             m.spike((-0.62, 0.74, 1.86), (-0.68, 0.74, 2.52), 0.16, segs=4, mat_idx=1)
             m.spike((0.62, 0.74, 1.86), (0.68, 0.74, 2.52), 0.16, segs=4, mat_idx=1)
@@ -540,9 +545,12 @@ def _make_set(set_id: str) -> "ArmorSetSpec":
                 m.box((x, 0.94, z), (0.76, 0.62, 0.88), rot=(0.0, ry, 0.0), mat_idx=1)
             m.wedge((0.0, 0.94, 2.36), 1.08, 0.54, 0.68, 1.08, mat_idx=1)
         elif set_id == "banner_knight":
-            # Tall tilted iron pole on Back flying a torn jagged royal banner!
-            m.cyl((0.76, 1.02, 1.38), 0.09, 0.06, 4.48, segs=6, rot=(0.12, 0.18, 0.0), mat_idx=1)
-            m.box((1.38, 1.24, 2.38), (1.28, 0.12, 2.18), rot=(0.12, 0.18, 0.0), taper=(0.68, 1.0), mat_idx=2)
+            # Tall tilted iron pole + crossbar flying a WIDE (~3x) torn jagged royal banner!
+            m.cyl((0.76, 1.02, 1.44), 0.09, 0.06, 4.60, segs=6, rot=(0.08, 0.14, 0.0), mat_idx=1)
+            m.box((2.10, 1.18, 3.22), (2.96, 0.14, 0.16), rot=(0.08, 0.14, 0.0), mat_idx=1)
+            m.box((2.10, 1.20, 2.18), (2.88, 0.10, 2.02), rot=(0.08, 0.14, 0.0), taper=(0.94, 1.0), mat_idx=2)
+            for tx, tl in ((1.14, 1.12), (2.06, 1.48), (2.96, 0.96)):
+                m.box((tx, 1.22, 1.24 - tl * 0.45), (0.68, 0.10, tl), rot=(0.08, 0.14, 0.0), taper=(0.35, 1.0), mat_idx=2)
         elif set_id == "uncrowned_champion":
             # HERO 4: Long dramatic flowing heroic cape!
             m.loft([_make_ring((0.0, 0.92, 0.92), 1.36, 0.14, 6), _make_ring((0.0, 1.18, -0.58), 1.68, 0.18, 6), _make_ring((0.0, 1.48, -2.42), 2.12, 0.22, 6)], mat_idx=2)
@@ -655,7 +663,7 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
             ts = 0.80 + 0.44 * facet
             ta.extend((_clamp_u8(c_trim[0] * ts + 6), _clamp_u8(c_trim[1] * ts + 6), _clamp_u8(c_trim[2] * ts + 8)))
             # 3) Matte vertical cloth folds (periodic 2*pi pleats)
-            pleat = 0.88 + 0.20 * math.sin(2.0 * math.pi * u * 6.0) + 0.16 * (n - 0.5)
+            pleat = 0.88 + 0.10 * math.sin(2.0 * math.pi * (u * 2.0 + n * 0.35)) + 0.07 * math.sin(2.0 * math.pi * (u * 3.0 - n * 0.25)) + 0.05 * math.cos(2.0 * math.pi * (u * 5.0 + v * 1.0)) + 0.14 * (n - 0.5)
             ca.extend((_clamp_u8(c_cloth[0] * pleat), _clamp_u8(c_cloth[1] * pleat), _clamp_u8(c_cloth[2] * pleat)))
             rv = _clamp_u8(74 + 68 * (1.0 - brush))
             rg.extend((rv, rv, rv))
