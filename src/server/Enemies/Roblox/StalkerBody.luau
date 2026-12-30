@@ -104,11 +104,15 @@ local function create(enemyId: string, archetypeId: string, floorPosition: Vecto
     local root = addPart(model, "HumanoidRootPart", vector(plan.root), Vector3.zero, color)
     root.Transparency = 1
     root.CanCollide = true
+    local count = 0
     for name, limb in plan.limbs do
+        count += 1
         local part = addPart(model, name, vector(limb.size), vector(limb.at), if name == "Chest" then rgb(plan.chestColor) else color)
         part.Material = if name == "Chest" then Enum.Material.Neon else material(plan.material)
         part:SetAttribute("Rest", vector(limb.at))
     end
+    -- The player's screen moves the body once all of them have arrived.
+    model:SetAttribute("Limbs", count)
     local limbs: { [string]: Limb } = {}
     for _, part in model:GetChildren() do
         if part:IsA("Part") then
@@ -178,15 +182,16 @@ local function getOffsets(plan: BodyPlans.Plan, pose: StalkerPose.Pose): { [stri
             * CFrame.Angles(0, 0, spread * side)
             * CFrame.new(0, -plan.legLength / 2, 0)
     end
-    return {
-        Torso = upper * CFrame.new(vector(plan.limbs.Torso.at)),
-        Head = upper * CFrame.new(vector(plan.limbs.Head.at)),
-        Chest = upper * CFrame.new(vector(plan.limbs.Chest.at)),
-        LeftArm = arm(-1, pose.left),
-        RightArm = arm(1, pose.right),
-        LeftLeg = leg(-1),
-        RightLeg = leg(1),
-    }
+    local offsets = {}
+    for name, limb in plan.limbs do
+        offsets[name] = if name == "LeftArm" then arm(-1, pose.left)
+            elseif name == "RightArm" then arm(1, pose.right)
+            elseif name == "LeftLeg" then leg(-1)
+            elseif name == "RightLeg" then leg(1)
+            elseif string.sub(name, -3) == "Leg" then CFrame.new(vector(limb.at))
+            else upper * CFrame.new(vector(limb.at))
+    end
+    return offsets
 end
 
 local function setSeal(body: StalkerBody, sealed: boolean)
@@ -219,9 +224,11 @@ local function pose(body: StalkerBody, poseId: StalkerPose.PoseId)
     end
     local color, lit = rgb(plan.color), rgb(plan.tellColor)
     for _, name in { "LeftArm", "RightArm" } do
-        local arm = body.limbs[name].part
-        arm.Color = if target.armsGlow then lit else color
-        arm.Material = if target.armsGlow then Enum.Material.Neon else material(plan.material)
+        local limb = body.limbs[name]
+        if limb then
+            limb.part.Color = if target.armsGlow then lit else color
+            limb.part.Material = if target.armsGlow then Enum.Material.Neon else material(plan.material)
+        end
     end
     for name, light in body.lights do
         local isOn = target.glow ~= nil and table.find(target.glow, name) ~= nil

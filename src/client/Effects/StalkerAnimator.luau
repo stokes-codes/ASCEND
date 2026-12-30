@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local StalkerSkin = require(script.Parent.Parent.Art.StalkerSkin)
 local EnemyTells = require(script.Parent.EnemyTells)
+local LimbRig = require(script.Parent.LimbRig)
 local StalkerMotion = require(script.Parent.StalkerMotion)
 
 -- The motion is drawn for a Stalker, whose root floats this high. A taller body moves in proportion.
@@ -20,7 +21,8 @@ local MAX_SPEED = 60
 local WEAPON = { "Weapon", "WeaponHead", "WeaponGlow" }
 -- How much the hips turn with the chest.
 local HIP_TURN = 0.3
-local LIMBS = { "Torso", "Chest", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+-- Filled again for every limb.
+local SWING = LimbRig.new()
 
 -- `rest` is where the limb sits from the root when the body stands straight.
 type Limb = { part: BasePart, weld: Weld, isLeg: boolean, rest: Vector3 }
@@ -33,6 +35,8 @@ type Actor = {
     hip: CFrame,
     scale: number,
     limbs: { [string]: Limb },
+    -- The names of its legs, of which there may be none.
+    legs: { string },
     -- Each with where it belongs, and the hand it turns around, both from the right arm.
     weapon: { { weld: Weld, place: CFrame, hand: CFrame } },
     -- Floats, so its feet do not hold it down.
@@ -54,21 +58,30 @@ local function newActor(model: Model): Actor?
     if not root then
         return nil
     end
+    -- Only limbs have a Rest. The server says how many there are.
     local limbs: { [string]: Limb } = {}
-    for _, name in LIMBS do
-        local part = model:FindFirstChild(name)
-        local weld = part and part:FindFirstChildOfClass("Weld")
-        local rest = part and part:GetAttribute("Rest")
-        if not part or not part:IsA("BasePart") or not weld or typeof(rest) ~= "Vector3" then
-            return nil
+    local legs: { string } = {}
+    local arrived = 0
+    for _, part in model:GetChildren() do
+        local rest = part:GetAttribute("Rest")
+        local weld = part:FindFirstChildOfClass("Weld")
+        if part:IsA("BasePart") and weld and typeof(rest) == "Vector3" then
+            limbs[part.Name] = { part = part, weld = weld, isLeg = LimbRig.isLeg(part.Name), rest = rest }
+            arrived += 1
+            if LimbRig.isLeg(part.Name) then
+                table.insert(legs, part.Name)
+            end
         end
-        limbs[name] = { part = part, weld = weld, isLeg = name == "LeftLeg" or name == "RightLeg", rest = rest }
+    end
+    if not limbs.Torso or arrived ~= model:GetAttribute("Limbs") then
+        return nil
     end
     local weapon = {}
+    local rightArm: Limb? = limbs.RightArm
     for _, name in WEAPON do
         local weld = model:FindFirstChild(name) and (model:FindFirstChild(name) :: Instance):FindFirstChild("LookWeld")
-        if weld and weld:IsA("Weld") then
-            local grip = -limbs.RightArm.part.Size.Y / 2 + 0.3
+        if weld and weld:IsA("Weld") and rightArm then
+            local grip = -rightArm.part.Size.Y / 2 + 0.3
             table.insert(weapon, { weld = weld, place = weld.C0, hand = CFrame.new(weld.C0.X, grip, 0) })
         end
     end
@@ -78,6 +91,7 @@ local function newActor(model: Model): Actor?
         hip = CFrame.new(0, tonumber(model:GetAttribute("HipHeight")) or -1, 0),
         scale = (tonumber(model:GetAttribute("BodyHeight")) or STALKER_HEIGHT) / STALKER_HEIGHT,
         limbs = limbs,
+        legs = legs,
         weapon = weapon,
         floats = model.Name == "AshCantor",
         state = StalkerMotion.new(seeds, model.Name),
@@ -93,9 +107,8 @@ local function plant(actor: Actor, motion: StalkerMotion.Motion): number
     if actor.floats then
         return 0
     end
-    local left = math.cos(math.rad(motion.leftLeg)) * math.cos(math.rad(motion.leftLegSpread))
-    local right = math.cos(math.rad(motion.rightLeg)) * math.cos(math.rad(motion.rightLegSpread))
-    return actor.limbs.LeftLeg.part.Size.Y * (1 - math.max(left, right))
+    local first = actor.legs[1]
+    return if first then actor.limbs[first].part.Size.Y * LimbRig.sink(actor.legs, motion) else 0
 end
 
 local function wholeBody(actor: Actor, motion: StalkerMotion.Motion): CFrame
@@ -111,24 +124,20 @@ local function upperBody(actor: Actor, motion: StalkerMotion.Motion): CFrame
         * actor.hip:Inverse()
 end
 
--- A limb that hangs from its top end. `side` is 1 on the right.
-local function hang(limb: Limb, forward: number, spread: number, twist: number, side: number): CFrame
-    local half = CFrame.new(0, limb.part.Size.Y / 2, 0)
-    return CFrame.new(limb.rest) * half
-        * CFrame.Angles(math.rad(forward), 0, 0) * CFrame.Angles(0, 0, math.rad(spread) * side) * CFrame.Angles(0, math.rad(twist) * side, 0)
-        * half:Inverse()
+-- A limb that turns around its joint.
+local function hang(limb: Limb, swing: LimbRig.Swing): CFrame
+    local size = limb.part.Size
+    local joint = CFrame.new(size.X * swing.jointX, size.Y * swing.jointY, 0)
+    return CFrame.new(limb.rest) * joint
+        * CFrame.Angles(math.rad(swing.forward), 0, 0) * CFrame.Angles(0, 0, math.rad(swing.spread) * swing.side)
+        * CFrame.Angles(0, math.rad(swing.twist) * swing.side, 0)
+        * joint:Inverse()
 end
 
 -- Where a limb belongs, from the root.
 local function place(actor: Actor, name: string, limb: Limb, motion: StalkerMotion.Motion, upper: CFrame, lower: CFrame): CFrame
-    if name == "LeftArm" then
-        return upper * hang(limb, motion.leftArm, motion.leftSpread, motion.leftTwist, -1)
-    elseif name == "RightArm" then
-        return upper * hang(limb, motion.rightArm, motion.rightSpread, motion.rightTwist, 1)
-    elseif name == "LeftLeg" then
-        return lower * hang(limb, motion.leftLeg, motion.leftLegSpread, 0, -1)
-    elseif name == "RightLeg" then
-        return lower * hang(limb, motion.rightLeg, motion.rightLegSpread, 0, 1)
+    if LimbRig.swing(name, motion, os.clock(), actor.input.reduced, SWING) then
+        return (if SWING.lower then lower else upper) * hang(limb, SWING)
     elseif name == "Head" then
         local neck = CFrame.new(0, -limb.part.Size.Y / 2, 0)
         return upper * CFrame.new(limb.rest) * neck
@@ -168,7 +177,9 @@ local function show(actor: Actor, model: Model, motion: StalkerMotion.Motion)
         piece.weld.C1 = turned:Inverse() * piece.weld.C0
     end
     local dim = math.clamp(motion.dim, 0, 1)
-    actor.limbs.Chest.part.LocalTransparencyModifier = dim
+    if actor.limbs.Chest then
+        actor.limbs.Chest.part.LocalTransparencyModifier = dim
+    end
     StalkerSkin.follow(model, dim)
 end
 
@@ -249,8 +260,15 @@ local function step(deltaTime: number)
         input.attackSeconds = tonumber(model:GetAttribute("TellSeconds"))
         local motion = StalkerMotion.step(actor.state, input)
         show(actor, model, motion)
-        if motion.footfall ~= 0 then
-            local foot = if motion.leftLeg > motion.rightLeg then actor.limbs.LeftLeg.part else actor.limbs.RightLeg.part
+        if motion.footfall ~= 0 and #actor.legs > 0 then
+            -- The foot that is in front.
+            local foot, furthest = actor.limbs[actor.legs[1]].part, -math.huge
+            for _, name in actor.legs do
+                LimbRig.swing(name, motion, 0, true, SWING)
+                if SWING.forward > furthest then
+                    foot, furthest = actor.limbs[name].part, SWING.forward
+                end
+            end
             EnemyTells.footfall(model, foot.CFrame * Vector3.new(0, -foot.Size.Y / 2, 0))
         end
     end
