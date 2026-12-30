@@ -393,12 +393,25 @@ def _build_broken_kiln_roof() -> tuple[dict[str, MeshBuilder], dict[str, MeshBui
 
     rm = MeshBuilder()
     _add_walls_and_gate(rm, w, d, h)
-    # Fallen tilted crane + iron ingot slag-pot + broken chain rubble tucked cleanly NW (outside X in [-5, +5]!)
+    # Bold NORTH ruined smelter kiln stack & fractured exhaust arch filling the north wall (Y=+38..+44, well north of northGate!)
+    nw = MeshBuilder()
+    nw.box((0.0, 42.2, 13.5), (30.0, 7.2, 27.0), taper_top=(0.82, 0.88), mat_idx=0)
+    nw.box((0.0, 39.2, 1.4), (24.0, 4.4, 2.8), taper_top=(0.90, 0.84), mat_idx=1)
+    nw.box((0.0, 39.8, 9.2), (12.6, 1.8, 12.8), mat_idx=2)
+    for bx in (-4.5, -1.5, 1.5, 4.5):
+        nw.tube([(bx, 38.4, 2.2), (bx, 38.4, 15.8)], [0.42, 0.40], segs=5, mat_idx=1)
+    for sgn in (-1.0, 1.0):
+        nw.tube([(sgn * 8.4, 38.6, 0.0), (sgn * 8.2, 38.4, 13.0), (sgn * 5.8, 38.4, 18.8), (sgn * 1.4, 38.4, 21.4)], [2.0, 1.9, 1.7, 1.5], segs=6, mat_idx=1)
+        nw.loft([_make_ring((sgn * 13.4, 41.6, 0.0), 3.4, 3.4, 8), _make_ring((sgn * 13.4, 41.6, 16.0), 2.8, 2.8, 8), _make_ring((sgn * 14.0, 41.6, 29.8), 2.3, 2.3, 8)], mat_idx=1)
+    nw.ground_z()
+    # BIGGER (~2.2x) NW fallen kiln crane truss, counterweight, double chains & tipped slag-pot (outside X in [-5, +5]!)
     lm = MeshBuilder()
-    lm.box((-27.5, 25.0, 3.2), (10.5, 8.2, 6.4), rot=(0.14, 0.22, -0.35), taper_top=(0.86, 0.88), mat_idx=1)
-    lm.tube([(-32.0, 28.0, 5.2), (-23.0, 21.0, 11.4), (-15.5, 15.8, 15.8)], [1.15, 0.92, 0.72], segs=6, mat_idx=1)
-    lm.chain((-20.5, 19.2, 12.6), (-20.5, 19.2, 4.4), links=4, width=0.65, tube_r=0.13, mat_idx=1)
-    lm.loft([_make_ring((-20.5, 19.2, 1.2), 2.4, 2.4, 8, rot=(0.26, -0.18, 0.0)), _make_ring((-20.5, 19.2, 4.2), 3.1, 3.1, 8, rot=(0.26, -0.18, 0.0))], mat_idx=1)
+    lm.box((-28.5, 25.5, 4.5), (14.0, 11.2, 9.0), rot=(0.14, 0.22, -0.35), taper_top=(0.86, 0.88), mat_idx=1)
+    lm.tube([(-35.2, 30.8, 6.8), (-23.8, 21.8, 15.6), (-12.5, 13.8, 23.2)], [1.85, 1.50, 1.18], segs=6, mat_idx=1)
+    lm.tube([(-33.4, 28.0, 8.6), (-22.0, 19.4, 17.2), (-12.5, 13.8, 23.2)], [1.10, 0.92, 0.78], segs=5, mat_idx=1)
+    lm.chain((-18.5, 18.2, 19.4), (-18.5, 18.2, 7.6), links=5, width=1.1, tube_r=0.20, mat_idx=1)
+    lm.loft([_make_ring((-18.5, 18.2, 1.4), 3.8, 3.8, 10, rot=(0.28, -0.20, 0.0)), _make_ring((-18.5, 18.2, 7.2), 5.0, 5.0, 10, rot=(0.28, -0.20, 0.0))], mat_idx=1)
+    lm.loft([_make_ring((-18.5, 18.2, 5.2), 4.0, 4.0, 10, rot=(0.28, -0.20, 0.0)), _make_ring((-18.5, 18.2, 7.6), 3.7, 3.7, 10, rot=(0.28, -0.20, 0.0))], mat_idx=2)
     lm.ground_z()
     # SE fallen girder & stone rubble (outside center corridor!)
     rm.box((29.0, -28.0, 2.0), (8.6, 7.2, 4.0), rot=(0.0, 0.0, 0.4), taper_top=(0.76, 0.78), mat_idx=0)
@@ -413,7 +426,7 @@ def _build_broken_kiln_roof() -> tuple[dict[str, MeshBuilder], dict[str, MeshBui
     for ry in (-28.0, -8.0, 12.0, 30.0):
         rf.tube([(-hw, ry, 25.0), (-22.0, ry, 28.8), (-9.0, ry, 30.0)], [1.5, 1.4, 1.1], segs=6, mat_idx=1)
         rf.tube([(hw, ry, 25.0), (24.0, ry, 28.8), (12.0 if ry > 0 else 6.0, ry, 29.8)], [1.5, 1.4, 1.1], segs=6, mat_idx=1)
-    return {"Floor": fl, "ShellAndRubble": rm, "FallenCraneLandmark": lm}, {"BrokenVault": rf}
+    return {"Floor": fl, "ShellAndRubble": rm, "NorthRuinedKiln": nw, "FallenCraneLandmark": lm}, {"BrokenVault": rf}
 
 
 # --------------------------- Specs, proxies & lights ---------------------------
@@ -481,7 +494,7 @@ ROOM_SPECS: dict[str, RoomSpec] = {
         "f6_25_broken_kiln_roof", "Forgotten Depths — Broken Kiln Roof Hall", "BrokenRoof",
         78.0, 88.0, 32.0, True,
         {"main": "#635E68", "trim": "#968576", "floor": "#6B656D", "roof": "#4A4448", "accent": "#D47A4C"},
-        (("Proxy_Floor", (0.0, 0.0, -1.0), (84.0, 94.0, 2.0)), ("Proxy_FallenCrane", (-27.5, 25.0, 3.2), (10.5, 8.2, 6.4)), ("Proxy_SERubble", (29.0, -28.0, 2.0), (8.6, 7.2, 4.0))) + _wall_proxies(78.0, 88.0, 32.0),
+        (("Proxy_Floor", (0.0, 0.0, -1.0), (84.0, 94.0, 2.0)), ("Proxy_NorthRuinedKiln", (0.0, 42.2, 13.5), (30.0, 7.2, 27.0)), ("Proxy_FallenCrane", (-28.5, 25.5, 4.5), (14.0, 11.2, 9.0)), ("Proxy_SERubble", (29.0, -28.0, 2.0), (8.6, 7.2, 4.0))) + _wall_proxies(78.0, 88.0, 32.0),
         _std_lights("#E29B74"), _build_broken_kiln_roof,
     ),
 }
@@ -538,8 +551,8 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
             u = (x + 0.5) / size
             n1, n2 = _fbm(u, v, 4, 3, so), _fbm(u, v, 16, 2, so + 73)
             gx_w = u * 2.0 + (0.5 if ri_w % 2 else 0.0); ci_w = int(math.floor(gx_w)) % 2; fx_w = gx_w - math.floor(gx_w)
-            if min(fx_w, 1.0 - fx_w, fy_w, 1.0 - fy_w) < 0.032:
-                ma.extend((24, 22, 26)); mr.extend((246, 246, 246))
+            if min(fx_w, 1.0 - fx_w, fy_w, 1.0 - fy_w) < 0.016:
+                ma.extend((_clamp_u8(c_main[0] * 0.72), _clamp_u8(c_main[1] * 0.72), _clamp_u8(c_main[2] * 0.72))); mr.extend((234, 234, 234))
             else:
                 bv = (_hash2(ci_w, ri_w, so + 55) - 0.5) * 28.0
                 ma.extend((_clamp_u8(c_main[0] + bv + (n1 - 0.5) * 20.0), _clamp_u8(c_main[1] + bv + (n1 - 0.5) * 18.0), _clamp_u8(c_main[2] + bv + (n1 - 0.5) * 20.0)))
@@ -549,20 +562,20 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
             ta.extend((_clamp_u8(c_trim[0] * ts + 4.0), _clamp_u8(c_trim[1] * ts + 4.0), _clamp_u8(c_trim[2] * ts + 4.0)))
             rg1 = _clamp_u8(112 + 72 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
             gx_f = u * cols_f + (0.37 if ri_f % 2 else 0.0); ci_f = int(math.floor(gx_f)) % cols_f; fx_f = gx_f - math.floor(gx_f)
-            if min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f) < 0.026:
-                fa.extend((28, 26, 30)); fr.extend((244, 244, 244))
+            if min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f) < 0.020:
+                fa.extend((_clamp_u8(c_floor[0] * 0.68), _clamp_u8(c_floor[1] * 0.68), _clamp_u8(c_floor[2] * 0.68))); fr.extend((232, 232, 232))
             else:
                 sv = (_hash2(ci_f, ri_f, so + 99) - 0.5) * 28.0
                 fa.extend((_clamp_u8(c_floor[0] + sv + (n1 - 0.5) * 20.0), _clamp_u8(c_floor[1] + sv + (n1 - 0.5) * 19.0), _clamp_u8(c_floor[2] + sv + (n1 - 0.5) * 21.0)))
                 rgf = _clamp_u8(206 + (n2 - 0.5) * 34.0); fr.extend((rgf, rgf, rgf))
             gx_r = u * 2.0; ci_r = int(math.floor(gx_r)) % 2; fx_r = gx_r - math.floor(gx_r)
-            seam = min(fx_r, 1.0 - fx_r, fy_r, 1.0 - fy_r) < 0.024
+            seam = min(fx_r, 1.0 - fx_r, fy_r, 1.0 - fy_r) < 0.020
             rivet = 1.0 if ((abs(fx_r - 0.1) < 0.02 or abs(fx_r - 0.9) < 0.02) and (abs(fy_r - 0.1) < 0.02 or abs(fy_r - 0.9) < 0.02)) else 0.0
             if seam:
-                ra.extend((20, 18, 22)); rr.extend((230, 230, 230))
+                ra.extend((_clamp_u8(c_roof[0] * 0.58), _clamp_u8(c_roof[1] * 0.58), _clamp_u8(c_roof[2] * 0.58))); rr.extend((222, 222, 222))
             else:
-                rv = (_hash2(ci_r, ri_r, so + 211) - 0.5) * 18.0 + rivet * 22.0
-                ra.extend((_clamp_u8(c_roof[0] + rv + (n1 - 0.5) * 18.0), _clamp_u8(c_roof[1] + rv + (n1 - 0.5) * 18.0), _clamp_u8(c_roof[2] + rv + (n1 - 0.5) * 20.0)))
+                rv = (_hash2(ci_r, ri_r, so + 211) - 0.5) * 28.0 + rivet * 24.0
+                ra.extend((_clamp_u8(c_roof[0] + rv + (n1 - 0.5) * 26.0), _clamp_u8(c_roof[1] + rv + (n1 - 0.5) * 26.0), _clamp_u8(c_roof[2] + rv + (n1 - 0.5) * 28.0)))
                 rgr = _clamp_u8(136 + (n2 - 0.5) * 44.0); rr.extend((rgr, rgr, rgr))
         rma.append(bytes(ma)); rmr.append(bytes(mr)); rta.append(bytes(ta)); rtr.append(bytes(tr))
         rfa.append(bytes(fa)); rfr.append(bytes(fr)); rra.append(bytes(ra)); rrr.append(bytes(rr))
