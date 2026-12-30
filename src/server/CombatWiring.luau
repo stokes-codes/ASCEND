@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
+local Skills = require(game:GetService("ReplicatedStorage").ASCEND.Skills)
 local Services = require(script.Parent.ServiceTypes)
 local Combat = require(script.Parent.Combat.CombatService)
 local StateWatch = require(script.Parent.Combat.StateWatch)
@@ -15,6 +16,9 @@ export type PlayerDependencies = {
     getPower: (Player) -> Types.PowerId?,
     -- What level and armor multiply damage with. Optional: only the play copy has armor.
     getBoost: ((Player) -> Combat.Boost)?,
+    -- The skills a player opened. Optional: without it only the Slice 0 set works.
+    getSkills: ((Player) -> { [string]: any })?,
+    onDeed: ((Player, "Evaded" | "Parried") -> ())?,
     CombatAction: RemoteEvent,
     ActionRejected: RemoteEvent,
     StateChanged: RemoteEvent,
@@ -62,7 +66,9 @@ local function create(deps: Dependencies)
     end, function(player: Player): number?
         local profile = deps.data.GetProfile(player)
         return if profile then profile.level else nil
-    end, deps.getBoost)
+    end, deps.getBoost, deps.getSkills, if deps.getSkills then function(player: Player): number
+        return Skills.basicChill(deps.getPower(player))
+    end else nil, deps.onDeed)
     local revisions: {[Player]: number} = {}
     local watches: {[Player]: StateWatch.Watch} = {}
     local active = false
@@ -110,7 +116,7 @@ local function create(deps: Dependencies)
         assert(not started, "Combat wiring already started")
         assert(not Players.CharacterAutoLoads, "C22 join and respawn must be installed first")
         assert(type(deps.enemies.getTargets) == "function" and type(deps.enemies.damage) == "function"
-            and type(deps.enemies.stagger) == "function", "Missing C19 enemy runtime")
+            and type(deps.enemies.stagger) == "function" and type(deps.enemies.slow) == "function", "Missing C19 enemy runtime")
         assert(type(deps.onPlayerDefeated) == "function" and type(deps.getPower) == "function",
             "Missing defeat or power owner")
         assert(type(deps.data.GetProfile) == "function" and type(deps.progression.GetXpToNextLevel) == "function",

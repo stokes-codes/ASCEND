@@ -189,6 +189,7 @@ with tempfile.TemporaryDirectory() as temp:
                     return {
                         init = function() end,
                         start = function() end,
+                        setOnAction = function() end,
                     }
                 end,
             }

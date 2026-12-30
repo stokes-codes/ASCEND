@@ -29,6 +29,8 @@ export type Hooks = {
     getSnapshots: (encounterId: string) -> { TowerService.EnemySnapshot },
     -- The session's chosen power. A run cannot start without one.
     getPower: (player: Player) -> string?,
+    -- For the XP of low floors. Without it every floor pays in full.
+    getLevel: ((player: Player) -> number)?,
     -- C11 adapter around ProgressionService and EconomyService.
     grantEncounterRewards: (player: Player, transactionId: string, xp: number, gold: number) -> ServiceTypes.Result,
     -- Payload for the RunChanged remote.
@@ -145,7 +147,7 @@ local function create(hooks: Hooks): Runtime
         combat = hooks.combat,
         enemies = hooks.enemies,
         getSnapshots = hooks.getSnapshots,
-        getPower = hooks.getPower,
+        getPower = hooks.getPower, getLevel = hooks.getLevel,
         grantEncounterRewards = hooks.grantEncounterRewards,
         onRunChanged = hooks.onRunChanged,
         onReturned = hooks.onReturned,

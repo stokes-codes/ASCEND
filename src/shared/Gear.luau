@@ -11,6 +11,7 @@ export type Armor = {
     protection: number,
     power: number,
 }
+export type Sword = { id: string, name: string, line: string, price: number, power: number }
 export type Boost = { dealt: number, taken: number }
 
 local LEVEL_POWER = 0.03
@@ -37,8 +38,18 @@ local armor: { [string]: Armor } = {
     },
 }
 
+-- Bought as they are, without a chest. Names are provisional too.
+local swords: { Sword } = {
+    { id = "cinder_edge", name = "Cinder Edge", line = "Still warm from the first floor.", price = 120, power = 0.10 },
+    { id = "keepers_oath", name = "Keeper's Oath", line = "Carried by those who guard the gate.", price = 260, power = 0.20 },
+    { id = "hollowfang", name = "Hollowfang", line = "It remembers every Stalker it cut.", price = 600, power = 0.35 },
+}
+
 for _, chest in chests do
     table.freeze(chest)
+end
+for _, sword in swords do
+    table.freeze(sword)
 end
 for _, set in armor do
     table.freeze(set)
@@ -53,15 +64,25 @@ local function chestById(id: string): Chest?
     return nil
 end
 
+local function swordById(id: string): Sword?
+    for _, sword in swords do
+        if sword.id == id then
+            return sword
+        end
+    end
+    return nil
+end
+
 local function levelPower(level: number): number
     return LEVEL_POWER * math.clamp(level - 1, 0, LAST_LEVEL - 1)
 end
 
 -- What to multiply damage with, dealt and taken.
-local function boost(level: number, armorId: string?): Boost
+local function boost(level: number, armorId: string?, swordId: string?): Boost
+    local held = if swordId then swordById(swordId) else nil
     local worn = if armorId then armor[armorId] else nil
     return {
-        dealt = 1 + levelPower(level) + (if worn then worn.power else 0),
+        dealt = 1 + levelPower(level) + (if worn then worn.power else 0) + (if held then held.power else 0),
         taken = 1 - (if worn then worn.protection else 0),
     }
 end
@@ -69,7 +90,9 @@ end
 return table.freeze({
     chests = table.freeze(chests),
     armor = table.freeze(armor),
+    swords = table.freeze(swords),
     chestById = chestById,
+    swordById = swordById,
     levelPower = levelPower,
     boost = boost,
 })

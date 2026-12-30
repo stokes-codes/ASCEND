@@ -482,7 +482,7 @@ local function play(
             local now: any, facing: any = root.Position, cast.aim
             if name == "FlameSkill2" then
                 hearthstep(cast)
-            elseif name == "LightningSkill2" then
+            elseif name == "LightningSkill2" or name == "LightningSkill1" or name == "FrostSkill1" then
                 staticNeedle(cast)
             elseif name == "LightningSkill3" then
                 chainFlash(cast, SkillLook.chain(now, facing, targets, 18, look.size) :: any)

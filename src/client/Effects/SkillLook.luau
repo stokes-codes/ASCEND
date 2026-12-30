@@ -29,6 +29,9 @@ local BOLT_CORE: Rgb, BOLT: Rgb = { 244, 238, 255 }, { 156, 120, 255 }
 local ICE_CORE: Rgb, ICE: Rgb = { 236, 250, 255 }, { 120, 206, 255 }
 
 local LOOKS: { [string]: Look } = {
+    -- Not in the pose set: Volt Dash and Frost Bolt, from src/shared/Skills.luau.
+    LightningSkill1 = look("lane", 16, 0.05, 0, BOLT_CORE, BOLT),
+    FrostSkill1 = look("lane", 26, 0.18, 0, ICE_CORE, ICE),
     FlameSkill2 = look("lane", 10, 0.28, 3, FIRE_CORE, FIRE),
     FlameSkill3 = look("circle", 12, 0.42, 0, FIRE_CORE, FIRE),
     FlameUltimate = look("circle", 18, 1, 0, FIRE_CORE, FIRE),

@@ -31,6 +31,8 @@ local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
 local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
+local Settings = require(script.Parent.Parent.UI.Settings)
+local Skills = require(ReplicatedStorage.ASCEND.Skills)
 
 local REMOTE_TIMEOUT = 60
 -- Above the default camera and shift lock bindings, so Left Shift always dodges during a fight.
@@ -55,12 +57,14 @@ export type Controller = {
     release: (actionId: string) -> (),
     -- Called when a press cannot work yet, so the HUD can say why.
     setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
+    -- Called for every action that goes out, for its sound.
+    setOnAction: (callback: (actionId: string) -> ()) -> (),
     -- For the opening scene: the body is on its knees and gets up. False while there is no body to show it on.
     arise: () -> boolean,
     settle: () -> (),
 }
 type Body = { character: Model, root: BasePart, humanoid: Humanoid }
-type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
+type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number, stretch: number? }
 type Threat = { position: Vector3, notedAt: number }
 type Defeat = {
     character: Model, startedAt: number, stage: string,
@@ -77,13 +81,22 @@ local WATCH_HEIGHT = 1.5
 local KEYS: { [Enum.KeyCode]: string } = {
     [Enum.KeyCode.ButtonR2] = "Basic",
     [Enum.KeyCode.ButtonB] = "Dodge",
-    [Enum.KeyCode.F] = "Parry",
     [Enum.KeyCode.ButtonX] = "Parry",
-    [Enum.KeyCode.Q] = "Block",
     [Enum.KeyCode.ButtonL1] = "Block",
-    [Enum.KeyCode.E] = "Skill1",
     [Enum.KeyCode.ButtonY] = "Skill1",
+    [Enum.KeyCode.ButtonR1] = "Skill2",
+    [Enum.KeyCode.ButtonL2] = "Skill3",
+    [Enum.KeyCode.DPadUp] = "Ultimate",
 }
+
+-- The keyboard follows the settings of the player. Dodge has its own way in, because of shift lock.
+local function actionFor(input: InputObject): string?
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        return "Basic"
+    end
+    local id = KEYS[input.KeyCode] or Settings.actionOf(input.KeyCode.Name)
+    return if id == "Dodge" and input.UserInputType == Enum.UserInputType.Keyboard then nil else id
+end
 
 local function flat(value: Vector3): Vector3
     return Vector3.new(value.X, 0, value.Z)
@@ -148,6 +161,7 @@ function CombatController.new(): Controller
     local lastAction = ""
     local lastAttackAt = -math.huge
     local onRefused: (string, string) -> () = function() end
+    local onAction: (string) -> () = function() end
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance }, scannedAt: number }? = nil
     local motion = PlayerMotion.new()
@@ -160,6 +174,8 @@ function CombatController.new(): Controller
     local posedCharacter: Model? = nil
     local snapshotHealth = math.huge
     local powerId: string? = nil
+    -- Whether this server has skills that open with levels, and the player's level.
+    local skillsOn, level = false, 1
     local stunned = false
     local snapshotDead = false
     -- Reused every pose frame so the flourish does not allocate a new input table.
@@ -397,6 +413,25 @@ function CombatController.new(): Controller
             if index == 3 then
                 CombatEffects.slam(root, aim, attack.reach, attack.arcDegrees, attack.windup)
             end
+        elseif id == "Skill1" and gate.skills.Skill1 and powerId ~= "Flame" then
+            -- Volt Dash and Frost Bolt borrow a pose and bring their own picture.
+            local skill = Skills.get(powerId, "Skill1") :: Skills.Skill
+            local dashing = skill.dash
+            local seconds = if dashing then dashing.duration else skill.windup + 0.1 + FOLLOW_THROUGH
+            face(aim, seconds)
+            play(if dashing then "Dodge" else "Skill1", seconds)
+            stopSkill[id] = SkillEffects.play(tostring(powerId) .. "Skill1", body.character, root, aim, getTargets(), function()
+                return if dashing then aim else aimAlongCamera(body)
+            end)
+            if dashing then
+                body.humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+                body.humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+                dash = {
+                    root = root, direction = aim :: any, position = root.Position :: any, elapsed = 0,
+                    stretch = dashing.distance / Timing.Dodge.distance,
+                }
+                ScreenEffects.play("Dash", aim)
+            end
         elseif id == "Skill1" then
             local attack = Timing.Skill1
             local seconds = attack.windup + attack.active + FOLLOW_THROUGH
@@ -410,7 +445,7 @@ function CombatController.new(): Controller
                 end
             end)
         elseif LockedSkillPose.locked(id) then
-            -- Slice 0 still rejects these actions. The pose is ready for Milestone 1 and stays off while stunned or dead.
+            -- Only skills the player opened get this far. The pose stays off while stunned or dead.
             if stunned or snapshotDead then
                 return
             end
@@ -463,18 +498,19 @@ function CombatController.new(): Controller
             local direction = if move.Magnitude >= 1e-3 then move else flat(body.root.CFrame.LookVector)
             aim = if direction.Magnitude >= 1e-3 then direction.Unit else -Vector3.zAxis
         else
-            local lockedClip = LockedSkillPose.clipName(powerId, id)
-            aim = if lockedClip then aimAlongCamera(body)
+            local ownWay = id == "Skill1" and gate.skills.Skill1 ~= nil and powerId ~= "Flame"
+            aim = if ownWay or LockedSkillPose.clipName(powerId, id) then aimAlongCamera(body)
                 else aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
                 elseif id == "Skill1" then Timing.Skill1.reach
                 else GUARD_RANGE, id == "Skill1" and hasFreeMouse())
         end
         combatAction:FireServer({ actionId = id, aim = aim, released = if id == "Block" then false else nil })
         lastAction = id
-        if id == "Basic" or id == "Skill1" then
+        if id == "Basic" or id == "Skill1" or LockedSkillPose.locked(id) then
             lastAttackAt = os.clock()
         end
         perform(body, id, aim)
+        onAction(id)
     end
 
     local function press(id: string)
@@ -676,7 +712,7 @@ function CombatController.new(): Controller
             stopDash()
         elseif current then
             current.position += DashCurve.step(
-                current.position, root.Position.Y, current.direction, current.elapsed, deltaTime, castWalls(body)
+                current.position, root.Position.Y, current.direction * (current.stretch or 1), current.elapsed, deltaTime, castWalls(body)
             )
             current.elapsed += deltaTime
             -- Aiming for a position and not for a speed keeps the distance right at any frame rate.
@@ -790,6 +826,10 @@ function CombatController.new(): Controller
         end
         if type(update.powerId) == "string" then
             powerId = update.powerId
+        end
+        if skillsOn and type(update.level) == "number" then
+            level = update.level
+            ActionGate.learn(gate, Skills.open(powerId, level) :: any)
         end
         snapshotDead = update.health <= 0
         PowerFlourish.watchState(flourish, update, sanctuary)
@@ -917,6 +957,7 @@ function CombatController.new(): Controller
             while true do
                 local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
                 local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
+                skillsOn = skillsOn or (network ~= nil and network:GetAttribute("Skills") == true)
                 local event = network and network:WaitForChild(name, REMOTE_TIMEOUT)
                 if event and event:IsA("RemoteEvent") then
                     handle(event)
@@ -939,7 +980,7 @@ function CombatController.new(): Controller
                 event.OnClientEvent:Connect(handle)
             end)
         end
-        ContextActionService:BindActionAtPriority("ASCENDDodge", function(_, state: Enum.UserInputState)
+        local function onDodge(_: string, state: Enum.UserInputState): Enum.ContextActionResult
             if not fighting or UserInputService:GetFocusedTextBox() then
                 return Enum.ContextActionResult.Pass
             end
@@ -947,12 +988,23 @@ function CombatController.new(): Controller
                 press("Dodge")
             end
             return Enum.ContextActionResult.Sink
-        end, false, DODGE_PRIORITY, Enum.KeyCode.LeftShift)
+        end
+        local dodgeKey: string? = nil
+        local function bindDodge()
+            local key = Settings.keyOf("Dodge") or "LeftShift"
+            if key ~= dodgeKey then
+                dodgeKey = key
+                ContextActionService:UnbindAction("ASCENDDodge")
+                ContextActionService:BindActionAtPriority("ASCENDDodge", onDodge, false, DODGE_PRIORITY, (Enum.KeyCode :: any)[key])
+            end
+        end
+        bindDodge()
+        Settings.onChanged(bindDodge)
         UserInputService.InputBegan:Connect(function(input, processed)
             if processed or not fighting then
                 return
             end
-            local id = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
+            local id = actionFor(input)
             if id then
                 press(id)
                 if id == "Basic" then
@@ -961,7 +1013,7 @@ function CombatController.new(): Controller
             end
         end)
         UserInputService.InputEnded:Connect(function(input)
-            local id = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
+            local id = actionFor(input)
             if id then
                 release(id)
             end
@@ -980,6 +1032,9 @@ function CombatController.new(): Controller
         release = release,
         setOnRefused = function(callback: (string, string) -> ())
             onRefused = callback
+        end,
+        setOnAction = function(callback: (string) -> ())
+            onAction = callback
         end,
         arise = function(): boolean
             local character = Players.LocalPlayer.Character

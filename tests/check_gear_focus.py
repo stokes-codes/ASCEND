@@ -22,18 +22,24 @@ local input = "Gamepad1"
 local GuiService: any = { SelectedObject = nil }
 local UserInputService = { GetLastInputType = function() return { Name = input } end }
 local function button(name: string): any return { Name = name, Visible = true } end
-local panel: any = { cards = {
+local cards: any = {
     { button = button("one"), action = nil }, { button = button("two"), action = "Buy" }, { button = button("three"), action = "Buy" },
-} }
+}
+local panel: any = { cards = function() return cards end }
 local gui: any = { Enabled = true }
 local opened, opening = false, nil :: any
+-- The settings lie over everything else while they are open.
+local inSettings = false
+local settings: any = { isOpen = function() return inSettings end, focus = function() GuiService.SelectedObject = { Name = "settings" } end }
 SELECTING
-local gear: any = { ready = function() return true end, focus = (focus :: any) }
+local gear: any = { ready = function() return true end, focus = (focus :: any), inSettings = function() return inSettings end }
 local latestRun, shopOpen, sanctuaryCollapsed = nil :: any, false, false
 local shopClose, sanctuaryReopen, gate, flame = button("shopClose"), button("reopen"), button("gate"), button("flame")
 gate.Visible = false
 local function currentInputKind() return if string.find(input, "Gamepad") then "gamepad" else "mouse" end
 local function refreshKeybinds() end
+local painted = 0
+local function paintActions() painted += 1 end
 local function switch()
 SWITCHED
 end
@@ -41,15 +47,20 @@ local function selected(): string? return GuiService.SelectedObject and GuiServi
 
 switch()
 assert(selected() == "flame")
+assert(painted == 1, "the skill buttons follow the input: a finger needs them")
+inSettings = true
+switch()
+assert(selected() == "settings", "the settings are open, but the controller is on " .. tostring(selected()))
+inSettings = false
 shopOpen, opened = true, true
 switch()
 assert(selected() == "two", "the chest screen is open, but the controller is on " .. tostring(selected()))
 -- Already on a card, for example after touching the mouse: stay there.
-GuiService.SelectedObject = panel.cards[3].button
+GuiService.SelectedObject = cards[3].button
 switch()
 assert(selected() == "three")
 -- Nothing to buy or wear: the first card still gets it.
-for _, card in panel.cards do card.action = nil end
+for _, card in cards do card.action = nil end
 GuiService.SelectedObject = nil
 switch()
 assert(selected() == "one")

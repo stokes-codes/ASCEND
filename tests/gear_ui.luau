@@ -6,9 +6,11 @@ local ChestMotion = require("../src/client/Effects/ChestMotion") :: any
 local Gear = require("../src/shared/Gear") :: any
 local GearBoxes = require("../src/client/Art/GearBoxes") :: any
 local GearLayout = require("../src/client/UI/GearLayout") :: any
+local Trials = require("../src/shared/Trials") :: any
 local GearState = require("../src/client/UI/GearState") :: any
 local Theme = require("../src/client/UI/Slice0UITheme") :: any
 
+local SwordShapes = require("../src/client/Art/SwordShapes") :: any
 local failures: { string } = {}
 local count = 0
 local function test(name: string, body: () -> ())
@@ -64,6 +66,94 @@ test("nothing can be pressed while an answer is on its way", function()
     equal(waiting.button, "...")
     equal(waiting.action, nil)
     equal(GearState.card(Gear.chests[2], view({ gold = 500, pending = "cinder-cache" })).action, nil, "the other chest")
+end)
+-- Swords
+test("a sword is bought, taken in hand and shown as held", function()
+    local sword = { id = "cinder_edge", price = 120, power = 0.10 }
+    local function hold(change: any): any
+        local shown: any = { gold = 0, owned = {}, worn = "ashen_guard", sword = nil, pending = nil }
+        for key, value in change do shown[key] = value end
+        return GearState.swordCard(sword, shown)
+    end
+    local offer = hold({ gold = 120 })
+    equal(offer.button, "BUY  120 GOLD")
+    equal(offer.action, "Buy")
+    equal(offer.id, "cinder_edge")
+    equal(hold({ gold = 100 }).button, "20 MORE GOLD")
+    equal(hold({ gold = 100 }).action, nil)
+    local mine = hold({ owned = { cinder_edge = true } })
+    equal(mine.button, "TAKE")
+    equal(mine.action, "Wear")
+    equal(mine.id, "cinder_edge")
+    equal(hold({ owned = { cinder_edge = true }, sword = "cinder_edge" }).button, "IN HAND")
+    equal(hold({ owned = { cinder_edge = true }, sword = "cinder_edge" }).action, nil)
+    equal(hold({ gold = 120, pending = "cinder_edge" }).look, "Wait")
+    equal(hold({ gold = 120, pending = "cinder-cache" }).action, nil, "one press at a time")
+end)
+test("every sword for sale has a shape a hand can hold", function()
+    local last: any = 0
+    for _, sword in Gear.swords do
+        local shape = SwordShapes.shapes[sword.id]
+        assert(shape, sword.id .. " has no shape")
+        local top: any, bottom: any = -math.huge, math.huge
+        for _, box in shape.boxes do
+            for index = 4, 6 do assert(box[index] > 0, "a box without a size") end
+            top = math.max(top, box[2] + box[5] / 2)
+            bottom = math.min(bottom, box[2] - box[5] / 2)
+            assert(shape.paints[box[7]], "a box without a paint")
+        end
+        assert(bottom < 0 and top > 2.5, "the hand holds it at zero and the blade goes up")
+        near(shape.length, top)
+        assert(top > last, "a better sword is longer")
+        last = top
+    end
+end)
+test("a power can be used from its level on", function()
+    local function power(change: any): any
+        local shown: any = { powerId = "Flame", level = 5, pending = nil }
+        for key, value in change do shown[key] = value end
+        return GearState.powerCard("Frost", shown, 5)
+    end
+    equal(power({}).action, "Power")
+    equal(power({}).id, "Frost")
+    equal(power({ level = 4 }).button, "LEVEL 5")
+    equal(power({ level = 4 }).action, nil)
+    equal(power({ powerId = "Frost" }).look, "Worn")
+    equal(power({ pending = "Frost" }).look, "Wait")
+    equal(power({ pending = "Lightning" }).action, nil)
+end)
+test("a power that is not earned yet shows how far the player is", function()
+    local trial = Trials.Frost
+    local function power(level: number, done: number): any
+        return GearState.powerCard("Frost", { powerId = "Flame", level = level, pending = nil }, 5, trial, done)
+    end
+    equal(power(4, 0).button, "LEVEL 5")
+    equal(power(5, 0).button, "PARRIED 0 / 15")
+    equal(power(9, 14).button, "PARRIED 14 / 15")
+    equal(power(9, 14).action, nil)
+    equal(power(9, 15).action, "Power")
+    -- The card says what to do until it is done.
+    equal(power(4, 0).task, trial.line)
+    equal(power(9, 14).task, trial.line)
+    equal(power(9, 15).task, nil)
+end)
+test("the shop tabs are big enough to tap and stay in the header", function()
+    for _, screen in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 375, 667 }, { 390, 844 }, { 768, 1024 } } do
+        local layout = GearLayout.measure(screen[1], screen[2], 3)
+        equal(#layout.tabs, 3)
+        for index, tab in layout.tabs do
+            assert(tab.h >= 44 and tab.w >= 76, `{screen[1]}: too small`)
+            assert(tab.y >= 0 and tab.y + tab.h <= layout.level.y, "over the level line")
+            local after = layout.tabs[index + 1] or layout.close
+            assert(tab.x + tab.w <= after.x, "over the next button")
+        end
+        local gold, last = layout.gold, layout.tabs[3]
+        assert(gold.y >= last.y + last.h or (gold.x >= last.x + last.w and gold.x + gold.w <= layout.close.x), "no room for the Gold")
+        assert(gold.w >= 90 and gold.x + gold.w <= layout.panel.w)
+        assert(gold.y < layout.level.y or gold.x >= layout.level.x + layout.level.w, "Gold over the level line")
+        assert(layout.message.y + layout.message.h <= layout.header, "the message is over the cards")
+        assert(layout.level.y + layout.level.h <= layout.header, "over the cards")
+    end
 end)
 test("effects are plain sentences", function()
     equal(table.concat(GearState.effects(ASHEN), "|"), "10% less damage taken")
@@ -138,12 +228,28 @@ test("the screen fits phones, tablets and desktops", function()
     end
 end)
 
+test("the text of a card never runs under its button, down to tiny windows", function()
+    for width = 320, 920, 8 do
+        for height = 320, 920, 8 do
+            local inside = GearLayout.measure(width, height, 3).inside
+            for a, first in { "picture", "name", "effects", "button" } do
+                for b, second in { "picture", "name", "effects", "button" } do
+                    local r, q = inside[first], inside[second]
+                    assert(a >= b or r.y + r.h <= q.y + 0.01 or q.y + q.h <= r.y + 0.01 or r.x + r.w <= q.x + 0.01 or q.x + q.w <= r.x + 0.01,
+                        `{width}x{height} {first} covers {second}`)
+                end
+                assert(inside[first].w >= 60 and inside[first].h >= 20, `{width}x{height} {first} is too small`)
+            end
+        end
+    end
+end)
+
 test("the button in the Sanctuary never covers another control", function()
-    local checked, short = 0, 0
-    local function check(width: number, height: number)
-        local hud = Theme.hudLayout(width, height)
+    local checked, short, shared = 0, 0, 0
+    local function checkAt(width: number, height: number, scale: number, real: boolean?)
+        local hud = Theme.sanctuaryHud(width, height, scale)
         local at = GearLayout.entry(width, height, hud)
-        local name = `{width}x{height}`
+        local name = `{width}x{height} at {scale}`
         assert(at.h >= 44 and at.w >= 88, name .. " is too small to touch")
         assert(at.x >= 0 and at.y >= 0 and at.x + at.w <= width and at.y + at.h <= height, name .. " leaves the screen")
         for _, key in { "sanctuary", "progress", "floor", "vitals", "menu" } do
@@ -152,16 +258,48 @@ test("the button in the Sanctuary never covers another control", function()
                 `{name} covers {key}: {at.x},{at.y} {at.w}x{at.h}`)
         end
         checked += 1
-        if at.w < 168 then short += 1 end
+        if at.w < 168 then
+            short += 1
+        end
+        -- The settings button goes beside it, not on it. On a tiny window they share the place.
+        local shop, other = GearLayout.entries(width, height, hud)
+        assert(shop.h >= 44 and shop.w >= 60 and other.h >= 44 and other.w >= 44, name .. " too small to touch")
+        if other.w < 88 then
+            shared += 1
+            assert(not real, name .. " has to share the place")
+        end
+        local all = { shop, other, hud.sanctuary, hud.progress, hud.floor, hud.vitals, hud.menu }
+        for index = 1, 2 do
+            local mine = all[index]
+            assert(mine.x >= 0 and mine.x + mine.w <= width and mine.y >= 0 and mine.y + mine.h <= height, name .. " leaves the screen")
+            for k = index + 1, #all do
+                local r = all[k]
+                assert(mine.x >= r.x + r.w or r.x >= mine.x + mine.w or mine.y >= r.y + r.h or r.y >= mine.y + mine.h,
+                    `{name}: button {index} covers {k}`)
+            end
+        end
     end
-    for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 480 }, { 390, 844 },
+    local function check(width: number, height: number, real: boolean?)
+        for _, scale in { 0.85, 1, 1.15 } do
+            -- A phone may let the buttons share one place, but only when the player made everything larger.
+            checkAt(width, height, scale, real and scale <= 1)
+        end
+    end
+    -- The limits of the box and its size, as the HUD draws it, from the right edge.
+    local large = Theme.sanctuaryHud(320, 480, 1.15).progress
+    assert(math.abs(large.x - 160.2) < 0.1 and math.abs(large.x + large.w - 312) < 0.1 and math.abs(large.h - 57.5) < 0.1)
+    for _, size in { { 844, 390 }, { 480, 320 }, { 568, 320 }, { 667, 375 }, { 874, 402 }, { 320, 568 }, { 375, 667 }, { 390, 844 },
         { 768, 1024 }, { 1437, 722 }, { 1920, 1080 } } do
-        check(size[1], size[2])
+        check(size[1], size[2], true)
     end
     for width = 320, 1920, 40 do
         for height = 320, 1080, 38 do check(width, height) end
     end
-    print(`  button places checked: {checked}, short label on {short}`)
+    for width = 320, 440, 4 do
+        for height = 320, 480, 4 do check(width, height) end
+    end
+    check(320, 480)
+    print(`  button places checked: {checked}, short label on {short}, shared place on {shared}`)
 end)
 
 -- Armor on a body

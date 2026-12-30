@@ -6,6 +6,8 @@ local TowerWiring = require(script.Parent.TowerWiring)
 local StarterPower = require(script.Parent.Powers.StarterPower)
 local SessionRequestAdapter = require(script.Parent.Network.SessionRequestAdapter)
 local SnapshotRequestAdapter = require(script.Parent.Network.SnapshotRequestAdapter)
+local Skills = require(root.Skills)
+local Trials = require(root.Trials)
 local Services = require(script.Parent.ServiceTypes)
 
 type Dependencies = {
@@ -14,6 +16,8 @@ type Dependencies = {
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
     -- Level and armor. Optional: only the play copy has armor.
     getBoost: ((Player) -> { dealt: number, taken: number })?,
+    -- Skills that open with levels, and changing the power. Optional: only the play copy has them.
+    skills: boolean?,
 }
 
 local function create(deps: Dependencies)
@@ -27,10 +31,31 @@ local function create(deps: Dependencies)
         return remote
     end
 
-    local power = StarterPower.new()
-    local stack = TowerWiring.create({
+    local stack: typeof(TowerWiring.create({} :: TowerWiring.Dependencies))
+    local function levelOf(player: Player): number
+        local profile = deps.data.GetProfile(player)
+        return if profile then profile.level else 1
+    end
+    local power = StarterPower.new(if deps.skills then {
+        level = levelOf,
+        isInRun = function(player: Player): boolean
+            return stack.isInRun(player)
+        end,
+        trials = Trials :: any,
+        onTrial = function(player: Player, powerId: string, done: number)
+            player:SetAttribute(Trials[powerId].attribute, done)
+        end,
+    } else nil)
+    -- The client shows skills and the change of power only when the server has them.
+    network:SetAttribute("Skills", deps.skills == true)
+    stack = TowerWiring.create({
         data = deps.data, progression = deps.progression, getPower = power.GetPower,
         getBoost = deps.getBoost,
+        getSkills = if deps.skills then function(player: Player)
+            return Skills.open(power.GetPower(player), levelOf(player))
+        end else nil,
+        onDeed = if deps.skills then power.Deed else nil,
+        getLevel = if deps.skills then levelOf else nil,
         grantEncounterRewards = deps.grantEncounterRewards,
         CombatAction = event("CombatAction"), CombatTell = event("CombatTell"),
         StateChanged = event("StateChanged"), ActionRejected = event("ActionRejected"),

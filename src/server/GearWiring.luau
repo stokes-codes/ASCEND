@@ -38,6 +38,7 @@ local function create(deps: Dependencies)
         table.sort(owned)
         player:SetAttribute("OwnedArmor", table.concat(owned, ","))
         player:SetAttribute("WornArmor", gear.worn)
+        player:SetAttribute("WornSword", gear.sword)
     end
 
     local function allowed(player: Player): boolean

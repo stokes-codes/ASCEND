@@ -42,9 +42,14 @@ local function create(
     -- Nil while the profile is loading.
     getLevel: (player: Player) -> number?,
     -- Level and armor. Without it everybody fights at plain strength.
-    getBoost: ((player: Player) -> CombatService.Boost)?
+    getBoost: ((player: Player) -> CombatService.Boost)?,
+    getSkills: ((player: Player) -> { [string]: any })?,
+    getBasicChill: ((player: Player) -> number)?,
+    onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
+    -- The dashes that are still to be checked.
+    local dashes: { [Player]: { DodgeLimit.Dash } } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
     -- One active load per session. Cleanup invalidates work suspended in Roblox.
     local loading: { [Player]: {} } = {}
@@ -81,6 +86,9 @@ local function create(
     local combat = CombatService.new({
         getLevel = getLevel,
         getBoost = getBoost,
+        getSkills = getSkills,
+        getBasicChill = getBasicChill,
+        onDeed = onDeed,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,
@@ -95,19 +103,30 @@ local function create(
         end,
         -- The owning client simulates its character and starts the dash itself, so it answers the key at once.
         -- The rules above already decided mana, cooldown and i-frames. This only checks the ground it covered.
-        dash = function(player: Player, _direction: vector, _distance: number, duration: number)
+        dash = function(player: Player, _direction: vector, distance: number, duration: number)
             local root = getRoot(player)
             if not root then
                 return
             end
             local from, startedAt = root.Position, Workspace:GetServerTimeNow()
+            local before: { DodgeLimit.Dash } = dashes[player] or {}
+            local recent: { DodgeLimit.Dash } = {}
+            for _, earlier in before do
+                if startedAt - earlier.at < 1 then
+                    table.insert(recent, earlier)
+                end
+            end
+            table.insert(recent, { at = startedAt, distance = distance })
+            dashes[player] = recent
             task.delay(duration + DODGE_SETTLE, function()
                 -- A new character or the end of the fight moves the player for other reasons.
                 if getRoot(player) ~= root or not isFighting(player) then
                     return
                 end
                 local elapsed = Workspace:GetServerTimeNow() - startedAt
-                local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
+                local since: { DodgeLimit.Dash } = dashes[player] or {}
+                local covered = math.max(distance, DodgeLimit.ground(since, startedAt))
+                local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed, covered)
                 if allowed then
                     -- Stay on the dodge-start side of any wall, and never farther from `from` than `allowed`.
                     local fromAny: any = from
@@ -116,10 +135,10 @@ local function create(
                     local travel = math.sqrt(dx * dx + dz * dz)
                     -- Playtests should show whether an honest player ever gets here, and whether lag explains it.
                     local now: any = root.Position
-                    local covered = math.sqrt((now.x - fromAny.x) ^ 2 + (now.z - fromAny.z) ^ 2)
+                    local went = math.sqrt((now.x - fromAny.x) ^ 2 + (now.z - fromAny.z) ^ 2)
                     warn(string.format(
                         "[ASCEND] Pulled back a dodge that covered %.1f studs (limit %.1f, ping %d ms)",
-                        covered, travel, math.round(player:GetNetworkPing() * 1000)
+                        went, travel, math.round(player:GetNetworkPing() * 1000)
                     ))
                     local destination: any = allowed
                     if travel > 1e-3 then
@@ -209,6 +228,7 @@ local function create(
             victoryCharacter[player] = nil
             loading[player] = nil
             moveMultipliers[player] = nil
+            dashes[player] = nil
             local connection = characterConnections[player]
             if connection then
                 connection:Disconnect()

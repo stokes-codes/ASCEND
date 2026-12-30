@@ -1,26 +1,30 @@
 --!strict
 -- What the chest screen says. Only words and choices, no Roblox instances. The server decides again on every press.
 type Chest = { id: string, name: string, price: number, armorId: string }
+type Sword = { id: string, price: number }
 type Armor = { protection: number, power: number }
 export type View = {
     gold: number,
     owned: { [string]: boolean },
     worn: string?,
-    -- The chest or armor the server has not answered about yet.
+    sword: string?,
+    -- The chest, armor or sword the server has not answered about yet.
     pending: string?,
 }
 export type Card = {
     button: string,
     look: "Buy" | "Short" | "Wear" | "Worn" | "Wait",
-    action: ("Buy" | "Wear")?,
+    -- What still has to be done for it.
+    task: string?,
+    action: ("Buy" | "Wear" | "Power")?,
     id: string?,
 }
 
 local REFUSALS: { [string]: string } = {
     NotEnoughGold = "Not enough Gold yet. Clear floors to earn more.",
     InRun = "Return to the Sanctuary first.",
-    Owned = "This chest is already yours.",
-    NotOwned = "Open its chest first.",
+    Owned = "That is already yours.",
+    NotOwned = "Buy it first.",
 }
 
 local function percent(share: number): string
@@ -40,6 +44,39 @@ local function card(chest: Chest, view: View): Card
         return { button = `{chest.price - view.gold} MORE GOLD`, look = "Short" }
     end
     return { button = `OPEN  {chest.price} GOLD`, look = "Buy", action = if view.pending then nil else "Buy", id = chest.id }
+end
+
+local function swordCard(sword: Sword, view: View): Card
+    -- The same rules as a chest whose content has its own name, in other words.
+    local shown = table.clone(view) :: View
+    shown.worn = view.sword
+    local result = card({ id = sword.id, name = "", price = sword.price, armorId = sword.id }, shown)
+    if result.look == "Buy" then
+        result.button = `BUY  {sword.price} GOLD`
+    elseif result.look == "Wear" then
+        result.button = "TAKE"
+    elseif result.look == "Worn" then
+        result.button = "IN HAND"
+    end
+    return result
+end
+
+type PowerView = { powerId: string?, level: number, pending: string? }
+
+type Trial = { count: number, word: string, line: string }
+
+-- `changeLevel` is Skills.changeLevel. `trial` is what earns this power (shared/Trials), and `done` how much of it is done.
+local function powerCard(powerId: string, view: PowerView, changeLevel: number, trial: Trial?, done: number?): Card
+    if view.pending == powerId then
+        return { button = "...", look = "Wait" }
+    elseif view.powerId == powerId then
+        return { button = "YOUR POWER", look = "Worn" }
+    elseif view.level < changeLevel then
+        return { button = `LEVEL {changeLevel}`, look = "Short", task = if trial then trial.line else nil }
+    elseif trial and (done or 0) < trial.count then
+        return { button = `{trial.word} {done or 0} / {trial.count}`, look = "Short", task = trial.line }
+    end
+    return { button = "USE", look = "Buy", action = if view.pending then nil else "Power", id = powerId }
 end
 
 local function effects(armor: Armor): { string }
@@ -92,5 +129,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+    card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

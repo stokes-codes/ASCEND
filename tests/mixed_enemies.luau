@@ -638,6 +638,21 @@ test("a parry staggers a shardling", function()
     equal(a.bodies[id].pose ~= "Stagger", true, "gets over it")
 end)
 
+test("the Sentinel and the Vault Warden cannot be frozen, everybody else can", function()
+    local seen: { [string]: boolean } = {}
+    for floor = 2, 5 do
+        local a = arena(floor)
+        a.run(13)
+        for id, body in a.bodies do
+            seen[body.kind] = a.service.Enemies.stagger(id, 1)
+        end
+    end
+    equal(seen.HollowSentinel, false)
+    equal(seen.VaultWarden, false)
+    equal(seen.HollowStalker, true)
+    equal(seen.AshCantor, true)
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} mixed enemy tests failed:\n{table.concat(failures, "\n")}`, 0)
 end

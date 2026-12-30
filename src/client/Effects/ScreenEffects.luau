@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Settings = require(script.Parent.Parent.UI.Settings)
 local ScreenLook = require(script.Parent.ScreenLook)
 
 -- Under the red edge of a hit (CombatEffects), which matters more.
@@ -116,7 +117,7 @@ end
 -- `aim` is the way you go in the world. It bends the lines of a dash.
 local function play(kind: ScreenLook.Kind, aim: Vector3?)
     local camera = Workspace.CurrentCamera
-    if not camera then
+    if not camera or not Settings.hud().effects then
         return
     end
     stop()

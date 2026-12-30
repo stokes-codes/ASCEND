@@ -83,13 +83,17 @@ Theme.copy = table.freeze({
 	previewOnly = "Preview only. Purchases stay server-owned and are not wired.",
 })
 
-Theme.keybinds = table.freeze({
+-- Not frozen: SettingsController writes the keys the player chose in here, and every hint reads them from here.
+Theme.keybinds = {
 	Basic = "LMB",
 	Dodge = "Shift",
 	Parry = "F",
 	Block = "Q",
 	Skill1 = "E",
-} :: { [string]: string })
+	Skill2 = "R",
+	Skill3 = "T",
+	Ultimate = "G",
+} :: { [string]: string }
 
 Theme.controllerKeybinds = table.freeze({
 	Basic = "R2",
@@ -97,6 +101,9 @@ Theme.controllerKeybinds = table.freeze({
 	Parry = "X",
 	Block = "L1",
 	Skill1 = "Y",
+	Skill2 = "R1",
+	Skill3 = "L2",
+	Ultimate = "D-UP",
 } :: { [string]: string })
 
 Theme.actionNames = table.freeze({
@@ -105,6 +112,9 @@ Theme.actionNames = table.freeze({
 	Parry = "PARRY",
 	Block = "BLOCK",
 	Skill1 = "SWEEP",
+	Skill2 = "SKILL 2",
+	Skill3 = "SKILL 3",
+	Ultimate = "ULTIMATE",
 } :: { [string]: string })
 
 Theme.actionGlyphs = table.freeze({
@@ -121,6 +131,9 @@ Theme.actionIconKinds = table.freeze({
 	Parry = "ring",
 	Block = "shield",
 	Skill1 = "cross",
+	Skill2 = "lane",
+	Skill3 = "burst",
+	Ultimate = "crown",
 } :: { [string]: string })
 
 Theme.powerGlyphs = table.freeze({
@@ -251,6 +264,56 @@ end
 
 function Theme.rectsOverlap(a: LayoutRect, b: LayoutRect): boolean
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
+end
+
+-- `hudLayout` as it is drawn in the Sanctuary: with the limits of the two boxes from Slice0UI and the size the player chose.
+-- The Gold box grows from the upper right corner, the bars from the lower left.
+function Theme.sanctuaryHud(width: number, height: number, scale: number): { [string]: LayoutRect }
+	local hud = Theme.hudLayout(width, height)
+	local gold, bars = hud.progress, hud.vitals
+	local goldW, goldH = math.clamp(gold.w, 132, 260) * scale, math.clamp(gold.h, 44, 80) * scale
+	local barsW, barsH = math.clamp(bars.w, 148, 340) * scale, math.clamp(bars.h, 44, 72) * scale
+	hud.progress = { x = gold.x + gold.w - goldW, y = gold.y, w = goldW, h = goldH }
+	hud.vitals = { x = bars.x, y = bars.y + bars.h - barsH, w = barsW, h = barsH }
+	return hud
+end
+
+-- Where the two rows of buttons and the health bar really are in a fight, after the size the player chose (`scale`).
+-- A row holds buttons of 58 (or 50) with gaps of 8, all times the `scale` in the answer.
+function Theme.fightRows(
+	width: number,
+	height: number,
+	scale: number
+): { scale: number, actions: LayoutRect, skills: LayoutRect, vitals: LayoutRect }
+	local hud = Theme.hudLayout(width, height)
+	local margin = hud.vitals.x
+	local full, later = 5 * 58 + 4 * 8, 3 * 50 + 2 * 8
+	-- The limits of the bar itself, from Slice0UI.
+	local vitalsW, vitalsH = math.clamp(hud.vitals.w, 148, 340) * scale, math.clamp(hud.vitals.h, 44, 72) * scale
+	local bottom = height - margin
+	if height > width or width < 560 then
+		-- One over the other: the row, the health bar, the later skills.
+		local k = math.min(scale, (width - margin * 2) / full)
+		local actionsY = bottom - 58 * k
+		local vitalsY = actionsY - 6 - vitalsH
+		return {
+			scale = k,
+			actions = { x = (width - full * k) / 2, y = actionsY, w = full * k, h = 58 * k },
+			vitals = { x = margin, y = vitalsY, w = vitalsW, h = vitalsH },
+			skills = { x = (width - later * k) / 2, y = vitalsY - 6 - 50 * k, w = later * k, h = 50 * k },
+		}
+	end
+	-- Side by side. The row stays in the middle unless the health bar needs the room.
+	local left, right = margin + vitalsW + 8, width - margin - hud.menu.w
+	local k = math.min(scale, (right - left) / full)
+	local x = math.max(left, (width - full * k) / 2)
+	local actionsY = bottom - 58 * k
+	return {
+		scale = k,
+		actions = { x = x, y = actionsY, w = full * k, h = 58 * k },
+		vitals = { x = margin, y = bottom - vitalsH, w = vitalsW, h = vitalsH },
+		skills = { x = x + (full - later) * k / 2, y = actionsY - 6 - 50 * k, w = later * k, h = 50 * k },
+	}
 end
 
 function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect }
@@ -1347,6 +1410,23 @@ function Theme.paintActionIcon(parent: any, actionId: string)
 		end
 		paintIconPart(icon, "Hole", UDim2.fromScale(0.42, 0.42), UDim2.fromScale(0.50, 0.50), 0, "obsidian", 99)
 		paintIconPart(icon, "Inner", UDim2.fromScale(0.18, 0.18), UDim2.fromScale(0.50, 0.50), 0, "pearl", 99)
+	elseif kind == "lane" then
+		paintIconPart(icon, "Lane", UDim2.fromScale(0.16, 0.80), UDim2.fromScale(0.46, 0.52), 45, "ivory", 3)
+		paintIconPart(icon, "Head", UDim2.fromScale(0.26, 0.26), UDim2.fromScale(0.74, 0.24), 45, "pearl", 2)
+		paintIconPart(icon, "Trail", UDim2.fromScale(0.08, 0.40), UDim2.fromScale(0.26, 0.42), 45, "silver", 3)
+	elseif kind == "burst" then
+		for index = 0, 3 do
+			paintIconPart(icon, "Ray" .. index, UDim2.fromScale(0.10, 0.84), UDim2.fromScale(0.50, 0.50), index * 45, "ivory", 2)
+		end
+		paintIconPart(icon, "Heart", UDim2.fromScale(0.40, 0.40), UDim2.fromScale(0.50, 0.50), 0, "obsidian", 99)
+		paintIconPart(icon, "Core", UDim2.fromScale(0.20, 0.20), UDim2.fromScale(0.50, 0.50), 0, "pearl", 99)
+	elseif kind == "crown" then
+		paintIconPart(icon, "Band", UDim2.fromScale(0.72, 0.18), UDim2.fromScale(0.50, 0.80), 0, "ivory", 2)
+		for index = 0, 2 do
+			paintIconPart(icon, "Point" .. index, UDim2.fromScale(0.24, 0.24),
+				UDim2.fromScale(0.22 + index * 0.28, if index == 1 then 0.30 else 0.46), 45, "pearl", 2)
+			paintIconPart(icon, "Stem" .. index, UDim2.fromScale(0.12, 0.40), UDim2.fromScale(0.22 + index * 0.28, 0.60), 0, "ivory", 1)
+		end
 	else
 		paintIconPart(icon, "Vertical", UDim2.fromScale(0.12, 0.72), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
 		paintIconPart(icon, "Horizontal", UDim2.fromScale(0.72, 0.12), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)

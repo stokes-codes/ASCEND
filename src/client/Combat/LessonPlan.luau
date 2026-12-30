@@ -93,7 +93,19 @@ local function noteAlive(plan: Plan, alive: { [string]: boolean })
     end
 end
 
+-- A block counts when it is up as the blow lands. Whatever comes first after that moment settles it, a picture or news.
+local function settle(plan: Plan, now: number)
+    local attack = plan.attack
+    if attack and not attack.hasLanded and now >= attack.landsAt then
+        attack.hasLanded = true
+        if attack.lesson == "Block" and plan.isBlocking then
+            learn(plan, "Block")
+        end
+    end
+end
+
 local function noteState(plan: Plan, state: State, now: number)
+    settle(plan, now)
     if state.skillUsed then
         learn(plan, "Skill1")
     end
@@ -117,15 +129,8 @@ end
 
 -- `distance` is that to the nearest enemy, and `canUseSkill` whether there is mana for it now.
 local function hint(plan: Plan, now: number, distance: number, canUseSkill: boolean): Hint?
+    settle(plan, now)
     local attack = plan.attack
-    -- A block counts when it is up as the blow lands.
-    if attack and not attack.hasLanded and now >= attack.landsAt then
-        attack.hasLanded = true
-        if attack.lesson == "Block" and plan.isBlocking then
-            learn(plan, "Block")
-            attack = nil
-        end
-    end
     if attack and now > attack.landsAt + RESULT then
         plan.attack = nil
         local tries = (plan.tries[attack.lesson] or 0) + 1

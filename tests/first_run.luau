@@ -177,6 +177,25 @@ test("first walk up to it, then strike three times, then the power", function()
     check(LessonPlan.hint(plan, 5, 8, true) == nil, "nothing more until it attacks")
     check(not LessonPlan.isOver(plan), "still has to defend")
 end)
+test("a change of the block right after the blow does not count for that blow", function()
+    for _, early in { true, false } do
+        local plan = LessonPlan.new()
+        LessonPlan.learn(plan, "Dodge")
+        swipe(plan, 0)
+        if early then
+            hold(plan, 1)
+        end
+        LessonPlan.hint(plan, 2.19, 5, false)
+        -- The blow falls at 2.2, and the news about the block comes before the next picture.
+        if early then
+            LessonPlan.noteState(plan, QUIET, 2.21)
+        else
+            hold(plan, 2.21)
+        end
+        LessonPlan.hint(plan, 2.22, 5, false)
+        check((plan.learned.Block == true) == early, if early then "held through the blow" else "raised too late")
+    end
+end)
 test("each slow attack teaches the next way to defend, whatever else is open", function()
     local plan = LessonPlan.new()
     for index, step in { { "Dodge", "isDodging" }, { "Block", "isBlocking" } } do
