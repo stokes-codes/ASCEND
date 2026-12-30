@@ -67,8 +67,6 @@ class PartSpec:
     name: str
     parent_limb: str
     pivot_blender: tuple[float, float, float]
-    bbox_min: tuple[float, float, float]
-    bbox_max: tuple[float, float, float]
     beveled_boxes: int
     plain_boxes: int
     textured: bool
@@ -80,19 +78,107 @@ class PartSpec:
         return self.beveled_boxes * BEVEL_BOX_TRIS + self.plain_boxes * PLAIN_BOX_TRIS
 
 
+BoxTuple = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
+
+
+def _make_arm_boxes(sx: float) -> tuple[BoxTuple, ...]:
+    return (
+        ((sx, 0.0, 8.70), (1.75, 1.90, 1.55), (0.0, 0.0, 0.0)),
+        ((sx * 1.02, 0.0, 6.70), (1.20, 1.32, 2.55), (0.0, 0.0, 0.0)),
+        ((sx * 1.04, -0.14, 4.75), (1.42, 1.52, 2.25), (0.0, 0.0, 0.0)),
+        ((sx * 1.04, -0.20, 3.85), (1.58, 1.62, 0.65), (0.0, 0.0, 0.0)),
+    )
+
+
+def _make_leg_boxes(sx: float) -> tuple[BoxTuple, ...]:
+    return (
+        ((sx, 0.0, 3.10), (1.35, 1.50, 2.00), (0.0, 0.0, 0.0)),
+        ((sx, -0.05, 1.40), (1.46, 1.60, 1.65), (0.0, 0.0, 0.0)),
+        ((sx, -0.14, 0.30), (1.60, 1.98, 0.60), (0.0, 0.0, 0.0)),
+        ((sx, -0.78, 2.05), (1.05, 0.30, 0.90), (0.0, 0.0, 0.0)),
+    )
+
+
+PART_BOXES: dict[str, tuple[BoxTuple, ...]] = {
+    "Torso": (
+        ((0.0, 0.25, 7.10), (3.90, 2.40, 4.90), (0.0, 0.0, 0.0)),
+        ((0.0, 0.0, 4.40), (3.10, 2.20, 1.20), (0.0, 0.0, 0.0)),
+        ((-1.45, -0.95, 7.20), (1.30, 1.10, 4.30), (0.0, 0.0, 0.0)),
+        ((1.45, -0.95, 7.20), (1.30, 1.10, 4.30), (0.0, 0.0, 0.0)),
+        ((0.0, -0.60, 9.80), (4.40, 1.45, 1.15), (0.0, 0.0, 0.0)),
+        ((0.0, -0.65, 5.05), (4.00, 1.35, 0.85), (0.0, 0.0, 0.0)),
+        ((-1.80, 0.40, 9.65), (0.95, 1.20, 1.45), (0.0, -0.14, 0.0)),
+        ((1.80, 0.40, 9.65), (0.95, 1.20, 1.45), (0.0, 0.14, 0.0)),
+    ),
+    "Head": (
+        ((0.0, -0.20, 11.20), (1.85, 1.65, 1.85), (0.0, 0.0, 0.0)),
+        ((0.0, -0.30, 12.60), (0.85, 0.85, 1.20), (0.0, 0.0, math.pi * 0.25)),
+        ((-0.82, -0.35, 11.85), (0.52, 0.68, 1.15), (0.0, 0.0, 0.0)),
+        ((0.82, -0.35, 11.85), (0.52, 0.68, 1.15), (0.0, 0.0, 0.0)),
+        ((0.0, -0.95, 11.20), (1.10, 0.28, 1.45), (0.0, 0.0, 0.0)),
+    ),
+    "LeftArm": _make_arm_boxes(-2.90),
+    "RightArm": _make_arm_boxes(2.90),
+    "LeftLeg": _make_leg_boxes(-1.15),
+    "RightLeg": _make_leg_boxes(1.15),
+    # Shifted behind rear upper arms (arms maxY=0.95; keystones minY=1.025 -> +0.075 clearance)
+    "FloatingKeystones": (
+        ((-3.65, 1.50, 10.65), (1.70, 0.95, 2.60), (0.0, -0.18, 0.0)),
+        ((3.65, 1.50, 10.65), (1.70, 0.95, 2.60), (0.0, 0.18, 0.0)),
+        ((-3.15, 1.50, 8.35), (1.35, 0.85, 1.50), (0.0, 0.12, 0.0)),
+        ((3.15, 1.50, 8.35), (1.35, 0.85, 1.50), (0.0, -0.12, 0.0)),
+    ),
+    "RiftTrowelMaul": (
+        ((-2.90, -0.35, 3.30), (0.40, 0.40, 4.10), (0.18, 0.0, 0.0)),
+        ((-2.90, -1.00, 1.85), (1.45, 1.95, 1.75), (0.18, 0.0, 0.0)),
+        ((-2.90, -1.75, 1.95), (1.15, 0.48, 1.35), (0.18, 0.0, 0.0)),
+        ((-2.90, -0.15, 1.75), (1.15, 0.48, 1.35), (0.18, 0.0, 0.0)),
+        ((-2.90, 0.18, 5.25), (0.72, 0.72, 0.65), (0.18, 0.0, 0.0)),
+    ),
+    "RiftCore": (((0.0, -1.25, 7.10), (1.04, 0.34, 2.30), (0.0, 0.0, 0.0)),),
+    "PlumbGlow": (((0.0, -1.02, 11.45), (0.36, 0.24, 1.60), (0.0, 0.0, 0.0)),),
+    "WeaponGlow": (((-2.90, -1.30, 1.98), (1.10, 1.50, 1.85), (0.18, 0.0, 0.0)),),
+}
+
+
 PART_SPECS: tuple[PartSpec, ...] = (
-    PartSpec("Torso", "Torso", (0.0, 0.0, 6.90), (-2.30, -1.55, 3.80), (2.30, 1.55, 10.40), 8, 0, True, note="fractured split-keystone torso w/ masonry collar blocks"),
-    PartSpec("Head", "Head", (0.0, -0.25, 10.45), (-1.15, -1.10, 10.20), (1.15, 0.90, 13.20), 5, 0, True, note="mitered architect-mask helm w/ suspended plumb-crest reaching Z=13.20"),
-    PartSpec("LeftArm", "LeftArm", (-2.65, 0.0, 8.70), (-3.85, -1.15, 3.55), (-1.95, 1.15, 9.60), 4, 0, True, note="striking arm in Blender -X (= game RightArm after 180 deg Y turn)"),
-    PartSpec("RightArm", "RightArm", (2.65, 0.0, 8.70), (1.95, -1.15, 3.55), (3.85, 1.15, 9.60), 4, 0, True, note="off-hand mason arm in Blender +X (= game LeftArm)"),
-    PartSpec("LeftLeg", "LeftLeg", (-1.15, 0.0, 3.80), (-1.95, -1.10, 0.00), (-0.35, 1.10, 4.10), 4, 0, True, note="monolithic stone pillar greave flush at Z=0.000"),
-    PartSpec("RightLeg", "RightLeg", (1.15, 0.0, 3.80), (0.35, -1.10, 0.00), (1.95, 1.10, 4.10), 4, 0, True, note="monolithic stone pillar greave flush at Z=0.000"),
-    PartSpec("FloatingKeystones", "Torso", (0.0, 0.45, 9.80), (-4.50, -0.20, 7.60), (4.50, 1.35, 12.10), 4, 0, True, note="hovering flank arch-stones defining 9.00 W silhouette"),
-    PartSpec("RiftTrowelMaul", "LeftArm", (-2.65, 0.0, 8.70), (-3.65, -2.00, 0.85), (-2.15, 1.35, 5.60), 5, 0, True, note="square keystone chisel-maul mounted to Blender LeftArm (-X = game RightArm)"),
-    PartSpec("RiftCore", "Torso", (0.0, -1.25, 7.10), (-0.52, -1.42, 5.95), (0.52, -1.08, 8.25), 0, 1, False, "#FFFFFF", "untextured pure-white torso seam core; tint #A45BFF at runtime"),
-    PartSpec("PlumbGlow", "Head", (0.0, -1.02, 11.45), (-0.18, -1.14, 10.65), (0.18, -0.90, 12.25), 0, 1, False, "#FFFFFF", "untextured pure-white helm plumb-line; tint #A45BFF at runtime"),
-    PartSpec("WeaponGlow", "LeftArm", (-2.65, 0.0, 8.70), (-3.45, -2.05, 1.10), (-2.35, -0.55, 2.95), 0, 1, False, "#FFFFFF", "untextured pure-white maul rift edge on game RightArm; tint #A45BFF"),
+    PartSpec("Torso", "Torso", (0.0, 0.0, 6.90), 8, 0, True, note="fractured split-keystone torso w/ masonry collar blocks"),
+    PartSpec("Head", "Head", (0.0, -0.25, 10.45), 5, 0, True, note="mitered architect-mask helm w/ suspended plumb-crest reaching Z=13.20"),
+    PartSpec("LeftArm", "LeftArm", (-2.65, 0.0, 8.70), 4, 0, True, note="striking arm in Blender -X (= game RightArm after 180 deg Y turn)"),
+    PartSpec("RightArm", "RightArm", (2.65, 0.0, 8.70), 4, 0, True, note="off-hand mason arm in Blender +X (= game LeftArm)"),
+    PartSpec("LeftLeg", "LeftLeg", (-1.15, 0.0, 3.80), 4, 0, True, note="monolithic stone pillar greave flush at Z=0.000"),
+    PartSpec("RightLeg", "RightLeg", (1.15, 0.0, 3.80), 4, 0, True, note="monolithic stone pillar greave flush at Z=0.000"),
+    PartSpec("FloatingKeystones", "Torso", (0.0, 1.35, 9.80), 4, 0, True, note="hovering flank arch-stones shifted to minY=1.025 behind arms (pre-bevel width 9.4380 W)"),
+    PartSpec("RiftTrowelMaul", "LeftArm", (-2.65, 0.0, 8.70), 5, 0, True, note="square keystone chisel-maul mounted to Blender LeftArm (-X = game RightArm)"),
+    PartSpec("RiftCore", "Torso", (0.0, -1.25, 7.10), 0, 1, False, "#FFFFFF", "untextured pure-white torso seam core; tint #A45BFF at runtime"),
+    PartSpec("PlumbGlow", "Head", (0.0, -1.02, 11.45), 0, 1, False, "#FFFFFF", "untextured pure-white helm plumb-line; tint #A45BFF at runtime"),
+    PartSpec("WeaponGlow", "LeftArm", (-2.65, 0.0, 8.70), 0, 1, False, "#FFFFFF", "untextured pure-white maul rift edge on game RightArm; tint #A45BFF"),
 )
+
+
+def _rot_xyz(pt: Sequence[float], rx: float, ry: float, rz: float) -> tuple[float, float, float]:
+    x, y, z = pt[0], pt[1], pt[2]
+    cx, sx = math.cos(rx), math.sin(rx)
+    y, z = y * cx - z * sx, y * sx + z * cx
+    cy, sy = math.cos(ry), math.sin(ry)
+    x, z = x * cy + z * sy, -x * sy + z * cy
+    cz, sz = math.cos(rz), math.sin(rz)
+    x, y = x * cz - y * sz, x * sz + y * cz
+    return (x, y, z)
+
+
+def _reconstruct_boxes_bounds(boxes: Sequence[BoxTuple]) -> tuple[list[float], list[float]]:
+    pts: list[tuple[float, float, float]] = []
+    for (cx, cy, cz), (sx, sy, sz), (rx, ry, rz) in boxes:
+        hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+        for dx in (-hx, hx):
+            for dy in (-hy, hy):
+                for dz in (-hz, hz):
+                    ox, oy, oz = _rot_xyz((dx, dy, dz), rx, ry, rz)
+                    pts.append((cx + ox, cy + oy, cz + oz))
+    mn = [round(min(pt[i] for pt in pts), 4) for i in range(3)]
+    mx = [round(max(pt[i] for pt in pts), 4) for i in range(3)]
+    return mn, mx
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -101,7 +187,7 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
 
 
 def blender_to_roblox_vec(v: Sequence[float]) -> list[float]:
-    return [round(float(v[0]), 4), round(float(v[2]), 4), round(float(-v[1]), 4)]
+    return [round(float(v[0]), 4) + 0.0, round(float(v[2]), 4) + 0.0, round(float(-v[1]), 4) + 0.0]
 
 
 def compute_weld_offset_roblox(mn: Sequence[float], mx: Sequence[float], pivot: Sequence[float]) -> list[float]:
@@ -113,18 +199,37 @@ def compute_weld_offset_roblox(mn: Sequence[float], mx: Sequence[float], pivot: 
 
 
 def blockout_summary() -> dict[str, Any]:
+    spec_by_name = {p.name: p for p in PART_SPECS}
     parts_out: dict[str, Any] = {}
     weld_out: dict[str, list[float]] = {}
+    weld_from_parent_out: dict[str, list[float]] = {}
+    piv_deltas_out: dict[str, list[float]] = {}
+    all_mins: list[list[float]] = []
+    all_maxs: list[list[float]] = []
     for p in PART_SPECS:
-        w = compute_weld_offset_roblox(p.bbox_min, p.bbox_max, p.pivot_blender)
-        weld_out[p.name] = w
+        mn, mx = _reconstruct_boxes_bounds(PART_BOXES[p.name])
+        all_mins.append(mn)
+        all_maxs.append(mx)
+        parent_piv = spec_by_name[p.parent_limb].pivot_blender
+        w_part = compute_weld_offset_roblox(mn, mx, p.pivot_blender)
+        w_parent = compute_weld_offset_roblox(mn, mx, parent_piv)
+        p_delta = blender_to_roblox_vec((
+            p.pivot_blender[0] - parent_piv[0],
+            p.pivot_blender[1] - parent_piv[1],
+            p.pivot_blender[2] - parent_piv[2],
+        ))
+        weld_out[p.name] = w_part
+        weld_from_parent_out[p.name] = w_parent
+        piv_deltas_out[p.name] = p_delta
         parts_out[p.name] = {
             "parentLimb": p.parent_limb,
             "pivotBlender": list(p.pivot_blender),
             "pivotRoblox": blender_to_roblox_vec(p.pivot_blender),
-            "bboxMinBlender": list(p.bbox_min),
-            "bboxMaxBlender": list(p.bbox_max),
-            "plannedWeldOffsetRoblox": w,
+            "bboxMinBlender": mn,
+            "bboxMaxBlender": mx,
+            "plannedWeldOffsetRoblox": w_part,
+            "plannedWeldOffsetFromParentLimbRoblox": w_parent,
+            "accessoryPivotMinusParentPivotRoblox": p_delta,
             "beveledBoxes": p.beveled_boxes,
             "plainBoxes": p.plain_boxes,
             "plannedTriangles": p.planned_tris,
@@ -142,12 +247,13 @@ def blockout_summary() -> dict[str, Any]:
         "proposedBossLine": "The path is yours to mend.",
         "status": "EXECUTABLE_SCRIPT_UNTESTED_IN_BLENDER",
         "scope": "RIG_READY_MODEL_ONLY_NO_LUAU_NO_CLIPS",
+        "boundsBasis": "EXACT_PRE_BEVEL_ROTATED_BOX_CORNERS",
         "directiveRefs": ["#8192946006", "#8193521506"],
         "facingBlender": "-Y",
         "units": "1 Blender unit = 1 Roblox stud (Z up)",
-        "heightStuds": round(max(p.bbox_max[2] for p in PART_SPECS), 4),
-        "widthStuds": round(max(p.bbox_max[0] for p in PART_SPECS) - min(p.bbox_min[0] for p in PART_SPECS), 4),
-        "feetMinZ": round(min(p.bbox_min[2] for p in PART_SPECS), 4),
+        "heightStuds": round(max(mx[2] for mx in all_maxs), 4),
+        "widthStuds": round(max(mx[0] for mx in all_maxs) - min(mn[0] for mn in all_mins), 4),
+        "feetMinZ": round(min(mn[2] for mn in all_mins), 4),
         "plannedTriangles": sum(p.planned_tris for p in PART_SPECS),
         "triangleBudget": TRIANGLE_BUDGET,
         "textureBudget": TEXTURE_BUDGET,
@@ -159,6 +265,8 @@ def blockout_summary() -> dict[str, Any]:
         "palette": PALETTE,
         "parts": parts_out,
         "weldOffsetsRoblox": weld_out,
+        "weldOffsetsFromParentLimbRoblox": weld_from_parent_out,
+        "accessoryPivotDeltasRoblox": piv_deltas_out,
         "animatorNote": "ASCEND Animator sole owner of motion clips (idle, march, maul_tell, rift_slam, seam_mend, fracture_phase, defeat, entrance). Zero clips created here.",
     }
 
@@ -360,77 +468,25 @@ def _safe_gltf(path: Path, objs: Sequence[Any]) -> None:
 
 
 def _build_riftmason(mats: dict[str, Any], col: Any) -> list[Any]:
+    mat_for = {
+        "Torso": mats["slate"],
+        "Head": mats["mortar"],
+        "LeftArm": mats["slate"],
+        "RightArm": mats["slate"],
+        "LeftLeg": mats["slate"],
+        "RightLeg": mats["slate"],
+        "FloatingKeystones": mats["mortar"],
+        "RiftTrowelMaul": mats["mortar"],
+        "RiftCore": mats["white"],
+        "PlumbGlow": mats["white"],
+        "WeaponGlow": mats["white"],
+    }
     objs: list[Any] = []
-    # Torso: 8 beveled boxes = 352 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.25, 7.10), (3.90, 2.40, 4.90))         # spine backplate
-    _add_box(bm, (0.0, 0.0, 4.40), (3.10, 2.20, 1.20))          # waist plinth
-    _add_box(bm, (-1.45, -0.95, 7.20), (1.30, 1.10, 4.30))      # split chest block L
-    _add_box(bm, (1.45, -0.95, 7.20), (1.30, 1.10, 4.30))       # split chest block R
-    _add_box(bm, (0.0, -0.60, 9.80), (4.40, 1.45, 1.15))        # lintel yoke
-    _add_box(bm, (0.0, -0.65, 5.05), (4.00, 1.35, 0.85))        # sill belt
-    _add_box(bm, (-1.80, 0.40, 9.65), (0.95, 1.20, 1.45), (0.0, -0.14, 0.0))
-    _add_box(bm, (1.80, 0.40, 9.65), (0.95, 1.20, 1.45), (0.0, 0.14, 0.0))
-    objs.append(_finalize_obj("Torso", bm, (mats["slate"],), col, bevel=True))
-
-    # Head: 5 beveled boxes = 220 tris (reaches Z = 13.20)
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.20, 11.20), (1.85, 1.65, 1.85))       # square helm block
-    _add_box(bm, (0.0, -0.30, 12.60), (0.85, 0.85, 1.20), (0.0, 0.0, math.pi * 0.25))  # floating plumb crest (max Z=13.20)
-    _add_box(bm, (-0.82, -0.35, 11.85), (0.52, 0.68, 1.15))     # cheek buttress L
-    _add_box(bm, (0.82, -0.35, 11.85), (0.52, 0.68, 1.15))      # cheek buttress R
-    _add_box(bm, (0.0, -0.95, 11.20), (1.10, 0.28, 1.45))       # mitered visor plate
-    objs.append(_finalize_obj("Head", bm, (mats["mortar"],), col, bevel=True))
-
-    # Arms: 2 x 4 beveled boxes = 352 tris
-    for name, sx in (("LeftArm", -2.90), ("RightArm", 2.90)):
+    for spec in PART_SPECS:
         bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 8.70), (1.75, 1.90, 1.55))
-        _add_box(bm, (sx * 1.02, 0.0, 6.70), (1.20, 1.32, 2.55))
-        _add_box(bm, (sx * 1.04, -0.14, 4.75), (1.42, 1.52, 2.25))
-        _add_box(bm, (sx * 1.04, -0.20, 3.85), (1.58, 1.62, 0.65))
-        objs.append(_finalize_obj(name, bm, (mats["slate"],), col, bevel=True))
-
-    # Legs: 2 x 4 beveled boxes = 352 tris (feet strictly at Z=0.000)
-    for name, sx in (("LeftLeg", -1.15), ("RightLeg", 1.15)):
-        bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 3.10), (1.35, 1.50, 2.00))
-        _add_box(bm, (sx, -0.05, 1.40), (1.46, 1.60, 1.65))
-        _add_box(bm, (sx, -0.14, 0.30), (1.60, 1.98, 0.60))       # foot flush at Z=0.000
-        _add_box(bm, (sx, -0.78, 2.05), (1.05, 0.30, 0.90))       # knee block
-        objs.append(_finalize_obj(name, bm, (mats["slate"],), col, bevel=True))
-
-    # FloatingKeystones: 4 beveled boxes = 176 tris (reaches X = +-4.50 -> 9.00 W silhouette)
-    bm = bmesh.new()
-    _add_box(bm, (-3.65, 0.65, 10.65), (1.70, 0.95, 2.60), (0.0, -0.18, 0.0))
-    _add_box(bm, (3.65, 0.65, 10.65), (1.70, 0.95, 2.60), (0.0, 0.18, 0.0))
-    _add_box(bm, (-3.15, 0.80, 8.35), (1.35, 0.85, 1.50), (0.0, 0.12, 0.0))
-    _add_box(bm, (3.15, 0.80, 8.35), (1.35, 0.85, 1.50), (0.0, -0.12, 0.0))
-    objs.append(_finalize_obj("FloatingKeystones", bm, (mats["mortar"],), col, bevel=True))
-
-    # RiftTrowelMaul (striking arm Blender LeftArm X<0 -> game RightArm): 5 beveled = 220 tris
-    bm = bmesh.new()
-    _add_box(bm, (-2.90, -0.35, 3.30), (0.40, 0.40, 4.10), (0.18, 0.0, 0.0))
-    _add_box(bm, (-2.90, -1.00, 1.85), (1.45, 1.95, 1.75), (0.18, 0.0, 0.0))
-    _add_box(bm, (-2.90, -1.75, 1.95), (1.15, 0.48, 1.35), (0.18, 0.0, 0.0))
-    _add_box(bm, (-2.90, -0.15, 1.75), (1.15, 0.48, 1.35), (0.18, 0.0, 0.0))
-    _add_box(bm, (-2.90, 0.18, 5.25), (0.72, 0.72, 0.65), (0.18, 0.0, 0.0))
-    objs.append(_finalize_obj("RiftTrowelMaul", bm, (mats["mortar"],), col, bevel=True))
-
-    # RiftCore: 1 plain untextured white box = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -1.25, 7.10), (1.04, 0.34, 2.30))
-    objs.append(_finalize_obj("RiftCore", bm, (mats["white"],), col, bevel=False))
-
-    # PlumbGlow: 1 plain untextured white box = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -1.02, 11.45), (0.36, 0.24, 1.60))
-    objs.append(_finalize_obj("PlumbGlow", bm, (mats["white"],), col, bevel=False))
-
-    # WeaponGlow: 1 plain untextured white box on Blender LeftArm (-X = game RightArm) = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (-2.90, -1.30, 1.98), (1.10, 1.50, 1.85), (0.18, 0.0, 0.0))
-    objs.append(_finalize_obj("WeaponGlow", bm, (mats["white"],), col, bevel=False))
+        for center, size, rot in PART_BOXES[spec.name]:
+            _add_box(bm, center, size, rot)
+        objs.append(_finalize_obj(spec.name, bm, (mat_for[spec.name],), col, bevel=(spec.beveled_boxes > 0)))
     return objs
 
 

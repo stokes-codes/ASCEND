@@ -15,7 +15,8 @@
 ## 1. Visual Design & Rig Spec (`1,708 / 6,000` Planned Tris, `3` Packed 256×256 RGB PNGs)
 
 - **Canon role (`#8193521506`):** Floor 75 guardian of the **Shattered Realm** (`isPermanentCheckpoint = true`; **F100 reveal strictly unmentioned**). Proposed boss line: *"The path is yours to mend."*
-- **Silhouette:** **`13.20 H × 9.00 W` studs** (vs `Glasscrown` `12.40 H × 8.20 W`, `Cinderlock` `11.60 H × 7.60 W`, `HollowSentinel` `9.60 H`) — monumental fractured-masonry architect, split chest core, mitered plumb-line helm, wide hovering flank arch-stones (`FloatingKeystones`), and square-headed rift chisel-maul (`RiftTrowelMaul`).
+- **Silhouette (static pre-bevel rotated-box bounds):** **`13.20 H × 9.4380 W` studs** (`boundsBasis = "EXACT_PRE_BEVEL_ROTATED_BOX_CORNERS"`, derived directly from single-source `PART_BOXES`; vs `Glasscrown` `12.40 H × 8.7489 W`, `Cinderlock` `11.60 H × 7.60 W`, `HollowSentinel` `9.60 H`) — monumental fractured-masonry architect, split chest core, mitered plumb-line helm, hovering flank arch-stones (`FloatingKeystones`, shifted to `Y = 1.50` / `minY = +1.025` vs arms `maxY = +0.95`, clear `+0.075`), and square-headed rift chisel-maul (`RiftTrowelMaul`).
+- **Rig offsets:** Manifest emits `plannedWeldOffsetRoblox` (center − part pivot), **`plannedWeldOffsetFromParentLimbRoblox`** (center − parent limb pivot; `RiftTrowelMaul = [-0.25, -5.4756, 0.7617]`), and **`accessoryPivotMinusParentPivotRoblox`** (part pivot − parent limb pivot). Static pre-bevel estimates only — verify against final Blender export & Studio import before shipping.
 - **Handedness (verified rule from `#109`/`#135`/`#153`):** Model faces **`-Y`** in Blender and turns 180° around Y in-game to face `-Z`, so striking game **`RightArm`** = Blender **`LeftArm` (`X < 0`)**. Both `RiftTrowelMaul` and `WeaponGlow` mount on `parentLimb = "LeftArm"`.
 - **Untextured runtime tint slots (`#FFFFFF`, `emission = 0.0`):** `RiftCore`, `PlumbGlow`, and `WeaponGlow` tint cleanly to Riftmason's PR `#98` boss hue **`#A45BFF`** (core `#DEC8FF`). Zero yellow/gold enemy tell hexes.
 - **Textures:** `riftmason_slate_albedo.png`, `riftmason_mortar_albedo.png`, `riftmason_roughness.png`.
@@ -27,7 +28,7 @@
 | `LeftArm` | `LeftArm` | `176` | Yes | Blender `-X` = game striking `RightArm` |
 | `RightArm` | `RightArm` | `176` | Yes | Off-hand arm |
 | `LeftLeg` / `RightLeg` | `LeftLeg` / `RightLeg` | `176` × 2 | Yes | Flush strictly at `Z = 0.000` |
-| `FloatingKeystones` | `Torso` | `176` | Yes | Hovering flank arch-stones (`9.00 W`) |
+| `FloatingKeystones` | `Torso` | `176` | Yes | Hovering flank arch-stones (`9.4380 W`, `minY=+1.025` behind arms) |
 | `RiftTrowelMaul` | `LeftArm` | `220` | Yes | Square chisel-maul on game `RightArm` |
 | `RiftCore` | `Torso` | `12` | **No (`#FFFFFF`)** | Runtime tint `#A45BFF` |
 | `PlumbGlow` | `Head` | `12` | **No (`#FFFFFF`)** | Runtime tint `#A45BFF` |
