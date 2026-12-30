@@ -114,6 +114,16 @@ def main() -> None:
             if p["parentLimb"] != ep or any(abs(p["pivotBlender"][i] - epiv[i]) > 1e-4 for i in range(3)):
                 fail(f"{eid}.{pname}: contract mismatch")
         meshes = grp.build_enemy_meshes(eid)
+        for arm in ("LeftArm", "RightArm"):
+            _, a_mx = meshes[arm].bounds()
+            a_mn, _ = meshes[arm].bounds()
+            t_near = [v for v in meshes["Torso"].verts if abs(v[2] - (a_mx[2] - 0.35)) < 0.7]
+            if not t_near:
+                fail(f"{eid}.{arm}: no torso geometry near shoulder height")
+            tx_mn = min(v[0] for v in t_near); tx_mx = max(v[0] for v in t_near)
+            gap = (tx_mn - a_mx[0]) if arm == "LeftArm" else (a_mn[0] - tx_mx)
+            if gap > -0.15:
+                fail(f"{eid}.{arm}: shoulder disconnected/shallow (gap={gap:+.2f}, need <= -0.15)")
         for pname, mb in meshes.items():
             for ts, te in mb.shell_ranges:
                 sub = mb.tris[ts:te]

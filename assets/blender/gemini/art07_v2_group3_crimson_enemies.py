@@ -216,134 +216,186 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
-# --------------------------- 1. MirrorDuelist (Wide Fencing Lunge, Venetian Half-Mirror Mask) ---------------------------
+def _add_hand(mb: MeshBuilder, elbow: Vec3, wrist: Vec3, scale: float = 1.0) -> None:
+    """Flared silvered-mirror cuff + sculpted clenched gauntlet/hand aligned along forearm."""
+    d = _vnorm(_vsub(wrist, elbow))
+    up = (0.0, 0.0, 1.0) if abs(d[2]) < 0.88 else (1.0, 0.0, 0.0)
+    side = _vnorm(_vcross(d, up))
+    ortho = _vnorm(_vcross(side, d))
+    c0 = _vsub(wrist, _vmul(d, 0.14 * scale))
+    c1 = _vadd(wrist, _vmul(d, 0.04 * scale))
+    # Flared mirror-trim cuff
+    r0 = [_vadd(c0, _add_on_plane(side, ortho, 0.17 * scale, 0.15 * scale, 2.0 * math.pi * i / 6)) for i in range(6)]
+    r1 = [_vadd(c1, _add_on_plane(side, ortho, 0.22 * scale, 0.19 * scale, 2.0 * math.pi * i / 6)) for i in range(6)]
+    mb.loft([r0, r1], mat_idx=1)
+    # Sculpted clenched fist/gauntlet knuckles + thumb spur
+    f0 = _vadd(wrist, _vmul(d, 0.02 * scale))
+    f1 = _vadd(wrist, _vmul(d, 0.26 * scale))
+    f2 = _vadd(wrist, _vmul(d, 0.36 * scale))
+    mb.loft([
+        [_vadd(f0, _add_on_plane(side, ortho, 0.16 * scale, 0.15 * scale, 2.0 * math.pi * i / 6)) for i in range(6)],
+        [_vadd(f1, _add_on_plane(side, ortho, 0.21 * scale, 0.18 * scale, 2.0 * math.pi * i / 6)) for i in range(6)],
+        [_vadd(f2, _add_on_plane(side, ortho, 0.13 * scale, 0.10 * scale, 2.0 * math.pi * i / 6)) for i in range(6)],
+    ], mat_idx=1)
+    mb.spike(_vadd(f0, _vmul(side, 0.11 * scale)), _vadd(_vadd(f1, _vmul(side, 0.22 * scale)), _vmul(ortho, 0.06 * scale)), 0.075 * scale, segs=4, mat_idx=1)
+
+
+def _add_on_plane(u: Vec3, v: Vec3, ru: float, rv: float, a: float) -> Vec3:
+    return _vadd(_vmul(u, ru * math.cos(a)), _vmul(v, rv * math.sin(a)))
+
+
+# --------------------------- 1. MirrorDuelist (Inverted-V Doublet, Venetian Half-Mirror Mask) ---------------------------
 
 def _build_mirror_duelist() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
-    # Dynamic leaning fencing twist torso (tilted forward-sideways)
+    # Sharp tapered inverted-V fencer's doublet (NO barrel, NO belt ring!)
     t.loft([
-        _make_ring((0.12, 0.14, 2.08), 0.68, 0.48, 8, rot=(0.0, 0.0, -0.22)),
-        _make_ring((0.04, 0.0, 3.26), 0.60, 0.44, 8, rot=(0.14, 0.0, -0.18)),
-        _make_ring((-0.08, -0.18, 4.46), 0.88, 0.56, 8, rot=(0.20, 0.0, -0.14)),
-        _make_ring((-0.12, -0.24, 5.26), 0.72, 0.48, 8, rot=(0.22, 0.0, -0.12)),
+        _make_ring((0.08, 0.10, 2.18), 0.34, 0.28, 6, rot=(0.0, 0.0, -0.20)),
+        _make_ring((0.04, 0.0, 3.24), 0.56, 0.38, 6, rot=(0.14, 0.0, -0.18)),
+        _make_ring((-0.06, -0.16, 4.46), 0.94, 0.52, 6, rot=(0.20, 0.0, -0.14)),
+        _make_ring((-0.10, -0.22, 5.26), 0.80, 0.44, 6, rot=(0.22, 0.0, -0.12)),
     ], mat_idx=0)
-    t.torus((0.06, 0.08, 2.66), 0.70, 0.10, major_segs=10, minor_segs=4, mat_idx=1)
+    # Asymmetric flared peplum coattails + crisp V-lapel mirror trim
+    t.loft([_make_ring((-0.24, 0.22, 2.32), 0.56, 0.20, 6, rot=(0.22, 0.0, -0.28)), _make_ring((-0.44, 0.54, 1.32), 0.72, 0.10, 6, rot=(0.26, 0.0, -0.32))], mat_idx=0)
+    t.loft([_make_ring((0.36, 0.26, 2.28), 0.38, 0.16, 5, rot=(0.20, 0.0, 0.24)), _make_ring((0.52, 0.52, 1.48), 0.28, 0.08, 5, rot=(0.24, 0.0, 0.26))], mat_idx=1)
     for sgn in (-1.0, 1.0):
-        t.chain((sgn * 0.58, 0.10, 2.64), (sgn * 0.68, 0.24, 1.48), links=3, width=0.16, tube_r=0.032, mat_idx=1)
-    t.torus((-0.10, -0.22, 5.14), 0.66, 0.11, major_segs=10, minor_segs=4, rot=(0.2, 0.0, 0.0), mat_idx=1)
+        t.box((sgn * 0.44, -0.58, 4.54), (0.16, 0.14, 1.18), rot=(0.20, sgn * -0.44, 0.0), mat_idx=1)
+    t.box((-0.10, -0.22, 5.18), (1.06, 0.62, 0.18), rot=(0.22, 0.0, -0.12), mat_idx=1)
+    # Sculpted silvered-mirror shoulder clasp & high fencing collar
+    t.torus((-0.10, -0.24, 5.30), 0.46, 0.075, major_segs=8, minor_segs=4, rot=(0.22, 0.0, 0.0), mat_idx=1)
+    for sgn in (-1.0, 1.0):
+        t.spike((sgn * 0.56, -0.14, 4.92), (sgn * 1.04, -0.10, 5.42), 0.15, segs=4, mat_idx=1)
     out["Torso"] = t
 
-    # Asymmetric billowing half-cape mirror mantle over right shoulder
+    # Asymmetric billowing half-cape mirror mantle over right shoulder w/ glass brooch clasp + facet ribs
     mm = MeshBuilder()
     for off, ln in ((-0.82, 2.65), (-0.34, 3.05), (0.14, 2.45)):
         mm.loft([
-            _make_ring((off, 0.76, 4.92), 0.24, 0.06, 5, rot=(0.0, 0.0, 0.18)),
-            _make_ring((off - 0.18, 1.04, 4.92 - ln * 0.55), 0.28, 0.055, 5, rot=(0.0, 0.0, 0.22)),
+            _make_ring((off, 0.68, 4.92), 0.26, 0.06, 5, rot=(0.0, 0.0, 0.18)),
+            _make_ring((off - 0.18, 1.02, 4.92 - ln * 0.55), 0.30, 0.055, 5, rot=(0.0, 0.0, 0.22)),
             _make_ring((off - 0.34, 1.24, 4.92 - ln), 0.14, 0.04, 5, rot=(0.0, 0.0, 0.26)),
         ], mat_idx=1)
-    mm.torus((-0.34, 0.78, 4.96), 0.42, 0.075, major_segs=8, minor_segs=4, mat_idx=1)
+        mm.spike((off - 0.26, 1.14, 4.92 - ln * 0.85), (off - 0.42, 1.38, 4.92 - ln - 0.38), 0.09, segs=4, mat_idx=1)
+    mm.spike((-0.56, 0.62, 5.12), (-1.18, 0.88, 6.08), 0.18, segs=4, mat_idx=1)
+    mm.torus((-0.34, 0.68, 4.96), 0.34, 0.065, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.18), mat_idx=1)
     out["MirrorMantle"] = mm
 
-    # Chest: diagonal rose-mirror sash strip (NO square gem!)
+    # Chest: diagonal rose-crimson mirror sash strip
     ch = MeshBuilder()
-    ch.box((0.0, -0.68, 4.10), (0.18, 0.16, 1.06), rot=(0.18, 0.46, 0.0), mat_idx=0)
+    ch.box((0.0, -0.64, 4.10), (0.18, 0.16, 1.08), rot=(0.18, 0.46, 0.0), mat_idx=0)
     out["Chest"] = ch
 
-    # Head: ASYMMETRIC VENETIAN HALF-MIRROR MASK + tall swept crest plume (NO pointed hood!)
+    # Head: ASYMMETRIC VENETIAN HALF-MIRROR MASK + tall swept crest plume
     hd = MeshBuilder()
     hd.loft([_make_ring((-0.10, -0.22, 5.34), 0.36, 0.38, 8), _make_ring((-0.10, -0.24, 5.82), 0.44, 0.44, 8), _make_ring((-0.10, -0.20, 6.26), 0.34, 0.36, 8)], mat_idx=0)
-    hd.box((-0.26, -0.62, 5.80), (0.38, 0.16, 0.78), rot=(0.0, -0.14, 0.0), taper_top=(0.76, 0.86), mat_idx=1)
-    # Swept fencing plume crest curving backward
+    hd.box((-0.26, -0.62, 5.80), (0.40, 0.16, 0.82), rot=(0.0, -0.14, 0.0), taper_top=(0.74, 0.86), mat_idx=1)
+    hd.spike((-0.46, -0.62, 6.18), (-0.64, -0.58, 6.72), 0.11, segs=4, mat_idx=1)
     hd.tube([(-0.10, -0.22, 6.22), (-0.12, 0.22, 6.84), (-0.14, 0.94, 6.96), (-0.16, 1.24, 6.46)], [0.16, 0.22, 0.14, 0.05], segs=6, mat_idx=1)
     out["Head"] = hd
 
+    # Solidly socketed LeftArm & RightArm w/ crystal pauldrons + cuffed gauntlets!
     la = MeshBuilder()
-    la.loft([_make_ring((-1.12, -0.18, 5.26), 0.44, 0.38, 8), _make_ring((-1.26, -0.18, 4.86), 0.50, 0.44, 8)], mat_idx=1)
-    la.tube([(-1.12, -0.18, 4.92), (-1.28, -0.66, 4.18), (-1.20, -1.24, 3.88)], [0.24, 0.20, 0.18], segs=6, mat_idx=0)
+    la.loft([_make_ring((-0.78, -0.18, 5.14), 0.44, 0.38, 6), _make_ring((-1.16, -0.18, 4.82), 0.48, 0.42, 6)], mat_idx=1)
+    la.spike((-1.18, -0.18, 5.06), (-1.56, -0.12, 5.76), 0.16, segs=4, mat_idx=1)
+    la.tube([(-0.56, -0.18, 4.92), (-1.18, -0.62, 4.18), (-1.20, -1.24, 3.88)], [0.26, 0.20, 0.17], segs=6, mat_idx=0)
+    _add_hand(la, (-1.18, -0.62, 4.18), (-1.20, -1.24, 3.88), scale=1.0)
     out["LeftArm"] = la
 
     ra = MeshBuilder()
-    ra.tube([(1.12, -0.02, 5.04), (1.44, 0.38, 4.38), (1.58, 0.84, 4.82)], [0.22, 0.18, 0.15], segs=6, mat_idx=0)
-    ra.torus((1.58, 0.84, 4.82), 0.20, 0.045, major_segs=8, minor_segs=4, mat_idx=1)
+    ra.loft([_make_ring((0.68, -0.10, 5.10), 0.36, 0.34, 6), _make_ring((1.06, -0.02, 4.86), 0.38, 0.34, 6)], mat_idx=1)
+    ra.tube([(0.44, -0.10, 4.94), (1.36, 0.30, 4.38), (1.58, 0.84, 4.82)], [0.26, 0.18, 0.15], segs=6, mat_idx=0)
+    _add_hand(ra, (1.36, 0.30, 4.38), (1.58, 0.84, 4.82), scale=0.95)
     out["RightArm"] = ra
 
     mb = MeshBuilder()
-    # Ornate swept cup-hilt mirror rapier
-    mb.torus((-1.20, -1.42, 3.88), 0.38, 0.075, major_segs=10, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
-    mb.tube([(-1.20, -1.16, 3.88), (-1.20, -1.56, 3.88)], [0.09, 0.10], segs=5, mat_idx=1)
-    mb.box((-1.20, -2.94, 3.88), (0.14, 2.86, 0.28), taper_top=(0.65, 0.45), mat_idx=1)
+    mb.torus((-1.20, -1.48, 3.88), 0.40, 0.08, major_segs=10, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
+    # Ornate swept fencing basket quillions + diamond glass fuller ribs
+    for sgn in (-1.0, 1.0):
+        mb.tube([(-1.20, -1.48, 3.88), (-1.20 + sgn * 0.46, -1.66, 3.88 + sgn * 0.16), (-1.20 + sgn * 0.24, -1.18, 3.88 + sgn * 0.08)], [0.06, 0.055, 0.045], segs=5, mat_idx=1)
+    mb.tube([(-1.20, -1.16, 3.88), (-1.20, -1.60, 3.88)], [0.09, 0.10], segs=5, mat_idx=1)
+    mb.box((-1.20, -2.98, 3.88), (0.14, 2.86, 0.32), taper_top=(0.65, 0.42), mat_idx=1)
+    mb.spike((-1.20, -1.52, 4.18), (-1.20, -1.94, 4.54), 0.09, segs=4, mat_idx=1)
     out["MirrorBlade"] = mb
 
     bg = MeshBuilder()
-    bg.spike((-1.20, -1.58, 3.88), (-1.20, -4.64, 3.88), 0.18, segs=4, mat_idx=0)
+    bg.spike((-1.20, -1.62, 3.88), (-1.20, -4.68, 3.88), 0.19, segs=4, mat_idx=0)
     out["BladeGlow"] = bg
 
-    # Wide fencing lunge legs!
-    ll = MeshBuilder(); ll.tube([(-0.40, -0.18, 2.04), (-0.54, -0.68, 1.06), (-0.54, -0.94, 0.14)], [0.26, 0.22, 0.24], segs=6, mat_idx=0)
+    ll = MeshBuilder(); ll.tube([(-0.34, -0.18, 2.14), (-0.54, -0.68, 1.06), (-0.54, -0.94, 0.14)], [0.26, 0.22, 0.24], segs=6, mat_idx=0)
     ll.box((-0.54, -1.12, 0.14), (0.42, 0.78, 0.28), mat_idx=1); out["LeftLeg"] = ll
-    rl = MeshBuilder(); rl.tube([(0.40, 0.22, 2.04), (0.58, 0.62, 1.08), (0.60, 0.92, 0.14)], [0.26, 0.22, 0.24], segs=6, mat_idx=0)
+    rl = MeshBuilder(); rl.tube([(0.34, 0.22, 2.14), (0.58, 0.62, 1.08), (0.60, 0.92, 0.14)], [0.26, 0.22, 0.24], segs=6, mat_idx=0)
     rl.box((0.60, 0.76, 0.14), (0.42, 0.78, 0.28), mat_idx=1); out["RightLeg"] = rl
     return out
 
 
-# --------------------------- 2. ShardLancer (Crouched Pole Stance, Split-Prism Crown Helm) ---------------------------
+# --------------------------- 2. ShardLancer (Overlapping Diamond Shard-Plates, Split-Prism Crown) ---------------------------
 
 def _build_shard_lancer() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
+    # Sleek tapered inner cuirass (NO smooth barrel, NO belt ring!)
     t.loft([
-        _make_ring((0.0, 0.22, 1.72), 0.70, 0.50, 8),
-        _make_ring((0.0, 0.0, 3.04), 0.68, 0.52, 8, rot=(0.18, 0.0, 0.0)),
-        _make_ring((0.0, -0.24, 4.34), 0.88, 0.60, 8, rot=(0.24, 0.0, 0.0)),
-        _make_ring((0.0, -0.36, 5.14), 0.70, 0.50, 8, rot=(0.26, 0.0, 0.0)),
+        _make_ring((0.0, 0.18, 1.72), 0.46, 0.34, 6),
+        _make_ring((0.0, 0.0, 3.04), 0.54, 0.38, 6, rot=(0.18, 0.0, 0.0)),
+        _make_ring((0.0, -0.24, 4.34), 0.84, 0.52, 6, rot=(0.24, 0.0, 0.0)),
+        _make_ring((0.0, -0.34, 5.10), 0.68, 0.44, 6, rot=(0.26, 0.0, 0.0)),
     ], mat_idx=0)
-    t.torus((0.0, 0.06, 2.48), 0.72, 0.10, major_segs=10, minor_segs=4, mat_idx=1)
-    for ang in (-2.3, -0.8, 0.8, 2.3):
-        bx, by = 0.66 * math.sin(ang), -0.46 * math.cos(ang)
-        t.loft([_make_ring((bx, by, 2.46), 0.11, 0.035, 4, rot=(0.0, 0.0, ang)), _make_ring((bx * 1.32, by * 1.26, 1.22), 0.06, 0.025, 4, rot=(0.0, 0.0, ang))], mat_idx=1)
+    # Overlapping asymmetric sharp diamond glass shard-plates across torso & collarbone
+    for sx, sz, ry, sc in ((-0.52, 4.24, -0.38, 1.0), (0.42, 3.92, 0.44, 0.9), (-0.34, 3.16, -0.28, 0.85), (0.48, 2.86, 0.36, 0.95)):
+        t.box((sx, -0.44, sz), (0.64 * sc, 0.22, 1.06 * sc), rot=(0.22, ry, 0.12 * sx), taper_top=(0.35, 0.70), mat_idx=1)
+    # Angled crystal collarbone gorget shards
+    t.spike((-0.68, -0.28, 4.92), (-1.12, -0.36, 5.66), 0.20, segs=4, mat_idx=1)
+    t.spike((0.68, -0.28, 4.92), (1.02, -0.34, 5.44), 0.17, segs=4, mat_idx=1)
+    for sx in (-0.54, 0.54):
+        t.spike((sx, 0.08, 2.18), (sx * 1.48, 0.34, 1.08), 0.18, segs=4, mat_idx=1)
     out["Torso"] = t
 
-    # Vertical split-prism halo crown behind shoulders
     ph = MeshBuilder()
     ph.torus((0.0, 0.92, 5.44), 1.18, 0.11, major_segs=12, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
     for k in range(5):
         a = math.pi * 0.15 + k * math.pi * 0.175
-        ph.spike((1.16 * math.cos(a), 0.92, 5.44 + 1.16 * math.sin(a)), (1.92 * math.cos(a), 0.92, 5.44 + 1.92 * math.sin(a)), 0.12, segs=4, mat_idx=1)
+        ph.spike((1.16 * math.cos(a), 0.92, 5.44 + 1.16 * math.sin(a)), (2.06 * math.cos(a), 0.92, 5.44 + 2.06 * math.sin(a)), 0.14, segs=4, mat_idx=1)
     ph.chain((-1.10, 0.92, 5.10), (-1.24, 0.94, 3.24), links=3, width=0.16, tube_r=0.032, mat_idx=1)
     ph.chain((1.10, 0.92, 5.10), (1.24, 0.94, 3.24), links=3, width=0.16, tube_r=0.032, mat_idx=1)
     out["PrismHalo"] = ph
 
     hg = MeshBuilder()
     for sx, sz in ((-0.88, 5.92), (0.0, 6.72), (0.88, 5.92)):
-        hg.spike((sx, 0.92, sz - 0.16), (sx * 1.32, 0.92, sz + 0.54), 0.14, segs=4, mat_idx=0)
+        hg.spike((sx, 0.92, sz - 0.16), (sx * 1.32, 0.92, sz + 0.58), 0.15, segs=4, mat_idx=0)
     out["HaloGlow"] = hg
 
-    # Chest: thin vertical prism needle
-    ch = MeshBuilder(); ch.box((0.0, -0.78, 3.96), (0.14, 0.18, 0.94), rot=(0.24, 0.0, 0.0), mat_idx=0); out["Chest"] = ch
+    ch = MeshBuilder(); ch.box((0.0, -0.76, 3.96), (0.14, 0.18, 0.94), rot=(0.24, 0.0, 0.0), mat_idx=0); out["Chest"] = ch
 
-    # Head: VERTICAL SPLIT-PRISM CROWN HELM (open twin crystal cheek-blades — NO hood!)
     hd = MeshBuilder()
     hd.loft([_make_ring((0.0, -0.34, 5.18), 0.36, 0.38, 6), _make_ring((0.0, -0.36, 5.84), 0.42, 0.44, 6)], mat_idx=0)
     for sgn in (-1.0, 1.0):
-        hd.spike((sgn * 0.28, -0.34, 5.84), (sgn * 0.48, -0.30, 6.96), 0.18, segs=4, mat_idx=1)
+        hd.spike((sgn * 0.28, -0.34, 5.84), (sgn * 0.52, -0.30, 7.08), 0.19, segs=4, mat_idx=1)
     hd.box((0.0, -0.78, 5.56), (0.20, 0.18, 0.72), mat_idx=1)
     out["Head"] = hd
 
+    # Solidly socketed arms + cuffed gauntlets!
     la = MeshBuilder()
-    la.tube([(-1.06, -0.26, 4.94), (-1.28, -0.56, 4.02), (-1.18, -1.04, 3.52)], [0.24, 0.22, 0.20], segs=6, mat_idx=0)
-    la.torus((-1.06, -0.26, 4.96), 0.36, 0.075, major_segs=8, minor_segs=4, mat_idx=1); out["LeftArm"] = la
+    la.tube([(-0.46, -0.26, 4.92), (-1.22, -0.56, 4.02), (-1.18, -1.04, 3.52)], [0.27, 0.21, 0.19], segs=6, mat_idx=0)
+    la.spike((-0.92, -0.26, 5.04), (-1.42, -0.22, 5.54), 0.18, segs=4, mat_idx=1)
+    _add_hand(la, (-1.22, -0.56, 4.02), (-1.18, -1.04, 3.52), scale=1.0)
+    out["LeftArm"] = la
+
     ra = MeshBuilder()
-    ra.tube([(1.06, -0.24, 4.94), (1.26, -0.52, 4.08), (1.16, -0.96, 3.66)], [0.24, 0.22, 0.20], segs=6, mat_idx=0)
-    ra.torus((1.06, -0.24, 4.96), 0.36, 0.075, major_segs=8, minor_segs=4, mat_idx=1); out["RightArm"] = ra
+    ra.tube([(0.46, -0.24, 4.92), (1.20, -0.52, 4.08), (1.16, -0.96, 3.66)], [0.27, 0.21, 0.19], segs=6, mat_idx=0)
+    ra.spike((0.92, -0.24, 5.04), (1.42, -0.20, 5.54), 0.18, segs=4, mat_idx=1)
+    _add_hand(ra, (1.20, -0.52, 4.08), (1.16, -0.96, 3.66), scale=1.0)
+    out["RightArm"] = ra
 
     rl_w = MeshBuilder()
     rl_w.tube([(-1.18, 0.86, 3.52), (-1.18, -1.48, 3.52), (-1.18, -3.56, 3.52)], [0.09, 0.09, 0.11], segs=6, mat_idx=1)
     rl_w.torus((-1.18, -3.22, 3.52), 0.34, 0.06, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
+    rl_w.spike((-1.18, -3.18, 3.52), (-1.18, -3.68, 4.18), 0.11, segs=4, mat_idx=1)
+    rl_w.spike((-1.18, -3.18, 3.52), (-1.18, -3.68, 2.86), 0.11, segs=4, mat_idx=1)
     out["RefractionLance"] = rl_w
 
     lg_w = MeshBuilder()
-    lg_w.spike((-1.18, -3.44, 3.52), (-1.18, -4.92, 3.52), 0.24, segs=4, mat_idx=0)
+    lg_w.spike((-1.18, -3.44, 3.52), (-1.18, -4.96, 3.52), 0.26, segs=4, mat_idx=0)
     out["LanceGlow"] = lg_w
 
     for pname, sgn, dy in (("LeftLeg", -1.0, -0.46), ("RightLeg", 1.0, 0.44)):
@@ -353,52 +405,61 @@ def _build_shard_lancer() -> dict[str, MeshBuilder]:
     return out
 
 
-# --------------------------- 3. CrimsonVeil (Deep Predatory Crouch, Wide Circular Mourning Dish-Hat) ---------------------------
+# --------------------------- 3. CrimsonVeil (Corseted Hourglass + Sweeping Cape, Dish-Hat) ---------------------------
 
 def _build_crimson_veil() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
-    # Low predatory crouch torso
+    # Slender corseted hourglass bodice (pinched waist r=0.32, flared hips & shoulders — NO barrel, NO belt!)
     t.loft([
-        _make_ring((0.0, 0.24, 1.66), 0.62, 0.46, 8),
-        _make_ring((0.0, -0.02, 2.74), 0.54, 0.42, 8, rot=(0.24, 0.0, 0.0)),
-        _make_ring((0.0, -0.34, 3.88), 0.76, 0.52, 8, rot=(0.34, 0.0, 0.0)),
-        _make_ring((0.0, -0.52, 4.48), 0.60, 0.42, 8, rot=(0.38, 0.0, 0.0)),
+        _make_ring((0.0, 0.24, 1.66), 0.68, 0.44, 8),
+        _make_ring((0.0, 0.08, 2.52), 0.32, 0.28, 8, rot=(0.20, 0.0, 0.0)),
+        _make_ring((0.0, -0.26, 3.74), 0.72, 0.44, 8, rot=(0.32, 0.0, 0.0)),
+        _make_ring((0.0, -0.48, 4.48), 0.66, 0.40, 8, rot=(0.38, 0.0, 0.0)),
     ], mat_idx=0)
-    t.torus((0.0, 0.06, 2.38), 0.58, 0.085, major_segs=10, minor_segs=4, mat_idx=1)
+    # Front-split sweeping mirror shoulder cape draping outward
+    for sgn in (-1.0, 1.0):
+        t.loft([
+            _make_ring((sgn * 0.56, -0.26, 4.42), 0.30, 0.14, 5, rot=(0.30, 0.0, sgn * 0.22)),
+            _make_ring((sgn * 0.76, 0.26, 3.22), 0.34, 0.10, 5, rot=(0.22, 0.0, sgn * 0.28)),
+            _make_ring((sgn * 0.90, 0.74, 1.88), 0.18, 0.06, 5, rot=(0.14, 0.0, sgn * 0.34)),
+        ], mat_idx=1)
+    # Corset diamond stay lines
+    for sgn in (-1.0, 1.0):
+        t.spike((sgn * 0.20, -0.24, 2.56), (sgn * 0.46, -0.58, 3.92), 0.08, segs=4, mat_idx=1)
     out["Torso"] = t
 
-    # Sweeping trailing crimson veil ribbons
     vr = MeshBuilder()
     for ox, ln in ((-0.54, 2.6), (0.0, 3.1), (0.54, 2.5)):
         vr.loft([
-            _make_ring((ox, 0.78, 3.82), 0.16, 0.04, 4),
-            _make_ring((ox * 1.35, 1.46, 3.82 - ln * 0.5), 0.20, 0.035, 4),
+            _make_ring((ox, 0.68, 3.82), 0.18, 0.04, 4),
+            _make_ring((ox * 1.35, 1.46, 3.82 - ln * 0.5), 0.22, 0.035, 4),
             _make_ring((ox * 1.55, 2.02, 3.82 - ln), 0.09, 0.028, 4),
         ], mat_idx=1)
-    vr.chain((-0.44, 0.74, 3.74), (-0.58, 1.12, 1.68), links=4, width=0.16, tube_r=0.032, mat_idx=1)
-    vr.chain((0.44, 0.74, 3.74), (0.58, 1.12, 1.68), links=4, width=0.16, tube_r=0.032, mat_idx=1)
+    vr.chain((-0.44, 0.66, 3.74), (-0.58, 1.12, 1.68), links=4, width=0.16, tube_r=0.032, mat_idx=1)
+    vr.chain((0.44, 0.66, 3.74), (0.58, 1.12, 1.68), links=4, width=0.16, tube_r=0.032, mat_idx=1)
     out["VeilRibbons"] = vr
 
-    # Chest: high collarbone pendant (no square center gem!)
-    ch = MeshBuilder(); ch.torus((0.0, -0.78, 4.24), 0.20, 0.065, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=0); out["Chest"] = ch
+    ch = MeshBuilder(); ch.torus((0.0, -0.74, 4.24), 0.20, 0.065, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=0); out["Chest"] = ch
 
-    # Head: WIDE CIRCULAR MOURNING DISH-HAT + dangling glass veil fringe (NO pointed hood!)
     hd = MeshBuilder()
     hd.loft([_make_ring((0.0, -0.52, 4.54), 0.32, 0.32, 8), _make_ring((0.0, -0.54, 4.98), 0.38, 0.38, 8)], mat_idx=0)
-    hd.loft([_make_ring((0.0, -0.52, 5.04), 1.34, 1.34, 12, rot=(0.18, 0.0, 0.0)), _make_ring((0.0, -0.52, 5.26), 0.58, 0.58, 12, rot=(0.18, 0.0, 0.0)), _make_ring((0.0, -0.50, 5.48), 0.36, 0.36, 12, rot=(0.18, 0.0, 0.0))], mat_idx=1)
-    hd.torus((0.0, -0.52, 5.04), 1.32, 0.055, major_segs=14, minor_segs=4, rot=(0.18, 0.0, 0.0), mat_idx=1)
+    hd.loft([_make_ring((0.0, -0.52, 5.04), 1.36, 1.36, 12, rot=(0.18, 0.0, 0.0)), _make_ring((0.0, -0.52, 5.26), 0.58, 0.58, 12, rot=(0.18, 0.0, 0.0)), _make_ring((0.0, -0.50, 5.48), 0.36, 0.36, 12, rot=(0.18, 0.0, 0.0))], mat_idx=1)
+    hd.torus((0.0, -0.52, 5.04), 1.34, 0.055, major_segs=14, minor_segs=4, rot=(0.18, 0.0, 0.0), mat_idx=1)
     for k in range(6):
         a = k * math.pi / 3.0
-        hd.spike((1.12 * math.cos(a), -0.52 + 1.12 * math.sin(a), 5.02), (1.16 * math.cos(a), -0.52 + 1.16 * math.sin(a), 4.44), 0.055, segs=4, mat_idx=1)
+        hd.spike((1.14 * math.cos(a), -0.52 + 1.14 * math.sin(a), 5.02), (1.18 * math.cos(a), -0.52 + 1.18 * math.sin(a), 4.44), 0.055, segs=4, mat_idx=1)
     out["Head"] = hd
 
+    # Solidly socketed arms embedded deep inside torso shoulders + cuffed gauntlets!
     for pname, dname, gname, sgn in (("LeftArm", "LeftDagger", "LeftDaggerGlow", -1.0), ("RightArm", "RightDagger", "RightDaggerGlow", 1.0)):
         a = MeshBuilder()
-        a.tube([(sgn * 1.0, -0.34, 4.38), (sgn * 1.26, -0.68, 3.52), (sgn * 1.18, -1.16, 3.08)], [0.22, 0.18, 0.16], segs=6, mat_idx=0); out[pname] = a
-        dg = MeshBuilder(); dg.box((sgn * 1.18, -1.16, 3.08), (0.14, 0.44, 0.20), mat_idx=1)
-        dg.torus((sgn * 1.18, -1.32, 3.08), 0.18, 0.045, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1); out[dname] = dg
-        dgl = MeshBuilder(); dgl.spike((sgn * 1.18, -1.36, 3.08), (sgn * 1.18, -2.54, 2.74), 0.14, segs=4, mat_idx=0); out[gname] = dgl
+        a.tube([(sgn * 0.42, -0.34, 4.30), (sgn * 1.18, -0.68, 3.52), (sgn * 1.18, -1.16, 3.08)], [0.24, 0.18, 0.15], segs=6, mat_idx=0)
+        _add_hand(a, (sgn * 1.18, -0.68, 3.52), (sgn * 1.18, -1.16, 3.08), scale=0.92)
+        out[pname] = a
+        dg = MeshBuilder(); dg.box((sgn * 1.18, -1.20, 3.08), (0.14, 0.44, 0.20), mat_idx=1)
+        dg.torus((sgn * 1.18, -1.36, 3.08), 0.18, 0.045, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1); out[dname] = dg
+        dgl = MeshBuilder(); dgl.spike((sgn * 1.18, -1.40, 3.08), (sgn * 1.18, -2.60, 2.74), 0.15, segs=4, mat_idx=0); out[gname] = dgl
 
     for pname, sgn, dy in (("LeftLeg", -1.0, -0.38), ("RightLeg", 1.0, 0.36)):
         lg = MeshBuilder()
@@ -407,29 +468,28 @@ def _build_crimson_veil() -> dict[str, MeshBuilder]:
     return out
 
 
-# --------------------------- 4. PrismAegis (Squat Shield-Brace, Square Stained-Glass Casket Helm) ---------------------------
+# --------------------------- 4. PrismAegis (Faceted Hex Breastplate + Splayed Lames, Casket Helm) ---------------------------
 
 def _build_prism_aegis() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
+    # Heavy angular hexagonal faceted breastplate (6-sided, tapered waist, flared lames)
     t.loft([
-        _make_ring((0.0, 0.08, 2.22), 0.96, 0.68, 8),
-        _make_ring((0.0, 0.02, 3.58), 1.18, 0.78, 8),
-        _make_ring((0.0, -0.04, 4.96), 1.38, 0.88, 8),
-        _make_ring((0.0, -0.06, 5.72), 1.08, 0.70, 8),
+        _make_ring((0.0, 0.08, 2.22), 0.84, 0.58, 6),
+        _make_ring((0.0, 0.02, 3.58), 1.14, 0.72, 6),
+        _make_ring((0.0, -0.04, 4.96), 1.44, 0.84, 6),
+        _make_ring((0.0, -0.06, 5.72), 1.08, 0.66, 6),
     ], mat_idx=0)
-    t.torus((0.0, 0.02, 2.78), 1.02, 0.13, major_segs=10, minor_segs=4, mat_idx=1)
+    t.torus((0.0, -0.04, 5.56), 0.96, 0.16, major_segs=10, minor_segs=4, mat_idx=1)
     for sgn in (-1.0, 1.0):
         t.chain((sgn * 1.12, 0.44, 5.26), (sgn * 1.24, 0.48, 3.24), links=4, width=0.20, tube_r=0.04, mat_idx=1)
-    t.torus((0.0, -0.04, 5.56), 0.96, 0.16, major_segs=10, minor_segs=4, mat_idx=1)
-    for fx, fy, rz in ((-0.62, -0.62, 0.2), (0.62, -0.62, -0.2), (-0.62, 0.62, -0.2), (0.62, 0.62, 0.2)):
+        t.spike((sgn * 1.06, -0.14, 5.42), (sgn * 1.56, -0.16, 6.22), 0.22, segs=4, mat_idx=1)
+    for fx, fy, rz in ((-0.62, -0.60, 0.2), (0.62, -0.60, -0.2), (-0.62, 0.60, -0.2), (0.62, 0.60, 0.2)):
         t.box((fx, fy, 1.98), (0.60, 0.20, 1.16), rot=(-0.14 if fy < 0 else 0.14, 0.0, rz), mat_idx=1)
     out["Torso"] = t
 
-    # Chest: horizontal mirror bar
-    ch = MeshBuilder(); ch.box((0.0, -0.84, 4.28), (0.98, 0.20, 0.20), mat_idx=0); out["Chest"] = ch
+    ch = MeshBuilder(); ch.box((0.0, -0.82, 4.28), (0.98, 0.20, 0.20), mat_idx=0); out["Chest"] = ch
 
-    # Head: SQUARE STAINED-GLASS CASKET VISOR HELM w/ pointed arch pediment
     hd = MeshBuilder()
     hd.box((0.0, -0.06, 6.26), (0.96, 0.92, 1.04), mat_idx=0)
     hd.box((0.0, -0.06, 6.86), (1.12, 1.08, 0.20), mat_idx=1)
@@ -440,16 +500,17 @@ def _build_prism_aegis() -> dict[str, MeshBuilder]:
 
     for pname, sgn in (("LeftArm", -1.0), ("RightArm", 1.0)):
         a = MeshBuilder()
-        a.loft([_make_ring((sgn * 1.42, 0.0, 5.66), 0.50, 0.44, 8), _make_ring((sgn * 1.56, 0.0, 5.20), 0.58, 0.52, 8)], mat_idx=1)
-        a.tube([(sgn * 1.42, 0.0, 5.22), (sgn * 1.66, -0.26, 4.28), (sgn * 1.58, -0.86, 3.68)], [0.32, 0.28, 0.28], segs=6, mat_idx=0); out[pname] = a
+        a.loft([_make_ring((sgn * 1.16, 0.0, 5.56), 0.50, 0.44, 6), _make_ring((sgn * 1.56, 0.0, 5.14), 0.58, 0.52, 6)], mat_idx=1)
+        a.tube([(sgn * 0.78, 0.0, 5.18), (sgn * 1.66, -0.26, 4.28), (sgn * 1.58, -0.86, 3.68)], [0.34, 0.28, 0.26], segs=6, mat_idx=0)
+        _add_hand(a, (sgn * 1.66, -0.26, 4.28), (sgn * 1.58, -0.86, 3.68), scale=1.18)
+        out[pname] = a
 
-    # Sculpted hexagonal prism mirror shield
     sh = MeshBuilder()
     sh.loft([_make_ring((1.72, -1.16, 2.02), 0.52, 0.18, 6), _make_ring((1.72, -1.16, 3.74), 1.38, 0.24, 6), _make_ring((1.72, -1.16, 5.38), 0.88, 0.20, 6)], mat_idx=1)
     sh.torus((1.72, -1.16, 3.74), 1.04, 0.10, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
     for k in range(6):
         a = k * math.pi / 3.0
-        sh.spike((1.72 + 1.04 * math.cos(a), -1.16, 3.74 + 1.04 * math.sin(a)), (1.72 + 1.54 * math.cos(a), -1.18, 3.74 + 1.54 * math.sin(a)), 0.10, segs=4, mat_idx=1)
+        sh.spike((1.72 + 1.04 * math.cos(a), -1.16, 3.74 + 1.04 * math.sin(a)), (1.72 + 1.58 * math.cos(a), -1.18, 3.74 + 1.58 * math.sin(a)), 0.11, segs=4, mat_idx=1)
     out["AegisShield"] = sh
     sg = MeshBuilder(); sg.loft([_make_ring((1.72, -1.30, 2.66), 0.54, 0.14, 6), _make_ring((1.72, -1.32, 3.74), 0.92, 0.18, 6), _make_ring((1.72, -1.30, 4.82), 0.54, 0.14, 6)], mat_idx=0); out["ShieldGlow"] = sg
 
@@ -463,23 +524,31 @@ def _build_prism_aegis() -> dict[str, MeshBuilder]:
     return out
 
 
-# --------------------------- 5. EchoCantor (Arched-Back Sway, Bifurcated Tuning-Fork Head) ---------------------------
+# --------------------------- 5. EchoCantor (OPEN-RIBBED GLASS-ORGAN RIBCAGE, Tuning-Fork Head) ---------------------------
 
 def _build_echo_cantor() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
-    # Arched-back ecstatic hymn posture (+Y sway!)
+    # Narrow flared cathedral skirt + slim central spine (NO solid barrel torso, NO belt ring!)
     t.loft([
-        _make_ring((0.0, 0.06, 0.50), 0.96, 0.78, 8, mod=lambda a: 1.0 + 0.12 * math.cos(a * 4.0)),
-        _make_ring((0.0, 0.02, 1.84), 0.60, 0.48, 8),
-        _make_ring((0.0, -0.04, 3.12), 0.48, 0.38, 8),
-        _make_ring((0.0, 0.10, 4.44), 0.68, 0.46, 8, rot=(-0.18, 0.0, 0.0)),
-        _make_ring((0.0, 0.18, 5.14), 0.54, 0.40, 8, rot=(-0.22, 0.0, 0.0)),
+        _make_ring((0.0, 0.06, 0.50), 0.92, 0.72, 8, mod=lambda a: 1.0 + 0.14 * math.cos(a * 4.0)),
+        _make_ring((0.0, 0.02, 1.88), 0.46, 0.38, 8),
+        _make_ring((0.0, 0.0, 2.48), 0.34, 0.30, 8),
     ], mat_idx=0)
-    t.torus((0.0, -0.02, 2.98), 0.54, 0.085, major_segs=10, minor_segs=4, mat_idx=1)
-    for ang in (-2.3, -0.7, 0.7, 2.3):
-        bx, by = 0.52 * math.sin(ang), -0.44 * math.cos(ang)
-        t.loft([_make_ring((bx, by, 2.96), 0.11, 0.032, 4, rot=(0.0, 0.0, ang)), _make_ring((bx * 1.38, by * 1.32, 1.18), 0.055, 0.024, 4, rot=(0.0, 0.0, ang))], mat_idx=1)
+    # Central slender glass spine column & upper shoulder yoke
+    t.tube([(0.0, 0.04, 2.34), (0.0, 0.06, 3.62), (0.0, 0.14, 4.86)], [0.22, 0.20, 0.26], segs=6, mat_idx=0)
+    t.box((0.0, 0.14, 4.78), (1.72, 0.48, 0.42), rot=(-0.18, 0.0, 0.0), taper_top=(0.82, 0.90), mat_idx=1)
+    # 4 arched open glass-organ ribs framing hollow ribcage!
+    for sgn in (-1.0, 1.0):
+        for rz, rw in ((3.16, 0.66), (3.88, 0.80)):
+            t.tube([
+                (0.0, 0.16, rz),
+                (sgn * rw, 0.04, rz + 0.10),
+                (sgn * rw * 0.72, -0.34, rz + 0.16),
+                (0.0, -0.44, rz + 0.08),
+            ], [0.10, 0.12, 0.11, 0.09], segs=5, mat_idx=1)
+        # Vertical outer chime pipes on skirt sides
+        t.loft([_make_ring((sgn * 0.56, -0.02, 2.38), 0.10, 0.04, 4), _make_ring((sgn * 0.84, 0.04, 1.04), 0.06, 0.03, 4)], mat_idx=1)
     out["Torso"] = t
 
     et = MeshBuilder()
@@ -490,53 +559,55 @@ def _build_echo_cantor() -> dict[str, MeshBuilder]:
     out["LeftTineGlow"] = MeshBuilder(); out["LeftTineGlow"].spike((-1.04, 0.88, 5.88), (-1.04, 0.88, 7.12), 0.18, segs=5, mat_idx=0)
     out["RightTineGlow"] = MeshBuilder(); out["RightTineGlow"].spike((1.04, 0.88, 5.88), (1.04, 0.88, 7.12), 0.18, segs=5, mat_idx=0)
 
-    # Chest: high crescent throat-chime
     ch = MeshBuilder(); ch.torus((0.0, -0.34, 4.62), 0.24, 0.075, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=0); out["Chest"] = ch
 
-    # Head: BIFURCATED U-SHAPED TUNING-FORK RESONANCE HELM (NO hood!)
     hd = MeshBuilder()
-    hd.loft([_make_ring((0.0, 0.16, 5.18), 0.34, 0.34, 8), _make_ring((0.0, 0.18, 5.66), 0.42, 0.38, 8)], mat_idx=0)
+    hd.loft([_make_ring((0.0, 0.14, 4.98), 0.32, 0.32, 8), _make_ring((0.0, 0.18, 5.66), 0.42, 0.38, 8)], mat_idx=0)
     for sgn in (-1.0, 1.0):
         hd.tube([(sgn * 0.22, 0.18, 5.64), (sgn * 0.38, 0.18, 6.26), (sgn * 0.36, 0.18, 6.94)], [0.12, 0.11, 0.08], segs=5, mat_idx=1)
     hd.torus((0.0, 0.18, 6.18), 0.22, 0.045, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
     out["Head"] = hd
 
+    # Solidly socketed arms attached directly inside shoulder yoke + cuffed hands!
     for pname, sgn in (("LeftArm", -1.0), ("RightArm", 1.0)):
-        a = MeshBuilder(); a.tube([(sgn * 0.96, 0.10, 4.82), (sgn * 1.38, -0.18, 4.38), (sgn * 1.44, -0.58, 5.16)], [0.22, 0.18, 0.16], segs=6, mat_idx=0); out[pname] = a
+        a = MeshBuilder()
+        a.tube([(sgn * 0.48, 0.14, 4.78), (sgn * 1.28, -0.18, 4.38), (sgn * 1.44, -0.58, 5.16)], [0.23, 0.18, 0.15], segs=6, mat_idx=0)
+        a.spike((sgn * 0.84, 0.14, 4.92), (sgn * 1.18, 0.18, 5.48), 0.13, segs=4, mat_idx=1)
+        _add_hand(a, (sgn * 1.28, -0.18, 4.38), (sgn * 1.44, -0.58, 5.16), scale=0.92)
+        out[pname] = a
     for pname, sgn in (("LeftLeg", -1.0), ("RightLeg", 1.0)):
         lg = MeshBuilder(); lg.tube([(sgn * 0.32, 0.0, 1.62), (sgn * 0.34, -0.04, 0.58), (sgn * 0.34, -0.08, 0.12)], [0.18, 0.16, 0.18], segs=6, mat_idx=0)
         lg.box((sgn * 0.34, -0.18, 0.12), (0.32, 0.56, 0.24), mat_idx=1); out[pname] = lg
     return out
 
 
-# --------------------------- 6. PaneShatterer (Hunched Gorilla Bend, Barred Glazier Cage-Visor, Glass Maul) ---------------------------
+# --------------------------- 6. PaneShatterer (Hunched Breaker Frame + Broken Harness, Glass Maul) ---------------------------
 
 def _build_pane_shatterer() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
-    # Heavy hunched gorilla bend forward (-Y!)
     t.loft([
-        _make_ring((0.0, 0.30, 2.08), 0.92, 0.66, 8),
-        _make_ring((0.0, 0.04, 3.28), 1.12, 0.80, 8, rot=(0.24, 0.0, 0.0)),
-        _make_ring((0.0, -0.34, 4.52), 1.38, 0.90, 8, rot=(0.36, 0.0, 0.0)),
-        _make_ring((0.0, -0.56, 5.26), 1.14, 0.76, 8, rot=(0.40, 0.0, 0.0)),
+        _make_ring((0.0, 0.30, 2.08), 0.78, 0.56, 8),
+        _make_ring((0.0, 0.04, 3.28), 1.04, 0.74, 8, rot=(0.24, 0.0, 0.0)),
+        _make_ring((0.0, -0.34, 4.52), 1.42, 0.88, 8, rot=(0.36, 0.0, 0.0)),
+        _make_ring((0.0, -0.56, 5.26), 1.14, 0.74, 8, rot=(0.40, 0.0, 0.0)),
     ], mat_idx=0)
-    t.torus((0.0, 0.14, 2.66), 0.98, 0.14, major_segs=10, minor_segs=4, mat_idx=1)
+    # Asymmetric broken iron harness straps (NO horizontal torus belt!)
+    t.box((-0.18, -0.92, 3.74), (2.28, 0.22, 0.28), rot=(0.34, 0.38, 0.0), mat_idx=1)
+    t.box((0.22, -0.98, 4.38), (1.94, 0.20, 0.24), rot=(0.36, -0.32, 0.0), mat_idx=1)
     for sgn in (-1.0, 1.0):
         t.chain((sgn * 0.92, 0.42, 4.96), (sgn * 1.04, 0.52, 2.86), links=4, width=0.20, tube_r=0.044, mat_idx=1)
-        t.spike((sgn * 0.96, -0.34, 5.10), (sgn * 1.38, -0.44, 5.74), 0.14, segs=4, mat_idx=1)
+        t.spike((sgn * 0.96, -0.34, 5.10), (sgn * 1.48, -0.44, 5.92), 0.18, segs=4, mat_idx=1)
     out["Torso"] = t
 
     sr = MeshBuilder()
     for sx, sz, tx, tz in ((-0.74, 4.56, -1.24, 6.26), (0.0, 4.78, 0.0, 6.88), (0.74, 4.56, 1.24, 6.26)):
-        sr.spike((sx, 0.74, sz), (tx, 1.12, tz), 0.26, segs=4, mat_idx=1)
+        sr.spike((sx, 0.74, sz), (tx, 1.12, tz), 0.28, segs=4, mat_idx=1)
     sr.box((0.0, 0.68, 4.66), (1.96, 0.54, 0.74), mat_idx=1)
     out["ShardRack"] = sr
 
-    # Chest: asymmetric jagged crack cleft
     ch = MeshBuilder(); ch.box((0.28, -1.16, 4.18), (0.20, 0.18, 0.98), rot=(0.32, -0.44, 0.0), mat_idx=0); out["Chest"] = ch
 
-    # Head: BARRED IRON GLAZIER'S CAGE-VISOR (NO hood!)
     hd = MeshBuilder()
     hd.loft([_make_ring((0.0, -0.58, 5.18), 0.48, 0.46, 8), _make_ring((0.0, -0.62, 5.78), 0.54, 0.52, 8), _make_ring((0.0, -0.58, 6.18), 0.36, 0.36, 8)], mat_idx=0)
     for bx in (-0.30, -0.10, 0.10, 0.30):
@@ -544,10 +615,15 @@ def _build_pane_shatterer() -> dict[str, MeshBuilder]:
     hd.torus((0.0, -0.60, 5.42), 0.58, 0.085, major_segs=10, minor_segs=4, mat_idx=1)
     out["Head"] = hd
 
-    la = MeshBuilder(); la.loft([_make_ring((-1.4, -0.34, 5.18), 0.54, 0.48, 8), _make_ring((-1.56, -0.32, 4.68), 0.66, 0.58, 8)], mat_idx=1)
-    la.tube([(-1.4, -0.34, 4.72), (-1.68, -0.62, 3.68), (-1.58, -1.12, 2.94)], [0.36, 0.32, 0.34], segs=6, mat_idx=0); out["LeftArm"] = la
-    ra = MeshBuilder(); ra.loft([_make_ring((1.4, -0.34, 5.18), 0.54, 0.48, 8), _make_ring((1.56, -0.32, 4.68), 0.66, 0.58, 8)], mat_idx=1)
-    ra.tube([(1.4, -0.34, 4.72), (1.68, -0.58, 3.68), (1.56, -1.04, 2.86)], [0.36, 0.32, 0.34], segs=6, mat_idx=0); out["RightArm"] = ra
+    la = MeshBuilder(); la.loft([_make_ring((-1.18, -0.34, 5.12), 0.54, 0.48, 6), _make_ring((-1.56, -0.32, 4.68), 0.66, 0.58, 6)], mat_idx=1)
+    la.tube([(-0.82, -0.34, 4.72), (-1.68, -0.62, 3.68), (-1.58, -1.12, 2.94)], [0.36, 0.32, 0.30], segs=6, mat_idx=0)
+    _add_hand(la, (-1.68, -0.62, 3.68), (-1.58, -1.12, 2.94), scale=1.24)
+    out["LeftArm"] = la
+
+    ra = MeshBuilder(); ra.loft([_make_ring((1.18, -0.34, 5.12), 0.54, 0.48, 6), _make_ring((1.56, -0.32, 4.68), 0.66, 0.58, 6)], mat_idx=1)
+    ra.tube([(0.82, -0.34, 4.72), (1.68, -0.58, 3.68), (1.56, -1.04, 2.86)], [0.36, 0.32, 0.30], segs=6, mat_idx=0)
+    _add_hand(ra, (1.68, -0.58, 3.68), (1.56, -1.04, 2.86), scale=1.24)
+    out["RightArm"] = ra
 
     gm = MeshBuilder()
     gm.tube([(-1.58, -0.44, 3.12), (-1.58, -2.18, 2.52), (-1.58, -3.16, 2.26)], [0.12, 0.11, 0.14], segs=6, mat_idx=1)
@@ -555,8 +631,8 @@ def _build_pane_shatterer() -> dict[str, MeshBuilder]:
     gm.torus((-1.58, -3.28, 2.22), 0.92, 0.09, major_segs=8, minor_segs=4, rot=(0.24, 0.0, 0.0), mat_idx=1)
     gm.chain((-1.58, -2.56, 2.38), (-1.58, -2.72, 1.24), links=3, width=0.18, tube_r=0.036, mat_idx=1)
     out["GlassMaul"] = gm
-    mg = MeshBuilder(); mg.spike((-1.58, -3.88, 2.22), (-1.58, -4.64, 2.22), 0.44, segs=5, mat_idx=0)
-    mg.spike((-2.16, -3.28, 2.22), (-2.64, -3.28, 2.22), 0.28, segs=4, mat_idx=0); out["MaulGlow"] = mg
+    mg = MeshBuilder(); mg.spike((-1.58, -3.88, 2.22), (-1.58, -4.68, 2.22), 0.44, segs=5, mat_idx=0)
+    mg.spike((-2.16, -3.28, 2.22), (-2.68, -3.28, 2.22), 0.28, segs=4, mat_idx=0); out["MaulGlow"] = mg
 
     for pname, sgn, dy in (("LeftLeg", -1.0, -0.22), ("RightLeg", 1.0, 0.22)):
         lg = MeshBuilder(); lg.tube([(sgn * 0.54, dy * 0.3, 2.08), (sgn * 0.68, dy * 0.7, 1.12), (sgn * 0.68, dy, 0.16)], [0.38, 0.32, 0.34], segs=6, mat_idx=0)
@@ -564,20 +640,27 @@ def _build_pane_shatterer() -> dict[str, MeshBuilder]:
     return out
 
 
-# --------------------------- 7. GlassTribune (Elite <=3,500 — Sunburst Diadem, Contrapposto Stride) ---------------------------
+# --------------------------- 7. GlassTribune (Elite — Imperial Stole + Wing-Buttresses, Sunburst Diadem) ---------------------------
 
 def _build_glass_tribune() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
+    # Tall fluted imperial stole + narrow sculpted waist (NO solid barrel, NO belt ring!)
     t.loft([
-        _make_ring((0.0, 0.08, 0.82), 1.34, 0.94, 8, mod=lambda a: 1.0 + 0.10 * math.cos(a * 4.0)),
-        _make_ring((0.0, 0.04, 2.48), 0.92, 0.68, 8),
-        _make_ring((0.0, 0.0, 4.18), 0.88, 0.64, 8),
-        _make_ring((0.0, -0.04, 5.88), 1.24, 0.76, 8),
-        _make_ring((0.0, -0.06, 6.72), 0.88, 0.58, 8),
+        _make_ring((0.0, 0.08, 0.82), 1.32, 0.88, 8, mod=lambda a: 1.0 + 0.12 * math.cos(a * 4.0)),
+        _make_ring((0.0, 0.04, 2.52), 0.76, 0.54, 8),
+        _make_ring((0.0, 0.0, 4.18), 0.68, 0.50, 8),
+        _make_ring((0.0, -0.04, 5.88), 1.28, 0.72, 8),
+        _make_ring((0.0, -0.06, 6.72), 0.96, 0.56, 8),
     ], mat_idx=0)
-    t.torus((0.0, 0.0, 3.74), 0.90, 0.13, major_segs=10, minor_segs=4, mat_idx=1)
-    t.torus((0.0, -0.06, 6.56), 0.94, 0.14, major_segs=10, minor_segs=4, mat_idx=1)
+    # Layered split imperial tabard plates front & back
+    for sy in (-0.74, 0.74):
+        t.box((0.0, sy, 2.86), (0.76, 0.14, 3.04), taper_top=(0.68, 0.90), mat_idx=1)
+    # Cathedral shoulder wing-buttresses
+    for sgn in (-1.0, 1.0):
+        t.spike((sgn * 1.02, 0.12, 5.86), (sgn * 1.92, 0.38, 7.22), 0.24, segs=4, mat_idx=1)
+        t.box((sgn * 0.96, -0.28, 6.08), (0.34, 0.62, 0.98), rot=(0.0, sgn * 0.28, 0.0), mat_idx=1)
+    t.torus((0.0, -0.06, 6.56), 0.98, 0.14, major_segs=10, minor_segs=4, mat_idx=1)
     out["Torso"] = t
 
     tf = MeshBuilder()
@@ -590,22 +673,26 @@ def _build_glass_tribune() -> dict[str, MeshBuilder]:
     for gname, gx, gz in (("LeftFinGlow", -1.32, 7.68), ("CenterFinGlow", 0.0, 8.86), ("RightFinGlow", 1.32, 7.68)):
         out[gname] = MeshBuilder(); out[gname].spike((gx, 1.10, gz - 0.18), (gx * 1.16, 1.10, gz + 0.58), 0.20, segs=4, mat_idx=0)
 
-    # Chest: recessed gothic lancet slit
     ch = MeshBuilder(); ch.box((0.0, -0.78, 5.02), (0.28, 0.18, 1.24), taper_top=(0.55, 0.90), mat_idx=0); out["Chest"] = ch
 
-    # Head: SOARING BROKEN-GLASS SUNBURST DIADEM (NO hood!)
     hd = MeshBuilder()
     hd.loft([_make_ring((0.0, -0.06, 6.82), 0.44, 0.44, 8), _make_ring((0.0, -0.08, 7.42), 0.48, 0.48, 8)], mat_idx=0)
     hd.torus((0.0, -0.06, 7.52), 0.56, 0.08, major_segs=10, minor_segs=4, mat_idx=1)
     for k in range(7):
         a = -math.pi * 0.1 + k * (math.pi * 1.2 / 6.0)
-        hd.spike((0.50 * math.cos(a), -0.06, 7.52 + 0.42 * math.sin(a)), (1.16 * math.cos(a), -0.06, 7.52 + 1.18 * math.sin(a)), 0.11, segs=4, mat_idx=1)
+        hd.spike((0.50 * math.cos(a), -0.06, 7.52 + 0.42 * math.sin(a)), (1.18 * math.cos(a), -0.06, 7.52 + 1.22 * math.sin(a)), 0.12, segs=4, mat_idx=1)
     out["Head"] = hd
 
-    la = MeshBuilder(); la.loft([_make_ring((-1.7, 0.0, 6.72), 0.50, 0.44, 8), _make_ring((-1.88, 0.0, 6.26), 0.62, 0.54, 8)], mat_idx=1)
-    la.tube([(-1.7, 0.0, 6.28), (-1.94, -0.28, 5.18), (-1.84, -0.84, 4.58)], [0.32, 0.28, 0.26], segs=6, mat_idx=0); out["LeftArm"] = la
-    ra = MeshBuilder(); ra.loft([_make_ring((1.7, 0.0, 6.72), 0.50, 0.44, 8), _make_ring((1.88, 0.0, 6.26), 0.62, 0.54, 8)], mat_idx=1)
-    ra.tube([(1.7, 0.0, 6.28), (1.94, -0.20, 5.26), (1.82, -0.74, 4.92)], [0.32, 0.28, 0.26], segs=6, mat_idx=0); out["RightArm"] = ra
+    # Solidly socketed arms embedded deeply inside torso + cuffed gauntlets!
+    la = MeshBuilder(); la.loft([_make_ring((-1.18, 0.0, 6.56), 0.50, 0.44, 6), _make_ring((-1.72, 0.0, 6.18), 0.62, 0.54, 6)], mat_idx=1)
+    la.tube([(-0.82, 0.0, 6.24), (-1.94, -0.28, 5.18), (-1.84, -0.84, 4.58)], [0.34, 0.28, 0.24], segs=6, mat_idx=0)
+    _add_hand(la, (-1.94, -0.28, 5.18), (-1.84, -0.84, 4.58), scale=1.18)
+    out["LeftArm"] = la
+
+    ra = MeshBuilder(); ra.loft([_make_ring((1.18, 0.0, 6.56), 0.50, 0.44, 6), _make_ring((1.72, 0.0, 6.18), 0.62, 0.54, 6)], mat_idx=1)
+    ra.tube([(0.82, 0.0, 6.24), (1.94, -0.20, 5.26), (1.82, -0.74, 4.92)], [0.34, 0.28, 0.24], segs=6, mat_idx=0)
+    _add_hand(ra, (1.94, -0.20, 5.26), (1.82, -0.74, 4.92), scale=1.18)
+    out["RightArm"] = ra
 
     tg = MeshBuilder()
     tg.tube([(-1.84, -0.84, 0.68), (-1.84, -0.84, 4.58), (-1.84, -0.84, 7.64)], [0.11, 0.11, 0.13], segs=6, mat_idx=1)
@@ -644,65 +731,65 @@ class EnemySpec:
 
 
 ENEMY_SPECS: dict[str, EnemySpec] = {
-    "mirror_duelist": EnemySpec("mirror_duelist", "MirrorDuelist", False, {"main": "#6F4E62", "trim": "#BFAEC8", "chest": "#E04A7A"}, (
+    "mirror_duelist": EnemySpec("mirror_duelist", "MirrorDuelist", False, {"main": "#C21F3E", "trim": "#DDE6F4", "chest": "#E31E4A"}, (
         PartSpec("Torso", "Torso", (0.0, 0.0, 3.92), True), PartSpec("Head", "Head", (0.0, -0.04, 5.54), True),
         PartSpec("LeftArm", "LeftArm", (-1.12, 0.0, 5.12), True), PartSpec("RightArm", "RightArm", (1.12, 0.0, 5.12), True),
         PartSpec("LeftLeg", "LeftLeg", (-0.4, 0.0, 2.02), True), PartSpec("RightLeg", "RightLeg", (0.4, 0.0, 2.02), True),
         PartSpec("MirrorMantle", "Torso", (-0.18, 0.92, 4.3), True), PartSpec("MirrorBlade", "LeftArm", (-1.12, 0.0, 5.12), True),
-        PartSpec("Chest", "Torso", (0.0, -0.54, 4.08), False, emissive=True, resting_color_hex="#E04A7A"),
+        PartSpec("Chest", "Torso", (0.0, -0.54, 4.08), False, emissive=True, resting_color_hex="#E31E4A"),
         PartSpec("BladeGlow", "LeftArm", (-1.12, 0.0, 5.12), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
-    ), {"MirrorLunge": "Wide fencing thrust flashing rose #E04A7A blade."}, _build_mirror_duelist),
-    "shard_lancer": EnemySpec("shard_lancer", "ShardLancer", False, {"main": "#694B5F", "trim": "#C2B2CC", "chest": "#E04A7A"}, (
+    ), {"MirrorLunge": "Wide fencing thrust flashing crimson #E31E4A blade."}, _build_mirror_duelist),
+    "shard_lancer": EnemySpec("shard_lancer", "ShardLancer", False, {"main": "#B81D38", "trim": "#E2EAF6", "chest": "#E31E4A"}, (
         PartSpec("Torso", "Torso", (0.0, 0.0, 3.82), True), PartSpec("Head", "Head", (0.0, -0.04, 5.37), True),
         PartSpec("LeftArm", "LeftArm", (-1.06, 0.0, 5.04), True), PartSpec("RightArm", "RightArm", (1.06, 0.0, 5.04), True),
         PartSpec("LeftLeg", "LeftLeg", (-0.36, 0.0, 1.72), True), PartSpec("RightLeg", "RightLeg", (0.36, 0.0, 1.72), True),
         PartSpec("PrismHalo", "Torso", (0.0, 0.92, 5.44), True), PartSpec("RefractionLance", "LeftArm", (-1.06, 0.0, 5.04), True),
-        PartSpec("Chest", "Torso", (0.0, -0.5, 3.94), False, emissive=True, resting_color_hex="#E04A7A"),
+        PartSpec("Chest", "Torso", (0.0, -0.5, 3.94), False, emissive=True, resting_color_hex="#E31E4A"),
         PartSpec("LanceGlow", "LeftArm", (-1.06, 0.0, 5.04), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
         PartSpec("HaloGlow", "Torso", (0.0, 0.92, 5.44), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
     ), {"PrismThrust": "Long refraction lance lunge."}, _build_shard_lancer),
-    "crimson_veil": EnemySpec("crimson_veil", "CrimsonVeil", False, {"main": "#74495C", "trim": "#C4B0C6", "chest": "#E04A7A"}, (
+    "crimson_veil": EnemySpec("crimson_veil", "CrimsonVeil", False, {"main": "#CC2141", "trim": "#DAE3F2", "chest": "#E31E4A"}, (
         PartSpec("Torso", "Torso", (0.0, 0.0, 3.42), True), PartSpec("Head", "Head", (0.0, -0.04, 4.83), True),
         PartSpec("LeftArm", "LeftArm", (-1.0, 0.0, 4.64), True), PartSpec("RightArm", "RightArm", (1.0, 0.0, 4.64), True),
         PartSpec("LeftLeg", "LeftLeg", (-0.34, 0.0, 1.76), True), PartSpec("RightLeg", "RightLeg", (0.34, 0.0, 1.76), True),
         PartSpec("VeilRibbons", "Torso", (0.0, 0.84, 3.68), True),
         PartSpec("LeftDagger", "LeftArm", (-1.0, 0.0, 4.64), True), PartSpec("RightDagger", "RightArm", (1.0, 0.0, 4.64), True),
-        PartSpec("Chest", "Torso", (0.0, -0.48, 3.54), False, emissive=True, resting_color_hex="#E04A7A"),
+        PartSpec("Chest", "Torso", (0.0, -0.48, 3.54), False, emissive=True, resting_color_hex="#E31E4A"),
         PartSpec("LeftDaggerGlow", "LeftArm", (-1.0, 0.0, 4.64), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
         PartSpec("RightDaggerGlow", "RightArm", (1.0, 0.0, 4.64), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
-    ), {"VeilCross": "Twin crouching crimson #E04A7A dagger cross."}, _build_crimson_veil),
-    "prism_aegis": EnemySpec("prism_aegis", "PrismAegis", False, {"main": "#624C64", "trim": "#B9ABC6", "chest": "#E04A7A"}, (
+    ), {"VeilCross": "Twin crouching crimson #E31E4A dagger cross."}, _build_crimson_veil),
+    "prism_aegis": EnemySpec("prism_aegis", "PrismAegis", False, {"main": "#B61C3A", "trim": "#DCE6F5", "chest": "#E31E4A"}, (
         PartSpec("Torso", "Torso", (0.0, 0.0, 4.18), True), PartSpec("Head", "Head", (0.0, -0.06, 5.8), True),
         PartSpec("LeftArm", "LeftArm", (-1.42, 0.0, 5.52), True), PartSpec("RightArm", "RightArm", (1.42, 0.0, 5.52), True),
         PartSpec("LeftLeg", "LeftLeg", (-0.56, 0.0, 2.22), True), PartSpec("RightLeg", "RightLeg", (0.56, 0.0, 2.22), True),
         PartSpec("AegisShield", "RightArm", (1.42, 0.0, 5.52), True), PartSpec("FacetBaton", "LeftArm", (-1.42, 0.0, 5.52), True),
-        PartSpec("Chest", "Torso", (0.0, -0.64, 4.26), False, emissive=True, resting_color_hex="#E04A7A"),
+        PartSpec("Chest", "Torso", (0.0, -0.64, 4.26), False, emissive=True, resting_color_hex="#E31E4A"),
         PartSpec("ShieldGlow", "RightArm", (1.42, 0.0, 5.52), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
         PartSpec("BatonGlow", "LeftArm", (-1.42, 0.0, 5.52), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
     ), {"AegisBash": "Braced hexagonal shield bash."}, _build_prism_aegis),
-    "echo_cantor": EnemySpec("echo_cantor", "EchoCantor", False, {"main": "#6B4E6B", "trim": "#C7B6CF", "chest": "#E04A7A"}, (
+    "echo_cantor": EnemySpec("echo_cantor", "EchoCantor", False, {"main": "#BF1E3D", "trim": "#E6EEF8", "chest": "#E31E4A"}, (
         PartSpec("Torso", "Torso", (0.0, 0.0, 3.58), True), PartSpec("Head", "Head", (0.0, -0.04, 5.15), True),
         PartSpec("LeftArm", "LeftArm", (-0.96, 0.0, 4.82), True), PartSpec("RightArm", "RightArm", (0.96, 0.0, 4.82), True),
         PartSpec("LeftLeg", "LeftLeg", (-0.32, 0.0, 1.64), True), PartSpec("RightLeg", "RightLeg", (0.32, 0.0, 1.64), True),
         PartSpec("EchoTines", "Torso", (0.0, 0.88, 4.88), True),
-        PartSpec("Chest", "Torso", (0.0, -0.5, 3.66), False, emissive=True, resting_color_hex="#E04A7A"),
+        PartSpec("Chest", "Torso", (0.0, -0.5, 3.66), False, emissive=True, resting_color_hex="#E31E4A"),
         PartSpec("LeftTineGlow", "Torso", (-1.04, 0.88, 5.42), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
         PartSpec("RightTineGlow", "Torso", (1.04, 0.88, 5.42), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
-    ), {"EchoRing": "Tuning-fork harmonic rose #E04A7A ring."}, _build_echo_cantor),
-    "pane_shatterer": EnemySpec("pane_shatterer", "PaneShatterer", False, {"main": "#5F495A", "trim": "#B5A5BC", "chest": "#E04A7A"}, (
+    ), {"EchoRing": "Tuning-fork harmonic crimson #E31E4A ring."}, _build_echo_cantor),
+    "pane_shatterer": EnemySpec("pane_shatterer", "PaneShatterer", False, {"main": "#B61D39", "trim": "#D2DCEB", "chest": "#E31E4A"}, (
         PartSpec("Torso", "Torso", (0.0, 0.0, 3.96), True), PartSpec("Head", "Head", (0.0, -0.06, 5.53), True),
         PartSpec("LeftArm", "LeftArm", (-1.4, 0.0, 5.26), True), PartSpec("RightArm", "RightArm", (1.4, 0.0, 5.26), True),
         PartSpec("LeftLeg", "LeftLeg", (-0.54, 0.0, 2.06), True), PartSpec("RightLeg", "RightLeg", (0.54, 0.0, 2.06), True),
         PartSpec("ShardRack", "Torso", (0.0, 1.0, 4.95), True), PartSpec("GlassMaul", "LeftArm", (-1.4, 0.0, 5.26), True),
-        PartSpec("Chest", "Torso", (0.0, -0.62, 4.04), False, emissive=True, resting_color_hex="#E04A7A"),
+        PartSpec("Chest", "Torso", (0.0, -0.62, 4.04), False, emissive=True, resting_color_hex="#E31E4A"),
         PartSpec("MaulGlow", "LeftArm", (-1.4, 0.0, 5.26), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
     ), {"PaneCrush": "Hunched colossal glass maul slam."}, _build_pane_shatterer),
-    "glass_tribune": EnemySpec("glass_tribune", "GlassTribune", True, {"main": "#6A4B63", "trim": "#C9B7D4", "chest": "#E04A7A"}, (
+    "glass_tribune": EnemySpec("glass_tribune", "GlassTribune", True, {"main": "#C61F3E", "trim": "#E6EEF8", "chest": "#E31E4A"}, (
         PartSpec("Torso", "Torso", (0.0, 0.0, 4.86), True), PartSpec("Head", "Head", (0.0, -0.06, 7.0), True),
         PartSpec("LeftArm", "LeftArm", (-1.7, 0.0, 6.6), True), PartSpec("RightArm", "RightArm", (1.7, 0.0, 6.6), True),
         PartSpec("LeftLeg", "LeftLeg", (-0.68, 0.0, 2.6), True), PartSpec("RightLeg", "RightLeg", (0.68, 0.0, 2.6), True),
         PartSpec("TribuneFins", "Torso", (0.0, 1.1, 6.1), True), PartSpec("TribuneGlaive", "LeftArm", (-1.7, 0.0, 6.6), True),
-        PartSpec("Chest", "Torso", (0.0, -0.72, 5.02), False, emissive=True, resting_color_hex="#E04A7A"),
+        PartSpec("Chest", "Torso", (0.0, -0.72, 5.02), False, emissive=True, resting_color_hex="#E31E4A"),
         PartSpec("LeftFinGlow", "Torso", (-1.32, 1.1, 6.5), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
         PartSpec("CenterFinGlow", "Torso", (0.0, 1.1, 6.96), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
         PartSpec("RightFinGlow", "Torso", (1.32, 1.1, 6.5), False, glow_slot="strike", resting_color_hex="#FFFFFF"),
@@ -753,13 +840,29 @@ def generate_texture_pngs(enemy_id: str, size: int = 256, seed: int = 2026) -> d
         v = (y + 0.5) / size; ma, mr, ta, tr = bytearray(), bytearray(), bytearray(), bytearray()
         for x in range(size):
             u = (x + 0.5) / size; n1, n2 = _fbm(u, v, 8, 3, so), _fbm(u, v, 16, 2, so + 97)
-            wave = 0.08 * math.sin(2.0 * math.pi * (u * 2.0 + n1 * 0.25)) * math.cos(2.0 * math.pi * v * 2.0)
-            sh = 0.90 + (n1 - 0.5) * 0.78 + max(0.0, n2 - 0.5) * 0.44 + wave
-            ma.extend((_clamp_u8(c_main[0] * sh + 8.0), _clamp_u8(c_main[1] * sh + 7.0), _clamp_u8(c_main[2] * sh + 9.0)))
-            rg0 = _clamp_u8(146 + 72 * (1.0 - n1)); mr.extend((rg0, rg0, rg0))
-            ts = 0.90 + 0.54 * (n2 - 0.15) + wave * 0.9
-            ta.extend((_clamp_u8(c_trim[0] * ts + 6.0), _clamp_u8(c_trim[1] * ts + 6.0), _clamp_u8(c_trim[2] * ts + 6.0)))
-            rg1 = _clamp_u8(102 + 70 * (1.0 - n2)); tr.extend((rg1, rg1, rg1))
+            # Crisp diagonal glass-facet specular bands + shard edge seams (tile-seamless integer freq!)
+            diag = (u * 2.0 + v * 2.0 + (n1 - 0.5) * 0.16) % 1.0
+            facet = 1.0 if diag < 0.18 else (0.45 if diag < 0.24 else 0.0)
+            glint = max(0.0, math.sin(2.0 * math.pi * (u * 2.0 - v * 2.0 + n2 * 0.08))) ** 6
+            sh = 0.88 + (n1 - 0.5) * 0.36 + facet * 0.24 + glint * 0.18
+            ma.extend((
+                _clamp_u8(c_main[0] * sh + 34.0 * facet + 22.0 * glint),
+                _clamp_u8(c_main[1] * sh + 16.0 * facet + 18.0 * glint),
+                _clamp_u8(c_main[2] * sh + 20.0 * facet + 20.0 * glint),
+            ))
+            # Ruby-lacquer glass roughness: glossy bands vs slightly frosted edges
+            rg0 = _clamp_u8(92 + 54 * (1.0 - n1) - 36 * facet)
+            mr.extend((rg0, rg0, rg0))
+            # Bright pale silvered-mirror trim with sharp specular facet reflections
+            ts = 0.90 + 0.20 * (n2 - 0.5) + facet * 0.16 + glint * 0.12
+            ta.extend((
+                _clamp_u8(c_trim[0] * ts + 14.0 * facet),
+                _clamp_u8(c_trim[1] * ts + 16.0 * facet),
+                _clamp_u8(c_trim[2] * ts + 20.0 * facet),
+            ))
+            # Mirror trim roughness: glossy low roughness (32..96) with std >= 8.0
+            rg1 = _clamp_u8(78 - 34 * facet + 28 * (1.0 - n2))
+            tr.extend((rg1, rg1, rg1))
         rma.append(bytes(ma)); rmr.append(bytes(mr)); rta.append(bytes(ta)); rtr.append(bytes(tr))
     return {
         f"{enemy_id}_main_albedo.png": _encode_png_rgb(size, size, rma),
@@ -832,7 +935,7 @@ def _generate_one(enemy_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     cm = bpy.data.materials.new(f"{enemy_id}_chest"); cm.use_nodes = True; cb = cm.node_tree.nodes.get("Principled BSDF")
     cb.inputs["Base Color"].default_value = _hex_rgba(spec.palette["chest"]); cb.inputs["Emission Color"].default_value = _hex_rgba(spec.palette["chest"]); cb.inputs["Emission Strength"].default_value = 3.8
     gm = bpy.data.materials.new(f"{enemy_id}_tell_glow"); gm.use_nodes = True; gm.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    mats = {"main": tmat(f"{enemy_id}_main", td / f"{enemy_id}_main_albedo.png", td / f"{enemy_id}_main_roughness.png", 0.24), "trim": tmat(f"{enemy_id}_trim", td / f"{enemy_id}_trim_albedo.png", td / f"{enemy_id}_trim_roughness.png", 0.48), "chest": cm, "glow": gm}
+    mats = {"main": tmat(f"{enemy_id}_main", td / f"{enemy_id}_main_albedo.png", td / f"{enemy_id}_main_roughness.png", 0.22), "trim": tmat(f"{enemy_id}_trim", td / f"{enemy_id}_trim_albedo.png", td / f"{enemy_id}_trim_roughness.png", 0.60), "chest": cm, "glow": gm}
     col = bpy.data.collections.new(enemy_id); bpy.context.scene.collection.children.link(col)
     meshes = build_enemy_meshes(enemy_id); objs = []
     for p in spec.parts:
