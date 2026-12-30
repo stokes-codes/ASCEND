@@ -1,7 +1,7 @@
 --!strict
 -- Covers the server's plain room of Floors 2 to 5 with the uploaded one, on this screen only, and sets its light.
 -- While a room is still loading, or if it never does, the plain room stays visible and the fight is the same.
--- It also keeps the camera inside the room on every floor.
+-- It also keeps the camera inside the room on every floor, and looks through a pillar that hides the player.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,6 +14,7 @@ local FloorRooms = require(Art.FloorRooms)
 local RoomArrival = require(Art.RoomArrival)
 local RoomCamera = require(Art.RoomCamera)
 local RoomDresser = require(Art.RoomDresser)
+local SeeThrough = require(Art.SeeThrough)
 local StalkerSkin = require(Art.StalkerSkin)
 
 local REMOTE_TIMEOUT = 10
@@ -33,6 +34,8 @@ local function new()
     -- Where the camera may be, once the room's walls are here.
     local limits: RoomCamera.Box? = nil
     local measuring: RBXScriptConnection? = nil
+    -- The pillars and crates of a mixed room.
+    local screens: { RoomDresser.Screen } = {}
     -- What the light was before, to put back in the Sanctuary.
     local undo: { () -> () } = {}
 
@@ -93,6 +96,7 @@ local function new()
             measuring = nil
         end
         limits = nil
+        screens = {}
         FloorRooms.hide()
         for index = #undo, 1, -1 do
             undo[index]()
@@ -150,10 +154,24 @@ local function new()
         measure()
     end
 
+    -- What stands in front of the player is seen through until it is out of the way, or a cutscene has the camera.
+    local function stepScreens(head: vector, eye: vector?, seconds: number)
+        for _, screen in screens do
+            local shown = SeeThrough.fade(screen.shown, eye ~= nil and SeeThrough.isBetween(screen.block, head, eye), seconds)
+            if shown ~= screen.shown then
+                screen.shown = shown
+                for _, part in screen.parts do
+                    part.LocalTransparencyModifier = shown
+                end
+            end
+        end
+    end
+
     -- Right after Roblox placed the camera. Cutscenes and the gate use a camera of their own.
-    local function stepCamera()
+    local function stepCamera(seconds: number)
         local camera = Workspace.CurrentCamera
         if not limits or not camera or camera.CameraType ~= Enum.CameraType.Custom then
+            stepScreens(vector.zero, nil, seconds)
             return
         end
         local eye = camera.CFrame.Position
@@ -161,6 +179,7 @@ local function new()
         if kept ~= eye then
             camera.CFrame = camera.CFrame.Rotation + kept
         end
+        stepScreens(camera.Focus.Position :: any, kept, seconds)
     end
 
     local function enter(encounterId: string, floorNumber: number)
@@ -191,7 +210,7 @@ local function new()
             setLight(ambient, haze)
             RoomDresser.light(room)
             if RoomDresser.load(number) and room.Parent and current == encounterId then
-                RoomDresser.show(room, number)
+                screens = RoomDresser.show(room, number)
             end
         end
         -- Get the next one ready during this fight.

@@ -93,7 +93,7 @@ local function loadSingle(number: number, name: string): MeshPart?
         textured[number] = textured[number] or loadTextures(floor)
         local part = if textured[number] then loadPiece(floor, floor.pieces[name]) else nil
         if part then
-            -- The blocks behind it stop the camera.
+            -- Walls keep their blocks, which stop the camera. Pillars and crates are seen through (SeeThrough).
             part.CanCollide, part.CanQuery = false, false
             single[key] = part
         end

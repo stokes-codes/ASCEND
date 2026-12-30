@@ -4,6 +4,10 @@
 local FloorLayout = require(script.Parent.FloorLayout)
 local FloorRooms = require(script.Parent.FloorRooms)
 local RoomDress = require(script.Parent.RoomDress)
+local SeeThrough = require(script.Parent.SeeThrough)
+
+-- A pillar or crate with everything that is drawn for it.
+export type Screen = { block: SeeThrough.Block, parts: { MeshPart }, shown: number }
 
 local AT_ONCE = 8
 -- How far the pieces turn from their own color to that of the mood.
@@ -63,7 +67,9 @@ local function light(room: Model)
     lamps.Parent = room
 end
 
-local function show(room: Model, floor: number)
+-- Returns what can stand between the camera and the player. Roblox's camera does not see the hidden blocks behind it.
+local function show(room: Model, floor: number): { Screen }
+    local screens: { Screen } = {}
     local solids, blocks = {}, {} :: { [string]: BasePart }
     local middle = room:GetPivot()
     for _, block in room:GetChildren() do
@@ -88,6 +94,7 @@ local function show(room: Model, floor: number)
             else Vector3.new(item.scale[1], item.scale[2], item.scale[3])
         local at = middle * CFrame.new(item.at[1], item.at[2], item.at[3])
             * CFrame.Angles(0, math.rad(item.turn - (if sideways then 90 else 0)), 0)
+        local parts: { MeshPart } = {}
         for _, name in item.pieces do
             local template = FloorRooms.loadSingle(item.floor, name)
             if template then
@@ -100,7 +107,15 @@ local function show(room: Model, floor: number)
                     surface.Color = tint
                 end
                 part.Parent = dress
+                table.insert(parts, part)
             end
+        end
+        if item.kind == "Pillar" or item.kind == "Cover" then
+            local block = blocks[item.on]
+            local _, turn = block.CFrame:ToOrientation()
+            table.insert(screens, {
+                block = { at = block.Position :: any, half = (block.Size / 2) :: any, turn = math.deg(turn) }, parts = parts, shown = 0,
+            })
         end
     end
     dress.Parent = room
@@ -114,6 +129,7 @@ local function show(room: Model, floor: number)
             block.CastShadow = false
         end
     end
+    return screens
 end
 
 return table.freeze({ load = load, light = light, show = show })

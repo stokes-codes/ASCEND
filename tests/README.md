@@ -60,6 +60,7 @@ luau tests/skill_look.luau
 luau tests/hero_models.luau
 luau tests/floor_rooms.luau
 luau tests/room_camera.luau
+luau tests/see_through.luau
 luau tests/portal_look.luau
 luau tests/gate_layout.luau
 luau tests/vault.luau
