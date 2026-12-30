@@ -76,4 +76,14 @@ for name, info in Depths do
     check(info.prefix ~= nil, name)
 end
 check(shapes == 17, `{shapes} attacks`)
+-- A warning nobody can see is an unfair hit: each of their attacks is drawn, and so is any attack without a look of its own.
+local DepthsTells = require("../src/client/Effects/DepthsTells") :: any
+local attacks, rings, plain = DepthsTells.make({})
+check(type(plain) == "function", "an attack without a look is marked plainly")
+for name in BODIES do
+    for _, move in Depths[name].moves do
+        check(type(attacks[move.id]) == "function", `{move.id} has no warning on screen`)
+        check(move.shape ~= "Circle" or type(rings[move.id]) == "function", `{move.id} has no ring`)
+    end
+end
 print(`Depths body checks passed ({count})`)

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local CombatEffects = require(script.Parent.CombatEffects)
+local DepthsTells = require(script.Parent.DepthsTells)
 local EffectKit = require(script.Parent.EffectKit)
 local EnemyClips = require(script.Parent.EnemyClips)
 local EnemyShapes = require(script.Parent.EnemyShapes)
@@ -553,6 +554,16 @@ local function open(name: string, main: Color3, core: any): EffectKit.Scene
     return scene
 end
 
+local depthsAttacks, depthsRings, plain = DepthsTells.make({
+    shapes = EnemyShapes, effects = EffectKit, charge = charge, dust = dust, quake = quake, ahead = ahead, streak = streak,
+})
+for name, draw in depthsAttacks do
+    ATTACKS[name] = draw :: any
+end
+for name, draw in depthsRings do
+    RINGS[name] = draw :: any
+end
+
 local function begin(act: Act, draw: Drawing): Act
     act.show, act.strike = draw(act)
     return act
@@ -584,7 +595,7 @@ end
 -- A new attack of an enemy, if there is one.
 local function newAct(model: Model, warnedAt: number): Act?
     local name, frame = model:GetAttribute("Tell"), model:GetAttribute("TellFrame")
-    local draw = if type(name) == "string" then ATTACKS[name] else nil
+    local draw = if type(name) == "string" then ATTACKS[name] or (if name ~= "" then plain :: any else nil) else nil
     local color = model:GetAttribute("TellColor")
     if not draw or typeof(frame) ~= "CFrame" or typeof(color) ~= "Color3" then
         return nil
