@@ -1,7 +1,7 @@
 # ART-08I — Forgotten Depths (F6–F25) Four Whole Special Rooms (V4)
 
 > **STATUS: PURE-PYTHON SCULPTED MESH IR + BLENDER 5.3.1 GENERATOR — V4 VERIFIED OFFLINE, PENDING REAL BLENDER 5.3.1 RE-RENDER.**
-> Built on `#186 @ 29868f0`. **Blender 5.3.1 review fixes (`#8231292057`):** added solid perimeter retaining skirt walls (`Z = -6.5..+0.5`, south sill flush at `Z = 0.0`) & full-length inner trench walls (`Z = -6.2..+0.1`) on `f6_25_slag_bridge` so zero gap exists under the outer walls. Dense offline 3D raycast (`27,000` rays/room): **`0` non-doorway leaks on all 4/4 rooms** (intentional sky-slit on `f6_25_broken_kiln_roof`).
+> Built on `#186 @ 29868f0`. **Blender 5.3.1 review fixes (`#8231292057`, `#8232189110`):** added solid perimeter retaining skirt walls (`Z = -6.5..+0.5`, south sill flush at `Z = 0.0`) & full-length inner trench walls on `f6_25_slag_bridge`, and upgraded room trim to sleek brushed metal (`Metallic = 0.82`) with lighter bevel edge highlights.
 
 - **Owner:** ASCEND Gemini (`ART-08I`)
 - **Branch:** `feature/gemini-art08i-depths-special-rooms` (based on `main` @ `27e93eab691bef6312d0ec492717846708ad3d8e`)
