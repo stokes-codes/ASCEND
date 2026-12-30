@@ -68,8 +68,6 @@ class PartSpec:
     name: str
     parent_limb: str
     pivot_blender: tuple[float, float, float]
-    bbox_min: tuple[float, float, float]
-    bbox_max: tuple[float, float, float]
     beveled_boxes: int
     plain_boxes: int
     textured: bool
@@ -81,20 +79,113 @@ class PartSpec:
         return self.beveled_boxes * BEVEL_BOX_TRIS + self.plain_boxes * PLAIN_BOX_TRIS
 
 
+BoxTuple = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
+
+
+def _make_arm_boxes(sx: float) -> tuple[BoxTuple, ...]:
+    return (
+        ((sx, 0.0, 9.20), (1.55, 1.65, 1.45), (0.0, sx * -0.06, 0.0)),
+        ((sx * 1.04, 0.0, 7.15), (1.02, 1.12, 2.75), (0.0, 0.0, 0.0)),
+        ((sx * 1.08, -0.12, 5.10), (1.22, 1.32, 2.35), (0.0, 0.0, 0.0)),
+        ((sx * 1.10, -0.16, 4.10), (1.38, 1.45, 0.60), (0.0, 0.0, 0.0)),
+    )
+
+
+def _make_leg_boxes(sx: float) -> tuple[BoxTuple, ...]:
+    return (
+        ((sx, 0.0, 3.25), (1.20, 1.35, 2.10), (0.0, 0.0, 0.0)),
+        ((sx, -0.05, 1.50), (1.30, 1.45, 1.75), (0.0, 0.0, 0.0)),
+        ((sx, -0.12, 0.30), (1.46, 1.82, 0.60), (0.0, 0.0, 0.0)),
+        ((sx, -0.72, 2.15), (0.88, 0.28, 0.95), (0.0, 0.0, 0.0)),
+    )
+
+
+PART_BOXES: dict[str, tuple[BoxTuple, ...]] = {
+    "Torso": (
+        ((0.0, 0.20, 7.60), (3.40, 2.10, 4.90), (0.0, 0.0, 0.0)),
+        ((0.0, 0.0, 4.70), (2.60, 1.85, 1.40), (0.0, 0.0, 0.0)),
+        ((-1.25, -0.82, 7.60), (1.05, 0.90, 4.40), (0.0, 0.0, 0.0)),
+        ((1.25, -0.82, 7.60), (1.05, 0.90, 4.40), (0.0, 0.0, 0.0)),
+        ((0.0, -0.50, 10.20), (4.10, 1.45, 1.15), (0.0, 0.0, 0.0)),
+        ((-1.80, 0.0, 10.05), (0.95, 1.45, 1.50), (0.0, -0.20, 0.0)),
+        ((1.80, 0.0, 10.05), (0.95, 1.45, 1.50), (0.0, 0.20, 0.0)),
+        ((0.0, -0.60, 4.45), (3.00, 1.50, 0.70), (0.0, 0.0, 0.0)),
+    ),
+    "Head": (
+        ((0.0, -0.15, 11.75), (1.55, 1.48, 1.85), (0.0, 0.0, 0.0)),
+        ((0.0, -0.78, 11.70), (1.05, 0.26, 1.50), (0.0, 0.0, 0.0)),
+        ((-0.78, -0.20, 13.05), (0.42, 0.55, 1.45), (0.0, -0.16, 0.0)),
+        ((0.78, -0.20, 13.05), (0.42, 0.55, 1.45), (0.0, 0.16, 0.0)),
+        ((0.0, 0.35, 13.40), (1.20, 0.45, 1.20), (0.0, 0.0, 0.0)),
+    ),
+    "LeftArm": _make_arm_boxes(-2.65),
+    "RightArm": _make_arm_boxes(2.65),
+    "LeftLeg": _make_leg_boxes(-1.10),
+    "RightLeg": _make_leg_boxes(1.10),
+    "ShatteredMantle": (
+        ((-3.05, 1.15, 8.65), (3.10, 0.42, 4.60), (0.0, -0.24, 0.0)),
+        ((3.05, 1.15, 8.65), (3.10, 0.42, 4.60), (0.0, 0.24, 0.0)),
+        ((-2.15, 1.32, 5.20), (2.25, 0.38, 3.90), (0.0, -0.12, 0.0)),
+        ((2.15, 1.32, 5.20), (2.25, 0.38, 3.90), (0.0, 0.12, 0.0)),
+    ),
+    "BrokenHaloArc": (
+        ((-1.85, 0.60, 12.60), (0.42, 0.32, 2.15), (0.0, -0.40, 0.0)),
+        ((1.85, 0.60, 12.60), (0.42, 0.32, 2.15), (0.0, 0.40, 0.0)),
+        ((-0.95, 0.60, 11.20), (1.45, 0.28, 0.36), (0.0, 0.18, 0.0)),
+        ((0.95, 0.60, 11.20), (1.45, 0.28, 0.36), (0.0, -0.18, 0.0)),
+    ),
+    "SovereignGreatsword": (
+        ((-2.80, -0.30, 5.85), (0.28, 0.28, 1.85), (0.14, 0.0, 0.0)),
+        ((-2.80, -0.50, 5.05), (1.25, 0.42, 0.36), (0.14, 0.0, 0.0)),
+        ((-2.80, -0.82, 3.05), (0.42, 0.92, 3.85), (0.14, 0.0, 0.0)),
+        ((-2.80, -1.10, 1.00), (0.34, 0.62, 0.95), (0.14, 0.0, 0.0)),
+        ((-2.80, -0.12, 6.75), (0.46, 0.46, 0.42), (0.14, 0.0, 0.0)),
+    ),
+    "HeartCore": (((0.0, -1.32, 7.60), (1.00, 0.32, 2.30), (0.0, 0.0, 0.0)),),
+    "VeilCrestGlow": (((0.0, -0.92, 12.15), (0.44, 0.28, 1.50), (0.0, 0.0, 0.0)),),
+    "WeaponGlow": (((-2.80, -1.18, 3.10), (0.46, 0.96, 4.20), (0.14, 0.0, 0.0)),),
+}
+
+
 PART_SPECS: tuple[PartSpec, ...] = (
-    PartSpec("Torso", "Torso", (0.0, 0.0, 7.20), (-2.25, -1.45, 4.00), (2.25, 1.45, 10.90), 8, 0, True, note="fluted sovereign marble-and-silver cuirass w/ hollow breast arch"),
-    PartSpec("Head", "Head", (0.0, -0.20, 10.95), (-1.10, -1.00, 10.75), (1.10, 0.90, 14.00), 5, 0, True, note="crownless veiled helm w/ empty brow gap reaching Z=14.00"),
-    PartSpec("LeftArm", "LeftArm", (-2.60, 0.0, 9.20), (-3.75, -1.10, 3.80), (-1.90, 1.10, 10.10), 4, 0, True, note="striking arm in Blender -X (= game RightArm after 180 deg Y turn)"),
-    PartSpec("RightArm", "RightArm", (2.60, 0.0, 9.20), (1.90, -1.10, 3.80), (3.75, 1.10, 10.10), 4, 0, True, note="off-hand royal arm in Blender +X (= game LeftArm)"),
-    PartSpec("LeftLeg", "LeftLeg", (-1.10, 0.0, 4.00), (-1.85, -1.05, 0.00), (-0.35, 1.05, 4.30), 4, 0, True, note="armored royal greave flush at Z=0.000"),
-    PartSpec("RightLeg", "RightLeg", (1.10, 0.0, 4.00), (0.35, -1.05, 0.00), (1.85, 1.05, 4.30), 4, 0, True, note="armored royal greave flush at Z=0.000"),
-    PartSpec("ShatteredMantle", "Torso", (0.0, 1.05, 8.60), (-4.80, 0.72, 3.20), (4.80, 1.75, 11.20), 4, 0, True, note="wide sweeping dorsal cloak-vanes defining 9.60 W silhouette"),
-    PartSpec("BrokenHaloArc", "Head", (0.0, 0.55, 12.20), (-2.35, 0.35, 10.95), (2.35, 0.85, 13.75), 4, 0, True, note="fractured open ring behind crownless helm"),
-    PartSpec("SovereignGreatsword", "LeftArm", (-2.60, 0.0, 9.20), (-3.55, -2.05, 0.70), (-2.15, 1.15, 6.90), 5, 0, True, note="monumental greatsword mounted to Blender LeftArm (-X = game RightArm)"),
-    PartSpec("HeartCore", "Torso", (0.0, -1.32, 7.60), (-0.50, -1.48, 6.45), (0.50, -1.16, 8.75), 0, 1, False, "#FFFFFF", "untextured pure-white chest core; tint #B8D4FF at runtime"),
-    PartSpec("VeilCrestGlow", "Head", (0.0, -0.92, 12.15), (-0.22, -1.06, 11.40), (0.22, -0.78, 12.90), 0, 1, False, "#FFFFFF", "untextured pure-white empty-brow slit; tint #B8D4FF at runtime"),
-    PartSpec("WeaponGlow", "LeftArm", (-2.60, 0.0, 9.20), (-3.15, -1.95, 1.00), (-2.45, -0.65, 5.20), 0, 1, False, "#FFFFFF", "untextured pure-white greatsword edge on game RightArm; tint #B8D4FF"),
+    PartSpec("Torso", "Torso", (0.0, 0.0, 7.20), 8, 0, True, note="fluted sovereign marble-and-silver cuirass w/ hollow breast arch"),
+    PartSpec("Head", "Head", (0.0, -0.20, 10.95), 5, 0, True, note="crownless veiled helm w/ empty brow gap reaching Z=14.00"),
+    PartSpec("LeftArm", "LeftArm", (-2.60, 0.0, 9.20), 4, 0, True, note="striking arm in Blender -X (= game RightArm after 180 deg Y turn)"),
+    PartSpec("RightArm", "RightArm", (2.60, 0.0, 9.20), 4, 0, True, note="off-hand royal arm in Blender +X (= game LeftArm)"),
+    PartSpec("LeftLeg", "LeftLeg", (-1.10, 0.0, 4.00), 4, 0, True, note="armored royal greave flush at Z=0.000"),
+    PartSpec("RightLeg", "RightLeg", (1.10, 0.0, 4.00), 4, 0, True, note="armored royal greave flush at Z=0.000"),
+    PartSpec("ShatteredMantle", "Torso", (0.0, 1.05, 8.60), 4, 0, True, note="wide sweeping dorsal cloak-vanes (pre-bevel width 10.2046 W)"),
+    PartSpec("BrokenHaloArc", "Head", (0.0, 0.55, 12.20), 4, 0, True, note="fractured open ring behind crownless helm"),
+    PartSpec("SovereignGreatsword", "LeftArm", (-2.60, 0.0, 9.20), 5, 0, True, note="monumental greatsword mounted to Blender LeftArm (-X = game RightArm)"),
+    PartSpec("HeartCore", "Torso", (0.0, -1.32, 7.60), 0, 1, False, "#FFFFFF", "untextured pure-white chest core; tint #B8D4FF at runtime"),
+    PartSpec("VeilCrestGlow", "Head", (0.0, -0.92, 12.15), 0, 1, False, "#FFFFFF", "untextured pure-white empty-brow slit; tint #B8D4FF at runtime"),
+    PartSpec("WeaponGlow", "LeftArm", (-2.60, 0.0, 9.20), 0, 1, False, "#FFFFFF", "untextured pure-white greatsword edge on game RightArm; tint #B8D4FF"),
 )
+
+
+def _rot_xyz(pt: Sequence[float], rx: float, ry: float, rz: float) -> tuple[float, float, float]:
+    x, y, z = pt[0], pt[1], pt[2]
+    cx, sx = math.cos(rx), math.sin(rx)
+    y, z = y * cx - z * sx, y * sx + z * cx
+    cy, sy = math.cos(ry), math.sin(ry)
+    x, z = x * cy + z * sy, -x * sy + z * cy
+    cz, sz = math.cos(rz), math.sin(rz)
+    x, y = x * cz - y * sz, x * sz + y * cz
+    return (x, y, z)
+
+
+def _reconstruct_boxes_bounds(boxes: Sequence[BoxTuple]) -> tuple[list[float], list[float]]:
+    pts: list[tuple[float, float, float]] = []
+    for (cx, cy, cz), (sx, sy, sz), (rx, ry, rz) in boxes:
+        hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+        for dx in (-hx, hx):
+            for dy in (-hy, hy):
+                for dz in (-hz, hz):
+                    ox, oy, oz = _rot_xyz((dx, dy, dz), rx, ry, rz)
+                    pts.append((cx + ox, cy + oy, cz + oz))
+    mn = [round(min(pt[i] for pt in pts), 4) for i in range(3)]
+    mx = [round(max(pt[i] for pt in pts), 4) for i in range(3)]
+    return mn, mx
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -103,7 +194,7 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
 
 
 def blender_to_roblox_vec(v: Sequence[float]) -> list[float]:
-    return [round(float(v[0]), 4), round(float(v[2]), 4), round(float(-v[1]), 4)]
+    return [round(float(v[0]), 4) + 0.0, round(float(v[2]), 4) + 0.0, round(float(-v[1]), 4) + 0.0]
 
 
 def compute_weld_offset_roblox(mn: Sequence[float], mx: Sequence[float], pivot: Sequence[float]) -> list[float]:
@@ -115,18 +206,37 @@ def compute_weld_offset_roblox(mn: Sequence[float], mx: Sequence[float], pivot: 
 
 
 def blockout_summary() -> dict[str, Any]:
+    spec_by_name = {p.name: p for p in PART_SPECS}
     parts_out: dict[str, Any] = {}
     weld_out: dict[str, list[float]] = {}
+    weld_from_parent_out: dict[str, list[float]] = {}
+    piv_deltas_out: dict[str, list[float]] = {}
+    all_mins: list[list[float]] = []
+    all_maxs: list[list[float]] = []
     for p in PART_SPECS:
-        w = compute_weld_offset_roblox(p.bbox_min, p.bbox_max, p.pivot_blender)
-        weld_out[p.name] = w
+        mn, mx = _reconstruct_boxes_bounds(PART_BOXES[p.name])
+        all_mins.append(mn)
+        all_maxs.append(mx)
+        parent_piv = spec_by_name[p.parent_limb].pivot_blender
+        w_part = compute_weld_offset_roblox(mn, mx, p.pivot_blender)
+        w_parent = compute_weld_offset_roblox(mn, mx, parent_piv)
+        p_delta = blender_to_roblox_vec((
+            p.pivot_blender[0] - parent_piv[0],
+            p.pivot_blender[1] - parent_piv[1],
+            p.pivot_blender[2] - parent_piv[2],
+        ))
+        weld_out[p.name] = w_part
+        weld_from_parent_out[p.name] = w_parent
+        piv_deltas_out[p.name] = p_delta
         parts_out[p.name] = {
             "parentLimb": p.parent_limb,
             "pivotBlender": list(p.pivot_blender),
             "pivotRoblox": blender_to_roblox_vec(p.pivot_blender),
-            "bboxMinBlender": list(p.bbox_min),
-            "bboxMaxBlender": list(p.bbox_max),
-            "plannedWeldOffsetRoblox": w,
+            "bboxMinBlender": mn,
+            "bboxMaxBlender": mx,
+            "plannedWeldOffsetRoblox": w_part,
+            "plannedWeldOffsetFromParentLimbRoblox": w_parent,
+            "accessoryPivotMinusParentPivotRoblox": p_delta,
             "beveledBoxes": p.beveled_boxes,
             "plainBoxes": p.plain_boxes,
             "plannedTriangles": p.planned_tris,
@@ -145,12 +255,13 @@ def blockout_summary() -> dict[str, Any]:
         "proposedBossLine": "You have climbed far, fallen one.",
         "status": "EXECUTABLE_SCRIPT_UNTESTED_IN_BLENDER",
         "scope": "RIG_READY_MODEL_ONLY_NO_LUAU_NO_CLIPS",
+        "boundsBasis": "EXACT_PRE_BEVEL_ROTATED_BOX_CORNERS",
         "directiveRefs": ["#8192946006", "#8193521506"],
         "facingBlender": "-Y",
         "units": "1 Blender unit = 1 Roblox stud (Z up)",
-        "heightStuds": round(max(p.bbox_max[2] for p in PART_SPECS), 4),
-        "widthStuds": round(max(p.bbox_max[0] for p in PART_SPECS) - min(p.bbox_min[0] for p in PART_SPECS), 4),
-        "feetMinZ": round(min(p.bbox_min[2] for p in PART_SPECS), 4),
+        "heightStuds": round(max(mx[2] for mx in all_maxs), 4),
+        "widthStuds": round(max(mx[0] for mx in all_maxs) - min(mn[0] for mn in all_mins), 4),
+        "feetMinZ": round(min(mn[2] for mn in all_mins), 4),
         "plannedTriangles": sum(p.planned_tris for p in PART_SPECS),
         "triangleBudget": TRIANGLE_BUDGET,
         "textureBudget": TEXTURE_BUDGET,
@@ -162,6 +273,8 @@ def blockout_summary() -> dict[str, Any]:
         "palette": PALETTE,
         "parts": parts_out,
         "weldOffsetsRoblox": weld_out,
+        "weldOffsetsFromParentLimbRoblox": weld_from_parent_out,
+        "accessoryPivotDeltasRoblox": piv_deltas_out,
         "animatorNote": "ASCEND Animator sole owner of motion clips (idle, stride, greatsword_tell, sovereign_cleave, halo_pulse, crownless_phase, defeat, entrance). Zero clips created here.",
     }
 
@@ -361,85 +474,26 @@ def _safe_gltf(path: Path, objs: Sequence[Any]) -> None:
 
 
 def _build_uncrowned(mats: dict[str, Any], col: Any) -> list[Any]:
+    mat_for = {
+        "Torso": mats["marble"],
+        "Head": mats["silver"],
+        "LeftArm": mats["marble"],
+        "RightArm": mats["marble"],
+        "LeftLeg": mats["marble"],
+        "RightLeg": mats["marble"],
+        "ShatteredMantle": mats["silver"],
+        "BrokenHaloArc": mats["silver"],
+        "SovereignGreatsword": mats["silver"],
+        "HeartCore": mats["white"],
+        "VeilCrestGlow": mats["white"],
+        "WeaponGlow": mats["white"],
+    }
     objs: list[Any] = []
-    # Torso: 8 beveled boxes = 352 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.20, 7.60), (3.40, 2.10, 4.90))
-    _add_box(bm, (0.0, 0.0, 4.70), (2.60, 1.85, 1.40))
-    _add_box(bm, (-1.25, -0.82, 7.60), (1.05, 0.90, 4.40))
-    _add_box(bm, (1.25, -0.82, 7.60), (1.05, 0.90, 4.40))
-    _add_box(bm, (0.0, -0.50, 10.20), (4.10, 1.45, 1.15))
-    _add_box(bm, (-1.80, 0.0, 10.05), (0.95, 1.45, 1.50), (0.0, -0.20, 0.0))
-    _add_box(bm, (1.80, 0.0, 10.05), (0.95, 1.45, 1.50), (0.0, 0.20, 0.0))
-    _add_box(bm, (0.0, -0.60, 4.45), (3.00, 1.50, 0.70))
-    objs.append(_finalize_obj("Torso", bm, (mats["marble"],), col, bevel=True))
-
-    # Head: 5 beveled boxes = 220 tris (reaches Z = 14.00)
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.15, 11.75), (1.55, 1.48, 1.85))       # veiled helm core
-    _add_box(bm, (0.0, -0.78, 11.70), (1.05, 0.26, 1.50))       # featureless mask plate
-    _add_box(bm, (-0.78, -0.20, 13.05), (0.42, 0.55, 1.45), (0.0, -0.16, 0.0))  # left brow tine (empty gap between)
-    _add_box(bm, (0.78, -0.20, 13.05), (0.42, 0.55, 1.45), (0.0, 0.16, 0.0))    # right brow tine
-    _add_box(bm, (0.0, 0.35, 13.40), (1.20, 0.45, 1.20))        # rear veil arch (max Z=14.00)
-    objs.append(_finalize_obj("Head", bm, (mats["silver"],), col, bevel=True))
-
-    # Arms: 2 x 4 beveled boxes = 352 tris
-    for name, sx in (("LeftArm", -2.65), ("RightArm", 2.65)):
+    for spec in PART_SPECS:
         bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 9.20), (1.55, 1.65, 1.45), (0.0, sx * -0.06, 0.0))
-        _add_box(bm, (sx * 1.04, 0.0, 7.15), (1.02, 1.12, 2.75))
-        _add_box(bm, (sx * 1.08, -0.12, 5.10), (1.22, 1.32, 2.35))
-        _add_box(bm, (sx * 1.10, -0.16, 4.10), (1.38, 1.45, 0.60))
-        objs.append(_finalize_obj(name, bm, (mats["marble"],), col, bevel=True))
-
-    # Legs: 2 x 4 beveled boxes = 352 tris (feet strictly at Z=0.000)
-    for name, sx in (("LeftLeg", -1.10), ("RightLeg", 1.10)):
-        bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 3.25), (1.20, 1.35, 2.10))
-        _add_box(bm, (sx, -0.05, 1.50), (1.30, 1.45, 1.75))
-        _add_box(bm, (sx, -0.12, 0.30), (1.46, 1.82, 0.60))       # foot flush at Z=0.000
-        _add_box(bm, (sx, -0.72, 2.15), (0.88, 0.28, 0.95))
-        objs.append(_finalize_obj(name, bm, (mats["marble"],), col, bevel=True))
-
-    # ShatteredMantle: 4 beveled boxes = 176 tris (reaches X = +-4.80 -> 9.60 W silhouette)
-    bm = bmesh.new()
-    _add_box(bm, (-3.05, 1.15, 8.65), (3.10, 0.42, 4.60), (0.0, -0.24, 0.0))
-    _add_box(bm, (3.05, 1.15, 8.65), (3.10, 0.42, 4.60), (0.0, 0.24, 0.0))
-    _add_box(bm, (-2.15, 1.32, 5.20), (2.25, 0.38, 3.90), (0.0, -0.12, 0.0))
-    _add_box(bm, (2.15, 1.32, 5.20), (2.25, 0.38, 3.90), (0.0, 0.12, 0.0))
-    objs.append(_finalize_obj("ShatteredMantle", bm, (mats["silver"],), col, bevel=True))
-
-    # BrokenHaloArc: 4 beveled boxes = 176 tris (open top gap echoing crownless motif)
-    bm = bmesh.new()
-    _add_box(bm, (-1.85, 0.60, 12.60), (0.42, 0.32, 2.15), (0.0, -0.40, 0.0))
-    _add_box(bm, (1.85, 0.60, 12.60), (0.42, 0.32, 2.15), (0.0, 0.40, 0.0))
-    _add_box(bm, (-0.95, 0.60, 11.20), (1.45, 0.28, 0.36), (0.0, 0.18, 0.0))
-    _add_box(bm, (0.95, 0.60, 11.20), (1.45, 0.28, 0.36), (0.0, -0.18, 0.0))
-    objs.append(_finalize_obj("BrokenHaloArc", bm, (mats["silver"],), col, bevel=True))
-
-    # SovereignGreatsword (striking arm Blender LeftArm X<0 -> game RightArm): 5 beveled = 220 tris
-    bm = bmesh.new()
-    _add_box(bm, (-2.80, -0.30, 5.85), (0.28, 0.28, 1.85), (0.14, 0.0, 0.0))   # grip
-    _add_box(bm, (-2.80, -0.50, 5.05), (1.25, 0.42, 0.36), (0.14, 0.0, 0.0))   # crossguard
-    _add_box(bm, (-2.80, -0.82, 3.05), (0.42, 0.92, 3.85), (0.14, 0.0, 0.0))   # wide blade
-    _add_box(bm, (-2.80, -1.10, 1.00), (0.34, 0.62, 0.95), (0.14, 0.0, 0.0))   # tapered tip
-    _add_box(bm, (-2.80, -0.12, 6.75), (0.46, 0.46, 0.42), (0.14, 0.0, 0.0))   # pommel
-    objs.append(_finalize_obj("SovereignGreatsword", bm, (mats["silver"],), col, bevel=True))
-
-    # HeartCore: 1 plain untextured white box = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -1.32, 7.60), (1.00, 0.32, 2.30))
-    objs.append(_finalize_obj("HeartCore", bm, (mats["white"],), col, bevel=False))
-
-    # VeilCrestGlow: 1 plain untextured white box = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.92, 12.15), (0.44, 0.28, 1.50))
-    objs.append(_finalize_obj("VeilCrestGlow", bm, (mats["white"],), col, bevel=False))
-
-    # WeaponGlow: 1 plain untextured white box on Blender LeftArm (-X = game RightArm) = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (-2.80, -1.18, 3.10), (0.46, 0.96, 4.20), (0.14, 0.0, 0.0))
-    objs.append(_finalize_obj("WeaponGlow", bm, (mats["white"],), col, bevel=False))
+        for center, size, rot in PART_BOXES[spec.name]:
+            _add_box(bm, center, size, rot)
+        objs.append(_finalize_obj(spec.name, bm, (mat_for[spec.name],), col, bevel=(spec.beveled_boxes > 0)))
     return objs
 
 

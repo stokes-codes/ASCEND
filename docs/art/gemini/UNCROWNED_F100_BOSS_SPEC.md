@@ -15,7 +15,8 @@
 ## 1. Visual Design & Rig Spec (`1,884 / 6,000` Planned Tris, `3` Packed 256×256 RGB PNGs)
 
 - **Canon role (`#8193521506`):** Floor 100 guardian of the **Fallen Kingdom** (`isPermanentCheckpoint = true`, `containsFalseSummitReveal = true` strictly on F100 boss/cinematic metadata). Proposed boss line: *"You have climbed far, fallen one."*
-- **Silhouette:** **`14.00 H × 9.60 W` studs** (tallest across F1–F100 vs `Riftmason` `13.20 H × 9.00 W`, `Glasscrown` `12.40 H × 8.20 W`, `Cinderlock` `11.60 H × 7.60 W`, `HollowSentinel` `9.60 H`) — fluted marble-and-silver sovereign, crownless veiled helm with empty brow gap, fractured open halo (`BrokenHaloArc`), sweeping dorsal cloak-vanes (`ShatteredMantle`), and monumental greatsword (`SovereignGreatsword`).
+- **Silhouette (static pre-bevel rotated-box bounds):** **`14.00 H × 10.2046 W` studs** (`boundsBasis = "EXACT_PRE_BEVEL_ROTATED_BOX_CORNERS"`, derived directly from single-source `PART_BOXES`; tallest across F1–F100 vs `Riftmason` `13.20 H × 9.4380 W`, `Glasscrown` `12.40 H × 8.7489 W`, `Cinderlock` `11.60 H × 7.60 W`, `HollowSentinel` `9.60 H`) — fluted marble-and-silver sovereign, crownless veiled helm with empty brow gap, fractured open halo (`BrokenHaloArc`), sweeping dorsal cloak-vanes (`ShatteredMantle`, `minY = +0.94` vs arms `maxY = +0.825`, clear `+0.115`), and monumental greatsword (`SovereignGreatsword`).
+- **Rig offsets:** Manifest emits `plannedWeldOffsetRoblox` (center − part pivot), **`plannedWeldOffsetFromParentLimbRoblox`** (center − parent limb pivot; `SovereignGreatsword = [-0.2, -5.4618, 0.7035]`), and **`accessoryPivotMinusParentPivotRoblox`** (part pivot − parent limb pivot). Static pre-bevel estimates only — verify against final Blender export & Studio import before shipping.
 - **Handedness (verified rule from `#109`/`#135`/`#153`):** Model faces **`-Y`** in Blender and turns 180° around Y in-game to face `-Z`, so striking game **`RightArm`** = Blender **`LeftArm` (`X < 0`)**. Both `SovereignGreatsword` and `WeaponGlow` mount on `parentLimb = "LeftArm"`.
 - **Untextured runtime tint slots (`#FFFFFF`, `emission = 0.0`):** `HeartCore`, `VeilCrestGlow`, and `WeaponGlow` tint cleanly to The Uncrowned's PR `#98` boss hue **`#B8D4FF`** (core `#EBF3FF`). Zero yellow/gold enemy tell hexes.
 - **Textures:** `uncrowned_marble_albedo.png`, `uncrowned_silver_albedo.png`, `uncrowned_roughness.png`.
@@ -27,7 +28,7 @@
 | `LeftArm` | `LeftArm` | `176` | Yes | Blender `-X` = game striking `RightArm` |
 | `RightArm` | `RightArm` | `176` | Yes | Off-hand arm |
 | `LeftLeg` / `RightLeg` | `LeftLeg` / `RightLeg` | `176` × 2 | Yes | Flush strictly at `Z = 0.000` |
-| `ShatteredMantle` | `Torso` | `176` | Yes | Sweeping cloak-vanes (`9.60 W`) |
+| `ShatteredMantle` | `Torso` | `176` | Yes | Sweeping cloak-vanes (`10.2046 W`, clear `+0.115` behind arms) |
 | `BrokenHaloArc` | `Head` | `176` | Yes | Open fractured ring behind helm |
 | `SovereignGreatsword` | `LeftArm` | `220` | Yes | Greatsword on game `RightArm` |
 | `HeartCore` | `Torso` | `12` | **No (`#FFFFFF`)** | Runtime tint `#B8D4FF` |

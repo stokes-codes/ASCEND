@@ -81,14 +81,26 @@ def main() -> None:
         fail("The Uncrowned boss hue must match PR #98 (#B8D4FF)")
 
     parts = s["parts"]
+    if s["boundsBasis"] != "EXACT_PRE_BEVEL_ROTATED_BOX_CORNERS":
+        fail(f"unexpected boundsBasis: {s['boundsBasis']}")
     total = 0
     for name, p in parts.items():
         expected = p["beveledBoxes"] * ub.BEVEL_BOX_TRIS + p["plainBoxes"] * ub.PLAIN_BOX_TRIS
         if p["plannedTriangles"] != expected:
             fail(f"{name}: plannedTriangles={p['plannedTriangles']} != {expected}")
+        if len(ub.PART_BOXES[name]) != p["beveledBoxes"] + p["plainBoxes"]:
+            fail(f"{name}: PART_BOXES count mismatch")
+        wp = p["plannedWeldOffsetRoblox"]
+        wf = p["plannedWeldOffsetFromParentLimbRoblox"]
+        pd = p["accessoryPivotMinusParentPivotRoblox"]
+        for idx in range(3):
+            if abs(wf[idx] - (wp[idx] + pd[idx])) > 1e-3:
+                fail(f"{name}: weld identity mismatch on axis {idx}: {wf} != {wp} + {pd}")
         total += p["plannedTriangles"]
     if total != s["plannedTriangles"]:
         fail(f"total tris mismatch: {total} != {s['plannedTriangles']}")
+    if parts["ShatteredMantle"]["bboxMinBlender"][1] <= parts["LeftArm"]["bboxMaxBlender"][1]:
+        fail("ShatteredMantle must clear behind arms in Blender +Y")
 
     # Verify verified Blender handedness rule: game RightArm = Blender LeftArm (-X)
     for wname in ("SovereignGreatsword", "WeaponGlow"):
