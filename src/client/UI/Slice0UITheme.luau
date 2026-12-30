@@ -318,9 +318,22 @@ end
 
 -- The boss bar under the floor's name, and where a short message goes while it is there.
 local BOSS_BAR_HEIGHT, BOSS_GAP = 24, 4
+-- Floor, boss and messages do not scale. Reserve the largest Settings size
+-- so their positions stay stable when the player changes the HUD.
+local MAX_HUD_SCALE = 1.15
+
+-- TutorialController can use this inset-relative offset when the view resizes.
+-- Even the smallest Gold panel is 44 pixels high before HUD scaling.
+function Theme.tutorialTop(height: number): number
+	return math.max(height * 0.165, math.ceil(44 * MAX_HUD_SCALE) + 2)
+end
+
 function Theme.bossRows(width: number, height: number): { boss: LayoutRect, message: LayoutRect }
-	local hud = Theme.hudLayout(width, height)
+	local hud = Theme.sanctuaryHud(width, height, MAX_HUD_SCALE)
 	local top = math.max(hud.enemies.y, hud.floor.y + hud.floor.h + 3)
+	if hud.enemies.x + hud.enemies.w + BOSS_GAP > hud.progress.x then
+		top = math.max(top, math.ceil(hud.progress.y + hud.progress.h) + BOSS_GAP)
+	end
 	local message = hud.reject
 	return {
 		boss = { x = hud.enemies.x, y = top, w = hud.enemies.w, h = BOSS_BAR_HEIGHT },
@@ -342,20 +355,21 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		progressH = math.max(40, math.floor(topBand - margin))
 	end
 	local progressX = viewW - margin - progressW
-	local progressY = margin
+	-- TutorialController starts the first-floor card at 16.5% of the inset view.
+	local tipsTop = math.floor(viewH * 0.165)
+	local tallGold = math.ceil(math.max(44, progressH) * MAX_HUD_SCALE)
+	local progressY = math.clamp(tipsTop - tallGold - 2, 0, margin)
+	local textRight = progressX + progressW - math.ceil(math.max(progressW, 132) * MAX_HUD_SCALE) - 4
 
-	local floorW = math.min(if compact then 128 else 156, math.floor(viewW * 0.22))
-	local floorH = if compact then 22 else 28
-	local floorX = math.floor((viewW - floorW) / 2)
-	local floorY = margin
-
-	local rejectW = math.min(if compact then 200 else 240, math.floor(viewW * 0.28))
+	local floorW = if compact then 128 else 156
+	local floorH = if tipsTop < 50 then 18 elseif compact then 22 else 28
+	local floorX = math.max(0, math.min(math.floor((viewW - floorW) / 2), textRight - floorW))
 	local rejectH = if compact then 22 else 28
-	local rejectX = math.floor((viewW - rejectW) / 2)
-	local rejectY = floorY + floorH + 4
-	if rejectY + rejectH > topBand then
-		rejectY = math.max(margin, math.floor(topBand - rejectH))
-	end
+	local floorY = math.clamp(tipsTop - floorH - rejectH - 6, 0, margin)
+
+	local rejectW = math.min(if compact then 200 else 240, math.max(144, math.floor(viewW * 0.28)))
+	local rejectX = math.max(0, math.min(math.floor((viewW - rejectW) / 2), textRight - rejectW))
+	local rejectY = floorY + floorH + (if tipsTop < 50 then 2 else 4)
 
 	local vitalsW = math.min(if compact then 228 else 332, math.floor(viewW * 0.36))
 	local vitalsH = if compact then 48 else 68
@@ -391,7 +405,7 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		actionsH = math.max(40, viewH - margin - actionsY)
 	end
 	if menuY < bottomBandTop then
-		menuY = math.ceil(bottomBandTop)
+		menuY = math.min(viewH - menuH, math.ceil(bottomBandTop))
 	end
 
 	if viewH > viewW or viewW < 560 then
@@ -442,6 +456,14 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 	local bottomReserve = viewH - math.min(vitalsY, actionsY, menuY) + margin
 	local sanctW = math.min(math.floor(viewW * 0.88), 640)
 	local sanctTop = topReserve
+	-- If the floor chip consumes the left corner, allow GearLayout.entry
+	-- to place Shop below it and Settings below the Gold panel on tall phones.
+	if floorX < margin + 112 then
+		sanctTop = math.max(sanctTop, floorY + floorH + 6 + 44 + 4)
+		if viewH >= 480 then
+			sanctTop = math.max(sanctTop, progressY + tallGold + 8 + 44 + 4)
+		end
+	end
 	local sanctBottom = viewH - bottomReserve
 	local availableH = math.max(160, sanctBottom - sanctTop)
 	local sanctH = math.min(if compact then 280 else 360, availableH)

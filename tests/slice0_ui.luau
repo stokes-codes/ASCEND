@@ -143,6 +143,26 @@ assert(Theme.floorLabel(nil) == Theme.copy.sanctuary)
 assert(Theme.floorChipText(1) == "F L O O R   1")
 assert(Theme.vitalReadout(78, 100) == "78 / 100")
 
+-- Slice0UI and the tutorial use inset coordinates. Cutscenes hide the HUD and
+-- draw in full-screen coordinates. Model a 200x44 Roblox menu/chat strip there.
+local Overlay = require("../src/client/UI/CutsceneOverlay")
+for _, screen in {{320,568}, {568,320}, {430,932}, {932,430}, {768,1024}, {1024,768}, {1366,768}} do
+    local width, height = screen[1], screen[2]
+    local scene = Overlay.layout(width, height, 0, 0)
+    local items: { [string]: Theme.LayoutRect } = {
+        roblox = { x = 0, y = 0, w = 200, h = 44 },
+        title = scene.title, subtitle = scene.subtitle, skip = scene.skip,
+    }
+    for name, rect in items do
+        assert(Theme.rectInside(rect, width, height), name)
+        for other, box in items do
+            assert(name >= other or not Theme.rectsOverlap(rect, box), `{width}x{height} {name}/{other}`)
+        end
+    end
+    local hud = Theme.hudLayout(width, height)
+    assert(not Theme.rectsOverlap(hud.floor, hud.reject), `{width}x{height} floor/message`)
+end
+
 local function assertLayoutFits(width: number, height: number)
     local layout = Theme.hudLayout(width, height)
     for _, name in ipairs({

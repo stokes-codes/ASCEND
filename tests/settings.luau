@@ -88,6 +88,65 @@ end)
 local function apart(a: any, b: any): boolean
     return a.x + a.w <= b.x + 0.01 or b.x + b.w <= a.x + 0.01 or a.y + a.h <= b.y + 0.01 or b.y + b.h <= a.y + 0.01
 end
+test("visible HUD panels stay apart at each settings size", function()
+    local failures: { [string]: string } = {}
+    local function check(width: number, height: number, size: string)
+        local scale = Settings.scale()
+        local hud = Theme.sanctuaryHud(width, height, scale)
+        local rows = Theme.fightRows(width, height, scale)
+        local boss = Theme.bossRows(width, height)
+        local label = `{width}x{height} {size}`
+        local function verify(panels: { [string]: any })
+            -- The HUD is inset. The Roblox controls occupy the strip above GUI y=0.
+            local inset = 44
+            local roblox = { x = 0, y = -inset, w = 200, h = inset }
+            for name, rect in panels do
+                if not Theme.rectInside(rect, width, height) then failures[name] = label end
+                if not apart(rect, roblox) then failures[name .. "/Roblox"] = label end
+                for other, box in panels do
+                    if name < other and not apart(rect, box) then
+                        failures[name .. "/" .. other] = label
+                    end
+                end
+            end
+        end
+        -- SanctuaryReopen only appears with the Sanctuary collapsed. TutorialController
+        -- only shows its card in first-floor Combat, never during a boss or cutscene.
+        verify({ progress = hud.progress, floor = hud.floor, vitals = hud.vitals, menu = hud.menu, message = hud.reject })
+        verify({
+            progress = hud.progress, floor = hud.floor, vitals = rows.vitals, actions = rows.actions,
+            skills = rows.skills, boss = boss.boss, message = boss.message,
+        })
+        local k = math.clamp(math.min(width / 900, height / 560), 0.72, 1.15)
+        -- The 276px inset case requires TutorialController to consume this minimum.
+        local top = Theme.tutorialTop(height)
+        if height >= 320 then assert(math.abs(top - height * 0.165) < 0.5, label) end
+        verify({
+            progress = hud.progress, floor = hud.floor, vitals = rows.vitals, actions = rows.actions,
+            skills = rows.skills, message = hud.reject,
+            tutorial = { x = (width - 430*k)/2, y = top, w = 430*k, h = 80*k },
+            skipTips = { x = (width - 180*k)/2, y = top + 84*k, w = 180*k, h = 44*k },
+        })
+    end
+    for _, size in { "Small", "Normal", "Large" } do
+        Settings.setHud("size", size)
+        for _, screen in {
+            { 320, 568 }, { 375, 667 }, { 390, 844 }, { 430, 932 }, { 768, 1024 },
+            { 820, 1180 }, { 1280, 720 }, { 1366, 768 }, { 1437, 810 },
+        } do
+            check(screen[1], screen[2], size)
+            if screen[1] < screen[2] then
+                check(screen[2], screen[1], size)
+                check(screen[2], screen[1] - 44, size)
+            end
+        end
+    end
+    Settings.reset()
+    local errors = {}
+    for pair, example in failures do table.insert(errors, pair .. " at " .. example) end
+    assert(#errors == 0, table.concat(errors, ", "))
+end)
+
 test("in a fight the two rows and the health bar never cover each other, at any size", function()
     local function check(width: number, height: number, scale: number)
         local rows = Theme.fightRows(width, height, scale)
