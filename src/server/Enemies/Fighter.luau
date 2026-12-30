@@ -16,6 +16,8 @@ export type Fighter = {
     side: number, spacingUntil: number?,
     -- How often it has healed.
     mends: number,
+    -- Somebody hit it while it held up its guard.
+    struck: boolean,
 }
 
 local AGGRO_RANGE = 40
@@ -50,9 +52,9 @@ local function wait(fighter: Fighter, senses: any, now: number)
     senses.body.pose(fighter.id, "Idle")
 end
 
--- When the blow falls. Healing is no blow and never waits for those of the others.
+-- When the blow falls. Healing and a guard are no blows and never waits for those of the others.
 local function landsIn(move: Depths.Move): number?
-    if move.shape == "Mend" then
+    if move.shape == "Mend" or move.shape == "Guard" then
         return nil
     end
     return move.windup + (if move.shape == "Line" then (move.duration :: number) / 2 else 0)
@@ -65,7 +67,7 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
         fighter.aim = Reach.flatDirection(pose.position, senses.target, fighter.aim)
     end
     body.face(fighter.id, fighter.aim)
-    fighter.move, fighter.spacingUntil = move, nil
+    fighter.move, fighter.spacingUntil, fighter.struck = move, nil, false
     fighter.readyAt[move.id] = now + (move.cooldown or 0)
     enter(fighter, "Warning", now + move.windup)
     if move.shape == "Ring" and senses.target then
@@ -81,6 +83,10 @@ local function recover(fighter: Fighter, senses: any, now: number)
     local move = fighter.move
     enter(fighter, "Recover", now + ((move and move.recover) or fighter.info.recover))
     senses.body.pose(fighter.id, fighter.info.prefix .. "Recover")
+end
+
+local function isGuarding(fighter: Fighter): boolean
+    return fighter.stage == "Warning" and fighter.move ~= nil and fighter.move.shape == "Guard"
 end
 
 local function followOf(fighter: Fighter): Depths.Move?
@@ -199,7 +205,10 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
         hits = Reach.passes(fighter.dashFrom, pose.position, target, move.hitRadius :: number)
         fighter.dashFrom = if hits then nil else pose.position
     end
-    if now < fighter.stageEndsAt then
+    local answer = if fighter.struck and isGuarding(fighter) and target then followOf(fighter) else nil
+    if answer then
+        begin(fighter, senses, pose, now, answer)
+    elseif now < fighter.stageEndsAt then
         if fighter.stage == "Waiting" then
             prowl(fighter, senses, pose)
         end
@@ -210,6 +219,9 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
             fighter.dashFrom = pose.position
             body.pose(fighter.id, fighter.info.prefix .. "Recover")
             body.lunge(fighter.id, fighter.aim, move.distance, move.duration)
+        elseif move.shape == "Guard" then
+            -- Nobody hit it. It lowers its guard and is open.
+            recover(fighter, senses, now)
         else
             if move.shape == "Ring" then
                 body.ring(fighter.id, nil)
@@ -262,11 +274,18 @@ end
 
 -- A shield is up only while it hunts and waits.
 local function damageTaken(fighter: Fighter, position: vector, from: vector?): number
+    if isGuarding(fighter) and from and fighter.move then
+        return if HitShape.inArc(position, fighter.aim, from, math.huge, 180) then fighter.move.share :: number else 1
+    end
     local shield = fighter.info.shield
     if not shield or not from or (fighter.stage ~= "Hunting" and fighter.stage ~= "Waiting") then
         return 1
     end
     return if HitShape.inArc(position, fighter.shield, from, math.huge, shield.arcDegrees) then shield.share else 1
+end
+
+local function damaged(fighter: Fighter)
+    fighter.struck = isGuarding(fighter)
 end
 
 -- What EnemyService needs of an enemy (Kinds.Kind).
@@ -282,13 +301,12 @@ local function kind(name: string)
             local fighter: Fighter = {
                 id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
                 readyAt = {}, spot = nil, dashFrom = nil, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
-                mends = 0,
+                mends = 0, struck = false,
             }
             wait(fighter, senses, now)
             return fighter
         end,
-        step = step, stagger = stagger, damageTaken = damageTaken,
-        damaged = function() end,
+        step = step, stagger = stagger, damageTaken = damageTaken, damaged = damaged,
     })
 end
 

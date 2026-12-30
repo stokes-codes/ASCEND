@@ -2,6 +2,7 @@
 -- Greybox poses for each thing an enemy does, from docs/SLICE_0_VISUAL_AND_TELEGRAPH_BRIEF.md and
 -- docs/MILESTONE_1_FIVE_FLOOR.md.
 -- The brief describes them in words. The numbers here are placeholders until real animation exists.
+local CrimsonPoses = require("./CrimsonPoses")
 local DepthsPoses = require("./DepthsPoses")
 
 export type PoseId = string
@@ -148,7 +149,9 @@ for _, pose in poses do
     table.freeze(pose)
 end
 
-for name, pose in DepthsPoses do
-    poses[name] = pose
+for _, realm in { DepthsPoses, CrimsonPoses } do
+    for name, pose in realm do
+        poses[name] = pose
+    end
 end
 return table.freeze(poses)

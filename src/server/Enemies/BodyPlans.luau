@@ -1,6 +1,7 @@
 --!strict
 -- The size and shape of every enemy, in studs. Everything is measured from the root, which floats `height` above the feet.
 -- Joints sit where Gemini's models have theirs, so a model can cover its body part by part.
+local CrimsonBodies = require("./CrimsonBodies")
 local DepthsBodies = require("./DepthsBodies")
 
 export type Rgb = { number }
@@ -146,7 +147,9 @@ local plans: { [string]: Plan } = {
     HollowStalker = stalker, AshCantor = cantor, VaultWarden = warden, HollowSentinel = sentinel,
     SentinelShardling = shardling,
 }
-for name, plan in (DepthsBodies :: any) :: { [string]: Plan } do
-    plans[name] = plan
+for _, realm in { DepthsBodies, CrimsonBodies } :: { any } do
+    for name, plan in realm :: { [string]: Plan } do
+        plans[name] = plan
+    end
 end
 return table.freeze(plans)

@@ -39,6 +39,10 @@ local KINDS: { [string]: { speed: number, recover: string } } = {
     CenserWarden = { speed = Depths.CenserWarden.moveSpeed / 1.15, recover = "CenserRecover" },
     ChoirMender = { speed = Depths.ChoirMender.moveSpeed / 1.167, recover = "MenderRecover" },
     FurnacePrecentor = { speed = Depths.FurnacePrecentor.moveSpeed / 1.583, recover = "PrecentorRecover" },
+    MirrorDuelist = { speed = Depths.MirrorDuelist.moveSpeed / 1.179, recover = "DuelistRecover" },
+    ShardLancer = { speed = Depths.ShardLancer.moveSpeed / 1.181, recover = "LancerRecover" },
+    CrimsonVeil = { speed = Depths.CrimsonVeil.moveSpeed / 0.924, recover = "VeilRecover" },
+    PaneShatterer = { speed = Depths.PaneShatterer.moveSpeed / 1.03, recover = "PaneRecover" },
 }
 -- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
 local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
@@ -92,6 +96,21 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     PrecentorReturn = { kind = "FurnacePrecentor", windup = 0.55, lands = 0, rest = 1 },
     PrecentorOrgan = { kind = "FurnacePrecentor", windup = 1.3, lands = 0, rest = 1 },
     PrecentorSermon = { kind = "FurnacePrecentor", windup = 1, lands = 0, rest = 1 },
+    DuelistLunge = { kind = "MirrorDuelist", windup = 0.65, lands = 0, rest = 0.18 + 0.6 },
+    DuelistFlick = { kind = "MirrorDuelist", windup = 0.45, lands = 0, rest = 0.6 },
+    DuelistGuard = { kind = "MirrorDuelist", windup = 1.3, lands = 0, rest = 0.6 },
+    DuelistRiposte = { kind = "MirrorDuelist", windup = 0.45, lands = 0, rest = 0.2 + 0.6 },
+    LancerCharge = { kind = "ShardLancer", windup = 0.9, lands = 0, rest = 0.45 + 0.8 },
+    LancerReturn = { kind = "ShardLancer", windup = 0.5, lands = 0, rest = 0.4 + 0.8 },
+    LancerPierce = { kind = "ShardLancer", windup = 0.7, lands = 0, rest = 0.8 },
+    LancerHalo = { kind = "ShardLancer", windup = 1, lands = 0, rest = 0.8 },
+    VeilPass = { kind = "CrimsonVeil", windup = 0.6, lands = 0, rest = 0.24 + 0.5 },
+    VeilBackstab = { kind = "CrimsonVeil", windup = 0.4, lands = 0, rest = 0.5 },
+    VeilCross = { kind = "CrimsonVeil", windup = 0.55, lands = 0, rest = 0.5 },
+    PaneCrush = { kind = "PaneShatterer", windup = 1.1, lands = 0, rest = 1.1 },
+    PaneShards = { kind = "PaneShatterer", windup = 0.5, lands = 0, rest = 1.1 },
+    PaneSpin = { kind = "PaneShatterer", windup = 1.15, lands = 0, rest = 1.1 },
+    PaneThrow = { kind = "PaneShatterer", windup = 1.1, lands = 0, rest = 1.1 },
 }
 
 local failures: { string } = {}
@@ -278,6 +297,14 @@ test("the enemies of the depths move like what they are", function()
     check(range(precentor, "rightArm") > 14 and math.abs(average(precentor, "pitch")) < 8 and range(precentor, "leftLeg") > 30, "the Precentor strides upright and plants its crozier")
 end)
 
+test("the enemies of the Abyss move like what they are", function()
+    local duelist, lancer, veil, shatterer = walk("MirrorDuelist"), walk("ShardLancer"), walk("CrimsonVeil"), walk("PaneShatterer")
+    check(average(duelist, "yaw") > 20 and range(duelist, "rightArm") < 10, "the Duelist comes side-on, its blade still")
+    check(range(lancer, "leftArm") > 30 and range(lancer, "rightArm") < 14, "the Lancer runs with its lance level")
+    check(average(veil, "leftArm") < -40 and average(veil, "rightArm") < -40 and range(veil, "leftLeg") > 60, "the Veil runs low, its daggers behind it")
+    check(range(shatterer, "roll") > 10 and average(shatterer, "pitch") < -8, "the Shatterer sways under its maul")
+end)
+
 -- A Hound has no arms: only its body, head and legs show.
 test("a Hound's attacks show on the parts it has", function()
     local seen = { "pitch", "yaw", "roll", "head", "headYaw", "headRoll", "leftLeg", "rightLeg" }
@@ -295,7 +322,8 @@ end)
 
 test("legs swing in turn, and steps follow the distance covered", function()
     for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer", "SootCleaver", "BrazierAcolyte", "GrateBulwark", "SlagSower",
-        "KilnReaver", "RelicPhalanx", "CinderScribe", "CenserWarden", "ChoirMender", "FurnacePrecentor" } do
+        "KilnReaver", "RelicPhalanx", "CinderScribe", "CenserWarden", "ChoirMender", "FurnacePrecentor",
+        "MirrorDuelist", "ShardLancer", "CrimsonVeil", "PaneShatterer" } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end
@@ -511,7 +539,8 @@ test("a heavy step is reported once, for the dust", function()
     for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false, IroncladFlayer = true, CinderHound = false,
         GrateBulwark = true, SootCleaver = false, BrazierAcolyte = false, SlagSower = false,
         KilnReaver = true, MothVesper = false, RelicPhalanx = false, CinderScribe = false,
-        CenserWarden = false, ChoirMender = false, FurnacePrecentor = true } :: { [string]: boolean } do
+        CenserWarden = false, ChoirMender = false, FurnacePrecentor = true,
+        MirrorDuelist = false, ShardLancer = false, CrimsonVeil = false, PaneShatterer = true } :: { [string]: boolean } do
         local steps = 0
         for _, frame in walk(kind) do
             if frame.footfall ~= 0 then

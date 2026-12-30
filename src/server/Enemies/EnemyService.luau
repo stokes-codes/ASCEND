@@ -104,7 +104,7 @@ local function seededRandom(seed: number): (min: number, max: number) -> number
 end
 
 -- These warn without attacking, so they never count as an attack in the air.
-local NO_ATTACK = { StalkerRecover = true, WardenGuard = true, CantorRetreat = true, CantorRecover = true, WardenRecover = true, MenderMend = true }
+local NO_ATTACK = { StalkerRecover = true, WardenGuard = true, CantorRetreat = true, CantorRecover = true, WardenRecover = true, MenderMend = true, DuelistGuard = true }
 -- A dash is faster than this and says nothing about where the player is going.
 local TOP_SPEED = 20
 local SMOOTH_SECONDS = 0.12

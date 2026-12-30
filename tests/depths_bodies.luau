@@ -31,6 +31,11 @@ local BODIES: { [string]: { tall: number, legs: { string }, weaponOn: string? } 
     -- Its harp stands on its back.
     ChoirMender = { tall = 7.02, legs = { "LeftLeg", "RightLeg" }, weaponOn = "Torso" },
     FurnacePrecentor = { tall = 9.54, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    MirrorDuelist = { tall = 7.08, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    -- A halo of glass stands behind its shoulders.
+    ShardLancer = { tall = 7.5, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    CrimsonVeil = { tall = 5.55, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    PaneShatterer = { tall = 6.89, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
 }
 for name, want in BODIES do
     local plan = BodyPlans[name]
@@ -54,7 +59,8 @@ for name, want in BODIES do
     end
     check(plan.limbs.Torso and plan.limbs.Head and plan.limbs.Chest, `{name} has a torso, a head and a chest`)
     -- They look to -Z, like every enemy.
-    check(plan.limbs.Head.at[3] <= 0 and plan.limbs.Chest.at[3] < 0, `{name} looks backwards`)
+    -- A crest or a hat may hang over behind, the face is in front.
+    check(plan.limbs.Head.at[3] - plan.limbs.Head.size[3] / 2 < 0 and plan.limbs.Chest.at[3] < 0, `{name} looks backwards`)
     for _, piece in plan.decor do
         check(plan.limbs[piece.limb] ~= nil, `{name}: {piece.name} hangs on nothing`)
     end
@@ -89,7 +95,7 @@ for name, info in Depths do
     end
     check(info.prefix ~= nil, name)
 end
-check(shapes == 38, `{shapes} attacks`)
+check(shapes == 53, `{shapes} attacks`)
 -- A warning nobody can see is an unfair hit: each of their attacks is drawn, and so is any attack without a look of its own.
 local DepthsTells = require("../src/client/Effects/DepthsTells") :: any
 local attacks, rings, plain = DepthsTells.make({})

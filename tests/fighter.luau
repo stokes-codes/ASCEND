@@ -103,7 +103,7 @@ each(function(name, info)
         -- Joshua's fights: 0.55 s is the shortest warning so far. A second blow may come sooner, never under 0.4 s.
         check(move.windup >= (if move.follows then 0.4 else 0.55), `{move.id} warns for {move.windup} s`)
         check(move.follow == nil or moveOf(info, move.follow) ~= nil, `{move.id} is followed by nothing`)
-        check(if move.shape == "Mend" then move.damage == 0 else move.damage >= 8 and move.damage <= 26, `{move.id} deals {move.damage}`)
+        check(if move.shape == "Mend" or move.shape == "Guard" then move.damage == 0 else move.damage >= 8 and move.damage <= 26, `{move.id} deals {move.damage}`)
         -- Somebody in the middle can walk out in the time there is, or parry it.
         local time = move.windup + (move.hold or 0)
         if move.shape == "Ring" then
@@ -111,7 +111,7 @@ each(function(name, info)
         end
     end
 end)
-check(names == 14, `{names} enemies, not 14`)
+check(names == 18, `{names} enemies, not 18`)
 
 each(function(name, info)
     -- Somebody who stands still, near and far.
@@ -143,6 +143,17 @@ each(function(name, info)
     cornered.run(30)
     for _, tell in cornered.tells do
         used[tell.id] = true
+    end
+    -- And its answer, when somebody hits it while it waits for that.
+    for _, move in info.moves do
+        if move.shape == "Guard" then
+            local f = fight(name, 0, vector.create(0, 0, -5))
+            Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, move)
+            f.run(0.3)
+            f.kind.damaged(f.brain, 1)
+            f.run(0.1)
+            used[f.tells[#f.tells].id] = true
+        end
     end
     for _, move in info.moves do
         check(used[move.id] == true, `{name} never uses {move.id}`)
@@ -334,5 +345,76 @@ do
         check(name == "FurnacePrecentor" or info.maxHealth <= Depths.FurnacePrecentor.maxHealth, `{name} has more health`)
     end
     check(moveOf(Depths.FurnacePrecentor, "PrecentorSweep").follow == "PrecentorReturn", "it swings once")
+end
+do
+    -- The Duelist holds up its blade. Hit into it, and little gets through and it answers. Leave it alone, and it does nothing.
+    local guard = moveOf(Depths.MirrorDuelist, "DuelistGuard")
+    local function guarding(): Fight
+        local f = fight("MirrorDuelist", 0, vector.create(0, 0, -5))
+        Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, guard)
+        f.run(0.4)
+        return f
+    end
+    local front, behind = vector.create(0, 0, -5), vector.create(0, 0, 5)
+    local f = guarding()
+    check(f.kind.damageTaken(f.brain, f.at, front) <= 0.35, "its blade stops little")
+    check(f.kind.damageTaken(f.brain, f.at, behind) == 1, "it guards its back")
+    f.kind.damaged(f.brain, 50)
+    f.run(1)
+    check(#f.tells == 2 and f.tells[2].id == "DuelistRiposte" and #f.hits == 1, "it does not answer a hit")
+    check(f.hits[1].at - f.tells[2].at >= 0.4 and f.hits[1].canParry, "nobody can parry the answer")
+    f = guarding()
+    f.run(guard.windup)
+    check(#f.tells == 1 and #f.hits == 0, "it strikes at somebody who waits")
+    check(f.kind.damageTaken(f.brain, f.at, front) == 1, "it is open after its guard")
+    -- Hit at any other time, it does not answer.
+    f = fight("MirrorDuelist", 0, vector.create(0, 0, -5))
+    f.kind.damaged(f.brain, 50)
+    f.run(0.3)
+    check(#f.tells == 0, "it answers without a guard")
+    -- A skill that staggers goes through.
+    f = guarding()
+    f.kind.damaged(f.brain, 50)
+    f.kind.stagger(f.brain, f.senses.body, 1.2, f.now)
+    f.run(1)
+    check(#f.tells == 1, "it answers from a stagger")
+
+    -- The Veil runs through you and strikes from the other side.
+    f = fight("CrimsonVeil", 0, vector.create(0, 0, -8))
+    Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, moveOf(Depths.CrimsonVeil, "VeilPass"))
+    f.run(1.3)
+    check(f.at.z < -10, "it stops in front of you")
+    check(f.tells[2].id == "VeilBackstab" and f.facing.z > 0.9, "it does not turn around")
+    -- However near they were when they began, the second blow reaches you.
+    for name, second in { CrimsonVeil = "VeilBackstab", MirrorDuelist = "DuelistFlick" } :: { [string]: string } do
+        for _, far in { 4, 6, 8, 10 } do
+            f = fight(name, 30, vector.create(0, 0, -far))
+            local tried, landed = 0, 0
+            for _, tell in f.tells do
+                tried += if tell.id == second then 1 else 0
+            end
+            for _, hit in f.hits do
+                landed += if hit.tell.id == second then 1 else 0
+            end
+            check(tried > 0 and landed >= tried - 1, `from {far} studs {landed} of {tried} {second} reach somebody who stands still`)
+        end
+    end
+    -- Somebody who stays close to the Lancer gets to see all it can do up close.
+    f = fight("ShardLancer", 30, vector.create(0, 0, -5), function(now)
+        now.target = now.at + vector.create(0, 0, -3)
+    end)
+    local close: { [string]: number } = {}
+    for _, tell in f.tells do
+        close[tell.id] = (close[tell.id] or 0) + 1
+    end
+    check((close.LancerHalo or 0) >= 2 and (close.LancerPierce or 0) >= 2, "the Lancer does one thing only up close")
+    -- The Lancer comes back the way it went.
+    f = fight("ShardLancer", 0, vector.create(0, 0, -12))
+    Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, moveOf(Depths.ShardLancer, "LancerCharge"))
+    f.run(2.6)
+    check(f.tells[2].id == "LancerReturn" and #f.hits == 2, "it charges once")
+    -- What the Shatterer breaks flies much farther than its maul.
+    local crush, shards = moveOf(Depths.PaneShatterer, "PaneCrush"), moveOf(Depths.PaneShatterer, "PaneShards")
+    check(crush.follow == "PaneShards" and shards.reach >= crush.reach * 1.5 and shards.damage < crush.damage, "the shards")
 end
 print(`Fighter checks passed ({count})`)

@@ -1,6 +1,8 @@
 --!strict
 -- What the attacks of the first enemies of Floors 6 to 25 look like. EnemyTells plays them and hands over its tools, so
 -- this file has no Roblox instances of its own. Each drawing gives a `show` (0 to 1 over the warning) and a `strike`.
+local CrimsonTells = require("./CrimsonTells")
+
 type Drawing = (act: any) -> ((part: number) -> (), () -> ())
 
 local function nothing() end
@@ -727,6 +729,13 @@ local function make(kit: any): ({ [string]: Drawing }, { [string]: Drawing }, Dr
         SlagSower = slag,
     }
 
+    local crimsonAttacks, crimsonRings = CrimsonTells.make(kit)
+    for name, draw in crimsonAttacks do
+        attacks[name] = draw
+    end
+    for name, draw in crimsonRings do
+        rings[name] = draw
+    end
     return attacks, rings, plain
 end
 

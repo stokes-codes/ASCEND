@@ -34,12 +34,17 @@ local POSES = {
     CenserWarden = { "Idle", "CenserSwing", "CenserCast", "CenserDrag", "CenserRecover", "Stagger" },
     ChoirMender = { "Idle", "MenderMend", "MenderNote", "MenderChord", "MenderRecover", "Stagger" },
     FurnacePrecentor = { "Idle", "PrecentorSweep", "PrecentorReturn", "PrecentorOrgan", "PrecentorSermon", "PrecentorRecover" },
+    MirrorDuelist = { "Idle", "DuelistLunge", "DuelistFlick", "DuelistGuard", "DuelistRiposte", "DuelistRecover", "Stagger" },
+    ShardLancer = { "Idle", "LancerCharge", "LancerReturn", "LancerPierce", "LancerHalo", "LancerRecover", "Stagger" },
+    CrimsonVeil = { "Idle", "VeilPass", "VeilBackstab", "VeilCross", "VeilRecover", "Stagger" },
+    PaneShatterer = { "Idle", "PaneCrush", "PaneShards", "PaneSpin", "PaneThrow", "PaneRecover" },
     CinderScribe = { "Idle", "ScribeVerse", "ScribeVerseAgain", "ScribeVerseLast", "ScribeLine", "ScribeRecover", "Stagger" },
 }
 local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6, SentinelShardling = 2.9, CinderHound = 3.1, IroncladFlayer = 8.05, AshBellCantor = 7.17,
     SootCleaver = 5.84, BrazierAcolyte = 6.97, GrateBulwark = 7.18, SlagSower = 6,
     KilnReaver = 6.48, MothVesper = 5.98, RelicPhalanx = 7.28, CinderScribe = 6.47,
-    CenserWarden = 6.95, ChoirMender = 6.5, FurnacePrecentor = 8.62 } -- To the top of the head.
+    CenserWarden = 6.95, ChoirMender = 6.5, FurnacePrecentor = 8.62,
+    MirrorDuelist = 7.08, ShardLancer = 7.09, CrimsonVeil = 5.55, PaneShatterer = 6.18 } -- To the top of the head.
 
 for kind in Kinds do
     local plan = BodyPlans[kind]
@@ -121,7 +126,9 @@ for _, tellId in { "StalkerLunge", "SentinelRush" } do
 end
 assert(TellShape.area("WardenSlam") == nil and TellShape.area("CantorBolt") == nil)
 
--- Every enemy warns in its own color. None is yellow, and each stands out from the floor.
+-- Every enemy warns in its own color. None is yellow, and each stands out from the floor. Those of Floors 26 to 50 never
+-- meet the ones below them, so they only have to differ from each other.
+local Crimson = require("../src/server/Enemies/CrimsonBodies") :: any
 local Theme = require("../src/server/Art/Theme") :: any
 local function hue(color: { number }): number
     local r, g, b = color[1], color[2], color[3]
@@ -143,7 +150,8 @@ for kind, plan in BodyPlans do
         local apart = math.abs(main[1] - color[1]) + math.abs(main[2] - color[2]) + math.abs(main[3] - color[3])
         -- A shardling is a piece of the Sentinel and warns in its color.
         local family = (kind == "SentinelShardling" and other == "HollowSentinel") or (kind == "HollowSentinel" and other == "SentinelShardling")
-        assert(family == (apart == 0) and (family or apart > 150), `{kind} and {other} look alike`)
+        local meet = (Crimson[kind] == nil) == (Crimson[other] == nil)
+        assert(not meet or family == (apart == 0) and (family or apart > 150), `{kind} and {other} look alike`)
     end
     colors[kind] = main
 end

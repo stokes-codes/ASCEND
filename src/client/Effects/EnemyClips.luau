@@ -5,6 +5,7 @@
 --   outside, *Twist around itself. Legs: + forward. wrist: + tips the weapon back.
 -- `wind` runs over the server's warning, from 0 to 1. `after` is in seconds since the warning ended. The last key of `wind`
 -- is the moment it lands, so a swing is half way there. A joint that a key leaves out is in the enemy's stance.
+local CrimsonClips = require("./CrimsonClips")
 local DepthsClips = require("./DepthsClips")
 local MotionMath = require("./MotionMath")
 
@@ -454,11 +455,13 @@ local ENTRANCES: { [string]: { seconds: number, lights: number, lifts: number, k
     },
 }
 
-for name, stance in DepthsClips.STANCES do
-    STANCES[name] = stance
-end
-for name, clip in DepthsClips.CLIPS do
-    CLIPS[name] = clip
+for _, realm in { DepthsClips, CrimsonClips } do
+    for name, stance in realm.STANCES do
+        STANCES[name] = stance
+    end
+    for name, clip in realm.CLIPS do
+        CLIPS[name] = clip
+    end
 end
 
 local function get(name: string): Clip?

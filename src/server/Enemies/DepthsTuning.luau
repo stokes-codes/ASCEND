@@ -1,54 +1,11 @@
 --!strict
--- The enemies of Floors 6 to 25. Fighter plays them. Every number is provisional.
--- Times are seconds, distances are studs, arcs are full angles in degrees, health and damage are those of Floor 1.
+-- The enemies of Floors 6 to 25, and with them those of CrimsonTuning: everybody Fighter plays. Every number is provisional.
+local Crimson = require("./CrimsonTuning")
+local Moves = require("./Moves")
 
--- Fan and Circle go off around the enemy, Line is a dash, Ring lies on the floor where the player was going. Mend hurts
--- nobody: it gives hurt enemies within `radius` a `share` of their full health back, `most` times in a fight.
-export type Move = {
-    id: string, shape: "Fan" | "Circle" | "Line" | "Ring" | "Mend", windup: number, damage: number,
-    -- How far away the player may be for it to begin.
-    minRange: number, maxRange: number,
-    reach: number?, arcDegrees: number?, radius: number?, distance: number?, duration: number?, hitRadius: number?,
-    cooldown: number?, recover: number?,
-    -- The attack that always comes after it. That one has `follows` and is never chosen on its own.
-    follow: string?, follows: boolean?,
-    share: number?, most: number?,
-}
-export type Info = {
-    -- What the names of its attacks and poses begin with.
-    prefix: string,
-    maxHealth: number, moveSpeed: number, idle: { min: number, max: number }, recover: number, staggers: boolean, moves: { Move },
-    -- Runs around the player this far away while it waits.
-    prowl: number?,
-    -- Walks off when the player is nearer than this.
-    keep: number?,
-    -- The share of a hit that gets through from the front, and how fast it turns with the player, in degrees a second.
-    shield: { share: number, arcDegrees: number, turn: number }?,
-}
-
-local function fan(id: string, windup: number, reach: number, arc: number, damage: number, more: any?): Move
-    local move: any = { id = id, shape = "Fan", windup = windup, minRange = 0, maxRange = reach - 1, reach = reach, arcDegrees = arc, damage = damage }
-    for key, value in more or {} do
-        move[key] = value
-    end
-    return move
-end
-local function circle(id: string, windup: number, radius: number, damage: number, cooldown: number): Move
-    return { id = id, shape = "Circle", windup = windup, minRange = 0, maxRange = radius - 2, radius = radius, damage = damage, cooldown = cooldown }
-end
-local function line(id: string, windup: number, minRange: number, distance: number, duration: number, damage: number, cooldown: number, follow: string?): Move
-    return {
-        id = id, shape = "Line", windup = windup, minRange = minRange, maxRange = distance, distance = distance, duration = duration,
-        hitRadius = 2.5, damage = damage, cooldown = cooldown, follow = follow,
-    }
-end
-local function ring(id: string, windup: number, radius: number, damage: number, more: any?): Move
-    local move: any = { id = id, shape = "Ring", windup = windup, minRange = 0, maxRange = 30, radius = radius, damage = damage }
-    for key, value in more or {} do
-        move[key] = value
-    end
-    return move
-end
+export type Move = Moves.Move
+export type Info = Moves.Info
+local fan, circle, line, ring = Moves.fan, Moves.circle, Moves.line, Moves.ring
 
 local depths: { [string]: Info } = {
     -- Quick and weak. Runs around you, then jumps.
@@ -90,7 +47,7 @@ local depths: { [string]: Info } = {
     KilnReaver = {
         prefix = "Kiln", maxHealth = 135, moveSpeed = 10, idle = { min = 0.6, max = 1.0 }, recover = 0.95, staggers = false,
         moves = {
-            line("KilnJab", 0.7, 0, 8, 0.22, 14, 2.5, "KilnHook"), fan("KilnHook", 0.5, 9, 150, 18, { follows = true }),
+            line("KilnJab", 0.7, 0, 8, 0.22, 14, 2.5, { follow = "KilnHook" }), fan("KilnHook", 0.5, 9, 150, 18, { follows = true }),
             ring("KilnErupt", 1.05, 7, 18, { minRange = 8, cooldown = 6 }),
         },
     },
@@ -147,6 +104,9 @@ local depths: { [string]: Info } = {
         },
     },
 }
+for name, info in Crimson do
+    depths[name] = info
+end
 for _, info in depths do
     for _, move in info.moves do
         table.freeze(move)
