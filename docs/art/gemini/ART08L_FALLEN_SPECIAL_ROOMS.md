@@ -11,10 +11,12 @@
   - `docs/art/gemini/ART08L_FALLEN_SPECIAL_ROOMS.md`
 
 ## Included Special Rooms (Realm 4 — Fallen Kingdom F76–F100)
-- `f76_100_royal_processional` (`ProcessionalHall`, `64×102×36`)
-- `f76_100_bell_tribunal` (`SteppedTribunal`, `80×94×36`)
-- `f76_100_empty_sepulcher` (`OvalRotunda`, `88×76×36` — true elliptical 16-sided marble oval!)
-- `f76_100_crownless_cloister` (`TwinWingCourt`, `88×92×36`)
+- `f76_100_royal_processional` (`ProcessionalHall`, `64×102×36`, `2,040` tris)
+- `f76_100_bell_tribunal` (`SteppedTribunal`, `80×94×36`, `1,112` tris)
+- `f76_100_empty_sepulcher` (`OvalRotunda`, `88×76×36`, `2,192` tris — true elliptical 16-sided marble oval!)
+- `f76_100_crownless_cloister` (`TwinWingCourt`, `88×92×36`, `1,428` tris)
+
+**Blender 5.3.1 look note fix (`#8231292057`):** reduced gold marble veins to sparse meandering veining (**`10.54%`** on `f76_100_royal_processional` vs `21.5%` previously, no horizontal stripe line). Dense offline 3D raycast (`27,000` rays/room): **`0` non-doorway leaks on all 4/4 rooms**.
 
 ## Commands
 ```sh

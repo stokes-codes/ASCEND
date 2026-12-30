@@ -493,14 +493,14 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
         for x in range(size):
             u = (x + 0.5) / size
             n1, n2 = _fbm(u, v, 4, 3, so), _fbm(u, v, 16, 2, so + 73)
-            # Wall: SMOOTH PALE FLUTED MARBLE, almost NO joints, subtle warm architectural gold (#CAAA60)
+            # Wall: SMOOTH PALE FLUTED MARBLE, almost NO joints, sparse subtle architectural gold veins (~1/3 coverage!)
             flute = 0.5 + 0.5 * math.cos(2.0 * math.pi * u * 8.0)
-            vein = math.sin(2.0 * math.pi * (u * 2.0 + v * 1.0 + n1 * 0.9))
-            is_gold = abs(vein) > 0.965 or min(v, 1.0 - v) < 0.012 or abs(v - 0.86) < 0.008
+            vein = math.sin(2.0 * math.pi * (u * 1.0 + v * 1.0 + (n1 - 0.5) * 1.35 + (n2 - 0.5) * 0.35))
+            is_gold = (vein > 0.986) or (min(v, 1.0 - v) < 0.006)
             if is_gold:
                 ma.extend((202, 170, 96)); mr.extend((74, 74, 74))
             else:
-                shade = 0.92 + (flute - 0.5) * 0.14 + (n1 - 0.5) * 0.12 - (0.05 if abs(vein) < 0.10 else 0.0)
+                shade = 0.90 + (flute - 0.5) * 0.16 + (n1 - 0.5) * 0.18 + (n2 - 0.5) * 0.08
                 ma.extend((_clamp_u8(178 * shade), _clamp_u8(176 * shade), _clamp_u8(184 * shade)))
                 rg0 = _clamp_u8(94 + (1.0 - flute) * 28 + (n2 - 0.5) * 24); mr.extend((rg0, rg0, rg0))
             br = 0.08 * math.sin(2.0 * math.pi * u * 4.0)
