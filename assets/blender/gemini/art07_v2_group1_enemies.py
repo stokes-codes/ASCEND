@@ -357,23 +357,23 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
 def _build_soot_cleaver() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
 
-    # Torso: barrel-chested hunched slaughter-hollow with dorsal hump, butcher hooks & scalloped apron
+    # Torso: TRUE FORWARD-HUNCHED butcher bend (hips Y=+0.28 curving hard forward to neck Y=-0.56!)
     t = MeshBuilder()
     t.loft([
-        _make_ring((0.0, 0.14, 1.98), 0.78, 0.54, 8),
-        _make_ring((0.0, 0.06, 2.55), 0.88, 0.62, 8),
-        _make_ring((0.0, -0.02, 3.25), 1.06, 0.74, 8),
-        _make_ring((0.0, -0.08, 3.98), 1.24, 0.84, 8, mod=lambda a: 1.0 + 0.08 * math.sin(a * 2.0)),
-        _make_ring((0.0, -0.14, 4.55), 1.08, 0.76, 8),
-        _make_ring((0.0, -0.18, 4.82), 0.62, 0.50, 8),
+        _make_ring((0.0, 0.28, 1.98), 0.78, 0.54, 8),
+        _make_ring((0.0, 0.14, 2.55), 0.88, 0.62, 8),
+        _make_ring((0.0, -0.08, 3.25), 1.06, 0.74, 8, rot=(0.18, 0.0, 0.0)),
+        _make_ring((0.0, -0.32, 3.92), 1.24, 0.84, 8, rot=(0.30, 0.0, 0.0), mod=lambda a: 1.0 + 0.08 * math.sin(a * 2.0)),
+        _make_ring((0.0, -0.50, 4.44), 1.08, 0.76, 8, rot=(0.38, 0.0, 0.0)),
+        _make_ring((0.0, -0.60, 4.74), 0.62, 0.50, 8, rot=(0.42, 0.0, 0.0)),
     ], mat_idx=0)
-    # Hunched scapular hump + iron collar band
+    # Prominent hunched scapular hump + tilted iron collar band
     t.loft([
-        _make_ring((0.0, 0.42, 3.55), 0.76, 0.34, 7),
-        _make_ring((0.0, 0.62, 4.18), 0.84, 0.42, 7),
-        _make_ring((0.0, 0.48, 4.72), 0.62, 0.32, 7),
+        _make_ring((0.0, 0.34, 3.55), 0.78, 0.36, 7),
+        _make_ring((0.0, 0.44, 4.28), 0.88, 0.48, 7),
+        _make_ring((0.0, 0.14, 4.86), 0.66, 0.36, 7),
     ], mat_idx=0)
-    t.torus((0.0, -0.16, 4.74), 0.64, 0.11, major_segs=10, minor_segs=4, rot=(0.24, 0.0, 0.0), mat_idx=1)
+    t.torus((0.0, -0.56, 4.66), 0.64, 0.11, major_segs=10, minor_segs=4, rot=(0.44, 0.0, 0.0), mat_idx=1)
     # Dorsal meat-hook rack studs (curved silhouette ridge down the back)
     for idx, (hx, hz) in enumerate(((-0.34, 4.52), (0.0, 4.68), (0.34, 4.52))):
         t.tube([
@@ -408,61 +408,55 @@ def _build_soot_cleaver() -> dict[str, MeshBuilder]:
         ], mat_idx=0)
     out["Torso"] = t
 
-    # Chest: exposed ember furnace slot nested between chest harness straps
+    # Chest: off-center diagonal furnace scar cleft (replaces centered square gem!)
     ch = MeshBuilder()
-    ch.loft([
-        _make_ring((0.0, -0.66, 3.16), 0.30, 0.14, 7),
-        _make_ring((0.0, -0.74, 3.48), 0.34, 0.18, 7),
-        _make_ring((0.0, -0.66, 3.80), 0.26, 0.13, 7),
-    ], mat_idx=0)
+    ch.taper_box((-0.24, -0.96, 3.52), (0.18, 0.18, 0.96), rot=(0.24, 0.38, 0.14), mat_idx=0)
     out["Chest"] = ch
 
-    # Head: slumped peaked butcher hood-cowl + recessed scarred iron half-visor
+    # Head: cinched butcher's SACK MASK (lumpy cloth sack, rope tie collar, gathered top knot — NO pointed hood!)
     hd = MeshBuilder()
     hd.loft([
-        _make_ring((0.0, -0.22, 4.72), 0.44, 0.42, 8),
-        _make_ring((0.0, -0.28, 5.18), 0.50, 0.48, 8),
-        _make_ring((0.0, -0.20, 5.66), 0.42, 0.44, 8),
-        _make_ring((0.0, -0.02, 6.12), 0.26, 0.28, 8),
-        _make_ring((0.0, 0.28, 6.38), 0.10, 0.11, 8),
+        _make_ring((0.0, -0.58, 4.62), 0.38, 0.36, 8),
+        _make_ring((0.0, -0.62, 5.02), 0.52, 0.48, 8, mod=lambda a: 1.0 + 0.07 * math.sin(a * 3.0)),
+        _make_ring((0.0, -0.60, 5.44), 0.48, 0.46, 8, mod=lambda a: 1.0 + 0.05 * math.cos(a * 5.0)),
+        _make_ring((0.0, -0.52, 5.66), 0.24, 0.22, 8),
+        _make_ring((0.04, -0.44, 5.84), 0.30, 0.26, 8),
     ], mat_idx=0)
-    # Recessed faceplate + asymmetrical iron brow-band & chin buckle
-    hd.loft([
-        _make_ring((0.0, -0.66, 4.92), 0.28, 0.13, 7),
-        _make_ring((0.0, -0.70, 5.20), 0.32, 0.14, 7),
-        _make_ring((0.0, -0.65, 5.44), 0.28, 0.12, 7),
-    ], mat_idx=1)
-    hd.taper_box((0.04, -0.76, 5.30), (0.64, 0.16, 0.14), rot=(0.0, 0.10, 0.0), mat_idx=1)
-    hd.spike((-0.34, -0.62, 5.44), (-0.56, -0.82, 5.72), 0.07, segs=5, mat_idx=1)
+    # Thick cinched neck rope & gathered top-knot tie cord
+    hd.torus((0.0, -0.58, 4.72), 0.42, 0.085, major_segs=10, minor_segs=4, rot=(0.20, 0.0, 0.0), mat_idx=1)
+    hd.torus((0.0, -0.52, 5.66), 0.26, 0.055, major_segs=8, minor_segs=4, mat_idx=1)
+    # Stitched asymmetrical iron eye-patch strap & buckle plate
+    hd.taper_box((-0.14, -1.04, 5.18), (0.58, 0.16, 0.18), rot=(0.0, 0.16, 0.0), mat_idx=1)
+    hd.spike((-0.34, -1.10, 5.18), (-0.52, -1.24, 5.18), 0.055, segs=4, mat_idx=1)
     out["Head"] = hd
 
-    # LeftArm (X < 0, game RightArm — cleaver arm): massive layered iron pauldron + thick bent arm
+    # LeftArm (X < 0, game RightArm — cleaver arm): pitched forward on hunched torso
     la = MeshBuilder()
     la.loft([
-        _make_ring((-1.26, -0.02, 4.62), 0.54, 0.46, 8, rot=(0.0, -0.35, 0.0)),
-        _make_ring((-1.42, 0.02, 4.30), 0.66, 0.56, 8, rot=(0.0, -0.35, 0.0)),
-        _make_ring((-1.32, 0.04, 3.96), 0.48, 0.42, 8),
+        _make_ring((-1.26, -0.34, 4.48), 0.54, 0.46, 8, rot=(0.24, -0.35, 0.0)),
+        _make_ring((-1.42, -0.30, 4.16), 0.66, 0.56, 8, rot=(0.24, -0.35, 0.0)),
+        _make_ring((-1.32, -0.24, 3.84), 0.48, 0.42, 8),
     ], mat_idx=1)
-    la.spike((-1.62, 0.0, 4.52), (-2.04, 0.12, 4.86), 0.10, segs=5, mat_idx=1)
+    la.spike((-1.62, -0.28, 4.38), (-2.04, -0.14, 4.72), 0.10, segs=5, mat_idx=1)
     la.tube([
-        (-1.26, -0.02, 4.35),
-        (-1.46, -0.18, 3.55),
-        (-1.50, -0.68, 2.86),
+        (-1.26, -0.34, 4.20),
+        (-1.46, -0.44, 3.40),
+        (-1.50, -0.78, 2.78),
         (-1.46, -1.06, 2.66),
     ], [0.36, 0.30, 0.28, 0.26], segs=7, mat_idx=0)
     la.torus((-1.48, -0.88, 2.75), 0.30, 0.07, major_segs=8, minor_segs=4, rot=(1.2, 0.0, 0.0), mat_idx=1)
     out["LeftArm"] = la
 
-    # RightArm (X > 0, game LeftArm — off arm): smaller cuffed arm + dangling iron meat hook chain
+    # RightArm (X > 0, game LeftArm — off arm): pitched forward on hunched torso + dangling iron meat hook chain
     ra = MeshBuilder()
     ra.loft([
-        _make_ring((1.24, -0.02, 4.58), 0.46, 0.40, 8, rot=(0.0, 0.32, 0.0)),
-        _make_ring((1.36, 0.02, 4.24), 0.54, 0.48, 8, rot=(0.0, 0.32, 0.0)),
+        _make_ring((1.24, -0.34, 4.44), 0.46, 0.40, 8, rot=(0.24, 0.32, 0.0)),
+        _make_ring((1.36, -0.28, 4.12), 0.54, 0.48, 8, rot=(0.24, 0.32, 0.0)),
     ], mat_idx=1)
     ra.tube([
-        (1.26, -0.04, 4.35),
-        (1.42, -0.14, 3.58),
-        (1.36, -0.58, 2.94),
+        (1.26, -0.36, 4.20),
+        (1.42, -0.40, 3.46),
+        (1.36, -0.68, 2.86),
         (1.26, -0.96, 2.68),
     ], [0.30, 0.26, 0.24, 0.21], segs=7, mat_idx=0)
     ra.torus((1.30, -0.80, 2.78), 0.26, 0.065, major_segs=8, minor_segs=4, rot=(1.25, 0.0, 0.0), mat_idx=1)
