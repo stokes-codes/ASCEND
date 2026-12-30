@@ -3,6 +3,8 @@
 -- The meshes come from assets/blender, are centered on their own middle and use studs. The Stalker is turned to
 -- face -Z, which swaps its sides: the artist's LeftArm is the RightArm here.
 
+local DepthsModels = require("./DepthsModels")
+
 -- Roblox asset ids. A changed model is a new upload with a new id. The textures are in Surfaces.model.json.
 local meshes: { [string]: number } = {
     Brazier_Coals = 95328122614286,
@@ -94,6 +96,22 @@ local enemies: { [string]: Enemy } = {
         chestHeight = 0.94, pieces = warden,
     },
 }
+
+-- Those of Floors 6 to 25. Their textures come in pairs, for the body and for the bone or metal on it.
+local CHEST_HEIGHT: { [string]: number } = { CinderHound = 0.8, IroncladFlayer = 0.8, AshBellCantor = 0.6 }
+for name, pieces in DepthsModels :: any do
+    local prefix = name .. "_"
+    local looks: { [string]: string } = { Chest = "ColdLight" }
+    for pieceName, piece in pieces do
+        meshes[prefix .. pieceName] = piece.mesh
+        if piece.glows then
+            looks[pieceName] = "Unlit"
+        elseif string.find(pieceName, "_Trim", 1, true) then
+            looks[pieceName] = prefix .. "Trim"
+        end
+    end
+    enemies[name] = { prefix = prefix, look = prefix .. "Main", looks = looks, chestHeight = CHEST_HEIGHT[name], pieces = pieces }
+end
 
 -- `look` is a set of textures or one of the plain materials in ModelLibrary.
 export type Part = { mesh: string, center: { number }, look: string }

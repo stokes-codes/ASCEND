@@ -6,7 +6,9 @@ local Kinds = require("../src/server/Enemies/Kinds") :: any
 local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
 local Tuning = require("../src/server/Enemies/Tuning") :: any
 
-local WEIGHT: { [string]: number } = { HollowStalker = 2, AshCantor = 2, VaultWarden = 4 }
+local WEIGHT: { [string]: number } = { HollowStalker = 2, AshCantor = 2, VaultWarden = 4, CinderHound = 2, AshBellCantor = 2, IroncladFlayer = 6 }
+-- The floor where each of the new ones shows up first.
+local FIRST: { [string]: number } = { CinderHound = 6, AshBellCantor = 8, IroncladFlayer = 10 }
 local count = 0
 local function check(condition: boolean, message: string)
     count += 1
@@ -38,6 +40,7 @@ end
 
 local seen: { [string]: number }, openers: { [string]: boolean } = {}, {}
 local before: { string } = {}
+local met: { [string]: number } = {}
 for floor = Climb.BUILT + 1, Climb.TOP do
     local waves = Tuning.encounterAt(floor).waves
     check(#waves == 2 + Climb.extraWaves(floor), `floor {floor} has {#waves} waves`)
@@ -48,9 +51,17 @@ for floor = Climb.BUILT + 1, Climb.TOP do
         check(wave.count <= #RoomPlans.of(floor).spawns, `floor {floor}: a place for each`)
         check(wave.spawnAfter > last, `floor {floor} wave {index} comes later than the one before`)
         last = wave.spawnAfter
+        local new, flayers = 0, 0
         for _, slot in wave.slots do
+            if FIRST[slot.kind] then
+                met[slot.kind] = met[slot.kind] or floor
+                new += 1
+            end
+            flayers += if slot.kind == "IroncladFlayer" then 1 else 0
             check(Kinds[slot.kind] ~= nil and not Kinds[slot.kind].isBoss, `floor {floor}: {slot.kind}`)
         end
+        check(new >= 1, `floor {floor} wave {index} has nobody new: {names[index]}`)
+        check(flayers <= 1, `floor {floor} wave {index} has {flayers} Flayers`)
         check(names[index] ~= names[index - 1], `floor {floor}: waves {index - 1} and {index} are the same`)
         check(names[index] ~= before[index], `floor {floor} wave {index} is that of the floor before: {names[index]}`)
     end
@@ -62,6 +73,9 @@ for floor = Climb.BUILT + 1, Climb.TOP do
     seen[whole], before = floor, names
     openers[names[1]] = true
     check(name(Tuning.encounterAt(floor).waves[1]) == names[1], `floor {floor} is the same every time`)
+end
+for kind, floor in FIRST do
+    check(met[kind] == floor, `{kind} shows up first on floor {met[kind]}`)
 end
 local kinds = 0
 for _ in openers do

@@ -75,6 +75,38 @@ for kind, enemy in Layout.enemies do
     end
 end
 
+-- Gemini's first three of Floors 6 to 25: all the pieces of a limb together fill the part that the server moves.
+for _, kind in { "CinderHound", "IroncladFlayer", "AshBellCantor" } do
+    local enemy, plan = Layout.enemies[kind], BodyPlans[kind]
+    assert(enemy, kind .. " has no model")
+    local boxes: { [string]: { low: { number }, high: { number } } } = {}
+    for name, piece in enemy.pieces do
+        local box = boxes[piece.limb] or { low = { 99, 99, 99 }, high = { -99, -99, -99 } }
+        boxes[piece.limb] = box
+        for axis = 1, 3 do
+            box.low[axis] = math.min(box.low[axis], piece.offset[axis] - piece.size[axis] / 2)
+            box.high[axis] = math.max(box.high[axis], piece.offset[axis] + piece.size[axis] / 2)
+        end
+        local glow = piece.limb == "WeaponGlow" or piece.limb == "SecondGlow"
+        assert(piece.glows == glow, `{kind} {name}: only what strikes lights up`)
+        assert(enemy.looks[name] or enemy.look, `{kind} {name} has no look`)
+    end
+    local parts: { [string]: { number } } = {}
+    for name, limb in plan.limbs do
+        parts[name] = limb.size
+    end
+    for _, piece in plan.decor do
+        parts[piece.name] = piece.size
+    end
+    for name, size in parts do
+        local box = boxes[name]
+        assert(box, `{kind} {name} has no model`)
+        for axis = 1, 3 do
+            assert(math.abs(box.low[axis] + size[axis] / 2) < 0.03 and math.abs(box.high[axis] - size[axis] / 2) < 0.03, `{kind} {name}: the model sticks out along axis {axis}`)
+        end
+    end
+end
+
 -- The gate and the Keeper stand on their greybox parts. The way through the gate stays open.
 near(Layout.world.Sanctuary.pieces[1].at, { 0, 0, -19 }, "gate")
 for _, piece in Layout.world.Sanctuary.pieces do
