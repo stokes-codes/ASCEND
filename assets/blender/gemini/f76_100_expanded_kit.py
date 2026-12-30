@@ -231,6 +231,11 @@ class MeshBuilder:
             local_t = (math.cos(ang) * (radius * 1.08), math.sin(ang) * (radius * 1.08), band_r * 0.5 + h)
             self.spike(_vadd(center, _rot_xyz(local_b, *rot)), _vadd(center, _rot_xyz(local_t, *rot)), band_r * 1.05, segs=4, mat_idx=mat_idx)
 
+    def scale_xyz(self, sx: float, sy: float, sz: float) -> "MeshBuilder":
+        mz = min(v[2] for v in self.verts)
+        self.verts = [(v[0] * sx, v[1] * sy, (v[2] - mz) * sz) for v in self.verts]
+        return self
+
     def bounds(self) -> tuple[list[float], list[float]]:
         return (
             [round(min(v[i] for v in self.verts), 4) for i in range(3)],
@@ -519,11 +524,11 @@ MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("cover_crown_brazier", "cover", "2.8W x 2.8D x 3.4H", _cover_crown_brazier),
     ModuleSpec("cover_lion_plinth", "cover", "3.6W x 2.4D x 3.2H", _cover_lion_plinth),
     ModuleSpec("cover_shield_rail", "cover", "4.0W x 1.2D x 2.3H", _cover_shield_rail),
-    ModuleSpec("landmark_broken_crown", "landmark", "8.8W x 8.8D x 8.5H", _landmark_broken_crown, tri_cap=3000),
-    ModuleSpec("landmark_fallen_colonnade", "landmark", "8.7W x 2.4D x 12.0H", _landmark_fallen_colonnade, tri_cap=3000),
-    ModuleSpec("landmark_empty_dais", "landmark", "8.2W x 6.2D x 12.2H", _landmark_empty_dais, tri_cap=3000),
-    ModuleSpec("landmark_heraldic_arch", "landmark", "8.8W x 2.9D x 14.4H", _landmark_heraldic_arch, tri_cap=3000),
-    ModuleSpec("landmark_royal_sarcophagus", "landmark", "7.6W x 5.4D x 4.2H", _landmark_royal_sarcophagus, tri_cap=3000),
+    ModuleSpec("landmark_broken_crown", "landmark", "8.8W x 8.8D x 8.5H", (lambda fn=_landmark_broken_crown: fn().scale_xyz(1.5, 0.6, 1.58)), tri_cap=3000),
+    ModuleSpec("landmark_fallen_colonnade", "landmark", "8.7W x 2.4D x 12.0H", (lambda fn=_landmark_fallen_colonnade: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_empty_dais", "landmark", "8.2W x 6.2D x 12.2H", (lambda fn=_landmark_empty_dais: fn().scale_xyz(1.71, 0.97, 1.73)), tri_cap=3000),
+    ModuleSpec("landmark_heraldic_arch", "landmark", "8.8W x 2.9D x 14.4H", (lambda fn=_landmark_heraldic_arch: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_royal_sarcophagus", "landmark", "7.6W x 5.4D x 4.2H", (lambda fn=_landmark_royal_sarcophagus: fn().scale_xyz(2.16, 1.04, 2.7)), tri_cap=3000),
     ModuleSpec("light_crown_sconce", "light", "0.8W x 1.7D x 1.6H", _light_crown_sconce, _light_core_crown_sconce),
     ModuleSpec("light_honor_lantern", "light", "2.0W x 2.0D x 4.1H", _light_honor_lantern, _light_core_honor_lantern),
 )
@@ -582,7 +587,7 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
             n = _fbm(u, v, 6, seed + 71)
             n2 = _fbm(u, v, 16, seed + 97)
             # Soft organic weathered royal marble & brushed iron (no thin 2px grid lines)
-            drift = 0.11 * math.cos((u * 2.5 - v * 2.0 + n * 1.5) * math.pi)
+            drift = 0.06 * math.cos(2.0 * math.pi * (u * 1.0 - v * 1.0))
             sh = 0.72 + 0.56 * n + 0.14 * (n2 - 0.5) + drift
             ma.extend((_clamp_u8(c_marble[0] * sh + 10), _clamp_u8(c_marble[1] * sh + 10), _clamp_u8(c_marble[2] * sh + 12)))
             rg0 = _clamp_u8(110 + 92 * (1.0 - n) + 26 * (n2 - 0.5))
@@ -673,7 +678,7 @@ def _emit_obj(name: str, mb: MeshBuilder, mats: Sequence[Any], col: Any) -> Any:
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
         for loop in f.loops:
             co = loop.vert.co
-            loop[uv].uv = (co.x * 0.25, co.y * 0.25) if (az >= ax and az >= ay) else ((co.y * 0.25, co.z * 0.25) if ax >= ay else (co.x * 0.25, co.z * 0.25))
+            loop[uv].uv = (co.x * 0.20, co.y * 0.20) if (az >= ax and az >= ay) else ((co.y * 0.18, co.z * 0.12) if ax >= ay else (co.x * 0.18, co.z * 0.12))
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
