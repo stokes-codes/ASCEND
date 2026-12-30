@@ -534,10 +534,12 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
                 sv = (_hash2(ci_v, 11, so + 55) - 0.5) * 32.0
                 ma.extend((_clamp_u8(c_main[0] + sv + (n1 - 0.5) * 24.0), _clamp_u8(c_main[1] + sv + (n1 - 0.5) * 22.0), _clamp_u8(c_main[2] + sv + (n1 - 0.5) * 28.0)))
                 rg0 = _clamp_u8(192 + (n2 - 0.5) * 46.0); mr.extend((rg0, rg0, rg0))
-            br = 0.08 * math.sin(2.0 * math.pi * u * 4.0)
-            ts = 0.92 + (n2 - 0.5) * 0.52 + br
-            ta.extend((_clamp_u8(c_trim[0] * ts + 4.0), _clamp_u8(c_trim[1] * ts + 4.0), _clamp_u8(c_trim[2] * ts + 6.0)))
-            rg1 = _clamp_u8(108 + 72 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
+            u2, v2 = (u * 2.0) % 1.0, (v * 2.0) % 1.0
+            ed_d = min(u2, 1.0 - u2, v2, 1.0 - v2)
+            edge_hl = max(0.0, 1.0 - ed_d / 0.16) ** 2
+            ts = 0.94 + (n2 - 0.5) * 0.07 + 0.06 * math.sin(2.0 * math.pi * (u + v)) + 0.24 * edge_hl
+            ta.extend((_clamp_u8(c_trim[0] * ts + 18.0 * edge_hl), _clamp_u8(c_trim[1] * ts + 16.0 * edge_hl), _clamp_u8(c_trim[2] * ts + 12.0 * edge_hl)))
+            rg1 = _clamp_u8(94 - 46 * edge_hl + 14 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
             gx_f = u * cols_f + (0.37 if ri_f % 2 else 0.0); ci_f = int(math.floor(gx_f)) % cols_f; fx_f = gx_f - math.floor(gx_f)
             if min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f) < 0.020:
                 fa.extend((_clamp_u8(c_floor[0] * 0.68), _clamp_u8(c_floor[1] * 0.68), _clamp_u8(c_floor[2] * 0.68))); fr.extend((232, 232, 232))
@@ -635,7 +637,7 @@ def _generate_one(room_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     bs.inputs["Emission Strength"].default_value = 2.6
     mats = (
         tmat(f"{room_id}_main", td / f"{room_id}_main_albedo.png", td / f"{room_id}_main_roughness.png", 0.08),
-        tmat(f"{room_id}_trim", td / f"{room_id}_trim_albedo.png", td / f"{room_id}_trim_roughness.png", 0.36),
+        tmat(f"{room_id}_trim", td / f"{room_id}_trim_albedo.png", td / f"{room_id}_trim_roughness.png", 0.82),
         am,
         tmat(f"{room_id}_floor", td / f"{room_id}_floor_albedo.png", td / f"{room_id}_floor_roughness.png", 0.06),
         tmat(f"{room_id}_roof", td / f"{room_id}_roof_albedo.png", td / f"{room_id}_roof_roughness.png", 0.24),

@@ -16,7 +16,7 @@
 - `f51_75_astrolabe_well` (`HexWell`, `92×92×34`, `1,008` tris — aligned flat-top hex roof & floor + solid door jambs, overlapping lintel & `side_len = R + 10.0`).
 - `f51_75_shattered_cloister` (`CloisterCourt`, `84×92×34`, `1,156` tris)
 
-Dense offline 3D raycast (`27,000` rays/room): **`0` non-doorway leaks on all 4/4 rooms**.
+Dense offline 3D raycast (`27,000` rays/room): **`0` non-doorway leaks on all 4/4 rooms**. Trim upgraded to sleek brushed metal (`Metallic = 0.82`) w/ lighter bevel edge highlights (`#8232189110`).
 
 ## Commands
 ```sh
