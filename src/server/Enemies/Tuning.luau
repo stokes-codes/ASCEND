@@ -3,6 +3,7 @@
 -- Times are seconds, distances are studs, arcs are full angles in degrees.
 -- places are the spawn points of the room this enemy may take, by number. Without them it takes any.
 local Climb = require("../Tower/Climb")
+local WaveMix = require("./WaveMix")
 
 export type Slot = { kind: string, places: { number }? }
 -- How hard the enemies of one floor push. Health, damage and warning times are not in here.
@@ -86,18 +87,20 @@ local pressures: { [number]: Pressure } = {
 }
 
 -- Floors above 5 --
--- The waves of the fight it uses, and then some of them again. They come by the clock, so a slow fight gets crowded.
-local AGAIN_AFTER = 14
+-- The first two waves as on Floors 2 to 4, then the extra ones. They come by the clock, so a slow fight gets crowded.
+local ANSWER_AFTER, AGAIN_AFTER = 10, 14
 local function encounterAt(floor: number): Encounter?
     if floor <= Climb.BUILT or floor > Climb.TOP then
         return encounters[floor]
     end
-    local waves = table.clone(encounters[Climb.fightOf(floor)].waves)
-    local own, last = #waves, waves[#waves].spawnAfter
-    for extra = 1, Climb.extraWaves(floor) do
-        local wave = table.clone(waves[(extra - 1) % own + 1])
-        wave.spawnAfter = last + AGAIN_AFTER * extra
-        table.insert(waves, wave)
+    local waves: { Wave } = {}
+    for index, kinds in WaveMix.of(floor, Climb.extraWaves(floor)) do
+        local slots: { Slot } = {}
+        for _, kind in kinds do
+            table.insert(slots, { kind = kind })
+        end
+        local after = if index == 1 then 0 else ANSWER_AFTER + AGAIN_AFTER * (index - 2)
+        table.insert(waves, { count = #slots, spawnAfter = after, slots = slots })
     end
     return { waves = waves }
 end
