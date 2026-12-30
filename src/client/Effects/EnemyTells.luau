@@ -677,8 +677,8 @@ local function watchEnemy(model: Model, now: number)
         end
     end
     local act = watch.act
-    if act and act.struck and (act.grows or 0) > 0 and string.find(pose, "Break$") then
-        -- A new phase ends what was still going on over the floor.
+    if act and act.struck and (act.grows or 0) > 0 and (isDead or string.find(pose, "Break$")) then
+        -- A new phase, or the end of the enemy, ends what was still going on over the floor.
         act.grows = 0
         EffectKit.close(act.scene)
     end

@@ -362,14 +362,15 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
             plate.Transparency = transparency
         end
     end
-    -- A sword out of the dark, point first. Hands over what puts it `height` over the floor, and what lets it go.
+    -- A sword out of the dark, point first. Dark steel, because white is only for the place where it is safe. Hands
+    -- over what puts it `height` over the floor, and what lets it go.
     local function sword(scene: any, center: Vector3, long: number, turn: number): ((height: number) -> (), (seconds: number) -> ())
-        local steel, light = Color3.fromRGB(196, 192, 214), scene.core
+        local steel, metal = Color3.fromRGB(92, 84, 108), Enum.Material.Metal
         local parts: { any } = {
-            effects.addPart(scene, Vector3.new(long * 0.13, long * 0.72, long * 0.03), CFrame.new(center), steel, 0),
-            effects.addPart(scene, Vector3.new(long * 0.04, long * 0.7, long * 0.045), CFrame.new(center), light, 0),
-            effects.addPart(scene, Vector3.new(long * 0.4, long * 0.05, long * 0.06), CFrame.new(center), steel, 0),
-            effects.addPart(scene, Vector3.new(long * 0.05, long * 0.24, long * 0.05), CFrame.new(center), scene.main, 0),
+            effects.addPart(scene, Vector3.new(long * 0.13, long * 0.72, long * 0.03), CFrame.new(center), steel, 0, metal),
+            effects.addPart(scene, Vector3.new(long * 0.04, long * 0.7, long * 0.045), CFrame.new(center), scene.main, 0),
+            effects.addPart(scene, Vector3.new(long * 0.4, long * 0.05, long * 0.06), CFrame.new(center), steel, 0, metal),
+            effects.addPart(scene, Vector3.new(long * 0.05, long * 0.24, long * 0.05), CFrame.new(center), steel, 0, metal),
         }
         local at = { 0.36, 0.36, 0.74, 0.88 }
         return function(height: number)
