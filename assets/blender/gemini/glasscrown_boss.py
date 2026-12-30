@@ -67,8 +67,6 @@ class PartSpec:
     name: str
     parent_limb: str
     pivot_blender: tuple[float, float, float]
-    bbox_min: tuple[float, float, float]
-    bbox_max: tuple[float, float, float]
     beveled_boxes: int
     plain_boxes: int
     textured: bool
@@ -80,20 +78,113 @@ class PartSpec:
         return self.beveled_boxes * BEVEL_BOX_TRIS + self.plain_boxes * PLAIN_BOX_TRIS
 
 
+BoxTuple = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
+
+
+def _make_arm_boxes(sx: float) -> tuple[BoxTuple, ...]:
+    return (
+        ((sx, 0.0, 8.20), (1.30, 1.45, 1.25), (0.0, sx * -0.08, 0.0)),
+        ((sx * 1.04, 0.0, 6.45), (0.88, 0.96, 2.35), (0.0, 0.0, 0.0)),
+        ((sx * 1.08, -0.10, 4.70), (1.05, 1.15, 1.95), (0.0, 0.0, 0.0)),
+        ((sx * 1.10, -0.14, 3.85), (1.20, 1.28, 0.50), (0.0, 0.0, 0.0)),
+    )
+
+
+def _make_leg_boxes(sx: float) -> tuple[BoxTuple, ...]:
+    return (
+        ((sx, 0.0, 2.90), (1.05, 1.20, 2.00), (0.0, 0.0, 0.0)),
+        ((sx, -0.05, 1.35), (1.15, 1.28, 1.60), (0.0, 0.0, 0.0)),
+        ((sx, -0.12, 0.30), (1.28, 1.62, 0.60), (0.0, 0.0, 0.0)),
+        ((sx, -0.64, 1.95), (0.78, 0.28, 0.88), (0.0, 0.0, 0.0)),
+    )
+
+
+PART_BOXES: dict[str, tuple[BoxTuple, ...]] = {
+    "Torso": (
+        ((0.0, 0.15, 6.70), (2.70, 1.80, 4.10), (0.0, 0.0, 0.0)),
+        ((0.0, 0.0, 4.20), (2.10, 1.55, 1.20), (0.0, 0.0, 0.0)),
+        ((-1.05, -0.78, 6.75), (0.85, 0.72, 3.60), (0.0, 0.0, 0.0)),
+        ((1.05, -0.78, 6.75), (0.85, 0.72, 3.60), (0.0, 0.0, 0.0)),
+        ((0.0, -0.45, 8.95), (3.45, 1.25, 0.90), (0.0, 0.0, 0.0)),
+        ((-1.55, 0.0, 8.95), (0.80, 1.35, 1.30), (0.0, -0.22, 0.0)),
+        ((1.55, 0.0, 8.95), (0.80, 1.35, 1.30), (0.0, 0.22, 0.0)),
+        ((0.0, -0.55, 3.90), (2.55, 1.30, 0.60), (0.0, 0.0, 0.0)),
+    ),
+    "Head": (
+        ((0.0, -0.15, 10.35), (1.35, 1.35, 1.60), (0.0, 0.0, 0.0)),
+        ((0.0, -0.35, 11.75), (0.42, 0.42, 1.30), (0.0, 0.0, 0.0)),
+        ((-0.60, -0.20, 11.45), (0.32, 0.36, 1.15), (0.0, -0.18, 0.0)),
+        ((0.60, -0.20, 11.45), (0.32, 0.36, 1.15), (0.0, 0.18, 0.0)),
+        ((0.0, -0.78, 10.30), (0.88, 0.24, 1.05), (0.0, 0.0, 0.0)),
+    ),
+    "LeftArm": _make_arm_boxes(-2.35),
+    "RightArm": _make_arm_boxes(2.35),
+    "LeftLeg": _make_leg_boxes(-0.95),
+    "RightLeg": _make_leg_boxes(0.95),
+    "CrownHalo": (
+        ((0.0, 0.52, 11.95), (1.65, 0.24, 0.42), (0.0, 0.0, 0.0)),
+        ((-1.45, 0.52, 11.20), (0.36, 0.26, 1.55), (0.0, -0.45, 0.0)),
+        ((1.45, 0.52, 11.20), (0.36, 0.26, 1.55), (0.0, 0.45, 0.0)),
+        ((0.0, 0.52, 10.10), (2.90, 0.22, 0.34), (0.0, 0.0, 0.0)),
+    ),
+    "GlassMantle": (
+        ((-2.60, 1.05, 7.65), (2.60, 0.38, 3.80), (0.0, -0.28, 0.0)),
+        ((2.60, 1.05, 7.65), (2.60, 0.38, 3.80), (0.0, 0.28, 0.0)),
+        ((-1.75, 1.18, 4.95), (1.95, 0.34, 3.30), (0.0, -0.14, 0.0)),
+        ((1.75, 1.18, 4.95), (1.95, 0.34, 3.30), (0.0, 0.14, 0.0)),
+    ),
+    "PrismHalberd": (
+        ((-2.60, -0.22, 3.85), (0.28, 0.28, 6.20), (0.14, 0.0, 0.0)),
+        ((-2.60, -0.78, 6.25), (0.34, 1.15, 1.95), (0.14, 0.0, 0.0)),
+        ((-2.60, -0.18, 7.25), (0.26, 0.48, 1.25), (0.14, 0.0, 0.0)),
+        ((-2.60, 0.25, 6.20), (0.32, 0.72, 0.58), (0.14, 0.0, 0.0)),
+        ((-2.60, 0.20, 0.85), (0.44, 0.44, 0.48), (0.14, 0.0, 0.0)),
+    ),
+    "PrismCore": (((0.0, -1.18, 6.75), (0.96, 0.28, 2.00), (0.0, 0.0, 0.0)),),
+    "CrownShardGlow": (((0.0, -0.82, 11.15), (0.56, 0.32, 1.20), (0.0, 0.0, 0.0)),),
+    "WeaponGlow": (((-2.60, -1.24, 6.25), (0.36, 0.90, 2.25), (0.14, 0.0, 0.0)),),
+}
+
+
 PART_SPECS: tuple[PartSpec, ...] = (
-    PartSpec("Torso", "Torso", (0.0, 0.0, 6.20), (-1.95, -1.25, 3.60), (1.95, 1.25, 9.60), 8, 0, True, note="faceted obsidian-and-quartz sovereign cuirass + prism shoulders"),
-    PartSpec("Head", "Head", (0.0, -0.15, 9.65), (-1.05, -0.95, 9.55), (1.05, 0.85, 12.40), 5, 0, True, note="porcelain-masked helm topped w/ multi-spired shatter-crown reaching Z=12.40"),
-    PartSpec("LeftArm", "LeftArm", (-2.30, 0.0, 8.20), (-3.25, -0.95, 3.60), (-1.70, 0.95, 8.95), 4, 0, True, note="striking arm in Blender -X (= game RightArm after 180 deg Y turn)"),
-    PartSpec("RightArm", "RightArm", (2.30, 0.0, 8.20), (1.70, -0.95, 3.60), (3.25, 0.95, 8.95), 4, 0, True, note="off-hand royal arm in Blender +X (= game LeftArm)"),
-    PartSpec("LeftLeg", "LeftLeg", (-0.95, 0.0, 3.60), (-1.65, -0.95, 0.00), (-0.25, 0.95, 3.90), 4, 0, True, note="armored sovereign greave flush at Z=0.000"),
-    PartSpec("RightLeg", "RightLeg", (0.95, 0.0, 3.60), (0.25, -0.95, 0.00), (1.65, 0.95, 3.90), 4, 0, True, note="armored sovereign greave flush at Z=0.000"),
-    PartSpec("CrownHalo", "Head", (0.0, 0.45, 10.90), (-2.10, 0.30, 9.75), (2.10, 0.72, 12.25), 4, 0, True, note="floating shattered quartz halo arc behind crown"),
-    PartSpec("GlassMantle", "Torso", (0.0, 0.95, 7.60), (-4.10, 0.68, 3.20), (4.10, 1.55, 9.85), 4, 0, True, note="wide jagged dorsal crystal mantle (defines 8.20 W silhouette)"),
-    PartSpec("PrismHalberd", "LeftArm", (-2.30, 0.0, 8.20), (-3.15, -1.75, 0.65), (-2.05, 0.95, 7.90), 5, 0, True, note="tall crystal halberd mounted to Blender LeftArm (-X = game RightArm)"),
-    PartSpec("PrismCore", "Torso", (0.0, -1.18, 6.75), (-0.48, -1.32, 5.75), (0.48, -1.04, 7.75), 0, 1, False, "#FFFFFF", "untextured pure-white chest prism; tint #E04A7A at runtime"),
-    PartSpec("CrownShardGlow", "Head", (0.0, -0.82, 11.15), (-0.28, -0.98, 10.55), (0.28, -0.66, 11.75), 0, 1, False, "#FFFFFF", "untextured pure-white crown crest shard; tint #E04A7A at runtime"),
-    PartSpec("WeaponGlow", "LeftArm", (-2.30, 0.0, 8.20), (-2.95, -1.82, 5.05), (-2.25, -0.65, 7.45), 0, 1, False, "#FFFFFF", "untextured pure-white halberd edge on game RightArm; tint #E04A7A"),
+    PartSpec("Torso", "Torso", (0.0, 0.0, 6.20), 8, 0, True, note="faceted obsidian-and-quartz sovereign cuirass + prism shoulders"),
+    PartSpec("Head", "Head", (0.0, -0.15, 9.65), 5, 0, True, note="porcelain-masked helm topped w/ multi-spired shatter-crown reaching Z=12.40"),
+    PartSpec("LeftArm", "LeftArm", (-2.30, 0.0, 8.20), 4, 0, True, note="striking arm in Blender -X (= game RightArm after 180 deg Y turn)"),
+    PartSpec("RightArm", "RightArm", (2.30, 0.0, 8.20), 4, 0, True, note="off-hand royal arm in Blender +X (= game LeftArm)"),
+    PartSpec("LeftLeg", "LeftLeg", (-0.95, 0.0, 3.60), 4, 0, True, note="armored sovereign greave flush at Z=0.000"),
+    PartSpec("RightLeg", "RightLeg", (0.95, 0.0, 3.60), 4, 0, True, note="armored sovereign greave flush at Z=0.000"),
+    PartSpec("CrownHalo", "Head", (0.0, 0.45, 10.90), 4, 0, True, note="floating shattered quartz halo arc behind crown"),
+    PartSpec("GlassMantle", "Torso", (0.0, 0.95, 7.60), 4, 0, True, note="wide jagged dorsal crystal mantle (pre-bevel width 8.7489 W)"),
+    PartSpec("PrismHalberd", "LeftArm", (-2.30, 0.0, 8.20), 5, 0, True, note="tall crystal halberd mounted to Blender LeftArm (-X = game RightArm)"),
+    PartSpec("PrismCore", "Torso", (0.0, -1.18, 6.75), 0, 1, False, "#FFFFFF", "untextured pure-white chest prism; tint #E04A7A at runtime"),
+    PartSpec("CrownShardGlow", "Head", (0.0, -0.82, 11.15), 0, 1, False, "#FFFFFF", "untextured pure-white crown crest shard; tint #E04A7A at runtime"),
+    PartSpec("WeaponGlow", "LeftArm", (-2.30, 0.0, 8.20), 0, 1, False, "#FFFFFF", "untextured pure-white halberd edge on game RightArm; tint #E04A7A"),
 )
+
+
+def _rot_xyz(pt: Sequence[float], rx: float, ry: float, rz: float) -> tuple[float, float, float]:
+    x, y, z = pt[0], pt[1], pt[2]
+    cx, sx = math.cos(rx), math.sin(rx)
+    y, z = y * cx - z * sx, y * sx + z * cx
+    cy, sy = math.cos(ry), math.sin(ry)
+    x, z = x * cy + z * sy, -x * sy + z * cy
+    cz, sz = math.cos(rz), math.sin(rz)
+    x, y = x * cz - y * sz, x * sz + y * cz
+    return (x, y, z)
+
+
+def _reconstruct_boxes_bounds(boxes: Sequence[BoxTuple]) -> tuple[list[float], list[float]]:
+    pts: list[tuple[float, float, float]] = []
+    for (cx, cy, cz), (sx, sy, sz), (rx, ry, rz) in boxes:
+        hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+        for dx in (-hx, hx):
+            for dy in (-hy, hy):
+                for dz in (-hz, hz):
+                    ox, oy, oz = _rot_xyz((dx, dy, dz), rx, ry, rz)
+                    pts.append((cx + ox, cy + oy, cz + oz))
+    mn = [round(min(pt[i] for pt in pts), 4) for i in range(3)]
+    mx = [round(max(pt[i] for pt in pts), 4) for i in range(3)]
+    return mn, mx
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -102,7 +193,7 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
 
 
 def blender_to_roblox_vec(v: Sequence[float]) -> list[float]:
-    return [round(float(v[0]), 4), round(float(v[2]), 4), round(float(-v[1]), 4)]
+    return [round(float(v[0]), 4) + 0.0, round(float(v[2]), 4) + 0.0, round(float(-v[1]), 4) + 0.0]
 
 
 def compute_weld_offset_roblox(mn: Sequence[float], mx: Sequence[float], pivot: Sequence[float]) -> list[float]:
@@ -114,18 +205,37 @@ def compute_weld_offset_roblox(mn: Sequence[float], mx: Sequence[float], pivot: 
 
 
 def blockout_summary() -> dict[str, Any]:
+    spec_by_name = {p.name: p for p in PART_SPECS}
     parts_out: dict[str, Any] = {}
     weld_out: dict[str, list[float]] = {}
+    weld_from_parent_out: dict[str, list[float]] = {}
+    piv_deltas_out: dict[str, list[float]] = {}
+    all_mins: list[list[float]] = []
+    all_maxs: list[list[float]] = []
     for p in PART_SPECS:
-        w = compute_weld_offset_roblox(p.bbox_min, p.bbox_max, p.pivot_blender)
-        weld_out[p.name] = w
+        mn, mx = _reconstruct_boxes_bounds(PART_BOXES[p.name])
+        all_mins.append(mn)
+        all_maxs.append(mx)
+        parent_piv = spec_by_name[p.parent_limb].pivot_blender
+        w_part = compute_weld_offset_roblox(mn, mx, p.pivot_blender)
+        w_parent = compute_weld_offset_roblox(mn, mx, parent_piv)
+        p_delta = blender_to_roblox_vec((
+            p.pivot_blender[0] - parent_piv[0],
+            p.pivot_blender[1] - parent_piv[1],
+            p.pivot_blender[2] - parent_piv[2],
+        ))
+        weld_out[p.name] = w_part
+        weld_from_parent_out[p.name] = w_parent
+        piv_deltas_out[p.name] = p_delta
         parts_out[p.name] = {
             "parentLimb": p.parent_limb,
             "pivotBlender": list(p.pivot_blender),
             "pivotRoblox": blender_to_roblox_vec(p.pivot_blender),
-            "bboxMinBlender": list(p.bbox_min),
-            "bboxMaxBlender": list(p.bbox_max),
-            "plannedWeldOffsetRoblox": w,
+            "bboxMinBlender": mn,
+            "bboxMaxBlender": mx,
+            "plannedWeldOffsetRoblox": w_part,
+            "plannedWeldOffsetFromParentLimbRoblox": w_parent,
+            "accessoryPivotMinusParentPivotRoblox": p_delta,
             "beveledBoxes": p.beveled_boxes,
             "plainBoxes": p.plain_boxes,
             "plannedTriangles": p.planned_tris,
@@ -143,12 +253,13 @@ def blockout_summary() -> dict[str, Any]:
         "proposedBossLine": "Power has a price.",
         "status": "EXECUTABLE_SCRIPT_UNTESTED_IN_BLENDER",
         "scope": "RIG_READY_MODEL_ONLY_NO_LUAU_NO_CLIPS",
+        "boundsBasis": "EXACT_PRE_BEVEL_ROTATED_BOX_CORNERS",
         "directiveRefs": ["#8192946006", "#8193521506"],
         "facingBlender": "-Y",
         "units": "1 Blender unit = 1 Roblox stud (Z up)",
-        "heightStuds": round(max(p.bbox_max[2] for p in PART_SPECS), 4),
-        "widthStuds": round(max(p.bbox_max[0] for p in PART_SPECS) - min(p.bbox_min[0] for p in PART_SPECS), 4),
-        "feetMinZ": round(min(p.bbox_min[2] for p in PART_SPECS), 4),
+        "heightStuds": round(max(mx[2] for mx in all_maxs), 4),
+        "widthStuds": round(max(mx[0] for mx in all_maxs) - min(mn[0] for mn in all_mins), 4),
+        "feetMinZ": round(min(mn[2] for mn in all_mins), 4),
         "plannedTriangles": sum(p.planned_tris for p in PART_SPECS),
         "triangleBudget": TRIANGLE_BUDGET,
         "textureBudget": TEXTURE_BUDGET,
@@ -160,6 +271,8 @@ def blockout_summary() -> dict[str, Any]:
         "palette": PALETTE,
         "parts": parts_out,
         "weldOffsetsRoblox": weld_out,
+        "weldOffsetsFromParentLimbRoblox": weld_from_parent_out,
+        "accessoryPivotDeltasRoblox": piv_deltas_out,
         "animatorNote": "ASCEND Animator sole owner of motion clips (idle, glide_walk, halberd_tell, prism_cleave, mirror_ring, crown_shatter_phase, defeat, entrance). Zero clips created here.",
     }
 
@@ -361,85 +474,26 @@ def _safe_gltf(path: Path, objs: Sequence[Any]) -> None:
 
 
 def _build_glasscrown(mats: dict[str, Any], col: Any) -> list[Any]:
+    mat_for = {
+        "Torso": mats["obsidian"],
+        "Head": mats["quartz"],
+        "LeftArm": mats["obsidian"],
+        "RightArm": mats["obsidian"],
+        "LeftLeg": mats["obsidian"],
+        "RightLeg": mats["obsidian"],
+        "CrownHalo": mats["quartz"],
+        "GlassMantle": mats["quartz"],
+        "PrismHalberd": mats["quartz"],
+        "PrismCore": mats["white"],
+        "CrownShardGlow": mats["white"],
+        "WeaponGlow": mats["white"],
+    }
     objs: list[Any] = []
-    # Torso: 8 beveled boxes = 352 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.15, 6.70), (2.70, 1.80, 4.10))         # narrow sovereign chest core
-    _add_box(bm, (0.0, 0.0, 4.20), (2.10, 1.55, 1.20))          # tapered waist
-    _add_box(bm, (-1.05, -0.78, 6.75), (0.85, 0.72, 3.60))      # breastplate facet L
-    _add_box(bm, (1.05, -0.78, 6.75), (0.85, 0.72, 3.60))       # breastplate facet R
-    _add_box(bm, (0.0, -0.45, 8.95), (3.45, 1.25, 0.90))        # high collar yoke
-    _add_box(bm, (-1.55, 0.0, 8.95), (0.80, 1.35, 1.30), (0.0, -0.22, 0.0))  # cathedral shoulder fin L
-    _add_box(bm, (1.55, 0.0, 8.95), (0.80, 1.35, 1.30), (0.0, 0.22, 0.0))    # cathedral shoulder fin R
-    _add_box(bm, (0.0, -0.55, 3.90), (2.55, 1.30, 0.60))        # tasset belt
-    objs.append(_finalize_obj("Torso", bm, (mats["obsidian"],), col, bevel=True))
-
-    # Head: 5 beveled boxes = 220 tris (reaches Z = 12.40)
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.15, 10.35), (1.35, 1.35, 1.60))       # slender masked helm
-    _add_box(bm, (0.0, -0.35, 11.75), (0.42, 0.42, 1.30))       # center crown spire (max Z=12.40)
-    _add_box(bm, (-0.60, -0.20, 11.45), (0.32, 0.36, 1.15), (0.0, -0.18, 0.0))  # left spire
-    _add_box(bm, (0.60, -0.20, 11.45), (0.32, 0.36, 1.15), (0.0, 0.18, 0.0))    # right spire
-    _add_box(bm, (0.0, -0.78, 10.30), (0.88, 0.24, 1.05))       # smooth porcelain visor
-    objs.append(_finalize_obj("Head", bm, (mats["quartz"],), col, bevel=True))
-
-    # Arms: 2 x 4 beveled boxes = 352 tris
-    for name, sx in (("LeftArm", -2.35), ("RightArm", 2.35)):
+    for spec in PART_SPECS:
         bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 8.20), (1.30, 1.45, 1.25), (0.0, sx * -0.08, 0.0))
-        _add_box(bm, (sx * 1.04, 0.0, 6.45), (0.88, 0.96, 2.35))
-        _add_box(bm, (sx * 1.08, -0.10, 4.70), (1.05, 1.15, 1.95))
-        _add_box(bm, (sx * 1.10, -0.14, 3.85), (1.20, 1.28, 0.50))
-        objs.append(_finalize_obj(name, bm, (mats["obsidian"],), col, bevel=True))
-
-    # Legs: 2 x 4 beveled boxes = 352 tris (feet strictly at Z=0.000)
-    for name, sx in (("LeftLeg", -0.95), ("RightLeg", 0.95)):
-        bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 2.90), (1.05, 1.20, 2.00))
-        _add_box(bm, (sx, -0.05, 1.35), (1.15, 1.28, 1.60))
-        _add_box(bm, (sx, -0.12, 0.30), (1.28, 1.62, 0.60))       # foot flush at Z=0.000
-        _add_box(bm, (sx, -0.64, 1.95), (0.78, 0.28, 0.88))       # knee facet
-        objs.append(_finalize_obj(name, bm, (mats["obsidian"],), col, bevel=True))
-
-    # CrownHalo: 4 beveled boxes = 176 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.52, 11.95), (1.65, 0.24, 0.42))
-    _add_box(bm, (-1.45, 0.52, 11.20), (0.36, 0.26, 1.55), (0.0, -0.45, 0.0))
-    _add_box(bm, (1.45, 0.52, 11.20), (0.36, 0.26, 1.55), (0.0, 0.45, 0.0))
-    _add_box(bm, (0.0, 0.52, 10.10), (2.90, 0.22, 0.34))
-    objs.append(_finalize_obj("CrownHalo", bm, (mats["quartz"],), col, bevel=True))
-
-    # GlassMantle: 4 beveled boxes = 176 tris (reaches X = +-4.10 -> 8.20 W silhouette)
-    bm = bmesh.new()
-    _add_box(bm, (-2.60, 1.05, 7.65), (2.60, 0.38, 3.80), (0.0, -0.28, 0.0))
-    _add_box(bm, (2.60, 1.05, 7.65), (2.60, 0.38, 3.80), (0.0, 0.28, 0.0))
-    _add_box(bm, (-1.75, 1.18, 4.95), (1.95, 0.34, 3.30), (0.0, -0.14, 0.0))
-    _add_box(bm, (1.75, 1.18, 4.95), (1.95, 0.34, 3.30), (0.0, 0.14, 0.0))
-    objs.append(_finalize_obj("GlassMantle", bm, (mats["quartz"],), col, bevel=True))
-
-    # PrismHalberd (striking arm Blender LeftArm X<0 -> game RightArm): 5 beveled = 220 tris
-    bm = bmesh.new()
-    _add_box(bm, (-2.60, -0.22, 3.85), (0.28, 0.28, 6.20), (0.14, 0.0, 0.0))  # tall shaft
-    _add_box(bm, (-2.60, -0.78, 6.25), (0.34, 1.15, 1.95), (0.14, 0.0, 0.0))  # sweeping crystal blade
-    _add_box(bm, (-2.60, -0.18, 7.25), (0.26, 0.48, 1.25), (0.14, 0.0, 0.0))  # spear finial
-    _add_box(bm, (-2.60, 0.25, 6.20), (0.32, 0.72, 0.58), (0.14, 0.0, 0.0))   # counter-hook
-    _add_box(bm, (-2.60, 0.20, 0.85), (0.44, 0.44, 0.48), (0.14, 0.0, 0.0))   # butt spike
-    objs.append(_finalize_obj("PrismHalberd", bm, (mats["quartz"],), col, bevel=True))
-
-    # PrismCore: 1 plain untextured white box = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -1.18, 6.75), (0.96, 0.28, 2.00))
-    objs.append(_finalize_obj("PrismCore", bm, (mats["white"],), col, bevel=False))
-
-    # CrownShardGlow: 1 plain untextured white box = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.82, 11.15), (0.56, 0.32, 1.20))
-    objs.append(_finalize_obj("CrownShardGlow", bm, (mats["white"],), col, bevel=False))
-
-    # WeaponGlow: 1 plain untextured white box on Blender LeftArm (-X = game RightArm) = 12 tris
-    bm = bmesh.new()
-    _add_box(bm, (-2.60, -1.24, 6.25), (0.36, 0.90, 2.25), (0.14, 0.0, 0.0))
-    objs.append(_finalize_obj("WeaponGlow", bm, (mats["white"],), col, bevel=False))
+        for center, size, rot in PART_BOXES[spec.name]:
+            _add_box(bm, center, size, rot)
+        objs.append(_finalize_obj(spec.name, bm, (mat_for[spec.name],), col, bevel=(spec.beveled_boxes > 0)))
     return objs
 
 

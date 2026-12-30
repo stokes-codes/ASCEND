@@ -15,7 +15,8 @@
 ## 1. Visual Design & Rig Spec (`1,884 / 6,000` Planned Tris, `3` Packed 256×256 RGB PNGs)
 
 - **Canon role (`#8193521506`):** Floor 50 sovereign guardian of the **Crimson Abyss** (`isPermanentCheckpoint = true`; **F100 reveal strictly unmentioned**). Proposed boss line: *"Power has a price."*
-- **Silhouette:** **`12.40 H × 8.20 W` studs** (vs `Cinderlock` `11.60 H × 7.60 W`, `HollowSentinel` `9.60 H`) — narrow obsidian-and-quartz monarch, multi-spired shatter-crown, floating halo arc (`CrownHalo`), wide jagged dorsal prism mantle (`GlassMantle`), and tall sweeping crystal halberd (`PrismHalberd`).
+- **Silhouette (static pre-bevel rotated-box bounds):** **`12.40 H × 8.7489 W` studs** (`boundsBasis = "EXACT_PRE_BEVEL_ROTATED_BOX_CORNERS"`, derived directly from single-source `PART_BOXES`; vs `Cinderlock` `11.60 H × 7.60 W`, `HollowSentinel` `9.60 H`) — narrow obsidian-and-quartz monarch, multi-spired shatter-crown, floating halo arc (`CrownHalo`), wide jagged dorsal prism mantle (`GlassMantle`, `minY = +0.86` vs arms `maxY = +0.725`, clear `+0.135`), and tall sweeping crystal halberd (`PrismHalberd`).
+- **Rig offsets:** Manifest emits `plannedWeldOffsetRoblox` (center − part pivot), **`plannedWeldOffsetFromParentLimbRoblox`** (center − parent limb pivot), and **`accessoryPivotMinusParentPivotRoblox`** (part pivot − parent limb pivot). Static pre-bevel estimates only — verify against final Blender export & Studio import before shipping.
 - **Handedness (verified rule from `#109`/`#135`/`#153`):** Model faces **`-Y`** in Blender and turns 180° around Y in-game to face `-Z`, so striking game **`RightArm`** = Blender **`LeftArm` (`X < 0`)**. Both `PrismHalberd` and `WeaponGlow` mount on `parentLimb = "LeftArm"`.
 - **Untextured runtime tint slots (`#FFFFFF`, `emission = 0.0`):** `PrismCore`, `CrownShardGlow`, and `WeaponGlow` tint cleanly to Glasscrown's PR `#98` boss hue **`#E04A7A`** (core `#FFD0DE`). Zero yellow/gold enemy tell hexes.
 - **Textures:** `glasscrown_obsidian_albedo.png`, `glasscrown_quartz_albedo.png`, `glasscrown_roughness.png`.
@@ -28,7 +29,7 @@
 | `RightArm` | `RightArm` | `176` | Yes | Off-hand arm |
 | `LeftLeg` / `RightLeg` | `LeftLeg` / `RightLeg` | `176` × 2 | Yes | Flush strictly at `Z = 0.000` |
 | `CrownHalo` | `Head` | `176` | Yes | Floating shattered quartz halo arc |
-| `GlassMantle` | `Torso` | `176` | Yes | Dorsal crystal mantle (`8.20 W` silhouette) |
+| `GlassMantle` | `Torso` | `176` | Yes | Dorsal crystal mantle (`8.7489 W`, clear `+0.135` behind arms) |
 | `PrismHalberd` | `LeftArm` | `220` | Yes | Tall crystal halberd on game `RightArm` |
 | `PrismCore` | `Torso` | `12` | **No (`#FFFFFF`)** | Runtime tint `#E04A7A` |
 | `CrownShardGlow` | `Head` | `12` | **No (`#FFFFFF`)** | Runtime tint `#E04A7A` |
