@@ -48,7 +48,12 @@ export type Hooks = {
     onCleared: (encounterId: string) -> (),
 }
 export type Snapshot = { enemyId: string, archetypeId: string, health: number, maxHealth: number, isBoss: boolean }
-type Enemy = { id: string, archetypeId: string, kind: Kinds.Kind, health: number, maxHealth: number, brain: Kinds.Brain }
+type Slow = { multiplier: number, endsAt: number }
+type Enemy = {
+    id: string, archetypeId: string, kind: Kinds.Kind, health: number, maxHealth: number, brain: Kinds.Brain,
+    -- A short slow lies on top of the long one.
+    slow: Slow?, deepSlow: Slow?,
+}
 -- What every kind can sense. HollowStalker has the narrowest list and the others add to it.
 type Senses = {
     body: World,
@@ -113,6 +118,21 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             end
         end
         return nil, 0
+    end
+
+    -- The enemies walk through this one, so that a slow reaches every kind.
+    local body: World = table.clone(world)
+    body.chase = function(enemyId: string, position: vector, speed: number)
+        local encounter, now = encounterOf[enemyId], world.now()
+        local enemy = if encounter then findEnemy(encounter, enemyId) else nil
+        local share = 1
+        if enemy and enemy.slow and now < enemy.slow.endsAt then
+            share = enemy.slow.multiplier
+        end
+        if enemy and enemy.deepSlow and now < enemy.deepSlow.endsAt then
+            share = math.min(share, enemy.deepSlow.multiplier)
+        end
+        world.chase(enemyId, position, speed * share)
     end
 
     -- Prefers an unused point away from the player, else the unused point farthest from them.
@@ -259,7 +279,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         end
         local senses: Senses
         senses = {
-            body = world,
+            body = body,
             target = nil :: vector?,
             velocity = vector.zero,
             pressure = pressure,
@@ -412,15 +432,29 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         return "Killed"
     end
 
-    local function stagger(enemyId: string, seconds: number)
+    local function stagger(enemyId: string, seconds: number): boolean
         local encounter = encounterOf[enemyId]
         local enemy = if encounter then findEnemy(encounter, enemyId) else nil
-        if enemy then
-            enemy.kind.stagger(enemy.brain, world, seconds, world.now())
+        return enemy ~= nil and enemy.kind.stagger(enemy.brain, world, seconds, world.now())
+    end
+
+    local function slow(enemyId: string, multiplier: number, seconds: number)
+        local encounter = encounterOf[enemyId]
+        local enemy = if encounter then findEnemy(encounter, enemyId) else nil
+        if not enemy then
+            return
+        end
+        local endsAt = world.now() + seconds
+        if seconds <= 0 then
+            enemy.slow, enemy.deepSlow = nil, nil
+        elseif enemy.slow and endsAt < enemy.slow.endsAt then
+            enemy.deepSlow = { multiplier = multiplier, endsAt = endsAt }
+        else
+            enemy.slow = { multiplier = multiplier, endsAt = endsAt }
         end
     end
 
-    local combatAccess: CombatService.Enemies = { getTargets = getTargets, damage = damage, stagger = stagger }
+    local combatAccess: CombatService.Enemies = { getTargets = getTargets, damage = damage, stagger = stagger, slow = slow }
     local service = { Enemies = combatAccess }
 
     function service.SpawnEncounter(encounterId: string, floor: number, seed: number): CombatService.Result

@@ -16,7 +16,8 @@ export type Kind = {
     -- `senses` and `body` are those of EnemyService. They offer more than any one kind uses.
     new: (id: string, senses: any, now: number, floor: number) -> Brain,
     step: (brain: Brain, senses: any, pose: Pose, now: number) -> (),
-    stagger: (brain: Brain, body: any, seconds: number, now: number) -> (),
+    -- False from one that cannot be staggered or frozen.
+    stagger: (brain: Brain, body: any, seconds: number, now: number) -> boolean,
     -- The share of a hit that gets through. `from` is where the attacker stood, and nil for Burn.
     damageTaken: (brain: Brain, position: vector, from: vector?) -> number,
     -- Called after a hit that it survived.
@@ -27,6 +28,9 @@ local function always(): number
     return 1
 end
 local function ignore() end
+local function refuse(): boolean
+    return false
+end
 
 -- The Slice 0 numbers are those of Floor 1, where every multiplier is 1.
 local stalker: Kind = {
@@ -47,6 +51,7 @@ local stalker: Kind = {
     end,
     stagger = function(brain: Brain, body: any, seconds: number, now: number)
         HollowStalker.stagger(brain.stalker, body, seconds, now)
+        return true
     end,
     damageTaken = always,
     damaged = ignore,
@@ -65,7 +70,7 @@ local cantor: Kind = {
         AshCantor.step(brain.cantor, brain.senses, pose, now)
     end,
     stagger = function(brain: Brain, body: any, seconds: number, now: number)
-        AshCantor.stagger(brain.cantor, body, seconds, now)
+        return AshCantor.stagger(brain.cantor, body, seconds, now)
     end,
     damageTaken = always,
     damaged = ignore,
@@ -76,7 +81,7 @@ local warden: Kind = {
     maxHealth = VaultWarden.maxHealth,
     new = VaultWarden.new,
     step = VaultWarden.step,
-    stagger = ignore,
+    stagger = refuse,
     damageTaken = function(brain: Brain, position: vector, from: vector?): number
         return if from then VaultWarden.damageTaken(brain, position, from) else 1
     end,
@@ -90,7 +95,7 @@ local sentinel: Kind = {
     end,
     new = HollowSentinel.new,
     step = HollowSentinel.step,
-    stagger = ignore,
+    stagger = refuse,
     damageTaken = HollowSentinel.damageTaken,
     damaged = HollowSentinel.setHealth,
 }
@@ -102,7 +107,10 @@ local shardling: Kind = {
     end,
     new = SentinelShardling.new,
     step = SentinelShardling.step,
-    stagger = SentinelShardling.stagger,
+    stagger = function(brain: Brain, body: any, seconds: number, now: number)
+        SentinelShardling.stagger(brain, body, seconds, now)
+        return true
+    end,
     damageTaken = always,
     damaged = ignore,
 }

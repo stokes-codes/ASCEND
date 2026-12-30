@@ -2,7 +2,7 @@
 -- The three powers and what each skill costs, does and needs. The server decides with these numbers; the client shows
 -- the same ones and answers a key at once with them. Values: docs/MILESTONE_1_FIVE_FLOOR.md, except where noted.
 -- PROVISIONAL (Joshua, 2026-12-29: "at a certain point able to change your power ups and unlock new powers within
--- those powerup"): the levels, and that Chill only freezes. It does not slow yet.
+-- those powerup"): the levels.
 export type Shape = "arc" | "path" | "ring" | "area" | "chain" | "self"
 export type Field = { damage: number, interval: number, ticks: number, chill: number }
 export type Skill = {
@@ -28,6 +28,8 @@ export type Skill = {
     field: Field?,
     stagger: number?,
     chill: number?,
+    -- Seconds that it freezes at five Chill, where it is not the usual one second.
+    freeze: number?,
     -- The skill carries the player along its path.
     dash: { distance: number, duration: number, invulnerability: number }?,
     -- The next hit in this time does only this share of its damage.
@@ -84,7 +86,7 @@ local lightning: Kit = {
 }
 local frost: Kit = {
     Skill1 = {
-        name = "Frost Bolt", line = "A cold bolt. Five Chill freeze an enemy.", level = 1, mana = 16, cooldown = 4,
+        name = "Frost Bolt", line = "A cold bolt. Chill slows, five freeze.", level = 1, mana = 16, cooldown = 4,
         windup = 0.18, shape = "path", reach = 26, width = 2, damage = 16, chill = 2,
     },
     Skill2 = {
@@ -98,7 +100,7 @@ local frost: Kit = {
     },
     Ultimate = {
         name = "Stillheart", line = "A burst of cold that can freeze everyone near.", level = 10, mana = 50, cooldown = 45,
-        windup = 0.51, shape = "ring", reach = 16, width = 0, damage = 30, chill = 3,
+        windup = 0.51, shape = "ring", reach = 16, width = 0, damage = 30, chill = 3, freeze = 1.25,
     },
 }
 local kits: { [string]: Kit } = { Flame = flame, Lightning = lightning, Frost = frost }
@@ -112,6 +114,11 @@ end
 local function get(powerId: string?, actionId: string): Skill?
     local kit = if powerId then kits[powerId] else nil
     return if kit then kit[actionId] else nil
+end
+
+-- The Chill of one sword hit. Only Frost has any.
+local function basicChill(powerId: string?): number
+    return if powerId == "Frost" then 1 else 0
 end
 
 -- What a player of this level can use.
@@ -139,4 +146,5 @@ end
 
 return table.freeze({
     kits = table.freeze(kits), order = ORDER, powers = POWERS, changeLevel = CHANGE_LEVEL, get = get, open = open, nextUp = nextUp,
+    basicChill = basicChill,
 })

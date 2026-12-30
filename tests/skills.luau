@@ -27,7 +27,7 @@ local AHEAD = vector.create(0, 0, -1)
 local function arena(powerId: string, level: number): any
     local a: any = {
         now = 100, player = { name = "Ada" }, pose = { position = vector.zero, facing = AHEAD },
-        enemies = {}, staggers = {}, dashes = {}, speed = 1, level = level, powerId = powerId,
+        enemies = {}, staggers = {}, slows = {}, dashes = {}, speed = 1, level = level, powerId = powerId,
     }
     a.service = CombatService.new({
         now = function() return a.now end,
@@ -37,6 +37,7 @@ local function arena(powerId: string, level: number): any
         setMoveMultiplier = function(_p: any, multiplier: number) a.speed = multiplier end,
         spawnCharacter = function() end,
         getSkills = function() return Skills.open(a.powerId, a.level) end,
+        getBasicChill = function() return Skills.basicChill(a.powerId) end,
     }, {
         getTargets = function()
             local list = {}
@@ -56,7 +57,18 @@ local function arena(powerId: string, level: number): any
             end
             return "Gone"
         end,
-        stagger = function(id: string, seconds: number) table.insert(a.staggers, `{id} {seconds}`) end,
+        stagger = function(id: string, seconds: number)
+            for _, enemy in a.enemies do
+                if enemy.id == id and enemy.isBoss then
+                    return false
+                end
+            end
+            table.insert(a.staggers, `{id} {seconds}`)
+            return true
+        end,
+        slow = function(id: string, multiplier: number, seconds: number)
+            table.insert(a.slows, string.format("%s %.2f %.1f", id, multiplier, seconds))
+        end,
     }, function() end)
     function a.enemy(id: string, x: number, z: number, health: number?): any
         local enemy = { id = id, position = vector.create(x, 0, z), health = health or 1000, full = health or 1000 }
@@ -266,11 +278,43 @@ test("five Chill freeze an enemy and start over", function()
     a.use("Ultimate")
     a.wait(0.7)
     equal(a.lost(enemy), 46)
-    equal(a.staggers[1], "one 1")
+    equal(a.staggers[1], "one 1.25", "Stillheart freezes longer")
     a.wait(3.5)
     a.use("Skill1")
     a.wait(0.4)
     equal(#a.staggers, 1)
+end)
+test("each sword hit of Frost adds one Chill, and every Chill slows by 6 percent", function()
+    local a = arena("Frost", 1)
+    a.enemy("one", 0, -5)
+    for _ = 1, 5 do
+        a.use("Basic")
+        a.wait(0.45)
+    end
+    equal(table.concat(a.slows, ", "), "one 0.94 4.0, one 0.88 4.0, one 0.82 4.0, one 0.76 4.0, one 1.00 0.0")
+    equal(table.concat(a.staggers, ", "), "one 1", "the fifth freezes, and then the Chill is gone")
+end)
+test("the swords of Flame and Lightning do not chill", function()
+    for _, powerId in { "Flame", "Lightning" } do
+        local a = arena(powerId, 1)
+        a.enemy("one", 0, -5)
+        a.use("Basic")
+        a.wait(0.45)
+        equal(#a.slows, 0, powerId)
+    end
+end)
+test("a boss never freezes: five Chill slow it for a second and leave two", function()
+    local a = arena("Frost", 1)
+    local boss = a.enemy("one", 0, -5)
+    boss.isBoss = true
+    for _ = 1, 6 do
+        a.use("Basic")
+        a.wait(0.45)
+    end
+    equal(#a.staggers, 0)
+    equal(a.slows[5], "one 0.88 4.0", "two are left")
+    equal(a.slows[6], "one 0.60 1.0", "the deep slow")
+    equal(a.slows[7], "one 0.82 4.0", "the next hit is the third")
 end)
 test("Chill fades after four seconds", function()
     local a = arena("Frost", 10)

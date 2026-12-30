@@ -25,6 +25,8 @@ export type World = {
     getBoost: ((player: Player) -> Boost)?,
     -- The skills this player opened (src/shared/Skills.luau). Without it there is only the Slice 0 set.
     getSkills: ((player: Player) -> { [string]: PlayerCombat.Skill })?,
+    -- How much Chill one sword hit of this player adds. Without it none.
+    getBasicChill: ((player: Player) -> number)?,
 }
 export type Boost = { dealt: number, taken: number }
 export type Target = { id: string, position: vector }
@@ -34,8 +36,10 @@ export type Enemies = {
     getTargets: (encounterId: string) -> { Target },
     -- `from` is where the attacker stood. Burn has none.
     damage: (enemyId: string, amount: number, from: vector?) -> "Hit" | "Killed" | "Gone",
-    -- Decides itself whether this enemy can be staggered.
-    stagger: (enemyId: string, seconds: number) -> (),
+    -- Decides itself whether this enemy can be staggered, and says so.
+    stagger: (enemyId: string, seconds: number) -> boolean,
+    -- Multiplies its walking speed. A shorter one lies on top of a longer one, and zero seconds end both.
+    slow: (enemyId: string, multiplier: number, seconds: number) -> (),
 }
 type Attack = {
     id: string,
@@ -91,6 +95,9 @@ type DamageResult =
     | { ok: false, reason: Reason }
 
 local CHILL_FULL, CHILL_SECONDS, FREEZE_SECONDS = 5, 4, 1
+local CHILL_SLOW = 0.06
+-- What five Chill do to an enemy that cannot freeze.
+local DEEP_SLOW, DEEP_SLOW_SECONDS, CHILL_KEPT = 0.60, 1, 2
 -- What Iceguard does to whoever hit it.
 local WARD_CHILL = 2
 local PLAIN: Boost = { dealt = 1, taken = 1 }
@@ -162,15 +169,24 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
     end
 
-    -- Five Chill freeze an enemy and start over. The enemy decides itself whether it can be frozen.
-    local function chill(record: Record, enemyId: string, stacks: number, now: number)
+    -- Every Chill slows an enemy. Five freeze it and start over. One that cannot freeze gets a deep slow and keeps two.
+    local function chill(record: Record, enemyId: string, stacks: number, now: number, freeze: number?)
+        if stacks <= 0 then
+            return
+        end
         local known = record.chills[enemyId]
         local total = stacks + (if known and now < known.endsAt then known.stacks else 0)
-        if total >= CHILL_FULL then
+        local full = total >= CHILL_FULL
+        if full and enemies.stagger(enemyId, freeze or FREEZE_SECONDS) then
             record.chills[enemyId] = nil
-            enemies.stagger(enemyId, FREEZE_SECONDS)
-        else
-            record.chills[enemyId] = { stacks = total, endsAt = now + CHILL_SECONDS }
+            enemies.slow(enemyId, 1, 0)
+            return
+        end
+        local kept = if full then CHILL_KEPT else total
+        record.chills[enemyId] = { stacks = kept, endsAt = now + CHILL_SECONDS }
+        enemies.slow(enemyId, 1 - CHILL_SLOW * kept, CHILL_SECONDS)
+        if full then
+            enemies.slow(enemyId, DEEP_SLOW, DEEP_SLOW_SECONDS)
         end
     end
 
@@ -236,7 +252,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
                     ignite(record, target.id, skill.burn, dealt, now)
                 end
                 if skill.chill then
-                    chill(record, target.id, skill.chill, now)
+                    chill(record, target.id, skill.chill, now, skill.freeze)
                 end
                 if skill.stagger then
                     enemies.stagger(target.id, skill.stagger)
@@ -274,8 +290,13 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
                     end
                     if outcome == "Killed" then
                         table.insert(killedEnemyIds, target.id)
-                    elseif outcome == "Hit" and shape.burn and record.attack == attack then
-                        ignite(record, target.id, shape.burn, dealt, now)
+                    elseif outcome == "Hit" and record.attack == attack then
+                        if shape.burn then
+                            ignite(record, target.id, shape.burn, dealt, now)
+                        end
+                        if world.getBasicChill then
+                            chill(record, target.id, world.getBasicChill(player), now)
+                        end
                     end
                 end
             end

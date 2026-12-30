@@ -9,7 +9,7 @@ export type Skill = {
     mana: number, cooldown: number, windup: number, shape: string, reach: number, width: number, damage: number,
     placed: boolean?, falloff: { number }?, burn: Tuning.Burn?,
     field: { damage: number, interval: number, ticks: number, chill: number }?,
-    stagger: number?, chill: number?,
+    stagger: number?, chill: number?, freeze: number?,
     dash: { distance: number, duration: number, invulnerability: number }?,
     ward: { seconds: number, share: number }?,
     storm: { seconds: number, speed: number, bonus: number }?,

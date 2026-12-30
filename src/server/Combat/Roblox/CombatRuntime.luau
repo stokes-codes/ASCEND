@@ -43,7 +43,8 @@ local function create(
     getLevel: (player: Player) -> number?,
     -- Level and armor. Without it everybody fights at plain strength.
     getBoost: ((player: Player) -> CombatService.Boost)?,
-    getSkills: ((player: Player) -> { [string]: any })?
+    getSkills: ((player: Player) -> { [string]: any })?,
+    getBasicChill: ((player: Player) -> number)?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
@@ -83,6 +84,7 @@ local function create(
         getLevel = getLevel,
         getBoost = getBoost,
         getSkills = getSkills,
+        getBasicChill = getBasicChill,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,

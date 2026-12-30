@@ -40,7 +40,7 @@ local services = {
         FindFirstChild = function() return nil end,
         Raycast = function() return rayHit end,
     },
-    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types"}},
+    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
 local delayed = {}
@@ -96,7 +96,7 @@ players.GetPlayers = function() return {a, b} end
 local profiles = {}
 local input, rejected, state = remote("CombatAction"), remote("ActionRejected"), remote("StateChanged")
 local deps = {
-    enemies = {getTargets = function() return {} end, damage = function() return "Gone" end, stagger = function() end},
+    enemies = {getTargets = function() return {} end, damage = function() return "Gone" end, stagger = function() return false end, slow = function() end},
     onPlayerDefeated = function() error("unexpected defeat") end,
     data = {GetProfile = function(p) return profiles[p] end},
     progression = {GetXpToNextLevel = function(level) return level * 40 end},
