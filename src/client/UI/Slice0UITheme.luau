@@ -316,6 +316,18 @@ function Theme.fightRows(
 	}
 end
 
+-- The boss bar under the floor's name, and where a short message goes while it is there.
+local BOSS_BAR_HEIGHT, BOSS_GAP = 24, 4
+function Theme.bossRows(width: number, height: number): { boss: LayoutRect, message: LayoutRect }
+	local hud = Theme.hudLayout(width, height)
+	local top = math.max(hud.enemies.y, hud.floor.y + hud.floor.h + 3)
+	local message = hud.reject
+	return {
+		boss = { x = hud.enemies.x, y = top, w = hud.enemies.w, h = BOSS_BAR_HEIGHT },
+		message = { x = message.x, y = math.max(message.y, top + BOSS_BAR_HEIGHT + BOSS_GAP), w = message.w, h = message.h },
+	}
+end
+
 function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect }
 	local viewW = if type(width) == "number" and width > 0 then width else 1280
 	local viewH = if type(height) == "number" and height > 0 then height else 720
@@ -799,12 +811,14 @@ function Theme.keybindLabel(actionId: string, kind: string): string
 	return Theme.keybinds[actionId] or ""
 end
 
+-- Names that are more than their id.
+local TITLES: { [string]: string } = { Uncrowned = "The Uncrowned" }
 function Theme.enemyDisplayName(archetypeId: string): string
 	if type(archetypeId) ~= "string" or archetypeId == "" then
 		return "Foe"
 	end
 	-- HollowSentinel reads as Hollow Sentinel.
-	return (string.gsub(archetypeId, "(%l)(%u)", "%1 %2"))
+	return TITLES[archetypeId] or (string.gsub(archetypeId, "(%l)(%u)", "%1 %2"))
 end
 
 function Theme.fallbackEnemyLabel(archetypeId: string, index: number, healthText: string, maxHealthText: string): string

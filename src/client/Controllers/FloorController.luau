@@ -138,7 +138,10 @@ local function new()
             local solids = {}
             for _, block in room:GetChildren() do
                 if block:IsA("BasePart") and block.Name ~= "Decor" and block.Name ~= "Plain" then
-                    table.insert(solids, { name = block.Name, position = block.Position :: any, size = block.Size :: any })
+                    local _, turn = block.CFrame:ToOrientation()
+                    table.insert(solids, {
+                        name = block.Name, position = block.Position :: any, size = block.Size :: any, turn = math.deg(turn),
+                    })
                 end
             end
             limits = RoomCamera.box(solids, number)

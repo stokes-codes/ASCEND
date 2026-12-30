@@ -2,8 +2,11 @@
 -- Keeps the camera inside a room. Walls stop it by themselves, but Floors 2 to 5 are open above the arches and nothing
 -- stops it below their floor. Only numbers here; FloorController moves the camera.
 
-export type Box = { low: vector, high: vector }
-type Solid = { name: string, position: vector, size: vector }
+-- `dress` is how much earlier the camera stops at the walls, for the pieces that stand in front of them.
+export type Box = { low: vector, high: vector, dress: number }
+-- `turn` in degrees around the up axis. It counts from Floor 6 on, where the side walls are turned ones. The camera of
+-- the floors before was approved as it is.
+type Solid = { name: string, position: vector, size: vector, turn: number? }
 
 -- Provisional. The farthest a player can zoom out anywhere. Roblox allows 400.
 local FARTHEST = 40
@@ -11,14 +14,25 @@ local FARTHEST = 40
 local CEILINGS: { [number]: number } = { [1] = 26 }
 -- Below the tops of the walls and the arches on them, off the floor, and off the outer faces of the walls.
 local UNDER_TOP, OVER_FLOOR, OFF_SIDES = 1.5, 0.5, 2
+-- From this floor on RoomDresser puts pieces in front of the walls. Their pillars reach this far into the room.
+local DRESSED_FROM, DRESS = 6, 1.6
+
+-- Half of the room a block takes up, however it is turned.
+local function halfOf(solid: Solid, number: number): vector
+    local turn = if number >= DRESSED_FROM then math.rad(solid.turn or 0) else 0
+    local along, across = math.abs(math.cos(turn)), math.abs(math.sin(turn))
+    local size = solid.size
+    return vector.create(size.x * along + size.z * across, size.y, size.x * across + size.z * along) / 2
+end
 
 -- Walls stand on the floor. Nil while no wall is there.
 local function box(solids: { Solid }, number: number): Box?
     local low: vector, high: vector = vector.one * math.huge, vector.one * -math.huge
     for _, solid in solids do
         if string.find(solid.name, "Wall") then
-            low = vector.min(low, solid.position - solid.size / 2)
-            high = vector.max(high, solid.position + solid.size / 2)
+            local half = halfOf(solid, number)
+            low = vector.min(low, solid.position - half)
+            high = vector.max(high, solid.position + half)
         end
     end
     if low.x > high.x then
@@ -29,6 +43,7 @@ local function box(solids: { Solid }, number: number): Box?
     return {
         low = vector.create(low.x + OFF_SIDES, low.y + OVER_FLOOR, low.z + OFF_SIDES),
         high = vector.create(high.x - OFF_SIDES, top, high.z - OFF_SIDES),
+        dress = if number >= DRESSED_FROM then DRESS else 0,
     }
 end
 
@@ -47,6 +62,12 @@ local function keepInside(limits: Box, head: vector, eye: vector): vector
     local low, high = limits.low, limits.high
     if vector.clamp(head, low, high) ~= head then
         return eye
+    end
+    if limits.dress > 0 then
+        -- Someone with their back to the wall is nearer to it than that. Then the camera stops beside them.
+        local off = vector.create(limits.dress, 0, limits.dress)
+        low = vector.min(low + off, head)
+        high = vector.max(high - off, head)
     end
     local part = math.min(
         share(head.x, eye.x, low.x, high.x), share(head.y, eye.y, low.y, high.y), share(head.z, eye.z, low.z, high.z)

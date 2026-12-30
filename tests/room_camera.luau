@@ -19,6 +19,13 @@ for number = 2, 5 do
     local top = if number == 5 then 28 else 24
     local box = RoomCamera.box(solids(number, floorAt), number)
     assert(box, `floor {number} has no box`)
+    -- Joshua approved the camera of these floors, so turned walls must not move its limits here.
+    local turned = solids(number, floorAt)
+    for index, solid in plan.solids do
+        turned[index].turn = solid.turn
+    end
+    local same = RoomCamera.box(turned, number)
+    assert(same.low == box.low and same.high == box.high, `floor {number}: the approved camera changed`)
     -- Every place a fight starts at, at the height of a head.
     local stands = { plan.entry }
     for _, spawn in plan.spawns do
@@ -69,5 +76,51 @@ assert(high.y - 100 > 17 and high.y - 100 < 28, `Floor 1 holds the camera at {hi
 -- A room whose walls have not arrived yet limits nothing.
 assert(RoomCamera.box({}, 2) == nil, "no walls, no box")
 assert(RoomCamera.FARTHEST == 40, "the farthest zoom")
+
+-- From Floor 6 on, uploaded pieces stand in front of the walls and their pillars reach into the room. The camera never
+-- gets into them, also not when a player has their back to the wall, and it never jumps on the way there.
+local FloorLayout = require("../src/client/Art/FloorLayout") :: any
+local RoomDress = require("../src/client/Art/RoomDress") :: any
+local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
+-- Half a player's body. The near side of the camera's own picture.
+local BODY, LENS = 1, 0.2
+for number = 6, 100 do
+    local blocks, walls = {}, {}
+    for _, solid in RoomPlans.of(number).solids do
+        table.insert(blocks, { name = solid.name, at = solid.at, size = solid.size, turn = solid.turn or 0 })
+        table.insert(walls, { name = solid.name, position = vector.create(solid.at[1], solid.at[2], solid.at[3]), size = vector.create(solid.size[1], solid.size[2], solid.size[3]), turn = solid.turn })
+    end
+    local box = RoomCamera.box(walls, number)
+    local outer = 0
+    for _, wall in walls do
+        -- The side walls are 2 thick and turned. Mirrored rooms have their WestWall in the east.
+        if string.find(wall.name, "^EastWall") or string.find(wall.name, "^WestWall") then
+            outer = math.max(outer, wall.position.x + 1)
+        end
+    end
+    -- How far the pieces on the east wall reach in.
+    local inside, face = outer, outer - 2
+    for _, item in RoomDress.plan(blocks, number) do
+        if item.kind == "Wall" and item.at[1] > face - 0.5 and math.abs(math.sin(math.rad(item.turn))) > 0.9 then
+            for _, name in item.pieces do
+                local piece = FloorLayout.floors[item.floor].pieces[name]
+                -- The way out of the wall is the piece's own x or z.
+                local depth = if RoomDress.isSideways(item.floor)
+                    then piece.center[1] + piece.size[1] / 2 else piece.center[3] + piece.size[3] / 2
+                inside = math.min(inside, item.at[1] - depth)
+            end
+        end
+    end
+    assert(inside < face, `floor {number}: nothing on the east wall`)
+    local before: vector? = nil
+    for step = 0, math.floor((face - BODY) * 10) do
+        local head = vector.create(step / 10, 4.5, 0)
+        local eye = RoomCamera.keepInside(box, head, head + vector.create(12, 4, 0))
+        local limit = math.max(inside - LENS, head.x)
+        assert(eye.x <= limit + 0.001, `floor {number}: the camera is {eye.x - inside} inside a wall piece`)
+        assert(not before or vector.magnitude(eye - (before :: vector)) < 0.35, `floor {number}: the camera jumps at {head.x}`)
+        before = eye
+    end
+end
 
 print("Room camera checks passed")

@@ -63,8 +63,6 @@ export type RunChanged = {
     boss: { name: string, health: number, maxHealth: number }?,
 }
 
-local BOSS_BAR_HEIGHT = 24
-
 local function createText(
     parent: Instance,
     name: string,
@@ -1157,6 +1155,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         scaleOf(part).Scale = Settings.scale()
     end
 
+    -- Short messages make room for the boss bar.
+    local placeMessage = function() end
+    enemyPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+        placeMessage()
+    end)
+
     local function applyHudLayout()
         local view = gui.AbsoluteSize
         if view.X <= 1 or view.Y <= 1 then
@@ -1187,14 +1191,14 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         coinIcon.Position = UDim2.fromOffset(8, 5)
         place(floorChip, layout.floor, Vector2.new(0.5, 0))
         floorChip.AnchorPoint = Vector2.new(0, 0)
-        place(reject, layout.reject, Vector2.new(0.5, 0))
-        reject.AnchorPoint = Vector2.new(0, 0)
+        local bossRows = Theme.bossRows(width, height)
+        placeMessage = function()
+            place(reject, if enemyPanel.Visible then bossRows.message else layout.reject)
+        end
+        placeMessage()
         place(runPanel, layout.run, Vector2.new(0, 0))
         runPanel.AnchorPoint = Vector2.new(0, 0)
-        enemyPanel.AnchorPoint = Vector2.new(0, 0)
-        local bossY = math.max(layout.enemies.y, layout.floor.y + layout.floor.h + 3)
-        enemyPanel.Position = UDim2.fromScale(layout.enemies.x / width, bossY / height)
-        enemyPanel.Size = UDim2.new(layout.enemies.w / width, 0, 0, BOSS_BAR_HEIGHT)
+        place(enemyPanel, bossRows.boss)
         place(sanctuary, layout.sanctuary)
         entry.resize(layout.sanctuary.w, layout.sanctuary.h)
         place(shopPanel, layout.shop)

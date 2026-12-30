@@ -169,6 +169,15 @@ local function assertLayoutFits(width: number, height: number)
     assert(not Theme.rectsOverlap(layout.actions, layout.vitals), "Actions overlap vitals")
     assert(not Theme.rectsOverlap(layout.actions, layout.menu), "Actions overlap the menu chip")
     assert(not Theme.rectsOverlap(layout.progress, layout.floor), "Progress overlaps the floor label")
+    -- In a boss fight the floor's name, the boss and a short message stand under each other.
+    local rows = Theme.bossRows(width, height)
+    local place = ` at {width} x {height}`
+    assert(not Theme.rectsOverlap(rows.boss, layout.floor), "The boss bar covers the floor label" .. place)
+    assert(not Theme.rectsOverlap(rows.message, rows.boss), "A message covers the boss bar" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.floor), "A message covers the floor label" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.vitals), "A message covers the health bar" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.actions), "A message covers the buttons" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.progress), "A message covers the Gold" .. place)
     assert(layout.actions.h >= 40, "Ability slots stay touch-sized")
     assert(not Theme.rectsOverlap(layout.result, layout.vitals), "Result overlaps vitals")
     assert(layout.result.h >= Theme.resultPanelMinHeight(), "Result panel is shorter than countdown and Skip")
@@ -416,5 +425,9 @@ assert(not UIState.victoryScreenLapsed(nil, 4.2))
 assert(UIState.victoryScreenLapsed(nil, 4.5))
 assert(not UIState.victoryScreenLapsed(105, 60), "a counted return keeps its screen")
 assert(Theme.copy.gateOpen == "The way up is open")
+
+-- Names above enemies and on the boss bar.
+assert(Theme.enemyDisplayName("HollowSentinel") == "Hollow Sentinel")
+assert(Theme.enemyDisplayName("Uncrowned") == "The Uncrowned", "Joshua's final name")
 
 print("Slice 0 UI checks passed")
