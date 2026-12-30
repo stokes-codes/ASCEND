@@ -1,15 +1,28 @@
 """ART-07 Batch 1 — Procedural Blender 4.x/5.x generator for 3 distinct Forgotten Depths enemies.
 
 Enemies:
-  1. CinderHound    (Mobile Skirmisher, F6-F12)   -- low quadruped iron-ribbed ash hound (3.4H x 5.4L)
-  2. BrazierAcolyte (Support, F8-F16)             -- tall stooped twin-brazier yoke bearer (6.8H x 4.6W)
-  3. IroncladFlayer (Floor 10 Elite, F10/F18)     -- wide horned twin-flail executioner (8.2H x 5.2W)
+  1. CinderHound    (Mobile Skirmisher, F6-F12)   -- low quadruped iron-ribbed ash hound
+  2. BrazierAcolyte (Support, F8-F16)             -- tall stooped twin-brazier yoke bearer
+  3. IroncladFlayer (Floor 10 Elite, F10/F18)     -- wide horned twin-flail executioner
+
+Revisions addressing Original Astra pre-binding review (#8206574018):
+  - Single-source PART_SHAPES (boxes + cylinders) drives both Blender geometry and exact
+    pre-bevel rotated-shape bounds, emitting plannedWeldOffsetFromParentLimbRoblox and
+    accessoryPivotMinusParentPivotRoblox (boundsBasis = EXACT_PRE_BEVEL_ROTATED_SHAPE_BOUNDS).
+  - All three Chest entries attach to parentLimb="Torso" (no self-parenting), retaining Chest
+    as the untextured tint target.
+  - IroncladFlayer FlailGlow split into LeftFlailGlow (LeftArm) and RightFlailGlow (RightArm).
+  - BrazierAcolyte braziers given independent pivots (LeftBrazier / RightBrazier) with split
+    exposed LeftBrazierGlow / RightBrazierGlow, yoke crossbar shifted cleanly behind Head in +Y,
+    and deprecated gold attack wording replaced with violet (#9822FF).
+  - CinderHound Chest exposed beneath ribcage and JawGlow exposed past open muzzle sides/front.
 
 Self-contained: zero third-party packages, zero use_auto_smooth, zero recalc_face_normals.
 Includes pure-Python deterministic 256x256 PBR PNG synthesis packed directly into .blend/.glb.
 Tell/chest glow MeshParts remain strictly untextured for clean Roblox runtime Part.Color tinting.
 
 Offline check (plain Python 3, no Blender needed):
+    python3 assets/blender/gemini/validate_art07_batch1.py
     python3 assets/blender/gemini/art07_batch1_enemies.py --enemy all --print-blockout-json
 
 Headless Blender 5.3.1 example:
@@ -27,7 +40,7 @@ import math
 from pathlib import Path
 import struct
 import sys
-from typing import Any, Sequence
+from typing import Any, Sequence, Union
 import zlib
 
 try:
@@ -43,8 +56,162 @@ except ImportError:
     IN_BLENDER = False
 
 
-TELL_GOLD_HEX = "#F5C542"
 DEFAULT_ENEMIES = ("cinder_hound", "brazier_acolyte", "ironclad_flayer")
+BoxShape = tuple[str, tuple[float, float, float], tuple[float, float, float], tuple[float, float, float], int]
+CylShape = tuple[str, tuple[float, float, float], float, float, int, tuple[float, float, float], int]
+ShapeEntry = Union[BoxShape, CylShape]
+
+
+def _box(center: tuple[float, float, float], size: tuple[float, float, float], rot: tuple[float, float, float] = (0.0, 0.0, 0.0), mat_idx: int = 0) -> BoxShape:
+    return ("box", center, size, rot, mat_idx)
+
+
+def _cyl(center: tuple[float, float, float], radius: float, depth: float, segs: int = 8, rot: tuple[float, float, float] = (0.0, 0.0, 0.0), mat_idx: int = 0) -> CylShape:
+    return ("cyl", center, radius, depth, segs, rot, mat_idx)
+
+
+def _hound_leg(sx: float, sy: float, top_z: float) -> tuple[ShapeEntry, ...]:
+    return (
+        _box((sx, sy, top_z * 0.66), (0.44, 0.56, top_z * 0.68), mat_idx=0),
+        _box((sx, sy - 0.05, top_z * 0.28), (0.34, 0.42, top_z * 0.56), mat_idx=1),
+        _box((sx, sy - 0.14, 0.14), (0.46, 0.64, 0.28), mat_idx=1),
+    )
+
+
+def _acolyte_arm(sx: float) -> tuple[ShapeEntry, ...]:
+    return (
+        _box((sx, -0.04, 4.18), (0.56, 0.58, 1.56), mat_idx=0),
+        _box((sx * 1.08, -0.06, 3.16), (0.46, 0.48, 0.84), mat_idx=1),
+    )
+
+
+def _acolyte_leg(sx: float) -> tuple[ShapeEntry, ...]:
+    return (
+        _box((sx, 0.0, 1.25), (0.52, 0.62, 1.98), mat_idx=0),
+        _box((sx, -0.04, 0.16), (0.54, 0.72, 0.32), mat_idx=1),
+    )
+
+
+def _acolyte_brazier(sx: float) -> tuple[ShapeEntry, ...]:
+    return (
+        _cyl((sx, 0.05, 4.55), 0.07, 1.48, segs=6, mat_idx=1),
+        _cyl((sx, 0.05, 3.44), 0.34, 0.62, segs=8, mat_idx=1),
+        _cyl((sx, 0.05, 4.08), 0.24, 0.18, segs=8, mat_idx=0),
+    )
+
+
+def _flayer_arm(sx: float, horn_h: float) -> tuple[ShapeEntry, ...]:
+    return (
+        _box((sx, 0.0, 5.82), (1.22, 1.26, 1.18), mat_idx=1),
+        _box((sx + (0.26 if sx > 0 else -0.26), 0.0, 6.26 + horn_h * 0.22), (0.34, 0.38, horn_h), (0.0, -0.35 if sx > 0 else 0.35, 0.0), mat_idx=1),
+        _box((sx, 0.0, 4.18), (0.94, 0.96, 2.28), mat_idx=0),
+    )
+
+
+def _flayer_leg(sx: float) -> tuple[ShapeEntry, ...]:
+    return (
+        _box((sx, 0.0, 1.65), (0.98, 1.06, 2.75), mat_idx=0),
+        _box((sx, -0.06, 0.22), (1.06, 1.16, 0.44), mat_idx=1),
+    )
+
+
+def _flayer_flail(sx: float) -> tuple[ShapeEntry, ...]:
+    return (
+        _cyl((sx, 0.0, 2.38), 0.11, 1.88, segs=6, mat_idx=1),
+        _box((sx, 0.0, 1.38), (0.86, 0.86, 0.86), mat_idx=0),
+        _box((sx, 0.0, 1.38), (1.16, 0.24, 0.24), (0.0, 0.78, 0.0), mat_idx=1),
+        _box((sx, 0.0, 1.38), (1.16, 0.24, 0.24), (0.78, 0.0, 0.0), mat_idx=1),
+    )
+
+
+PART_SHAPES: dict[str, dict[str, tuple[ShapeEntry, ...]]] = {
+    "cinder_hound": {
+        "Torso": (
+            _box((0.0, 0.0, 1.92), (1.28, 2.75, 1.02), mat_idx=0),
+            *(_box((0.0, ry, 1.98), (1.58, 0.22, 1.18), mat_idx=1) for ry in (-0.95, -0.45, 0.05, 0.55, 1.00)),
+            *(_box((0.0, sy, 2.58), (0.24, 0.36, 0.42), (0.35, 0.0, 0.0), mat_idx=1) for sy in (-1.05, -0.35, 0.35, 1.05)),
+        ),
+        "Head": (
+            _box((0.0, -1.62, 2.22), (0.94, 0.96, 0.86), mat_idx=0),
+            _box((0.0, -2.26, 2.02), (0.68, 0.88, 0.48), mat_idx=1),
+            # Lowered jaw from Z=1.66 -> 1.54 so JawGlow sits visibly in open muzzle slit
+            _box((0.0, -2.22, 1.54), (0.62, 0.82, 0.24), (0.14, 0.0, 0.0), mat_idx=0),
+            _box((-0.34, -1.52, 2.66), (0.20, 0.42, 0.34), (-0.42, 0.0, 0.0), mat_idx=1),
+            _box((0.34, -1.52, 2.66), (0.20, 0.42, 0.34), (-0.42, 0.0, 0.0), mat_idx=1),
+        ),
+        "FrontLeftLeg": _hound_leg(-0.64, -1.05, 1.65),
+        "FrontRightLeg": _hound_leg(0.64, -1.05, 1.65),
+        "BackLeftLeg": _hound_leg(-0.62, 1.05, 1.60),
+        "BackRightLeg": _hound_leg(0.62, 1.05, 1.60),
+        "TailSpine": (
+            _box((0.0, 1.72, 2.15), (0.30, 0.72, 0.30), (0.55, 0.0, 0.0), mat_idx=0),
+            _box((0.0, 2.22, 2.75), (0.22, 0.92, 0.24), (0.85, 0.0, 0.0), mat_idx=1),
+            _box((0.0, 2.52, 3.24), (0.36, 0.26, 0.34), (0.35, 0.0, 0.0), mat_idx=1),
+        ),
+        # Exposed beneath torso bottom (minZ=1.21 < Torso minZ=1.39)
+        "Chest": (_box((0.0, -1.08, 1.38), (0.56, 0.48, 0.34), mat_idx=0),),
+        # Exposed outside muzzle sides (X=+-0.38 vs 0.34) & front (Y=-2.76 vs -2.70) inside open jaw gap
+        "JawGlow": (_box((0.0, -2.36, 1.74), (0.76, 0.80, 0.16), mat_idx=0),),
+    },
+    "brazier_acolyte": {
+        "Torso": (
+            _box((0.0, 0.06, 3.45), (1.55, 0.98, 2.75), mat_idx=0),
+            _box((0.0, -0.02, 2.25), (1.76, 1.08, 1.38), mat_idx=0),
+            _box((0.0, 0.02, 4.92), (1.92, 1.02, 0.72), mat_idx=1),
+            _box((-0.52, -0.44, 4.02), (0.44, 0.24, 1.30), mat_idx=1),
+            _box((0.52, -0.44, 4.02), (0.44, 0.24, 1.30), mat_idx=1),
+        ),
+        "Head": (
+            _box((0.0, -0.10, 5.95), (0.98, 1.06, 1.48), mat_idx=0),
+            _box((0.0, -0.58, 5.88), (0.58, 0.22, 0.86), mat_idx=1),
+            _box((0.0, -0.12, 6.68), (0.76, 0.82, 0.26), mat_idx=1),
+        ),
+        "LeftArm": _acolyte_arm(-1.08),
+        "RightArm": _acolyte_arm(1.08),
+        "LeftLeg": _acolyte_leg(-0.40),
+        "RightLeg": _acolyte_leg(0.40),
+        # Rear yoke uprights & crossbar shifted to Y=+0.68 (minY=0.50 > Head maxY=0.43 -> +0.07 clear)
+        # Side suspension arms carry braziers forward to Y=0.05 outside shoulder width (X=+-2.02)
+        "YokeFrame": (
+            _box((0.0, 0.68, 5.26), (4.58, 0.36, 0.34), mat_idx=1),
+            _box((-2.02, 0.36, 5.26), (0.28, 0.78, 0.28), mat_idx=1),
+            _box((2.02, 0.36, 5.26), (0.28, 0.78, 0.28), mat_idx=1),
+            _box((-1.25, 0.68, 5.72), (0.28, 0.34, 0.92), (0.0, 0.3125, 0.0), mat_idx=1),
+            _box((1.25, 0.68, 5.72), (0.28, 0.34, 0.92), (0.0, -0.3125, 0.0), mat_idx=1),
+            _box((0.0, 0.68, 6.08), (2.40, 0.24, 0.24), mat_idx=1),
+        ),
+        "LeftBrazier": _acolyte_brazier(-2.02),
+        "RightBrazier": _acolyte_brazier(2.02),
+        "Chest": (_box((0.0, -0.50, 4.02), (0.28, 0.22, 0.54), mat_idx=0),),
+        # Exposed outside cup radius (0.38 > 0.34) in open gap Z=3.75..3.99 between cup top (3.75) & cap bottom (3.99)
+        "LeftBrazierGlow": (_cyl((-2.02, 0.05, 3.87), 0.38, 0.28, segs=8, mat_idx=0),),
+        "RightBrazierGlow": (_cyl((2.02, 0.05, 3.87), 0.38, 0.28, segs=8, mat_idx=0),),
+    },
+    "ironclad_flayer": {
+        "Torso": (
+            _box((0.0, 0.06, 4.45), (3.15, 1.72, 3.45), mat_idx=0),
+            _box((0.0, 0.0, 2.65), (2.52, 1.46, 0.92), mat_idx=1),
+            *(_box((bx, -0.82, 4.78), (0.18, 0.24, 1.24), mat_idx=1) for bx in (-0.75, -0.38, 0.38, 0.75)),
+            _box((0.0, -0.78, 5.45), (2.40, 0.34, 0.42), mat_idx=1),
+        ),
+        "Head": (
+            _box((0.0, -0.10, 6.80), (1.28, 1.28, 1.48), mat_idx=0),
+            _box((-0.62, -0.12, 7.57), (0.28, 0.36, 0.76), (0.0, 0.279, 0.0), mat_idx=1),
+            _box((0.62, -0.12, 7.57), (0.28, 0.36, 0.76), (0.0, -0.279, 0.0), mat_idx=1),
+        ),
+        "LeftArm": _flayer_arm(-1.96, 0.92),
+        "RightArm": _flayer_arm(1.96, 0.62),
+        "LeftLeg": _flayer_leg(-0.82),
+        "RightLeg": _flayer_leg(0.82),
+        "LeftFlail": _flayer_flail(-1.98),
+        "RightFlail": _flayer_flail(1.98),
+        # Exposed forward of kiln grate bars (minY=-1.02 vs bars -0.94)
+        "Chest": (_box((0.0, -0.88, 4.78), (0.64, 0.28, 0.92), mat_idx=0),),
+        # Split per-arm flail glows protruding cleanly past flail head (0.94 > 0.86)
+        "LeftFlailGlow": (_box((-1.98, 0.0, 1.38), (0.94, 0.94, 0.44), mat_idx=0),),
+        "RightFlailGlow": (_box((1.98, 0.0, 1.38), (0.94, 0.94, 0.44), mat_idx=0),),
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -52,8 +219,6 @@ class PartSpec:
     name: str
     parent_limb: str
     pivot_blender: tuple[float, float, float]
-    bbox_min: tuple[float, float, float]
-    bbox_max: tuple[float, float, float]
     planned_tris: int
     textured: bool
     emissive: bool = False
@@ -69,8 +234,6 @@ class EnemySpec:
     role: str
     is_elite: bool
     floors_proposed: str
-    height_studs: float
-    footprint_studs: str
     triangle_budget: int
     texture_budget: int
     palette: dict[str, str]
@@ -78,16 +241,53 @@ class EnemySpec:
     animation_poses: dict[str, str]
 
 
+def _rot_xyz(pt: Sequence[float], rx: float, ry: float, rz: float) -> tuple[float, float, float]:
+    x, y, z = pt[0], pt[1], pt[2]
+    cx, sx = math.cos(rx), math.sin(rx)
+    y, z = y * cx - z * sx, y * sx + z * cx
+    cy, sy = math.cos(ry), math.sin(ry)
+    x, z = x * cy + z * sy, -x * sy + z * cy
+    cz, sz = math.cos(rz), math.sin(rz)
+    x, y = x * cz - y * sz, x * sz + y * cz
+    return (x, y, z)
+
+
+def _reconstruct_shapes_bounds(shapes: Sequence[ShapeEntry]) -> tuple[list[float], list[float]]:
+    pts: list[tuple[float, float, float]] = []
+    for sh in shapes:
+        if sh[0] == "box":
+            _, (cx, cy, cz), (sx, sy, sz), (rx, ry, rz), _ = sh
+            hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+            for dx in (-hx, hx):
+                for dy in (-hy, hy):
+                    for dz in (-hz, hz):
+                        ox, oy, oz = _rot_xyz((dx, dy, dz), rx, ry, rz)
+                        pts.append((cx + ox, cy + oy, cz + oz))
+        else:
+            _, (cx, cy, cz), radius, depth, segs, (rx, ry, rz), _ = sh
+            hz = depth * 0.5
+            for i in range(segs):
+                ang = (2.0 * math.pi * i) / segs
+                px, py = radius * math.cos(ang), radius * math.sin(ang)
+                for dz in (-hz, hz):
+                    ox, oy, oz = _rot_xyz((px, py, dz), rx, ry, rz)
+                    pts.append((cx + ox, cy + oy, cz + oz))
+    mn = [round(min(pt[i] for pt in pts), 4) for i in range(3)]
+    mx = [round(max(pt[i] for pt in pts), 4) for i in range(3)]
+    return mn, mx
+
+
 def blender_to_roblox_vec(v: Sequence[float]) -> list[float]:
     """Convert Blender (X, Y, Z) -> Roblox (X, Z, -Y)."""
-    return [round(float(v[0]), 4), round(float(v[2]), 4), round(float(-v[1]), 4)]
+    return [round(float(v[0]), 4) + 0.0, round(float(v[2]), 4) + 0.0, round(float(-v[1]), 4) + 0.0]
 
 
 def compute_weld_offset_roblox(mn: Sequence[float], mx: Sequence[float], pivot: Sequence[float]) -> list[float]:
-    cx = (mn[0] + mx[0]) * 0.5
-    cy = (mn[1] + mx[1]) * 0.5
-    cz = (mn[2] + mx[2]) * 0.5
-    return blender_to_roblox_vec((cx - pivot[0], cy - pivot[1], cz - pivot[2]))
+    return blender_to_roblox_vec((
+        (mn[0] + mx[0]) * 0.5 - pivot[0],
+        (mn[1] + mx[1]) * 0.5 - pivot[1],
+        (mn[2] + mx[2]) * 0.5 - pivot[2],
+    ))
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
@@ -107,8 +307,6 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
         role="Mobile skirmisher (quadruped)",
         is_elite=False,
         floors_proposed="6-12",
-        height_studs=3.40,
-        footprint_studs="1.90W x 5.40L",
         triangle_budget=3500,
         texture_budget=4,
         palette={
@@ -119,15 +317,15 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
             "jaw_rest": "#363034",
         },
         parts=(
-            PartSpec("Torso", "Torso", (0.0, 0.0, 1.85), (-0.82, -1.55, 1.15), (0.82, 1.65, 2.75), 760, True, pivot_note="spine-rib center, arched iron ribcage + dorsal fin"),
-            PartSpec("Head", "Head", (0.0, -1.45, 2.15), (-0.52, -2.72, 1.48), (0.52, -1.25, 2.78), 440, True, pivot_note="neck hinge inside collar, barred cinder-jaw muzzle"),
-            PartSpec("FrontLeftLeg", "FrontLeftLeg", (-0.64, -1.05, 1.60), (-0.95, -1.42, 0.00), (-0.34, -0.68, 1.72), 260, True, pivot_note="front-left shoulder"),
-            PartSpec("FrontRightLeg", "FrontRightLeg", (0.64, -1.05, 1.60), (0.34, -1.42, 0.00), (0.95, -0.68, 1.72), 260, True, pivot_note="front-right shoulder"),
-            PartSpec("BackLeftLeg", "BackLeftLeg", (-0.62, 1.05, 1.55), (-0.94, 0.65, 0.00), (-0.30, 1.45, 1.68), 260, True, pivot_note="rear-left haunch"),
-            PartSpec("BackRightLeg", "BackRightLeg", (0.62, 1.05, 1.55), (0.30, 0.65, 0.00), (0.94, 1.45, 1.68), 260, True, pivot_note="rear-right haunch"),
-            PartSpec("TailSpine", "Torso", (0.0, 1.55, 2.05), (-0.22, 1.45, 1.72), (0.22, 2.68, 3.40), 220, True, pivot_note="high-whip counterweight tail"),
-            PartSpec("Chest", "Chest", (0.0, -0.82, 1.58), (-0.24, -1.02, 1.38), (0.24, -0.62, 1.78), 64, False, True, "ChestEmber", "#B8491C", "recessed iron chest-grate ember core"),
-            PartSpec("JawGlow", "Head", (0.0, -1.45, 2.15), (-0.26, -2.62, 1.76), (0.26, -2.02, 2.02), 56, False, False, "JawGlow", "#FFFFFF", "untextured runtime tell slot inside muzzle"),
+            PartSpec("Torso", "Torso", (0.0, 0.0, 1.85), 760, True, pivot_note="spine-rib center, arched iron ribcage + dorsal fin"),
+            PartSpec("Head", "Head", (0.0, -1.45, 2.15), 440, True, pivot_note="neck hinge inside collar, open cinder-jaw muzzle"),
+            PartSpec("FrontLeftLeg", "FrontLeftLeg", (-0.64, -1.05, 1.60), 260, True, pivot_note="front-left shoulder"),
+            PartSpec("FrontRightLeg", "FrontRightLeg", (0.64, -1.05, 1.60), 260, True, pivot_note="front-right shoulder"),
+            PartSpec("BackLeftLeg", "BackLeftLeg", (-0.62, 1.05, 1.55), 260, True, pivot_note="rear-left haunch"),
+            PartSpec("BackRightLeg", "BackRightLeg", (0.62, 1.05, 1.55), 260, True, pivot_note="rear-right haunch"),
+            PartSpec("TailSpine", "Torso", (0.0, 1.55, 2.05), 220, True, pivot_note="high-whip counterweight tail"),
+            PartSpec("Chest", "Torso", (0.0, -1.08, 1.38), 64, False, True, "ChestEmber", "#B8491C", "exposed underside ember core (parent=Torso)"),
+            PartSpec("JawGlow", "Head", (0.0, -1.45, 2.15), 56, False, False, "JawGlow", "#FFFFFF", "untextured exposed jaw-slit tell slot protruding past muzzle"),
         ),
         animation_poses={
             "idle": "low prowling crouch, head sweeps +/-18 deg, tail gently arched",
@@ -144,8 +342,6 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
         role="Support (twin-brazier yoke bearer)",
         is_elite=False,
         floors_proposed="8-16",
-        height_studs=6.80,
-        footprint_studs="4.60W yoke x 1.70D",
         triangle_budget=3500,
         texture_budget=4,
         palette={
@@ -156,22 +352,23 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
             "brazier_rest": "#3A3442",
         },
         parts=(
-            PartSpec("Torso", "Torso", (0.0, 0.0, 3.40), (-0.98, -0.58, 1.55), (0.98, 0.68, 5.45), 820, True, pivot_note="stooped mantle torso with open chest cleft"),
-            PartSpec("Head", "Head", (0.0, -0.18, 5.30), (-0.54, -0.68, 5.15), (0.54, 0.48, 6.80), 420, True, pivot_note="hooded barred lantern-cage cowl"),
-            PartSpec("LeftArm", "LeftArm", (-1.05, -0.04, 4.78), (-1.45, -0.36, 2.75), (-0.75, 0.30, 5.05), 240, True, pivot_note="left chain-grip arm"),
-            PartSpec("RightArm", "RightArm", (1.05, -0.04, 4.78), (0.75, -0.36, 2.75), (1.45, 0.30, 5.05), 240, True, pivot_note="right chain-grip arm"),
-            PartSpec("LeftLeg", "LeftLeg", (-0.40, 0.0, 2.15), (-0.68, -0.38, 0.00), (-0.12, 0.36, 2.30), 220, True, pivot_note="left boot under pleated skirt"),
-            PartSpec("RightLeg", "RightLeg", (0.40, 0.0, 2.15), (0.12, -0.38, 0.00), (0.68, 0.36, 2.30), 220, True, pivot_note="right boot under pleated skirt"),
-            PartSpec("YokeFrame", "Torso", (0.0, 0.05, 5.20), (-2.30, -0.26, 4.92), (2.30, 0.44, 6.18), 340, True, pivot_note="wide arched horizontal shoulder yoke spanning twin braziers"),
-            PartSpec("LeftBrazier", "Torso", (-2.02, 0.05, 5.25), (-2.36, -0.30, 3.15), (-1.68, 0.40, 5.28), 260, True, pivot_note="left suspended iron cage brazier on rigid chain rod"),
-            PartSpec("RightBrazier", "Torso", (2.02, 0.05, 5.25), (1.68, -0.30, 3.15), (2.36, 0.40, 5.28), 260, True, pivot_note="right suspended iron cage brazier on rigid chain rod"),
-            PartSpec("Chest", "Chest", (0.0, -0.52, 4.02), (-0.16, -0.62, 3.74), (0.16, -0.40, 4.30), 56, False, True, "ChestViolet", "#8F62C8", "untextured violet chest crystal"),
-            PartSpec("BrazierGlow", "Torso", (0.0, 0.05, 5.25), (-2.20, -0.15, 3.55), (2.20, 0.25, 4.05), 88, False, False, "BrazierGlow", "#FFFFFF", "untextured dual-brazier core tell slot"),
+            PartSpec("Torso", "Torso", (0.0, 0.0, 3.40), 820, True, pivot_note="stooped mantle torso with open chest cleft"),
+            PartSpec("Head", "Head", (0.0, -0.18, 5.30), 420, True, pivot_note="hooded barred lantern-cage cowl"),
+            PartSpec("LeftArm", "LeftArm", (-1.05, -0.04, 4.78), 240, True, pivot_note="left chain-grip arm"),
+            PartSpec("RightArm", "RightArm", (1.05, -0.04, 4.78), 240, True, pivot_note="right chain-grip arm"),
+            PartSpec("LeftLeg", "LeftLeg", (-0.40, 0.0, 2.15), 220, True, pivot_note="left boot under pleated skirt"),
+            PartSpec("RightLeg", "RightLeg", (0.40, 0.0, 2.15), 220, True, pivot_note="right boot under pleated skirt"),
+            PartSpec("YokeFrame", "Torso", (0.0, 0.68, 5.26), 340, True, pivot_note="rear-mounted arched shoulder yoke clearing Head (+0.07 Y)"),
+            PartSpec("LeftBrazier", "LeftBrazier", (-2.02, 0.05, 5.25), 260, True, pivot_note="independent left brazier pivot (game Right after 180 deg Y turn)"),
+            PartSpec("RightBrazier", "RightBrazier", (2.02, 0.05, 5.25), 260, True, pivot_note="independent right brazier pivot (game Left after 180 deg Y turn)"),
+            PartSpec("Chest", "Torso", (0.0, -0.50, 4.02), 56, False, True, "ChestViolet", "#8F62C8", "untextured violet chest crystal (parent=Torso)"),
+            PartSpec("LeftBrazierGlow", "LeftBrazier", (-2.02, 0.05, 5.25), 44, False, False, "LeftBrazierGlow", "#FFFFFF", "exposed untextured left brazier core tell (r=0.38 > cup 0.34)"),
+            PartSpec("RightBrazierGlow", "RightBrazier", (2.02, 0.05, 5.25), 44, False, False, "RightBrazierGlow", "#FFFFFF", "exposed untextured right brazier core tell (r=0.38 > cup 0.34)"),
         ),
         animation_poses={
             "idle": "stooped 8 deg under yoke, twin braziers sway gently +/-6 deg",
             "move": "slow solemn cadence, minimal shoulder twist",
-            "attack": "kneels slightly, lifts yoke high while flaring dual BrazierGlow gold",
+            "attack": "kneels slightly, lifts yoke high while flaring LeftBrazierGlow/RightBrazierGlow violet (#9822FF)",
             "recovery": "arms slack, braziers drift inward",
             "stagger": "yoke pitches sharply 22 deg left, breaks active tether immediately",
             "defeat": "braziers kiss stone, glow extinguishes, robe fades upward to ash",
@@ -183,8 +380,6 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
         role="Floor 10 elite / twin-flail heavy sweeper",
         is_elite=True,
         floors_proposed="10 (special), 18",
-        height_studs=8.20,
-        footprint_studs="5.20W x 2.60D",
         triangle_budget=4500,
         texture_budget=4,
         palette={
@@ -196,16 +391,17 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
             "flail_rest": "#383236",
         },
         parts=(
-            PartSpec("Torso", "Torso", (0.0, 0.0, 4.10), (-1.68, -0.96, 2.25), (1.68, 1.02, 6.45), 980, True, pivot_note="broad riveted kiln-grate torso"),
-            PartSpec("Head", "Head", (0.0, -0.14, 6.35), (-0.78, -0.82, 6.18), (0.78, 0.68, 8.20), 460, True, pivot_note="horned executioner iron helm"),
-            PartSpec("LeftArm", "LeftArm", (-1.92, 0.0, 5.75), (-2.60, -0.66, 3.05), (-1.38, 0.64, 6.72), 460, True, pivot_note="asymmetric horned left pauldron + arm"),
-            PartSpec("RightArm", "RightArm", (1.92, 0.0, 5.75), (1.38, -0.66, 3.05), (2.60, 0.64, 6.48), 440, True, pivot_note="broad spiked right pauldron + arm"),
-            PartSpec("LeftLeg", "LeftLeg", (-0.82, 0.0, 2.90), (-1.36, -0.58, 0.00), (-0.28, 0.56, 3.10), 340, True, pivot_note="heavy plated left leg"),
-            PartSpec("RightLeg", "RightLeg", (0.82, 0.0, 2.90), (0.28, -0.58, 0.00), (1.36, 0.56, 3.10), 340, True, pivot_note="heavy plated right leg"),
-            PartSpec("LeftFlail", "LeftArm", (-1.92, 0.0, 5.75), (-2.55, -0.62, 0.85), (-1.45, 0.52, 3.35), 340, True, pivot_note="chained left morningstar flail"),
-            PartSpec("RightFlail", "RightArm", (1.92, 0.0, 5.75), (1.45, -0.62, 0.85), (2.55, 0.52, 3.35), 340, True, pivot_note="chained right morningstar flail"),
-            PartSpec("Chest", "Chest", (0.0, -0.82, 4.78), (-0.34, -0.96, 4.30), (0.34, -0.68, 5.26), 64, False, True, "ChestEmber", "#B8491C", "kiln-grate inner ember core"),
-            PartSpec("FlailGlow", "Torso", (0.0, 0.0, 4.10), (-2.42, -0.44, 0.92), (2.42, 0.44, 1.88), 112, False, False, "FlailGlow", "#FFFFFF", "untextured dual flail-head tell slot"),
+            PartSpec("Torso", "Torso", (0.0, 0.0, 4.10), 980, True, pivot_note="broad riveted kiln-grate torso"),
+            PartSpec("Head", "Head", (0.0, -0.14, 6.35), 460, True, pivot_note="horned executioner iron helm"),
+            PartSpec("LeftArm", "LeftArm", (-1.92, 0.0, 5.75), 460, True, pivot_note="asymmetric horned left pauldron + arm (game RightArm after 180 deg Y turn)"),
+            PartSpec("RightArm", "RightArm", (1.92, 0.0, 5.75), 440, True, pivot_note="broad spiked right pauldron + arm (game LeftArm after 180 deg Y turn)"),
+            PartSpec("LeftLeg", "LeftLeg", (-0.82, 0.0, 2.90), 340, True, pivot_note="heavy plated left leg"),
+            PartSpec("RightLeg", "RightLeg", (0.82, 0.0, 2.90), 340, True, pivot_note="heavy plated right leg"),
+            PartSpec("LeftFlail", "LeftArm", (-1.92, 0.0, 5.75), 340, True, pivot_note="chained left morningstar flail (follows LeftArm)"),
+            PartSpec("RightFlail", "RightArm", (1.92, 0.0, 5.75), 340, True, pivot_note="chained right morningstar flail (follows RightArm)"),
+            PartSpec("Chest", "Torso", (0.0, -0.88, 4.78), 64, False, True, "ChestEmber", "#B8491C", "exposed kiln-grate ember core (parent=Torso)"),
+            PartSpec("LeftFlailGlow", "LeftArm", (-1.92, 0.0, 5.75), 56, False, False, "LeftFlailGlow", "#FFFFFF", "untextured left flail tell slot (follows LeftArm)"),
+            PartSpec("RightFlailGlow", "RightArm", (1.92, 0.0, 5.75), 56, False, False, "RightFlailGlow", "#FFFFFF", "untextured right flail tell slot (follows RightArm)"),
         ),
         animation_poses={
             "idle": "wide menacing stance, twin flails hanging taut slightly behind knees",
@@ -263,7 +459,6 @@ def _encode_png_rgb(width: int, height: int, rows: Sequence[bytes]) -> bytes:
 
 
 def generate_texture_pngs(enemy_id: str, size: int = 256, seed: int = 2026) -> dict[str, bytes]:
-    """Generate 4 deterministic 256x256 RGB PNGs (primary albedo/rough, trim albedo/rough)."""
     spec = ENEMY_SPECS[enemy_id]
     vals = list(spec.palette.values())
     c_main = hex_to_rgb(vals[0])
@@ -315,20 +510,39 @@ def generate_texture_pngs(enemy_id: str, size: int = 256, seed: int = 2026) -> d
 
 def blockout_summary(enemy_id: str) -> dict[str, Any]:
     spec = ENEMY_SPECS[enemy_id]
-    feet_min_z = min(p.bbox_min[2] for p in spec.parts)
-    total_tris = sum(p.planned_tris for p in spec.parts)
+    shapes_map = PART_SHAPES[enemy_id]
+    spec_by_name = {p.name: p for p in spec.parts}
     parts_out: dict[str, Any] = {}
     weld_out: dict[str, list[float]] = {}
+    weld_from_parent_out: dict[str, list[float]] = {}
+    piv_deltas_out: dict[str, list[float]] = {}
+    all_mins: list[list[float]] = []
+    all_maxs: list[list[float]] = []
+
     for p in spec.parts:
-        weld_r = compute_weld_offset_roblox(p.bbox_min, p.bbox_max, p.pivot_blender)
-        weld_out[p.name] = weld_r
+        mn, mx = _reconstruct_shapes_bounds(shapes_map[p.name])
+        all_mins.append(mn)
+        all_maxs.append(mx)
+        parent_piv = spec_by_name[p.parent_limb].pivot_blender
+        w_part = compute_weld_offset_roblox(mn, mx, p.pivot_blender)
+        w_parent = compute_weld_offset_roblox(mn, mx, parent_piv)
+        p_delta = blender_to_roblox_vec((
+            p.pivot_blender[0] - parent_piv[0],
+            p.pivot_blender[1] - parent_piv[1],
+            p.pivot_blender[2] - parent_piv[2],
+        ))
+        weld_out[p.name] = w_part
+        weld_from_parent_out[p.name] = w_parent
+        piv_deltas_out[p.name] = p_delta
         parts_out[p.name] = {
             "parentLimb": p.parent_limb,
             "pivotBlender": list(p.pivot_blender),
             "pivotRoblox": blender_to_roblox_vec(p.pivot_blender),
-            "bboxMinBlender": list(p.bbox_min),
-            "bboxMaxBlender": list(p.bbox_max),
-            "plannedWeldOffsetRoblox": weld_r,
+            "bboxMinBlender": mn,
+            "bboxMaxBlender": mx,
+            "plannedWeldOffsetRoblox": w_part,
+            "plannedWeldOffsetFromParentLimbRoblox": w_parent,
+            "accessoryPivotMinusParentPivotRoblox": p_delta,
             "targetTriangles": p.planned_tris,
             "textured": p.textured,
             "emissive": p.emissive,
@@ -336,24 +550,35 @@ def blockout_summary(enemy_id: str) -> dict[str, Any]:
             "restingColorHex": p.resting_color_hex,
             "pivotNote": p.pivot_note,
         }
+
+    width = round(max(mx[0] for mx in all_maxs) - min(mn[0] for mn in all_mins), 4)
+    depth = round(max(mx[1] for mx in all_maxs) - min(mn[1] for mn in all_mins), 4)
+    height = round(max(mx[2] for mx in all_maxs), 4)
+    feet_min_z = round(min(mn[2] for mn in all_mins), 4)
+    total_tris = sum(p.planned_tris for p in spec.parts)
     return {
         "assetId": spec.enemy_id,
         "displayName": spec.display_name,
         "status": "EXECUTABLE_SCRIPT_UNTESTED_IN_BLENDER",
+        "boundsBasis": "EXACT_PRE_BEVEL_ROTATED_SHAPE_BOUNDS",
         "role": spec.role,
         "isElite": spec.is_elite,
         "floorsProposed": spec.floors_proposed,
         "facingBlender": "-Y",
         "units": "1 Blender unit = 1 Roblox stud (Z up)",
-        "heightStuds": spec.height_studs,
-        "footprintStuds": spec.footprint_studs,
-        "feetMinZ": round(feet_min_z, 4),
+        "widthStuds": width,
+        "depthStuds": depth,
+        "heightStuds": height,
+        "footprintStuds": f"{width:.3f}W x {depth:.3f}D",
+        "feetMinZ": feet_min_z,
         "plannedTriangles": total_tris,
         "triangleBudget": spec.triangle_budget,
         "textureBudget": spec.texture_budget,
         "palette": spec.palette,
         "parts": parts_out,
         "weldOffsetsRoblox": weld_out,
+        "weldOffsetsFromParentLimbRoblox": weld_from_parent_out,
+        "accessoryPivotDeltasRoblox": piv_deltas_out,
         "animationPoses": spec.animation_poses,
     }
 
@@ -459,153 +684,22 @@ def _finalize_obj(name: str, bm: Any, mats: Sequence[Any], col: Any, bevel: bool
     return obj
 
 
-def _build_cinder_hound(mats: dict[str, Any], col: Any) -> list[Any]:
-    objs: list[Any] = []
+def _build_enemy(enemy_id: str, mats: dict[str, Any], col: Any) -> list[Any]:
+    spec = ENEMY_SPECS[enemy_id]
+    shapes_map = PART_SHAPES[enemy_id]
     pbr = (mats["main"], mats["trim"])
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.0, 1.92), (1.28, 2.75, 1.02), mat_idx=0)
-    for ry in (-0.95, -0.45, 0.05, 0.55, 1.00):
-        _add_box(bm, (0.0, ry, 1.98), (1.58, 0.22, 1.18), mat_idx=1)
-    for sy in (-1.05, -0.35, 0.35, 1.05):
-        _add_box(bm, (0.0, sy, 2.58), (0.24, 0.36, 0.42), (0.35, 0.0, 0.0), mat_idx=1)
-    objs.append(_finalize_obj("Torso", bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -1.62, 2.22), (0.94, 0.96, 0.86), mat_idx=0)
-    _add_box(bm, (0.0, -2.26, 2.02), (0.68, 0.88, 0.48), mat_idx=1)
-    _add_box(bm, (0.0, -2.22, 1.66), (0.62, 0.82, 0.26), (0.14, 0.0, 0.0), mat_idx=0)
-    for sx in (-0.34, 0.34):
-        _add_box(bm, (sx, -1.52, 2.66), (0.20, 0.42, 0.34), (-0.42, 0.0, 0.0), mat_idx=1)
-    objs.append(_finalize_obj("Head", bm, pbr, col, bevel=True))
-
-    for name, sx, sy, top_z in (
-        ("FrontLeftLeg", -0.64, -1.05, 1.65),
-        ("FrontRightLeg", 0.64, -1.05, 1.65),
-        ("BackLeftLeg", -0.62, 1.05, 1.60),
-        ("BackRightLeg", 0.62, 1.05, 1.60),
-    ):
-        bm = bmesh.new()
-        _add_box(bm, (sx, sy, top_z * 0.66), (0.44, 0.56, top_z * 0.68), mat_idx=0)
-        _add_box(bm, (sx, sy - 0.05, top_z * 0.28), (0.34, 0.42, top_z * 0.56), mat_idx=1)
-        _add_box(bm, (sx, sy - 0.14, 0.14), (0.46, 0.64, 0.28), mat_idx=1)
-        objs.append(_finalize_obj(name, bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 1.72, 2.15), (0.30, 0.72, 0.30), (0.55, 0.0, 0.0), mat_idx=0)
-    _add_box(bm, (0.0, 2.22, 2.75), (0.22, 0.92, 0.24), (0.85, 0.0, 0.0), mat_idx=1)
-    _add_box(bm, (0.0, 2.52, 3.24), (0.36, 0.26, 0.34), (0.35, 0.0, 0.0), mat_idx=1)
-    objs.append(_finalize_obj("TailSpine", bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.82, 1.58), (0.46, 0.38, 0.36), mat_idx=0)
-    objs.append(_finalize_obj("Chest", bm, (mats["chest"],), col))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -2.32, 1.88), (0.48, 0.58, 0.20), mat_idx=0)
-    objs.append(_finalize_obj("JawGlow", bm, (mats["glow"],), col))
-    return objs
-
-
-def _build_brazier_acolyte(mats: dict[str, Any], col: Any) -> list[Any]:
     objs: list[Any] = []
-    pbr = (mats["main"], mats["trim"])
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.06, 3.45), (1.55, 0.98, 2.75), mat_idx=0)
-    _add_box(bm, (0.0, -0.02, 2.25), (1.76, 1.08, 1.38), mat_idx=0)
-    _add_box(bm, (0.0, 0.02, 4.92), (1.92, 1.02, 0.72), mat_idx=1)
-    for sx in (-0.52, 0.52):
-        _add_box(bm, (sx, -0.44, 4.02), (0.44, 0.24, 1.30), mat_idx=1)
-    objs.append(_finalize_obj("Torso", bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.10, 5.95), (0.98, 1.06, 1.48), mat_idx=0)
-    _add_box(bm, (0.0, -0.58, 5.88), (0.58, 0.22, 0.86), mat_idx=1)
-    _add_box(bm, (0.0, -0.12, 6.68), (0.76, 0.82, 0.26), mat_idx=1)
-    objs.append(_finalize_obj("Head", bm, pbr, col, bevel=True))
-
-    for name, sx in (("LeftArm", -1.08), ("RightArm", 1.08)):
+    for p in spec.parts:
         bm = bmesh.new()
-        _add_box(bm, (sx, -0.04, 4.18), (0.56, 0.58, 1.56), mat_idx=0)
-        _add_box(bm, (sx * 1.08, -0.06, 3.16), (0.46, 0.48, 0.84), mat_idx=1)
-        objs.append(_finalize_obj(name, bm, pbr, col, bevel=True))
-
-    for name, sx in (("LeftLeg", -0.40), ("RightLeg", 0.40)):
-        bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 1.25), (0.52, 0.62, 1.98), mat_idx=0)
-        _add_box(bm, (sx, -0.04, 0.16), (0.54, 0.72, 0.32), mat_idx=1)
-        objs.append(_finalize_obj(name, bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.05, 5.26), (4.58, 0.42, 0.38), mat_idx=1)
-    for sx in (-1.25, 1.25):
-        _add_box(bm, (sx, 0.05, 5.72), (0.28, 0.36, 0.92), (0.0, sx * -0.25, 0.0), mat_idx=1)
-    _add_box(bm, (0.0, 0.05, 6.08), (2.40, 0.24, 0.24), mat_idx=1)
-    objs.append(_finalize_obj("YokeFrame", bm, pbr, col, bevel=True))
-
-    for name, sx in (("LeftBrazier", -2.02), ("RightBrazier", 2.02)):
-        bm = bmesh.new()
-        _add_cyl(bm, (sx, 0.05, 4.55), 0.07, 1.48, segs=6, mat_idx=1)
-        _add_cyl(bm, (sx, 0.05, 3.48), 0.34, 0.66, segs=8, mat_idx=1)
-        _add_cyl(bm, (sx, 0.05, 3.92), 0.24, 0.28, segs=8, mat_idx=0)
-        objs.append(_finalize_obj(name, bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.50, 4.02), (0.28, 0.22, 0.54), mat_idx=0)
-    objs.append(_finalize_obj("Chest", bm, (mats["chest"],), col))
-
-    bm = bmesh.new()
-    for sx in (-2.02, 2.02):
-        _add_cyl(bm, (sx, 0.05, 3.74), 0.22, 0.42, segs=8, mat_idx=0)
-    objs.append(_finalize_obj("BrazierGlow", bm, (mats["glow"],), col))
-    return objs
-
-
-def _build_ironclad_flayer(mats: dict[str, Any], col: Any) -> list[Any]:
-    objs: list[Any] = []
-    pbr = (mats["main"], mats["trim"])
-    bm = bmesh.new()
-    _add_box(bm, (0.0, 0.06, 4.45), (3.15, 1.72, 3.45), mat_idx=0)
-    _add_box(bm, (0.0, 0.0, 2.65), (2.52, 1.46, 0.92), mat_idx=1)
-    for bar_x in (-0.75, -0.38, 0.38, 0.75):
-        _add_box(bm, (bar_x, -0.82, 4.78), (0.18, 0.24, 1.24), mat_idx=1)
-    _add_box(bm, (0.0, -0.78, 5.45), (2.40, 0.34, 0.42), mat_idx=1)
-    objs.append(_finalize_obj("Torso", bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.10, 6.80), (1.28, 1.28, 1.48), mat_idx=0)
-    for sx in (-0.62, 0.62):
-        _add_box(bm, (sx, -0.12, 7.57), (0.28, 0.36, 0.76), (0.0, sx * -0.45, 0.0), mat_idx=1)
-    objs.append(_finalize_obj("Head", bm, pbr, col, bevel=True))
-
-    for name, sx, horn_h in (("LeftArm", -1.96, 0.92), ("RightArm", 1.96, 0.62)):
-        bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 5.82), (1.22, 1.26, 1.18), mat_idx=1)
-        _add_box(bm, (sx + (0.26 if sx > 0 else -0.26), 0.0, 6.26 + horn_h * 0.22), (0.34, 0.38, horn_h), (0.0, -0.35 if sx > 0 else 0.35, 0.0), mat_idx=1)
-        _add_box(bm, (sx, 0.0, 4.18), (0.94, 0.96, 2.28), mat_idx=0)
-        objs.append(_finalize_obj(name, bm, pbr, col, bevel=True))
-
-    for name, sx in (("LeftLeg", -0.82), ("RightLeg", 0.82)):
-        bm = bmesh.new()
-        _add_box(bm, (sx, 0.0, 1.65), (0.98, 1.06, 2.75), mat_idx=0)
-        _add_box(bm, (sx, -0.06, 0.22), (1.06, 1.16, 0.44), mat_idx=1)
-        objs.append(_finalize_obj(name, bm, pbr, col, bevel=True))
-
-    for name, sx in (("LeftFlail", -1.98), ("RightFlail", 1.98)):
-        bm = bmesh.new()
-        _add_cyl(bm, (sx, 0.0, 2.38), 0.11, 1.88, segs=6, mat_idx=1)
-        _add_box(bm, (sx, 0.0, 1.38), (0.86, 0.86, 0.86), mat_idx=0)
-        for sp_rot in ((0.0, 0.78, 0.0), (0.78, 0.0, 0.0)):
-            _add_box(bm, (sx, 0.0, 1.38), (1.16, 0.24, 0.24), sp_rot, mat_idx=1)
-        objs.append(_finalize_obj(name, bm, pbr, col, bevel=True))
-
-    bm = bmesh.new()
-    _add_box(bm, (0.0, -0.82, 4.78), (0.64, 0.28, 0.92), mat_idx=0)
-    objs.append(_finalize_obj("Chest", bm, (mats["chest"],), col))
-
-    bm = bmesh.new()
-    for sx in (-1.98, 1.98):
-        _add_box(bm, (sx, 0.0, 1.38), (0.90, 0.90, 0.42), mat_idx=0)
-    objs.append(_finalize_obj("FlailGlow", bm, (mats["glow"],), col))
+        for sh in shapes_map[p.name]:
+            if sh[0] == "box":
+                _, center, size, rot, mat_idx = sh
+                _add_box(bm, center, size, rot, mat_idx=mat_idx)
+            else:
+                _, center, radius, depth, segs, rot, mat_idx = sh
+                _add_cyl(bm, center, radius, depth, segs=segs, rot=rot, mat_idx=mat_idx)
+        part_mats = pbr if p.textured else ((mats["chest"],) if p.name == "Chest" else (mats["glow"],))
+        objs.append(_finalize_obj(p.name, bm, part_mats, col, bevel=p.textured))
     return objs
 
 
@@ -652,12 +746,7 @@ def _generate_one(enemy_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
 
     col = bpy.data.collections.new(enemy_id)
     bpy.context.scene.collection.children.link(col)
-    if enemy_id == "cinder_hound":
-        objs = _build_cinder_hound(mats, col)
-    elif enemy_id == "brazier_acolyte":
-        objs = _build_brazier_acolyte(mats, col)
-    else:
-        objs = _build_ironclad_flayer(mats, col)
+    objs = _build_enemy(enemy_id, mats, col)
 
     tris = sum(len(o.data.polygons) for o in objs)
     min_z = min(min(v.co.z for v in o.data.vertices) for o in objs)
