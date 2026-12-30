@@ -579,16 +579,17 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
         ma, mr, ta, tr = bytearray(), bytearray(), bytearray(), bytearray()
         for x in range(size):
             u = x / size
-            n = _fbm(u, v, 8, seed + 71)
-            vein = 1.0 if abs(math.cos((u * 2.5 - v * 2.0 + n * 1.4) * math.pi)) < 0.08 else 0.0
-            sh = 0.74 + 0.52 * n - 0.18 * vein
+            n = _fbm(u, v, 6, seed + 71)
+            n2 = _fbm(u, v, 16, seed + 97)
+            # Soft organic weathered royal marble & brushed iron (no thin 2px grid lines)
+            drift = 0.11 * math.cos((u * 2.5 - v * 2.0 + n * 1.5) * math.pi)
+            sh = 0.72 + 0.56 * n + 0.14 * (n2 - 0.5) + drift
             ma.extend((_clamp_u8(c_marble[0] * sh + 10), _clamp_u8(c_marble[1] * sh + 10), _clamp_u8(c_marble[2] * sh + 12)))
-            rg0 = _clamp_u8(110 + 92 * (1.0 - n) + 22 * vein)
+            rg0 = _clamp_u8(110 + 92 * (1.0 - n) + 26 * (n2 - 0.5))
             mr.extend((rg0, rg0, rg0))
-            riv = 1.0 if (((x % 32) < 2) or ((y % 64) < 2)) else 0.0
-            ts = 0.72 + 0.56 * n + 0.14 * riv
+            ts = 0.70 + 0.62 * n + 0.16 * (n2 - 0.5)
             ta.extend((_clamp_u8(c_iron[0] * ts + 6), _clamp_u8(c_iron[1] * ts + 6), _clamp_u8(c_iron[2] * ts + 8)))
-            rg1 = _clamp_u8(84 + 92 * (1.0 - n) - 24 * riv)
+            rg1 = _clamp_u8(84 + 92 * (1.0 - n) + 24 * (n2 - 0.5))
             tr.extend((rg1, rg1, rg1))
         rma.append(bytes(ma))
         rmr.append(bytes(mr))
