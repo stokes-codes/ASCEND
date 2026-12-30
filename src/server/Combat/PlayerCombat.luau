@@ -12,7 +12,7 @@ export type Skill = {
     stagger: number?, chill: number?, freeze: number?,
     dash: { distance: number, duration: number, invulnerability: number }?,
     ward: { seconds: number, share: number }?,
-    storm: { seconds: number, speed: number, bonus: number }?,
+    storm: { seconds: number, speed: number, bonus: number, dodge: number }?,
 }
 export type LiveAttack = Tuning.Attack & { serial: number, skill: Skill? }
 export type Dash = { direction: vector, distance: number, duration: number }

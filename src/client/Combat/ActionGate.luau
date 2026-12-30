@@ -25,8 +25,13 @@ export type Gate = {
     retried: { [string]: boolean },
     -- The skills the player opened, by action. Empty when the server has none.
     skills: { [string]: Skill },
+    -- Stormstride, which shortens the wait between dodges.
+    storm: { endsAt: number, dodge: number }?,
 }
-export type Skill = { mana: number, cooldown: number, windup: number, shape: string, dash: { duration: number }? }
+export type Skill = {
+    mana: number, cooldown: number, windup: number, shape: string, dash: { duration: number }?,
+    storm: { seconds: number, dodge: number }?,
+}
 export type Answer = "Send" | "Queued" | "Refused"
 
 local MANA_COST: { [string]: number } = table.freeze({
@@ -125,6 +130,9 @@ local function sent(gate: Gate, id: string, now: number)
     local skill = skillOf(gate, id)
     if skill then
         local dash = skill.dash
+        if skill.storm then
+            gate.storm = { endsAt = now + skill.windup + skill.storm.seconds, dodge = skill.storm.dodge }
+        end
         gate.attackEndsAt = now + math.max(skill.windup + SKILL_ACTIVE, if dash then dash.duration else 0) + MARGIN
     elseif id == "Basic" then
         local expired = now - gate.lastBasicAt > Timing.Basic.comboReset
@@ -144,7 +152,9 @@ local function sent(gate: Gate, id: string, now: number)
     end
     local cooldown = cooldownOf(gate, id)
     if cooldown then
-        gate.readyAt[id] = now + cooldown + MARGIN
+        local storm = gate.storm
+        local share = if id == "Dodge" and storm and now < storm.endsAt then storm.dodge else 1
+        gate.readyAt[id] = now + cooldown * share + MARGIN
         gate.mana -= costOf(gate, id)
     end
 end
@@ -181,8 +191,11 @@ local function refused(gate: Gate, id: string, reason: string, now: number)
     if cooldownOf(gate, id) then
         gate.mana += costOf(gate, id)
     end
+    local skill = skillOf(gate, id)
     if id == "Dodge" then
         gate.dashEndsAt = -math.huge
+    elseif skill and skill.storm then
+        gate.storm = nil
     end
     if id == "Parry" or (reason ~= "Cooldown" and reason ~= "Conflict") then
         return

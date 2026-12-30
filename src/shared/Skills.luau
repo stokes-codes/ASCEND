@@ -34,7 +34,8 @@ export type Skill = {
     dash: { distance: number, duration: number, invulnerability: number }?,
     -- The next hit in this time does only this share of its damage.
     ward: { seconds: number, share: number }?,
-    storm: { seconds: number, speed: number, bonus: number }?,
+    -- `dodge` is the share of the usual wait between dodges.
+    storm: { seconds: number, speed: number, bonus: number, dodge: number }?,
 }
 export type Kit = { [string]: Skill }
 
@@ -81,7 +82,7 @@ local lightning: Kit = {
     Ultimate = {
         name = "Stormstride", line = "Faster feet and stronger strikes for 4 seconds.", level = 10, mana = 50, cooldown = 45,
         windup = 0.34, shape = "self", reach = 0, width = 0, damage = 0,
-        storm = { seconds = 4, speed = 1.35, bonus = 6 },
+        storm = { seconds = 4, speed = 1.35, bonus = 6, dodge = 0.70 },
     },
 }
 local frost: Kit = {

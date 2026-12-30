@@ -74,7 +74,7 @@ type Record = {
     moveMultiplier: number?,
     grounds: { Ground },
     chills: { [string]: Chill },
-    storm: { endsAt: number, speed: number, bonus: number }?,
+    storm: { endsAt: number, speed: number, bonus: number, dodge: number }?,
 }
 type CombatState = {
     health: number,
@@ -222,7 +222,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
         local dealt = boostOf(player).dealt
         if skill.storm then
-            record.storm = { endsAt = now + skill.storm.seconds, speed = skill.storm.speed, bonus = skill.storm.bonus }
+            record.storm = { endsAt = now + skill.storm.seconds, speed = skill.storm.speed, bonus = skill.storm.bonus, dodge = skill.storm.dodge }
         end
         if skill.ward then
             PlayerCombat.ward(record.state, skill.ward.share, now + skill.ward.seconds)
@@ -448,6 +448,9 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         local result = PlayerCombat.tryAction(state, request, now, if world.getSkills then world.getSkills(player) else nil)
         if not result.ok then
             return fail(result.reason)
+        end
+        if record.storm and request.actionId == "Dodge" then
+            state.cooldownEndsAt.Dodge -= Tuning.Dodge.cooldown * (1 - record.storm.dodge)
         end
         if not result.ignored then
             record.attack = nil
