@@ -1,28 +1,17 @@
-"""ART-05D — Forgotten Depths (F6-F25) 4 Sculpted Progression Armor Sets.
+"""ART-05D — Forgotten Depths (F6-F25) 4 Full-Coverage Sculpted Progression Armor Sets.
 
-Meets Item 4 of #8212891710 (4 distinct armor sets per 25 floors, building on #137):
-  1. kiln_stoker    (F6-F10)  — Ribbed boiler cuirass, vented dome pauldrons, coal-flue back pack
-  2. slag_warden    (F11-F15) — Chevron plate cuirass, asymmetric blast-shield pauldron, chained slab
-  3. belfry_cantor  (F16-F20) — Liturgical cassock torso, shawl pauldrons, arched mini-belfry yoke
-  4. cinder_knight  (F21-F25) — V-taper forged plate, horned winged pauldrons, forked spiked mantle
+Updated for Claude's real Blender 5.3.1 blocky-body review (#8213996394):
+  - 9 modular pieces per set + 1 untextured #FFFFFF Accent slot (36 pieces + 4 Accents total):
+      Helmet, Cuirass, LeftPauldron, RightPauldron, LeftGauntlet, RightGauntlet,
+      LeftGreave, RightGreave, Back (+ Accent)
+  - Every Cuirass fully encloses a 2.0 x 1.0 x 2.0 blocky torso (incl. sides, >= 2.34W x 1.32D).
+  - Every Pauldron & Gauntlet uses square-beveled inner sleeve (>= 1.26 x 1.26) so 1 x 1 arm corners NEVER poke through.
+  - Every Pauldron matches the bold heroic scale of slag_warden / surveyor_mason / keystone_archon.
+  - Every Greave clears a 1.0 x 1.0 blocky leg (>= 1.26 x 1.26) w/ knee cop & ankle cuff.
+  - Every Helmet/Hood encloses a 1.0 x 1.0 x 1.0 blocky head (>= 1.32 x 1.32 x 1.24).
+  - Visual overlays only: CanCollide=false, CanQuery=false, CanTouch=false, Massless=true; mobileLodHideStuds=70.
+  - Pure-Python outward-wound MeshBuilder; organic PBR textures (no 2px grid lines); zero .luau; zero yellow/gold tells.
 
-Conventions preserved from #137 (Astra-reviewed #8181165830):
-  - 4 equip slots per set: Chest, Shoulders (separate Left/Right), Hands (separate Left/Right), Back.
-  - Visual overlays only: CanCollide=false, CanQuery=false, CanTouch=false, Massless=true.
-  - Mobile LOD hide threshold: 70 studs.
-  - R15 + R6 compatibility metadata (Roblox (X, Z, -Y) offsets).
-  - Untextured #FFFFFF Accent slots (emission=0.0) for clean runtime tinting.
-  - Pure-Python outward-wound MeshBuilder sculptural IR; exact builtTriangles match Blender 5.3.1.
-  - Zero .luau, zero deprecated yellow/gold enemy tell hexes, zero use_auto_smooth/recalc_face_normals.
-
-Offline check:
-    python3 assets/blender/gemini/validate_f6_25_armor.py
-    python3 assets/blender/gemini/f6_25_armor_kit.py --print-manifest-json
-
-Headless Blender 5.3.1 build:
-    blender --background --factory-startup --python-exit-code 1 \\
-      --python assets/blender/gemini/f6_25_armor_kit.py -- \\
-      --out-dir /tmp/ascend-test/f6_25_armor --seed 2026
 """
 
 from __future__ import annotations
@@ -53,27 +42,25 @@ Tri = tuple[int, int, int]
 
 MOBILE_LOD_HIDE_STUDS = 70
 PIECE_TRI_CAP = 900
-SET_TRI_CAP = 2600
+SET_TRI_CAP = 3200
 
-# R15 + R6 attachment anchors matching #137
 SLOT_ATTACHMENTS: dict[str, dict[str, str]] = {
+    "Helmet": {"r15": "Head", "r6": "Head"},
     "Cuirass": {"r15": "UpperTorso", "r6": "Torso"},
     "LeftPauldron": {"r15": "LeftUpperArm", "r6": "Left Arm"},
     "RightPauldron": {"r15": "RightUpperArm", "r6": "Right Arm"},
     "LeftGauntlet": {"r15": "LeftHand", "r6": "Left Arm"},
     "RightGauntlet": {"r15": "RightHand", "r6": "Right Arm"},
+    "LeftGreave": {"r15": "LeftLowerLeg", "r6": "Left Leg"},
+    "RightGreave": {"r15": "RightLowerLeg", "r6": "Right Leg"},
     "Back": {"r15": "UpperTorso", "r6": "Torso"},
 }
 
-SET_PALETTES: dict[str, dict[str, str]] = {
-    "kiln_stoker": {"floors": "6-10", "primary": "#7A6A62", "trim": "#A4846E"},
-    "slag_warden": {"floors": "11-15", "primary": "#6F6A6E", "trim": "#9C8B7A"},
-    "belfry_cantor": {"floors": "16-20", "primary": "#766D7C", "trim": "#A89680"},
-    "cinder_knight": {"floors": "21-25", "primary": "#7C6460", "trim": "#B58E74"},
-}
+SET_PALETTES: dict[str, dict[str, str]] = {'kiln_stoker': {'floors': '6-10', 'primary': '#7A6A62', 'trim': '#A4846E'},
+ 'slag_warden': {'floors': '11-15', 'primary': '#6F6A6E', 'trim': '#9C8B7A'},
+ 'belfry_cantor': {'floors': '16-20', 'primary': '#766D7C', 'trim': '#A89680'},
+ 'cinder_knight': {'floors': '21-25', 'primary': '#7C6460', 'trim': '#B58E74'}}
 
-
-# --------------------------- Pure-Python sculptural MeshBuilder ---------------------------
 
 def _vadd(a: Vec3, b: Vec3) -> Vec3:
     return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
@@ -125,10 +112,7 @@ def _centroid(pts: Sequence[Vec3]) -> Vec3:
 
 
 def _make_ring(center: Vec3, rx: float, ry: float, segs: int, rot: Vec3 = (0.0, 0.0, 0.0)) -> list[Vec3]:
-    return [
-        _vadd(center, _rot_xyz((rx * math.cos(2.0 * math.pi * i / segs), ry * math.sin(2.0 * math.pi * i / segs), 0.0), *rot))
-        for i in range(segs)
-    ]
+    return [_vadd(center, _rot_xyz((rx * math.cos(2.0 * math.pi * i / segs), ry * math.sin(2.0 * math.pi * i / segs), 0.0), *rot)) for i in range(segs)]
 
 
 class MeshBuilder:
@@ -177,6 +161,12 @@ class MeshBuilder:
         top = [_vadd(center, _rot_xyz(p, *rot)) for p in ((-hx * tx, -hy * ty, hz), (hx * tx, -hy * ty, hz), (hx * tx, hy * ty, hz), (-hx * tx, hy * ty, hz))]
         self.loft([bot, top], mat_idx=mat_idx)
 
+    def wedge(self, center: Vec3, top_w: float, bot_w: float, depth: float, h: float, rot: Vec3 = (0.0, 0.0, 0.0), mat_idx: int = 1) -> None:
+        hy, hz, bhx, thx = depth * 0.5, h * 0.5, bot_w * 0.5, top_w * 0.5
+        bot = [_vadd(center, _rot_xyz(p, *rot)) for p in ((-bhx, -hy, -hz), (bhx, -hy, -hz), (bhx, hy, -hz), (-bhx, hy, -hz))]
+        top = [_vadd(center, _rot_xyz(p, *rot)) for p in ((-thx, -hy, hz), (thx, -hy, hz), (thx, hy, hz), (-thx, hy, hz))]
+        self.loft([bot, top], mat_idx=mat_idx)
+
     def cyl(self, center: Vec3, r0: float, r1: float, h: float, segs: int = 8, rot: Vec3 = (0.0, 0.0, 0.0), mat_idx: int = 0) -> None:
         b = _make_ring(_vadd(center, _rot_xyz((0.0, 0.0, -h * 0.5), *rot)), r0, r0, segs, rot)
         t = _make_ring(_vadd(center, _rot_xyz((0.0, 0.0, h * 0.5), *rot)), r1, r1, segs, rot)
@@ -195,14 +185,7 @@ class MeshBuilder:
         n = len(pts)
         tangents = []
         for i in range(n):
-            if closed:
-                t = _vsub(pts[(i + 1) % n], pts[(i - 1) % n])
-            elif i == 0:
-                t = _vsub(pts[1], pts[0])
-            elif i == n - 1:
-                t = _vsub(pts[-1], pts[-2])
-            else:
-                t = _vsub(pts[i + 1], pts[i - 1])
+            t = _vsub(pts[(i + 1) % n], pts[(i - 1) % n]) if closed else (_vsub(pts[1], pts[0]) if i == 0 else (_vsub(pts[-1], pts[-2]) if i == n - 1 else _vsub(pts[i + 1], pts[i - 1])))
             tangents.append(_vnorm(t))
         ref = (0.0, 0.0, 1.0) if abs(tangents[0][2]) < 0.9 else (1.0, 0.0, 0.0)
         u = _vnorm(_vcross(tangents[0], ref))
@@ -244,179 +227,203 @@ class MeshBuilder:
             pts = [_vadd(c, _rot_xyz((width * 0.5 * math.cos(2.0 * math.pi * s / 6), 0.0, ll * 0.5 * math.sin(2.0 * math.pi * s / 6)), pitch, roll, yaw)) for s in range(6)]
             self.tube(pts, [tube_r] * 6, segs=4, mat_idx=mat_idx, closed=True)
 
+    def crown_ring(self, center: Vec3, radius: float, band_r: float, tines: int, tine_h: float, broken_idx: int = -1, rot: Vec3 = (0.0, 0.0, 0.0), mat_idx: int = 1) -> None:
+        self.torus(center, radius, band_r, major_segs=max(8, tines * 2), minor_segs=4, rot=rot, mat_idx=mat_idx)
+        for i in range(tines):
+            ang = 2.0 * math.pi * i / tines
+            h = tine_h * (0.42 if i == broken_idx else (1.0 if i % 2 == 0 else 0.68))
+            lb = (math.cos(ang) * radius, math.sin(ang) * radius, band_r * 0.5)
+            lt = (math.cos(ang) * (radius * 1.08), math.sin(ang) * (radius * 1.08), band_r * 0.5 + h)
+            self.spike(_vadd(center, _rot_xyz(lb, *rot)), _vadd(center, _rot_xyz(lt, *rot)), band_r * 1.05, segs=4, mat_idx=mat_idx)
+
     def bounds(self) -> tuple[list[float], list[float]]:
-        return (
-            [round(min(v[i] for v in self.verts), 4) for i in range(3)],
-            [round(max(v[i] for v in self.verts), 4) for i in range(3)],
-        )
+        return ([round(min(v[i] for v in self.verts), 4) for i in range(3)], [round(max(v[i] for v in self.verts), 4) for i in range(3)])
 
 
-# --------------------------- Set 1: kiln_stoker (F6-F10) ---------------------------
+# --------------------------- Blocky-body base shells + bold hero crest builders ---------------------------
 
-def _stoker_cuirass() -> MeshBuilder:
-    m = MeshBuilder()
-    m.loft([_make_ring((0.0, 0.0, -0.95), 0.95, 0.56, 10), _make_ring((0.0, 0.0, 0.0), 1.12, 0.68, 10), _make_ring((0.0, 0.0, 0.95), 1.06, 0.58, 10)], mat_idx=0)
-    for z in (-0.45, 0.05, 0.55):
-        m.torus((0.0, -0.02, z), 0.96, 0.06, major_segs=10, minor_segs=4, mat_idx=1)
-    for bx in (-0.30, 0.0, 0.30):
-        m.box((bx, -0.68, 0.10), (0.06, 0.08, 0.62), mat_idx=1)
-    return m
+def _base_cuirass(m: MeshBuilder) -> None:
+    # Full 2.34W x 1.32D x 2.04H base shell cleanly wraps blocky 2 x 1 x 2 torso incl. sides
+    m.box((0.0, 0.0, 0.0), (2.34, 1.32, 2.04), taper=(1.04, 1.03), mat_idx=0)
+    m.box((0.0, 0.0, -0.82), (2.40, 1.38, 0.34), mat_idx=1)
 
 
-def _stoker_pauldron(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    m.loft([_make_ring((0.0, 0.0, -0.25), 0.66, 0.64, 8), _make_ring((0.0, 0.0, 0.18), 0.62, 0.58, 8), _make_ring((0.0, 0.0, 0.44), 0.28, 0.28, 8)], mat_idx=0)
-    m.cyl((side * 0.24, 0.12, 0.48), 0.14, 0.12, 0.36, segs=6, rot=(0.0, side * 0.22, 0.0), mat_idx=1)
-    return m
+def _base_pauldron(m: MeshBuilder, side: float) -> None:
+    # Inner 1.28 x 1.28 sleeve clears 1 x 1 blocky arm corners; bold shoulder cap matches slag_warden/archon scale
+    m.box((0.0, 0.0, -0.02), (1.28, 1.28, 0.88), mat_idx=0)
+    m.box((side * 0.16, 0.0, 0.36), (1.42, 1.38, 0.52), rot=(0.0, side * 0.12, 0.0), taper=(0.86, 0.90), mat_idx=1)
 
 
-def _stoker_gauntlet(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    m.cyl((0.0, 0.0, 0.0), 0.54, 0.62, 0.72, segs=8, mat_idx=0)
-    m.torus((0.0, 0.0, 0.34), 0.62, 0.055, major_segs=8, minor_segs=4, mat_idx=1)
-    m.box((side * 0.08, -0.52, -0.18), (0.76, 0.18, 0.24), mat_idx=1)
-    return m
+def _base_gauntlet(m: MeshBuilder) -> None:
+    # Square-beveled 1.26 x 1.26 sleeve clears 1 x 1 blocky arm corners cleanly
+    m.box((0.0, 0.0, 0.0), (1.26, 1.26, 0.82), taper=(1.04, 1.04), mat_idx=0)
+    m.box((0.0, 0.0, 0.30), (1.34, 1.34, 0.22), mat_idx=1)
 
 
-def _stoker_back() -> MeshBuilder:
-    m = MeshBuilder()
-    m.box((0.0, 0.76, 0.0), (1.35, 0.48, 1.45), taper=(0.90, 0.90), mat_idx=0)
-    for sx in (-0.42, 0.42):
-        m.tube([(sx, 0.88, 0.35), (sx * 1.15, 0.98, 1.05), (sx * 1.25, 0.88, 1.55)], [0.22, 0.18, 0.24], segs=8, mat_idx=1)
-    return m
+def _base_greave(m: MeshBuilder, side: float) -> None:
+    # Square-beveled 1.26 x 1.26 leg sleeve clears 1 x 1 blocky leg corners w/ knee cop & ankle cuff
+    m.box((0.0, 0.0, 0.0), (1.26, 1.26, 1.18), taper=(1.02, 1.02), mat_idx=0)
+    m.box((0.0, -0.64, 0.42), (0.86, 0.26, 0.46), taper=(0.78, 0.82), mat_idx=1)
+    m.box((side * 0.04, 0.0, -0.44), (1.34, 1.34, 0.24), mat_idx=1)
 
 
-def _stoker_accent() -> MeshBuilder:
-    m = MeshBuilder()
-    m.box((0.0, -0.64, 0.10), (0.58, 0.08, 0.52), mat_idx=0)
-    return m
+def _base_helmet(m: MeshBuilder) -> None:
+    # Full 1.32 x 1.32 x 1.24 enclosure clears 1 x 1 x 1 blocky head completely
+    m.box((0.0, 0.0, 0.08), (1.32, 1.32, 1.24), taper=(0.94, 0.94), mat_idx=0)
+    m.box((0.0, -0.68, 0.26), (1.06, 0.16, 0.26), mat_idx=1)
 
 
-# --------------------------- Set 2: slag_warden (F11-F15) ---------------------------
+def _make_set(set_id: str, style: str, realm: str) -> "ArmorSetSpec":
+    def helmet() -> MeshBuilder:
+        m = MeshBuilder()
+        _base_helmet(m)
+        if style == "kiln_stoker":
+            m.cyl((-0.44, 0.34, 0.82), 0.16, 0.14, 0.42, segs=6, mat_idx=1)
+            m.cyl((0.44, 0.34, 0.82), 0.16, 0.14, 0.42, segs=6, mat_idx=1)
+        elif style == "slag_warden":
+            m.box((0.0, -0.66, -0.18), (1.18, 0.24, 0.56), mat_idx=1)
+            m.box((0.0, 0.0, 0.78), (0.42, 1.28, 0.28), mat_idx=1)
+        elif style == "belfry_cantor":
+            m.cyl((0.0, 0.0, 0.96), 0.78, 0.24, 0.72, segs=8, mat_idx=1)
+            m.torus((0.0, 0.0, 0.68), 0.76, 0.06, major_segs=10, minor_segs=4, mat_idx=1)
+        elif style == "cinder_knight":
+            for sx in (-1.0, 1.0):
+                m.tube([(sx * 0.64, 0.0, 0.38), (sx * 1.02, -0.08, 0.72), (sx * 1.18, -0.22, 1.18)], [0.14, 0.10, 0.03], segs=5, mat_idx=1)
+        elif style == "prism_acolyte":
+            m.box((0.0, 0.0, 0.94), (0.64, 0.64, 0.82), rot=(0.0, 0.0, math.pi * 0.25), taper=(0.24, 0.24), mat_idx=1)
+        elif style == "mirror_duelist":
+            m.box((0.0, 0.0, 0.82), (0.28, 1.48, 0.42), taper=(0.55, 0.85), mat_idx=1)
+            m.box((0.0, -0.66, 0.0), (1.12, 0.18, 0.54), rot=(0.0, 0.08, 0.0), mat_idx=1)
+        elif style == "choir_cantor":
+            m.torus((0.0, 0.22, 0.86), 0.88, 0.075, major_segs=12, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
+        elif style == "glass_sovereign":
+            m.crown_ring((0.0, 0.0, 0.72), 0.68, 0.08, tines=6, tine_h=0.68, mat_idx=1)
+        elif style == "surveyor_mason":
+            m.box((0.0, 0.0, 0.78), (1.42, 1.42, 0.22), mat_idx=1)
+            m.wedge((0.0, -0.68, 0.48), 0.56, 0.24, 0.20, 0.44, mat_idx=1)
+        elif style == "seam_cutter":
+            m.wedge((0.0, 0.0, 0.98), 0.22, 0.96, 1.18, 0.64, rot=(0.0, 0.12, 0.0), mat_idx=1)
+        elif style == "rift_binder":
+            m.box((0.0, 0.14, 0.88), (1.28, 1.38, 0.48), taper=(0.52, 0.74), mat_idx=1)
+            m.torus((0.0, 0.0, 1.14), 0.52, 0.06, major_segs=8, minor_segs=4, mat_idx=1)
+        elif style == "keystone_archon":
+            for i in range(4):
+                ang = math.pi * 0.25 + i * math.pi * 0.5
+                m.wedge((math.cos(ang) * 0.82, math.sin(ang) * 0.82, 0.96), 0.42, 0.16, 0.28, 0.58, rot=(0.0, 0.0, ang), mat_idx=1)
+        elif style == "oath_squire":
+            m.box((0.0, 0.0, 0.76), (1.36, 1.36, 0.18), mat_idx=1)
+            m.box((0.0, -0.66, -0.10), (0.34, 0.18, 0.72), mat_idx=1)
+        elif style == "banner_knight":
+            m.box((0.0, 0.10, 0.94), (0.28, 1.38, 0.62), taper=(0.45, 0.88), mat_idx=1)
+        elif style == "throne_seneschal":
+            m.crown_ring((0.0, 0.0, 0.72), 0.68, 0.08, tines=6, tine_h=0.58, broken_idx=2, mat_idx=1)
+        else:  # uncrowned_champion
+            m.crown_ring((0.0, 0.0, 0.74), 0.72, 0.09, tines=8, tine_h=0.76, broken_idx=3, mat_idx=1)
+        return m
 
-def _warden_cuirass() -> MeshBuilder:
-    m = MeshBuilder()
-    m.loft([_make_ring((0.0, 0.0, -1.0), 0.96, 0.58, 8), _make_ring((0.0, 0.0, 0.15), 1.18, 0.70, 8), _make_ring((0.0, 0.0, 0.95), 1.12, 0.62, 8)], mat_idx=0)
-    # Layered chevron waist apron plates
-    for i, z in enumerate((-0.72, -0.35, 0.05)):
-        m.box((0.0, -0.66 - i * 0.02, z), (1.55 - i * 0.14, 0.14, 0.28), rot=(0.12, 0.0, 0.0), mat_idx=1)
-    return m
+    def cuirass() -> MeshBuilder:
+        m = MeshBuilder()
+        _base_cuirass(m)
+        if realm == "forgotten_depths":
+            for z in (-0.36, 0.12, 0.58):
+                m.box((0.0, -0.70, z), (1.78, 0.12, 0.18), mat_idx=1)
+            if style == "cinder_knight":
+                m.box((0.0, -0.76, 0.18), (0.34, 0.16, 1.32), mat_idx=1)
+        elif realm == "crimson_abyss":
+            m.box((0.0, -0.72, 0.22), (0.72, 0.14, 0.72), rot=(0.0, math.pi * 0.25, 0.0), mat_idx=1)
+        elif realm == "shattered_realm":
+            for sx in (-0.68, 0.68):
+                m.box((sx, -0.72, 0.02), (0.24, 0.14, 1.98), mat_idx=1)
+        else:
+            m.box((0.0, -0.72, -0.02), (0.86, 0.14, 1.54), taper=(0.74, 0.90), mat_idx=1)
+        return m
 
+    def pauldron(side: float) -> MeshBuilder:
+        m = MeshBuilder()
+        _base_pauldron(m, side)
+        if style in ("cinder_knight", "uncrowned_champion"):
+            m.spike((side * 0.52, 0.0, 0.58), (side * 1.04, -0.08, 1.18), 0.14, segs=4, mat_idx=1)
+        elif style in ("slag_warden", "mirror_duelist") and side < 0:
+            m.box((side * 0.72, 0.0, 0.24), (0.22, 1.48, 1.24), mat_idx=1)
+        elif style in ("glass_sovereign", "keystone_archon"):
+            m.wedge((side * 0.68, 0.0, 0.74), 0.56, 0.22, 0.78, 0.88, rot=(0.0, side * 0.34, 0.0), mat_idx=1)
+        elif style in ("kiln_stoker",):
+            m.cyl((side * 0.34, 0.18, 0.78), 0.16, 0.14, 0.42, segs=6, mat_idx=1)
+        else:
+            m.box((side * 0.36, 0.0, 0.64), (0.64, 1.26, 0.24), rot=(0.0, side * 0.26, 0.0), mat_idx=1)
+        return m
 
-def _warden_pauldron(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    if side < 0:
-        # Asymmetric heavy flanged blast-shield pauldron on Blender Left (game Right)
-        m.box((side * 0.22, 0.0, 0.12), (0.96, 1.28, 0.88), rot=(0.0, -0.18, 0.0), taper=(0.82, 0.86), mat_idx=0)
-        m.box((side * 0.52, 0.0, 0.28), (0.22, 1.38, 1.15), rot=(0.0, -0.22, 0.0), mat_idx=1)
-    else:
-        m.loft([_make_ring((0.0, 0.0, -0.2), 0.60, 0.58, 6), _make_ring((0.0, 0.0, 0.28), 0.52, 0.50, 6)], mat_idx=0)
-        m.box((side * 0.22, 0.0, 0.34), (0.48, 0.92, 0.22), rot=(0.0, 0.28, 0.0), mat_idx=1)
-    return m
+    def gauntlet(side: float) -> MeshBuilder:
+        m = MeshBuilder()
+        _base_gauntlet(m)
+        if style in ("cinder_knight", "uncrowned_champion", "banner_knight"):
+            for dy in (-0.24, 0.0, 0.24):
+                m.spike((side * 0.62, dy, -0.18), (side * 0.88, dy, -0.34), 0.075, segs=4, mat_idx=1)
+        elif style in ("prism_acolyte", "glass_sovereign"):
+            m.box((side * 0.68, 0.0, 0.08), (0.18, 0.92, 0.74), taper=(0.68, 0.78), mat_idx=1)
+        else:
+            m.box((side * 0.66, 0.0, 0.0), (0.16, 0.96, 0.56), mat_idx=1)
+        return m
 
+    def greave(side: float) -> MeshBuilder:
+        m = MeshBuilder()
+        _base_greave(m, side)
+        if style in ("cinder_knight", "glass_sovereign", "keystone_archon", "uncrowned_champion"):
+            m.spike((0.0, -0.74, 0.48), (0.0, -0.96, 0.84), 0.11, segs=4, mat_idx=1)
+        return m
 
-def _warden_gauntlet(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    m.box((0.0, 0.0, 0.0), (1.12, 1.12, 0.78), taper=(1.08, 1.08), mat_idx=0)
-    m.box((side * 0.22, 0.0, 0.12), (0.92, 1.22, 0.22), mat_idx=1)
-    return m
+    def back() -> MeshBuilder:
+        m = MeshBuilder()
+        if style == "kiln_stoker":
+            m.box((0.0, 0.92, 0.0), (1.52, 0.46, 1.54), mat_idx=0)
+            for sx in (-0.48, 0.48):
+                m.cyl((sx, 1.04, 1.06), 0.22, 0.24, 1.12, segs=6, mat_idx=1)
+        elif style == "slag_warden":
+            m.box((0.0, 0.90, -0.14), (1.84, 0.28, 2.12), taper=(0.86, 0.92), mat_idx=0)
+            m.chain((-0.76, 1.02, 0.78), (-0.78, 1.02, -0.68), links=4, mat_idx=1)
+            m.chain((0.76, 1.02, 0.78), (0.78, 1.02, -0.68), links=4, mat_idx=1)
+        elif style == "belfry_cantor":
+            m.tube([(-0.98, 0.86, 0.35), (-0.76, 0.98, 1.38), (0.0, 1.02, 1.76), (0.76, 0.98, 1.38), (0.98, 0.86, 0.35)], [0.11] * 5, segs=6, mat_idx=1)
+            m.cyl((0.0, 1.02, 1.24), 0.30, 0.14, 0.48, segs=8, mat_idx=1)
+        elif style in ("cinder_knight", "uncrowned_champion"):
+            for sx in (-0.58, 0.58):
+                m.box((sx, 0.90, -0.28), (0.92, 0.22, 2.34), rot=(0.08, 0.0, sx * 0.22), taper=(0.56, 0.82), mat_idx=0)
+            if style == "uncrowned_champion":
+                m.crown_ring((0.0, 1.04, 1.08), 0.96, 0.11, tines=6, tine_h=0.92, broken_idx=3, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
+            else:
+                m.spike((-0.56, 1.02, 0.82), (-1.18, 1.18, 1.72), 0.16, segs=4, mat_idx=1)
+                m.spike((0.56, 1.02, 0.82), (1.18, 1.18, 1.72), 0.16, segs=4, mat_idx=1)
+        elif style in ("choir_cantor", "throne_seneschal"):
+            m.crown_ring((0.0, 1.02, 0.92), 1.12, 0.10, tines=6, tine_h=0.68, broken_idx=(2 if style == "throne_seneschal" else -1), rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
+        elif style == "keystone_archon":
+            for i in range(4):
+                ang = math.pi * 0.25 + i * math.pi * 0.5
+                m.wedge((math.cos(ang) * 1.24, 1.02, 0.75 + math.sin(ang) * 1.24), 0.56, 0.20, 0.32, 0.72, rot=(0.0, ang, 0.0), mat_idx=1)
+        else:
+            for sx in (-0.64, 0.64):
+                m.box((sx, 0.90, 0.42), (0.64, 0.18, 1.78), rot=(0.08, sx * 0.24, 0.0), taper=(0.56, 0.88), mat_idx=1)
+        return m
 
+    def accent() -> MeshBuilder:
+        m = MeshBuilder()
+        m.box((0.0, -0.82, 0.22), (0.44, 0.10, 0.52), taper=(0.68, 0.86), mat_idx=0)
+        return m
 
-def _warden_back() -> MeshBuilder:
-    m = MeshBuilder()
-    m.box((0.0, 0.78, -0.18), (1.68, 0.28, 2.05), taper=(0.82, 0.90), mat_idx=0)
-    m.chain((-0.68, 0.86, 0.75), (-0.72, 0.90, -0.65), links=4, mat_idx=1)
-    m.chain((0.68, 0.86, 0.75), (0.72, 0.90, -0.65), links=4, mat_idx=1)
-    return m
-
-
-def _warden_accent() -> MeshBuilder:
-    m = MeshBuilder()
-    m.box((0.0, -0.72, 0.48), (0.78, 0.08, 0.18), mat_idx=0)
-    return m
-
-
-# --------------------------- Set 3: belfry_cantor (F16-F20) ---------------------------
-
-def _cantor_cuirass() -> MeshBuilder:
-    m = MeshBuilder()
-    m.loft([_make_ring((0.0, 0.0, -1.08), 1.12, 0.64, 10), _make_ring((0.0, 0.0, -0.15), 0.96, 0.56, 10), _make_ring((0.0, 0.0, 0.95), 1.02, 0.58, 10)], mat_idx=0)
-    m.torus((0.0, -0.02, 0.78), 0.88, 0.075, major_segs=10, minor_segs=4, mat_idx=1)
-    # Small chest chime bell housing
-    m.cyl((0.0, -0.68, 0.22), 0.26, 0.12, 0.42, segs=8, mat_idx=1)
-    return m
-
-
-def _cantor_pauldron(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    # Layered peaked liturgical shawl mantle
-    m.box((side * 0.18, 0.0, 0.14), (1.02, 1.18, 0.34), rot=(0.0, side * 0.24, 0.0), taper=(0.68, 0.78), mat_idx=0)
-    m.box((side * 0.28, 0.0, -0.18), (0.86, 1.12, 0.22), rot=(0.0, side * 0.16, 0.0), mat_idx=1)
-    return m
-
-
-def _cantor_gauntlet(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    m.cyl((0.0, 0.0, 0.0), 0.64, 0.48, 0.78, segs=8, mat_idx=0)
-    m.torus((0.0, 0.0, -0.26), 0.62, 0.055, major_segs=8, minor_segs=4, mat_idx=1)
-    return m
-
-
-def _cantor_back() -> MeshBuilder:
-    m = MeshBuilder()
-    # Arched iron mini-belfry yoke rising cleanly behind shoulders
-    m.tube([(-0.92, 0.72, 0.35), (-0.72, 0.84, 1.35), (0.0, 0.88, 1.72), (0.72, 0.84, 1.35), (0.92, 0.72, 0.35)], [0.11] * 5, segs=6, mat_idx=1)
-    m.cyl((0.0, 0.88, 1.25), 0.28, 0.12, 0.46, segs=8, mat_idx=1)
-    m.box((0.0, 0.74, -0.25), (1.28, 0.20, 1.48), taper=(0.78, 0.90), mat_idx=0)
-    return m
-
-
-def _cantor_accent() -> MeshBuilder:
-    m = MeshBuilder()
-    m.cyl((0.0, -0.68, 0.02), 0.16, 0.12, 0.14, segs=6, mat_idx=0)
-    return m
-
-
-# --------------------------- Set 4: cinder_knight (F21-F25) ---------------------------
-
-def _knight_cuirass() -> MeshBuilder:
-    m = MeshBuilder()
-    m.loft([_make_ring((0.0, 0.0, -0.98), 0.88, 0.52, 8), _make_ring((0.0, 0.0, 0.25), 1.22, 0.74, 8), _make_ring((0.0, 0.0, 0.98), 1.18, 0.66, 8)], mat_idx=0)
-    m.box((0.0, -0.76, 0.18), (0.28, 0.18, 1.32), taper=(0.68, 0.82), mat_idx=1)
-    m.torus((0.0, -0.02, 0.88), 0.96, 0.08, major_segs=10, minor_segs=4, mat_idx=1)
-    return m
-
-
-def _knight_pauldron(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    m.loft([_make_ring((0.0, 0.0, -0.22), 0.72, 0.68, 8), _make_ring((0.0, 0.0, 0.28), 0.64, 0.60, 8)], mat_idx=0)
-    # Curved outward forged bull-horn crest
-    m.tube([(side * 0.36, 0.0, 0.22), (side * 0.78, 0.06, 0.58), (side * 1.02, -0.06, 1.06)], [0.16, 0.11, 0.04], segs=5, mat_idx=1)
-    m.spike((side * 0.18, 0.22, 0.28), (side * 0.52, 0.42, 0.84), 0.12, segs=4, mat_idx=1)
-    return m
-
-
-def _knight_gauntlet(side: float) -> MeshBuilder:
-    m = MeshBuilder()
-    m.cyl((0.0, 0.0, 0.0), 0.54, 0.66, 0.84, segs=6, mat_idx=0)
-    for cz in (-0.28, 0.0, 0.28):
-        m.spike((side * 0.42, -0.32, cz), (side * 0.66, -0.62, cz - 0.12), 0.075, segs=4, mat_idx=1)
-    return m
-
-
-def _knight_back() -> MeshBuilder:
-    m = MeshBuilder()
-    for sx in (-0.52, 0.52):
-        m.box((sx, 0.78, -0.35), (0.82, 0.22, 2.25), rot=(0.08, 0.0, sx * 0.26), taper=(0.55, 0.82), mat_idx=0)
-        m.spike((sx * 0.88, 0.88, 0.68), (sx * 1.38, 1.06, 1.62), 0.16, segs=4, mat_idx=1)
-    return m
-
-
-def _knight_accent() -> MeshBuilder:
-    m = MeshBuilder()
-    m.box((-0.24, -0.74, 0.25), (0.14, 0.08, 0.72), mat_idx=0)
-    m.box((0.24, -0.74, 0.25), (0.14, 0.08, 0.72), mat_idx=0)
-    return m
+    return ArmorSetSpec(
+        set_id,
+        (
+            ("Helmet", helmet),
+            ("Cuirass", cuirass),
+            ("LeftPauldron", lambda: pauldron(-1.0)),
+            ("RightPauldron", lambda: pauldron(1.0)),
+            ("LeftGauntlet", lambda: gauntlet(-1.0)),
+            ("RightGauntlet", lambda: gauntlet(1.0)),
+            ("LeftGreave", lambda: greave(-1.0)),
+            ("RightGreave", lambda: greave(1.0)),
+            ("Back", back),
+        ),
+        accent,
+    )
 
 
 @dataclass(frozen=True)
@@ -427,58 +434,12 @@ class ArmorSetSpec:
 
 
 ARMOR_SETS: tuple[ArmorSetSpec, ...] = (
-    ArmorSetSpec(
-        "kiln_stoker",
-        (
-            ("Cuirass", _stoker_cuirass),
-            ("LeftPauldron", lambda: _stoker_pauldron(-1.0)),
-            ("RightPauldron", lambda: _stoker_pauldron(1.0)),
-            ("LeftGauntlet", lambda: _stoker_gauntlet(-1.0)),
-            ("RightGauntlet", lambda: _stoker_gauntlet(1.0)),
-            ("Back", _stoker_back),
-        ),
-        _stoker_accent,
-    ),
-    ArmorSetSpec(
-        "slag_warden",
-        (
-            ("Cuirass", _warden_cuirass),
-            ("LeftPauldron", lambda: _warden_pauldron(-1.0)),
-            ("RightPauldron", lambda: _warden_pauldron(1.0)),
-            ("LeftGauntlet", lambda: _warden_gauntlet(-1.0)),
-            ("RightGauntlet", lambda: _warden_gauntlet(1.0)),
-            ("Back", _warden_back),
-        ),
-        _warden_accent,
-    ),
-    ArmorSetSpec(
-        "belfry_cantor",
-        (
-            ("Cuirass", _cantor_cuirass),
-            ("LeftPauldron", lambda: _cantor_pauldron(-1.0)),
-            ("RightPauldron", lambda: _cantor_pauldron(1.0)),
-            ("LeftGauntlet", lambda: _cantor_gauntlet(-1.0)),
-            ("RightGauntlet", lambda: _cantor_gauntlet(1.0)),
-            ("Back", _cantor_back),
-        ),
-        _cantor_accent,
-    ),
-    ArmorSetSpec(
-        "cinder_knight",
-        (
-            ("Cuirass", _knight_cuirass),
-            ("LeftPauldron", lambda: _knight_pauldron(-1.0)),
-            ("RightPauldron", lambda: _knight_pauldron(1.0)),
-            ("LeftGauntlet", lambda: _knight_gauntlet(-1.0)),
-            ("RightGauntlet", lambda: _knight_gauntlet(1.0)),
-            ("Back", _knight_back),
-        ),
-        _knight_accent,
-    ),
+    _make_set("kiln_stoker", "kiln_stoker", "forgotten_depths"),
+    _make_set("slag_warden", "slag_warden", "forgotten_depths"),
+    _make_set("belfry_cantor", "belfry_cantor", "forgotten_depths"),
+    _make_set("cinder_knight", "cinder_knight", "forgotten_depths"),
 )
 
-
-# --------------------------- Readable PBR Textures ---------------------------
 
 def _hex_rgb(h: str) -> tuple[int, int, int]:
     h = h.lstrip("#")
@@ -520,21 +481,21 @@ def _encode_png_rgb(w: int, h: int, rows: Sequence[bytes]) -> bytes:
 
 
 def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]:
-    c_body = _hex_rgb("#7A6A62")  # warm weathered forge steel-iron
-    c_trim = _hex_rgb("#A88A72")  # burnished bronze-copper trim
+    c_body = _hex_rgb("#7A6A62")
+    c_trim = _hex_rgb("#A88A72")
     rba, rta, rr = [], [], []
     for y in range(size):
         v = y / size
         ba, ta, rg = bytearray(), bytearray(), bytearray()
         for x in range(size):
             u = x / size
-            n = _fbm(u, v, 8, seed + 101)
-            riv = 1.0 if (((x % 32) - 16) ** 2 + ((y % 32) - 16) ** 2) < 9 else 0.0
-            sh = 0.72 + 0.56 * n + 0.14 * riv
-            ba.extend((_clamp_u8(c_body[0] * sh + 8), _clamp_u8(c_body[1] * sh + 8), _clamp_u8(c_body[2] * sh + 8)))
-            ts = 0.74 + 0.52 * n + 0.16 * riv
-            ta.extend((_clamp_u8(c_trim[0] * ts + 6), _clamp_u8(c_trim[1] * ts + 6), _clamp_u8(c_trim[2] * ts + 6)))
-            rv = _clamp_u8(102 + 94 * (1.0 - n) - 24 * riv)
+            n = _fbm(u, v, 6, seed + 101)
+            n2 = _fbm(u, v, 16, seed + 101 + 37)
+            sh = 0.70 + 0.64 * n + 0.16 * (n2 - 0.5)
+            ba.extend((_clamp_u8(c_body[0] * sh + 8), _clamp_u8(c_body[1] * sh + 8), _clamp_u8(c_body[2] * sh + 10)))
+            ts = 0.72 + 0.60 * n + 0.16 * (n2 - 0.5)
+            ta.extend((_clamp_u8(c_trim[0] * ts + 6), _clamp_u8(c_trim[1] * ts + 6), _clamp_u8(c_trim[2] * ts + 8)))
+            rv = _clamp_u8(88 + 94 * (1.0 - n) + 22 * (n2 - 0.5))
             rg.extend((rv, rv, rv))
         rba.append(bytes(ba))
         rta.append(bytes(ta))
@@ -557,30 +518,14 @@ def manifest_summary() -> dict[str, Any]:
             mn, mx = mb.bounds()
             t = len(mb.tris)
             set_tris += t
-            pieces_out.append({
-                "name": f"{aset.set_id}_{slot}",
-                "slot": slot,
-                "attach": SLOT_ATTACHMENTS[slot],
-                "builtTriangles": t,
-                "bboxMinBlender": mn,
-                "bboxMaxBlender": mx,
-                "overlayFlags": {"CanCollide": False, "CanQuery": False, "CanTouch": False, "Massless": True},
-            })
+            pieces_out.append({"name": f"{aset.set_id}_{slot}", "slot": slot, "attach": SLOT_ATTACHMENTS[slot], "builtTriangles": t, "bboxMinBlender": mn, "bboxMaxBlender": mx, "overlayFlags": {"CanCollide": False, "CanQuery": False, "CanTouch": False, "Massless": True}})
         acc_tris = len(aset.accent_builder().tris)
         set_tris += acc_tris
         total_tris += set_tris
-        sets_out.append({
-            "setId": aset.set_id,
-            "floors": SET_PALETTES[aset.set_id]["floors"],
-            "palette": SET_PALETTES[aset.set_id],
-            "totalBuiltTriangles": set_tris,
-            "accentSlot": f"{aset.set_id}_Accent",
-            "accentTriangles": acc_tris,
-            "pieces": pieces_out,
-        })
+        sets_out.append({"setId": aset.set_id, "floors": SET_PALETTES[aset.set_id]["floors"], "palette": SET_PALETTES[aset.set_id], "totalBuiltTriangles": set_tris, "accentSlot": f"{aset.set_id}_Accent", "accentTriangles": acc_tris, "pieces": pieces_out})
     return {
-        "kitId": "f6_25_armor_sets_v1",
-        "status": "SCULPTED_KIT_UNTESTED_IN_BLENDER",
+        "kitId": "f6_25_armor_sets_v2",
+        "status": "SCULPTED_V2_BLOCKY_FIT_UNTESTED_IN_BLENDER",
         "setCount": len(ARMOR_SETS),
         "pieceCount": sum(len(s.pieces) for s in ARMOR_SETS),
         "totalBuiltTriangles": total_tris,
@@ -649,14 +594,13 @@ def _generate_all(out_dir: Path, seed: int) -> None:
     pngs = generate_texture_pngs(256, seed)
     for fn, d in pngs.items():
         (td / fn).write_bytes(d)
-    m_body = _make_textured_mat("f6_25_armor_body", td / "f6_25_armor_body_albedo.png", td / "f6_25_armor_roughness.png", 0.48)
+    m_body = _make_textured_mat("f6_25_armor_body", td / "f6_25_armor_body_albedo.png", td / "f6_25_armor_roughness.png", 0.42)
     m_trim = _make_textured_mat("f6_25_armor_trim", td / "f6_25_armor_trim_albedo.png", td / "f6_25_armor_roughness.png", 0.65)
     m_acc = bpy.data.materials.new("f6_25_armor_accent")
     m_acc.use_nodes = True
     bsdf = m_acc.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.40
-
+    bsdf.inputs["Roughness"].default_value = 0.35
     col = bpy.data.collections.new("f6_25_armor_sets")
     bpy.context.scene.collection.children.link(col)
     for aset in ARMOR_SETS:

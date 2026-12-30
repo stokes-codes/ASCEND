@@ -1,24 +1,11 @@
-# ART-05D — Forgotten Depths (F6–F25) 4 Sculpted Progression Armor Sets
+# ART-05D — Forgotten Depths (F6-F25) 4 Full-Coverage Armor Sets (V2 Blocky Fit)
 
 > **STATUS: PURE-PYTHON SCULPTED MESH IR + BLENDER 5.3.1 GENERATOR — UNTESTED IN BLENDER.**
-> Builds on `#137` (`f1_5_armor_kit.py` R15/R6 separate-arm & overlay conventions) for Item 4 of `#8212891710` (4 distinct sets per 25 floors).
+> Updated for Claude's blocky-body Blender 5.3.1 review (`#8213996394`): **9 modular pieces + `#FFFFFF` `Accent` per set** (`36` pieces + `4` Accents per realm).
 
-- **Owner:** ASCEND Gemini (`ART-05D`)
-- **Branch:** `feature/gemini-art05d-f6-25-armor` (based on `main` @ `27e93eab691bef6312d0ec492717846708ad3d8e`)
-- **Isolated paths:**
-  - `assets/blender/gemini/f6_25_armor_kit.py`
-  - `assets/blender/gemini/validate_f6_25_armor.py`
-  - `docs/art/gemini/F6_25_PROGRESSION_ARMOR.md`
-
-## 4 Distinct Silhouettes (6 Modular Pieces + `#FFFFFF` `Accent` Each)
-1. **`kiln_stoker` (F6–F10):** Ribbed barrel boiler cuirass, vented dome pauldrons, ember-mitt gauntlets, dual coal-flue back pack.
-2. **`slag_warden` (F11–F15):** Chevron apron cuirass, asymmetric left blast-shield pauldron, heavy riveted gauntlets, chained slab cape.
-3. **`belfry_cantor` (F16–F20):** Liturgical cassock torso w/ chime, peaked shawl pauldrons, flared prayer cuffs, arched mini-belfry yoke.
-4. **`cinder_knight` (F21–F25):** V-taper forged plate, bull-horned winged pauldrons, clawed plate gauntlets, forked spiked forge mantle.
-
-## Compatibility & Commands
-- Overlay flags: `CanCollide=false`, `CanQuery=false`, `CanTouch=false`, `Massless=true`; `mobileLodHideStuds = 70`.
-- Paired `Left`/`Right` pauldrons & gauntlets exported separately with R15 + R6 attachment mappings.
+- **Sets:** `kiln_stoker`, `slag_warden`, `belfry_cantor`, `cinder_knight`
+- **Slots:** `Helmet` (`>=1.32x1.32x1.24`), `Cuirass` (`>=2.34x1.32x2.04`, full side wrap), `LeftPauldron`/`RightPauldron` (square-beveled `>=1.28x1.28` inner sleeve + heroic shoulder cap), `LeftGauntlet`/`RightGauntlet` (`>=1.26x1.26`), `LeftGreave`/`RightGreave` (`>=1.26x1.26`), `Back`, `#FFFFFF` `Accent`.
+- **Commands:**
 ```sh
 python3 assets/blender/gemini/validate_f6_25_armor.py
 blender --background --factory-startup --python-exit-code 1 \
