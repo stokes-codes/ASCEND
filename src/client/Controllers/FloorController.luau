@@ -59,8 +59,7 @@ local function new()
         end
     end
 
-    local function setLight(floor: FloorLayout.Floor)
-        local ambient, haze = rgb(floor.ambient), rgb(floor.haze)
+    local function setLight(ambient: Color3, haze: Color3)
         -- The rooms bring their own lamps.
         set(Lighting, {
             Ambient = ambient, OutdoorAmbient = ambient, Brightness = 0, ClockTime = 0,
@@ -120,7 +119,7 @@ local function new()
         return nil
     end
 
-    -- Floors above the built ones use their rooms again. The server says which.
+    -- The server says which room it built.
     local function roomNumber(room: Model, floor: number): number
         return tonumber(room:GetAttribute("Room")) or floor
     end
@@ -170,7 +169,12 @@ local function new()
             for _, block in room:GetChildren() do
                 cover(block)
             end
-            setLight(floor)
+            setLight(rgb(floor.ambient), rgb(floor.haze))
+        end
+        -- The rooms above are whole as the server builds them and only bring their light.
+        local ambient, haze = room:GetAttribute("Ambient"), room:GetAttribute("Haze")
+        if not floor and typeof(ambient) == "Color3" and typeof(haze) == "Color3" and current == encounterId then
+            setLight(ambient, haze)
         end
         -- Get the next one ready during this fight.
         local after = tonumber(room:GetAttribute("NextRoom"))

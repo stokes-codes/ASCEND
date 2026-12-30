@@ -86,13 +86,13 @@ local pressures: { [number]: Pressure } = {
 }
 
 -- Floors above 5 --
--- The room's own waves, and then some of them again. They come by the clock, so a slow fight gets crowded.
+-- The waves of the fight it uses, and then some of them again. They come by the clock, so a slow fight gets crowded.
 local AGAIN_AFTER = 14
 local function encounterAt(floor: number): Encounter?
     if floor <= Climb.BUILT or floor > Climb.TOP then
         return encounters[floor]
     end
-    local waves = table.clone(encounters[Climb.roomOf(floor)].waves)
+    local waves = table.clone(encounters[Climb.fightOf(floor)].waves)
     local own, last = #waves, waves[#waves].spawnAfter
     for extra = 1, Climb.extraWaves(floor) do
         local wave = table.clone(waves[(extra - 1) % own + 1])

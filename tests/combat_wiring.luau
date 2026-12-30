@@ -386,7 +386,7 @@ local function loadTowerRuntime()
         -- Floors 2 to 5 are off, so nothing builds their rooms here.
         if path == "./GateBuilder" then return {create = function() error("Slice 0 opened a gate") end} end
         if path == "./RoomBuilder" then return {create = function() error("Slice 0 opened a later floor") end} end
-        for _, name in {"TowerService", "Climb", "FloorPlans", "Gates", "Tuning"} do
+        for _, name in {"TowerService", "Climb", "Gates", "Tuning"} do
             if path == "../" .. name then return import("../../Tower/" .. name) end
         end
         return import(path)

@@ -10,7 +10,6 @@ local GateBuilder = require("./GateBuilder")
 local Gates = require("../Gates")
 local Greybox = require("./Greybox")
 local Climb = require("../Climb")
-local FloorPlans = require("../FloorPlans")
 local RoomBuilder = require("./RoomBuilder")
 local ServiceTypes = require("../../ServiceTypes")
 local TowerService = require("../TowerService")
@@ -92,15 +91,14 @@ local function create(hooks: Hooks): Runtime
             end
             taken[index] = true
             local origin = FIRST_ARENA + Vector3.xAxis * index * ARENA_SPACING
-            local room = Climb.roomOf(floor)
-            local arena = if FloorPlans[room]
-                then RoomBuilder.create(room, origin, folder)
+            local arena = if floor > 1
+                then RoomBuilder.create(floor, origin, folder)
                 else Greybox.createArena(origin, folder)
             -- The client finds its own room by this.
             arena.model:SetAttribute("EncounterId", encounterId)
-            -- Which of the built rooms this is, and which one to get ready for.
-            arena.model:SetAttribute("Room", room)
-            arena.model:SetAttribute("NextRoom", if floor < Tuning.lastFloor then Climb.roomOf(floor + 1) else nil)
+            -- Which room this is, and which one to get ready for.
+            arena.model:SetAttribute("Room", floor)
+            arena.model:SetAttribute("NextRoom", if floor < Tuning.lastFloor then floor + 1 else nil)
             slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil }
         end,
         enterArena = function(player: Player, encounterId: string): boolean
@@ -113,7 +111,7 @@ local function create(hooks: Hooks): Runtime
             return true
         end,
         openGate = function(encounterId: string, floor: number)
-            local slot, at = slots[encounterId], Gates[Climb.roomOf(floor)]
+            local slot, at = slots[encounterId], Gates.of(floor)
             local ground = slot.origin + Vector3.new(at[1], at[2], at[3])
             slot.gate = ground
             slot.gateModel = GateBuilder.create(ground, floor + 1, slot.arena.model)

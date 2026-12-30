@@ -76,7 +76,7 @@ for number, title in titles do
         assert(away >= Enemies.minSpawnDistance, `{label} is {away} studs from the entrance`)
     end
     -- The way up stands on the ground, free of blocks, and nobody arrives in it.
-    local gate = Gates[number]
+    local gate = Gates.of(number)
     assert(gate ~= nil, `floor {number} has no gate`)
     if gate then
         local under, free = look(gate)

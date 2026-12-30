@@ -102,12 +102,13 @@ local function greet(gate: Model)
     end
 end
 
--- The uploaded room of this floor, or of the built one it uses again. The room of the encounter `from` was the last one.
+-- The uploaded room of this floor, or one the server built whole. The room of the encounter `from` was the last one.
 local function isRoomShown(floor: number, from: string): boolean
     local tower = Workspace:FindFirstChild("Tower")
     for _, room in if tower then tower:GetChildren() else {} do
         local number = tonumber(room:GetAttribute("Room"))
-        if number and room:GetAttribute("EncounterId") ~= from and Workspace:FindFirstChild("Floor" .. number) then
+        local isWhole = room:GetAttribute("Ambient") ~= nil
+        if number and room:GetAttribute("EncounterId") ~= from and (isWhole or Workspace:FindFirstChild("Floor" .. number)) then
             return true
         end
     end

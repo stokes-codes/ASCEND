@@ -9,6 +9,7 @@ local DataService = require("../src/server/Data/DataService") :: any
 local DataTuning = require("../src/server/Data/Tuning") :: any
 local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
 local FloorPlans = require("../src/server/Tower/FloorPlans") :: any
+local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
 local Gates = require("../src/server/Tower/Gates") :: any
 local Gear = require("../src/shared/Gear") :: any
 local Kinds = require("../src/server/Enemies/Kinds") :: any
@@ -36,17 +37,18 @@ local function newPlayer(): (any, any, any)
     return progression, player, function() return store.service.GetProfile(player) end
 end
 
-test("Floors 1 to 5 keep their own rooms, and those above go through 2, 3 and 4", function()
+test("Floors 1 to 5 keep their own fights, and those above go through 2, 3 and 4 in rooms of their own", function()
     for floor = 1, 5 do
-        check(Climb.roomOf(floor) == floor, `{floor}`)
+        check(Climb.fightOf(floor) == floor and RoomPlans.of(floor) == nil, `{floor}`)
     end
     for floor = 6, Climb.TOP do
-        local room = Climb.roomOf(floor)
-        check(room >= 2 and room <= 4 and FloorPlans[room] ~= nil, `floor {floor} in room {room}`)
-        check(room ~= Climb.roomOf(floor - 1), `floor {floor} looks like the one before`)
+        local fight = Climb.fightOf(floor)
+        check(fight >= 2 and fight <= 4, `floor {floor} has fight {fight}`)
+        check(fight ~= Climb.fightOf(floor - 1), `floor {floor} fights like the one before`)
+        check(RoomPlans.of(floor) ~= nil, `floor {floor} has no room`)
     end
-    for room = 1, 5 do
-        check(Gates[room] ~= nil, `no way up out of room {room}`)
+    for floor = 1, Climb.TOP do
+        check(Gates.of(floor) ~= nil, `no way up out of floor {floor}`)
     end
 end)
 test("every floor has enemies that fit its room and a reward", function()
@@ -55,7 +57,7 @@ test("every floor has enemies that fit its room and a reward", function()
         check(encounter ~= nil and #encounter.waves >= 1, `floor {floor} is empty`)
         check(reward.xp <= DataTuning.maxGrant, `floor {floor} pays {reward.xp} XP, more than one grant may hold`)
         check(reward.xp > 0 and reward.gold > 0 and #reward.encounter > 0, `floor {floor} pays nothing`)
-        local plan = FloorPlans[Climb.roomOf(floor)]
+        local plan = FloorPlans[floor] or RoomPlans.of(floor)
         local before = -1
         for _, wave in encounter.waves do
             check(wave.spawnAfter > before, "waves come one after the other")
