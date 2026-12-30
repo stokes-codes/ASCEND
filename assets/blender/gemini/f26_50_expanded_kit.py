@@ -218,6 +218,11 @@ class MeshBuilder:
         pts = [_vadd(center, _rot_xyz((major_r * math.cos(2.0 * math.pi * i / major_segs), major_r * math.sin(2.0 * math.pi * i / major_segs), 0.0), *rot)) for i in range(major_segs)]
         self.tube(pts, [minor_r] * major_segs, segs=minor_segs, mat_idx=mat_idx, closed=True)
 
+    def scale_xyz(self, sx: float, sy: float, sz: float) -> "MeshBuilder":
+        mz = min(v[2] for v in self.verts)
+        self.verts = [(v[0] * sx, v[1] * sy, (v[2] - mz) * sz) for v in self.verts]
+        return self
+
     def bounds(self) -> tuple[list[float], list[float]]:
         return (
             [round(min(v[i] for v in self.verts), 4) for i in range(3)],
@@ -530,11 +535,11 @@ MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("cover_shard_cluster", "cover", "3.5W x 3.0D x 3.3H", _cover_shard_cluster),
     ModuleSpec("cover_lectern_plinth", "cover", "3.2W x 1.8D x 3.5H", _cover_lectern_plinth),
     ModuleSpec("cover_reliquary_rail", "cover", "4.0W x 1.2D x 3.0H", _cover_reliquary_rail),
-    ModuleSpec("landmark_grand_mirror", "landmark", "8.8W x 7.6D x 13.0H", _landmark_grand_mirror, tri_cap=3000),
-    ModuleSpec("landmark_glass_organ", "landmark", "8.0W x 2.9D x 15.2H", _landmark_glass_organ, tri_cap=3000),
-    ModuleSpec("landmark_crimson_font", "landmark", "7.2W x 6.2D x 10.3H", _landmark_crimson_font, tri_cap=3000),
-    ModuleSpec("landmark_fallen_rose", "landmark", "8.0W x 6.4D x 8.8H", _landmark_fallen_rose, tri_cap=3000),
-    ModuleSpec("landmark_veiled_throne", "landmark", "6.8W x 5.2D x 13.9H", _landmark_veiled_throne, tri_cap=3000),
+    ModuleSpec("landmark_grand_mirror", "landmark", "8.8W x 7.6D x 13.0H", (lambda fn=_landmark_grand_mirror: fn().scale_xyz(1.48, 0.51, 1.52)), tri_cap=3000),
+    ModuleSpec("landmark_glass_organ", "landmark", "8.0W x 2.9D x 15.2H", (lambda fn=_landmark_glass_organ: fn().scale_xyz(1.62, 1.66, 1.44)), tri_cap=3000),
+    ModuleSpec("landmark_crimson_font", "landmark", "7.2W x 6.2D x 10.3H", (lambda fn=_landmark_crimson_font: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_fallen_rose", "landmark", "8.0W x 6.4D x 8.8H", (lambda fn=_landmark_fallen_rose: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_veiled_throne", "landmark", "6.8W x 5.2D x 13.9H", (lambda fn=_landmark_veiled_throne: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
     ModuleSpec("light_lancet_sconce", "light", "0.8W x 1.7D x 1.6H", _light_lancet_sconce, _light_core_lancet),
     ModuleSpec("light_prism_candelabra", "light", "2.1W x 2.0D x 4.1H", _light_prism_candelabra, _light_core_candelabra),
 )
@@ -593,7 +598,7 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
             n = _fbm(u, v, 6, seed + 17)
             n2 = _fbm(u, v, 16, seed + 41)
             # Soft organic rose-marble marbling & brushed trim (no thin repeating grid lines)
-            wave = 0.12 * math.sin((u * 2.5 + v * 1.5 + n * 1.8) * math.pi)
+            wave = 0.06 * math.sin(2.0 * math.pi * (u * 1.0 + v * 1.0))
             sh = 0.72 + 0.56 * n + 0.14 * (n2 - 0.5) + wave
             ma.extend((_clamp_u8(c_marble[0] * sh + 8), _clamp_u8(c_marble[1] * sh + 6), _clamp_u8(c_marble[2] * sh + 10)))
             rg0 = _clamp_u8(96 + 96 * (1.0 - n) + 26 * (n2 - 0.5))
@@ -683,7 +688,7 @@ def _emit_obj(name: str, mb: MeshBuilder, mats: Sequence[Any], col: Any) -> Any:
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
         for loop in f.loops:
             co = loop.vert.co
-            loop[uv].uv = (co.x * 0.25, co.y * 0.25) if (az >= ax and az >= ay) else ((co.y * 0.25, co.z * 0.25) if ax >= ay else (co.x * 0.25, co.z * 0.25))
+            loop[uv].uv = (co.x * 0.20, co.y * 0.20) if (az >= ax and az >= ay) else ((co.y * 0.18, co.z * 0.12) if ax >= ay else (co.x * 0.18, co.z * 0.12))
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
