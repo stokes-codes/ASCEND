@@ -37,6 +37,8 @@ export type World = {
     -- many of it seem to stand around a place, itself among them.
     order: (enemyId: string, order: number) -> (),
     shades: (enemyId: string, shades: { center: vector, count: number }?) -> (),
+    -- One more blade that falls on the floor, on its own and gone when it lands. Nil takes away all that still fall.
+    drop: (enemyId: string, ring: Reach.Ring?) -> (),
     -- Where helpers of an encounter are about to come up. Replaces the marks before, so an empty list removes them.
     mark: (encounterId: string, archetypeId: string, marks: { Reach.Ring }) -> (),
     now: () -> number,

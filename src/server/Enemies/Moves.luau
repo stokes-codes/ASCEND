@@ -13,7 +13,10 @@
 -- Beam is a ray from the enemy that starts `turn` degrees from its aim and turns `arcDegrees` further in `seconds`. Echo splits
 -- the floor into thirds that strike one after the other, `seconds` apart, in the order in which the warning showed them.
 -- Grid makes the floor a chessboard with squares of `tile`. One color strikes, and `seconds` later the other.
-export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally" | "Wave" | "Beam" | "Echo" | "Grid"
+-- Rain lets `beats` blades go, one every `seconds`, each at where the player stands then, and it lands `fall` seconds later.
+-- Eclipse strikes everything further away than `inner`, then everything nearer, in turn, `beats` times and `seconds` apart.
+-- Haven strikes the whole floor but for a circle of `radius` that lies `behind` studs from the player.
+export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally" | "Wave" | "Beam" | "Echo" | "Grid" | "Rain" | "Eclipse" | "Haven"
 export type Move = {
     id: string, shape: Shape, windup: number, damage: number,
     -- How far away the player may be for it to begin.
@@ -32,7 +35,7 @@ export type Move = {
     lingers: { seconds: number, every: number, damage: number }?,
     -- A ring that pulls whoever is near it.
     pulls: { radius: number, speed: number }?,
-    gap: number?, tile: number?,
+    gap: number?, tile: number?, beats: number?, fall: number?,
     -- The phase of a boss that brings it, and the share of a hit that gets through while it recovers from this one.
     from: number?, opens: number?,
     -- So many of a Blink stand around the player, and all but one are images. Hitting the real one ends the attack.
@@ -127,8 +130,20 @@ local function grid(id: string, windup: number, tile: number, reach: number, sec
         radius = reach, tile = tile, seconds = seconds, holds = seconds + 0.2, recover = seconds + 0.5,
     }, more)
 end
+local function rain(id: string, windup: number, beats: number, seconds: number, fall: number, radius: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Rain", windup, 40, damage, cooldown, { beats = beats, seconds = seconds, fall = fall, radius = radius }, more)
+end
+local function eclipse(id: string, windup: number, inner: number, radius: number, beats: number, seconds: number, damage: number, cooldown: number, more: any?): Move
+    local whole = (beats - 1) * seconds
+    return special(id, "Eclipse", windup, radius - 4, damage, cooldown, {
+        inner = inner, radius = radius, beats = beats, seconds = seconds, holds = whole + 0.2, recover = whole + 0.7,
+    }, more)
+end
+local function haven(id: string, windup: number, radius: number, behind: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Haven", windup, 60, damage, cooldown, { radius = radius, behind = behind }, more)
+end
 
 return table.freeze({
     fan = fan, circle = circle, line = line, ring = ring, halo = halo, cross = cross, blink = blink, decree = decree, support = support,
-    wave = wave, beam = beam, echo = echo, grid = grid,
+    wave = wave, beam = beam, echo = echo, grid = grid, rain = rain, eclipse = eclipse, haven = haven,
 })

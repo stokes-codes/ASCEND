@@ -3,6 +3,7 @@
 local Moves = require("./Moves")
 local fan, circle, line, wave = Moves.fan, Moves.circle, Moves.line, Moves.wave
 local beam, echo, blink, grid, ring = Moves.beam, Moves.echo, Moves.blink, Moves.grid, Moves.ring
+local rain, eclipse, haven = Moves.rain, Moves.eclipse, Moves.haven
 
 local shades: any = blink("MirrorShades", 0.9, 34, 9, "MirrorReap", 14)
 shades.shades, shades.from, shades.opens, shades.recover = 3, 2, 1.6, 2.4
@@ -55,6 +56,23 @@ local bosses: { [string]: Moves.Info } = {
             grid("RiftRelay", 1.1, 13, 39, 1.1, 22, 0, { from = 3, follows = true }),
             ring("RiftWell", 1.8, 9, 28, { cooldown = 11, from = 2, pulls = { radius = 30, speed = 7 } }),
             ring("RiftCrumble", 1, 8, 16, { cooldown = 7, from = 2, lingers = { seconds = 6, every = 0.6, damage = 7 } }),
+        },
+    },
+    -- Floor 100, everything at once. The first who ever climbed the tower, and who took its throne instead of the way out.
+    -- He begins as a man with a sword and ends as the tower itself, and even then he always leaves one place to stand.
+    Uncrowned = {
+        prefix = "Crown", maxHealth = 1100, moveSpeed = 12, idle = { min = 0.55, max = 0.95 }, recover = 0.8, staggers = false,
+        armor = 0.75, phases = { 0.7, 0.36 }, breaks = 2, pace = 0.75,
+        moves = {
+            fan("CrownCut", 0.8, 14, 130, 20, { follow = "CrownReturn" }),
+            fan("CrownReturn", 0.55, 14, 120, 18, { follows = true, follow = "CrownFall" }),
+            circle("CrownFall", 1.2, 13, 32, 0, { follows = true, recover = 2, opens = 1.6 }),
+            line("CrownLunge", 0.85, 9, 27, 0.35, 22, 5, { hitRadius = 2.8 }),
+            rain("CrownBlades", 1.1, 6, 0.6, 0.9, 5, 14, 13, { from = 2 }),
+            eclipse("CrownEclipse", 1.4, 11, 38, 2, 1, 26, 12, { from = 2, follow = "CrownPulse" }),
+            eclipse("CrownPulse", 0.9, 11, 38, 3, 0.95, 26, 0, { from = 3, follows = true }),
+            haven("CrownJudgment", 2.1, 6.5, 18, 44, 18, { from = 3, follow = "CrownVerdict" }),
+            haven("CrownVerdict", 1.6, 6, 16, 44, 0, { from = 3, follows = true, recover = 3, opens = 2 }),
         },
     },
 }

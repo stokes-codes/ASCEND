@@ -25,7 +25,7 @@ export type Fighter = {
     -- The phase of a boss, and the one its health calls for. They are reached one at a time.
     phase: number, duePhase: number,
     -- What goes on by itself after its blow, each until it has hit: rings that grow, rays that turn, thirds that strike.
-    waves: { { center: vector, gap: vector, from: number, move: Depths.Move, color: number? } },
+    waves: { { center: vector, gap: vector, from: number, move: Depths.Move, color: number?, landsAt: number? } },
     -- The order of the thirds, and the Blink whose images stand around the player.
     order: { number }, masked: Depths.Move?, unmasked: boolean,
 }
@@ -45,8 +45,10 @@ local STANDS, WALKS = 4, 6
 -- These help the others or move itself, so they never wait for the blows of the others.
 local NO_BLOW = { Mend = true, Guard = true, Bond = true, Rally = true, Blink = true }
 -- What lies on the floor, and an order, cannot be parried.
-local NO_PARRY = { Ring = true, Decree = true, Wave = true, Beam = true, Echo = true, Grid = true }
+local NO_PARRY = { Ring = true, Decree = true, Wave = true, Beam = true, Echo = true, Grid = true, Rain = true, Eclipse = true, Haven = true }
 -- Degrees of one third of the floor.
+-- In how many directions a safe place is looked for.
+local HAVEN_SIDES = 8
 local THIRD = 120
 -- A Blink aims at where the player will be after this part of the warning, but never further than this: a dodge is over soon.
 local BLINK_LEAD, BLINK_FAR = 0.8, 9
@@ -113,6 +115,21 @@ local function wayAround(fighter: Fighter, senses: any, move: Depths.Move): vect
     return nil
 end
 
+-- The one safe place: a walk away from the player, nearer when there is no room, and at the worst right where they stand.
+local function wayOut(fighter: Fighter, senses: any, far: number): vector
+    local target = senses.target
+    local first = math.floor(senses.random(0, 1) * HAVEN_SIDES)
+    for _, share in { 1, 0.6 } do
+        for step = first, first + HAVEN_SIDES - 1 do
+            local spot = target + turned(fighter.aim, 2 * math.pi * step / HAVEN_SIDES) * far * share
+            if senses.body.isPathClear(target, spot) and senses.body.hasFloor(target, spot) then
+                return spot
+            end
+        end
+    end
+    return target
+end
+
 local function shuffled(senses: any): { number }
     local order = { 1, 2, 3 }
     for index = 3, 2, -1 do
@@ -148,6 +165,9 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
         local order = shuffled(senses)
         fighter.order = order
         body.order(fighter.id, order[1] * 100 + order[2] * 10 + order[3])
+    elseif move.shape == "Haven" and senses.target then
+        fighter.spot = wayOut(fighter, senses, move.behind :: number)
+        body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup, move = move.id })
     elseif move.shape == "Blink" and not move.shades then
         fighter.spot = wayBehind(fighter, senses, move.behind :: number, move.windup)
         if fighter.spot then
@@ -285,6 +305,8 @@ local function strikes(fighter: Fighter, move: Depths.Move, senses: any, positio
     elseif move.shape == "Halo" then
         local far = vector.magnitude(target - position)
         return far >= move.inner :: number and far <= move.radius :: number
+    elseif move.shape == "Haven" and fighter.spot then
+        return vector.magnitude((target - fighter.spot) * vector.create(1, 0, 1)) > move.radius :: number
     elseif move.shape == "Cross" then
         return Reach.inCross(position, fighter.aim, target, move.reach :: number, move.width :: number, move.turn :: number)
     elseif move.shape == "Decree" then
@@ -326,6 +348,10 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
         for color = 0, 1 do
             table.insert(fighter.waves, { center = position, gap = fighter.aim, from = now + color * move.seconds :: number, move = move, color = color })
         end
+    elseif move.shape == "Rain" or move.shape == "Eclipse" then
+        for beat = 0, move.beats :: number - 1 do
+            table.insert(fighter.waves, { center = position, gap = fighter.aim, from = now + beat * move.seconds :: number, move = move, color = beat % 2 })
+        end
     elseif move.shape == "Blink" then
         if spot then
             body.warp(fighter.id, spot)
@@ -333,7 +359,7 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
     elseif move.shape == "Wave" then
         local gap = turned(fighter.aim, math.rad(move.turn :: number))
         table.insert(fighter.waves, { center = position, gap = gap, from = now, move = move })
-    elseif move.radius then
+    elseif move.radius and move.shape ~= "Haven" then
         body.burst(fighter.id, spot or position, move.radius)
     end
     local open = move.lingers
@@ -408,6 +434,26 @@ local function sweeps(fighter: Fighter, senses: any, now: number, before: number
                 table.remove(fighter.waves, index)
             end
             continue
+        elseif move.shape == "Eclipse" then
+            if now >= wave.from then
+                local far = if target then vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) else math.huge
+                local stands = if wave.color == 0 then far >= move.inner and far <= move.radius else far < move.inner
+                damage += if stands then move.damage else 0
+                table.remove(fighter.waves, index)
+            end
+            continue
+        elseif move.shape == "Rain" then
+            if not wave.landsAt then
+                if now >= wave.from and target then
+                    wave.center, wave.landsAt = target, now + move.fall :: number
+                    senses.body.drop(fighter.id, { center = target, radius = move.radius :: number, duration = move.fall :: number, move = move.id })
+                end
+            elseif now >= wave.landsAt then
+                local hit = target and vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) <= move.radius :: number
+                damage += if hit then move.damage else 0
+                table.remove(fighter.waves, index)
+            end
+            continue
         end
         local radius, seconds = move.radius :: number, move.seconds :: number
         local far = if target then vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) else math.huge
@@ -432,6 +478,12 @@ local function breakLoose(fighter: Fighter, senses: any, now: number)
     end
     fighter.phase += 1
     fighter.move, fighter.spot, fighter.dashFrom, fighter.spacingUntil = nil, nil, nil, nil
+    for _, wave in fighter.waves do
+        if wave.move.shape == "Rain" then
+            body.drop(fighter.id, nil)
+            break
+        end
+    end
     table.clear(fighter.waves)
     unmask(fighter, senses)
     enter(fighter, "Breaking", now + (fighter.info.breaks or 0))

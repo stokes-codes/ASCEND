@@ -38,7 +38,7 @@ local function turned(direction: vector, degrees: number): vector
 end
 
 local function fight(info: any, start: vector, floor: number?): any
-    local f: any = { now = 0, at = vector.zero, facing = vector.create(0, 0, -1), tells = {}, hits = {}, poses = {}, bursts = 0 }
+    local f: any = { now = 0, at = vector.zero, facing = vector.create(0, 0, -1), tells = {}, hits = {}, poses = {}, bursts = 0, drops = {} }
     local state = 7919
     f.senses = {
         body = {
@@ -50,6 +50,7 @@ local function fight(info: any, start: vector, floor: number?): any
             ring = function(_: string, ring: any) f.ring = ring end, moveRing = function() end, warp = function(_: string, to: vector) f.at = to end, scar = function(_: string, scar: any) f.scar = scar end,
             order = function(_: string, order: number) f.order = order end,
             shades = function(_: string, shades: any) f.shades = shades end,
+            drop = function(_: string, ring: any) if ring then table.insert(f.drops, { at = f.now, ring = ring }) else f.cleared = true end end,
             burst = function() f.bursts += 1 end, isPathClear = function() return true end, hasFloor = function() return true end,
         },
         target = start, velocity = vector.zero, awake = true, pressure = { chain = 0, lead = 0, flank = 0, together = 9 },
@@ -397,5 +398,98 @@ do
     local f = fight(only("Riftmason", { "RiftCrumble" }), vector.create(0, 0, -12))
     check(f.run(8, function(): boolean? return f.scar ~= nil end), "the floor breaks")
     check(crumble.lingers.seconds >= 4 and crumble.radius <= 10, "for long enough to matter, and never the whole floor")
+end
+
+-- The Uncrowned, Floor 100. His sword comes three times, and the third takes its time.
+do
+    local f = fight(only("Uncrowned", { "CrownCut", "CrownReturn", "CrownFall" }), NEAR)
+    f.run(12, function(): boolean? return f.last() == "CrownStuck" end)
+    local order = {}
+    for _, tell in f.tells do
+        table.insert(order, tell.id)
+    end
+    check(table.concat(order, " ") == "CrownCut CrownReturn CrownFall", `one after the other: {table.concat(order, " ")}`)
+    check(f.tells[2].seconds < f.tells[1].seconds and f.tells[3].seconds > f.tells[1].seconds, "quick, quicker, slow")
+    check(f.strike(1) == 1.6, "his sword sticks in the floor")
+end
+
+-- Swords fall one after the other, each where the player stands as it is let go. Whoever keeps walking is never hit.
+do
+    local rain = moveOf(Bosses.Uncrowned, "CrownBlades")
+    local function under(walks: boolean): any
+        local f = fight(only("Uncrowned", { "CrownBlades" }), vector.create(0, 0, -12))
+        check(f.run(6, function(): boolean? return f.last() == "CrownBlades" end), "the swords are called")
+        f.run(rain.windup + rain.beats * rain.seconds + rain.fall + 0.2, function(): boolean?
+            f.senses.target += if walks then vector.create(14 * FRAME, 0, 0) else vector.zero
+            return nil
+        end)
+        return f
+    end
+    local still, walking = under(false), under(true)
+    check(#still.drops == rain.beats and #still.hits == rain.beats, `{#still.drops} fall and {#still.hits} hit whoever stands`)
+    check(#walking.drops == rain.beats and #walking.hits == 0, `whoever walks is hit {#walking.hits} times`)
+    for index, drop in still.drops do
+        check(drop.ring.radius == rain.radius and drop.ring.duration == rain.fall and drop.ring.move == "CrownBlades", "each is shown")
+        check(math.abs(still.hits[index].at - drop.at - rain.fall) < 0.05 and not still.hits[index].canParry, "and lands when it says")
+    end
+    -- He does not wait for the last of them.
+    check(rain.beats * rain.seconds + rain.fall > Bosses.Uncrowned.recover + Bosses.Uncrowned.idle.max, "he comes at the player while they fall")
+    local broken = fight(only("Uncrowned", { "CrownBlades" }), vector.create(0, 0, -12))
+    broken.run(8, function(): boolean? return #broken.drops == 1 end)
+    broken.health = broken.full * 0.6
+    broken.kind.damaged(broken.brain, broken.health)
+    broken.run(rain.beats * rain.seconds)
+    check(broken.cleared and #broken.hits == 0, "a new phase ends them")
+end
+
+-- First everything far from him, then everything near him.
+do
+    local eclipse, pulse = moveOf(Bosses.Uncrowned, "CrownEclipse"), moveOf(Bosses.Uncrowned, "CrownPulse")
+    local function stood(first: number, second: number): any
+        local f = fight(only("Uncrowned", { "CrownEclipse" }), vector.create(0, 0, -12))
+        check(f.run(6, function(): boolean? return f.last() == "CrownEclipse" end), "the eclipse begins")
+        f.senses.target = vector.create(0, 0, -first)
+        f.run(eclipse.windup + eclipse.seconds + 0.2, function(): boolean?
+            if f.now - f.tells[1].at > eclipse.windup + eclipse.seconds / 2 then
+                f.senses.target = vector.create(0, 0, -second)
+            end
+            return nil
+        end)
+        return f
+    end
+    local near, far = eclipse.inner - 1, eclipse.inner + 1
+    check(#stood(near, far).hits == 0, "in, then out")
+    check(#stood(far, far).hits == 1 and #stood(near, near).hits == 1 and #stood(far, near).hits == 2, "nowhere is safe for both")
+    check(#stood(eclipse.radius + 1, far).hits == 0, "it has an end")
+    check(eclipse.inner / 14 < eclipse.seconds, "there is time to get out from under him")
+    check(pulse.from == 3 and pulse.beats == 3 and eclipse.follow == "CrownPulse", "it goes on in the last phase")
+end
+
+-- Everything goes, but for one circle of light.
+do
+    local judgment, verdict = moveOf(Bosses.Uncrowned, "CrownJudgment"), moveOf(Bosses.Uncrowned, "CrownVerdict")
+    local function judged(ids: { string }, goes: boolean): any
+        local f = fight(only("Uncrowned", ids), vector.create(0, 0, -12))
+        check(f.run(6, function(): boolean? return f.last() == "CrownJudgment" end), "he judges")
+        f.run(0.1)
+        f.first = f.ring
+        f.run(judgment.windup + verdict.windup + 0.8, function(): boolean?
+            if goes and f.ring then
+                f.senses.target = f.ring.center + vector.create(f.ring.radius - 0.5, 0, 0)
+            end
+            return f.last() == "CrownStuck"
+        end)
+        return f
+    end
+    local stays, goes = judged({ "CrownJudgment" }, false), judged({ "CrownJudgment", "CrownVerdict" }, true)
+    check(#stays.hits >= 1 and stays.hits[1].amount == judgment.damage and not stays.hits[1].canParry, "whoever stays is hit")
+    check(#goes.hits == 0, "whoever stands in the light is not")
+    check(vector.magnitude(stays.first.center - vector.create(0, 0, -12)) > judgment.radius + 4, "it takes a walk to get there")
+    check(judgment.behind / 14 + 0.5 < judgment.windup and verdict.behind / 14 < verdict.windup, "and there is time for it")
+    check(goes.last() == "CrownStuck" and goes.strike(1) == verdict.opens and verdict.recover >= 2.5, "then he has nothing left for a while")
+    local walled = fight(only("Uncrowned", { "CrownJudgment" }), vector.create(0, 0, -12))
+    walled.senses.body.hasFloor = function() return false end
+    check(walled.run(6, function(): boolean? return walled.ring ~= nil end), "there is always a light")
+    check(vector.magnitude(walled.ring.center - walled.senses.target) < 1, "at the worst right here")
 end
 print(`Boss fight checks passed ({count})`)
