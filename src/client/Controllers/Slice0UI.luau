@@ -16,6 +16,7 @@ local LevelPulse = require(script.Parent.Parent.UI.LevelPulse)
 local Shop = require(script.Parent.Parent.UI.Slice0Shop)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local Skills = require(ReplicatedStorage.ASCEND.Skills)
+local Trials = require(ReplicatedStorage.ASCEND.Trials)
 
 local LATER: { [string]: boolean } = { Skill2 = true, Skill3 = true, Ultimate = true }
 
@@ -757,6 +758,14 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
             end
         end)
     end
+    -- A power was just earned. It is taken in the shop.
+    for powerId, trial in Trials do
+        player:GetAttributeChangedSignal(trial.attribute):Connect(function()
+            if player:GetAttribute(trial.attribute) == trial.count then
+                showReject(`{powerId} earned: see the shop`, "spark")
+            end
+        end)
+    end
 
     local function currentInputKind(): string
         local last = UserInputService:GetLastInputType()
@@ -1445,7 +1454,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         end
         local badge = sanctuary:FindFirstChild("LockedBadge", true)
         if skillsOn() and badge and badge:IsA("TextLabel") then
-            badge.Text = if state.level >= Skills.changeLevel then "You can change your power in the shop"
+            badge.Text = if state.level >= Skills.changeLevel then "Earn and change powers in the shop"
                 else `Other powers open at level {Skills.changeLevel}`
         end
         paintVitals(state, previousState ~= nil)

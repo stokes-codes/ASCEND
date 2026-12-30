@@ -91,6 +91,7 @@ local function tower(options: any?): any
         },
         getSnapshots = function(_encounterId: string) return table.clone(t.enemies) end,
         getPower = function(_player: any) return t.power end,
+        getLevel = if t.level then function(_player: any) return t.level end else nil,
         grantEncounterRewards = function(player: any, transactionId: string, xp: number, gold: number)
             table.insert(t.grants, { player = player, id = transactionId, xp = xp, gold = gold, at = t.now })
             t.onGrant()
@@ -716,6 +717,29 @@ test("a win below the last floor leads to the next one, in the same run", functi
     equal(last(t).runId, "run1")
     equal(second ~= first, true)
     equal(#t.returned, 0)
+end)
+test("a floor far below the player's level pays less XP, and the same Gold", function()
+    -- Full up to five levels above the floor, then a tenth less for each, never under a tenth.
+    for _, case in { { 1, 48 }, { 6, 48 }, { 7, 43 }, { 10, 29 }, { 14, 10 }, { 15, 5 }, { 100, 5 } } do
+        local t = tower({ level = case[1] })
+        t.begin()
+        t.service.OnEncounterCleared(last(t).encounterId)
+        t.play(t.now + 1)
+        equal(t.grants[1].xp, case[2], `level {case[1]}`)
+        equal(t.grants[1].gold, 40)
+    end
+end)
+test("the XP is settled at the win, so a later try pays the same", function()
+    local t = tower({ level = 10, grantResult = { ok = false, reason = "Unavailable" } })
+    t.begin()
+    t.service.OnEncounterCleared(last(t).encounterId)
+    t.play(t.now + 1)
+    t.level = 30
+    t.play(t.now + 30)
+    equal(#t.grants > 1, true)
+    for _, grant in t.grants do
+        equal(grant.xp, 29)
+    end
 end)
 test("each floor pays its own reward once, and the last one goes home", function()
     local t = tower({ lastFloor = 5, gate = "Through" })

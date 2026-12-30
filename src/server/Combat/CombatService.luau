@@ -27,6 +27,8 @@ export type World = {
     getSkills: ((player: Player) -> { [string]: PlayerCombat.Skill })?,
     -- How much Chill one sword hit of this player adds. Without it none.
     getBasicChill: ((player: Player) -> number)?,
+    -- A dodge or parry of this player stopped an attack.
+    onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?,
 }
 export type Boost = { dealt: number, taken: number }
 export type Target = { id: string, position: vector }
@@ -322,6 +324,10 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         while record.hits[1] and record.hits[1].resolveAt <= now do
             local hit = table.remove(record.hits, 1) :: PendingHit
             local result = PlayerCombat.resolveHit(record.state, hit, hit.grace)
+            local onDeed, outcome = world.onDeed, result.outcome
+            if onDeed and (outcome == "Parried" or (outcome == "Evaded" and result.dodged)) then
+                onDeed(player, outcome)
+            end
             if result.outcome == "Parried" and result.stagger then
                 enemies.stagger(hit.sourceId, result.stagger)
             elseif result.warded and not result.killed then

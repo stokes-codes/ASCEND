@@ -6,6 +6,7 @@ local SkillAim = require("../src/server/Combat/SkillAim") :: any
 local SkillLook = require("../src/client/Effects/SkillLook") :: any
 local Skills = require("../src/shared/Skills") :: any
 local StarterPower = require("../src/server/Powers/StarterPower") :: any
+local Trials = require("../src/shared/Trials") :: any
 local Tuning = require("../src/server/Combat/Tuning") :: any
 
 local failures: { string } = {}
@@ -27,7 +28,7 @@ local AHEAD = vector.create(0, 0, -1)
 local function arena(powerId: string, level: number): any
     local a: any = {
         now = 100, player = { name = "Ada" }, pose = { position = vector.zero, facing = AHEAD },
-        enemies = {}, staggers = {}, slows = {}, dashes = {}, speed = 1, level = level, powerId = powerId,
+        enemies = {}, staggers = {}, slows = {}, deeds = {}, dashes = {}, speed = 1, level = level, powerId = powerId,
     }
     a.service = CombatService.new({
         now = function() return a.now end,
@@ -36,6 +37,7 @@ local function arena(powerId: string, level: number): any
         dash = function(_p: any, _d: vector, distance: number) table.insert(a.dashes, distance) end,
         setMoveMultiplier = function(_p: any, multiplier: number) a.speed = multiplier end,
         spawnCharacter = function() end,
+        onDeed = function(_p: any, deed: string) table.insert(a.deeds, deed) end,
         getSkills = function() return Skills.open(a.powerId, a.level) end,
         getBasicChill = function() return Skills.basicChill(a.powerId) end,
     }, {
@@ -253,6 +255,57 @@ test("Static Needle reaches far and interrupts, Chain Flash jumps twice", functi
     equal(a.lost(third), 10)
     equal(a.lost(fourth), 0)
 end)
+test("only an attack that a dodge or parry stopped is a deed", function()
+    local a = arena("Flame", 5)
+    a.enemy("one", 0, -5)
+    a.use("Dodge")
+    a.wait(0.1)
+    a.service.ApplyIncomingDamage(a.player, 20, "one")
+    a.wait(1.2)
+    a.service.ApplyIncomingDamage(a.player, 20, "one")
+    a.wait(0.5)
+    a.use("Parry")
+    a.wait(0.05)
+    a.service.ApplyIncomingDamage(a.player, 20, "one")
+    a.wait(0.5)
+    equal(table.concat(a.deeds, " "), "Evaded Parried")
+end)
+test("being safe right after a hit is not a dodge", function()
+    local a = arena("Flame", 5)
+    a.enemy("one", 0, -5)
+    a.enemy("two", 1, -5)
+    a.service.ApplyIncomingDamage(a.player, 5, "one")
+    a.wait(0.05)
+    a.service.ApplyIncomingDamage(a.player, 5, "two")
+    a.wait(0.5)
+    equal(table.concat(a.deeds, " "), "")
+end)
+test("Lightning and Frost are earned: fifteen dodged and fifteen parried attacks, from level 5", function()
+    local level, seen = 4, {}
+    local ada, ben = { name = "Ada" }, { name = "Ben" }
+    local power = StarterPower.new({
+        level = function() return level end, isInRun = function() return false end, trials = Trials,
+        onTrial = function(player: any, powerId: string, done: number) seen[player.name .. powerId] = done end,
+    })
+    equal(power.ChoosePower(ada, "Flame").ok, true)
+    for _ = 1, 20 do power.Deed(ada, "Evaded") end
+    equal(seen.AdaLightning, nil, "nothing counts before level 5")
+    level = 5
+    equal(power.ChoosePower(ada, "Lightning").reason, "Unavailable")
+    for _ = 1, 14 do power.Deed(ada, "Evaded") end
+    equal(power.ChoosePower(ada, "Lightning").reason, "Unavailable")
+    power.Deed(ada, "Evaded")
+    equal(power.ChoosePower(ada, "Lightning").ok, true)
+    equal(power.ChoosePower(ada, "Frost").reason, "Unavailable", "each has its own")
+    equal(power.ChoosePower(ada, "Flame").ok, true, "Flame needs nothing")
+    for _ = 1, 40 do power.Deed(ada, "Parried") end
+    equal(power.ChoosePower(ada, "Frost").ok, true)
+    equal(seen.AdaLightning, 15)
+    equal(seen.AdaFrost, 15, "it stops counting when it is earned")
+    equal(power.ChoosePower(ben, "Frost").reason, "Unavailable", "nobody else earned it")
+    power.CleanupPlayer(ada)
+    equal(power.ChoosePower(ada, "Frost").reason, "Unavailable", "it lasts for the visit")
+end)
 test("Stormstride lets a player dodge again sooner, and only while it lasts", function()
     local a = arena("Lightning", 10)
     -- 1.10 s, and 0.77 s in the storm.
@@ -380,7 +433,7 @@ test("the first power is Flame, and from level 5 it can be changed in the Sanctu
     local ada: any, level, running = {}, 1, false
     local power = StarterPower.new({
         level = function() return level end,
-        isInRun = function() return running end,
+        isInRun = function() return running end, trials = Trials,
     })
     equal(power.ChoosePower(ada, "Frost").reason, "Unavailable")
     equal(power.ChoosePower(ada, "Flame").ok, true)
@@ -389,6 +442,7 @@ test("the first power is Flame, and from level 5 it can be changed in the Sanctu
     level = Skills.changeLevel - 1
     equal(power.ChoosePower(ada, "Frost").reason, "Unavailable")
     level = Skills.changeLevel
+    for _ = 1, Trials.Frost.count do power.Deed(ada, "Parried") end
     equal(power.ChoosePower(ada, "Frost").ok, true)
     equal(power.GetPower(ada), "Frost")
     running = true

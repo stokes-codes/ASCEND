@@ -7,6 +7,7 @@ local StarterPower = require(script.Parent.Powers.StarterPower)
 local SessionRequestAdapter = require(script.Parent.Network.SessionRequestAdapter)
 local SnapshotRequestAdapter = require(script.Parent.Network.SnapshotRequestAdapter)
 local Skills = require(root.Skills)
+local Trials = require(root.Trials)
 local Services = require(script.Parent.ServiceTypes)
 
 type Dependencies = {
@@ -40,6 +41,10 @@ local function create(deps: Dependencies)
         isInRun = function(player: Player): boolean
             return stack.isInRun(player)
         end,
+        trials = Trials :: any,
+        onTrial = function(player: Player, powerId: string, done: number)
+            player:SetAttribute(Trials[powerId].attribute, done)
+        end,
     } else nil)
     -- The client shows skills and the change of power only when the server has them.
     network:SetAttribute("Skills", deps.skills == true)
@@ -49,6 +54,8 @@ local function create(deps: Dependencies)
         getSkills = if deps.skills then function(player: Player)
             return Skills.open(power.GetPower(player), levelOf(player))
         end else nil,
+        onDeed = if deps.skills then power.Deed else nil,
+        getLevel = if deps.skills then levelOf else nil,
         grantEncounterRewards = deps.grantEncounterRewards,
         CombatAction = event("CombatAction"), CombatTell = event("CombatTell"),
         StateChanged = event("StateChanged"), ActionRejected = event("ActionRejected"),

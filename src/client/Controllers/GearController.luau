@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
 local Gear = require(ReplicatedStorage.ASCEND.Gear)
+local Trials = require(ReplicatedStorage.ASCEND.Trials)
 local GearLayout = require(script.Parent.Parent.UI.GearLayout)
 local GearPanel = require(script.Parent.Parent.UI.GearPanel)
 local GearState = require(script.Parent.Parent.UI.GearState)
@@ -42,7 +43,7 @@ export type Shop = {
 local function new()
     local player = Players.LocalPlayer
     local view: GearPanel.Shown = {
-        powerId = nil, skills = false, gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
+        powerId = nil, skills = false, trials = {}, gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
     }
     local gui: ScreenGui? = nil
     local panel: GearPanel.Panel? = nil
@@ -132,6 +133,17 @@ local function new()
             settings.focus()
         elseif opened and not opening and gui and gui.Enabled then
             selectFirst()
+        end
+    end
+
+    -- How far the player is with earning each power.
+    local function readTrials()
+        for powerId, trial in Trials do
+            local done = player:GetAttribute(trial.attribute)
+            view.trials[powerId] = if type(done) == "number" then done else 0
+        end
+        if panel then
+            panel.render(view)
         end
     end
 
@@ -382,6 +394,10 @@ local function new()
         player:GetAttributeChangedSignal("OwnedArmor"):Connect(readGear)
         player:GetAttributeChangedSignal("WornArmor"):Connect(readGear)
         player:GetAttributeChangedSignal("WornSword"):Connect(readGear)
+        for _, trial in Trials do
+            player:GetAttributeChangedSignal(trial.attribute):Connect(readTrials)
+        end
+        readTrials()
         player.CharacterAdded:Connect(onCharacter)
         -- The player's own look can change the size of the body after that.
         player.CharacterAppearanceLoaded:Connect(onCharacter)

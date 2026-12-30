@@ -11,6 +11,7 @@ local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
+    getLevel: ((Player) -> number)?,
     CombatTell: RemoteEvent,
     RunChanged: RemoteEvent,
     SkipReturn: RemoteEvent,
@@ -30,7 +31,7 @@ local function create(deps: Dependencies)
     local lookup: (string) -> Player?
     local encounters = EncounterWiring.create({
         data = deps.data, progression = deps.progression, getPower = deps.getPower, getBoost = deps.getBoost,
-        getSkills = deps.getSkills,
+        getSkills = deps.getSkills, onDeed = deps.onDeed,
         CombatAction = deps.CombatAction, ActionRejected = deps.ActionRejected,
         StateChanged = deps.StateChanged,
         getSpawnPoints = function(id, floor) return tower.getSpawnPoints(id, floor) end,
@@ -51,7 +52,7 @@ local function create(deps: Dependencies)
     lookup = combat.getEncounterPlayer
     tower = TowerRuntime.create({
         combat = combat.service, enemies = encounters.enemies,
-        getSnapshots = encounters.getSnapshots, getPower = deps.getPower,
+        getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
         grantEncounterRewards = function(player, id, xp, gold)
             local result = deps.grantEncounterRewards(player, id, xp, gold)
             -- Match Tower's settled outcomes. A HUD error must never retry a payment.

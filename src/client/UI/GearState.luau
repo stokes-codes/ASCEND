@@ -14,6 +14,8 @@ export type View = {
 export type Card = {
     button: string,
     look: "Buy" | "Short" | "Wear" | "Worn" | "Wait",
+    -- What still has to be done for it.
+    task: string?,
     action: ("Buy" | "Wear" | "Power")?,
     id: string?,
 }
@@ -61,14 +63,18 @@ end
 
 type PowerView = { powerId: string?, level: number, pending: string? }
 
--- `changeLevel` is Skills.changeLevel.
-local function powerCard(powerId: string, view: PowerView, changeLevel: number): Card
+type Trial = { count: number, word: string, line: string }
+
+-- `changeLevel` is Skills.changeLevel. `trial` is what earns this power (shared/Trials), and `done` how much of it is done.
+local function powerCard(powerId: string, view: PowerView, changeLevel: number, trial: Trial?, done: number?): Card
     if view.pending == powerId then
         return { button = "...", look = "Wait" }
     elseif view.powerId == powerId then
         return { button = "YOUR POWER", look = "Worn" }
     elseif view.level < changeLevel then
-        return { button = `LEVEL {changeLevel}`, look = "Short" }
+        return { button = `LEVEL {changeLevel}`, look = "Short", task = if trial then trial.line else nil }
+    elseif trial and (done or 0) < trial.count then
+        return { button = `{trial.word} {done or 0} / {trial.count}`, look = "Short", task = trial.line }
     end
     return { button = "USE", look = "Buy", action = if view.pending then nil else "Power", id = powerId }
 end

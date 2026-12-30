@@ -50,6 +50,8 @@ export type Hit = { amount: number, hitAt: number, frontal: boolean, canParry: b
 export type Flags = { isDodging: boolean, isParrying: boolean, isBlocking: boolean, hasIFrames: boolean }
 export type HitResult = {
     outcome: "Hit" | "Blocked" | "Parried" | "Evaded" | "Ignored",
+    -- Evaded by a dodge, not by a dash skill or the short safety after a hit.
+    dodged: boolean?,
     damage: number,
     killed: boolean,
     stagger: number?,
@@ -324,10 +326,13 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     return { ok = true }
 end
 
-local function isInvulnerable(state: State, at: number): boolean
+local function dodges(state: State, at: number): boolean
     local dodgeStart = state.dodgedAt + Tuning.Dodge.invulnerabilityDelay
-    return at < state.invulnerableUntil
-        or (at >= dodgeStart and at < dodgeStart + Tuning.Dodge.invulnerability)
+    return at >= dodgeStart and at < dodgeStart + Tuning.Dodge.invulnerability
+end
+
+local function isInvulnerable(state: State, at: number): boolean
+    return at < state.invulnerableUntil or dodges(state, at)
 end
 
 -- latencyGrace comes from server data only. It lets a parry accepted just after the hit still count, so the
@@ -344,7 +349,7 @@ local function resolveHit(state: State, hit: Hit, latencyGrace: number): HitResu
     if state.dead then
         return { outcome = "Ignored", damage = 0, killed = false }
     elseif isInvulnerable(state, hit.hitAt) then
-        return { outcome = "Evaded", damage = 0, killed = false }
+        return { outcome = "Evaded", damage = 0, killed = false, dodged = dodges(state, hit.hitAt) }
     elseif hit.canParry ~= false and hit.frontal and parryCovers(state, hit.hitAt, latencyGrace) then
         state.parryOpen = false
         state.mana = math.min(state.maxMana, state.mana + Tuning.Parry.manaRestored)

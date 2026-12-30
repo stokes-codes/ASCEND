@@ -29,9 +29,22 @@ local function floorAt(floor: number): Floor?
     }
 end
 
+-- Joshua, 2026-12-30: low floors pay less to players far above them. Full XP up to five levels above the floor, then a
+-- tenth less for each level, and never under a tenth, because every run starts on Floor 1. Provisional.
+local XP_LEAD, XP_LESS, XP_LEAST = 5, 0.10, 0.10
+local function xpFor(floor: number, level: number?): number
+    local full = (assert(floorAt(floor), "no such floor") :: Floor).xp
+    if not level then
+        return full
+    end
+    local share = math.clamp(1 - XP_LESS * (level - floor - XP_LEAD), XP_LEAST, 1)
+    return math.max(1, math.round(full * share))
+end
+
 return table.freeze({
     floors = table.freeze(floors),
     floorAt = floorAt,
+    xpFor = xpFor,
     -- Where a run begins. Only a test copy changes it.
     firstFloor = 1,
     -- A win on this floor ends the run. 1 is Slice 0: Floors 2 to 5 wait for the owner's go.

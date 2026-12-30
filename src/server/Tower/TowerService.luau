@@ -48,6 +48,8 @@ export type Dependencies = {
     },
     getSnapshots: (encounterId: string) -> { EnemySnapshot },
     getPower: (player: Player) -> string?,
+    -- Without it every floor pays its full XP.
+    getLevel: ((player: Player) -> number)?,
     -- C11: grants XP then Gold, and is ok only when both are done.
     grantEncounterRewards: (player: Player, transactionId: string, xp: number, gold: number) -> Result,
     onRunChanged: (player: Player, snapshot: RunSnapshot) -> (),
@@ -156,7 +158,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             local reward: Reward = {
                 player = player,
                 transactionId = run.encounterId,
-                xp = floor.xp,
+                -- Settled here once: a retry pays the same.
+                xp = Tuning.xpFor(run.floor, if deps.getLevel then deps.getLevel(player) else nil),
                 gold = floor.gold,
                 state = "Owed",
                 retryAt = now,

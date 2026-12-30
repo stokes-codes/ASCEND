@@ -769,6 +769,7 @@ do
     local root = services.ReplicatedStorage.ASCEND
     root.FindFirstChild = function(self, key) return self[key] end
     root.Skills = require("../../../shared/Skills")
+    root.Trials = require("../../../shared/Trials")
     local Instance = {new = function(class)
         local item = if class == "RemoteEvent" then remote("") else {SetAttribute = function(self, name, value) rawset(self, name, value) end}
         return setmetatable(item, {__newindex = function(self, key, value)

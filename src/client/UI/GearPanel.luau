@@ -12,11 +12,12 @@ local SwordModels = require(script.Parent.Parent.Art.SwordModels)
 local SwordShapes = require(script.Parent.Parent.Art.SwordShapes)
 local Settings = require(script.Parent.Settings)
 local Skills = require(ReplicatedStorage.ASCEND.Skills)
+local Trials = require(ReplicatedStorage.ASCEND.Trials)
 local UIState = require(script.Parent.Slice0UIState)
 local Theme = require(script.Parent.Slice0UITheme)
 
 export type Shown = GearState.View & {
-    powerId: string?, skills: boolean, level: number, xp: number, xpToNextLevel: number, maxMana: number, message: string?,
+    powerId: string?, skills: boolean, trials: { [string]: number }, level: number, xp: number, xpToNextLevel: number, maxMana: number, message: string?,
 }
 export type Page = "Armor" | "Swords" | "Powers"
 type CardParts = {
@@ -286,7 +287,8 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         for _, card in cards do
             local state = if card.chest then GearState.card(card.chest, shown)
                 elseif card.sword then GearState.swordCard(card.sword, shown)
-                else GearState.powerCard(card.power :: string, shown, Skills.changeLevel)
+                else GearState.powerCard(card.power :: string, shown, Skills.changeLevel, Trials[card.power :: string],
+                    shown.trials[card.power :: string])
             local list, power = card.skills, card.power
             if list and power then
                 local lines = {}
@@ -299,6 +301,9 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
                 list.Text = table.concat(lines, "\n")
             end
             card.button.Text = state.button
+            if power then
+                card.effects.Text = state.task or POWER_LINES[power]
+            end
             card.action, card.id = state.action :: any, state.id
             if card.look ~= state.look then
                 card.look = state.look

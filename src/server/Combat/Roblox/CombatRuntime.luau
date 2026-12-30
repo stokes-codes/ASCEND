@@ -44,7 +44,8 @@ local function create(
     -- Level and armor. Without it everybody fights at plain strength.
     getBoost: ((player: Player) -> CombatService.Boost)?,
     getSkills: ((player: Player) -> { [string]: any })?,
-    getBasicChill: ((player: Player) -> number)?
+    getBasicChill: ((player: Player) -> number)?,
+    onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     -- The dashes that are still to be checked.
@@ -87,6 +88,7 @@ local function create(
         getBoost = getBoost,
         getSkills = getSkills,
         getBasicChill = getBasicChill,
+        onDeed = onDeed,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,

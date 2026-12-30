@@ -6,6 +6,7 @@ local ChestMotion = require("../src/client/Effects/ChestMotion") :: any
 local Gear = require("../src/shared/Gear") :: any
 local GearBoxes = require("../src/client/Art/GearBoxes") :: any
 local GearLayout = require("../src/client/UI/GearLayout") :: any
+local Trials = require("../src/shared/Trials") :: any
 local GearState = require("../src/client/UI/GearState") :: any
 local Theme = require("../src/client/UI/Slice0UITheme") :: any
 
@@ -120,6 +121,21 @@ test("a power can be used from its level on", function()
     equal(power({ powerId = "Frost" }).look, "Worn")
     equal(power({ pending = "Frost" }).look, "Wait")
     equal(power({ pending = "Lightning" }).action, nil)
+end)
+test("a power that is not earned yet shows how far the player is", function()
+    local trial = Trials.Frost
+    local function power(level: number, done: number): any
+        return GearState.powerCard("Frost", { powerId = "Flame", level = level, pending = nil }, 5, trial, done)
+    end
+    equal(power(4, 0).button, "LEVEL 5")
+    equal(power(5, 0).button, "PARRIED 0 / 15")
+    equal(power(9, 14).button, "PARRIED 14 / 15")
+    equal(power(9, 14).action, nil)
+    equal(power(9, 15).action, "Power")
+    -- The card says what to do until it is done.
+    equal(power(4, 0).task, trial.line)
+    equal(power(9, 14).task, trial.line)
+    equal(power(9, 15).task, nil)
 end)
 test("the shop tabs are big enough to tap and stay in the header", function()
     for _, screen in { { 1280, 720 }, { 1920, 1080 }, { 844, 390 }, { 667, 375 }, { 375, 667 }, { 390, 844 }, { 768, 1024 } } do
