@@ -393,18 +393,19 @@ def _build_f75_riftmason() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilde
 
     rm = MeshBuilder()
     apothem = R * math.cos(math.pi / 6.0)  # 41.57
-    side_len = R + 6.0
+    side_len = R + 10.0
     for i in range(6):
         ang = -math.pi * 0.5 + i * math.pi / 3.0
         cx, cy = apothem * math.cos(ang), apothem * math.sin(ang)
         tan_ang = ang + math.pi * 0.5
-        if i == 0:  # South entry side
+        if i == 0:  # South entry side (solid jambs + overlapping lintel, clear opening X in [-5.4, +5.4])
             for sgn in (-1.0, 1.0):
-                rm.box((sgn * 17.5, -apothem, h * 0.5), (22.0, 4.4, h), mat_idx=0)
-            rm.box((0.0, -apothem, 14.0 + (h - 14.0) * 0.5), (13.0, 4.4, h - 14.0), mat_idx=0)
+                rm.box((sgn * 17.5, -apothem, h * 0.5), (23.6, 4.6, h), mat_idx=0)
+                rm.box((sgn * 6.4, -apothem + 0.6, 7.0), (2.0, 4.2, 14.0), mat_idx=1)
+            rm.box((0.0, -apothem, 13.8 + (h - 13.8) * 0.5), (15.0, 4.6, h - 13.8), mat_idx=0)
             rm.tube([(-6.4, -apothem + 1.4, 13.6), (-3.8, -apothem + 1.4, 16.6), (0.0, -apothem + 1.4, 18.2), (3.8, -apothem + 1.4, 16.6), (6.4, -apothem + 1.4, 13.6)], [1.1, 1.0, 1.2, 1.0, 1.1], segs=6, mat_idx=1)
         else:
-            rm.box((cx, cy, h * 0.5), (side_len, 4.4, h), rot=(0.0, 0.0, tan_ang), mat_idx=0)
+            rm.box((cx, cy, h * 0.5), (side_len, 4.6, h), rot=(0.0, 0.0, tan_ang), mat_idx=0)
         # Massive tilted monolith pier at every hex corner (r=44.5 -> clearDia > 78!)
         va = ang + math.pi / 6.0
         vx, vy = (R - 3.0) * math.cos(va), (R - 3.0) * math.sin(va)
@@ -726,14 +727,14 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
                     ma.extend((_clamp_u8(c_main[0] + sv + (n1 - 0.5) * 24.0), _clamp_u8(c_main[1] + sv + (n1 - 0.5) * 22.0), _clamp_u8(c_main[2] + sv + (n1 - 0.5) * 28.0)))
                     rg0 = _clamp_u8(192 + (n2 - 0.5) * 46.0); mr.extend((rg0, rg0, rg0))
             else:
-                # F100: SMOOTH PALE MARBLE, fluted vertical relief, almost NO joints, subtle warm architectural gold!
+                # F100: SMOOTH PALE MARBLE, fluted vertical relief, minimal joints, sparse subtle architectural gold veins (~1/3 coverage!)
                 flute = 0.5 + 0.5 * math.cos(2.0 * math.pi * u * 8.0)
-                vein = math.sin(2.0 * math.pi * (u * 2.0 + v * 1.0 + n1 * 0.9))
-                is_gold = abs(vein) > 0.965 or min(v, 1.0 - v) < 0.012 or abs(v - 0.86) < 0.008
+                vein = math.sin(2.0 * math.pi * (u * 1.0 + v * 1.0 + (n1 - 0.5) * 1.35 + (n2 - 0.5) * 0.35))
+                is_gold = (vein > 0.986) or (min(v, 1.0 - v) < 0.006)
                 if is_gold:
                     ma.extend((202, 170, 96)); mr.extend((74, 74, 74))
                 else:
-                    shade = 0.92 + (flute - 0.5) * 0.14 + (n1 - 0.5) * 0.12 - (0.05 if abs(vein) < 0.10 else 0.0)
+                    shade = 0.90 + (flute - 0.5) * 0.16 + (n1 - 0.5) * 0.18 + (n2 - 0.5) * 0.08
                     ma.extend((_clamp_u8(178 * shade), _clamp_u8(176 * shade), _clamp_u8(184 * shade)))
                     rg0 = _clamp_u8(94 + (1.0 - flute) * 28 + (n2 - 0.5) * 24); mr.extend((rg0, rg0, rg0))
             # Trim: brushed metal / carved stone
