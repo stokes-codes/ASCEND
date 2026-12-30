@@ -34,8 +34,12 @@ local function fan(id: string, windup: number, reach: number, arc: number, damag
     end
     return move
 end
-local function circle(id: string, windup: number, radius: number, damage: number, cooldown: number): Move
-    return { id = id, shape = "Circle", windup = windup, minRange = 0, maxRange = radius - 2, radius = radius, damage = damage, cooldown = cooldown }
+local function circle(id: string, windup: number, radius: number, damage: number, cooldown: number, more: any?): Move
+    local move: any = { id = id, shape = "Circle", windup = windup, minRange = 0, maxRange = radius - 2, radius = radius, damage = damage, cooldown = cooldown }
+    for key, value in more or {} do
+        move[key] = value
+    end
+    return move
 end
 local function line(id: string, windup: number, minRange: number, distance: number, duration: number, damage: number, cooldown: number, more: any?): Move
     local move: any = {

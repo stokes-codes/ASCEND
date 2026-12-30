@@ -111,7 +111,7 @@ each(function(name, info)
         end
     end
 end)
-check(names == 18, `{names} enemies, not 18`)
+check(names == 21, `{names} enemies, not 21`)
 
 each(function(name, info)
     -- Somebody who stands still, near and far.
@@ -416,5 +416,41 @@ do
     -- What the Shatterer breaks flies much farther than its maul.
     local crush, shards = moveOf(Depths.PaneShatterer, "PaneCrush"), moveOf(Depths.PaneShatterer, "PaneShards")
     check(crush.follow == "PaneShards" and shards.reach >= crush.reach * 1.5 and shards.damage < crush.damage, "the shards")
+end
+do
+    -- The Aegis breaks light: one thin ray that reaches far, then a wide spread that does not.
+    local beam, split = moveOf(Depths.PrismAegis, "AegisBeam"), moveOf(Depths.PrismAegis, "AegisSplit")
+    check(beam.follow == "AegisSplit" and beam.reach > split.reach and beam.arcDegrees * 4 < split.arcDegrees, "one ray, then many")
+    local f = fight("PrismAegis", 0, vector.create(0, 0, -30))
+    local front, behind = vector.create(0, 0, -5), vector.create(0, 0, 5)
+    check(f.kind.damageTaken(f.brain, f.at, front) <= 0.35 and f.kind.damageTaken(f.brain, f.at, behind) == 1, "its shield holds from the front only")
+    Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, beam)
+    check(f.kind.damageTaken(f.brain, f.at, front) == 1, "it is open while it attacks")
+
+    -- Whatever the Echo Cantor does comes back once, weaker. Its second ring goes where you ran.
+    for _, move in Depths.EchoCantor.moves do
+        if not move.follows then
+            local echo = moveOf(Depths.EchoCantor, move.follow)
+            check(echo.shape == move.shape and echo.damage < move.damage and echo.radius > move.radius, move.id .. " has no echo")
+        end
+    end
+    f = fight("EchoCantor", 0, vector.create(0, 0, -16))
+    Fighter.begin(f.brain, f.senses, { position = f.at, facing = f.facing }, 0, moveOf(Depths.EchoCantor, "EchoNote"))
+    f.target = vector.create(12, 0, -16)
+    f.run(2.4)
+    check(#f.tells == 2 and f.tells[2].id == "EchoAnswer" and f.tells[2].at - f.tells[1].at < 1.7, "the echo comes at once")
+    check(vector.magnitude(f.tells[2].center - f.target) < 3, "the echo goes where you ran")
+    check(#f.hits == 1 and f.hits[1].tell.id == "EchoAnswer", "you can outrun the first ring, and the echo finds you if you stop")
+
+    -- The Tribune is the elite of the Abyss, and has something for every distance.
+    local tribune = Depths.GlassTribune
+    check(tribune.maxHealth >= 300 and not tribune.staggers and moveOf(tribune, "TribuneSweep").follow == "TribuneThrust", "the elite")
+    for _, far in { 3, 10, 16, 22 } do
+        local ways = 0
+        for _, move in tribune.moves do
+            ways += if not move.follows and far >= move.minRange and far <= move.maxRange then 1 else 0
+        end
+        check(ways >= 1 and (far > 12 or ways >= 2), `the Tribune has {ways} attacks at {far} studs`)
+    end
 end
 print(`Fighter checks passed ({count})`)

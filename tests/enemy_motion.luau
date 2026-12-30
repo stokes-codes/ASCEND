@@ -43,6 +43,9 @@ local KINDS: { [string]: { speed: number, recover: string } } = {
     ShardLancer = { speed = Depths.ShardLancer.moveSpeed / 1.181, recover = "LancerRecover" },
     CrimsonVeil = { speed = Depths.CrimsonVeil.moveSpeed / 0.924, recover = "VeilRecover" },
     PaneShatterer = { speed = Depths.PaneShatterer.moveSpeed / 1.03, recover = "PaneRecover" },
+    PrismAegis = { speed = Depths.PrismAegis.moveSpeed / 1.267, recover = "AegisRecover" },
+    EchoCantor = { speed = Depths.EchoCantor.moveSpeed / 1.157, recover = "EchoRecover" },
+    GlassTribune = { speed = Depths.GlassTribune.moveSpeed / 1.457, recover = "TribuneRecover" },
 }
 -- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
 local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
@@ -111,6 +114,19 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     PaneShards = { kind = "PaneShatterer", windup = 0.5, lands = 0, rest = 1.1 },
     PaneSpin = { kind = "PaneShatterer", windup = 1.15, lands = 0, rest = 1.1 },
     PaneThrow = { kind = "PaneShatterer", windup = 1.1, lands = 0, rest = 1.1 },
+    AegisBash = { kind = "PrismAegis", windup = 0.6, lands = 0, rest = 0.22 + 1 },
+    AegisBeam = { kind = "PrismAegis", windup = 1, lands = 0, rest = 1 },
+    AegisSplit = { kind = "PrismAegis", windup = 0.5, lands = 0, rest = 1 },
+    AegisDome = { kind = "PrismAegis", windup = 1.1, lands = 0, rest = 1 },
+    EchoNote = { kind = "EchoCantor", windup = 1, lands = 0, rest = 0.9 },
+    EchoAnswer = { kind = "EchoCantor", windup = 0.65, lands = 0, rest = 0.9 },
+    EchoPulse = { kind = "EchoCantor", windup = 0.9, lands = 0, rest = 0.9 },
+    EchoReturn = { kind = "EchoCantor", windup = 0.8, lands = 0, rest = 0.9 },
+    TribuneSweep = { kind = "GlassTribune", windup = 0.85, lands = 0, rest = 1 },
+    TribuneThrust = { kind = "GlassTribune", windup = 0.5, lands = 0, rest = 1 },
+    TribuneMarch = { kind = "GlassTribune", windup = 0.9, lands = 0, rest = 0.4 + 1 },
+    TribuneCrown = { kind = "GlassTribune", windup = 1.25, lands = 0, rest = 1 },
+    TribuneRain = { kind = "GlassTribune", windup = 1.1, lands = 0, rest = 1 },
 }
 
 local failures: { string } = {}
@@ -303,6 +319,10 @@ test("the enemies of the Abyss move like what they are", function()
     check(range(lancer, "leftArm") > 30 and range(lancer, "rightArm") < 14, "the Lancer runs with its lance level")
     check(average(veil, "leftArm") < -40 and average(veil, "rightArm") < -40 and range(veil, "leftLeg") > 60, "the Veil runs low, its daggers behind it")
     check(range(shatterer, "roll") > 10 and average(shatterer, "pitch") < -8, "the Shatterer sways under its maul")
+    local aegis, echo, tribune = walk("PrismAegis"), walk("EchoCantor"), walk("GlassTribune")
+    check(average(aegis, "yaw") < -8 and range(aegis, "leftArm") < 10, "the Aegis walks behind its shield")
+    check(average(echo, "leftArm") > 20 and average(echo, "rightArm") > 20 and range(echo, "leftLeg") < 45, "the Echo Cantor glides, its hands up")
+    check(average(tribune, "pitch") > -4 and range(tribune, "rightArm") < 10, "the Tribune walks upright, its glaive like a staff")
 end)
 
 -- A Hound has no arms: only its body, head and legs show.
@@ -323,7 +343,7 @@ end)
 test("legs swing in turn, and steps follow the distance covered", function()
     for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer", "SootCleaver", "BrazierAcolyte", "GrateBulwark", "SlagSower",
         "KilnReaver", "RelicPhalanx", "CinderScribe", "CenserWarden", "ChoirMender", "FurnacePrecentor",
-        "MirrorDuelist", "ShardLancer", "CrimsonVeil", "PaneShatterer" } do
+        "MirrorDuelist", "ShardLancer", "CrimsonVeil", "PaneShatterer", "PrismAegis", "EchoCantor", "GlassTribune" } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end
@@ -540,7 +560,8 @@ test("a heavy step is reported once, for the dust", function()
         GrateBulwark = true, SootCleaver = false, BrazierAcolyte = false, SlagSower = false,
         KilnReaver = true, MothVesper = false, RelicPhalanx = false, CinderScribe = false,
         CenserWarden = false, ChoirMender = false, FurnacePrecentor = true,
-        MirrorDuelist = false, ShardLancer = false, CrimsonVeil = false, PaneShatterer = true } :: { [string]: boolean } do
+        MirrorDuelist = false, ShardLancer = false, CrimsonVeil = false, PaneShatterer = true,
+        PrismAegis = true, EchoCantor = false, GlassTribune = true } :: { [string]: boolean } do
         local steps = 0
         for _, frame in walk(kind) do
             if frame.footfall ~= 0 then

@@ -35,6 +35,10 @@ local BODIES: { [string]: { tall: number, legs: { string }, weaponOn: string? } 
     -- A halo of glass stands behind its shoulders.
     ShardLancer = { tall = 7.5, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
     CrimsonVeil = { tall = 5.55, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    PrismAegis = { tall = 7.6, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
+    -- Its weapon is the fork on its back.
+    EchoCantor = { tall = 7.12, legs = { "LeftLeg", "RightLeg" }, weaponOn = "Torso" },
+    GlassTribune = { tall = 9.73, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
     PaneShatterer = { tall = 6.89, legs = { "LeftLeg", "RightLeg" }, weaponOn = "RightArm" },
 }
 for name, want in BODIES do
@@ -95,7 +99,7 @@ for name, info in Depths do
     end
     check(info.prefix ~= nil, name)
 end
-check(shapes == 53, `{shapes} attacks`)
+check(shapes == 66, `{shapes} attacks`)
 -- A warning nobody can see is an unfair hit: each of their attacks is drawn, and so is any attack without a look of its own.
 local DepthsTells = require("../src/client/Effects/DepthsTells") :: any
 local attacks, rings, plain = DepthsTells.make({})

@@ -37,6 +37,9 @@ local POSES = {
     MirrorDuelist = { "Idle", "DuelistLunge", "DuelistFlick", "DuelistGuard", "DuelistRiposte", "DuelistRecover", "Stagger" },
     ShardLancer = { "Idle", "LancerCharge", "LancerReturn", "LancerPierce", "LancerHalo", "LancerRecover", "Stagger" },
     CrimsonVeil = { "Idle", "VeilPass", "VeilBackstab", "VeilCross", "VeilRecover", "Stagger" },
+    PrismAegis = { "Idle", "AegisBash", "AegisBeam", "AegisSplit", "AegisDome", "AegisRecover" },
+    EchoCantor = { "Idle", "EchoNote", "EchoAnswer", "EchoPulse", "EchoReturn", "EchoRecover", "Stagger" },
+    GlassTribune = { "Idle", "TribuneSweep", "TribuneThrust", "TribuneMarch", "TribuneCrown", "TribuneRain", "TribuneRecover" },
     PaneShatterer = { "Idle", "PaneCrush", "PaneShards", "PaneSpin", "PaneThrow", "PaneRecover" },
     CinderScribe = { "Idle", "ScribeVerse", "ScribeVerseAgain", "ScribeVerseLast", "ScribeLine", "ScribeRecover", "Stagger" },
 }
@@ -44,7 +47,8 @@ local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, Hollow
     SootCleaver = 5.84, BrazierAcolyte = 6.97, GrateBulwark = 7.18, SlagSower = 6,
     KilnReaver = 6.48, MothVesper = 5.98, RelicPhalanx = 7.28, CinderScribe = 6.47,
     CenserWarden = 6.95, ChoirMender = 6.5, FurnacePrecentor = 8.62,
-    MirrorDuelist = 7.08, ShardLancer = 7.09, CrimsonVeil = 5.55, PaneShatterer = 6.18 } -- To the top of the head.
+    MirrorDuelist = 7.08, ShardLancer = 7.09, CrimsonVeil = 5.55, PaneShatterer = 6.18,
+    PrismAegis = 7.6, EchoCantor = 6.94, GlassTribune = 8.74 } -- To the top of the head.
 
 for kind in Kinds do
     local plan = BodyPlans[kind]

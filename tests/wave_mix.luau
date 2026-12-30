@@ -12,13 +12,17 @@ local WEIGHT: { [string]: number } = {
     HollowStalker = 2, AshCantor = 2, VaultWarden = 4, CinderHound = 2, AshBellCantor = 2, IroncladFlayer = 6, SootCleaver = 3,
     MothVesper = 2, KilnReaver = 4, SlagSower = 2, GrateBulwark = 4, RelicPhalanx = 4, CinderScribe = 2, ChoirMender = 2,
     BrazierAcolyte = 2, CenserWarden = 4, FurnacePrecentor = 6,
+    MirrorDuelist = 3, ShardLancer = 3, CrimsonVeil = 2, PaneShatterer = 4, PrismAegis = 4, EchoCantor = 2, GlassTribune = 6,
 }
 -- The floor where each of the new ones shows up first. Never two on one floor.
 local FIRST: { [string]: number } = {
     CinderHound = 6, SootCleaver = 7, AshBellCantor = 8, MothVesper = 9, IroncladFlayer = 10, KilnReaver = 11, SlagSower = 12,
     GrateBulwark = 13, RelicPhalanx = 14, CinderScribe = 15, ChoirMender = 17, BrazierAcolyte = 18, CenserWarden = 20,
     FurnacePrecentor = 22,
+    CrimsonVeil = 26, MirrorDuelist = 27, ShardLancer = 28, EchoCantor = 29, PaneShatterer = 30, PrismAegis = 31, GlassTribune = 33,
 }
+-- The Crimson Abyss has its own monsters and nobody else. Their warning colors are too close to those of the others.
+local Crimson = require("../src/server/Enemies/CrimsonTuning") :: any
 local count = 0
 local function check(condition: boolean, message: string)
     count += 1
@@ -67,6 +71,7 @@ for floor = Climb.BUILT + 1, Climb.TOP do
                 met[slot.kind] = met[slot.kind] or floor
                 new += 1
             end
+            check((Crimson[slot.kind] ~= nil) == (floor >= 26 and floor <= 50), `floor {floor}: {slot.kind} is in the wrong realm`)
             elites += if WEIGHT[slot.kind] == 6 then 1 else 0
             menders += if slot.kind == "ChoirMender" then 1 else 0
             check(Models[slot.kind] ~= nil, `floor {floor}: {slot.kind} is still made of blocks`)
@@ -92,7 +97,7 @@ for kind, floor in FIRST do
 end
 -- All of them keep coming back on the way to the top.
 local later: { [string]: number } = {}
-for floor = 26, Climb.TOP do
+for floor = 26, Climb.TOP do -- the Depths from Floor 51, the Abyss up to 50
     for _, wave in Tuning.encounterAt(floor).waves do
         for _, slot in wave.slots do
             later[slot.kind] = (later[slot.kind] or 0) + 1
@@ -100,7 +105,7 @@ for floor = 26, Climb.TOP do
     end
 end
 for kind in FIRST do
-    check((later[kind] or 0) >= 8, `{kind} shows up {later[kind]} times above Floor 25`)
+    check((later[kind] or 0) >= (if Crimson[kind] then 5 else 8), `{kind} shows up {later[kind]} times from Floor 26 on`)
 end
 local kinds = 0
 for _ in openers do

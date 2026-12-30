@@ -41,5 +41,32 @@ local crimson: { [string]: Moves.Info } = {
             circle("PaneSpin", 1.15, 11, 22, 7), ring("PaneThrow", 1.1, 8, 18, { minRange = 11, cooldown = 5 }),
         },
     },
+    -- Hides behind a shield of glass. Light goes through its baton as one thin ray, and comes out as many.
+    PrismAegis = {
+        prefix = "Aegis", maxHealth = 130, moveSpeed = 8, idle = { min = 0.7, max = 1.1 }, recover = 1.0, staggers = false,
+        shield = { share = 0.3, arcDegrees = 130, turn = 95 },
+        moves = {
+            line("AegisBash", 0.6, 0, 8, 0.22, 14, 3), circle("AegisDome", 1.1, 12, 20, 7),
+            fan("AegisBeam", 1.0, 22, 16, 20, { minRange = 6, cooldown = 4, follow = "AegisSplit" }),
+            fan("AegisSplit", 0.5, 13, 110, 12, { follows = true }),
+        },
+    },
+    -- Everything it sings comes back once, wider and weaker.
+    EchoCantor = {
+        prefix = "Echo", maxHealth = 55, moveSpeed = 11, idle = { min = 0.8, max = 1.3 }, recover = 0.9, staggers = true, keep = 12,
+        moves = {
+            ring("EchoNote", 1.0, 6, 14, { follow = "EchoAnswer" }), ring("EchoAnswer", 0.65, 8, 10, { follows = true }),
+            circle("EchoPulse", 0.9, 7, 16, 5, { follow = "EchoReturn" }), circle("EchoReturn", 0.8, 11, 10, 0, { follows = true }),
+        },
+    },
+    -- The elite. It has an answer at every distance.
+    GlassTribune = {
+        prefix = "Tribune", maxHealth = 320, moveSpeed = 10, idle = { min = 0.5, max = 0.9 }, recover = 1.0, staggers = false,
+        moves = {
+            fan("TribuneSweep", 0.85, 13, 160, 18, { follow = "TribuneThrust" }), fan("TribuneThrust", 0.5, 18, 24, 20, { follows = true }),
+            line("TribuneMarch", 0.9, 9, 20, 0.4, 22, 5), circle("TribuneCrown", 1.25, 13, 24, 7),
+            ring("TribuneRain", 1.1, 9, 18, { minRange = 10, cooldown = 4 }),
+        },
+    },
 }
 return crimson

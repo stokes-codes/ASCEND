@@ -422,6 +422,58 @@
       }
     },
     {
+      "name": "EchoCantor_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://139051810412324",
+        "RoughnessMap": "rbxassetid://86203820429472"
+      }
+    },
+    {
+      "name": "EchoCantor_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://99878491781434",
+        "RoughnessMap": "rbxassetid://127753918419203"
+      }
+    },
+    {
+      "name": "GlassTribune_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://123727756591939",
+        "RoughnessMap": "rbxassetid://126382880706268"
+      }
+    },
+    {
+      "name": "GlassTribune_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://121967917733113",
+        "RoughnessMap": "rbxassetid://88136201315681"
+      }
+    },
+    {
       "name": "MirrorDuelist_Main",
       "className": "SurfaceAppearance",
       "properties": {
@@ -471,6 +523,32 @@
         ],
         "ColorMap": "rbxassetid://74124151670732",
         "RoughnessMap": "rbxassetid://121202189874177"
+      }
+    },
+    {
+      "name": "PrismAegis_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://75643896329899",
+        "RoughnessMap": "rbxassetid://121533856447011"
+      }
+    },
+    {
+      "name": "PrismAegis_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://130311009686039",
+        "RoughnessMap": "rbxassetid://129724025533066"
       }
     },
     {
