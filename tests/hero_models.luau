@@ -75,9 +75,19 @@ for kind, enemy in Layout.enemies do
     end
 end
 
--- Gemini's enemies of Floors 6 to 50: all the pieces of a limb together fill the part that the server moves. Joshua,
+-- Gemini's enemies of Floors 6 to 100: all the pieces of a limb together fill the part that the server moves. Joshua,
 -- 2026-12-30: "why are they just blobs and bricks instead of what gemini sent". So nobody who has attacks goes without.
-for kind in require("../src/server/Enemies/DepthsTuning") :: any do
+local fighters: { string } = {}
+for _, realm in {
+    require("../src/server/Enemies/DepthsTuning") :: any, require("../src/server/Enemies/ShatteredTuning") :: any,
+    require("../src/server/Enemies/FallenTuning") :: any,
+} do
+    for kind in realm do
+        table.insert(fighters, kind)
+    end
+end
+assert(#fighters == 35, `{#fighters} kinds with attacks`)
+for _, kind in fighters do
     local enemy, plan = Layout.enemies[kind], BodyPlans[kind]
     assert(enemy, kind .. " has no model")
     local boxes: { [string]: { low: { number }, high: { number } } } = {}

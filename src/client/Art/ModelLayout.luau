@@ -5,6 +5,8 @@
 
 local CrimsonModels = require("./CrimsonModels")
 local DepthsModels = require("./DepthsModels")
+local FallenModels = require("./FallenModels")
+local ShatteredModels = require("./ShatteredModels")
 
 -- Roblox asset ids. A changed model is a new upload with a new id. The textures are in Surfaces.model.json.
 local meshes: { [string]: number } = {
@@ -99,7 +101,7 @@ local enemies: { [string]: Enemy } = {
 }
 
 -- Those of Floors 6 to 50. Their textures come in pairs, for the body and for the bone or metal on it.
-for _, realm in { DepthsModels, CrimsonModels } :: { any } do
+for _, realm in { DepthsModels, CrimsonModels, ShatteredModels, FallenModels } :: { any } do
     for name, pieces in realm do
         local prefix = name .. "_"
         local looks: { [string]: string } = { Chest = "ColdLight" }

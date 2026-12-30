@@ -576,6 +576,370 @@
         "ColorMap": "rbxassetid://114222294665515",
         "RoughnessMap": "rbxassetid://132605879458065"
       }
+    },
+    {
+      "name": "KeystoneGuard_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://114047880802187",
+        "RoughnessMap": "rbxassetid://74311676863095"
+      }
+    },
+    {
+      "name": "KeystoneGuard_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://79834566974084",
+        "RoughnessMap": "rbxassetid://83182352520272"
+      }
+    },
+    {
+      "name": "MortarBinder_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://127867934001642",
+        "RoughnessMap": "rbxassetid://86452446845964"
+      }
+    },
+    {
+      "name": "MortarBinder_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://91079453112429",
+        "RoughnessMap": "rbxassetid://85524093700061"
+      }
+    },
+    {
+      "name": "PlumblineCaster_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://83210614424006",
+        "RoughnessMap": "rbxassetid://76934121102238"
+      }
+    },
+    {
+      "name": "PlumblineCaster_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://111913901457314",
+        "RoughnessMap": "rbxassetid://108916326517950"
+      }
+    },
+    {
+      "name": "RiftTiller_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://129880553103380",
+        "RoughnessMap": "rbxassetid://138844839387036"
+      }
+    },
+    {
+      "name": "RiftTiller_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://113729120182338",
+        "RoughnessMap": "rbxassetid://138008666968526"
+      }
+    },
+    {
+      "name": "SeamCutter_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://78644885387484",
+        "RoughnessMap": "rbxassetid://86981896181300"
+      }
+    },
+    {
+      "name": "SeamCutter_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://117474678774125",
+        "RoughnessMap": "rbxassetid://71203095325677"
+      }
+    },
+    {
+      "name": "ShardStrider_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://74007559953162",
+        "RoughnessMap": "rbxassetid://83235619275956"
+      }
+    },
+    {
+      "name": "ShardStrider_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://73369652896589",
+        "RoughnessMap": "rbxassetid://137400355204221"
+      }
+    },
+    {
+      "name": "SurveyorArchon_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://110184331086353",
+        "RoughnessMap": "rbxassetid://76613194824978"
+      }
+    },
+    {
+      "name": "SurveyorArchon_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://132173919630053",
+        "RoughnessMap": "rbxassetid://89845132011034"
+      }
+    },
+    {
+      "name": "BannerSquire_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://74185529540442",
+        "RoughnessMap": "rbxassetid://109174640382965"
+      }
+    },
+    {
+      "name": "BannerSquire_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://101662798043705",
+        "RoughnessMap": "rbxassetid://82122972221955"
+      }
+    },
+    {
+      "name": "CenserSeneschal_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://129692705103192",
+        "RoughnessMap": "rbxassetid://93029512028238"
+      }
+    },
+    {
+      "name": "CenserSeneschal_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://128890467862445",
+        "RoughnessMap": "rbxassetid://105124599411160"
+      }
+    },
+    {
+      "name": "CrownlessScout_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://127327249064317",
+        "RoughnessMap": "rbxassetid://101828670453105"
+      }
+    },
+    {
+      "name": "CrownlessScout_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://109495748305025",
+        "RoughnessMap": "rbxassetid://88211410192825"
+      }
+    },
+    {
+      "name": "DecreeHerald_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://134734732147045",
+        "RoughnessMap": "rbxassetid://80175569276001"
+      }
+    },
+    {
+      "name": "DecreeHerald_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://136946579471668",
+        "RoughnessMap": "rbxassetid://71129878344566"
+      }
+    },
+    {
+      "name": "OathbreakerKnight_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://134984681626669",
+        "RoughnessMap": "rbxassetid://91679768025774"
+      }
+    },
+    {
+      "name": "OathbreakerKnight_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://125313548206217",
+        "RoughnessMap": "rbxassetid://122416580388170"
+      }
+    },
+    {
+      "name": "RegentHollow_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://111196856320324",
+        "RoughnessMap": "rbxassetid://107353767311752"
+      }
+    },
+    {
+      "name": "RegentHollow_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://120510094727174",
+        "RoughnessMap": "rbxassetid://121588599365719"
+      }
+    },
+    {
+      "name": "ThroneWarden_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://90892810303866",
+        "RoughnessMap": "rbxassetid://101746832740925"
+      }
+    },
+    {
+      "name": "ThroneWarden_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://86375835801372",
+        "RoughnessMap": "rbxassetid://104170141612217"
+      }
     }
   ]
 }

@@ -1,5 +1,5 @@
 --!strict
--- Who waits on Floors 51 to 100 once their monsters have real models: WaveMix takes these lists over then. Data only, provisional.
+-- Who waits on Floors 51 to 100, for WaveMix. Data only, provisional.
 -- An opening weighs 6 and an answer 7 or 8, like those of WaveMix. Whoever helps others never comes twice or alone.
 export type Lists = {
     from: number, to: number, debut: { [string]: number }, own: { [number]: { { string } } }, openings: { { string } }, answers: { { string } },

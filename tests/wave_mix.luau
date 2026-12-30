@@ -13,16 +13,24 @@ local WEIGHT: { [string]: number } = {
     MothVesper = 2, KilnReaver = 4, SlagSower = 2, GrateBulwark = 4, RelicPhalanx = 4, CinderScribe = 2, ChoirMender = 2,
     BrazierAcolyte = 2, CenserWarden = 4, FurnacePrecentor = 6,
     MirrorDuelist = 3, ShardLancer = 3, CrimsonVeil = 2, PaneShatterer = 4, PrismAegis = 4, EchoCantor = 2, GlassTribune = 6,
+    SeamCutter = 3, PlumblineCaster = 2, ShardStrider = 3, KeystoneGuard = 4, MortarBinder = 2, RiftTiller = 4, SurveyorArchon = 6,
+    CrownlessScout = 3, BannerSquire = 2, OathbreakerKnight = 3, DecreeHerald = 3, ThroneWarden = 4, CenserSeneschal = 3, RegentHollow = 6,
 }
--- The floor where each of the new ones shows up first. Never two on one floor.
+-- The floor where each of the new ones shows up first. Never two on one floor, except where a new part of the tower begins.
 local FIRST: { [string]: number } = {
     CinderHound = 6, SootCleaver = 7, AshBellCantor = 8, MothVesper = 9, IroncladFlayer = 10, KilnReaver = 11, SlagSower = 12,
     GrateBulwark = 13, RelicPhalanx = 14, CinderScribe = 15, ChoirMender = 17, BrazierAcolyte = 18, CenserWarden = 20,
     FurnacePrecentor = 22,
     CrimsonVeil = 26, MirrorDuelist = 27, ShardLancer = 28, EchoCantor = 29, PaneShatterer = 30, PrismAegis = 31, GlassTribune = 33,
+    SeamCutter = 51, PlumblineCaster = 51, ShardStrider = 53, KeystoneGuard = 54, MortarBinder = 55, RiftTiller = 56, SurveyorArchon = 58,
+    CrownlessScout = 76, BannerSquire = 76, OathbreakerKnight = 77, DecreeHerald = 78, ThroneWarden = 79, CenserSeneschal = 80, RegentHollow = 82,
 }
--- The Crimson Abyss has its own monsters and nobody else. Their warning colors are too close to those of the others.
-local Crimson = require("../src/server/Enemies/CrimsonTuning") :: any
+-- Every part of the tower has its own monsters and nobody else. Their warning colors are too close to those of the others.
+local REALMS = {
+    { from = 26, to = 50, own = require("../src/server/Enemies/CrimsonTuning") :: any },
+    { from = 51, to = 75, own = require("../src/server/Enemies/ShatteredTuning") :: any },
+    { from = 76, to = 100, own = require("../src/server/Enemies/FallenTuning") :: any },
+}
 local count = 0
 local function check(condition: boolean, message: string)
     count += 1
@@ -71,7 +79,9 @@ for floor = Climb.BUILT + 1, Climb.TOP do
                 met[slot.kind] = met[slot.kind] or floor
                 new += 1
             end
-            check((Crimson[slot.kind] ~= nil) == (floor >= 26 and floor <= 50), `floor {floor}: {slot.kind} is in the wrong realm`)
+            for _, realm in REALMS do
+                check((realm.own[slot.kind] ~= nil) == (floor >= realm.from and floor <= realm.to), `floor {floor}: {slot.kind} is in the wrong realm`)
+            end
             elites += if WEIGHT[slot.kind] == 6 then 1 else 0
             menders += if slot.kind == "ChoirMender" then 1 else 0
             check(Models[slot.kind] ~= nil, `floor {floor}: {slot.kind} is still made of blocks`)
@@ -95,9 +105,9 @@ end
 for kind, floor in FIRST do
     check(met[kind] == floor, `{kind} shows up first on floor {met[kind]}`)
 end
--- All of them keep coming back on the way to the top.
+-- All of them come back in their part of the tower. The elites of Floors 6 to 25 start late, so they come twice.
 local later: { [string]: number } = {}
-for floor = 26, Climb.TOP do -- the Depths from Floor 51, the Abyss up to 50
+for floor = Climb.BUILT + 1, Climb.TOP do
     for _, wave in Tuning.encounterAt(floor).waves do
         for _, slot in wave.slots do
             later[slot.kind] = (later[slot.kind] or 0) + 1
@@ -105,7 +115,7 @@ for floor = 26, Climb.TOP do -- the Depths from Floor 51, the Abyss up to 50
     end
 end
 for kind in FIRST do
-    check((later[kind] or 0) >= (if Crimson[kind] then 5 else 8), `{kind} shows up {later[kind]} times from Floor 26 on`)
+    check((later[kind] or 0) >= 2, `{kind} shows up {later[kind]} times`)
 end
 local kinds = 0
 for _ in openers do

@@ -1,6 +1,6 @@
 --!strict
 -- Who waits on Floors 6 to 100. Every floor puts its groups together in another way. Data only. Provisional: which groups
--- there are, and that the monsters of Floors 6 to 25 also hunt above Floor 50, until those floors have their own.
+-- there are. Every 25 floors have their own monsters.
 local Realm = require("./RealmWaves")
 
 local S, W = "HollowStalker", "VaultWarden"
@@ -70,9 +70,8 @@ local ABYSS_ANSWERS: { { string } } = {
     { AEGIS, LANCER }, { SHATTERER, DUELIST },
 }
 local ABYSS: Realm.Lists = { from = 26, to = 50, debut = DEBUT, own = OWN, openings = ABYSS_OPENINGS, answers = ABYSS_ANSWERS }
-local DEPTHS: Realm.Lists = { from = 6, to = 100, debut = DEBUT, own = OWN, openings = OPENINGS, answers = ANSWERS }
--- The first one that has the floor counts. Realm.SHATTERED and Realm.FALLEN join before DEPTHS when their models are in the game.
-local LISTS = { ABYSS, DEPTHS }
+local DEPTHS: Realm.Lists = { from = 6, to = 25, debut = DEBUT, own = OWN, openings = OPENINGS, answers = ANSWERS }
+local LISTS = { DEPTHS, ABYSS, Realm.SHATTERED, Realm.FALLEN }
 
 -- The next group on the list in which nobody is still a stranger on this floor.
 local function pick(list: { { string } }, number: number, floor: number, debut: { [string]: number }): { string }

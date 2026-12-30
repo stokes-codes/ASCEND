@@ -1,5 +1,5 @@
 --!strict
--- The waves waiting for the models of Floors 51 to 100 keep the rules of tests/wave_mix.luau.
+-- The lists of Floors 51 to 100: nobody comes with two helpers, and nobody is forgotten. tests/wave_mix.luau has the rest.
 local Climb = require("../src/server/Tower/Climb") :: any
 local Kinds = require("../src/server/Enemies/Kinds") :: any
 local Realm = require("../src/server/Enemies/RealmWaves") :: any
