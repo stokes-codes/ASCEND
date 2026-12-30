@@ -1,21 +1,20 @@
-"""ART-08I — Four Whole Special Rooms for Forgotten Depths (F6-F25).
+"""ART-08I V3 — Four Whole Special Rooms for Forgotten Depths (F6-F25).
 
-Built per Joshua & Claude's #8226770297 directive ("four special rooms per realm, each with its own shape"):
-  - f6_25_slag_bridge       (52x96x28): Wide 22-stud arched furnace bridge over recessed slag trenches
-  - f6_25_kiln_stair_hall   (70x94x30): Split two-level hall w/ dual 14-stud ramps & north belfry bell
-  - f6_25_ash_well_rotunda  (84x84x30): Octagonal colonnaded ash-shaft chamber w/ sealed flush grate
-  - f6_25_broken_kiln_roof  (78x88x30): Shattered vaulted smelter hall w/ open sky-slit & fallen crane
-
-Floors 2-5 / PR #184 compatible export contract:
-  - Room visual meshes in collection "Room" -> exports/{room_id}.glb
-  - Roof visual meshes in collection "RoofVisual" -> exports/{room_id}_roof.glb
-  - Full scene in exports/{room_id}.blend
-  - Simple box collisionProxies stored in PROPOSED_IMPORT_MANIFEST.json (excluded from GLBs)
-  - Structured lights data (<= 1 shadowed, <= 4 unshadowed; zero deprecated yellow/gold hexes)
-  - Markers: south entryPoint, northGate (walkable path >= 10.0 studs wide throughout)
-  - ZERO emissive/colored warning-like floor marks (matte stone/iron flagstones only)
-  - Pure-Python MeshBuilder sculpted IR: outward winding, 0 degens, grounded minZ == 0.0, <= 16,000 tris/room
-  - Seamless non-pillowing PBR PNGs (integer 2*pi waves + fBm, mean luma >= 65, std >= 8.0, edge_diff <= 10.0)
+Upgraded to V3 bar per Joshua & Claude's #8226770297 / #8228696677 feedback:
+  - 4 distinct non-repeating silhouettes & floor plans (ZERO repeated octagons):
+      * f6_25_slag_bridge       (Bridge,      52x96x30): Arched furnace bridge over slag pits + chained bollards + north slag spout
+      * f6_25_kiln_stair_hall   (StairHall,   70x94x32): Raised north terrace, triple ramps, framed belfry bell + clapper + braziers
+      * f6_25_ash_well_rotunda  (Round16Well, r=43, 32H): TRUE 16-sided round rotunda, domed roof, flush iron grate, hanging chandelier
+      * f6_25_broken_kiln_roof  (BrokenRoof,  78x88x32): Shattered smelter hall, framed open sky-slit, fallen crane + slag-pot rubble
+  - Airtight wall-to-roof overlap (+2.4..+2.8 studs) & full XY roof cover on enclosed rooms
+  - 8 seamless 256x256 PBR PNGs/room:
+      * main  (mat_idx=0): 4x2 larger running-bond ashlar wall blocks (mortar 0.032)
+      * trim  (mat_idx=1): brushed forged iron / carved stone
+      * accent(mat_idx=2): matte-framed deep ember sconce/pour accents (ZERO floor emissives!)
+      * floor (mat_idx=3): thin 0.026 joints with irregular slab widths row_cols=(2, 3, 2, 4)
+      * roof  (mat_idx=4): distinct large riveted iron plates / heavy coffered roof slabs
+  - Room GLB + RoofVisual GLB + .blend, collisionProxies excluded from GLB, <=16,000 tris/room,
+    walkable path >= 10.0 studs clear, 0 degens, 0 inside-out, grounded minZ == 0.0.
 
 Offline check:
     python3 assets/blender/gemini/validate_art08i_depths_special_rooms.py
@@ -98,11 +97,7 @@ def _rot_xyz(pt: Vec3, rx: float, ry: float, rz: float) -> Vec3:
 
 
 def _signed_volume(verts: Sequence[Vec3], tris: Sequence[Tri]) -> float:
-    vol = 0.0
-    for a, b, c in tris:
-        va, vb, vc = verts[a], verts[b], verts[c]
-        vol += _vdot(va, _vcross(vb, vc))
-    return vol / 6.0
+    return sum(_vdot(verts[a], _vcross(verts[b], verts[c])) for a, b, c in tris) / 6.0
 
 
 def _ensure_outward_shell(verts: list[Vec3], tris: list[Tri]) -> tuple[list[Vec3], list[Tri]]:
@@ -152,29 +147,24 @@ class MeshBuilder:
                 st.append((a0 + si, a0 + sn, b0 + sn))
                 st.append((a0 + si, b0 + sn, b0 + si))
         if cap_start:
-            c = len(sv)
-            sv.append(_centroid(rings[0]))
+            c = len(sv); sv.append(_centroid(rings[0]))
             for si in range(ns):
                 st.append((c, (si + 1) % ns, si))
         if cap_end:
-            c = len(sv)
-            sv.append(_centroid(rings[-1]))
-            b0 = (nr - 1) * ns
+            c = len(sv); sv.append(_centroid(rings[-1])); b0 = (nr - 1) * ns
             for si in range(ns):
                 st.append((c, b0 + si, b0 + (si + 1) % ns))
         self.add_shell(sv, st, mat_idx)
 
     def tube(self, pts: Sequence[Vec3], radii: Sequence[float], segs: int = 6, mat_idx: int = 0, closed: bool = False) -> None:
         n = len(pts)
-        tangents = [_vnorm(_vsub(pts[(i + 1) % n], pts[(i - 1) % n]) if closed else (_vsub(pts[1], pts[0]) if i == 0 else (_vsub(pts[-1], pts[-2]) if i == n - 1 else _vsub(pts[i + 1], pts[i - 1])))) for i in range(n)]
-        ref = (0.0, 0.0, 1.0) if abs(tangents[0][2]) < 0.9 else (1.0, 0.0, 0.0)
-        u = _vnorm(_vcross(tangents[0], ref))
-        v = _vnorm(_vcross(tangents[0], u))
+        tangs = [_vnorm(_vsub(pts[(i + 1) % n], pts[(i - 1) % n]) if closed else (_vsub(pts[1], pts[0]) if i == 0 else (_vsub(pts[-1], pts[-2]) if i == n - 1 else _vsub(pts[i + 1], pts[i - 1])))) for i in range(n)]
+        u = _vnorm(_vcross(tangs[0], (0.0, 0.0, 1.0) if abs(tangs[0][2]) < 0.9 else (1.0, 0.0, 0.0)))
+        v = _vnorm(_vcross(tangs[0], u))
         rings = []
         for i in range(n):
             if i > 0:
-                ti = tangents[i]
-                proj = _vsub(u, _vmul(ti, _vdot(u, ti)))
+                ti = tangs[i]; proj = _vsub(u, _vmul(ti, _vdot(u, ti)))
                 u = _vnorm(_vcross(ti, (1.0, 0.0, 0.0) if abs(ti[0]) < 0.9 else (0.0, 1.0, 0.0))) if _vlen(proj) < 1e-6 else _vnorm(proj)
                 v = _vnorm(_vcross(ti, u))
             r = radii[i]
@@ -184,42 +174,36 @@ class MeshBuilder:
             for r in rings:
                 sv.extend(r)
             for ri in range(n):
-                rn = (ri + 1) % n
-                a0, b0 = ri * segs, rn * segs
+                rn = (ri + 1) % n; a0, b0 = ri * segs, rn * segs
                 for si in range(segs):
                     sn = (si + 1) % segs
-                    st.append((a0 + si, a0 + sn, b0 + sn))
-                    st.append((a0 + si, b0 + sn, b0 + si))
+                    st.append((a0 + si, a0 + sn, b0 + sn)); st.append((a0 + si, b0 + sn, b0 + si))
             self.add_shell(sv, st, mat_idx)
         else:
-            self.loft(rings, mat_idx=mat_idx, cap_start=True, cap_end=True)
+            self.loft(rings, mat_idx=mat_idx)
 
     def torus(self, center: Vec3, major_r: float, minor_r: float, major_segs: int = 12, minor_segs: int = 5, rot: Vec3 = (0.0, 0.0, 0.0), mat_idx: int = 1) -> None:
         pts = [_vadd(center, _rot_xyz((major_r * math.cos(2.0 * math.pi * i / major_segs), major_r * math.sin(2.0 * math.pi * i / major_segs), 0.0), *rot)) for i in range(major_segs)]
         self.tube(pts, [minor_r] * major_segs, segs=minor_segs, mat_idx=mat_idx, closed=True)
 
     def box(self, center: Vec3, size: Vec3, rot: Vec3 = (0.0, 0.0, 0.0), taper_top: tuple[float, float] = (1.0, 1.0), mat_idx: int = 0) -> None:
-        hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
-        tx, ty = taper_top
+        hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5; tx, ty = taper_top
         bot = [_vadd(center, _rot_xyz(p, *rot)) for p in ((-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz))]
         top = [_vadd(center, _rot_xyz(p, *rot)) for p in ((-hx * tx, -hy * ty, hz), (hx * tx, -hy * ty, hz), (hx * tx, hy * ty, hz), (-hx * tx, hy * ty, hz))]
-        self.loft([bot, top], mat_idx=mat_idx, cap_start=True, cap_end=True)
+        self.loft([bot, top], mat_idx=mat_idx)
 
     def chain(self, p0: Vec3, p1: Vec3, links: int, width: float = 0.7, tube_r: float = 0.14, mat_idx: int = 1) -> None:
-        delta = _vsub(p1, p0)
-        link_len = (_vlen(delta) / max(links, 1)) * 1.32
-        d = _vnorm(delta)
-        pitch = math.asin(max(-1.0, min(1.0, -d[1])))
-        roll = math.atan2(d[0], max(abs(d[2]), 1e-6)) if d[2] >= 0 else math.atan2(d[0], d[2])
+        delta = _vsub(p1, p0); link_len = (_vlen(delta) / max(links, 1)) * 1.32; d = _vnorm(delta)
+        pitch = math.asin(max(-1.0, min(1.0, -d[1]))); roll = math.atan2(d[0], max(abs(d[2]), 1e-6)) if d[2] >= 0 else math.atan2(d[0], d[2])
         for i in range(links):
-            c = _vadd(p0, _vmul(delta, (i + 0.5) / links))
-            yaw = 0.0 if i % 2 == 0 else math.pi * 0.5
+            c = _vadd(p0, _vmul(delta, (i + 0.5) / links)); yaw = 0.0 if i % 2 == 0 else math.pi * 0.5
             pts = [_vadd(c, _rot_xyz((width * 0.5 * math.cos(2.0 * math.pi * k / 8), 0.0, link_len * 0.5 * math.sin(2.0 * math.pi * k / 8)), pitch, roll, yaw)) for k in range(8)]
             self.tube(pts, [tube_r] * 8, segs=4, mat_idx=mat_idx, closed=True)
 
-    def spike(self, base: Vec3, tip: Vec3, radius: float, segs: int = 5, mat_idx: int = 1) -> None:
-        mid = _vadd(_vmul(base, 0.55), _vmul(tip, 0.45))
-        self.tube([base, mid, tip], [radius, radius * 0.52, max(0.05, radius * 0.14)], segs=segs, mat_idx=mat_idx)
+    def ground_z(self) -> None:
+        mz = min(v[2] for v in self.verts)
+        if abs(mz) > 1e-6:
+            self.verts = [(v[0], v[1], v[2] - mz) for v in self.verts]
 
 
 def blender_to_roblox_vec(v: Sequence[float]) -> list[float]:
@@ -227,181 +211,208 @@ def blender_to_roblox_vec(v: Sequence[float]) -> list[float]:
 
 
 def hex_to_rgb(h: str) -> tuple[int, int, int]:
-    h = h.lstrip("#")
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+    h = h.lstrip("#"); return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
 def _add_walls_and_gate(rm: MeshBuilder, w: float, d: float, h: float) -> None:
+    """Airtight rectangular perimeter rising all the way to Z=h (overlapping RoofVisual >= 2.4 studs)."""
     hw, hd = w * 0.5, d * 0.5
-    rm.box((0.0, hd + 1.5, h * 0.5), (w + 6.0, 3.0, h), mat_idx=0)
-    rm.box((-hw - 1.5, 0.0, h * 0.5), (3.0, d + 2.0, h), mat_idx=0)
-    rm.box((hw + 1.5, 0.0, h * 0.5), (3.0, d + 2.0, h), mat_idx=0)
+    rm.box((0.0, hd + 1.5, h * 0.5), (w + 6.4, 3.2, h), mat_idx=0)
+    rm.box((-hw - 1.5, 0.0, h * 0.5), (3.2, d + 2.4, h), mat_idx=0)
+    rm.box((hw + 1.5, 0.0, h * 0.5), (3.2, d + 2.4, h), mat_idx=0)
     ww = hw - 6.0
-    rm.box((-6.0 - ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.0, 3.0, h), mat_idx=0)
-    rm.box((6.0 + ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.0, 3.0, h), mat_idx=0)
-    rm.box((0.0, -hd - 1.5, 14.0 + (h - 14.0) * 0.5), (12.4, 3.2, h - 14.0), mat_idx=0)
+    rm.box((-6.0 - ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.2, 3.2, h), mat_idx=0)
+    rm.box((6.0 + ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.2, 3.2, h), mat_idx=0)
+    rm.box((0.0, -hd - 1.5, 14.0 + (h - 14.0) * 0.5), (12.4, 3.4, h - 14.0), mat_idx=0)
+    # Stone plinth feet + belt courses + buttresses
     for sgn in (-1.0, 1.0):
+        rm.box((sgn * (hw - 0.6), 0.0, 1.8), (2.4, d - 2.0, 3.6), taper_top=(0.76, 0.98), mat_idx=1)
+        rm.box((sgn * (hw - 0.5), 0.0, 15.2), (2.0, d - 2.0, 1.6), mat_idx=1)
         rm.box((sgn * 6.8, -hd - 0.3, 7.0), (2.2, 3.6, 14.0), taper_top=(0.90, 0.92), mat_idx=1)
     rm.tube([(-6.8, -hd - 0.2, 13.6), (-3.8, -hd - 0.2, 16.4), (0.0, -hd - 0.2, 17.8), (3.8, -hd - 0.2, 16.4), (6.8, -hd - 0.2, 13.6)], [1.0, 0.95, 1.1, 0.95, 1.0], segs=6, mat_idx=1)
     for py in (-hd + 14.0, 0.0, hd - 14.0):
         for sgn in (-1.0, 1.0):
-            rm.box((sgn * (hw - 0.5), py, h * 0.48), (2.6, 3.0, h * 0.96), taper_top=(0.78, 0.84), mat_idx=1)
+            rm.box((sgn * (hw - 0.8), py, (h - 2.0) * 0.5), (3.0, 3.2, h - 2.0), taper_top=(0.78, 0.84), mat_idx=1)
 
 
-def _add_sconces(rm: MeshBuilder, hw: float, ys: Sequence[float], z: float = 11.5) -> None:
-    for py in ys:
-        for sgn in (-1.0, 1.0):
-            bx = sgn * (hw - 1.8)
-            rm.tube([(sgn * (hw + 0.2), py, z - 1.4), (bx, py, z - 0.4)], [0.28, 0.20], segs=5, mat_idx=1)
-            rm.loft([_make_ring((bx, py, z - 0.4), 0.5, 0.5, 6), _make_ring((bx, py, z + 0.35), 0.85, 0.85, 6)], mat_idx=1)
-            rm.loft([_make_ring((bx, py, z + 0.35), 0.5, 0.5, 6), _make_ring((bx, py, z + 1.8), 0.14, 0.14, 6)], mat_idx=2)
+def _add_sconces(rm: MeshBuilder, pts: Sequence[tuple[float, float, float]], z: float = 12.0) -> None:
+    """pts = (x, y, inward_yaw_rad)."""
+    for x, y, ang in pts:
+        ix, iy = math.cos(ang), math.sin(ang)
+        bx, by = x + ix * 1.8, y + iy * 1.8
+        rm.tube([(x, y, z - 1.4), (bx, by, z - 0.4)], [0.28, 0.20], segs=5, mat_idx=1)
+        rm.loft([_make_ring((bx, by, z - 0.4), 0.5, 0.5, 6), _make_ring((bx, by, z + 0.35), 0.85, 0.85, 6)], mat_idx=1)
+        rm.loft([_make_ring((bx, by, z + 0.35), 0.5, 0.5, 6), _make_ring((bx, by, z + 1.8), 0.14, 0.14, 6)], mat_idx=2)
 
 
-# --------------------------- Room 1: Slag Bridge (52x96x28) ---------------------------
+# --------------------------- Room 1: Slag Bridge (52x96x30 — Airtight Barrel Vault) ---------------------------
 
 def _build_slag_bridge() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
-    w, d, h = 52.0, 96.0, 28.0
+    w, d, h = 52.0, 96.0, 30.0
     hw, hd = w * 0.5, d * 0.5
     fl = MeshBuilder()
-    # Wide 22-stud matte bridge deck (X in [-11, +11], full Y length!)
-    fl.box((0.0, 0.0, -1.0), (22.0, d + 4.0, 2.0), mat_idx=0)
-    # Recessed lower slag-pit stone shelves outside playable deck (Z=-4.0, decorative depth!)
+    # Wide 22-stud matte irregular-slab bridge deck (mat_idx=3)
+    fl.box((0.0, 0.0, -1.0), (22.0, d + 4.0, 2.0), mat_idx=3)
     for sgn in (-1.0, 1.0):
-        fl.box((sgn * 18.5, 0.0, -5.0), (15.0, d + 4.0, 2.0), mat_idx=0)
+        fl.box((sgn * 18.5, 0.0, -5.0), (15.0, d + 4.0, 2.0), mat_idx=3)
         fl.box((sgn * 11.6, 0.0, -2.5), (1.4, d + 2.0, 5.0), mat_idx=1)
+        # Under-bridge stone piers dropping into slag trench for depth
+        for py in (-28.0, 0.0, 28.0):
+            fl.box((sgn * 10.6, py, -3.2), (2.8, 3.6, 6.4), mat_idx=0)
 
     rm = MeshBuilder()
     _add_walls_and_gate(rm, w, d, h)
-    # Chained iron bridge bollards & guardrails along X = +-11.6 (keeps 22-stud lane open!)
     for sgn in (-1.0, 1.0):
         for py in (-36.0, -18.0, 0.0, 18.0, 36.0):
             rm.box((sgn * 11.8, py, 2.2), (1.8, 1.8, 4.4), taper_top=(0.82, 0.82), mat_idx=1)
         for py0, py1 in ((-36.0, -18.0), (-18.0, 0.0), (0.0, 18.0), (18.0, 36.0)):
             rm.chain((sgn * 11.8, py0, 3.6), (sgn * 11.8, py1, 3.6), links=5, width=0.55, tube_r=0.11, mat_idx=1)
-    # Giant overhanging north slag-pour crucible spout landmark (Y=+40..+48, well north of northGate!)
+    # Overhanging North slag-pour crucible spout + twin iron chain hoists
     lm = MeshBuilder()
-    lm.box((0.0, 44.2, 13.0), (18.0, 7.6, 26.0), taper_top=(0.84, 0.86), mat_idx=0)
-    lm.loft([_make_ring((0.0, 40.4, 16.5), 3.4, 3.4, 8), _make_ring((0.0, 40.4, 21.5), 4.6, 4.6, 8)], mat_idx=1)
+    lm.box((0.0, 44.2, 13.5), (19.0, 7.8, 27.0), taper_top=(0.84, 0.86), mat_idx=0)
+    lm.loft([_make_ring((0.0, 40.4, 16.5), 3.6, 3.6, 10), _make_ring((0.0, 40.4, 21.8), 4.9, 4.9, 10)], mat_idx=1)
     lm.box((0.0, 37.8, 18.0), (4.8, 5.2, 2.2), rot=(-0.22, 0.0, 0.0), mat_idx=1)
     lm.tube([(0.0, 36.0, 17.5), (0.0, 36.0, 10.0), (0.0, 36.0, 2.5)], [1.1, 0.9, 0.75], segs=6, mat_idx=2)
-    lm.verts = [(v[0], v[1], max(0.0, v[2])) for v in lm.verts]
-    _add_sconces(rm, hw, (-24.0, 0.0, 24.0), z=12.0)
+    for sgn in (-1.0, 1.0):
+        lm.chain((sgn * 5.2, 40.4, 26.8), (sgn * 4.4, 40.4, 21.2), links=3, width=0.75, tube_r=0.14, mat_idx=1)
+    lm.ground_z()
+    _add_sconces(rm, [(-hw + 0.5, y, 0.0) for y in (-24.0, 0.0, 24.0)] + [(hw - 0.5, y, math.pi) for y in (-24.0, 0.0, 24.0)], z=12.0)
 
+    # Airtight riveted iron-plate barrel roof (mat_idx=4, bottom Z=27.2 < wall top Z=30.0!)
     rf = MeshBuilder()
+    rf.box((0.0, 0.0, 28.4), (w + 9.0, d + 9.0, 2.4), mat_idx=4)
     for ry in (-32.0, -8.0, 16.0, 36.0):
-        rf.tube([(-hw, ry, 23.0), (-14.0, ry, 27.6), (0.0, ry, 29.0), (14.0, ry, 27.6), (hw, ry, 23.0)], [1.4, 1.5, 1.8, 1.5, 1.4], segs=6, mat_idx=1)
-    rf.box((0.0, 0.0, 29.6), (w + 6.0, d + 6.0, 2.0), mat_idx=0)
+        rf.tube([(-hw, ry, 23.0), (-14.0, ry, 26.8), (0.0, ry, 27.6), (14.0, ry, 26.8), (hw, ry, 23.0)], [1.4, 1.5, 1.8, 1.5, 1.4], segs=6, mat_idx=1)
     return {"Floor": fl, "ShellAndRails": rm, "NorthSlagSpout": lm}, {"BridgeVault": rf}
 
 
-# --------------------------- Room 2: Kiln Stair Hall (70x94x30) ---------------------------
+# --------------------------- Room 2: Kiln Stair Hall (70x94x32 — Enriched Belfry Bell) ---------------------------
 
 def _build_kiln_stair_hall() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
-    w, d, h = 70.0, 94.0, 30.0
-    hw, hd = w * 0.5, d * 0.5
+    w, d, h = 70.0, 94.0, 32.0
+    hw = w * 0.5
     fl = MeshBuilder()
-    fl.box((0.0, 0.0, -1.0), (w + 4.0, d + 4.0, 2.0), mat_idx=0)
-    # Raised north furnace terrace (Y in [+14, +47], top Z = +4.0)
-    fl.box((0.0, 30.5, 2.0), (w + 2.0, 33.0, 4.0), mat_idx=0)
-    # Center wide gentle ramp (18W x 14D, Y in [0, +14]) + two flank ramps (14W) — solid base z=-0.5, matte stone only!
+    fl.box((0.0, 0.0, -1.0), (w + 6.0, d + 6.0, 2.0), mat_idx=3)
+    fl.box((0.0, 30.5, 2.0), (w + 2.0, 33.0, 4.0), mat_idx=3)
     for rx in (-18.0, 0.0, 18.0):
-        bot_l = (rx - 7.0, 0.0, 0.0)
-        bot_r = (rx + 7.0, 0.0, 0.0)
-        top_r = (rx + 7.0, 14.0, 4.0)
-        top_l = (rx - 7.0, 14.0, 4.0)
         fl.loft([
             [(rx - 7.0, 0.0, -0.5), (rx + 7.0, 0.0, -0.5), (rx + 7.0, 14.0, -0.5), (rx - 7.0, 14.0, -0.5)],
-            [bot_l, bot_r, top_r, top_l],
+            [(rx - 7.0, 0.0, 0.0), (rx + 7.0, 0.0, 0.0), (rx + 7.0, 14.0, 4.0), (rx - 7.0, 14.0, 4.0)],
         ], mat_idx=1)
 
     rm = MeshBuilder()
     _add_walls_and_gate(rm, w, d, h)
-    # Flanking terrace archway piers (strictly outside X in [-11, +11] center corridor!)
     for sgn in (-1.0, 1.0):
         rm.box((sgn * 26.0, 14.0, 15.0), (4.6, 4.6, 30.0), taper_top=(0.86, 0.86), mat_idx=1)
         rm.box((sgn * 26.0, -18.0, 14.0), (4.6, 4.6, 28.0), taper_top=(0.86, 0.86), mat_idx=1)
-    # North hanging belfry bell centerpiece above terrace (Y=+42, Z=8..26)
+        # Flanking terrace brazier plinths
+        rm.box((sgn * 20.0, 18.0, 5.6), (3.4, 3.4, 3.2), taper_top=(0.80, 0.80), mat_idx=1)
+        rm.loft([_make_ring((sgn * 20.0, 18.0, 7.2), 1.4, 1.4, 6), _make_ring((sgn * 20.0, 18.0, 8.6), 0.35, 0.35, 6)], mat_idx=2)
+    # Rich north belfry bell centerpiece: timber/iron yoke, colossal bell, inner clapper, twin chains, hearth arch!
     lm = MeshBuilder()
-    lm.box((0.0, 44.0, 15.0), (22.0, 6.4, 22.0), taper_top=(0.88, 0.88), mat_idx=0)
-    lm.loft([_make_ring((0.0, 40.6, 13.0), 4.8, 4.8, 10), _make_ring((0.0, 40.6, 17.5), 3.4, 3.4, 10), _make_ring((0.0, 40.6, 21.5), 1.8, 1.8, 10)], mat_idx=1)
-    lm.chain((0.0, 40.6, 29.0), (0.0, 40.6, 21.5), links=4, width=0.9, tube_r=0.18, mat_idx=1)
-    lm.verts = [(v[0], v[1], max(0.0, v[2])) for v in lm.verts]
-    _add_sconces(rm, hw, (-26.0, -6.0, 26.0), z=12.5)
+    lm.box((0.0, 44.0, 16.0), (24.0, 6.8, 24.0), taper_top=(0.88, 0.88), mat_idx=0)
+    for sgn in (-1.0, 1.0):
+        lm.box((sgn * 9.5, 40.6, 15.0), (2.4, 2.8, 22.0), taper_top=(0.82, 0.86), mat_idx=1)
+        lm.chain((sgn * 7.2, 40.6, 26.2), (sgn * 6.4, 40.6, 14.8), links=5, width=0.8, tube_r=0.14, mat_idx=1)
+    lm.box((0.0, 40.6, 24.2), (18.8, 2.6, 2.2), mat_idx=1)
+    lm.loft([
+        _make_ring((0.0, 40.6, 12.2), 5.4, 5.4, 12),
+        _make_ring((0.0, 40.6, 14.2), 4.0, 4.0, 12),
+        _make_ring((0.0, 40.6, 18.6), 3.3, 3.3, 12),
+        _make_ring((0.0, 40.6, 22.8), 1.9, 1.9, 12),
+    ], mat_idx=1)
+    lm.torus((0.0, 40.6, 12.2), 5.4, 0.42, major_segs=14, minor_segs=4, mat_idx=1)
+    lm.tube([(0.0, 40.6, 18.2), (0.0, 40.6, 10.6)], [0.44, 0.65], segs=6, mat_idx=1)
+    lm.box((0.0, 40.6, 4.6), (14.0, 5.4, 1.6), taper_top=(0.90, 0.86), mat_idx=1)
+    lm.ground_z()
+    _add_sconces(rm, [(-hw + 0.5, y, 0.0) for y in (-26.0, -6.0, 26.0)] + [(hw - 0.5, y, math.pi) for y in (-26.0, -6.0, 26.0)], z=12.5)
 
     rf = MeshBuilder()
+    rf.box((0.0, 0.0, 30.6), (w + 9.0, d + 9.0, 2.4), mat_idx=4)
     for ry in (-30.0, -4.0, 22.0):
-        rf.tube([(-hw, ry, 25.0), (-20.0, ry, 29.6), (0.0, ry, 31.2), (20.0, ry, 29.6), (hw, ry, 25.0)], [1.5, 1.6, 1.9, 1.6, 1.5], segs=6, mat_idx=1)
-    rf.box((0.0, 0.0, 31.8), (w + 6.0, d + 6.0, 2.0), mat_idx=0)
+        rf.tube([(-hw, ry, 25.0), (-20.0, ry, 28.6), (0.0, ry, 29.6), (20.0, ry, 28.6), (hw, ry, 25.0)], [1.5, 1.6, 1.9, 1.6, 1.5], segs=6, mat_idx=1)
     return {"FloorAndTerrace": fl, "ShellAndPiers": rm, "NorthBelfryBell": lm}, {"StairVault": rf}
 
 
-# --------------------------- Room 3: Ash Well Rotunda (84x84x30) ---------------------------
+# --------------------------- Room 3: Ash Well Rotunda (TRUE 16-SIDED ROUND — Airtight Dome!) ---------------------------
 
 def _build_ash_well_rotunda() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
-    w, d, h = 84.0, 84.0, 30.0
-    hw = w * 0.5
+    R, h = 43.0, 32.0
     fl = MeshBuilder()
-    fl.box((0.0, 0.0, -1.0), (w + 4.0, d + 4.0, 2.0), mat_idx=0)
-    # Flush sealed matte iron center grating (ZERO emissives, zero glow warning marks!)
-    fl.torus((0.0, 0.0, 0.08), 11.5, 0.45, major_segs=16, minor_segs=4, mat_idx=1)
+    fl.loft([_make_ring((0.0, 0.0, -2.0), R + 6.0, R + 6.0, 24), _make_ring((0.0, 0.0, 0.0), R + 6.0, R + 6.0, 24)], mat_idx=3)
+    # Flush sealed matte iron radial grate (ZERO emissives!)
+    fl.torus((0.0, 0.0, 0.08), 11.8, 0.48, major_segs=18, minor_segs=4, mat_idx=1)
+    fl.torus((0.0, 0.0, 0.06), 6.4, 0.34, major_segs=14, minor_segs=4, mat_idx=1)
     for k in range(4):
-        a = k * math.pi * 0.25
-        fl.box((0.0, 0.0, 0.04), (22.4, 0.75, 0.14), rot=(0.0, 0.0, a), mat_idx=1)
+        fl.box((0.0, 0.0, 0.04), (23.2, 0.72, 0.14), rot=(0.0, 0.0, k * math.pi * 0.25), mat_idx=1)
 
     rm = MeshBuilder()
-    _add_walls_and_gate(rm, w, d, h)
-    # 8 octagonal colonnade piers ringing the well at r = 30.0 (walkable center 54+ studs!)
-    for k in range(8):
-        a = math.pi * 0.125 + k * math.pi * 0.25
-        px, py = 30.0 * math.cos(a), 30.0 * math.sin(a)
-        rm.box((px, py, 1.4), (4.6, 4.6, 2.8), taper_top=(0.86, 0.86), mat_idx=1)
-        rm.loft([_make_ring((px, py, 2.8), 1.75, 1.75, 8), _make_ring((px, py, 25.0), 1.45, 1.45, 8)], mat_idx=0)
-        rm.torus((px, py, 24.8), 2.0, 0.34, major_segs=8, minor_segs=4, mat_idx=1)
-    _add_sconces(rm, hw, (-22.0, 0.0, 22.0), z=12.0)
+    seg_w = 2.0 * R * math.tan(math.pi / 16.0) + 1.8
+    for i in range(16):
+        ang = (2.0 * math.pi * i) / 16.0
+        cx, cy = R * math.cos(ang), R * math.sin(ang)
+        tan_ang = ang + math.pi * 0.5
+        if i == 12:  # South gate at (0, -R)
+            for sgn in (-1.0, 1.0):
+                rm.box((sgn * 8.2, -R, h * 0.5), (4.8, 4.0, h), mat_idx=0)
+                rm.box((sgn * 6.4, -R + 0.6, 7.0), (2.0, 3.6, 14.0), mat_idx=1)
+            rm.box((0.0, -R, 14.0 + (h - 14.0) * 0.5), (12.8, 4.2, h - 14.0), mat_idx=0)
+            rm.tube([(-6.4, -R + 1.4, 13.6), (-3.6, -R + 1.4, 16.4), (0.0, -R + 1.4, 17.8), (3.6, -R + 1.4, 16.4), (6.4, -R + 1.4, 13.6)], [1.0, 0.95, 1.1, 0.95, 1.0], segs=6, mat_idx=1)
+        else:
+            rm.box((cx, cy, h * 0.5), (seg_w, 4.0, h), rot=(0.0, 0.0, tan_ang), mat_idx=0)
+        # Inner ring stone colonnade pilasters every 2nd wall (r=31.0 keeps 56+ stud center open!)
+        if i % 2 == 1:
+            px, py = 31.0 * math.cos(ang), 31.0 * math.sin(ang)
+            rm.box((px, py, 1.4), (4.6, 4.6, 2.8), rot=(0.0, 0.0, ang), taper_top=(0.86, 0.86), mat_idx=1)
+            rm.loft([_make_ring((px, py, 2.8), 1.75, 1.75, 8), _make_ring((px, py, 27.6), 1.45, 1.45, 8)], mat_idx=0)
+            rm.torus((px, py, 27.2), 2.05, 0.36, major_segs=8, minor_segs=4, mat_idx=1)
+    _add_sconces(rm, [(R * 0.92 * math.cos(a), R * 0.92 * math.sin(a), a + math.pi) for a in (0.4, 1.9, 3.5, 5.0)], z=12.0)
 
+    # Airtight domed iron-plate roof (mat_idx=4, bottom Z=29.2 < wall top Z=32.0, radius R+4=47 covers wall max XY!)
     rf = MeshBuilder()
-    rf.torus((0.0, 0.0, 27.6), 30.0, 1.35, major_segs=16, minor_segs=5, mat_idx=1)
-    rf.torus((0.0, 0.0, 30.2), 14.0, 1.0, major_segs=14, minor_segs=5, mat_idx=1)
-    # Suspended 4-chain ash chandelier high over sealed well
-    rf.torus((0.0, 0.0, 21.8), 5.6, 0.58, major_segs=12, minor_segs=4, mat_idx=1)
+    rf.loft([
+        _make_ring((0.0, 0.0, 29.2), R + 5.0, R + 5.0, 24),
+        _make_ring((0.0, 0.0, 35.0), R * 0.72, R * 0.72, 24),
+        _make_ring((0.0, 0.0, 39.2), R * 0.32, R * 0.32, 24),
+    ], mat_idx=4)
+    rf.torus((0.0, 0.0, 28.4), 31.0, 1.35, major_segs=18, minor_segs=5, mat_idx=1)
+    rf.torus((0.0, 0.0, 21.8), 6.2, 0.62, major_segs=14, minor_segs=4, mat_idx=1)
     for k in range(4):
         a = k * math.pi * 0.5
-        rf.chain((8.0 * math.cos(a), 8.0 * math.sin(a), 29.8), (5.6 * math.cos(a), 5.6 * math.sin(a), 22.2), links=4, width=0.6, tube_r=0.12, mat_idx=1)
-    for sgn in (-1.0, 1.0):
-        rf.box((sgn * 28.0, 0.0, 31.6), (30.0, d + 4.0, 2.0), mat_idx=0)
-        rf.box((0.0, sgn * 28.0, 31.6), (30.0, 30.0, 2.0), mat_idx=0)
+        rf.chain((8.2 * math.cos(a), 8.2 * math.sin(a), 32.8), (6.2 * math.cos(a), 6.2 * math.sin(a), 22.4), links=5, width=0.65, tube_r=0.13, mat_idx=1)
     return {"Floor": fl, "ShellAndRingPiers": rm}, {"CupolaAndChandelier": rf}
 
 
-# --------------------------- Room 4: Broken Kiln Roof (78x88x30) ---------------------------
+# --------------------------- Room 4: Broken Kiln Roof (78x88x32 — Framed Sky-Slit & Fallen Crane) ---------------------------
 
 def _build_broken_kiln_roof() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
-    w, d, h = 78.0, 88.0, 30.0
+    w, d, h = 78.0, 88.0, 32.0
     hw = w * 0.5
     fl = MeshBuilder()
-    fl.box((0.0, 0.0, -1.0), (w + 4.0, d + 4.0, 2.0), mat_idx=0)
+    fl.box((0.0, 0.0, -1.0), (w + 6.0, d + 6.0, 2.0), mat_idx=3)
 
     rm = MeshBuilder()
     _add_walls_and_gate(rm, w, d, h)
-    # Fallen tilted crane counterweight landmark tucked cleanly in NW bay (X in [-36, -20], Y in [+18, +34])
+    # Fallen tilted crane + iron ingot slag-pot + broken chain rubble tucked cleanly NW (outside X in [-5, +5]!)
     lm = MeshBuilder()
     lm.box((-27.5, 25.0, 3.2), (10.5, 8.2, 6.4), rot=(0.14, 0.22, -0.35), taper_top=(0.86, 0.88), mat_idx=1)
-    lm.tube([(-32.0, 28.0, 5.2), (-23.0, 21.0, 11.4), (-16.5, 16.5, 15.2)], [1.1, 0.9, 0.72], segs=6, mat_idx=1)
-    lm.chain((-21.0, 19.5, 12.2), (-21.0, 19.5, 4.2), links=4, width=0.65, tube_r=0.13, mat_idx=1)
-    lm_min_z = min(v[2] for v in lm.verts)
-    if abs(lm_min_z) > 1e-6:
-        lm.verts = [(v[0], v[1], v[2] - lm_min_z) for v in lm.verts]
-    # Counterweight balance stone rubble on SE corner
-    rm.box((29.0, -28.0, 2.0), (8.0, 7.0, 4.0), rot=(0.0, 0.0, 0.4), taper_top=(0.76, 0.78), mat_idx=0)
-    _add_sconces(rm, hw, (-22.0, 4.0, 26.0), z=12.0)
+    lm.tube([(-32.0, 28.0, 5.2), (-23.0, 21.0, 11.4), (-15.5, 15.8, 15.8)], [1.15, 0.92, 0.72], segs=6, mat_idx=1)
+    lm.chain((-20.5, 19.2, 12.6), (-20.5, 19.2, 4.4), links=4, width=0.65, tube_r=0.13, mat_idx=1)
+    lm.loft([_make_ring((-20.5, 19.2, 1.2), 2.4, 2.4, 8, rot=(0.26, -0.18, 0.0)), _make_ring((-20.5, 19.2, 4.2), 3.1, 3.1, 8, rot=(0.26, -0.18, 0.0))], mat_idx=1)
+    lm.ground_z()
+    # SE fallen girder & stone rubble (outside center corridor!)
+    rm.box((29.0, -28.0, 2.0), (8.6, 7.2, 4.0), rot=(0.0, 0.0, 0.4), taper_top=(0.76, 0.78), mat_idx=0)
+    rm.box((26.0, -23.0, 4.8), (12.0, 1.4, 1.4), rot=(0.18, -0.32, 0.62), mat_idx=1)
+    _add_sconces(rm, [(-hw + 0.5, y, 0.0) for y in (-22.0, 4.0, 26.0)] + [(hw - 0.5, y, math.pi) for y in (-22.0, 4.0, 26.0)], z=12.0)
 
+    # Shattered iron-plate side roof slabs + north/south headers (mat_idx=4, bottom Z=29.2 < wall top Z=32.0!) framing intentional sky-slit
     rf = MeshBuilder()
-    # Fractured asymmetric roof ribs framing jagged open sky-slit overhead
-    for ry in (-28.0, -8.0, 12.0, 30.0):
-        rf.tube([(-hw, ry, 25.0), (-22.0, ry, 29.4), (-9.0, ry, 30.6)], [1.5, 1.4, 1.1], segs=6, mat_idx=1)
-        rf.tube([(hw, ry, 25.0), (24.0, ry, 29.2), (12.0 if ry > 0 else 6.0, ry, 30.4)], [1.5, 1.4, 1.1], segs=6, mat_idx=1)
     for sgn in (-1.0, 1.0):
-        rf.box((sgn * 26.5, 0.0, 31.2), (28.0, d + 4.0, 2.0), mat_idx=0)
+        rf.box((sgn * 27.5, 0.0, 30.4), (32.0, d + 9.4, 2.4), mat_idx=4)
+        rf.box((0.0, sgn * 43.2, 30.4), (26.0, 11.0, 2.4), mat_idx=4)
+    for ry in (-28.0, -8.0, 12.0, 30.0):
+        rf.tube([(-hw, ry, 25.0), (-22.0, ry, 28.8), (-9.0, ry, 30.0)], [1.5, 1.4, 1.1], segs=6, mat_idx=1)
+        rf.tube([(hw, ry, 25.0), (24.0, ry, 28.8), (12.0 if ry > 0 else 6.0, ry, 29.8)], [1.5, 1.4, 1.1], segs=6, mat_idx=1)
     return {"Floor": fl, "ShellAndRubble": rm, "FallenCraneLandmark": lm}, {"BrokenVault": rf}
 
 
@@ -415,6 +426,7 @@ class RoomSpec:
     width: float
     depth: float
     height: float
+    intentional_sky_slit: bool
     palette: dict[str, str]
     collision_proxies: tuple[tuple[str, Vec3, Vec3], ...]
     lights: tuple[dict[str, Any], ...]
@@ -424,18 +436,18 @@ class RoomSpec:
 def _wall_proxies(w: float, d: float, h: float) -> tuple[tuple[str, Vec3, Vec3], ...]:
     hw, hd, ww = w * 0.5, d * 0.5, w * 0.5 - 6.0
     return (
-        ("Proxy_NorthWall", (0.0, hd + 1.5, h * 0.5), (w + 6.0, 3.0, h)),
-        ("Proxy_WestWall", (-hw - 1.5, 0.0, h * 0.5), (3.0, d + 2.0, h)),
-        ("Proxy_EastWall", (hw + 1.5, 0.0, h * 0.5), (3.0, d + 2.0, h)),
-        ("Proxy_SouthWallW", (-6.0 - ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.0, 3.0, h)),
-        ("Proxy_SouthWallE", (6.0 + ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.0, 3.0, h)),
-        ("Proxy_SouthGateLintel", (0.0, -hd - 1.5, 14.0 + (h - 14.0) * 0.5), (12.4, 3.2, h - 14.0)),
+        ("Proxy_NorthWall", (0.0, hd + 1.5, h * 0.5), (w + 6.4, 3.2, h)),
+        ("Proxy_WestWall", (-hw - 1.5, 0.0, h * 0.5), (3.2, d + 2.4, h)),
+        ("Proxy_EastWall", (hw + 1.5, 0.0, h * 0.5), (3.2, d + 2.4, h)),
+        ("Proxy_SouthWallW", (-6.0 - ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.2, 3.2, h)),
+        ("Proxy_SouthWallE", (6.0 + ww * 0.5, -hd - 1.5, h * 0.5), (ww + 3.2, 3.2, h)),
+        ("Proxy_SouthGateLintel", (0.0, -hd - 1.5, 14.0 + (h - 14.0) * 0.5), (12.4, 3.4, h - 14.0)),
     )
 
 
 def _std_lights(accent: str) -> tuple[dict[str, Any], ...]:
     return (
-        {"name": "Key_Shaft", "type": "SPOT", "shadowed": True, "color": accent, "energy": 5800.0, "positionBlender": [0.0, 12.0, 25.0]},
+        {"name": "Key_Shaft", "type": "SPOT", "shadowed": True, "color": accent, "energy": 5800.0, "positionBlender": [0.0, 12.0, 26.0]},
         {"name": "Fill_SW", "type": "POINT", "shadowed": False, "color": "#C99672", "energy": 850.0, "positionBlender": [-22.0, -24.0, 14.0]},
         {"name": "Fill_SE", "type": "POINT", "shadowed": False, "color": "#C99672", "energy": 850.0, "positionBlender": [22.0, -24.0, 14.0]},
         {"name": "Rim_NW", "type": "POINT", "shadowed": False, "color": "#D97543", "energy": 950.0, "positionBlender": [-20.0, 26.0, 16.0]},
@@ -446,32 +458,36 @@ def _std_lights(accent: str) -> tuple[dict[str, Any], ...]:
 ROOM_SPECS: dict[str, RoomSpec] = {
     "f6_25_slag_bridge": RoomSpec(
         "f6_25_slag_bridge", "Forgotten Depths — Slag Trench Bridge", "Bridge",
-        52.0, 96.0, 28.0, {"main": "#625C61", "trim": "#947E70", "accent": "#D96634"},
-        (("Proxy_BridgeFloor", (0.0, 0.0, -1.0), (22.0, 100.0, 2.0)), ("Proxy_GuardW", (-11.8, 0.0, 2.2), (1.8, 92.0, 4.4)), ("Proxy_GuardE", (11.8, 0.0, 2.2), (1.8, 92.0, 4.4)), ("Proxy_NorthSpout", (0.0, 44.2, 13.0), (18.0, 7.6, 26.0))) + _wall_proxies(52.0, 96.0, 28.0),
+        52.0, 96.0, 30.0, False,
+        {"main": "#625C61", "trim": "#947E70", "floor": "#6D676E", "roof": "#4D4648", "accent": "#D96634"},
+        (("Proxy_BridgeFloor", (0.0, 0.0, -1.0), (22.0, 100.0, 2.0)), ("Proxy_GuardW", (-11.8, 0.0, 2.2), (1.8, 92.0, 4.4)), ("Proxy_GuardE", (11.8, 0.0, 2.2), (1.8, 92.0, 4.4)), ("Proxy_NorthSpout", (0.0, 44.2, 13.5), (19.0, 7.8, 27.0))) + _wall_proxies(52.0, 96.0, 30.0),
         _std_lights("#E69265"), _build_slag_bridge,
     ),
     "f6_25_kiln_stair_hall": RoomSpec(
         "f6_25_kiln_stair_hall", "Forgotten Depths — Kiln Stair & Belfry Hall", "StairHall",
-        70.0, 94.0, 30.0, {"main": "#5F5A64", "trim": "#998779", "accent": "#CE6838"},
-        (("Proxy_Floor", (0.0, 0.0, -1.0), (74.0, 98.0, 2.0)), ("Proxy_NorthTerrace", (0.0, 30.5, 2.0), (72.0, 33.0, 4.0)), ("Proxy_PierNW", (-26.0, 14.0, 15.0), (4.6, 4.6, 30.0)), ("Proxy_PierNE", (26.0, 14.0, 15.0), (4.6, 4.6, 30.0)), ("Proxy_PierSW", (-26.0, -18.0, 14.0), (4.6, 4.6, 28.0)), ("Proxy_PierSE", (26.0, -18.0, 14.0), (4.6, 4.6, 28.0)), ("Proxy_NorthBellWall", (0.0, 44.0, 15.0), (22.0, 6.4, 22.0))) + _wall_proxies(70.0, 94.0, 30.0),
+        70.0, 94.0, 32.0, False,
+        {"main": "#5F5A64", "trim": "#998779", "floor": "#6C666E", "roof": "#4A454C", "accent": "#CE6838"},
+        (("Proxy_Floor", (0.0, 0.0, -1.0), (76.0, 100.0, 2.0)), ("Proxy_NorthTerrace", (0.0, 30.5, 2.0), (72.0, 33.0, 4.0)), ("Proxy_PierNW", (-26.0, 14.0, 15.0), (4.6, 4.6, 30.0)), ("Proxy_PierNE", (26.0, 14.0, 15.0), (4.6, 4.6, 30.0)), ("Proxy_PierSW", (-26.0, -18.0, 14.0), (4.6, 4.6, 28.0)), ("Proxy_PierSE", (26.0, -18.0, 14.0), (4.6, 4.6, 28.0)), ("Proxy_NorthBellWall", (0.0, 44.0, 16.0), (24.0, 6.8, 24.0))) + _wall_proxies(70.0, 94.0, 32.0),
         _std_lights("#E3966C"), _build_kiln_stair_hall,
     ),
     "f6_25_ash_well_rotunda": RoomSpec(
-        "f6_25_ash_well_rotunda", "Forgotten Depths — Ash Well Rotunda", "RoundWell",
-        84.0, 84.0, 30.0, {"main": "#66616A", "trim": "#988D82", "accent": "#C96A3B"},
-        (("Proxy_Floor", (0.0, 0.0, -1.0), (88.0, 88.0, 2.0)),) + tuple((f"Proxy_RingPier{k}", (round(30.0 * math.cos(math.pi * 0.125 + k * math.pi * 0.25), 2), round(30.0 * math.sin(math.pi * 0.125 + k * math.pi * 0.25), 2), 14.0), (3.8, 3.8, 28.0)) for k in range(8)) + _wall_proxies(84.0, 84.0, 30.0),
+        "f6_25_ash_well_rotunda", "Forgotten Depths — Ash Well Rotunda", "Round16Well",
+        86.0, 86.0, 32.0, False,
+        {"main": "#66616A", "trim": "#988D82", "floor": "#706B74", "roof": "#4C4750", "accent": "#C96A3B"},
+        (("Proxy_Floor", (0.0, 0.0, -1.0), (96.0, 96.0, 2.0)),) + tuple((f"Proxy_RingPier{k}", (round(31.0 * math.cos((2.0 * math.pi * (k * 2 + 1)) / 16.0), 2), round(31.0 * math.sin((2.0 * math.pi * (k * 2 + 1)) / 16.0), 2), 14.0), (3.8, 3.8, 28.0)) for k in range(8)),
         _std_lights("#DF9B78"), _build_ash_well_rotunda,
     ),
     "f6_25_broken_kiln_roof": RoomSpec(
         "f6_25_broken_kiln_roof", "Forgotten Depths — Broken Kiln Roof Hall", "BrokenRoof",
-        78.0, 88.0, 30.0, {"main": "#635E68", "trim": "#968576", "accent": "#D47A4C"},
-        (("Proxy_Floor", (0.0, 0.0, -1.0), (82.0, 92.0, 2.0)), ("Proxy_FallenCrane", (-27.5, 25.0, 3.2), (10.5, 8.2, 6.4)), ("Proxy_SERubble", (29.0, -28.0, 2.0), (8.0, 7.0, 4.0))) + _wall_proxies(78.0, 88.0, 30.0),
+        78.0, 88.0, 32.0, True,
+        {"main": "#635E68", "trim": "#968576", "floor": "#6B656D", "roof": "#4A4448", "accent": "#D47A4C"},
+        (("Proxy_Floor", (0.0, 0.0, -1.0), (84.0, 94.0, 2.0)), ("Proxy_FallenCrane", (-27.5, 25.0, 3.2), (10.5, 8.2, 6.4)), ("Proxy_SERubble", (29.0, -28.0, 2.0), (8.6, 7.2, 4.0))) + _wall_proxies(78.0, 88.0, 32.0),
         _std_lights("#E29B74"), _build_broken_kiln_roof,
     ),
 }
 
 
-# --------------------------- Seamless non-pillowing PBR PNGs ---------------------------
+# --------------------------- Seamless V3 8-PNG PBR textures (4x2 wall, 0.026 irregular floor, riveted roof) ---------------------------
 
 def _hash2(x: int, y: int, seed: int) -> float:
     n = (x * 374761393 + y * 668265263 + seed * 1442695041) & 0xFFFFFFFF
@@ -489,13 +505,9 @@ def _tile_noise(u: float, v: float, freq: int, seed: int) -> float:
 
 
 def _fbm(u: float, v: float, base_freq: int, octaves: int, seed: int) -> float:
-    tot = norm = 0.0
-    amp, freq = 0.5, base_freq
+    tot = norm = 0.0; amp, freq = 0.5, base_freq
     for i in range(octaves):
-        tot += _tile_noise(u, v, freq, seed + i * 31) * amp
-        norm += amp
-        amp *= 0.5
-        freq *= 2
+        tot += _tile_noise(u, v, freq, seed + i * 31) * amp; norm += amp; amp *= 0.5; freq *= 2
     return tot / max(norm, 1e-6)
 
 
@@ -504,47 +516,76 @@ def _clamp_u8(val: float) -> int:
 
 
 def _encode_png_rgb(w: int, h: int, rows: Sequence[bytes]) -> bytes:
-    chunk = lambda ct, d: struct.pack(">I", len(d)) + ct + d + struct.pack(">I", zlib.crc32(ct + d) & 0xFFFFFFFF)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(b"\x00" + r for r in rows), 6)) + chunk(b"IEND", b"")
+    ch = lambda ct, d: struct.pack(">I", len(d)) + ct + d + struct.pack(">I", zlib.crc32(ct + d) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(b"".join(b"\x00" + r for r in rows), 6)) + ch(b"IEND", b"")
 
 
 def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> dict[str, bytes]:
     spec = ROOM_SPECS[room_id]
     c_main, c_trim = hex_to_rgb(spec.palette["main"]), hex_to_rgb(spec.palette["trim"])
+    c_floor, c_roof = hex_to_rgb(spec.palette["floor"]), hex_to_rgb(spec.palette["roof"])
     so = seed + sum(ord(ch) for ch in room_id) * 43
-    rma, rmr, rta, rtr = [], [], [], []
+    rma, rmr, rta, rtr, rfa, rfr, rra, rrr = [], [], [], [], [], [], [], []
+    row_cols = (2, 3, 2, 4)
     for y in range(size):
-        v = y / size
-        ma, mr, ta, tr = bytearray(), bytearray(), bytearray(), bytearray()
+        v = (y + 0.5) / size
+        gy_w = v * 4.0; ri_w = int(math.floor(gy_w)) % 4; fy_w = gy_w - math.floor(gy_w)
+        gy_f = v * 4.0; ri_f = int(math.floor(gy_f)) % 4; fy_f = gy_f - math.floor(gy_f)
+        cols_f = row_cols[ri_f]
+        gy_r = v * 2.0; ri_r = int(math.floor(gy_r)) % 2; fy_r = gy_r - math.floor(gy_r)
+        ma, mr, ta, tr, fa, fr, ra, rr = bytearray(), bytearray(), bytearray(), bytearray(), bytearray(), bytearray(), bytearray(), bytearray()
         for x in range(size):
-            u = x / size
-            n1, n2 = _fbm(u, v, 6, 3, so), _fbm(u, v, 12, 2, so + 73)
-            strata = 0.08 * math.sin(2.0 * math.pi * v * 3.0 + n1 * 1.4) + 0.05 * math.cos(2.0 * math.pi * u * 2.0)
-            sh = 0.90 + (n1 - 0.5) * 0.62 + (n2 - 0.5) * 0.24 + strata
-            ma.extend((_clamp_u8(c_main[0] * sh + 6.0), _clamp_u8(c_main[1] * sh + 6.0), _clamp_u8(c_main[2] * sh + 6.0)))
-            rg0 = _clamp_u8(196 + 88 * (0.5 - n1) + 24 * (0.5 - n2))
-            mr.extend((rg0, rg0, rg0))
-            ts = 0.90 + (n2 - 0.5) * 0.58 + 0.07 * math.sin(2.0 * math.pi * u * 4.0)
+            u = (x + 0.5) / size
+            n1, n2 = _fbm(u, v, 4, 3, so), _fbm(u, v, 16, 2, so + 73)
+            gx_w = u * 2.0 + (0.5 if ri_w % 2 else 0.0); ci_w = int(math.floor(gx_w)) % 2; fx_w = gx_w - math.floor(gx_w)
+            if min(fx_w, 1.0 - fx_w, fy_w, 1.0 - fy_w) < 0.032:
+                ma.extend((24, 22, 26)); mr.extend((246, 246, 246))
+            else:
+                bv = (_hash2(ci_w, ri_w, so + 55) - 0.5) * 28.0
+                ma.extend((_clamp_u8(c_main[0] + bv + (n1 - 0.5) * 20.0), _clamp_u8(c_main[1] + bv + (n1 - 0.5) * 18.0), _clamp_u8(c_main[2] + bv + (n1 - 0.5) * 20.0)))
+                rg0 = _clamp_u8(198 + (n2 - 0.5) * 44.0); mr.extend((rg0, rg0, rg0))
+            br = 0.08 * math.sin(2.0 * math.pi * u * 4.0)
+            ts = 0.92 + (n2 - 0.5) * 0.56 + br
             ta.extend((_clamp_u8(c_trim[0] * ts + 4.0), _clamp_u8(c_trim[1] * ts + 4.0), _clamp_u8(c_trim[2] * ts + 4.0)))
-            rg1 = _clamp_u8(116 + 70 * (0.5 - n2))
-            tr.extend((rg1, rg1, rg1))
+            rg1 = _clamp_u8(112 + 72 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
+            gx_f = u * cols_f + (0.37 if ri_f % 2 else 0.0); ci_f = int(math.floor(gx_f)) % cols_f; fx_f = gx_f - math.floor(gx_f)
+            if min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f) < 0.026:
+                fa.extend((28, 26, 30)); fr.extend((244, 244, 244))
+            else:
+                sv = (_hash2(ci_f, ri_f, so + 99) - 0.5) * 28.0
+                fa.extend((_clamp_u8(c_floor[0] + sv + (n1 - 0.5) * 20.0), _clamp_u8(c_floor[1] + sv + (n1 - 0.5) * 19.0), _clamp_u8(c_floor[2] + sv + (n1 - 0.5) * 21.0)))
+                rgf = _clamp_u8(206 + (n2 - 0.5) * 34.0); fr.extend((rgf, rgf, rgf))
+            gx_r = u * 2.0; ci_r = int(math.floor(gx_r)) % 2; fx_r = gx_r - math.floor(gx_r)
+            seam = min(fx_r, 1.0 - fx_r, fy_r, 1.0 - fy_r) < 0.024
+            rivet = 1.0 if ((abs(fx_r - 0.1) < 0.02 or abs(fx_r - 0.9) < 0.02) and (abs(fy_r - 0.1) < 0.02 or abs(fy_r - 0.9) < 0.02)) else 0.0
+            if seam:
+                ra.extend((20, 18, 22)); rr.extend((230, 230, 230))
+            else:
+                rv = (_hash2(ci_r, ri_r, so + 211) - 0.5) * 18.0 + rivet * 22.0
+                ra.extend((_clamp_u8(c_roof[0] + rv + (n1 - 0.5) * 18.0), _clamp_u8(c_roof[1] + rv + (n1 - 0.5) * 18.0), _clamp_u8(c_roof[2] + rv + (n1 - 0.5) * 20.0)))
+                rgr = _clamp_u8(136 + (n2 - 0.5) * 44.0); rr.extend((rgr, rgr, rgr))
         rma.append(bytes(ma)); rmr.append(bytes(mr)); rta.append(bytes(ta)); rtr.append(bytes(tr))
+        rfa.append(bytes(fa)); rfr.append(bytes(fr)); rra.append(bytes(ra)); rrr.append(bytes(rr))
     return {
         f"{room_id}_main_albedo.png": _encode_png_rgb(size, size, rma),
         f"{room_id}_main_roughness.png": _encode_png_rgb(size, size, rmr),
         f"{room_id}_trim_albedo.png": _encode_png_rgb(size, size, rta),
         f"{room_id}_trim_roughness.png": _encode_png_rgb(size, size, rtr),
+        f"{room_id}_floor_albedo.png": _encode_png_rgb(size, size, rfa),
+        f"{room_id}_floor_roughness.png": _encode_png_rgb(size, size, rfr),
+        f"{room_id}_roof_albedo.png": _encode_png_rgb(size, size, rra),
+        f"{room_id}_roof_roughness.png": _encode_png_rgb(size, size, rrr),
     }
 
 
 def layout_summary(room_id: str) -> dict[str, Any]:
-    spec = ROOM_SPECS[room_id]
-    rm, rf = spec.builder()
+    spec = ROOM_SPECS[room_id]; rm, rf = spec.builder()
     rt, ft = sum(len(m.tris) for m in rm.values()), sum(len(m.tris) for m in rf.values())
     eb, gb = [0.0, -spec.depth * 0.5 + 8.0, 0.0], [0.0, spec.depth * 0.5 - 16.0, 0.0]
     return {
         "assetId": spec.room_id, "displayName": spec.display_name, "realm": "Forgotten Depths (F6-F25)", "shapeTag": spec.shape_tag,
-        "status": "SCULPTED_SPECIAL_ROOM_UNTESTED_IN_BLENDER", "containsFalseSummitReveal": False,
+        "status": "SCULPTED_SPECIAL_ROOM_V3_UNTESTED_IN_BLENDER", "containsFalseSummitReveal": False,
+        "intentionalSkySlit": spec.intentional_sky_slit,
         "widthStuds": spec.width, "depthStuds": spec.depth, "heightStuds": spec.height,
         "minWalkablePathWidth": 10.0, "floorWarningMarks": False, "palette": spec.palette,
         "roomTriangles": rt, "roofTriangles": ft, "builtTriangles": rt + ft, "triangleBudget": 16000,
@@ -557,44 +598,35 @@ def layout_summary(room_id: str) -> dict[str, Any]:
 # --------------------------- Blender 5.3.1 emission ---------------------------
 
 def _hex_rgba(h: str) -> tuple[float, float, float, float]:
-    h = h.lstrip("#")
-    s = [int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    h = h.lstrip("#"); s = [int(h[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
     lin = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
     return (lin(s[0]), lin(s[1]), lin(s[2]), 1.0)
 
 
 def _emit_obj(name: str, mb: MeshBuilder, mats: Sequence[Any], col: Any) -> Any:
-    bm = bmesh.new()
-    bv = [bm.verts.new(v) for v in mb.verts]
+    bm = bmesh.new(); bv = [bm.verts.new(v) for v in mb.verts]
     for (a, b, c), mi in zip(mb.tris, mb.mat_ids):
         try:
-            f = bm.faces.new((bv[a], bv[b], bv[c]))
-            f.material_index = mi
+            f = bm.faces.new((bv[a], bv[b], bv[c])); f.material_index = mi
         except ValueError:
             pass
-    bm.normal_update()
-    uv = bm.loops.layers.uv.verify()
+    bm.normal_update(); uv = bm.loops.layers.uv.verify()
     for f in bm.faces:
         ax, ay, az = abs(f.normal.x), abs(f.normal.y), abs(f.normal.z)
         for loop in f.loops:
             co = loop.vert.co
-            loop[uv].uv = (co.x * 0.08, co.y * 0.08) if (az >= ax and az >= ay) else ((co.y * 0.08, co.z * 0.12) if ax >= ay else (co.x * 0.08, co.z * 0.12))
-    mesh = bpy.data.meshes.new(name)
-    bm.to_mesh(mesh); bm.free()
+            loop[uv].uv = (co.x * 0.08, co.y * 0.08) if (az >= ax and az >= ay) else ((co.y * 0.08, co.z * 0.10) if ax >= ay else (co.x * 0.08, co.z * 0.10))
+    mesh = bpy.data.meshes.new(name); bm.to_mesh(mesh); bm.free()
     for m in mats:
         mesh.materials.append(m)
-    obj = bpy.data.objects.new(name, mesh)
-    col.objects.link(obj)
-    return obj
+    obj = bpy.data.objects.new(name, mesh); col.objects.link(obj); return obj
 
 
 def _generate_one(room_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     if not IN_BLENDER:
         raise RuntimeError("Blender required")
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    spec = ROOM_SPECS[room_id]
-    rd = out_dir / room_id
-    td, ed = rd / "textures", rd / "exports"
+    spec = ROOM_SPECS[room_id]; rd = out_dir / room_id; td, ed = rd / "textures", rd / "exports"
     td.mkdir(parents=True, exist_ok=True); ed.mkdir(parents=True, exist_ok=True)
     pngs = generate_texture_pngs(room_id, 256, seed)
     for fn, d in pngs.items():
@@ -614,7 +646,13 @@ def _generate_one(room_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     bs.inputs["Base Color"].default_value = _hex_rgba(spec.palette["accent"])
     bs.inputs["Emission Color"].default_value = _hex_rgba(spec.palette["accent"])
     bs.inputs["Emission Strength"].default_value = 2.4
-    mats = (tmat(f"{room_id}_main", td / f"{room_id}_main_albedo.png", td / f"{room_id}_main_roughness.png", 0.06), tmat(f"{room_id}_trim", td / f"{room_id}_trim_albedo.png", td / f"{room_id}_trim_roughness.png", 0.36), am)
+    mats = (
+        tmat(f"{room_id}_main", td / f"{room_id}_main_albedo.png", td / f"{room_id}_main_roughness.png", 0.06),
+        tmat(f"{room_id}_trim", td / f"{room_id}_trim_albedo.png", td / f"{room_id}_trim_roughness.png", 0.36),
+        am,
+        tmat(f"{room_id}_floor", td / f"{room_id}_floor_albedo.png", td / f"{room_id}_floor_roughness.png", 0.04),
+        tmat(f"{room_id}_roof", td / f"{room_id}_roof_albedo.png", td / f"{room_id}_roof_roughness.png", 0.28),
+    )
     cr, cf = bpy.data.collections.new("Room"), bpy.data.collections.new("RoofVisual")
     bpy.context.scene.collection.children.link(cr); bpy.context.scene.collection.children.link(cf)
     rm, rf = spec.builder()
@@ -642,11 +680,9 @@ def main() -> None:
     p.add_argument("--out-dir", default="/tmp/ascend-test/art08i_depths_special_rooms")
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--print-layout-json", action="store_true")
-    a = p.parse_args(argv)
-    targets = list(DEFAULT_ROOMS) if a.room == "all" else [a.room]
+    a = p.parse_args(argv); targets = list(DEFAULT_ROOMS) if a.room == "all" else [a.room]
     if a.print_layout_json:
-        print(json.dumps({r: layout_summary(r) for r in targets}, indent=2))
-        return
+        print(json.dumps({r: layout_summary(r) for r in targets}, indent=2)); return
     print(json.dumps({"generated": [_generate_one(r, Path(a.out_dir), a.seed)["assetId"] for r in targets]}, indent=2))
 
 
