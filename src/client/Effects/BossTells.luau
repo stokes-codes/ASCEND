@@ -4,7 +4,7 @@ type Drawing = (act: any) -> ((part: number) -> (), () -> ())
 type Drawings = { [string]: Drawing }
 
 local SECTIONS = 30
-local FLAME_HEIGHT, FLAME_DEPTH = 2.4, 1.1
+local FLAME_HEIGHT, FLAME_DEPTH = 0.7, 0.5
 
 local function make(kit: any, tools: any): (Drawings, Drawings)
     local shapes, effects = kit.shapes, kit.effects
@@ -50,12 +50,10 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
             local flames: { any }, frames: { CFrame } = {}, {}
             for index = 1, SECTIONS do
                 frames[index] = toward(first + (index - 0.5) * step)
-                flames[index] = effects.addPart(scene, Vector3.new(0.2, FLAME_HEIGHT, FLAME_DEPTH), frames[index], if index % 2 == 0 then scene.main else scene.core, 0.35)
-                if index % 3 == 0 then
-                    effects.stream(scene, flames[index], act.grows, 22, {
-                        texture = effects.FIRE, count = 0, size = 2, speed = 4, life = 0.4, rise = 7, spread = 25, direction = Vector3.yAxis,
-                    })
-                end
+                flames[index] = effects.addPart(scene, Vector3.new(0.2, FLAME_HEIGHT, FLAME_DEPTH), frames[index], scene.main, 0.6)
+                effects.stream(scene, flames[index], act.grows, 26, {
+                    texture = effects.FIRE, count = 0, size = 3.4, speed = 5, life = 0.45, rise = 8, spread = 14, direction = Vector3.yAxis,
+                })
             end
             effects.run(scene, act.grows, function(part: number)
                 -- As far as the server's ring, which grows at one speed.
