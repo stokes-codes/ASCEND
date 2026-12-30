@@ -1,0 +1,158 @@
+# ASCEND — 100-Floor World Art Coverage Ledger (`F1–F100`)
+
+> **Owner Directive (`#8229949843`, `2026-12-30T18:03:41Z`):** Maintain an honest, floor-by-floor ledger of distinct room layouts, landmarks, lighting moods, and exact asset readiness — strictly distinguishing **Playable/Uploaded** vs **Blender 5.3.1 Approved** vs **Offline-Validated Only** vs **Queued/Remaining**.
+> - **Owner:** ASCEND Gemini (`ART` / `VFX-01`)
+> - **Branch:** `feature/gemini-tower-100-floor-art-ledger` (based on `main` @ `27e93eab691bef6312d0ec492717846708ad3d8e`)
+> - **Guardrails:** ZERO merges, ZERO unauthorized Creator Hub uploads, ZERO spending, ZERO live deployment, ZERO shared contract changes, ZERO `.luau`/animation edits. **`containsFalseSummitReveal = false`** strictly on ALL F1–F100 rooms, armor, weapons, and landmarks (`true` ONLY on F100 boss `#159`).
+
+---
+
+## 1. Realm Summary & Readiness Matrix
+
+| Realm / Floors | Modular 24-pc Kit & 5 Moods | 4 Distinct Special Rooms | Boss Room | Enemy Roster (35 total F6–F100) | Boss Rig | Equipment (16 V3 Armors + 24 Weapons) | Current State |
+|---|---|---|---|---|---|---|---|
+| **Sanctuary + F1–F5** (`Ashen Entry`) | Standalone bespoke rooms (`#85`, `#103`, `#106`, `#112`, `#115`, `#128`) | N/A (5 unique floors) | F5 `HollowSentinel` (`#109`, `#135`) | `Stalker` (`main`), `AshCantor` (`#102`), `VaultWarden` (`#105`), `HollowSentinel` (`#109`), `Shardling` (`#135`) | `#109` Blender CLEAN | `#137` (3 armor), `#150` (3 swords) | **Uploaded initial F2–F5 set; playable in Studio** |
+| **F6–F25** (`Forgotten Depths`) | **`#172 @ eb1f67d`** — Blender APPROVED | **`#186 @ 8c1f7a9`** (`Bridge`, `StairHall`, `Round16Well`, `BrokenRoof`) — 4,440-ray PASS on V3; V4 re-render pending | **F25 `#184 @ acd1a1f`** (`ChamferedOctagon`, ~3× East ladle) — V4 re-render pending | **14/14 V2 APPROVED** (`#171` LIVE `7a061cf`, `#183 @ c36bf74`, `#185 @ a0a61b7`) | `Cinderlock` `#153 @ 921b0be` (V1, untested in Blender) | `#176 @ f53132e` (4 V3) + `#160`/`#181` (Blender DONE) | **All room/enemy art covered** (`#184`/`#186` V4 pending re-render; `#153` V2 polish queued) |
+| **F26–F50** (`Crimson Abyss`) | **`#173 @ 2972161`** — Blender APPROVED | **`#188 @ 9e97010`** (`LongGallery`, `SunkenBasin`, `DShapedApse`, `CrossTransept`, mirror/glass walls) — **Offline PASS** | **F50 `#184 @ acd1a1f`** (`Round16Rotunda`, mirror/glass walls) — V4 re-render pending | **7/7 V3 APPROVED** (`#187 @ 62ea27f`, pivots frozen!) | `Glasscrown` `#155 @ 2f77c73` (V1, untested in Blender) | `#178 @ da394f7` (4 V3) + `#160`/`#181` (Blender DONE) | **All room/enemy art covered** (`#188` pending first Blender build) |
+| **F51–F75** (`Shattered Realm`) | **`#174 @ a51da48`** — Blender APPROVED | **`ART-08K` (`#189`)** (`SplitCauseway`, `SkewedNave`, `HexWell`, `CloisterCourt`, Voronoi violet-vein walls) — **Publishing** | **F75 `#184 @ acd1a1f`** (`FracturedHexagon`, Voronoi violet-vein walls) — V4 re-render pending | V1 `#167`/`#168` held; **V2 Group 4 queued next** | `Riftmason` `#157 @ d209733` (V1, untested in Blender) | `#179 @ c836ea7` (4 V3) + `#160`/`#181` (Blender DONE) | Rooms built; **7 V2 monsters queued** |
+| **F76–F100** (`Fallen Kingdom`) | **`#175 @ 7b9f49e`** — Blender APPROVED | **`ART-08L` (`#190`)** (`ProcessionalHall`, `SteppedTribunal`, `OvalRotunda`, `TwinWingCourt`, pale fluted marble + gold) — **Publishing** | **F100 `#184 @ acd1a1f`** (`CruciformColonnade`, pale marble + gold, `no reveal`) — V4 re-render pending | V1 `#169`/`#170` held; **V2 Group 5 queued next** | `The Uncrowned` `#159 @ e2ed2ad` (V1, `reveal=true`, untested in Blender) | `#180 @ b7d5ef6` (4 V3, `no reveal`) + `#160`/`#181` (Blender DONE) | Rooms built; **7 V2 monsters queued** |
+
+**Shared Landmarks (`#182 @ 7401d5b`, Blender 5.3.1 confirmed):** 9 realm landmark themes (`<= 6.39D`, `containsFalseSummitReveal=false`).
+
+**Legend:** `PLAYABLE` = uploaded/integrated in Studio · `BLENDER-OK` = built & approved in Blender 5.3.1 · `OFFLINE-PASS` = pure-Python validated, awaiting Blender 5.3.1 · `HELD-V1` = V1 draft awaiting V2 sculpt pass.
+
+---
+
+## 2. Floor-by-Floor Coverage Map (`F1–F100`)
+
+### Sanctuary & Floors 1–5 (`Ashen Entry`)
+| Floor | Room Layout / Shape | Landmark / Centerpiece | Wall Style | Lighting Mood | Assets / PRs | Status |
+|---:|---|---|---|---|---|---|
+| `F1` | `main` (`#85` roof) | Starter Ashen Arena | Weathered ashlar | Cool slate-ember | `main`, `#95`/`#97` | **PLAYABLE** |
+| `F2` | `Muted Nave` (`#103`) | Arched choir ramp | Cut slate ashlar | Muted dusk | `#103 @ 50942d2`, `#102` | **PLAYABLE** (uploaded) |
+| `F3` | `Reliquary Span` (`#106`) | Twin-rail reliquary bridge | Iron-trimmed stone | Cold gallery | `#106 @ 3feccc1`, `#105` | **PLAYABLE** (10-mesh delta queued) |
+| `F4` | `Hollow Choir` (`#112`) | Tiered choir galleries | Vaulted grey stone | Choir shafts | `#112 @ ed36c3b` | **PLAYABLE** (10-mesh delta queued) |
+| `F5` | `Sentinel Well` (`#115`) | Sunken well + boss arena | Iron-ring ashlar | Pale blue-slate | `#115 @ 05b6768`, `#109`, `#135` | **PLAYABLE** (10-mesh delta queued) |
+
+### Floors 6–25 (`Forgotten Depths` — `4×2` brick, half-width `0.016` stone-colored joints, **#172 kit** + **#186 rooms** + **#182 landmarks**)
+| Floor | Primary Layout / Room Assignment | Landmark Anchor | Lighting Mood (`#172`) | Status |
+|---:|---|---|---|---|
+| `F6` | Modular Foundry Hall (`#172`) | Furnace Grate | `EmberHearth` | `BLENDER-OK` (enemies `#171` LIVE / `#183`/`#185` APPROVED) |
+| `F7` | `f6_25_slag_bridge` (`Bridge`, `#186`) | North Slag-Pour Spout | `SlagGlow` | `OFFLINE-PASS` (V4 re-render pending; V3 4,440-ray PASS) |
+| `F8` | Modular Smelter Bay (`#172`) | Smelter Stack (`#182`) | `AshDusk` | `BLENDER-OK` |
+| `F9` | `f6_25_kiln_stair_hall` (`StairHall`, `#186`) | Framed Belfry Bell | `KilnDraft` | `OFFLINE-PASS` (V4 re-render pending; V3 4,440-ray PASS) |
+| `F10` | Modular Crucible Gallery (`#172`) | Iron Tongs Rack | `CinderSmoke` | `BLENDER-OK` |
+| `F11` | `f6_25_ash_well_rotunda` (`Round16Well`, `#186`) | Flush Radial Ash Grate | `EmberHearth` | `OFFLINE-PASS` (V4 re-render pending; V3 4,440-ray PASS) |
+| `F12` | Modular Chain Crossing (`#172`) | Chained Brazier Arch | `SlagGlow` | `BLENDER-OK` |
+| `F13` | `f6_25_broken_kiln_roof` (`BrokenRoof`, `#186`) | `NorthRuinedKiln` + ~2.2× NW Crane | `KilnDraft` | `OFFLINE-PASS` (V4 re-render pending; V3 4,440-ray PASS) |
+| `F14` | Modular Boiler Vault (`#172`) | Ash Cistern (`#182`) | `AshDusk` | `BLENDER-OK` |
+| `F15` | `f6_25_slag_bridge` (variant B, `#186`) | North Slag-Pour Spout | `CinderSmoke` | `OFFLINE-PASS` (V4 re-render pending) |
+| `F16` | Modular Bellows Nave (`#172`) | Forge Anvil | `EmberHearth` | `BLENDER-OK` |
+| `F17` | `f6_25_kiln_stair_hall` (variant B, `#186`) | Framed Belfry Bell | `SlagGlow` | `OFFLINE-PASS` (V4 re-render pending) |
+| `F18` | Modular Flue Cloister (`#172`) | Hanging Chain Bundle | `KilnDraft` | `BLENDER-OK` |
+| `F19` | `f6_25_ash_well_rotunda` (variant B, `#186`) | Domed Ash Chandelier | `AshDusk` | `OFFLINE-PASS` (V4 re-render pending) |
+| `F20` | Modular Ingot Store (`#172`) | Iron Reliquary (`#182`) | `CinderSmoke` | `BLENDER-OK` |
+| `F21` | `f6_25_broken_kiln_roof` (variant B, `#186`) | Framed Sky-Slit & Crane | `EmberHearth` | `OFFLINE-PASS` (V4 re-render pending) |
+| `F22` | Modular Quench Trench (`#172`) | Quench Trough | `SlagGlow` | `BLENDER-OK` |
+| `F23` | `f6_25_slag_bridge` (variant C, `#186`) | Twin Hoist Chains | `KilnDraft` | `OFFLINE-PASS` (V4 re-render pending) |
+| `F24` | Modular Pre-Boss Antechamber (`#172`) | Twin Furnace Gates | `AshDusk` | `BLENDER-OK` |
+| **`F25`** | **`f25_cinderlock_foundry` (`ChamferedOctagon`, `#184`)** | **Blast Furnace + ~3× East Crucible** | **`Key_FoundryOculus`** | `OFFLINE-PASS` (V4 re-render pending; boss `#153` V1) |
+
+### Floors 26–50 (`Crimson Abyss` — tall mirror & smoked-crimson glass panels in silver frames, **#173 kit** + **#188 rooms** + **#182 landmarks**)
+| Floor | Primary Layout / Room Assignment | Landmark Anchor | Lighting Mood (`#173`) | Status |
+|---:|---|---|---|---|
+| `F26` | Modular Mirror Vestibule (`#173`) | Standing Mirror Frame | `RoseShaft` | `BLENDER-OK` (enemies `#187` 7/7 APPROVED!) |
+| `F27` | `f26_50_mirror_gallery` (`LongGallery`, `#188`) | Broken Vanity-Rose Arch | `VelvetGlass` | `OFFLINE-PASS` (pending first Blender build) |
+| `F28` | Modular Prism Arcade (`#173`) | Shard Font (`#182`) | `SilverRefract` | `BLENDER-OK` |
+| `F29` | `f26_50_prism_cistern` (`SunkenBasin`, `#188`) | Prism Chandelier & Shrine | `CrimsonVesper` | `OFFLINE-PASS` |
+| `F30` | Modular Glass Nave (`#173`) | Tall Mirror Panels | `MirrorDusk` | `BLENDER-OK` |
+| `F31` | `f26_50_shard_amphitheater` (`DShapedApse`, `#188`) | Choir Glass Organ Pipes | `RoseShaft` | `OFFLINE-PASS` |
+| `F32` | Modular Lancet Walk (`#173`) | Rose Pane Cluster | `VelvetGlass` | `BLENDER-OK` |
+| `F33` | `f26_50_stained_transept` (`CrossTransept`, `#188`) | Crimson Pendulum Censer | `SilverRefract` | `OFFLINE-PASS` |
+| `F34` | Modular Facet Court (`#173`) | Mirror Reliquary (`#182`) | `CrimsonVesper` | `BLENDER-OK` |
+| `F35` | `f26_50_mirror_gallery` (variant B, `#188`) | Broken Vanity-Rose Arch | `MirrorDusk` | `OFFLINE-PASS` |
+| `F36` | Modular Echo Hall (`#173`) | Tuning Chime Alcove | `RoseShaft` | `BLENDER-OK` |
+| `F37` | `f26_50_prism_cistern` (variant B, `#188`) | Central Crossing Bridge | `VelvetGlass` | `OFFLINE-PASS` |
+| `F38` | Modular Refraction Loft (`#173`) | Silver Muntin Arches | `SilverRefract` | `BLENDER-OK` |
+| `F39` | `f26_50_shard_amphitheater` (variant B, `#188`) | Ribbed Glass Half-Dome | `CrimsonVesper` | `OFFLINE-PASS` |
+| `F40` | Modular Rose Choir (`#173`) | Shattered Glass Altar | `MirrorDusk` | `BLENDER-OK` |
+| `F41` | `f26_50_stained_transept` (variant B, `#188`) | Lancet Arm Wings | `RoseShaft` | `OFFLINE-PASS` |
+| `F42` | Modular Casket Cloister (`#173`) | Faceted Lantern Bays | `VelvetGlass` | `BLENDER-OK` |
+| `F43` | `f26_50_mirror_gallery` (variant C, `#188`) | Reflection Alcoves | `SilverRefract` | `OFFLINE-PASS` |
+| `F44` | Modular Velvet Gallery (`#173`) | Twin Mirror Obelisks | `CrimsonVesper` | `BLENDER-OK` |
+| `F45` | `f26_50_prism_cistern` (variant C, `#188`) | Prism Bollards | `MirrorDusk` | `OFFLINE-PASS` |
+| `F46` | Modular Shard Belfry (`#173`) | Suspended Glass Bell | `RoseShaft` | `BLENDER-OK` |
+| `F47` | `f26_50_shard_amphitheater` (variant C, `#188`) | Semicircular Tiered Apse | `VelvetGlass` | `OFFLINE-PASS` |
+| `F48` | Modular Tribunal Narthex (`#173`) | Crimson Rose Window | `SilverRefract` | `BLENDER-OK` |
+| `F49` | `f26_50_stained_transept` (variant C, `#188`) | Pre-Boss Crossing | `CrimsonVesper` | `OFFLINE-PASS` |
+| **`F50`** | **`f50_glasscrown_rotunda` (`Round16Rotunda`, `#184`)** | **16-Sided Glass Dome + Rose Apse** | **`Key_RoseOculus`** | `OFFLINE-PASS` (V4 re-render pending; boss `#155` V1) |
+
+### Floors 51–75 (`Shattered Realm` — Voronoi cracked slabs w/ thin `#A45BFF` violet veins, **#174 kit** + **`ART-08K` rooms** + **#182 landmarks**)
+| Floor | Primary Layout / Room Assignment | Landmark Anchor | Lighting Mood (`#174`) | Status |
+|---:|---|---|---|---|
+| `F51` | Modular Fracture Entry (`#174`) | Plumbline Marker | `VioletRift` | `BLENDER-OK` (`#167`/`#168` V1 held; V2 queued) |
+| `F52` | `f51_75_rift_causeway` (`SplitCauseway`, `ART-08K`) | North Obelisk Beacon | `AstralSlate` | `OFFLINE-PASS` (`ART-08K`) |
+| `F53` | Modular Seam Gallery (`#174`) | `MasonColossus` (`#182`) | `PlumbShadow` | `BLENDER-OK` |
+| `F54` | `f51_75_surveyor_nave` (`SkewedNave`, `ART-08K`) | Brass-Obsidian Plumb Frame | `KeystoneGlow` | `OFFLINE-PASS` (`ART-08K`) |
+| `F55` | Modular Monolith Hall (`#174`) | Tilted Surveyor Pillar | `ObsidianMist` | `BLENDER-OK` |
+| `F56` | `f51_75_astrolabe_well` (`HexWell`, `ART-08K`) | Suspended Orrery Rings | `VioletRift` | `OFFLINE-PASS` (`ART-08K`) |
+| `F57` | Modular Keystone Span (`#174`) | `RiftWell` (`#182`) | `AstralSlate` | `BLENDER-OK` |
+| `F58` | `f51_75_shattered_cloister` (`CloisterCourt`, `ART-08K`) | Broken Keystone Arch | `PlumbShadow` | `OFFLINE-PASS` (`ART-08K`) |
+| `F59` | Modular Chasm Walk (`#174`) | Hanging Plumb Weight | `KeystoneGlow` | `BLENDER-OK` |
+| `F60` | `f51_75_rift_causeway` (variant B, `ART-08K`) | Tilted Monolith Rim | `ObsidianMist` | `OFFLINE-PASS` |
+| `F61` | Modular Drafting Chamber (`#174`) | Brass Theodolite Frame | `VioletRift` | `BLENDER-OK` |
+| `F62` | `f51_75_surveyor_nave` (variant B, `ART-08K`) | Triple Stone Ramps | `AstralSlate` | `OFFLINE-PASS` |
+| `F63` | Modular Rift Terrace (`#174`) | Floating Slab Alcoves | `PlumbShadow` | `BLENDER-OK` |
+| `F64` | `f51_75_astrolabe_well` (variant B, `ART-08K`) | Flush Compass Grate | `KeystoneGlow` | `OFFLINE-PASS` |
+| `F65` | Modular Broken Arcade (`#174`) | Skewed Arch Ribs | `ObsidianMist` | `BLENDER-OK` |
+| `F66` | `f51_75_shattered_cloister` (variant B, `ART-08K`) | Corner Cloister Piers | `VioletRift` | `OFFLINE-PASS` |
+| `F67` | Modular Mortar Vault (`#174`) | Cracked Basin (`#182`) | `AstralSlate` | `BLENDER-OK` |
+| `F68` | `f51_75_rift_causeway` (variant C, `ART-08K`) | Split Causeway Arch | `PlumbShadow` | `OFFLINE-PASS` |
+| `F69` | Modular Orrery Annex (`#174`) | Concentric Brass Arc | `KeystoneGlow` | `BLENDER-OK` |
+| `F70` | `f51_75_surveyor_nave` (variant C, `ART-08K`) | Drafting Terrace (`+4.0`) | `ObsidianMist` | `OFFLINE-PASS` |
+| `F71` | Modular Keystone Loft (`#174`) | Twin Plumb Chains | `VioletRift` | `BLENDER-OK` |
+| `F72` | `f51_75_astrolabe_well` (variant C, `ART-08K`) | Flat-Top Hex Vault | `AstralSlate` | `OFFLINE-PASS` |
+| `F73` | Modular Fault Corridor (`#174`) | Fractured Monolith Gate | `PlumbShadow` | `BLENDER-OK` |
+| `F74` | `f51_75_shattered_cloister` (variant C, `ART-08K`) | Pre-Boss Keystone Court | `KeystoneGlow` | `OFFLINE-PASS` |
+| **`F75`** | **`f75_riftmason_orrery` (`FracturedHexagon`, `#184`)** | **Broken Plumbline Arch + Orrery** | **`Key_RiftOculus`** | `OFFLINE-PASS` (V4 re-render pending; boss `#157` V1) |
+
+### Floors 76–100 (`Fallen Kingdom` — smooth pale fluted marble, minimal joints, subtle gold `#CAAA60`/`#CBB88A`, **#175 kit** + **`ART-08L` rooms** + **#182 landmarks**; `containsFalseSummitReveal = false` on ALL floors!)
+| Floor | Primary Layout / Room Assignment | Landmark Anchor | Lighting Mood (`#175`) | Status |
+|---:|---|---|---|---|
+| `F76` | Modular Marble Vestibule (`#175`) | Fluted Entry Columns | `PaleDawn` | `BLENDER-OK` (`#169`/`#170` V1 held; V2 queued) |
+| `F77` | `f76_100_royal_processional` (`ProcessionalHall`, `ART-08L`) | Empty North Throne Plinth | `ColdAlabaster` | `OFFLINE-PASS` (`ART-08L`, `reveal=false`) |
+| `F78` | Modular Banner Nave (`#175`) | Tattered Gold-Trim Banners | `SilverMist` | `BLENDER-OK` |
+| `F79` | `f76_100_bell_tribunal` (`SteppedTribunal`, `ART-08L`) | Shattered Split-Crown Ring | `HighVault` | `OFFLINE-PASS` (`ART-08L`, `reveal=false`) |
+| `F80` | Modular Alabaster Hall (`#175`) | Pale Statue Plinth (`#182`) | `RegalSilence` | `BLENDER-OK` |
+| `F81` | `f76_100_empty_sepulcher` (`OvalRotunda`, `ART-08L`) | Elliptical Domed Ceiling | `PaleDawn` | `OFFLINE-PASS` (`ART-08L`, `reveal=false`) |
+| `F82` | Modular Decree Gallery (`#175`) | Gold-Inlay Pilasters | `ColdAlabaster` | `BLENDER-OK` |
+| `F83` | `f76_100_crownless_cloister` (`TwinWingCourt`, `ART-08L`) | Broken Alabaster Arch | `SilverMist` | `OFFLINE-PASS` (`ART-08L`, `reveal=false`) |
+| `F84` | Modular Throne Walk (`#175`) | Marble Floor Medallion | `HighVault` | `BLENDER-OK` |
+| `F85` | `f76_100_royal_processional` (variant B, `ART-08L`) | Fluted Nave Columns | `RegalSilence` | `OFFLINE-PASS` |
+| `F86` | Modular Regent Cloister (`#175`) | Recessed Side Loggia | `PaleDawn` | `BLENDER-OK` |
+| `F87` | `f76_100_bell_tribunal` (variant B, `ART-08L`) | Triple Marble Ramps | `ColdAlabaster` | `OFFLINE-PASS` |
+| `F88` | Modular Oathbreaker Court (`#175`) | Iron Sword Cenotaph | `SilverMist` | `BLENDER-OK` |
+| `F89` | `f76_100_empty_sepulcher` (variant B, `ART-08L`) | Fluted Ring Piers | `HighVault` | `OFFLINE-PASS` |
+| `F90` | Modular Sovereign Span (`#175`) | Twin Alabaster Standards | `RegalSilence` | `BLENDER-OK` |
+| `F91` | `f76_100_crownless_cloister` (variant B, `ART-08L`) | Twin Wing Loggias | `PaleDawn` | `OFFLINE-PASS` |
+| `F92` | Modular Censer Atrium (`#175`) | Empty Bronze Censer Arch | `ColdAlabaster` | `BLENDER-OK` |
+| `F93` | `f76_100_royal_processional` (variant C, `ART-08L`) | Banner Colonnade | `SilverMist` | `OFFLINE-PASS` |
+| `F94` | Modular Herald's Hall (`#175`) | Fractured Marble Pediment | `HighVault` | `BLENDER-OK` |
+| `F95` | `f76_100_bell_tribunal` (variant C, `ART-08L`) | Judgment Dais (`+4.0`) | `RegalSilence` | `OFFLINE-PASS` |
+| `F96` | Modular Silent Rotunda (`#175`) | Smooth Pale Coffer Dome | `PaleDawn` | `BLENDER-OK` |
+| `F97` | `f76_100_empty_sepulcher` (variant C, `ART-08L`) | Flush Floor Medallion | `ColdAlabaster` | `OFFLINE-PASS` |
+| `F98` | Modular Summit Antechamber (`#175`) | Twin Gold-Veined Arches | `SilverMist` | `BLENDER-OK` |
+| `F99` | `f76_100_crownless_cloister` (variant C, `ART-08L`) | Pre-Boss Marble Court | `HighVault` | `OFFLINE-PASS` |
+| **`F100`** | **`f100_uncrowned_colonnade` (`CruciformColonnade`, `#184`)** | **Empty Dais + Split Iron Crown** | **`Key_SkyOculus`** | `OFFLINE-PASS` (`reveal=false`; boss `#159` `reveal=true`) |
+
+---
+
+## 3. Coordination & Remaining Ownership Split (`#8229949843`)
+- **Spencer / B03:** Server-side earned-only chest tiers for armor & swords (disclosed drop tables, duplicate protection/deterministic unlock, durable idempotent receipts; free gameplay rewards only, never Robux/convertible currency).
+- **Original Astra:** Equipment collection UI (`feature/astra-equipment-collection @ da3b02c`, `Shop → Locker → Armor / Swords`, names + 2D silhouettes only, Locked/Owned/Equipping/Equipped).
+- **Claude:** Gameplay integration, collision checks, Blender 5.3.1 build/ray-cast review of `#184`/`#186`/`#188`/`ART-08K`/`ART-08L`, and F6–F50 monster controllers.
+- **Gemini next steps:**
+  1. Publish `ART-08K` (Shattered Realm 4 special rooms) & `ART-08L` (Fallen Kingdom 4 special rooms).
+  2. Complete **remaining 14 V2 monsters** (`ART-07 V2 Group 4` Shattered Realm F51–F75 + `Group 5` Fallen Kingdom F76–F100).
+  3. Upgrade 4 boss rigs (`#153`/`#155`/`#157`/`#159`) from V1 → V2 sculpts once F1–F100 rooms & monsters are locked.
+  4. Only **after** full F1–F100 coverage + review handoff: draft F101+ expansion concepts (preserving F100 story reveal & seeking Joshua's approval first).
