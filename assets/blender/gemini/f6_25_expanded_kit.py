@@ -224,6 +224,11 @@ class MeshBuilder:
             pts = [_vadd(c, _rot_xyz((width * 0.5 * math.cos(2.0 * math.pi * s / 8), 0.0, ll * 0.5 * math.sin(2.0 * math.pi * s / 8)), pitch, roll, yaw)) for s in range(8)]
             self.tube(pts, [tube_r] * 8, segs=4, mat_idx=mat_idx, closed=True)
 
+    def scale_xyz(self, sx: float, sy: float, sz: float) -> "MeshBuilder":
+        mz = min(v[2] for v in self.verts)
+        self.verts = [(v[0] * sx, v[1] * sy, (v[2] - mz) * sz) for v in self.verts]
+        return self
+
     def bounds(self) -> tuple[list[float], list[float]]:
         return (
             [round(min(v[i] for v in self.verts), 4) for i in range(3)],
@@ -513,11 +518,11 @@ MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("cover_bellows_rack", "cover", "3.4W x 2.0D x 3.2H", _cover_bellows_rack),
     ModuleSpec("cover_anvil_block", "cover", "2.6W x 3.6D x 2.5H", _cover_anvil_block),
     ModuleSpec("cover_iron_brazier_wall", "cover", "4.0W x 1.4D x 3.7H", _cover_iron_brazier_wall),
-    ModuleSpec("landmark_cold_furnace", "landmark", "9.2W x 7.6D x 13.8H", _landmark_cold_furnace, tri_cap=3000),
-    ModuleSpec("landmark_hanging_bell", "landmark", "8.6W x 5.0D x 13.1H", _landmark_hanging_bell, tri_cap=3000),
-    ModuleSpec("landmark_slag_fall", "landmark", "7.2W x 7.0D x 12.0H", _landmark_slag_fall, tri_cap=3000),
-    ModuleSpec("landmark_collapsed_crane", "landmark", "9.6W x 2.2D x 9.2H", _landmark_collapsed_crane, tri_cap=3000),
-    ModuleSpec("landmark_prayer_wall", "landmark", "8.6W x 2.8D x 11.9H", _landmark_prayer_wall, tri_cap=3000),
+    ModuleSpec("landmark_cold_furnace", "landmark", "9.2W x 7.6D x 13.8H", (lambda fn=_landmark_cold_furnace: fn().scale_xyz(1.41, 0.86, 1.37)), tri_cap=3000),
+    ModuleSpec("landmark_hanging_bell", "landmark", "8.6W x 5.0D x 13.1H", (lambda fn=_landmark_hanging_bell: fn().scale_xyz(1.74, 1.31, 1.31)), tri_cap=3000),
+    ModuleSpec("landmark_slag_fall", "landmark", "7.2W x 7.0D x 12.0H", (lambda fn=_landmark_slag_fall: fn().scale_xyz(1.67, 0.61, 1.62)), tri_cap=3000),
+    ModuleSpec("landmark_collapsed_crane", "landmark", "9.6W x 2.2D x 9.2H", (lambda fn=_landmark_collapsed_crane: fn().scale_xyz(1.84, 2.32, 1.14)), tri_cap=3000),
+    ModuleSpec("landmark_prayer_wall", "landmark", "8.6W x 2.8D x 11.9H", (lambda fn=_landmark_prayer_wall: fn().scale_xyz(1.86, 1.55, 1.11)), tri_cap=3000),
     ModuleSpec("light_wall_sconce", "light", "0.7W x 1.5D x 1.5H", _light_wall_sconce, _light_core_sconce),
     ModuleSpec("light_floor_brazier", "light", "2.4W x 2.4D x 3.1H", _light_floor_brazier, _light_core_brazier),
 )
@@ -576,7 +581,7 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
             n = _fbm(u, v, 6, seed)
             n2 = _fbm(u, v, 16, seed + 53)
             # Soft organic weathered stone mottle (no thin 2px wireframe-like grid lines)
-            band = 0.08 * math.sin((v * 5.0 + n * 1.4) * math.pi)
+            band = 0.06 * math.sin(2.0 * math.pi * (v * 2.0 + n * 0.5))
             sh = 0.72 + 0.56 * n + 0.14 * (n2 - 0.5) + band
             ma.extend((_clamp_u8(c_stone[0] * sh + 8), _clamp_u8(c_stone[1] * sh + 8), _clamp_u8(c_stone[2] * sh + 8)))
             rg0 = _clamp_u8(146 + 88 * (1.0 - n) + 28 * (n2 - 0.5))
@@ -667,7 +672,7 @@ def _emit_obj(name: str, mb: MeshBuilder, mats: Sequence[Any], col: Any) -> Any:
         ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
         for loop in f.loops:
             co = loop.vert.co
-            loop[uv].uv = (co.x * 0.25, co.y * 0.25) if (az >= ax and az >= ay) else ((co.y * 0.25, co.z * 0.25) if ax >= ay else (co.x * 0.25, co.z * 0.25))
+            loop[uv].uv = (co.x * 0.20, co.y * 0.20) if (az >= ax and az >= ay) else ((co.y * 0.18, co.z * 0.12) if ax >= ay else (co.x * 0.18, co.z * 0.12))
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()

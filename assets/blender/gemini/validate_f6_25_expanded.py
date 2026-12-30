@@ -38,6 +38,10 @@ def _decode_png(data: bytes) -> tuple[int, int, float, float]:
     stride = 1 + w * 3
     lumas = [0.2126 * raw[y * stride + 1 + x * 3] + 0.7152 * raw[y * stride + 2 + x * 3] + 0.0722 * raw[y * stride + 3 + x * 3] for y in range(h) for x in range(w)]
     mean = sum(lumas) / len(lumas)
+    edges = [lumas[x] for x in range(w)] + [lumas[(h - 1) * w + x] for x in range(w)] + [lumas[y * w] for y in range(h)] + [lumas[y * w + w - 1] for y in range(h)]
+    edge_diff = abs((sum(edges) / len(edges)) - mean)
+    if edge_diff > 10.0:
+        fail(f'dark/bright edge pillowing diff={edge_diff:.2f} > 10.0')
     return w, h, mean, math.sqrt(sum((v - mean) ** 2 for v in lumas) / len(lumas))
 
 
