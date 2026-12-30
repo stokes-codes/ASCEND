@@ -12,10 +12,10 @@
 | Realm / Floors | Modular 24-pc Kit & 5 Moods | 4 Distinct Special Rooms | Boss Room | Enemy Roster (35 total F6–F100) | Boss Rig | Equipment (16 V3 Armors + 24 Weapons) | Current State |
 |---|---|---|---|---|---|---|---|
 | **Sanctuary + F1–F5** (`Ashen Entry`) | Standalone bespoke rooms (`#85`, `#103`, `#106`, `#112`, `#115`, `#128`) | N/A (5 unique floors) | F5 `HollowSentinel` (`#109`, `#135`) | `Stalker` (`main`), `AshCantor` (`#102`), `VaultWarden` (`#105`), `HollowSentinel` (`#109`), `Shardling` (`#135`) | `#109` Blender CLEAN | `#137` (3 armor), `#150` (3 swords) | **Uploaded initial F2–F5 set; playable in Studio** |
-| **F6–F25** (`Forgotten Depths`) | **`#172 @ eb1f67d`** — Blender APPROVED | **`#186 @ 418cf11`** (`Bridge`, `StairHall`, `Round16Well`, `BrokenRoof`) — `#8231292057` trench skirts fixed (`OFFLINE-PASS`, 0-leak raycast) | **F25 `#184 @ 19d8f53`** (`ChamferedOctagon`, ~3× East ladle) — Blender built; re-check pending | **14/14 V2 APPROVED** (`#171` LIVE `7a061cf`, `#183 @ c36bf74`, `#185 @ a0a61b7`) | **`Cinderlock` V2 `#194 @ 6bec271`** (Blender build OK; metallic trim fix `0.82`) | `#176 @ f53132e` (4 V3) + `#160`/`#181` (Blender DONE) | **All F6–F25 art covered** (`#184`/`#186`/`#194` re-check pending) |
-| **F26–F50** (`Crimson Abyss`) | **`#173 @ 2972161`** — Blender APPROVED | **`#188 @ 0c33405`** (`LongGallery`, `SunkenBasin`, `DShapedApse`, `CrossTransept`) — `#8231292057` cistern skirts & amphitheater SW/SE floor fixed (`0` leaks) | **F50 `#184 @ 19d8f53`** (`Round16Rotunda`, mirror/glass walls) — Blender built | **7/7 V3 LIVE** (`#187 @ 62ea27f` in `0f21ba5`, `#8230810957`, pivots frozen!) | **`Glasscrown` V2 `#194 @ 6bec271`** (Blender build OK; metallic trim fix `0.82`) | `#178 @ da394f7` (4 V3) + `#160`/`#181` (Blender DONE) | **All F26–F50 art covered** (`#188`/`#194` re-check pending) |
-| **F51–F75** (`Shattered Realm`) | **`#174 @ a51da48`** — Blender APPROVED | **`#189 @ 1e32308`** (`SplitCauseway`, `SkewedNave`, `HexWell`, `CloisterCourt`) — `#8231292057` causeway skirts & astrolabe doorway fixed (`0` leaks) | **F75 `#184 @ 19d8f53`** (`FracturedHexagon`) — doorway/jambs/hex joints sealed (`0` leaks) | **7/7 V2 `#192 @ 2ea939b`** (Blender build OK; metallic trim fix `0.82`) | **`Riftmason` V2 `#194 @ 6bec271`** (broken slabs, clamps, apron & trim `0.82`) | `#179 @ c836ea7` (4 V3) + `#160`/`#181` (Blender DONE) | **All F51–F75 art covered** (`#184`/`#189`/`#192`/`#194` re-check pending) |
-| **F76–F100** (`Fallen Kingdom`) | **`#175 @ 7b9f49e`** — Blender APPROVED | **`#190 @ a8709d1`** (`ProcessionalHall`, `SteppedTribunal`, `OvalRotunda`, `TwinWingCourt`) — sparse marble gold veins (`10.54%`) | **F100 `#184 @ 19d8f53`** (`CruciformColonnade`, sparse marble gold veins `7.24%`, `no reveal`) | **7/7 V2 `#193 @ 436c4dc`** (`reveal=false`; metallic trim `0.82` & `BannerSquire` redesigned) | **`The Uncrowned` V2 `#194 @ 6bec271`** (`reveal=true`; metallic trim fix `0.82`) | `#180 @ b7d5ef6` (4 V3, `no reveal`) + `#160`/`#181` (Blender DONE) | **All F76–F100 art covered** (`#184`/`#190`/`#193`/`#194` re-check pending) |
+| **F6–F25** (`Forgotten Depths`) | **`#172 @ eb1f67d`** — Blender APPROVED | **`#186 @ ff43070`** (`Bridge`, `StairHall`, `Round16Well`, `BrokenRoof`) — sealed in Blender (`#8232189110`); trim `0.82` | **F25 `#184 @ 466db2c`** (`ChamferedOctagon`, ~3× East ladle) — trim `0.82` | **14/14 V2 APPROVED** (`#171` LIVE `7a061cf`, `#183 @ c36bf74`, `#185 @ a0a61b7`) | **`Cinderlock` V2 `#194 @ 6bec271`** — **BLENDER APPROVED & FROZEN (`#8232189110`)** | `#176 @ f53132e` (4 V3) + `#160`/`#181` (Blender DONE) | **All F6–F25 art covered** (boss/enemies approved; rooms trim re-check) |
+| **F26–F50** (`Crimson Abyss`) | **`#173 @ 2972161`** — Blender APPROVED | **`#188 @ 04487c7`** (`LongGallery`, `SunkenBasin`, `DShapedApse`, `CrossTransept`) — `shard_amphitheater` `8.8` jambs + trim `0.82` | **F50 `#184 @ 466db2c`** (`Round16Rotunda`, mirror/glass walls) — trim `0.82` | **7/7 V3 LIVE** (`#187 @ 62ea27f` in `0f21ba5`, `#8230810957`, pivots frozen!) | **`Glasscrown` V2 `#194 @ 6bec271`** — **BLENDER APPROVED & FROZEN (`#8232189110`)** | `#178 @ da394f7` (4 V3) + `#160`/`#181` (Blender DONE) | **All F26–F50 art covered** (boss/enemies approved; rooms re-check) |
+| **F51–F75** (`Shattered Realm`) | **`#174 @ a51da48`** — Blender APPROVED | **`#189 @ 13bc519`** (`SplitCauseway`, `SkewedNave`, `HexWell`, `CloisterCourt`) — sealed in Blender (`#8232189110`); trim `0.82` | **F75 `#184 @ 466db2c`** (`FracturedHexagon`) — sealed in Blender (`#8232189110`); trim `0.82` | **7/7 V2 `#192 @ 2ea939b`** — **BLENDER APPROVED & FROZEN (`#8232189110`)** | **`Riftmason` V2 `#194 @ 6bec271`** — **BLENDER APPROVED & FROZEN (`#8232189110`)** | `#179 @ c836ea7` (4 V3) + `#160`/`#181` (Blender DONE) | **All F51–F75 art covered** (boss/enemies approved; rooms trim re-check) |
+| **F76–F100** (`Fallen Kingdom`) | **`#175 @ 7b9f49e`** — Blender APPROVED | **`#190 @ 3ad5050`** (`ProcessionalHall`, `SteppedTribunal`, `OvalRotunda`, `TwinWingCourt`) — sparse gold veins (`10.54%`) + trim `0.82` | **F100 `#184 @ 466db2c`** (`CruciformColonnade`, sparse gold veins `7.24%`, `no reveal`) — trim `0.82` | **7/7 V2 `#193 @ 436c4dc`** — **BLENDER APPROVED & FROZEN (`#8232189110`)** (`reveal=false`) | **`The Uncrowned` V2 `#194 @ 6bec271`** — **BLENDER APPROVED & FROZEN (`#8232189110`)** (`reveal=true`) | `#180 @ b7d5ef6` (4 V3, `no reveal`) + `#160`/`#181` (Blender DONE) | **All F76–F100 art covered** (boss/enemies approved; rooms re-check) |
 
 **Shared Landmarks (`#182 @ 7401d5b`, Blender 5.3.1 confirmed):** 9 realm landmark themes (`<= 6.39D`, `containsFalseSummitReveal=false`).
 
@@ -56,7 +56,7 @@
 | `F22` | Modular Quench Trench (`#172`) | Quench Trough | `SlagGlow` | `BLENDER-OK` |
 | `F23` | `f6_25_slag_bridge` (variant C, `#186`) | Twin Hoist Chains | `KilnDraft` | `OFFLINE-PASS` (V4 re-render pending) |
 | `F24` | Modular Pre-Boss Antechamber (`#172`) | Twin Furnace Gates | `AshDusk` | `BLENDER-OK` |
-| **`F25`** | **`f25_cinderlock_foundry` (`ChamferedOctagon`, `#184`)** | **Blast Furnace + ~3× East Crucible** | **`Key_FoundryOculus`** | `OFFLINE-PASS` (re-check `#184 @ 19d8f53`; boss V2 **`#194 @ 6bec271`**) |
+| **`F25`** | **`f25_cinderlock_foundry` (`ChamferedOctagon`, `#184`)** | **Blast Furnace + ~3× East Crucible** | **`Key_FoundryOculus`** | `OFFLINE-PASS` (trim `#184 @ 466db2c`; boss V2 **`#194 @ 6bec271`** APPROVED/FROZEN) |
 
 ### Floors 26–50 (`Crimson Abyss` — tall mirror & smoked-crimson glass panels in silver frames, **#173 kit** + **#188 rooms** + **#182 landmarks**)
 | Floor | Primary Layout / Room Assignment | Landmark Anchor | Lighting Mood (`#173`) | Status |
@@ -85,7 +85,7 @@
 | `F47` | `f26_50_shard_amphitheater` (variant C, `#188`) | Semicircular Tiered Apse | `VelvetGlass` | `OFFLINE-PASS` |
 | `F48` | Modular Tribunal Narthex (`#173`) | Crimson Rose Window | `SilverRefract` | `BLENDER-OK` |
 | `F49` | `f26_50_stained_transept` (variant C, `#188`) | Pre-Boss Crossing | `CrimsonVesper` | `OFFLINE-PASS` |
-| **`F50`** | **`f50_glasscrown_rotunda` (`Round16Rotunda`, `#184`)** | **16-Sided Glass Dome + Rose Apse** | **`Key_RoseOculus`** | `OFFLINE-PASS` (re-check `#184 @ 19d8f53`; boss V2 **`#194 @ 6bec271`**) |
+| **`F50`** | **`f50_glasscrown_rotunda` (`Round16Rotunda`, `#184`)** | **16-Sided Glass Dome + Rose Apse** | **`Key_RoseOculus`** | `OFFLINE-PASS` (trim `#184 @ 466db2c`; boss V2 **`#194 @ 6bec271`** APPROVED/FROZEN) |
 
 ### Floors 51–75 (`Shattered Realm` — Voronoi cracked slabs w/ thin `#A45BFF` violet veins, **#174 kit** + **`#189` rooms** + **#182 landmarks**)
 | Floor | Primary Layout / Room Assignment | Landmark Anchor | Lighting Mood (`#174`) | Status |
@@ -114,7 +114,7 @@
 | `F72` | `f51_75_astrolabe_well` (variant C, `ART-08K`) | Flat-Top Hex Vault | `AstralSlate` | `OFFLINE-PASS` |
 | `F73` | Modular Fault Corridor (`#174`) | Fractured Monolith Gate | `PlumbShadow` | `BLENDER-OK` |
 | `F74` | `f51_75_shattered_cloister` (variant C, `ART-08K`) | Pre-Boss Keystone Court | `KeystoneGlow` | `OFFLINE-PASS` |
-| **`F75`** | **`f75_riftmason_orrery` (`FracturedHexagon`, `#184`)** | **Broken Plumbline Arch + Orrery** | **`Key_RiftOculus`** | `OFFLINE-PASS` (doorway sealed `#184 @ 19d8f53`; boss V2 **`#194 @ 6bec271`**) |
+| **`F75`** | **`f75_riftmason_orrery` (`FracturedHexagon`, `#184`)** | **Broken Plumbline Arch + Orrery** | **`Key_RiftOculus`** | `BLENDER-OK` (sealed `#8232189110`, trim `#184 @ 466db2c`; boss V2 **`#194 @ 6bec271`** APPROVED/FROZEN) |
 
 ### Floors 76–100 (`Fallen Kingdom` — smooth pale fluted marble, minimal joints, subtle gold `#CAAA60`/`#CBB88A`, **#175 kit** + **`#190` rooms** + **#182 landmarks**; `containsFalseSummitReveal = false` on ALL floors!)
 | Floor | Primary Layout / Room Assignment | Landmark Anchor | Lighting Mood (`#175`) | Status |
@@ -143,14 +143,15 @@
 | `F97` | `f76_100_empty_sepulcher` (variant C, `ART-08L`) | Flush Floor Medallion | `ColdAlabaster` | `OFFLINE-PASS` |
 | `F98` | Modular Summit Antechamber (`#175`) | Twin Gold-Veined Arches | `SilverMist` | `BLENDER-OK` |
 | `F99` | `f76_100_crownless_cloister` (variant C, `ART-08L`) | Pre-Boss Marble Court | `HighVault` | `OFFLINE-PASS` |
-| **`F100`** | **`f100_uncrowned_colonnade` (`CruciformColonnade`, `#184`)** | **Empty Dais + Split Iron Crown** | **`Key_SkyOculus`** | `OFFLINE-PASS` (`reveal=false`, veins `7.24%`; boss V2 **`#194 @ 6bec271`** `reveal=true`) |
+| **`F100`** | **`f100_uncrowned_colonnade` (`CruciformColonnade`, `#184`)** | **Empty Dais + Split Iron Crown** | **`Key_SkyOculus`** | `OFFLINE-PASS` (`reveal=false`, veins `7.24%`, trim `#184 @ 466db2c`; boss V2 **`#194 @ 6bec271`** APPROVED/FROZEN) |
 
 ---
 
 ## 3. Coordination & Remaining Ownership Split (`#8229949843`)
 - **Spencer / B03:** Server-side earned-only chest tiers for armor & swords (disclosed drop tables, duplicate protection/deterministic unlock, durable idempotent receipts; free gameplay rewards only, never Robux/convertible currency).
-- **Original Astra:** Equipment collection UI (`feature/astra-collection-gate @ 6440d5d` based on `0f21ba5`, `Shop → Locker → Armor / Swords`, names + 2D silhouettes only, Locked/Owned/Equipping/Equipped, `#8230853126`) + gate shop input proposal (`feature/astra-shop-input @ 4d1338d`, `#8231394360`).
-- **Claude:** Gameplay integration (`feature/floor-mix @ 0f21ba5`, **all 7 Crimson Abyss `#187` monsters LIVE**, `#8230810957`), collision checks, and Blender 5.3.1 review (`#8231292057` built all 8 PRs; fixes pushed on `#184`/`#186`/`#188`–`#190`/`#192`–`#194`).
+- **Original Astra:** Equipment collection UI (`feature/astra-collection-gate @ 6440d5d`, integrated in Claude `456cc7b`), gate shop input (`feature/astra-shop-input @ 4d1338d`, integrated in `456cc7b`), **and boss stances/walks (`feature/astra-boss-gaits @ d296c0c` on `#194 @ 6bec271`, `#8232422591`)**.
+- **Claude:** Gameplay integration (`feature/floor-mix @ 456cc7b` — **all 14 F51–F100 monsters fight with 46 attacks** `#8232001149`, `#187` Crimson 7/7 LIVE) and Blender 5.3.1 review (**18/18 `#192`–`#194` approved & frozen `#8232189110`**, 5/6 flagged rooms confirmed sealed).
 - **Gemini next steps:**
-  1. **DONE:** All 16/16 special rooms (`#186`, `#188`–`#190`), 4/4 boss rooms (`#184`), **35/35 V2 monsters** (`#171` LIVE, `#183`/`#185` APPROVED, `#187` LIVE, `#192 @ 2ea939b` & `#193 @ 436c4dc` updated after `#8231292057`), and **4/4 V2 monumental boss rigs (`#194 @ 6bec271`)**.
-  2. **Campaign capped at exactly 100 floors (`#8231791205`):** **NO F101+ concepts or assets** (stopped per Owner Directive `#8231791205`; endless survival is future backlog only, not started). Awaiting Claude's Blender 5.3.1 re-check of the 8 updated PRs and Joshua's picture sign-off before any upload.
+  1. **DONE & APPROVED/FROZEN:** **35/35 V2 monsters** (`#171`, `#183`, `#185`, `#187`, `#192 @ 2ea939b`, `#193 @ 436c4dc`) and **4/4 V2 boss rigs (`#194 @ 6bec271`)** — untouched/frozen per `#8232189110`.
+  2. **DONE (awaiting final room trim/`amphitheater` re-check):** `#184 @ 466db2c`, `#186 @ ff43070`, `#188 @ 04487c7` (`shard_amphitheater` `8.8` jambs), `#189 @ 13bc519`, `#190 @ 3ad5050` — all with sleek brushed-metal trim (`Metallic = 0.82`).
+  3. **Campaign capped at exactly 100 floors (`#8231791205`):** **NO F101+ concepts or assets.** Waiting on Joshua's picture/upload sign-off.
