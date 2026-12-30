@@ -18,6 +18,8 @@ local STILL_WALK = 0.22
 -- An attack that arrives without its length.
 local USUAL_WINDUP = 0.8
 local RECOVER = "Recover$"
+-- No attack is still being recovered from this long after its blow.
+local LONGEST_RECOVERY = 3
 -- Seconds to flow from one kind of movement into the next.
 local INTO_ATTACK, INTO_HOLD, INTO_STANCE = 0.16, 0.12, 0.3
 
@@ -199,6 +201,16 @@ local function step(state: State, input: Input): Motion
         state.pose, state.poseAge = input.pose, 0
         if EnemyClips.get(input.pose) then
             state.attack, state.attackAge = input.pose, 0
+        elseif string.find(input.pose, RECOVER) == nil then
+            state.attack = ""
+        else
+            -- This screen may have missed the warning: then the server's word counts, never an attack of earlier.
+            local named, age = input.attack, input.attackAge
+            if named and age and EnemyClips.get(named) and age < (input.attackSeconds or USUAL_WINDUP) + LONGEST_RECOVERY then
+                state.attack, state.attackAge = named, age
+            elseif state.attackAge > LONGEST_RECOVERY + USUAL_WINDUP then
+                state.attack = ""
+            end
         end
     end
     state.poseAge += deltaTime

@@ -427,6 +427,46 @@ test("a heavy step is reported once, for the dust", function()
     end
 end)
 
+-- Found by Original Astra: a screen that missed the warning (a lag spike, an enemy that just came into range) played the
+-- recovery of whatever attack it had last seen.
+test("a missed warning never recovers from another attack", function()
+    for name, info in ATTACKS do
+        local recover, rest = KINDS[info.kind].recover, info.rest * 0.5
+        -- What it should look like: the same moment for somebody who saw the warning.
+        local _, seen = attack(name)
+        local late = { pose = recover, attack = name, attackAge = info.windup + rest, attackSeconds = info.windup }
+        for other, its in ATTACKS do
+            if its.kind == info.kind and other ~= name then
+                local state = StalkerMotion.new(1, info.kind)
+                play(state, its.windup, { pose = other })
+                play(state, its.rest, { pose = recover })
+                play(state, 1, {})
+                -- The server still says which attack it was: that one, at its own moment.
+                play(state, FRAME, late)
+                check(state.attack == name, `{name} missed after {other}: it recovers from "{state.attack}"`)
+                -- The server does not say: standing, not an old attack.
+                state = StalkerMotion.new(1, info.kind)
+                play(state, its.windup, { pose = other })
+                play(state, its.rest, { pose = recover })
+                play(state, 1, {})
+                play(state, FRAME, { pose = recover, attack = recover, attackAge = 0, attackSeconds = info.rest })
+                check(state.label == "Loose", `unknown attack after {other}: it plays "{state.label}"`)
+            end
+        end
+        -- Somebody who just arrived.
+        local fresh = StalkerMotion.new(1, info.kind)
+        local first = play(fresh, FRAME, late)[1]
+        check(fresh.attack == name, `{name} seen first in its recovery plays "{fresh.label}"`)
+        local expected = seen[math.max(math.round(rest / FRAME), 1)]
+        local gap, joint = apart(first, expected)
+        check(gap < 12, `{name} seen first in its recovery: {joint} is {gap} degrees off`)
+        -- An attack of long ago is no reason either.
+        local old = StalkerMotion.new(1, info.kind)
+        play(old, FRAME, { pose = recover, attack = name, attackAge = 60, attackSeconds = info.windup })
+        check(old.label == "Loose", `{name} of a minute ago is played again`)
+    end
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} failed:\n` .. table.concat(failures, "\n"))
 end
