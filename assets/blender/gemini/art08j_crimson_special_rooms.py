@@ -342,8 +342,9 @@ def _build_shard_amphitheater() -> tuple[dict[str, MeshBuilder], dict[str, MeshB
     for sgn in (-1.0, 1.0):
         rm.box((sgn * 24.5, -36.0, h * 0.5), (37.0, 3.6, h), mat_idx=0)
         rm.box((sgn * R, -17.5, h * 0.5), (3.8, 41.0, h), mat_idx=0)
-        rm.box((sgn * 6.8, -34.6, 7.0), (2.2, 3.6, 14.0), mat_idx=1)
-    rm.box((0.0, -36.0, 14.0 + (h - 14.0) * 0.5), (12.8, 3.8, h - 14.0), mat_idx=0)
+        # Solid jambs narrowed to 8.8 clear opening (inner edge +-4.4, matching slag_bridge & prism_cistern!)
+        rm.box((sgn * 5.5, -35.6, 7.0), (2.2, 4.8, 14.0), mat_idx=1)
+    rm.box((0.0, -36.0, 13.8 + (h - 13.8) * 0.5), (15.0, 4.8, h - 13.8), mat_idx=0)
     rm.tube([(-6.4, -34.6, 13.6), (-3.6, -34.6, 16.8), (0.0, -34.6, 18.6), (3.6, -34.6, 16.8), (6.4, -34.6, 13.6)], [1.0, 0.95, 1.15, 0.95, 1.0], segs=6, mat_idx=1)
     # Semicircular 10-segment mirror apse wall (theta 0..pi) w/ tiered acoustic gallery ribs
     segs = 10
@@ -558,10 +559,12 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
                     ma.extend((_clamp_u8(62 + sheen * 48 + (n2 - 0.5) * 12), _clamp_u8(30 + sheen * 22 + (n2 - 0.5) * 10), _clamp_u8(48 + sheen * 32 + (n2 - 0.5) * 12)))
                     rg0 = _clamp_u8(54 + (1.0 - sheen) * 38); mr.extend((rg0, rg0, rg0))
             # Trim: glossy brushed silvered-mirror
-            br = 0.08 * math.sin(2.0 * math.pi * u * 4.0)
-            ts = 0.92 + (n2 - 0.5) * 0.42 + br
-            ta.extend((_clamp_u8(c_trim[0] * ts + 8.0), _clamp_u8(c_trim[1] * ts + 8.0), _clamp_u8(c_trim[2] * ts + 10.0)))
-            rg1 = _clamp_u8(82 + 64 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
+            u2, v2 = (u * 2.0) % 1.0, (v * 2.0) % 1.0
+            ed_d = min(u2, 1.0 - u2, v2, 1.0 - v2)
+            edge_hl = max(0.0, 1.0 - ed_d / 0.16) ** 2
+            ts = 0.94 + (n2 - 0.5) * 0.07 + 0.06 * math.sin(2.0 * math.pi * (u + v)) + 0.24 * edge_hl
+            ta.extend((_clamp_u8(c_trim[0] * ts + 18.0 * edge_hl), _clamp_u8(c_trim[1] * ts + 16.0 * edge_hl), _clamp_u8(c_trim[2] * ts + 12.0 * edge_hl)))
+            rg1 = _clamp_u8(94 - 46 * edge_hl + 14 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
             # Floor: dark cut-slate thin 0.020 softer joints, irregular slab widths (ZERO emissives!)
             gx_f = u * cols_f + (0.37 if ri_f % 2 else 0.0); ci_f = int(math.floor(gx_f)) % cols_f; fx_f = gx_f - math.floor(gx_f)
             if min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f) < 0.020:
@@ -663,7 +666,7 @@ def _generate_one(room_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     bs.inputs["Emission Strength"].default_value = 2.6
     mats = (
         tmat(f"{room_id}_main", td / f"{room_id}_main_albedo.png", td / f"{room_id}_main_roughness.png", 0.34),
-        tmat(f"{room_id}_trim", td / f"{room_id}_trim_albedo.png", td / f"{room_id}_trim_roughness.png", 0.62),
+        tmat(f"{room_id}_trim", td / f"{room_id}_trim_albedo.png", td / f"{room_id}_trim_roughness.png", 0.82),
         am,
         tmat(f"{room_id}_floor", td / f"{room_id}_floor_albedo.png", td / f"{room_id}_floor_roughness.png", 0.10),
         tmat(f"{room_id}_roof", td / f"{room_id}_roof_albedo.png", td / f"{room_id}_roof_roughness.png", 0.38),

@@ -1,7 +1,7 @@
 # ART-08J — Crimson Abyss (F26–F50) Four Whole Special Rooms
 
 > **STATUS: PURE-PYTHON SCULPTED MESH IR + BLENDER 5.3.1 GENERATOR — VERIFIED OFFLINE, PENDING REAL BLENDER 5.3.1 REVIEW.**
-> **Blender 5.3.1 review fixes (`#8231292057`):** added solid perimeter retaining skirt walls (`Z = -6.5..+0.5`, south sill flush at `Z = 0.0`) & full-length sunken channel walls on `f26_50_prism_cistern`, and added rectangular south-nave floor slab + expanded nave roof/side wall overlap on `f26_50_shard_amphitheater` to seal the SW/SE corner floor/wall slit (`216–222°` and `318°`). Dense offline 3D raycast (`27,000` rays/room): **`0` non-doorway leaks on all 4/4 rooms**.
+> **Blender 5.3.1 review fixes (`#8231292057`, `#8232189110`):** added solid perimeter retaining skirt walls (`Z = -6.5..+0.5`, south sill flush at `Z = 0.0`) & full-length sunken channel walls on `f26_50_prism_cistern` (confirmed sealed in Blender 5.3.1); added rectangular south-nave floor slab + expanded nave roof/side wall overlap on `f26_50_shard_amphitheater` to seal SW/SE corner slit; narrowed `shard_amphitheater` south doorway jambs to exact **`8.8` clear width** (`±4.4` inner edge, matching `slag_bridge` & `prism_cistern`; lintel `Z=13.8`, width `15.0`); upgraded room trim to sleek brushed metal (`Metallic = 0.82`) + lighter bevel edge highlights.
 
 - **Owner:** ASCEND Gemini (`ART-08J`)
 - **Branch:** `feature/gemini-art08j-crimson-special-rooms` (based on `main` @ `27e93eab691bef6312d0ec492717846708ad3d8e`)
