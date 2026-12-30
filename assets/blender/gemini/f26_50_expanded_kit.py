@@ -537,9 +537,9 @@ MODULES: tuple[ModuleSpec, ...] = (
     ModuleSpec("cover_reliquary_rail", "cover", "4.0W x 1.2D x 3.0H", _cover_reliquary_rail),
     ModuleSpec("landmark_grand_mirror", "landmark", "8.8W x 7.6D x 13.0H", (lambda fn=_landmark_grand_mirror: fn().scale_xyz(1.48, 0.51, 1.52)), tri_cap=3000),
     ModuleSpec("landmark_glass_organ", "landmark", "8.0W x 2.9D x 15.2H", (lambda fn=_landmark_glass_organ: fn().scale_xyz(1.62, 1.66, 1.44)), tri_cap=3000),
-    ModuleSpec("landmark_crimson_font", "landmark", "7.2W x 6.2D x 10.3H", (lambda fn=_landmark_crimson_font: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
-    ModuleSpec("landmark_fallen_rose", "landmark", "8.0W x 6.4D x 8.8H", (lambda fn=_landmark_fallen_rose: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
-    ModuleSpec("landmark_veiled_throne", "landmark", "6.8W x 5.2D x 13.9H", (lambda fn=_landmark_veiled_throne: fn().scale_xyz(1.45, 1.45, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_crimson_font", "landmark", "7.2W x 6.2D x 10.3H", (lambda fn=_landmark_crimson_font: fn().scale_xyz(1.45, 0.68, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_fallen_rose", "landmark", "8.0W x 6.4D x 8.8H", (lambda fn=_landmark_fallen_rose: fn().scale_xyz(1.45, 0.50, 1.45)), tri_cap=3000),
+    ModuleSpec("landmark_veiled_throne", "landmark", "6.8W x 5.2D x 13.9H", (lambda fn=_landmark_veiled_throne: fn().scale_xyz(1.45, 0.80, 1.45)), tri_cap=3000),
     ModuleSpec("light_lancet_sconce", "light", "0.8W x 1.7D x 1.6H", _light_lancet_sconce, _light_core_lancet),
     ModuleSpec("light_prism_candelabra", "light", "2.1W x 2.0D x 4.1H", _light_prism_candelabra, _light_core_candelabra),
 )
