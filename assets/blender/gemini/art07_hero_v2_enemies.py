@@ -428,13 +428,13 @@ def _build_cinder_hound() -> dict[str, MeshBuilder]:
         m.spike((0.0, ty, tz), (0.0, ty + 0.10, tz + 0.36 - idx * 0.05), 0.055, segs=4, mat_idx=1)
     parts["TailSpine"] = m
 
-    # 5. Chest (untextured emissive #B8491C burning inside the iron ribcage + peeking forward)
+    # 5. Chest (untextured emissive #FF5E1A burning brightly between the iron ribcage + visible from afar)
     m = MeshBuilder()
     m.loft([
-        _make_ring((0.0, -1.24, 1.46), 0.24, 0.22, 8, (1.42, 0.0, 0.0)),
-        _make_ring((0.0, -0.82, 1.50), 0.36, 0.30, 8, (1.50, 0.0, 0.0)),
-        _make_ring((0.0, -0.30, 1.52), 0.32, 0.26, 8, (1.54, 0.0, 0.0)),
-        _make_ring((0.0, 0.16, 1.56), 0.20, 0.18, 8, (1.56, 0.0, 0.0)),
+        _make_ring((0.0, -1.24, 1.46), 0.30, 0.26, 8, (1.42, 0.0, 0.0)),
+        _make_ring((0.0, -0.82, 1.50), 0.48, 0.40, 8, (1.50, 0.0, 0.0)),
+        _make_ring((0.0, -0.30, 1.52), 0.44, 0.36, 8, (1.54, 0.0, 0.0)),
+        _make_ring((0.0, 0.16, 1.56), 0.26, 0.22, 8, (1.56, 0.0, 0.0)),
     ], mat_idx=0)
     parts["Chest"] = m
 
@@ -456,9 +456,9 @@ def _build_ironclad_flayer() -> dict[str, MeshBuilder]:
     # 1. Torso: massive hunched V-torso, curved twin dorsal chimney pipes, kiln-grate chest, torn leather work apron
     m = MeshBuilder()
     m.loft([
-        _make_ring((0.0, 0.02, 2.68), 0.92, 0.68, 10),                           # heavy hip base
-        _make_ring((0.0, 0.00, 3.38), 1.06, 0.78, 10),                           # thick waist belt
-        _make_ring((0.0, -0.06, 4.24), 1.44, 0.96, 10),                          # barrel furnace ribs
+        _make_ring((0.0, 0.02, 2.46), 0.96, 0.72, 10),                           # heavy low-slung hip base
+        _make_ring((0.0, 0.00, 3.28), 1.08, 0.80, 10),                           # thick waist belt
+        _make_ring((0.0, -0.06, 4.20), 1.46, 0.98, 10),                          # barrel furnace ribs
         _make_ring((0.0, -0.14, 5.18), 1.76, 1.12, 10),                          # massive hunched chest
         _make_ring((0.0, -0.22, 5.96), 1.62, 1.00, 10),                          # sloped shoulder yoke
         _make_ring((0.0, -0.20, 6.40), 0.96, 0.68, 10),                          # iron collar rim
@@ -478,15 +478,19 @@ def _build_ironclad_flayer() -> dict[str, MeshBuilder]:
     # Heavy belt + iron buckle
     m.taper_box((0.0, -0.02, 3.16), (2.28, 1.66, 0.34), taper_top=(0.96, 0.96), mat_idx=1)
     m.taper_box((0.0, -0.88, 3.16), (0.58, 0.18, 0.44), taper_top=(0.88, 0.90), mat_idx=1)
-    # Torn multi-flap leather forge work apron (former blacksmith canon!)
-    for ax, aw, al, tilt in ((-0.62, 0.48, 1.72, -0.08), (-0.18, 0.42, 1.98, 0.04), (0.28, 0.44, 1.64, -0.05), (0.68, 0.40, 1.48, 0.10)):
-        m.taper_box((ax, -0.80, 3.04 - al * 0.5), (aw, 0.14, al), rot=(0.08, tilt, 0.0), taper_top=(0.96, 1.0), mat_idx=1)
-    # Kiln-grate chest bars framing exposed Chest core (proud of V-torso front Y~-1.22)
-    for bx in (-0.36, -0.18, 0.0, 0.18, 0.36):
-        m.taper_box((bx, -1.36, 4.80), (0.065, 0.10, 0.94), taper_top=(0.90, 0.90), mat_idx=1)
-    # Draped heavy iron furnace chains slung asymmetrically across the upper boiler chest
-    m.chain((-1.42, -0.94, 5.88), (-0.42, -1.42, 4.92), links=4, width=0.20, tube_r=0.048, mat_idx=1)
-    m.chain((1.42, -0.94, 5.88), (0.42, -1.42, 4.92), links=4, width=0.20, tube_r=0.048, mat_idx=1)
+    # Torn multi-flap leather forge work apron hanging low over bowed legs
+    for ax, aw, al, tilt in ((-0.62, 0.48, 1.94, -0.08), (-0.18, 0.42, 2.18, 0.04), (0.28, 0.44, 1.88, -0.05), (0.68, 0.40, 1.72, 0.10)):
+        m.taper_box((ax, -0.78, 3.04 - al * 0.5), (aw, 0.14, al), rot=(0.08, tilt, 0.0), taper_top=(0.96, 1.0), mat_idx=1)
+    # Recessed kiln-grate furnace bezel + bars sunk into the massive chest front
+    m.taper_box((0.0, -1.16, 5.26), (1.02, 0.24, 0.16), mat_idx=1)
+    m.taper_box((0.0, -1.16, 4.34), (1.02, 0.24, 0.16), mat_idx=1)
+    for sx in (-0.46, 0.46):
+        m.taper_box((sx, -1.16, 4.80), (0.14, 0.24, 0.96), mat_idx=1)
+    for bx in (-0.30, -0.15, 0.0, 0.15, 0.30):
+        m.taper_box((bx, -1.20, 4.80), (0.06, 0.09, 0.86), taper_top=(0.90, 0.90), mat_idx=1)
+    # Draped heavy iron furnace chains hugging the upper boiler chest
+    m.chain((-1.26, -0.82, 5.88), (-0.44, -1.22, 4.96), links=4, width=0.20, tube_r=0.048, mat_idx=1)
+    m.chain((1.26, -0.82, 5.88), (0.44, -1.22, 4.96), links=4, width=0.20, tube_r=0.048, mat_idx=1)
     # Circular riveted boiler-back furnace hatch breaking up the rear silhouette
     m.torus((0.0, 1.06, 4.62), 0.72, 0.09, major_segs=12, minor_segs=6, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
     m.taper_box((0.0, 1.12, 4.62), (1.36, 0.14, 0.16), rot=(0.0, 0.38, 0.0), mat_idx=1)
@@ -504,8 +508,9 @@ def _build_ironclad_flayer() -> dict[str, MeshBuilder]:
         _make_ring((0.0, -0.20, 7.22), 0.54, 0.56, 10),
         _make_ring((0.0, -0.16, 7.56), 0.32, 0.34, 10),
     ], mat_idx=0)
-    # Asymmetric crushed faceplate visor
-    m.taper_box((0.0, -0.82, 6.74), (0.76, 0.22, 0.62), rot=(0.10, 0.06, 0.0), taper_top=(0.82, 0.85), mat_idx=1)
+    # Recessed forged faceplate visor sunk into helm with overhanging brow ridge
+    m.taper_box((0.0, -0.62, 6.74), (0.94, 0.36, 0.62), rot=(0.08, 0.04, 0.0), taper_top=(0.82, 0.85), mat_idx=1)
+    m.taper_box((0.0, -0.74, 7.04), (0.98, 0.24, 0.16), rot=(0.12, 0.0, 0.0), taper_top=(0.90, 0.90), mat_idx=1)
     # Massive curved bull horns welded onto temples
     for side in (-1.0, 1.0):
         m.torus((side * 0.58, -0.24, 6.94), 0.19, 0.06, major_segs=8, minor_segs=5, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=1)
@@ -544,19 +549,19 @@ def _build_ironclad_flayer() -> dict[str, MeshBuilder]:
             m.spike((sx + side * 0.56, -0.64 + dy, 3.12), (sx + side * 0.90, -0.70 + dy, 3.00), 0.065, segs=4, mat_idx=1)
         parts[name] = m
 
-    # 4. LeftLeg / RightLeg: deliberately short bowed wide-set legs with flared iron sabatons at Z=0
+    # 4. LeftLeg / RightLeg: thick, strongly bowed wide-set legs (visually shorter under low hip/apron) w/ wide sabatons at Z=0
     for name, sx in (("LeftLeg", -0.82), ("RightLeg", 0.82)):
         side = -1.0 if sx < 0 else 1.0
         m = MeshBuilder()
         m.tube([
             (sx, 0.02, 2.86),
-            (sx + side * 0.22, -0.10, 1.88),
-            (sx + side * 0.12, 0.06, 0.98),
-            (sx + side * 0.08, -0.02, 0.28),
-        ], [0.40, 0.32, 0.28, 0.26], segs=8, mat_idx=0)
-        m.spike((sx + side * 0.16, -0.34, 1.86), (sx + side * 0.18, -0.62, 1.98), 0.09, segs=4, mat_idx=1)
+            (sx + side * 0.56, -0.18, 1.80),
+            (sx + side * 0.36, 0.06, 0.94),
+            (sx + side * 0.18, -0.02, 0.28),
+        ], [0.50, 0.44, 0.38, 0.34], segs=8, mat_idx=0)
+        m.spike((sx + side * 0.44, -0.34, 1.78), (sx + side * 0.56, -0.68, 1.92), 0.11, segs=4, mat_idx=1)
         # Wide heavy iron sabaton flush at Z=0.000
-        m.taper_box((sx + side * 0.08, -0.18, 0.20), (0.74, 1.04, 0.40), taper_top=(0.76, 0.72), mat_idx=1)
+        m.taper_box((sx + side * 0.18, -0.18, 0.21), (0.84, 1.12, 0.42), taper_top=(0.76, 0.72), mat_idx=1)
         parts[name] = m
 
     # 5. LeftFlail / RightFlail: REAL 3D multi-link hanging chains + horned blacksmith anvil heads!
@@ -579,9 +584,9 @@ def _build_ironclad_flayer() -> dict[str, MeshBuilder]:
         gm.taper_box((ax, ay, az), (0.72, 0.98, 0.24), taper_top=(1.02, 1.02), mat_idx=0)
         parts[gname] = gm
 
-    # 6. Chest (untextured emissive #B8491C behind kiln grate bars, proud of torso front Y~-1.22)
+    # 6. Chest (untextured emissive #B8491C recessed inside furnace bezel behind grate bars)
     m = MeshBuilder()
-    m.taper_box((0.0, -1.24, 4.80), (0.76, 0.24, 0.84), taper_top=(0.88, 0.90), mat_idx=0)
+    m.taper_box((0.0, -1.06, 4.80), (0.78, 0.26, 0.80), taper_top=(0.88, 0.90), mat_idx=0)
     parts["Chest"] = m
 
     return parts
@@ -622,45 +627,51 @@ def _build_ash_bell_cantor() -> dict[str, MeshBuilder]:
     ], [0.10, 0.11, 0.12, 0.11, 0.10], segs=6, mat_idx=1)
     for side in (-1.0, 1.0):
         m.chain((side * 0.88, -0.18, 4.98), (side * 0.96, -0.26, 4.18), links=2, width=0.14, tube_r=0.032, mat_idx=1)
-    # 4 torn layered prayer-strip talisman ribbons hanging from waist around robe
-    for ax, ay, al, tilt in ((-0.62, -0.44, 1.62, -0.10), (-0.28, 0.50, 1.88, 0.08), (0.34, 0.48, 1.74, -0.06), (0.64, -0.40, 1.54, 0.12)):
-        m.taper_box((ax, ay, 2.74 - al * 0.5), (0.24, 0.09, al), rot=(0.06 if ay < 0 else -0.06, tilt, 0.0), taper_top=(0.88, 1.0), mat_idx=1)
+    # Solid iron waist belt anchoring all 4 prayer-strip ribbons cleanly (zero floating gaps!)
+    m.torus((0.0, 0.0, 2.94), 0.56, 0.075, major_segs=12, minor_segs=5, mat_idx=1)
+    for ax, ay, al, rx, ry in (
+        (-0.40, -0.38, 1.56, -0.17, -0.14),
+        (0.40, -0.38, 1.52, -0.17, 0.14),
+        (-0.32, 0.42, 1.76, 0.18, -0.12),
+        (0.32, 0.42, 1.70, 0.18, 0.12),
+    ):
+        m.taper_box((ax, ay, 2.94 - al * 0.5), (0.24, 0.10, al), rot=(rx, ry, 0.0), taper_top=(0.88, 1.0), mat_idx=1)
     parts["Torso"] = m
 
     # 2. Head: GIANT CRACKED FLARED HOLLOW BRONZE-IRON BELL REPLACING THE HEAD!
     m = MeshBuilder()
-    cx, cy = 0.0, -0.18
+    cx, cy = 0.0, -0.16
     outer_bell = [
-        _make_ring((cx, cy, 5.18), 0.94, 0.92, 14, (0.14, 0.0, 0.0), mod=lambda a: 1.0 + (0.08 if abs(a - 4.7) < 0.3 else 0.0)),
-        _make_ring((cx, cy - 0.02, 5.44), 0.72, 0.70, 14, (0.14, 0.0, 0.0)),
-        _make_ring((cx, cy - 0.06, 5.84), 0.56, 0.54, 14, (0.14, 0.0, 0.0)),
-        _make_ring((cx, cy - 0.10, 6.26), 0.44, 0.42, 14, (0.14, 0.0, 0.0)),
-        _make_ring((cx, cy - 0.12, 6.56), 0.24, 0.24, 14, (0.14, 0.0, 0.0)),
+        _make_ring((cx, cy, 5.40), 0.94, 0.92, 14, (-0.08, 0.0, 0.0), mod=lambda a: 1.0 + (0.08 if abs(a - 4.7) < 0.3 else 0.0)),
+        _make_ring((cx, cy - 0.01, 5.66), 0.72, 0.70, 14, (-0.08, 0.0, 0.0)),
+        _make_ring((cx, cy + 0.02, 6.06), 0.56, 0.54, 14, (-0.08, 0.0, 0.0)),
+        _make_ring((cx, cy + 0.05, 6.48), 0.44, 0.42, 14, (-0.08, 0.0, 0.0)),
+        _make_ring((cx, cy + 0.07, 6.78), 0.24, 0.24, 14, (-0.08, 0.0, 0.0)),
     ]
     inner_bell = [
-        _make_ring((cx, cy, 5.20), 0.80, 0.78, 14, (0.14, 0.0, 0.0)),
-        _make_ring((cx, cy - 0.02, 5.46), 0.58, 0.56, 14, (0.14, 0.0, 0.0)),
-        _make_ring((cx, cy - 0.06, 5.84), 0.42, 0.40, 14, (0.14, 0.0, 0.0)),
-        _make_ring((cx, cy - 0.10, 6.22), 0.30, 0.28, 14, (0.14, 0.0, 0.0)),
-        _make_ring((cx, cy - 0.12, 6.42), 0.16, 0.16, 14, (0.14, 0.0, 0.0)),
+        _make_ring((cx, cy, 5.42), 0.80, 0.78, 14, (-0.08, 0.0, 0.0)),
+        _make_ring((cx, cy - 0.01, 5.68), 0.58, 0.56, 14, (-0.08, 0.0, 0.0)),
+        _make_ring((cx, cy + 0.02, 6.06), 0.42, 0.40, 14, (-0.08, 0.0, 0.0)),
+        _make_ring((cx, cy + 0.05, 6.44), 0.30, 0.28, 14, (-0.08, 0.0, 0.0)),
+        _make_ring((cx, cy + 0.07, 6.64), 0.16, 0.16, 14, (-0.08, 0.0, 0.0)),
     ]
     m.hollow_revolve(outer_bell, inner_bell, mat_idx=1)
     # Cast crown suspension loop atop the bell-head + 3 decorative raised bell cast ribs
-    m.torus((cx, cy - 0.12, 6.72), 0.18, 0.055, major_segs=8, minor_segs=5, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
-    for rz, rr in ((5.34, 0.80), (5.66, 0.63), (6.08, 0.50)):
-        m.torus((cx, cy - 0.02 - (rz - 5.34) * 0.12, rz), rr, 0.042, major_segs=14, minor_segs=5, rot=(0.14, 0.0, 0.0), mat_idx=1)
+    m.torus((cx, cy + 0.07, 6.94), 0.18, 0.055, major_segs=8, minor_segs=5, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
+    for rz, rr in ((5.56, 0.80), (5.88, 0.63), (6.30, 0.50)):
+        m.torus((cx, cy + (rz - 5.56) * 0.08, rz), rr, 0.042, major_segs=14, minor_segs=5, rot=(-0.08, 0.0, 0.0), mat_idx=1)
     # Jagged diagonal crack ridge running up the bell's front face
     m.tube([
-        (0.24, -0.96, 5.26),
-        (0.14, -0.84, 5.56),
-        (0.22, -0.74, 5.84),
-        (0.10, -0.64, 6.14),
+        (0.24, -0.96, 5.48),
+        (0.14, -0.80, 5.78),
+        (0.22, -0.68, 6.06),
+        (0.10, -0.54, 6.36),
     ], [0.045, 0.04, 0.036, 0.028], segs=4, mat_idx=0)
-    # Haunting half-mask face sculpted inside the lower bell cavity
-    m.taper_box((0.0, -0.58, 5.42), (0.38, 0.20, 0.46), rot=(0.18, 0.0, 0.08), taper_top=(0.76, 0.78), mat_idx=0)
-    m.taper_box((-0.10, -0.68, 5.48), (0.14, 0.08, 0.08), mat_idx=1)
-    m.taper_box((0.10, -0.68, 5.48), (0.14, 0.08, 0.08), mat_idx=1)
-    m.spike((0.0, -0.68, 5.28), (0.0, -0.78, 5.04), 0.09, segs=4, mat_idx=1)  # central clapper chin/tongue
+    # Haunting half-mask face clearly visible beneath the bell rim from a straight 0-deg front camera
+    m.taper_box((0.0, -0.78, 5.20), (0.44, 0.24, 0.52), rot=(0.10, 0.0, 0.06), taper_top=(0.76, 0.78), mat_idx=0)
+    m.taper_box((-0.11, -0.90, 5.28), (0.14, 0.08, 0.09), mat_idx=1)
+    m.taper_box((0.11, -0.90, 5.28), (0.14, 0.08, 0.09), mat_idx=1)
+    m.spike((0.0, -0.86, 5.10), (0.0, -0.92, 4.86), 0.095, segs=4, mat_idx=1)  # central clapper chin/tongue
     parts["Head"] = m
 
     # 3. LeftArm / RightArm: thin crooked bent arms w/ hanging torn sleeve cuffs & bony hands
@@ -787,10 +798,10 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
         triangle_budget=3500,
         texture_budget=4,
         palette={
-            "main": "#6E5D57",        # lifted readable weathered kiln-iron hide
-            "trim": "#A3917F",        # antique scorched bronze-iron ribs/collar/spikes
-            "accent": "#87766C",      # soot-ash seam highlights
-            "chest": "#B8491C",       # exposed ember core inside curved ribcage
+            "main": "#5A616E",        # cool charred ash-slate fur (high contrast vs warm pale bronze-iron)
+            "trim": "#C8B49A",        # bright forged bronze-iron ribs/collar/fangs/spikes
+            "accent": "#7D8696",      # cool ash fur highlights
+            "chest": "#FF5E1A",       # hot molten ember core glowing between ribs
         },
         parts=(
             PartSpec("Torso", "Torso", (0.0, 0.0, 1.85), True, pivot_note="arched starved ribcage w/ 6 rib pairs, collar chain & 5 spine spikes"),
@@ -969,19 +980,19 @@ def generate_texture_pngs(enemy_id: str, size: int = 256, seed: int = 2026) -> d
             u = x / size
             n1 = _fbm(u, v, 8, 3, seed_off)
             n2 = _fbm(u, v, 16, 2, seed_off + 97)
-            seam = 1.0 if ((x % 48) < 2 or (y % 48) < 2) else 0.0
-            wear = max(0.0, n2 - 0.55) * 2.2
-            # Readable mid-tone shade so models never render nearly black before game lighting
-            shade = 0.80 + 0.44 * n1 + 0.20 * wear - 0.14 * seam
+            wear = max(0.0, n2 - 0.52) * 2.1
+            mottle = (n1 - 0.5) * 0.60
+            # Smooth organic grain & wear (no thin 2px wireframe-like grid lines)
+            shade = 0.84 + mottle + 0.18 * wear
             r0 = _clamp_u8(c_main[0] * shade + 10.0)
             g0 = _clamp_u8(c_main[1] * shade + 9.0)
             b0 = _clamp_u8(c_main[2] * shade + 10.0)
-            rg0 = _clamp_u8(152 + 60 * (1.0 - n1) - 24 * wear)
+            rg0 = _clamp_u8(152 + 64 * (1.0 - n1) - 24 * wear)
             ma.extend((r0, g0, b0))
             mr.extend((rg0, rg0, rg0))
 
             rivet = 1.0 if (((x % 32) - 16) ** 2 + ((y % 32) - 16) ** 2) < 9 else 0.0
-            tshade = 0.84 + 0.36 * n2 + 0.16 * rivet - 0.12 * seam
+            tshade = 0.86 + 0.42 * n2 + 0.16 * rivet
             r1 = _clamp_u8(c_trim[0] * tshade + 12.0 * rivet + 6.0)
             g1 = _clamp_u8(c_trim[1] * tshade + 10.0 * rivet + 6.0)
             b1 = _clamp_u8(c_trim[2] * tshade + 8.0 * rivet + 6.0)
@@ -1210,7 +1221,7 @@ def _generate_one(enemy_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     mats = {
         "main": _make_textured_mat(f"{enemy_id}_main", tex_dir / f"{enemy_id}_main_albedo.png", tex_dir / f"{enemy_id}_main_roughness.png", metallic=0.22),
         "trim": _make_textured_mat(f"{enemy_id}_trim", tex_dir / f"{enemy_id}_trim_albedo.png", tex_dir / f"{enemy_id}_trim_roughness.png", metallic=0.48),
-        "chest": _make_untextured_mat(f"{enemy_id}_chest", spec.palette["chest"], emission_strength=2.8, roughness=0.30),
+        "chest": _make_untextured_mat(f"{enemy_id}_chest", spec.palette["chest"], emission_strength=(5.2 if enemy_id == "cinder_hound" else 3.2), roughness=0.28),
         "glow": _make_untextured_mat(f"{enemy_id}_tell_glow", "#FFFFFF", emission_strength=0.0, roughness=0.50),
     }
 
