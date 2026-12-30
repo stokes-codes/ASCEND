@@ -1,6 +1,6 @@
 --!strict
 -- Bodies of the enemies of Floors 51 to 75. BodyPlans explains the fields. Every place and size is measured from Gemini's
--- built models (ART-07 V2 group 4, 1347c54), whose left is our right because they are turned to face -Z.
+-- built models (ART-07 V2 group 4, 2ea939b), whose left is our right because they are turned to face -Z.
 -- The models are not uploaded, so nobody wears them yet.
 local STONE, TRIM, GLOW_AT_REST = { 92, 84, 112 }, { 176, 150, 104 }, { 58, 54, 66 }
 

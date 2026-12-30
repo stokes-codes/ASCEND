@@ -66,7 +66,7 @@ for _, realm in REALMS do
 end
 for kind, tall in {
     SeamCutter = 6.96, PlumblineCaster = 6.72, ShardStrider = 6.2, KeystoneGuard = 6.95, MortarBinder = 6.18, RiftTiller = 6.22,
-    SurveyorArchon = 7.98, OathbreakerKnight = 7.24, DecreeHerald = 7.02, CrownlessScout = 5.62, ThroneWarden = 7.63, BannerSquire = 5.96,
+    SurveyorArchon = 7.98, OathbreakerKnight = 7.24, DecreeHerald = 7.02, CrownlessScout = 5.62, ThroneWarden = 7.63, BannerSquire = 6.51,
     CenserSeneschal = 6.72, RegentHollow = 8.64,
 } :: { [string]: number } do
     (HEIGHT :: any)[kind] = tall

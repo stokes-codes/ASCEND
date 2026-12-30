@@ -1,6 +1,6 @@
 --!strict
 -- Bodies of the enemies of Floors 76 to 100. BodyPlans explains the fields. Every place and size is measured from Gemini's
--- built models (ART-07 V2 group 5, fdb19d3), whose left is our right because they are turned to face -Z.
+-- built models (ART-07 V2 group 5, 436c4dc), whose left is our right because they are turned to face -Z.
 -- The models are not uploaded, so nobody wears them yet.
 local STONE, TRIM, GLOW_AT_REST = { 66, 74, 96 }, { 188, 176, 150 }, { 58, 54, 66 }
 
@@ -99,21 +99,21 @@ local throneWarden = {
 
 -- Two pennants of a house that is gone.
 local bannerSquire = {
-    height = 3, root = { 1.5, 2.4, 1 }, hip = -1.33, shoulder = { 1.02, 1.75 }, armLength = 1.8, legLength = 1.67, legOffset = 0.33,
+    height = 3.3, root = { 1.8, 2.6, 1.2 }, hip = -1.63, shoulder = { 0.91, 1.47 }, armLength = 2.15, legLength = 1.67, legOffset = 0.39,
     agentRadius = 2,
     limbs = {
-        Torso = { at = { 0, -0.17, 0.06 }, size = { 1.76, 4.41, 1.32 } },
-        Head = { at = { 0, 2.51, 0.08 }, size = { 1.01, 0.9, 0.97 } },
-        Chest = { at = { 0, 0.7, -0.52 }, size = { 0.28, 0.88, 0.16 } },
-        RightArm = { at = { 0.96, 1.66, -0.27 }, size = { 1.31, 1.17, 1.25 } },
-        LeftArm = { at = { -0.96, 1.66, -0.27 }, size = { 1.3, 1.17, 1.25 } },
-        RightLeg = { at = { 0.33, -2.17, -0.14 }, size = { 0.37, 1.67, 0.67 } },
-        LeftLeg = { at = { -0.33, -2.17, -0.14 }, size = { 0.37, 1.67, 0.67 } },
+        Torso = { at = { 0, -0.18, 0 }, size = { 2.16, 3.85, 1.48 } },
+        Head = { at = { 0, 2.47, 0.37 }, size = { 0.84, 1.47, 1.71 } },
+        Chest = { at = { 0, 0.4, -0.52 }, size = { 0.79, 0.79, 0.18 } },
+        RightArm = { at = { 0.85, 0.52, -0.41 }, size = { 1.18, 2.15, 1.41 } },
+        LeftArm = { at = { -1.12, 0.7, -0.22 }, size = { 1.64, 1.88, 1.04 } },
+        RightLeg = { at = { 0.39, -2.46, -0.13 }, size = { 0.43, 1.67, 0.7 } },
+        LeftLeg = { at = { -0.39, -2.46, -0.13 }, size = { 0.43, 1.67, 0.7 } },
     },
     decor = {
-        { name = "WeaponGlow", limb = "Torso", at = { 1.08, 3.66, 0.9 }, size = { 0.36, 0.92, 0.36 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
-        { name = "SecondGlow", limb = "Torso", at = { -1.08, 3.66, 0.9 }, size = { 0.36, 0.92, 0.36 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
-        { name = "Banners", limb = "Torso", at = { 0, 1.33, 0.9 }, size = { 2.8, 3.85, 0.4 }, color = TRIM, material = "Metal" },
+        { name = "WeaponGlow", limb = "Torso", at = { 2.11, 2.61, 0.92 }, size = { 0.58, 0.58, 0.38 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "SecondGlow", limb = "Torso", at = { -2.11, 2.61, 0.92 }, size = { 0.58, 0.58, 0.38 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "Banners", limb = "Torso", at = { -0.01, 1.08, 1.11 }, size = { 4.7, 2.86, 0.69 }, color = TRIM, material = "Metal" },
     },
     color = STONE, chestColor = { 184, 212, 255 }, material = "Slate",
     tellColor = { 90, 235, 90 }, tellCore = { 222, 255, 222 },
