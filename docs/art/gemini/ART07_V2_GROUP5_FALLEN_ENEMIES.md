@@ -14,10 +14,14 @@
 
 | Enemy | Parts | Dims (`W×D×H`) | Exact Tris / Cap | Albedo Luma (`main / trim`) |
 |---|---:|---|---:|---|
-| **`OathbreakerKnight`** | `10` | `3.60×6.06×7.24` | **`1,492 / 3,500`** | `162 / 170` |
-| **`DecreeHerald`** | `12` | `3.08×2.46×7.08` | **`1,360 / 3,500`** | `167 / 173` |
-| **`CrownlessScout`** | `12` | `2.78×4.69×5.62` | **`1,584 / 3,500`** | `151 / 96` |
-| **`ThroneWarden`** | `11` | `5.09×2.66×7.82` | **`1,228 / 3,500`** | `156 / 167` |
-| **`BannerSquire`** | `10` | `3.23×2.00×7.12` | **`1,572 / 3,500`** | `164 / 102` |
-| **`CenserSeneschal`** | `10` | `3.69×2.14×6.72` | **`1,384 / 3,500`** | `154 / 170` |
-| **`RegentHollow`** *(Elite)* | `13` | `4.44×6.63×9.60` | **`1,372 / 3,500`** | `172 / 178` |
+| **`OathbreakerKnight`** | `10` | `3.60×6.06×7.24` | **`1,492 / 3,500`** | `162 / 180` |
+| **`DecreeHerald`** | `12` | `3.08×2.46×7.08` | **`1,360 / 3,500`** | `167 / 185` |
+| **`CrownlessScout`** | `12` | `2.78×4.69×5.62` | **`1,584 / 3,500`** | `151 / 101` |
+| **`ThroneWarden`** | `11` | `5.09×2.66×7.82` | **`1,228 / 3,500`** | `156 / 179` |
+| **`BannerSquire`** | `10` | `4.80×2.57×6.51` | **`1,482 / 3,500`** | `164 / 108` |
+| **`CenserSeneschal`** | `10` | `3.69×2.14×6.72` | **`1,384 / 3,500`** | `154 / 180` |
+| **`RegentHollow`** *(Elite)* | `13` | `4.44×6.63×9.60` | **`1,372 / 3,500`** | `172 / 189` |
+
+**Blender 5.3.1 look note fixes (`#8231292057`):**
+1. Replaced blotchy trim noise with sleek low-noise brushed metal (`Metallic = 0.82`) + smooth lighter bevel edge highlights (`ed <= 0.17`).
+2. Redesigned **`BannerSquire`** silhouette (exact `#169`/`#170` contracts preserved!) to read completely distinctly from `MortarBinder`: flared royal surcoat/tabard cuirass, **wide V-splayed sweeping winged swallowtail pennants** (`4.80W` vs `3.23W`), pointed heraldic sallet helm w/ sweeping plume, and low asymmetric arm pose (left low/forward at hip, right wide/low-outward).

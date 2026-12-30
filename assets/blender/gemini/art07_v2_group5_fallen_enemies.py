@@ -399,42 +399,63 @@ def _build_throne_warden() -> dict[str, MeshBuilder]:
     return out
 
 
-# --------------------------- 5. BannerSquire (Hollow Ribbed Bodice, Open Barbute Helm) ---------------------------
+# --------------------------- 5. BannerSquire (Royal Surcoat, Wide V-Splayed Winged Pennants, Sallet Plume, Low Asymmetric Arms) ---------------------------
 
 def _build_banner_squire() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
-    t.loft([_make_ring((0.0, 0.06, 0.62), 0.88, 0.66, 8), _make_ring((0.0, 0.02, 2.02), 0.44, 0.34, 8), _make_ring((0.0, 0.0, 2.58), 0.34, 0.28, 8)], mat_idx=0)
-    t.tube([(0.0, 0.04, 2.46), (0.0, 0.06, 3.74), (0.0, 0.08, 4.86)], [0.22, 0.20, 0.26], segs=6, mat_idx=0)
-    t.box((0.0, 0.08, 4.82), (1.76, 0.48, 0.42), mat_idx=1)
+    # Flared royal squire surcoat/tabard cuirass (NOT hollow ribs like MortarBinder!)
+    t.loft([
+        _make_ring((0.0, 0.04, 1.38), 0.90, 0.58, 8),
+        _make_ring((0.0, 0.02, 2.54), 0.54, 0.38, 8),
+        _make_ring((0.0, -0.02, 3.88), 0.88, 0.52, 8),
+        _make_ring((0.0, 0.0, 4.92), 0.68, 0.44, 8),
+    ], mat_idx=0)
+    t.torus((0.0, 0.0, 2.58), 0.58, 0.10, major_segs=10, minor_segs=4, mat_idx=1)
+    t.torus((0.0, 0.0, 4.86), 0.66, 0.12, major_segs=10, minor_segs=4, mat_idx=1)
+    for sy, tilt in ((-0.54, -0.10), (0.54, 0.10)):
+        t.box((0.0, sy, 1.98), (0.68, 0.14, 1.56), rot=(tilt, 0.0, 0.0), taper_top=(0.82, 0.90), mat_idx=1)
     for sgn in (-1.0, 1.0):
-        for rz, rw in ((3.22, 0.66), (3.98, 0.78)):
-            t.tube([(0.0, 0.10, rz), (sgn * rw, 0.0, rz + 0.08), (sgn * rw * 0.72, -0.34, rz + 0.12), (0.0, -0.44, rz + 0.06)], [0.10, 0.12, 0.11, 0.09], segs=5, mat_idx=1)
+        t.box((sgn * 0.78, 0.02, 4.78), (0.68, 0.72, 0.42), rot=(0.0, sgn * 0.24, 0.0), taper_top=(0.76, 0.82), mat_idx=1)
     out["Torso"] = t
 
+    # Wide V-splayed sweeping winged swallowtail pennants (distinct silhouette vs vertical MortarBinder posts!)
     sb = MeshBuilder()
+    sb.torus((0.0, 0.86, 4.65), 0.34, 0.09, major_segs=10, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
     for sgn in (-1.0, 1.0):
-        sb.tube([(sgn * 1.08, 0.90, 3.12), (sgn * 1.08, 0.90, 6.26)], [0.08, 0.09], segs=5, mat_idx=1)
-        sb.box((sgn * 1.08, 0.90, 5.12), (0.64, 0.12, 1.62), taper_top=(1.0, 0.72), mat_idx=1)
-        sb.chain((sgn * 1.08, 0.90, 4.24), (sgn * 1.16, 0.90, 2.52), links=4, width=0.16, tube_r=0.032, mat_idx=1)
-        sb.torus((sgn * 1.08, 0.90, 6.18), 0.16, 0.04, major_segs=8, minor_segs=4, mat_idx=1)
+        sb.tube([(sgn * 0.18, 0.86, 4.65), (sgn * 1.12, 0.90, 5.20), (sgn * 1.95, 0.92, 5.75)], [0.09, 0.08, 0.07], segs=5, mat_idx=1)
+        sb.loft([
+            _make_ring((sgn * 1.08, 0.94, 5.12), 0.32, 0.07, 5),
+            _make_ring((sgn * 1.38, 1.18, 4.10), 0.38, 0.06, 5),
+            _make_ring((sgn * 1.62, 1.32, 2.95), 0.14, 0.04, 5),
+        ], mat_idx=1)
+        sb.loft([
+            _make_ring((sgn * 1.72, 0.94, 5.56), 0.28, 0.06, 5),
+            _make_ring((sgn * 2.02, 1.24, 4.42), 0.34, 0.055, 5),
+            _make_ring((sgn * 2.24, 1.42, 3.22), 0.12, 0.04, 5),
+        ], mat_idx=1)
+        sb.chain((sgn * 1.42, 0.92, 5.38), (sgn * 1.50, 0.96, 3.78), links=3, width=0.16, tube_r=0.032, mat_idx=1)
     out["SquireBanners"] = sb
-    out["LeftBannerGlow"] = MeshBuilder(); out["LeftBannerGlow"].spike((-1.08, 0.90, 6.22), (-1.16, 0.90, 7.12), 0.18, segs=4, mat_idx=0)
-    out["RightBannerGlow"] = MeshBuilder(); out["RightBannerGlow"].spike((1.08, 0.90, 6.22), (1.16, 0.90, 7.12), 0.18, segs=4, mat_idx=0)
+    out["LeftBannerGlow"] = MeshBuilder(); out["LeftBannerGlow"].spike((-1.95, 0.92, 5.75), (-2.38, 0.92, 6.18), 0.19, segs=4, mat_idx=0)
+    out["RightBannerGlow"] = MeshBuilder(); out["RightBannerGlow"].spike((1.95, 0.92, 5.75), (2.38, 0.92, 6.18), 0.19, segs=4, mat_idx=0)
 
-    ch = MeshBuilder(); ch.box((0.0, -0.52, 3.70), (0.28, 0.16, 0.88), mat_idx=0); out["Chest"] = ch
+    ch = MeshBuilder(); ch.box((0.0, -0.52, 3.70), (0.34, 0.18, 0.78), rot=(0.0, 0.785, 0.0), mat_idx=0); out["Chest"] = ch
 
+    # Pointed tall heraldic sallet/hooded helm with sweeping backward plume crest
     hd = MeshBuilder()
-    hd.loft([_make_ring((0.0, 0.06, 5.06), 0.34, 0.36, 8), _make_ring((0.0, 0.08, 5.66), 0.42, 0.42, 8), _make_ring((0.0, 0.08, 5.96), 0.28, 0.30, 8)], mat_idx=0)
-    hd.torus((0.0, 0.08, 5.68), 0.44, 0.065, major_segs=10, minor_segs=4, mat_idx=1)
-    hd.box((0.0, -0.34, 5.44), (0.14, 0.14, 0.48), mat_idx=1)
+    hd.loft([_make_ring((0.0, 0.04, 5.04), 0.36, 0.38, 8), _make_ring((0.0, 0.0, 5.66), 0.42, 0.46, 8), _make_ring((0.0, 0.14, 6.12), 0.22, 0.28, 8)], mat_idx=0)
+    hd.box((0.0, -0.40, 5.56), (0.64, 0.18, 0.16), mat_idx=1)
+    hd.tube([(0.0, 0.08, 6.04), (0.0, 0.62, 6.34), (0.0, 1.18, 5.88)], [0.14, 0.18, 0.07], segs=5, mat_idx=1)
     out["Head"] = hd
 
-    for pname, sgn in (("LeftArm", -1.0), ("RightArm", 1.0)):
-        a = MeshBuilder(); a.loft([_make_ring((sgn * 0.82, 0.08, 4.92), 0.34, 0.30, 6), _make_ring((sgn * 1.12, 0.08, 4.62), 0.38, 0.32, 6)], mat_idx=1); a.tube([(sgn * 0.46, 0.08, 4.80), (sgn * 1.24, -0.18, 4.24), (sgn * 1.38, -0.62, 4.92)], [0.24, 0.19, 0.16], segs=6, mat_idx=0); _add_hand(a, (sgn * 1.24, -0.18, 4.24), (sgn * 1.38, -0.62, 4.92), 0.94); out[pname] = a
+    # Low asymmetric stance (Left low/forward at hip, Right swept wide/low-outward)
+    la = MeshBuilder(); la.loft([_make_ring((-0.78, 0.04, 4.86), 0.34, 0.30, 6), _make_ring((-1.06, -0.06, 4.44), 0.38, 0.32, 6)], mat_idx=1)
+    la.tube([(-0.46, 0.04, 4.78), (-1.12, -0.26, 3.74), (-0.86, -0.82, 3.06)], [0.24, 0.19, 0.17], segs=6, mat_idx=0); _add_hand(la, (-1.12, -0.26, 3.74), (-0.86, -0.82, 3.06), 0.96); out["LeftArm"] = la
+    ra = MeshBuilder(); ra.loft([_make_ring((0.78, 0.04, 4.86), 0.34, 0.30, 6), _make_ring((1.08, 0.0, 4.48), 0.38, 0.32, 6)], mat_idx=1)
+    ra.tube([(0.46, 0.04, 4.78), (1.36, -0.12, 3.96), (1.68, -0.44, 3.38)], [0.24, 0.19, 0.17], segs=6, mat_idx=0); _add_hand(ra, (1.36, -0.12, 3.96), (1.68, -0.44, 3.38), 0.96); out["RightArm"] = ra
     for pname, sgn in (("LeftLeg", -1.0), ("RightLeg", 1.0)):
-        lg = MeshBuilder(); lg.tube([(sgn * 0.32, 0.0, 1.66), (sgn * 0.34, -0.04, 0.58), (sgn * 0.34, -0.08, 0.12)], [0.20, 0.18, 0.20], segs=6, mat_idx=0)
-        lg.box((sgn * 0.34, -0.18, 0.12), (0.34, 0.58, 0.24), mat_idx=1); out[pname] = lg
+        lg = MeshBuilder(); lg.tube([(sgn * 0.36, 0.0, 1.66), (sgn * 0.42, -0.04, 0.58), (sgn * 0.42, -0.08, 0.12)], [0.22, 0.19, 0.21], segs=6, mat_idx=0)
+        lg.box((sgn * 0.42, -0.18, 0.12), (0.36, 0.60, 0.24), mat_idx=1); out[pname] = lg
     return out
 
 
@@ -651,9 +672,12 @@ def generate_texture_pngs(enemy_id: str, size: int = 256, seed: int = 2026) -> d
             sh = 0.90 + (flute - 0.5) * 0.22 + (n1 - 0.5) * 0.24 + (n2 - 0.5) * 0.16
             ma.extend((_clamp_u8(c_main[0] * sh + 6.0), _clamp_u8(c_main[1] * sh + 6.0), _clamp_u8(c_main[2] * sh + 8.0)))
             rg0 = _clamp_u8(102 + 48 * (1.0 - flute) + 26 * (0.5 - n1)); mr.extend((rg0, rg0, rg0))
-            ts = 0.92 + (n2 - 0.5) * 0.42 + 0.08 * math.sin(2.0 * math.pi * u * 4.0)
-            ta.extend((_clamp_u8(c_trim[0] * ts + 4.0), _clamp_u8(c_trim[1] * ts + 4.0), _clamp_u8(c_trim[2] * ts + 4.0)))
-            rg1 = _clamp_u8(94 + 58 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
+            u2, v2 = (u * 2.0) % 1.0, (v * 2.0) % 1.0
+            ed_d = min(u2, 1.0 - u2, v2, 1.0 - v2)
+            edge_hl = max(0.0, 1.0 - ed_d / 0.16) ** 2
+            ts = 0.94 + (n2 - 0.5) * 0.07 + 0.06 * math.sin(2.0 * math.pi * (u + v)) + 0.24 * edge_hl
+            ta.extend((_clamp_u8(c_trim[0] * ts + 18.0 * edge_hl), _clamp_u8(c_trim[1] * ts + 16.0 * edge_hl), _clamp_u8(c_trim[2] * ts + 12.0 * edge_hl)))
+            rg1 = _clamp_u8(94 - 46 * edge_hl + 14 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
         rma.append(bytes(ma)); rmr.append(bytes(mr)); rta.append(bytes(ta)); rtr.append(bytes(tr))
     return {
         f"{enemy_id}_main_albedo.png": _encode_png_rgb(size, size, rma),
@@ -727,7 +751,7 @@ def _generate_one(enemy_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
     cm = bpy.data.materials.new(f"{enemy_id}_chest"); cm.use_nodes = True; cb = cm.node_tree.nodes.get("Principled BSDF")
     cb.inputs["Base Color"].default_value = _hex_rgba(spec.palette["chest"]); cb.inputs["Emission Color"].default_value = _hex_rgba(spec.palette["chest"]); cb.inputs["Emission Strength"].default_value = 3.8
     gm = bpy.data.materials.new(f"{enemy_id}_tell_glow"); gm.use_nodes = True; gm.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    mats = {"main": tmat(f"{enemy_id}_main", td / f"{enemy_id}_main_albedo.png", td / f"{enemy_id}_main_roughness.png", 0.14), "trim": tmat(f"{enemy_id}_trim", td / f"{enemy_id}_trim_albedo.png", td / f"{enemy_id}_trim_roughness.png", 0.56), "chest": cm, "glow": gm}
+    mats = {"main": tmat(f"{enemy_id}_main", td / f"{enemy_id}_main_albedo.png", td / f"{enemy_id}_main_roughness.png", 0.14), "trim": tmat(f"{enemy_id}_trim", td / f"{enemy_id}_trim_albedo.png", td / f"{enemy_id}_trim_roughness.png", 0.82), "chest": cm, "glow": gm}
     col = bpy.data.collections.new(enemy_id); bpy.context.scene.collection.children.link(col)
     meshes = build_enemy_meshes(enemy_id); objs = []
     for p in spec.parts:
