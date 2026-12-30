@@ -35,6 +35,11 @@
       "name": "CinderHound_Main",
       "className": "SurfaceAppearance",
       "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
         "ColorMap": "rbxassetid://114814843732832",
         "RoughnessMap": "rbxassetid://112217891470893"
       }
@@ -43,6 +48,11 @@
       "name": "CinderHound_Trim",
       "className": "SurfaceAppearance",
       "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
         "ColorMap": "rbxassetid://110967726147419",
         "RoughnessMap": "rbxassetid://109002222274134"
       }
@@ -51,6 +61,11 @@
       "name": "IroncladFlayer_Main",
       "className": "SurfaceAppearance",
       "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
         "ColorMap": "rbxassetid://120549987408083",
         "RoughnessMap": "rbxassetid://115876038288736"
       }
@@ -59,6 +74,11 @@
       "name": "IroncladFlayer_Trim",
       "className": "SurfaceAppearance",
       "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
         "ColorMap": "rbxassetid://118629054539295",
         "RoughnessMap": "rbxassetid://139961168317577"
       }
@@ -67,6 +87,11 @@
       "name": "AshBellCantor_Main",
       "className": "SurfaceAppearance",
       "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
         "ColorMap": "rbxassetid://121234696311858",
         "RoughnessMap": "rbxassetid://75135000463512"
       }
@@ -75,6 +100,11 @@
       "name": "AshBellCantor_Trim",
       "className": "SurfaceAppearance",
       "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
         "ColorMap": "rbxassetid://135289805086005",
         "RoughnessMap": "rbxassetid://106123770310974"
       }

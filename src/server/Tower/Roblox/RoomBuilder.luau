@@ -31,10 +31,10 @@ local MATERIALS: { { [string]: Enum.Material } } = {
     { stone = Enum.Material.Limestone, trim = Enum.Material.Marble, metal = Enum.Material.Metal },
 }
 -- Flames are paler than what burns, or a whole room turns into one color.
-local LAMP_RANGE, LAMP_BRIGHTNESS, LAMP_PALE = 32, 1.3, 0.45
--- The light from above, against the color of the flames. One for each realm.
+local LAMP_RANGE, LAMP_BRIGHTNESS, LAMP_PALE = 32, 1.1, 0.35
+-- The light from above, against the color of the flames. One for each realm. Any stronger and it bleaches bone and iron.
 local BEAMS = { Color3.fromRGB(164, 182, 222), Color3.fromRGB(206, 170, 206), Color3.fromRGB(170, 190, 236), Color3.fromRGB(236, 222, 190) }
-local BEAM_RANGE, BEAM_BRIGHTNESS = 58, 1.5
+local BEAM_RANGE, BEAM_BRIGHTNESS = 58, 0.8
 
 local function arenaOf(model: Model, origin: Vector3, entry: { number }, spawns: { { number } }): Greybox.Arena
     local entrance = origin + vector(entry) + Vector3.yAxis * STAND_HEIGHT
