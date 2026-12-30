@@ -437,7 +437,8 @@ local function sweeps(fighter: Fighter, senses: any, now: number, before: number
         elseif move.shape == "Eclipse" then
             if now >= wave.from then
                 local far = if target then vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) else math.huge
-                local stands = if wave.color == 0 then far >= move.inner and far <= move.radius else far < move.inner
+                local inner = move.inner :: number
+                local stands = if wave.color == 0 then far >= inner and far <= move.radius :: number else far < inner
                 damage += if stands then move.damage else 0
                 table.remove(fighter.waves, index)
             end

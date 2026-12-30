@@ -710,7 +710,7 @@ local function watchEnemy(model: Model, now: number)
         enter(watch, root, entrance, entering)
     end
 
-    local isSealed = pose == "SentinelKneel" or pose == "ForgeBreak" or pose == "MirrorBreak" or pose == "RiftBreak" or (entrance ~= nil and entering >= entrance.lights)
+    local isSealed = pose == "SentinelKneel" or pose == "ForgeBreak" or pose == "MirrorBreak" or pose == "RiftBreak" or pose == "CrownBreak" or (entrance ~= nil and entering >= entrance.lights)
     if (isSealed and not isDead) ~= (watch.kneeling ~= nil) then
         local color = model:GetAttribute("TellColor")
         if watch.kneeling then

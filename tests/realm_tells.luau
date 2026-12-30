@@ -16,7 +16,7 @@ local function check(passed: boolean, label: string)
         error(label, 2)
     end
 end
-local ALONE = { Ring = true, Blink = true, Decree = true, Bond = true, Rally = true }
+local ALONE = { Ring = true, Blink = true, Decree = true, Bond = true, Rally = true, Rain = true, Haven = true }
 local AHEAD = vector.create(0, 0, -1)
 
 -- Whether the strips the server lays down cover this spot.
@@ -49,6 +49,8 @@ for _, realm in { Shattered, Fallen, BossTuning } do
                 check(area == nil and circle == nil, `{move.id} marks the floor around the enemy`)
                 if move.shape == "Ring" or move.shape == "Blink" then
                     check(type(rings[kind]) == "function", `{kind} has no ring`)
+                elseif move.shape == "Rain" or move.shape == "Haven" then
+                    check(type(rings[move.id]) == "function", `{move.id}: where it is safe or not`)
                 end
             elseif move.shape == "Circle" then
                 check(circle == move.radius and type(rings[move.id]) == "function", `{move.id}: the circle`)
@@ -60,6 +62,8 @@ for _, realm in { Shattered, Fallen, BossTuning } do
                 check(#TellShape.strips(move.id) == 0, `{move.id} does not start as a strip`)
             elseif move.shape == "Grid" then
                 check(area.reach == move.radius and area.width == move.tile and area.grows == move.seconds and #TellShape.strips(move.id) == 0, `{move.id}: the board`)
+            elseif move.shape == "Eclipse" then
+                check(area.from == move.inner and area.reach == move.radius and area.width == move.beats and area.grows == move.seconds and #TellShape.strips(move.id) == 0, `{move.id}: near and far`)
             elseif move.shape == "Echo" then
                 check(area.reach == move.radius and area.degrees == 120 and area.grows == move.seconds and #TellShape.strips(move.id) == 0, `{move.id}: the thirds`)
             elseif move.shape == "Halo" then

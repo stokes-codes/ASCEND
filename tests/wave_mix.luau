@@ -63,8 +63,8 @@ end
 local seen: { [string]: number }, openers: { [string]: boolean } = {}, {}
 local before: { string } = {}
 local met: { [string]: number } = {}
--- A floor with a boss has nobody else. The Uncrowned of Floor 100 is still to come.
-local BOSSES = { [25] = "Cinderlock", [50] = "Glasscrown", [75] = "Riftmason" }
+-- A floor with a boss has nobody else. None of them shares a floor.
+local BOSSES = { [25] = "Cinderlock", [50] = "Glasscrown", [75] = "Riftmason", [100] = "Uncrowned" }
 for floor, boss in BOSSES do
     local waves = Tuning.encounterAt(floor).waves
     check(#waves == 1 and waves[1].spawnAfter == 0 and waves[1].count == 1 and #waves[1].slots == 1, `floor {floor} is the boss alone`)

@@ -343,7 +343,165 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
         end
     end
 
+    -- The floor between two circles, in plates.
+    local function floorOf(scene: any, center: Vector3, from: number, reach: number, rows: number): { any }
+        local plates, sections, deep = {}, 24, (reach - from) / rows
+        for index = 1, sections do
+            local way = CFrame.new(center) * CFrame.Angles(0, 2 * math.pi * index / sections, 0)
+            for row = 1, rows do
+                local far = from + row * deep
+                local wide = 2 * far * math.tan(math.pi / sections) * 0.94
+                local plate = effects.addPart(scene, Vector3.new(wide, 0.05, deep * 0.96), way * CFrame.new(0, 0.05 + 0.01 * (index % 2), deep / 2 - far), scene.main, 1)
+                table.insert(plates, plate)
+            end
+        end
+        return plates
+    end
+    local function tint(plates: { any }, transparency: number)
+        for _, plate in plates do
+            plate.Transparency = transparency
+        end
+    end
+    -- A sword out of the dark, point first. Hands over what puts it `height` over the floor, and what lets it go.
+    local function sword(scene: any, center: Vector3, long: number, turn: number): ((height: number) -> (), (seconds: number) -> ())
+        local steel, light = Color3.fromRGB(196, 192, 214), scene.core
+        local parts: { any } = {
+            effects.addPart(scene, Vector3.new(long * 0.13, long * 0.72, long * 0.03), CFrame.new(center), steel, 0),
+            effects.addPart(scene, Vector3.new(long * 0.04, long * 0.7, long * 0.045), CFrame.new(center), light, 0),
+            effects.addPart(scene, Vector3.new(long * 0.4, long * 0.05, long * 0.06), CFrame.new(center), steel, 0),
+            effects.addPart(scene, Vector3.new(long * 0.05, long * 0.24, long * 0.05), CFrame.new(center), scene.main, 0),
+        }
+        local at = { 0.36, 0.36, 0.74, 0.88 }
+        return function(height: number)
+            local base = CFrame.new(center + Vector3.yAxis * height) * CFrame.Angles(0.06, turn, 0.05)
+            for index, part in parts do
+                part.CFrame = base * CFrame.new(0, at[index] * long, 0)
+            end
+        end, function(seconds: number)
+            effects.after(scene, seconds, function()
+                effects.fadeAll(parts, 0.35)
+            end)
+        end
+    end
+
+    -- A black sun over his head. What it will strike fills up, near and far in turn, and the edge between them stays bright.
+    local function sun(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local inner, beats = act.from, act.width
+        kit.charge(act, "CrestGlow", 60, 1, effects.GLINT)
+        local halves = { floorOf(scene, center, inner, act.reach, 3), floorOf(scene, center, 0, inner, 2) }
+        local edge = shapes.ring(scene, center, inner, 0.3, 0.14, scene.core, 0)
+        local height = Vector3.yAxis * 19
+        local dark = effects.addPart(scene, Vector3.one * 0.5, CFrame.new(center + height), Color3.new(0, 0, 0), 0, Enum.Material.SmoothPlastic)
+        local rim = effects.addPart(scene, Vector3.one * 0.5, CFrame.new(center + height), scene.core, 0.35)
+        dark.Shape, rim.Shape = Enum.PartType.Ball, Enum.PartType.Ball
+        local function blow(plates: { any })
+            tint(plates, 0.1)
+            for index, plate in plates do
+                if index % 6 == 0 then
+                    tools.sparks(scene, plate.Position, 6, 20)
+                end
+            end
+            effects.tween(rim, 0.08, { Size = Vector3.one * 9.6 })
+            effects.after(scene, 0.1, function()
+                effects.tween(rim, 0.3, { Size = Vector3.one * 7.4 })
+            end)
+            effects.run(scene, 0.4, function(part: number)
+                tint(plates, 0.1 + 0.88 * part)
+            end)
+            effects.flash(scene, center + height, 60, 4, 0.35)
+            kit.quake(center, act.reach + 10, 0.9)
+        end
+        return function(part: number)
+            tint(halves[1], 0.95 - 0.45 * part)
+            tint(halves[2], 1)
+            dark.Size, rim.Size = Vector3.one * (0.5 + 6.5 * effects.easeOut(part)), Vector3.one * (0.6 + 6.8 * effects.easeOut(part))
+        end, function()
+            blow(halves[1])
+            for beat = 1, beats - 1 do
+                effects.after(scene, (beat - 1) * act.grows, function()
+                    local plates = halves[beat % 2 + 1]
+                    effects.run(scene, act.grows, function(part: number)
+                        -- The half before this one is still fading while it begins.
+                        tint(plates, 0.95 - 0.45 * part)
+                    end, function()
+                        blow(plates)
+                    end)
+                end)
+            end
+            effects.after(scene, (beats - 1) * act.grows + 0.3, function()
+                effects.fadeAll({ dark, rim }, 0.4)
+                effects.fadeAll(edge, 0.4)
+            end)
+        end
+    end
+
+    -- The whole floor is judged but for one pillar of white light, and a sword as high as the room hangs over it all.
+    local function judgment(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local white = Color3.fromRGB(255, 250, 236)
+        local plates = floorOf(scene, center, act.reach, act.reach + 54, 5)
+        local edge = shapes.ring(scene, center, act.reach, 0.45, 0.16, white, 0)
+        local ground = effects.disc(scene, center + Vector3.yAxis * 0.08, act.reach, white, 0.55)
+        local pillar = effects.addPart(scene, Vector3.new(36, act.reach * 2, act.reach * 2), CFrame.new(center + Vector3.yAxis * 18) * CFrame.Angles(0, 0, math.pi / 2), white, 0.86)
+        pillar.Shape = Enum.PartType.Cylinder
+        effects.stream(scene, ground, act.seconds, 34, { texture = effects.GLINT, count = 0, size = 0.7, speed = 7, life = 1.4, rise = 6 })
+        local blades = {}
+        for index = 1, if scene.reduced then 0 else 9 do
+            local way = CFrame.Angles(0, 2.4 * index, 0).LookVector * (act.reach + 7 + 3.4 * index)
+            local move, drop = sword(scene, center + way, 11, 1.7 * index)
+            blades[index] = { move = move, drop = drop }
+        end
+        return function(part: number)
+            tint(plates, 0.96 - 0.5 * part * part)
+            pillar.Transparency = 0.86 - 0.05 * math.sin(part * 20)
+            for index, blade in blades do
+                blade.move(20 + 0.6 * math.sin(part * 9 + index))
+            end
+        end, function()
+            tint(plates, 0)
+            effects.run(scene, 0.55, function(part: number)
+                tint(plates, 0.05 + 0.93 * part)
+            end)
+            for _, blade in blades do
+                effects.run(scene, 0.09, function(part: number)
+                    blade.move(20 * (1 - part) - 1.5)
+                end)
+                blade.drop(0.9)
+            end
+            effects.fade(pillar, 0.6)
+            effects.fade(ground, 0.6)
+            effects.fadeAll(edge, 0.6)
+            shapes.shock(scene, center, act.reach + 34, 0.5, 1.4)
+            effects.flash(scene, center + Vector3.yAxis * 12, 60, 6, 0.5)
+            kit.quake(center, act.reach + 60, 1.2)
+        end
+    end
+
+    -- One sword that falls where the player was.
+    local function falling(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        local move, drop = sword(scene, center, 9, center.X + center.Z)
+        return function(part: number)
+            area.show(part)
+            move(30 * (1 - part * part))
+        end, function()
+            area.strike()
+            move(-1.6)
+            drop(0.7)
+            shapes.shock(scene, center, act.reach, 0.25, 0.6)
+            shapes.rubble(scene, center, 6, act.reach * 0.4, 16)
+            tools.sparks(scene, center + Vector3.yAxis * 0.5, 14, 20)
+            kit.quake(center, act.reach * 3, 0.4)
+        end
+    end
+
     local attacks: Drawings = {
+        CrownCut = tools.cut("WeaponGlow", 1, 2, 5, 2.4, 0.13), CrownReturn = tools.cut("WeaponGlow", -1, -10, 4, 2.4, 0.12),
+        CrownFall = tools.lights("WeaponGlow", "Chest"), CrownLunge = tools.rush("WeaponGlow", 0.35, 5, 2.2),
+        CrownBlades = tools.lights("CrestGlow"), CrownEclipse = sun, CrownPulse = sun,
+        CrownJudgment = tools.lights("WeaponGlow", "CrestGlow"), CrownVerdict = tools.lights("WeaponGlow", "Chest"),
         RiftSwing = tools.cut("WeaponGlow", -1, 12, 3, 3.4, 0.17), RiftMaul = tools.lights("WeaponGlow", "Chest"),
         RiftGate = tools.lights("PlumbGlow", "Chest"), RiftCharge = tools.rush("Chest", 0.4, 6, 3.4),
         RiftGrid = board, RiftRelay = board,
@@ -359,6 +517,13 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
         ForgeEmbers = embers, ForgeFlare = embers,
     }
     local rings: Drawings = {
+        CrownBlades = falling, CrownJudgment = judgment, CrownVerdict = judgment,
+        CrownFall = tools.burstRing(12, 5, 0.2, function(scene: any, center: Vector3, reach: number)
+            shapes.pillar(scene, center, reach * 0.35, 24, 0.35)
+            shapes.rubble(scene, center, 14, reach * 0.7, 22)
+            tools.sparks(scene, center + Vector3.yAxis * 0.5, 40, 26)
+            kit.quake(center, reach + 25, 1.1)
+        end),
         Riftmason = gate, RiftWell = well,
         RiftCrumble = tools.burstRing(4, 1, -1.2, function(scene: any, center: Vector3, reach: number)
             shapes.rubble(scene, center, 12, reach * 0.8, 18)

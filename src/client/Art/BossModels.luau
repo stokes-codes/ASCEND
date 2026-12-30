@@ -63,7 +63,28 @@ local riftmason = {
     WeaponGlow = piece(82996698931006, "WeaponGlow", { 0, 0, 0 }, { 1.36, 1.36, 1.5 }, true),
     Weapon_Trim = piece(103201349691495, "Weapon", { 0, 0.001, 0.003 }, { 1.92, 3.657, 5.746 }),
 }
+local uncrowned = {
+    Chest = piece(84627712583251, "Chest", { 0, 0, 0 }, { 0.96, 2.2, 0.52 }),
+    CrestGlow = piece(103961238166038, "CrestGlow", { 0, 0, 0 }, { 0.96, 0.24, 0.22 }, true),
+    Halo_Trim = piece(116063299075557, "Halo", { 0, 0.002, 0 }, { 5.142, 2.041, 0.44 }),
+    Head_Main = piece(101686415059432, "Head", { 0, 0, 0 }, { 1.88, 2.1, 1.88 }),
+    Head_Trim = piece(97634255448541, "Head", { 0, -0.073, 0 }, { 2.04, 1.195, 2.04 }),
+    LeftArm_Main = piece(80156518745579, "LeftArm", { -0.004, 0.177, 0.049 }, { 2.568, 3.892, 2.003 }),
+    LeftArm_Trim = piece(134521321701804, "LeftArm", { -0.65, -1.669, -0.622 }, { 0.841, 0.895, 0.845 }),
+    LeftLeg_Main = piece(76528734692822, "LeftLeg", { 0.039, 0.109, 0.241 }, { 1.438, 3.83, 1.377 }),
+    LeftLeg_Trim = piece(130567204316148, "LeftLeg", { -0.06, -0.895, -0.032 }, { 1.4, 2.27, 1.796 }),
+    Mantle_Trim = piece(101968195506240, "Mantle", { 0, 0, -0.002 }, { 5.755, 6.9, 1.463 }),
+    RightArm_Main = piece(134848405301534, "RightArm", { 0.002, 0.178, 0.051 }, { 2.566, 4.133, 2.185 }),
+    RightArm_Trim = piece(113701575597871, "RightArm", { 0.652, -1.788, -0.722 }, { 0.841, 0.895, 0.841 }),
+    RightLeg_Main = piece(72430142233367, "RightLeg", { -0.039, 0.109, 0.241 }, { 1.438, 3.83, 1.377 }),
+    RightLeg_Trim = piece(138434699834197, "RightLeg", { 0.06, -0.895, -0.032 }, { 1.4, 2.27, 1.796 }),
+    Torso_Main = piece(113553715767124, "Torso", { 0, 0.13, 0.02 }, { 5.046, 6.8, 2.557 }),
+    Torso_Trim = piece(89007712238108, "Torso", { 0, -0.004, 0 }, { 7.94, 9.732, 3.432 }),
+    WeaponGlow = piece(133429251080133, "WeaponGlow", { 0, 0, 0 }, { 0.92, 0.92, 6.1 }, true),
+    Weapon_Main = piece(108295139133184, "Weapon", { 0, 0, -0.4 }, { 0.44, 0.24, 4.95 }),
+    Weapon_Trim = piece(138136573296653, "Weapon", { 0, 0, 0.003 }, { 2.931, 0.96, 7.356 }),
+}
 
 return table.freeze({
-    Cinderlock = cinderlock, Glasscrown = glasscrown, Riftmason = riftmason,
+    Cinderlock = cinderlock, Glasscrown = glasscrown, Riftmason = riftmason, Uncrowned = uncrowned,
 })

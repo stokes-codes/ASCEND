@@ -280,6 +280,83 @@ local CLIPS: { [string]: Clip } = {
         { yaw = -28, pitch = -8, leftArm = 30, leftSpread = 88, leftTwist = -50, rightArm = 6, rightSpread = 22, head = 6, headYaw = 22, headRoll = -10 },
         0.14, 0.7, 2
     ),
+    -- One arm behind his back. He does not think he needs more than the other.
+    CrownCut = heave(
+        { yaw = -30, pitch = 6, rise = 0.3, rightArm = 96, rightSpread = 80, leftArm = -34, leftSpread = -16, leftTwist = 40, head = -14, headYaw = 26, wrist = 30, rightLeg = -16, leftLeg = 14 },
+        { yaw = -40, pitch = 9, rise = 0.4, rightArm = 102, rightSpread = 98, leftArm = -38, leftSpread = -18, leftTwist = 46, head = -16, headYaw = 36, wrist = 44, rightLeg = -20, leftLeg = 18 },
+        { yaw = 6, pitch = -4, rightArm = 88, rightSpread = 10, leftArm = -34, leftSpread = -14, headYaw = 0, wrist = 0 },
+        { yaw = 44, pitch = -6, rightArm = 84, rightSpread = -58, leftArm = -30, leftSpread = -10, headYaw = -34, wrist = -24, rightLeg = 20, leftLeg = -14 },
+        0.1, 0.5, 1.5
+    ),
+    -- Straight back out of the first one, rising.
+    CrownReturn = heave(
+        { yaw = 50, pitch = -12, drop = 0.3, rightArm = 46, rightSpread = -62, leftArm = -26, leftSpread = 20, headYaw = -38, wrist = -40, roll = 8 },
+        { yaw = 56, pitch = -14, drop = 0.4, rightArm = 40, rightSpread = -70, leftArm = -30, leftSpread = 26, headYaw = -44, wrist = -52, roll = 10 },
+        { yaw = 0, pitch = 0, rightArm = 92, rightSpread = 0, leftArm = -10, leftSpread = 30, headYaw = 0, wrist = 0, roll = 0 },
+        { yaw = -46, pitch = 10, rise = 0.3, rightArm = 138, rightSpread = 66, leftArm = 6, leftSpread = 40, headYaw = 36, wrist = 30, roll = -10, leftLeg = 18, rightLeg = -20 },
+        0.1, 0.5, 1.5
+    ),
+    -- The third one he means: both hands, all the way up, and he waits there longer than you think.
+    CrownFall = {
+        shake = 5,
+        wind = {
+            { at = 0.32, ease = "smooth", pose = { pitch = 12, rise = 0.5, rightArm = 168, rightSpread = -10, leftArm = 166, leftSpread = -16, head = -20, wrist = 30, leftLeg = 24, rightLeg = -10 } },
+            { at = 0.9, ease = "smooth", pose = { pitch = 18, rise = 0.8, rightArm = 182, rightSpread = -12, leftArm = 180, leftSpread = -18, head = -26, wrist = 44, leftLeg = 30, rightLeg = -14 } },
+            { at = 1, ease = "in", pose = { pitch = -40, drop = 1.2, fore = 0.7, rightArm = 60, rightSpread = -10, leftArm = 58, leftSpread = -16, head = 30, wrist = -20, leftLeg = 60, rightLeg = -44 } },
+        },
+        after = {
+            { at = 0.12, ease = "out", pose = { pitch = -44, drop = 1.5, fore = 0.8, rightArm = 56, rightSpread = -10, leftArm = 54, leftSpread = -16, head = 34, wrist = -26, leftLeg = 70, rightLeg = -50 } },
+            { at = 0.9, ease = "smooth", pose = EMPTY },
+        },
+    },
+    -- A fencer's line: the point at you, the free hand over his shoulder, then the whole length of him.
+    CrownLunge = heave(
+        { yaw = -62, pitch = 4, drop = 0.6, rightArm = 60, rightSpread = 40, leftArm = 150, leftSpread = 40, headYaw = 58, wrist = 10, leftLegSpread = 20, rightLegSpread = 20 },
+        { yaw = -72, pitch = 8, drop = 0.8, fore = -0.6, rightArm = 50, rightSpread = 52, leftArm = 162, leftSpread = 48, headYaw = 68, wrist = 16, leftLegSpread = 26, rightLegSpread = 26 },
+        { yaw = -30, pitch = -14, fore = 1, rightArm = 92, rightSpread = 4, leftArm = 70, leftSpread = 40, headYaw = 28, rightLeg = 50, leftLeg = -46 },
+        { yaw = -36, pitch = -22, drop = 0.7, fore = 1.4, rightArm = 98, rightSpread = 0, leftArm = -66, leftSpread = 50, headYaw = 34, rightLeg = 62, leftLeg = -56 },
+        0.24, 0.8, 2
+    ),
+    -- One hand to the ceiling, and it closes: every sword that was ever left in the tower hears him.
+    CrownBlades = heave(
+        { pitch = 8, rise = 0.3, leftArm = 150, leftSpread = 24, rightArm = -10, rightSpread = 40, head = -26, leftTwist = -30, wrist = -40 },
+        { pitch = 12, rise = 0.5, leftArm = 172, leftSpread = 30, rightArm = -16, rightSpread = 48, head = -34, leftTwist = -50, wrist = -54 },
+        { pitch = -6, leftArm = 96, leftSpread = 10, rightArm = 0, rightSpread = 40, head = 0, leftTwist = 0 },
+        { pitch = -12, drop = 0.3, leftArm = 58, leftSpread = 4, rightArm = 4, rightSpread = 44, head = 12, leftTwist = 30, wrist = -30 },
+        0.14, 0.7, 2
+    ),
+    -- Takes the sun between his hands and puts it out.
+    CrownEclipse = heave(
+        { pitch = 10, rise = 0.3, leftArm = 120, leftSpread = 74, rightArm = 120, rightSpread = 74, head = -22, leftTwist = 40, rightTwist = -40, leftLegSpread = 10, rightLegSpread = 10 },
+        { pitch = 15, rise = 0.6, leftArm = 138, leftSpread = 86, rightArm = 138, rightSpread = 86, head = -30, leftTwist = 56, rightTwist = -56, leftLegSpread = 14, rightLegSpread = 14 },
+        { pitch = 0, leftArm = 130, leftSpread = -10, rightArm = 130, rightSpread = -10, head = -10 },
+        { pitch = -8, drop = 0.3, leftArm = 104, leftSpread = -30, rightArm = 104, rightSpread = -30, head = 8, leftLegSpread = 14, rightLegSpread = 14 },
+        0.16, 1.2, 4
+    ),
+    -- Pulls it apart again.
+    CrownPulse = heave(
+        { pitch = -16, drop = 0.5, leftArm = 74, leftSpread = -36, rightArm = 74, rightSpread = -36, head = 22, leftTwist = -30, rightTwist = 30 },
+        { pitch = -22, drop = 0.7, leftArm = 66, leftSpread = -44, rightArm = 66, rightSpread = -44, head = 28, leftTwist = -44, rightTwist = 44 },
+        { pitch = 2, leftArm = 84, leftSpread = 40, rightArm = 84, rightSpread = 40, head = 0 },
+        { pitch = 12, rise = 0.4, leftArm = 88, leftSpread = 96, rightArm = 88, rightSpread = 96, head = -18, leftLegSpread = 12, rightLegSpread = 12 },
+        0.14, 1.6, 4
+    ),
+    -- Salutes with the sword straight up, like someone who reads out a sentence.
+    CrownJudgment = heave(
+        { pitch = 3, rise = 0.5, rightArm = 154, rightSpread = -12, leftArm = -20, leftSpread = -12, leftTwist = 36, head = -14, wrist = 66 },
+        { pitch = 5, rise = 0.8, rightArm = 176, rightSpread = -8, leftArm = -24, leftSpread = -14, leftTwist = 44, head = -30, wrist = 86 },
+        { pitch = -14, rightArm = 100, rightSpread = 0, leftArm = -10, leftSpread = 10, head = 6, wrist = 20 },
+        { pitch = -26, drop = 0.7, rightArm = 40, rightSpread = 6, leftArm = 10, leftSpread = 30, head = 20, wrist = -40, leftLeg = 26, rightLeg = -30 },
+        0.1, 0.9, 6
+    ),
+    -- And once more, from his knee, with what he has left.
+    CrownVerdict = heave(
+        { pitch = -10, drop = 0.9, yaw = 26, rightArm = 104, rightSpread = 60, leftArm = 60, leftSpread = 46, head = -16, headYaw = -22, wrist = 80, leftLeg = 56, rightLeg = -40 },
+        { pitch = -4, drop = 0.8, yaw = 34, rightArm = 122, rightSpread = 76, leftArm = 72, leftSpread = 56, head = -24, headYaw = -30, wrist = 100, leftLeg = 60, rightLeg = -44 },
+        { pitch = -20, drop = 1.2, yaw = -30, rightArm = 62, rightSpread = -10, leftArm = 60, leftSpread = 76, head = 4, headYaw = 24, wrist = 0, leftLeg = 70, rightLeg = -54 },
+        { pitch = -26, drop = 1.7, yaw = -44, rightArm = 44, rightSpread = -24, leftArm = 30, leftSpread = 92, head = 16, headYaw = 36, wrist = -40, leftLeg = 78, rightLeg = -60 },
+        0.1, 1, 6
+    ),
 }
 local HELD: { [string]: Pose } = {
     ForgeStuck = STUCK,
@@ -303,6 +380,14 @@ local HELD: { [string]: Pose } = {
     -- The ropes tear: he straightens up for the first time in years.
     RiftBreak = {
         pitch = 18, rise = 0.5, head = -28, leftArm = 100, leftSpread = 74, rightArm = 100, rightSpread = 74, leftLegSpread = 14, rightLegSpread = 14,
+    },
+    CrownStuck = {
+        pitch = -38, drop = 1.7, rightArm = 60, rightSpread = -14, leftArm = 58, leftSpread = -20, head = 38, wrist = -30, leftLeg = 78, rightLeg = -60,
+    },
+    -- Lets go of being a man: arms open, the head back, off the ground.
+    CrownBreak = {
+        pitch = 14, rise = 1.4, head = -34, leftArm = 50, leftSpread = 84, rightArm = 50, rightSpread = 84, leftTwist = 30, rightTwist = -30,
+        leftLeg = -12, rightLeg = -20,
     },
 }
 

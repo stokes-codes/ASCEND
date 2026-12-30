@@ -41,6 +41,20 @@ local poses: { [string]: any } = {
     -- The maul went through the floor and holds him by both hands.
     RiftStuck = pose(-34, 1, 0.12, arm(66, -20), arm(70, -10)),
     RiftBreak = pose(18, 0.4, 0.3, arm(96, 70), arm(96, 70)),
+
+    CrownCut = pose(-4, 0, 0.24, arm(60, 70), arm(-20, 16), WEAPON),
+    CrownReturn = pose(-8, 0.1, 0.16, arm(70, -60), arm(-10, 40), WEAPON),
+    CrownFall = pose(10, -0.2, 0.34, arm(172, 0), arm(172, 0), WEAPON),
+    CrownLunge = pose(-12, 0.4, 0.26, arm(-20, 20), arm(90, 0), WEAPON),
+    CrownBlades = pose(4, 0, 0.3, arm(20, 20), arm(178, 10), { "CrestGlow" }),
+    CrownEclipse = pose(8, -0.1, 0.34, arm(130, 70), arm(130, 70), { "CrestGlow" }),
+    CrownPulse = pose(-6, 0.1, 0.24, arm(60, 80), arm(60, 80), { "CrestGlow" }),
+    CrownJudgment = pose(6, -0.2, 0.4, arm(178, 0), arm(-10, 20), WEAPON),
+    CrownVerdict = pose(-2, 0, 0.3, arm(100, 60), arm(120, 40), WEAPON),
+    CrownRecover = pose(0, 0.1, 0.24, arm(20, 20), arm(-8, 14)),
+    -- Down on one knee, held up by his own sword.
+    CrownStuck = pose(-24, 1.4, 0.2, arm(80, -20), arm(76, -20)),
+    CrownBreak = pose(16, 0.2, 0.3, arm(60, 80), arm(60, 80)),
 }
 poses.ForgeStuck.chestGlow, poses.ForgeStuck.chestScale = 1, 1.5
 poses.ForgeBreak.sealed, poses.ForgeBreak.chestGlow, poses.ForgeBreak.chestScale = true, 0.4, 0.8
@@ -48,4 +62,6 @@ poses.MirrorStuck.chestGlow, poses.MirrorStuck.chestScale = 1, 1.5
 poses.MirrorBreak.sealed, poses.MirrorBreak.chestGlow, poses.MirrorBreak.chestScale = true, 0.4, 0.8
 poses.RiftStuck.chestGlow, poses.RiftStuck.chestScale = 1, 1.5
 poses.RiftBreak.sealed, poses.RiftBreak.chestGlow, poses.RiftBreak.chestScale = true, 0.4, 0.8
+poses.CrownStuck.chestGlow, poses.CrownStuck.chestScale = 1, 1.5
+poses.CrownBreak.sealed, poses.CrownBreak.chestGlow, poses.CrownBreak.chestScale = true, 0.4, 0.8
 return table.freeze(poses)

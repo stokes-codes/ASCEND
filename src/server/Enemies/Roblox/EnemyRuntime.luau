@@ -6,6 +6,7 @@ local PathfindingService = game:GetService("PathfindingService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Debris = game:GetService("Debris")
 local Workspace = game:GetService("Workspace")
 
 local CombatService = require("../../Combat/CombatService")
@@ -61,6 +62,8 @@ type Actor = {
     -- Both go with the body, whatever happens to it.
     ring: { BasePart },
     scar: { BasePart },
+    -- What still falls on the floor.
+    drops: { BasePart },
     bolt: BasePart?,
 }
 
@@ -215,6 +218,13 @@ local function create(hooks: Hooks): Runtime
         actor.scar = parts
     end
 
+    local function clearDrops(actor: Actor)
+        for _, part in actor.drops do
+            part:Destroy()
+        end
+        table.clear(actor.drops)
+    end
+
     local function setBolt(actor: Actor, bolt: BasePart?)
         if actor.bolt then
             actor.bolt:Destroy()
@@ -240,6 +250,7 @@ local function create(hooks: Hooks): Runtime
                 pathRequestedAt = -math.huge,
                 ring = {},
                 scar = {},
+                drops = {},
                 bolt = nil,
             }
         end,
@@ -247,6 +258,7 @@ local function create(hooks: Hooks): Runtime
             local actor = actors[enemyId]
             if actor then
                 actors[enemyId] = nil
+                clearDrops(actor)
                 stopDash(actor)
                 setRing(actor, {})
                 setScar(actor, {})
@@ -356,6 +368,22 @@ local function create(hooks: Hooks): Runtime
             if actor then
                 actor.body.model:SetAttribute("ShadesAt", if shades then onGround(shades.center :: any) else nil)
                 actor.body.model:SetAttribute("Shades", if shades then shades.count else nil)
+            end
+        end,
+        drop = function(enemyId: string, ring)
+            local actor = actors[enemyId]
+            if not actor then
+                return
+            elseif not ring then
+                clearDrops(actor)
+                return
+            end
+            local parts = TellParts.ring(onGround(ring.center :: any), ring.radius, ring.duration, folder, StalkerBody.look(actor.body))
+            for _, part in parts do
+                part:SetAttribute("Move", ring.move)
+                -- A little longer than it falls, so that every screen sees it land.
+                Debris:AddItem(part, ring.duration + 0.15)
+                table.insert(actor.drops, part)
             end
         end,
         warp = function(enemyId: string, position: vector)

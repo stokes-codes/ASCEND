@@ -72,4 +72,28 @@ local riftmason = {
     tellColor = { 28, 150, 255 }, tellCore = { 200, 240, 255 },
 }
 
-return table.freeze({ Cinderlock = cinderlock, Glasscrown = glasscrown, Riftmason = riftmason })
+-- A king in black plate with an empty place where the crown was, and a sword as long as a man.
+local uncrowned = {
+    height = 6.5, root = { 3.6, 3.9, 2.16 }, hip = -2.45, shoulder = { 2.2, 2.79 }, armLength = 4.48, legLength = 4.05, legOffset = 1.18,
+    agentRadius = 3,
+    limbs = {
+        Torso = { at = { 0, 0.77, -0.1 }, size = { 7.94, 9.73, 3.43 } },
+        Head = { at = { 0, 5.5, -0.22 }, size = { 2.04, 2.1, 2.04 } },
+        Chest = { at = { 0, 1.1, -1.4 }, size = { 0.96, 2.2, 0.52 } },
+        RightArm = { at = { 2.14, 0.85, -0.6 }, size = { 2.57, 4.48, 2.29 } },
+        LeftArm = { at = { -2.14, 0.98, -0.5 }, size = { 2.57, 4.24, 2.1 } },
+        RightLeg = { at = { 1.18, -4.47, -0.25 }, size = { 1.52, 4.05, 1.86 } },
+        LeftLeg = { at = { -1.18, -4.47, -0.25 }, size = { 1.52, 4.05, 1.86 } },
+    },
+    decor = {
+        { name = "Weapon", limb = "RightArm", at = { 2.8, -0.8, -4.1 }, size = { 2.93, 0.96, 7.36 }, color = { 150, 146, 168 }, material = "Metal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 2.8, -0.8, -5.3 }, size = { 0.92, 0.92, 6.1 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "CrestGlow", limb = "Head", at = { 0, 5.65, -1.02 }, size = { 0.96, 0.24, 0.22 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "Halo", limb = "Head", at = { 0, 6.46, 0.55 }, size = { 5.14, 2.04, 0.44 }, color = { 150, 146, 168 }, material = "Metal" },
+        { name = "Mantle", limb = "Torso", at = { 0, -0.35, 2.09 }, size = { 5.76, 6.9, 1.46 }, color = { 150, 146, 168 }, material = "Metal" },
+    },
+    color = { 38, 36, 48 }, chestColor = { 255, 90, 170 }, material = "Slate",
+    tellColor = { 255, 20, 170 }, tellCore = { 255, 226, 240 },
+}
+
+return table.freeze({ Cinderlock = cinderlock, Glasscrown = glasscrown, Riftmason = riftmason, Uncrowned = uncrowned })

@@ -86,7 +86,7 @@ for _, realm in {
         table.insert(fighters, kind)
     end
 end
-assert(#fighters == 38, `{#fighters} kinds with attacks`)
+assert(#fighters == 39, `{#fighters} kinds with attacks`)
 for _, kind in fighters do
     local enemy, plan = Layout.enemies[kind], BodyPlans[kind]
     assert(enemy, kind .. " has no model")

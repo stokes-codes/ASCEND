@@ -89,8 +89,8 @@ local pressures: { [number]: Pressure } = {
 -- Floors above 5 --
 -- The first two waves as on Floors 2 to 4, then the extra ones. They come by the clock, so a slow fight gets crowded.
 local ANSWER_AFTER, AGAIN_AFTER = 10, 14
--- A boss has its floor to itself. That of 100 is not built yet.
-local BOSSES: { [number]: string } = { [25] = "Cinderlock", [50] = "Glasscrown", [75] = "Riftmason" }
+-- A boss has its floor to itself. None of these is a stand-in any more.
+local BOSSES: { [number]: string } = { [25] = "Cinderlock", [50] = "Glasscrown", [75] = "Riftmason", [100] = "Uncrowned" }
 local function encounterAt(floor: number): Encounter?
     if floor <= Climb.BUILT or floor > Climb.TOP then
         return encounters[floor]
