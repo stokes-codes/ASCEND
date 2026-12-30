@@ -163,7 +163,7 @@ local CLIPS: { [string]: Clip } = {
     -- Opens its guard to bring the mace down.
     KeystoneSlam = strike(
         {
-            rightArm = 162, rightSpread = 12, leftArm = 36, leftSpread = 50, pitch = 14, yaw = -16, leftLeg = 18,
+            rightTwist = -25, rightArm = 162, rightSpread = 0, leftArm = 36, leftSpread = 50, pitch = 14, yaw = -16, leftLeg = 18,
             rightLeg = -18,
         },
         { rightArm = 88, pitch = -14, drop = 0.2, leftArm = 30, leftSpread = 40 },

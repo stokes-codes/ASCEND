@@ -101,8 +101,8 @@ local CLIPS: { [string]: Clip } = {
     ),
     -- Seals it with the foot of the staff.
     DecreeSigil = strike(
-        { rightArm = 156, rightSpread = 12, leftArm = 60, leftSpread = 45, pitch = 9, head = -6, roll = -8 },
-        { rightArm = 90, leftArm = 40, pitch = -8, head = 8 },
+        { rightArm = 156, rightSpread = 8, leftArm = 60, leftSpread = 45, pitch = 9, head = -6, roll = -8, rightTwist = -26, wrist = -60 },
+        { rightArm = 90, leftArm = 40, pitch = -8, head = 8, rightSpread = 10, wrist = -32 },
         { rightArm = 58, rightSpread = 14, leftArm = -20, leftSpread = 46, pitch = -20, head = 16, drop = 0.3 },
         0.1, 0.6, 1
     ),
@@ -124,7 +124,7 @@ local CLIPS: { [string]: Clip } = {
         },
         { leftArm = 80, rightArm = 80, leftSpread = 10, rightSpread = 10, pitch = -10, fore = 0.4 },
         {
-            leftArm = 76, rightArm = 76, leftSpread = -44, rightSpread = -44, pitch = -26, fore = 0.6, leftLeg = 30,
+            leftArm = 76, rightArm = 76, leftSpread = -34, rightSpread = -34, pitch = -26, fore = 0.6, leftLeg = 30,
             rightLeg = -34, head = 18,
         },
         0.07, 0.4, 1
