@@ -201,16 +201,17 @@ local function step(state: State, input: Input): Motion
         state.pose, state.poseAge = input.pose, 0
         if EnemyClips.get(input.pose) then
             state.attack, state.attackAge = input.pose, 0
-        elseif string.find(input.pose, RECOVER) == nil then
+        elseif string.find(input.pose, RECOVER) == nil or state.attackAge > LONGEST_RECOVERY + USUAL_WINDUP then
             state.attack = ""
-        else
-            -- This screen may have missed the warning: then the server's word counts, never an attack of earlier.
-            local named, age = input.attack, input.attackAge
-            if named and age and EnemyClips.get(named) and age < (input.attackSeconds or USUAL_WINDUP) + LONGEST_RECOVERY then
-                state.attack, state.attackAge = named, age
-            elseif state.attackAge > LONGEST_RECOVERY + USUAL_WINDUP then
-                state.attack = ""
-            end
+        end
+    end
+    if string.find(state.pose, RECOVER) then
+        -- This screen may have missed the warning: then the server's word counts, never an attack of earlier. The word can
+        -- come some frames after the pose.
+        local named, age = input.attack, input.attackAge
+        if named and age and named ~= state.attack and EnemyClips.get(named)
+            and age < (input.attackSeconds or USUAL_WINDUP) + LONGEST_RECOVERY then
+            state.attack, state.attackAge = named, age
         end
     end
     state.poseAge += deltaTime

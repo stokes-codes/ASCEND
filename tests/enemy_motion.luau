@@ -460,6 +460,11 @@ test("a missed warning never recovers from another attack", function()
         local expected = seen[math.max(math.round(rest / FRAME), 1)]
         local gap, joint = apart(first, expected)
         check(gap < 12, `{name} seen first in its recovery: {joint} is {gap} degrees off`)
+        -- The name of the attack may reach this screen some frames after the pose.
+        local slow = StalkerMotion.new(1, info.kind)
+        play(slow, 2 * FRAME, { pose = recover })
+        play(slow, FRAME, late)
+        check(slow.attack == name and slow.label == name, `{name} named late plays "{slow.label}"`)
         -- An attack of long ago is no reason either.
         local old = StalkerMotion.new(1, info.kind)
         play(old, FRAME, { pose = recover, attack = name, attackAge = 60, attackSeconds = info.windup })
