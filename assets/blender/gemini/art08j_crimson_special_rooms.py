@@ -282,15 +282,18 @@ def _build_mirror_gallery() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuild
 
 def _build_prism_cistern() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
     w, d, h = 76.0, 92.0, 32.0
-    hw = w * 0.5
+    hw, hd = w * 0.5, d * 0.5
     fl = MeshBuilder()
     # Wide 22-stud matte slate central bridge + raised side walkways over sunken dry mirror cistern (-4.0)
     fl.box((0.0, 0.0, -1.0), (22.0, d + 6.0, 2.0), mat_idx=3)
     for sgn in (-1.0, 1.0):
         fl.box((sgn * 31.0, 0.0, -1.0), (16.0, d + 6.0, 2.0), mat_idx=3)
-        fl.box((sgn * 17.5, 0.0, -5.0), (13.0, d + 4.0, 2.0), mat_idx=3)
-        fl.box((sgn * 11.4, 0.0, -2.5), (1.0, d + 2.0, 5.0), mat_idx=1)
-        fl.box((sgn * 23.2, 0.0, -2.5), (1.0, d + 2.0, 5.0), mat_idx=1)
+        fl.box((sgn * 17.5, 0.0, -5.0), (15.0, d + 6.0, 2.0), mat_idx=3)
+        fl.box((sgn * 11.4, 0.0, -3.05), (1.2, d + 6.0, 6.3), mat_idx=1)
+        fl.box((sgn * 23.2, 0.0, -3.05), (1.2, d + 6.0, 6.3), mat_idx=1)
+        fl.box((sgn * (hw + 1.5), 0.0, -3.0), (3.8, d + 7.0, 7.0), mat_idx=0)
+    fl.box((0.0, hd + 1.5, -3.0), (w + 7.4, 3.8, 7.0), mat_idx=0)
+    fl.box((0.0, -hd - 1.5, -3.25), (w + 7.4, 3.8, 6.5), mat_idx=0)
     # Cross-bridges near north and south ends
     for cy in (-32.0, 32.0):
         fl.box((0.0, cy, -1.0), (w + 4.0, 14.0, 2.0), mat_idx=3)
@@ -330,14 +333,15 @@ def _build_prism_cistern() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilde
 def _build_shard_amphitheater() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuilder]]:
     R, h = 43.0, 32.0
     fl = MeshBuilder()
-    # Flat D-shaped floor spanning semicircular north apse + rectangular south nave
+    # Flat D-shaped floor spanning semicircular north apse + rectangular south nave (seals SW/SE corners!)
     fl.loft([_make_ring((0.0, 0.0, -2.0), R + 6.0, R + 6.0, 20), _make_ring((0.0, 0.0, 0.0), R + 6.0, R + 6.0, 20)], mat_idx=3)
+    fl.box((0.0, -20.0, -1.0), (R * 2.0 + 12.0, 44.0, 2.0), mat_idx=3)
 
     rm = MeshBuilder()
     # Flat south entry wall (Y = -36.0) + straight east/west nave connectors up to Y = 0
     for sgn in (-1.0, 1.0):
         rm.box((sgn * 24.5, -36.0, h * 0.5), (37.0, 3.6, h), mat_idx=0)
-        rm.box((sgn * R, -18.0, h * 0.5), (3.8, 38.0, h), mat_idx=0)
+        rm.box((sgn * R, -17.5, h * 0.5), (3.8, 41.0, h), mat_idx=0)
         rm.box((sgn * 6.8, -34.6, 7.0), (2.2, 3.6, 14.0), mat_idx=1)
     rm.box((0.0, -36.0, 14.0 + (h - 14.0) * 0.5), (12.8, 3.8, h - 14.0), mat_idx=0)
     rm.tube([(-6.4, -34.6, 13.6), (-3.6, -34.6, 16.8), (0.0, -34.6, 18.6), (3.6, -34.6, 16.8), (6.4, -34.6, 13.6)], [1.0, 0.95, 1.15, 0.95, 1.0], segs=6, mat_idx=1)
@@ -367,7 +371,7 @@ def _build_shard_amphitheater() -> tuple[dict[str, MeshBuilder], dict[str, MeshB
         _make_ring((0.0, 0.0, 35.8), R * 0.68, R * 0.68, 24),
         _make_ring((0.0, 0.0, 40.4), R * 0.28, R * 0.28, 24),
     ], mat_idx=4)
-    rf.box((0.0, -18.5, 30.6), (R * 2.0 + 9.0, 42.0, 2.8), mat_idx=4)
+    rf.box((0.0, -19.5, 30.6), (R * 2.0 + 12.0, 46.0, 2.8), mat_idx=4)
     rf.torus((0.0, 0.0, 28.6), R - 3.6, 1.2, major_segs=18, minor_segs=5, mat_idx=1)
     return {"Floor": fl, "ShellAndApse": rm, "NorthGlassOrgan": lm}, {"HalfDomeRoof": rf}
 
