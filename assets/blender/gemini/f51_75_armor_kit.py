@@ -336,8 +336,11 @@ def _make_set(set_id: str) -> "ArmorSetSpec":
             _inner_helmet(m, mat_idx=0)
             m.chain((-0.68, -0.68, 0.18), (0.68, -0.68, -0.04), links=3, width=0.22, tube_r=0.05, mat_idx=1)
         elif set_id == "keystone_archon":
-            # HERO 3: Hovering sculpted keystone wedge directly above the bare helm
+            # HERO 3: Sculpted recessed brow + T-shaped eye visor + hovering keystone above helm
             _inner_helmet(m, mat_idx=0)
+            m.box((0.0, -0.68, 0.44), (1.28, 0.20, 0.24), mat_idx=1)
+            m.box((0.0, -0.68, 0.18), (1.06, 0.14, 0.12), mat_idx=2)
+            m.box((0.0, -0.68, -0.10), (0.18, 0.18, 0.56), mat_idx=1)
             m.wedge((0.0, 0.0, 1.48), 1.18, 0.56, 0.88, 1.06, mat_idx=1)
         elif set_id == "oath_squire":
             _inner_helmet(m, mat_idx=0)
@@ -653,7 +656,7 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
             ts = 0.80 + 0.44 * facet
             ta.extend((_clamp_u8(c_trim[0] * ts + 6), _clamp_u8(c_trim[1] * ts + 6), _clamp_u8(c_trim[2] * ts + 8)))
             # 3) Matte vertical cloth folds (periodic 2*pi pleats)
-            pleat = 0.88 + 0.20 * math.sin(2.0 * math.pi * u * 6.0) + 0.16 * (n - 0.5)
+            pleat = 0.88 + 0.10 * math.sin(2.0 * math.pi * (u * 2.0 + n * 0.35)) + 0.07 * math.sin(2.0 * math.pi * (u * 3.0 - n * 0.25)) + 0.05 * math.cos(2.0 * math.pi * (u * 5.0 + v * 1.0)) + 0.14 * (n - 0.5)
             ca.extend((_clamp_u8(c_cloth[0] * pleat), _clamp_u8(c_cloth[1] * pleat), _clamp_u8(c_cloth[2] * pleat)))
             rv = _clamp_u8(74 + 68 * (1.0 - brush))
             rg.extend((rv, rv, rv))
