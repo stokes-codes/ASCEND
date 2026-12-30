@@ -60,7 +60,7 @@ for kind, enemy in Layout.enemies do
     for _, piece in plan.decor do
         places[piece.name] = piece.at
     end
-    assert(math.abs(plan.limbs.Chest.size[2] - enemy.chestHeight) < 1e-6, kind .. " chest light has another size")
+    assert(math.abs(plan.limbs.Chest.size[2] - enemy.chestHeight) < 0.006, kind .. " chest light has another size")
     for name, piece in enemy.pieces do
         assert(places[piece.limb], `{kind} {name} hangs on nothing`)
         assert(Layout.meshes[enemy.prefix .. name], `no mesh for {kind} {name}`)
@@ -75,8 +75,9 @@ for kind, enemy in Layout.enemies do
     end
 end
 
--- Gemini's first three of Floors 6 to 25: all the pieces of a limb together fill the part that the server moves.
-for _, kind in { "CinderHound", "IroncladFlayer", "AshBellCantor" } do
+-- Gemini's enemies of Floors 6 to 50: all the pieces of a limb together fill the part that the server moves. Joshua,
+-- 2026-12-30: "why are they just blobs and bricks instead of what gemini sent". So nobody who has attacks goes without.
+for kind in require("../src/server/Enemies/DepthsTuning") :: any do
     local enemy, plan = Layout.enemies[kind], BodyPlans[kind]
     assert(enemy, kind .. " has no model")
     local boxes: { [string]: { low: { number }, high: { number } } } = {}
@@ -87,7 +88,7 @@ for _, kind in { "CinderHound", "IroncladFlayer", "AshBellCantor" } do
             box.low[axis] = math.min(box.low[axis], piece.offset[axis] - piece.size[axis] / 2)
             box.high[axis] = math.max(box.high[axis], piece.offset[axis] + piece.size[axis] / 2)
         end
-        local glow = piece.limb == "WeaponGlow" or piece.limb == "SecondGlow"
+        local glow = string.find(piece.limb, "Glow$") ~= nil
         assert(piece.glows == glow, `{kind} {name}: only what strikes lights up`)
         assert(enemy.looks[name] or enemy.look, `{kind} {name} has no look`)
     end

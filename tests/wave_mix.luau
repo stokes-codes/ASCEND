@@ -6,9 +6,19 @@ local Kinds = require("../src/server/Enemies/Kinds") :: any
 local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
 local Tuning = require("../src/server/Enemies/Tuning") :: any
 
-local WEIGHT: { [string]: number } = { HollowStalker = 2, AshCantor = 2, VaultWarden = 4, CinderHound = 2, AshBellCantor = 2, IroncladFlayer = 6 }
--- The floor where each of the new ones shows up first.
-local FIRST: { [string]: number } = { CinderHound = 6, AshBellCantor = 8, IroncladFlayer = 10 }
+local Models = (require("../src/client/Art/ModelLayout") :: any).enemies
+
+local WEIGHT: { [string]: number } = {
+    HollowStalker = 2, AshCantor = 2, VaultWarden = 4, CinderHound = 2, AshBellCantor = 2, IroncladFlayer = 6, SootCleaver = 3,
+    MothVesper = 2, KilnReaver = 4, SlagSower = 2, GrateBulwark = 4, RelicPhalanx = 4, CinderScribe = 2, ChoirMender = 2,
+    BrazierAcolyte = 2, CenserWarden = 4, FurnacePrecentor = 6,
+}
+-- The floor where each of the new ones shows up first. Never two on one floor.
+local FIRST: { [string]: number } = {
+    CinderHound = 6, SootCleaver = 7, AshBellCantor = 8, MothVesper = 9, IroncladFlayer = 10, KilnReaver = 11, SlagSower = 12,
+    GrateBulwark = 13, RelicPhalanx = 14, CinderScribe = 15, ChoirMender = 17, BrazierAcolyte = 18, CenserWarden = 20,
+    FurnacePrecentor = 22,
+}
 local count = 0
 local function check(condition: boolean, message: string)
     count += 1
@@ -51,17 +61,20 @@ for floor = Climb.BUILT + 1, Climb.TOP do
         check(wave.count <= #RoomPlans.of(floor).spawns, `floor {floor}: a place for each`)
         check(wave.spawnAfter > last, `floor {floor} wave {index} comes later than the one before`)
         last = wave.spawnAfter
-        local new, flayers = 0, 0
+        local new, elites, menders = 0, 0, 0
         for _, slot in wave.slots do
             if FIRST[slot.kind] then
                 met[slot.kind] = met[slot.kind] or floor
                 new += 1
             end
-            flayers += if slot.kind == "IroncladFlayer" then 1 else 0
+            elites += if WEIGHT[slot.kind] == 6 then 1 else 0
+            menders += if slot.kind == "ChoirMender" then 1 else 0
+            check(Models[slot.kind] ~= nil, `floor {floor}: {slot.kind} is still made of blocks`)
             check(Kinds[slot.kind] ~= nil and not Kinds[slot.kind].isBoss, `floor {floor}: {slot.kind}`)
         end
         check(new >= 1, `floor {floor} wave {index} has nobody new: {names[index]}`)
-        check(flayers <= 1, `floor {floor} wave {index} has {flayers} Flayers`)
+        check(elites <= 1, `floor {floor} wave {index} has {elites} elites`)
+        check(menders <= 1, `floor {floor} wave {index} has {menders} healers`)
         check(names[index] ~= names[index - 1], `floor {floor}: waves {index - 1} and {index} are the same`)
         check(names[index] ~= before[index], `floor {floor} wave {index} is that of the floor before: {names[index]}`)
     end
@@ -77,9 +90,21 @@ end
 for kind, floor in FIRST do
     check(met[kind] == floor, `{kind} shows up first on floor {met[kind]}`)
 end
+-- All of them keep coming back on the way to the top.
+local later: { [string]: number } = {}
+for floor = 26, Climb.TOP do
+    for _, wave in Tuning.encounterAt(floor).waves do
+        for _, slot in wave.slots do
+            later[slot.kind] = (later[slot.kind] or 0) + 1
+        end
+    end
+end
+for kind in FIRST do
+    check((later[kind] or 0) >= 8, `{kind} shows up {later[kind]} times above Floor 25`)
+end
 local kinds = 0
 for _ in openers do
     kinds += 1
 end
-check(kinds >= 5, `only {kinds} ways to start a fight`)
+check(kinds >= 12, `only {kinds} ways to start a fight`)
 print(`Wave mix checks passed ({count})`)
