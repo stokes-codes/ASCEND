@@ -61,6 +61,9 @@ def main() -> None:
 
     for lm in kit.LANDMARKS:
         m, g = lm.builder()
+        mn_all = min(m.bounds()[0][2], g.bounds()[0][2])
+        if abs(mn_all) > 0.05:
+            fail(f"{lm.name}: grounding minZ={mn_all:.3f} != 0.0 (hovering or sunk)")
         for tag, mb in (("main", m), ("glow", g)):
             for ts, te in mb.shell_ranges:
                 sub = mb.tris[ts:te]

@@ -240,9 +240,10 @@ def _red_window() -> tuple[MeshBuilder, MeshBuilder]:
 def _split_stair() -> tuple[MeshBuilder, MeshBuilder]:
     m, g = MeshBuilder(), MeshBuilder()
     m.box((-7.8, 0.0, 5.0), (1.8, 2.0, 10.0), mat_idx=1)
-    for i, (x, z, rot) in enumerate(((-5.0, 1.0, 0.0), (-2.0, 3.2, 0.05), (1.2, 5.6, -0.08), (4.4, 8.4, 0.12), (7.0, 11.8, -0.10))):
+    for i, (x, z, rot) in enumerate(((-5.0, 1.0, 0.0), (-2.0, 3.2, 0.04), (1.2, 5.6, -0.06), (4.4, 8.4, 0.08), (7.0, 11.8, -0.06))):
         m.box((x, 0.0, z), (4.0, 5.0, 1.1 if i else 2.0), rot=(rot, rot * 0.5, 0.0), mat_idx=0)
-    g.box((0.0, -2.0, 2.2), (14.0, 0.35, 0.35), rot=(0.0, -0.62, 0.0), mat_idx=0)
+    # Floating rift energy seam elevated safely above Z=0.000
+    g.box((0.6, -2.0, 6.2), (13.6, 0.35, 0.35), rot=(0.0, -0.62, 0.0), mat_idx=0)
     return m, g
 
 
@@ -258,21 +259,38 @@ def _halted_clock() -> tuple[MeshBuilder, MeshBuilder]:
 
 
 def _mason_colossus() -> tuple[MeshBuilder, MeshBuilder]:
+    # Giant fractured stone head + ONE colossal reaching hand emerging from cracked floor rubble (no toy robot!)
     m, g = MeshBuilder(), MeshBuilder()
-    m.box((0.0, 0.0, 3.0), (9.2, 4.4, 6.0), taper=(0.92, 0.92), mat_idx=0)
-    m.box((0.0, 0.0, 9.4), (8.2, 4.2, 7.0), rot=(0.0, 0.10, 0.0), mat_idx=0)
-    m.box((1.2, 0.3, 15.0), (4.2, 4.0, 4.2), rot=(0.14, 0.12, 0.0), mat_idx=1)
-    m.box((-6.2, 0.6, 8.2), (2.8, 2.8, 10.2), rot=(0.0, -0.24, 0.0), mat_idx=0)
-    m.box((6.4, 0.0, 12.6), (2.8, 2.8, 8.2), rot=(0.0, -0.62, 0.0), mat_idx=0)
-    m.box((8.0, 0.0, 16.8), (2.6, 2.6, 2.8), mat_idx=1)
-    g.box((0.4, -2.0, 15.2), (0.65, 0.4, 0.65), mat_idx=0)
-    g.box((2.4, -2.0, 15.2), (0.65, 0.4, 0.65), mat_idx=0)
+    # Grounded broken rubble mound base flush at Z=0.000
+    m.cyl((0.0, 0.0, 1.0), 8.6, 6.8, 2.0, segs=10, mat_idx=0)
+    # Tilted giant sculpted stone skull/face rising from the rubble
+    head_rings = [
+        _make_ring((-2.2, 0.0, 1.6), 4.0, 2.8, 10, (0.0, -0.18, 0.0)),
+        _make_ring((-2.6, -0.2, 6.2), 4.8, 3.2, 10, (0.0, -0.22, 0.0)),
+        _make_ring((-2.9, -0.1, 11.4), 4.4, 3.0, 10, (0.0, -0.24, 0.0)),
+        _make_ring((-2.6, 0.1, 15.2), 2.8, 2.0, 10, (0.0, -0.20, 0.0)),
+    ]
+    m.loft(head_rings, mat_idx=0)
+    # Carved stone brow ridge, nose bridge & fractured crown cheek slab
+    m.box((-3.2, -2.6, 10.6), (7.6, 1.2, 1.4), rot=(0.0, -0.22, 0.0), taper=(0.86, 0.86), mat_idx=1)
+    m.box((-2.6, -3.1, 8.0), (1.3, 1.4, 4.4), rot=(0.12, -0.22, 0.0), taper=(0.65, 0.72), mat_idx=1)
+    m.box((-5.6, -1.2, 13.8), (2.4, 2.2, 3.2), rot=(0.1, -0.35, 0.0), taper=(0.55, 0.65), mat_idx=1)
+    # Deep recessed glowing eyes beneath carved brow
+    g.box((-4.4, -3.0, 9.2), (1.5, 0.45, 0.72), rot=(0.0, -0.22, 0.0), mat_idx=0)
+    g.box((-1.6, -2.9, 9.8), (1.5, 0.45, 0.72), rot=(0.0, -0.22, 0.0), mat_idx=0)
+    # ONE colossal clawed stone hand thrusting diagonally out of the rubble beside the head
+    m.tube([(5.8, 0.2, 0.6), (6.4, -0.2, 5.4), (6.8, -0.4, 9.6)], [2.4, 2.1, 1.9], segs=8, mat_idx=0)
+    for dx, dy, top_z, bend in ((-1.3, -0.3, 15.8, -0.8), (-0.4, -0.6, 17.6, -0.2), (0.6, -0.5, 18.0, 0.5), (1.4, -0.1, 16.4, 1.1)):
+        m.tube([(6.8 + dx, -0.4 + dy, 9.4), (7.1 + dx + bend * 0.5, -1.1 + dy, 13.2), (6.8 + dx + bend, -2.1 + dy, top_z)], [0.58, 0.48, 0.28], segs=6, mat_idx=1)
+    m.tube([(5.2, -0.8, 8.8), (4.0, -1.9, 11.4), (3.8, -2.6, 13.4)], [0.64, 0.52, 0.30], segs=6, mat_idx=1)
     return m, g
 
 
 def _rift_well() -> tuple[MeshBuilder, MeshBuilder]:
     m, g = MeshBuilder(), MeshBuilder()
-    m.torus((0.0, 0.0, 1.4), 3.4, 0.72, major_segs=12, minor_segs=5, mat_idx=1)
+    # Grounded circular stone well base flush at Z=0.000 (no hovering!)
+    m.cyl((0.0, 0.0, 0.75), 4.05, 3.85, 1.5, segs=12, mat_idx=0)
+    m.torus((0.0, 0.0, 1.5), 3.4, 0.72, major_segs=12, minor_segs=5, mat_idx=1)
     for sx in (-3.2, 3.2):
         m.box((sx, 0.0, 8.5), (1.6, 2.4, 15.0), taper=(0.82, 0.88), mat_idx=0)
     m.box((0.0, 0.0, 16.2), (7.8, 2.6, 1.6), mat_idx=1)
@@ -281,11 +299,19 @@ def _rift_well() -> tuple[MeshBuilder, MeshBuilder]:
 
 
 def _torn_banners() -> tuple[MeshBuilder, MeshBuilder]:
+    # Wide torn royal hanging banners suspended from a heavy iron crossbar (NOT four pencils!)
     m, g = MeshBuilder(), MeshBuilder()
-    for sx, h in ((-6.8, 16.8), (-2.3, 18.0), (2.3, 17.4), (6.8, 16.2)):
-        m.cyl((sx, 0.0, h * 0.5), 0.42, 0.28, h, segs=6, mat_idx=1)
-        m.box((sx, -0.45, h * 0.58), (2.2, 0.36, h * 0.58), taper=(0.68, 0.90), mat_idx=0)
-    g.box((0.0, -0.52, 11.4), (13.6, 0.24, 0.48), mat_idx=0)
+    for sx in (-7.4, 7.4):
+        m.cyl((sx, 0.0, 9.0), 0.56, 0.40, 18.0, segs=6, mat_idx=1)
+        m.box((sx, 0.0, 0.4), (1.8, 1.8, 0.8), mat_idx=1)
+    m.box((0.0, 0.0, 16.8), (16.0, 0.56, 0.64), mat_idx=1)
+    # 3 broad overlapping ragged cloth banners w/ staggered torn bottom strips & cutout gaps
+    for bx, bw, bh in ((-4.3, 3.6, 10.6), (0.0, 4.2, 12.2), (4.3, 3.6, 9.8)):
+        m.box((bx, -0.32, 16.5 - bh * 0.34), (bw, 0.22, bh * 0.68), taper=(0.96, 1.0), mat_idx=0)
+        # Hanging ragged split bottom strips (leaving visible notched tears between them)
+        m.box((bx - bw * 0.32, -0.36, 16.5 - bh * 0.82), (bw * 0.28, 0.20, bh * 0.34), taper=(0.45, 1.0), mat_idx=0)
+        m.box((bx + bw * 0.28, -0.34, 16.5 - bh * 0.88), (bw * 0.30, 0.20, bh * 0.44), taper=(0.38, 1.0), mat_idx=0)
+    g.box((0.0, -0.46, 14.2), (12.4, 0.14, 0.42), mat_idx=0)
     return m, g
 
 
