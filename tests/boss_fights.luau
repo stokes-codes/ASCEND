@@ -25,7 +25,10 @@ local function only(name: string, ids: { string }): any
     local info = table.clone(Bosses[name])
     info.moves = {}
     for _, id in ids do
-        table.insert(info.moves, moveOf(Bosses[name], id))
+        -- Whatever the phase that brings it.
+        local move = table.clone(moveOf(Bosses[name], id))
+        move.from = nil
+        table.insert(info.moves, move)
     end
     return info
 end
@@ -43,7 +46,9 @@ local function fight(info: any, start: vector, floor: number?): any
             halt = function() f.walk = nil end,
             face = function(_: string, direction: vector) f.facing = direction end,
             pose = function(_: string, pose: string) table.insert(f.poses, { at = f.now, id = pose }) end,
-            lunge = function() end, ring = function() end, moveRing = function() end, warp = function() end, scar = function() end,
+            lunge = function() end, ring = function() end, moveRing = function() end, warp = function(_: string, to: vector) f.at = to end, scar = function() end,
+            order = function(_: string, order: number) f.order = order end,
+            shades = function(_: string, shades: any) f.shades = shades end,
             burst = function() f.bursts += 1 end, isPathClear = function() return true end, hasFloor = function() return true end,
         },
         target = start, velocity = vector.zero, awake = true, pressure = { chain = 0, lead = 0, flank = 0, together = 9 },
@@ -197,5 +202,122 @@ do
     -- The gap can be reached on foot from anywhere: half way around at 14 studs a second.
     local furthest = math.rad(180 - wave.gap / 2) * 8
     check(furthest / 14 < wave.windup + 8 / wave.radius * wave.seconds, "there is time to walk to the gap")
+end
+
+-- Glasscrown, Floor 50. The ray starts beside her, turns like the hand of a clock, and strikes whoever it passes once.
+do
+    local beam = moveOf(Bosses.Glasscrown, "MirrorBeam")
+    local function lit(where: (vector) -> vector, walk: number?): any
+        local f = fight(only("Glasscrown", { "MirrorBeam" }), vector.create(0, 0, -12))
+        check(f.run(6, function(): boolean? return f.last() == "MirrorBeam" end), "the ray is announced")
+        local aim = f.facing
+        f.senses.target = where(aim)
+        f.run(beam.windup + beam.seconds + 0.2, function(): boolean?
+            local age = f.now - f.tells[1].at - beam.windup
+            if walk and age > 0 then
+                f.senses.target = turned(where(aim), walk * age)
+            end
+            return nil
+        end)
+        return f
+    end
+    local ahead = lit(function(aim: vector) return aim * 12 end)
+    check(#ahead.hits == 1 and ahead.hits[1].amount == beam.damage and not ahead.hits[1].canParry, `the ray hits {#ahead.hits} times`)
+    local age = ahead.hits[1].at - ahead.tells[1].at - beam.windup
+    check(math.abs(age - math.abs(beam.turn / beam.arcDegrees) * beam.seconds) < 0.15, `it gets there after {age} s`)
+    local outside = beam.turn - (if beam.arcDegrees > 0 then 1 else -1) * 25
+    check(#lit(function(aim: vector) return turned(aim, outside) * 12 end).hits == 0, "behind the ray is safe")
+    check(#lit(function(aim: vector) return aim * (beam.reach + 2) end).hits == 0, "it has an end")
+    check(math.abs(beam.arcDegrees) + 50 < 360, "it leaves a safe part of the floor")
+    -- Walking ahead of it works close to her, and for a while only: it is quicker than somebody further out.
+    local speed = math.rad(math.abs(beam.arcDegrees)) / beam.seconds
+    check(speed * 6 < 14 and speed * 12 > 14, `the ray moves {speed * 6} studs a second close by`)
+end
+
+-- Three thirds of the floor light up in an order, go dark, and strike in the same order.
+do
+    local echo = moveOf(Bosses.Glasscrown, "MirrorEcho")
+    local orders: { [number]: boolean } = {}
+    local function heard(follow: boolean, seed: number): any
+        local f = fight(only("Glasscrown", { "MirrorEcho" }), vector.create(0, 0, -12))
+        for _ = 1, seed do
+            f.senses.random(0, 1)
+        end
+        f.order = nil
+        check(f.run(6, function(): boolean? return f.last() == "MirrorEcho" end), "the echo is announced")
+        check(f.order ~= nil, "the players' screens learn the order")
+        orders[f.order] = true
+        local digits = { math.floor(f.order / 100), math.floor(f.order / 10) % 10, f.order % 10 }
+        check(digits[1] + digits[2] + digits[3] == 6 and digits[1] * digits[2] * digits[3] == 6, `{f.order} names every third once`)
+        local aim, spot = f.facing, f.at
+        local function third(number: number): vector
+            return spot + turned(aim, (number - 1) * 120) * 12
+        end
+        -- The last to strike is safe until then, the first one after it struck.
+        f.senses.target = third(digits[3])
+        f.run(echo.windup + echo.seconds * 2 + 0.3, function(): boolean?
+            if follow and f.now - f.tells[1].at > echo.windup + echo.seconds * 1.5 then
+                f.senses.target = third(digits[1])
+            end
+            return nil
+        end)
+        return f
+    end
+    for seed = 1, 12 do
+        check(#heard(true, seed).hits == 0, "whoever remembers the order is never hit")
+        local still = heard(false, seed)
+        check(#still.hits == 1 and not still.hits[1].canParry, `standing still costs {#still.hits} blows`)
+        check(math.abs(still.hits[1].at - still.tells[1].at - echo.windup - echo.seconds * 2) < 0.1, "the last strikes last")
+    end
+    local kinds = 0
+    for _ in orders do
+        kinds += 1
+    end
+    check(kinds >= 4, `only {kinds} orders`)
+    check(echo.windup / 3 >= 0.5 and echo.seconds >= 0.7, "every light is seen, and there is time to step across")
+end
+
+-- Three of her stand around the player and only one is real. Hitting that one ends the trick and leaves her open.
+do
+    local shades = moveOf(Bosses.Glasscrown, "MirrorShades")
+    local places: { [string]: boolean } = {}
+    local function masked(seed: number): any
+        local f = fight(only("Glasscrown", { "MirrorShades", "MirrorReap" }), vector.create(0, 0, -12))
+        for _ = 1, seed do
+            f.senses.random(0, 1)
+        end
+        check(f.run(8, function(): boolean? return f.shades ~= nil end), "the shades come")
+        return f
+    end
+    for seed = 1, 12 do
+        local f = masked(seed)
+        check(f.shades.count == 3 and f.shades.center == f.senses.target, "around the player")
+        check(math.abs(vector.magnitude(f.at - f.shades.center) - shades.behind) < 1e-3, "she is one of them")
+        places[`{math.round(f.at.x)} {math.round(f.at.z)}`] = true
+        check(f.run(3, function(): boolean? return f.last() == "MirrorReap" end), "they all swing")
+        f.run(0.2)
+        check(f.strike(10) < 1, "her armor holds until then")
+        f.run(FRAME * 2)
+        check(f.shades == nil and f.last() == "MirrorStuck", "found out")
+        check(f.strike(10) == shades.opens and shades.opens > 1, "and open")
+        f.run(1.2)
+        check(#f.hits == 0, "the swing never comes")
+    end
+    local kinds = 0
+    for _ in places do
+        kinds += 1
+    end
+    check(kinds == 3, `she is always in the same {kinds} places`)
+    local late = masked(1)
+    late.run(3, function(): boolean? return #late.hits > 0 end)
+    check(#late.hits == 1 and late.hits[1].canParry, "nobody found her, and she strikes")
+    late.run(0.1)
+    check(late.shades == nil, "the shades are gone after the blow")
+    -- A new phase ends the trick too.
+    local broken = masked(2)
+    broken.health = broken.full * (Bosses.Glasscrown.phases[1] - 0.01)
+    broken.kind.damaged(broken.brain, broken.health)
+    broken.run(FRAME * 2)
+    check(broken.shades == nil and broken.last() == "MirrorBreak", "a new phase ends the trick")
 end
 print(`Boss fight checks passed ({count})`)

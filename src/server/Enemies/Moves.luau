@@ -10,7 +10,9 @@
 -- walks as it ends (Still), or stands (Move), is hit. Bond lets only `share` of a hit through to one of the others for
 -- `seconds`, until somebody hits the binder. Rally makes the others `speed` times as fast and `force` times as strong.
 -- Wave is a ring that grows out of the enemy to `radius` in `seconds`, with a safe `gap` in degrees, `turn` degrees from its aim.
-export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally" | "Wave"
+-- Beam is a ray from the enemy that starts `turn` degrees from its aim and turns `arcDegrees` further in `seconds`. Echo splits
+-- the floor into thirds that strike one after the other, `seconds` apart, in the order in which the warning showed them.
+export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally" | "Wave" | "Beam" | "Echo"
 export type Move = {
     id: string, shape: Shape, windup: number, damage: number,
     -- How far away the player may be for it to begin.
@@ -30,6 +32,10 @@ export type Move = {
     gap: number?,
     -- The phase of a boss that brings it, and the share of a hit that gets through while it recovers from this one.
     from: number?, opens: number?,
+    -- So many of a Blink stand around the player, and all but one are images. Hitting the real one ends the attack.
+    shades: number?,
+    -- Seconds from its blow to what follows, when that is more than a moment.
+    holds: number?,
 }
 export type Info = {
     -- What the names of its attacks and poses begin with.
@@ -105,8 +111,16 @@ end
 local function wave(id: string, windup: number, radius: number, seconds: number, gap: number, turn: number, damage: number, cooldown: number, more: any?): Move
     return special(id, "Wave", windup, radius - 4, damage, cooldown, { radius = radius, seconds = seconds, gap = gap, turn = turn }, more)
 end
+local function beam(id: string, windup: number, reach: number, width: number, turn: number, arc: number, seconds: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Beam", windup, reach - 4, damage, cooldown, {
+        reach = reach, width = width, turn = turn, arcDegrees = arc, seconds = seconds, holds = seconds, recover = seconds + 0.4,
+    }, more)
+end
+local function echo(id: string, windup: number, radius: number, every: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Echo", windup, radius - 4, damage, cooldown, { radius = radius, seconds = every, recover = every * 2 + 0.5 }, more)
+end
 
 return table.freeze({
     fan = fan, circle = circle, line = line, ring = ring, halo = halo, cross = cross, blink = blink, decree = decree, support = support,
-    wave = wave,
+    wave = wave, beam = beam, echo = echo,
 })

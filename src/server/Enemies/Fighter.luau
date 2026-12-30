@@ -24,8 +24,10 @@ export type Fighter = {
     wounded: boolean,
     -- The phase of a boss, and the one its health calls for. They are reached one at a time.
     phase: number, duePhase: number,
-    -- The rings that are growing, each until it has hit.
+    -- What goes on by itself after its blow, each until it has hit: rings that grow, rays that turn, thirds that strike.
     waves: { { center: vector, gap: vector, from: number, move: Depths.Move } },
+    -- The order of the thirds, and the Blink whose images stand around the player.
+    order: { number }, masked: Depths.Move?, unmasked: boolean,
 }
 
 local AGGRO_RANGE = 40
@@ -43,7 +45,9 @@ local STANDS, WALKS = 4, 6
 -- These help the others or move itself, so they never wait for the blows of the others.
 local NO_BLOW = { Mend = true, Guard = true, Bond = true, Rally = true, Blink = true }
 -- What lies on the floor, and an order, cannot be parried.
-local NO_PARRY = { Ring = true, Decree = true, Wave = true }
+local NO_PARRY = { Ring = true, Decree = true, Wave = true, Beam = true, Echo = true }
+-- Degrees of one third of the floor.
+local THIRD = 120
 -- A Blink aims at where the player will be after this part of the warning, but never further than this: a dodge is over soon.
 local BLINK_LEAD, BLINK_FAR = 0.8, 9
 -- Where it may come up around that place, straight behind the player first.
@@ -93,6 +97,31 @@ local function wayBehind(fighter: Fighter, senses: any, behind: number, seconds:
     return nil
 end
 
+-- One of three places around the player, picked blindly so that nobody can guess which of them is real.
+local function wayAround(fighter: Fighter, senses: any, move: Depths.Move): vector?
+    local target, count = senses.target, move.shades :: number
+    if not target then
+        return nil
+    end
+    local first = math.min(math.floor(senses.random(0, 1) * count), count - 1)
+    for step = first, first + count - 1 do
+        local spot = target + turned(fighter.aim, 2 * math.pi * step / count) * move.behind :: number
+        if senses.body.isPathClear(target, spot) and senses.body.hasFloor(target, spot) then
+            return spot
+        end
+    end
+    return nil
+end
+
+local function shuffled(senses: any): { number }
+    local order = { 1, 2, 3 }
+    for index = 3, 2, -1 do
+        local other = math.min(math.floor(senses.random(0, 1) * index) + 1, index)
+        order[index], order[other] = order[other], order[index]
+    end
+    return order
+end
+
 -- When the blow falls.
 local function landsIn(move: Depths.Move): number?
     if NO_BLOW[move.shape] then
@@ -115,7 +144,11 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
         local lead = if senses.pressure then senses.pressure.lead else 0
         fighter.spot = Reach.ahead(senses.target, senses.velocity, RING_LEAD, lead)
         body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
-    elseif move.shape == "Blink" then
+    elseif move.shape == "Echo" then
+        local order = shuffled(senses)
+        fighter.order = order
+        body.order(fighter.id, order[1] * 100 + order[2] * 10 + order[3])
+    elseif move.shape == "Blink" and not move.shades then
         fighter.spot = wayBehind(fighter, senses, move.behind :: number, move.windup)
         if fighter.spot then
             body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
@@ -123,6 +156,13 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
     end
     body.pose(fighter.id, move.id)
     senses.tell(fighter.id, move.id, move.windup, fighter.spot, landsIn(move))
+end
+
+local function unmask(fighter: Fighter, senses: any)
+    if fighter.masked then
+        fighter.masked, fighter.unmasked = nil, false
+        senses.body.shades(fighter.id, nil)
+    end
 end
 
 local function recover(fighter: Fighter, senses: any, now: number)
@@ -147,7 +187,7 @@ end
 
 local function afterBlow(fighter: Fighter, senses: any, now: number)
     if followOf(fighter) then
-        enter(fighter, "Between", now + BETWEEN_SECONDS)
+        enter(fighter, "Between", now + ((fighter.move and fighter.move.holds) or BETWEEN_SECONDS))
         senses.body.pose(fighter.id, fighter.info.prefix .. "Recover")
     else
         recover(fighter, senses, now)
@@ -268,6 +308,20 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
         fighter.bondEndsAt, fighter.wounded = now + move.seconds :: number, false
     elseif move.shape == "Rally" then
         senses.rally(fighter.id, move.radius, move.seconds, move.speed, move.force)
+    elseif move.shape == "Blink" and move.shades then
+        local place = wayAround(fighter, senses, move)
+        if place then
+            body.warp(fighter.id, place)
+            body.shades(fighter.id, { center = senses.target, count = move.shades })
+            fighter.masked, fighter.unmasked = move, false
+        end
+    elseif move.shape == "Beam" then
+        table.insert(fighter.waves, { center = position, gap = fighter.aim, from = now, move = move })
+    elseif move.shape == "Echo" then
+        for index, third in fighter.order do
+            local gap = turned(fighter.aim, math.rad((third - 1) * THIRD))
+            table.insert(fighter.waves, { center = position, gap = gap, from = now + (index - 1) * move.seconds :: number, move = move })
+        end
     elseif move.shape == "Blink" then
         if spot then
             body.warp(fighter.id, spot)
@@ -302,12 +356,48 @@ local function burns(fighter: Fighter, senses: any, now: number): boolean
     return senses.target ~= nil and vector.magnitude(senses.target - crack.center) <= crack.radius
 end
 
--- The damage of the rings that pass the player now. They go on growing whatever the boss does, and each hits once.
+-- Whether a ray that turns passes the player between two steps, and whether it has gone all the way.
+local function turns(wave: any, target: vector?, now: number, before: number): (boolean, boolean)
+    local move = wave.move
+    local whole = math.abs(move.arcDegrees)
+    local from, to = math.max(before - wave.from, 0) / move.seconds * whole, (now - wave.from) / move.seconds * whole
+    if not target then
+        return false, to >= whole
+    end
+    local way = (target - wave.center) * vector.create(1, 0, 1)
+    local far, aim = vector.magnitude(way), wave.gap
+    if far > move.reach then
+        return false, to >= whole
+    end
+    local angle = math.deg(math.atan2(aim.x * way.z - aim.z * way.x, vector.dot(aim, way)))
+    local half = if far > move.width / 2 then math.deg(math.asin(move.width / 2 / far)) else 180
+    -- How far the ray has to turn to reach the player, a little before its start counting as less than nothing.
+    local turn = (angle - move.turn) * math.sign(move.arcDegrees) % 360
+    turn = if turn > 360 - half then turn - 360 else turn
+    return turn <= math.min(to, whole) + half and turn >= from - half, to >= whole
+end
+
+-- The damage of what passes the player now. It all goes on whatever the boss does, and each hits once.
 local function sweeps(fighter: Fighter, senses: any, now: number, before: number): number
     local damage, target = 0, senses.target
     for index = #fighter.waves, 1, -1 do
         local wave = fighter.waves[index]
         local move = wave.move
+        if move.shape == "Beam" then
+            local passes, over = turns(wave, target, now, before)
+            damage += if passes then move.damage else 0
+            if passes or over then
+                table.remove(fighter.waves, index)
+            end
+            continue
+        elseif move.shape == "Echo" then
+            if now >= wave.from then
+                local stands = target and HitShape.inArc(wave.center, wave.gap, target, move.radius :: number, THIRD)
+                damage += if stands then move.damage else 0
+                table.remove(fighter.waves, index)
+            end
+            continue
+        end
         local radius, seconds = move.radius :: number, move.seconds :: number
         local far = if target then vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) else math.huge
         local front = (now - wave.from) / seconds * radius
@@ -332,6 +422,7 @@ local function breakLoose(fighter: Fighter, senses: any, now: number)
     fighter.phase += 1
     fighter.move, fighter.spot, fighter.dashFrom, fighter.spacingUntil = nil, nil, nil, nil
     table.clear(fighter.waves)
+    unmask(fighter, senses)
     enter(fighter, "Breaking", now + (fighter.info.breaks or 0))
     body.pose(fighter.id, fighter.info.prefix .. "Break")
 end
@@ -359,7 +450,13 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
         fighter.dashFrom = if hits then nil else pose.position
     end
     local answer = if fighter.struck and isGuarding(fighter) and target then followOf(fighter) else nil
-    if answer then
+    if fighter.masked and fighter.unmasked then
+        -- Somebody saw through the trick: nothing comes of it, and it stands there open.
+        fighter.move = fighter.masked
+        unmask(fighter, senses)
+        body.halt(fighter.id)
+        recover(fighter, senses, now)
+    elseif answer then
         begin(fighter, senses, pose, now, answer)
     elseif now < fighter.stageEndsAt then
         if fighter.stage == "Waiting" then
@@ -379,6 +476,7 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
             -- Nobody hit it. It lowers its guard and is open.
             recover(fighter, senses, now)
         else
+            unmask(fighter, senses)
             goOff(fighter, senses, move, pose.position, now)
             afterBlow(fighter, senses, now)
         end
@@ -446,6 +544,7 @@ end
 
 local function damaged(fighter: Fighter, health: number)
     fighter.struck, fighter.wounded = isGuarding(fighter), true
+    fighter.unmasked = fighter.masked ~= nil
     for index, share in fighter.info.phases or {} do
         if health <= FloorScaling.health(fighter.info.maxHealth, fighter.floor) * share then
             fighter.duePhase = math.max(fighter.duePhase, index + 1)
@@ -470,7 +569,7 @@ local function from(info: Depths.Info)
                 id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
                 readyAt = {}, spot = nil, dashFrom = nil, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
                 mends = 0, struck = false, crack = nil, bondEndsAt = nil, wounded = false,
-                phase = 1, duePhase = 1, waves = {},
+                phase = 1, duePhase = 1, waves = {}, order = { 1, 2, 3 }, masked = nil, unmasked = false,
             }
             wait(fighter, senses, now)
             return fighter

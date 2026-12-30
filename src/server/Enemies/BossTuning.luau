@@ -2,6 +2,10 @@
 -- The bosses at the end of every 25 floors, from docs/FUTURE_ATTACK_LIBRARY.md. Fighter plays them. Every number is provisional.
 local Moves = require("./Moves")
 local fan, circle, line, wave = Moves.fan, Moves.circle, Moves.line, Moves.wave
+local beam, echo, blink = Moves.beam, Moves.echo, Moves.blink
+
+local shades: any = blink("MirrorShades", 0.9, 34, 9, "MirrorReap", 14)
+shades.shades, shades.from, shades.opens, shades.recover = 3, 2, 1.6, 2.4
 
 local bosses: { [string]: Moves.Info } = {
     -- Floor 25, "dodge and punish". The smith who forged the locks of the Depths, chained to his own anvil. His armor lets
@@ -16,6 +20,22 @@ local bosses: { [string]: Moves.Info } = {
             circle("ForgeBreaker", 1.25, 12, 32, 8, { recover = 2.2, opens = 1.6 }),
             wave("ForgeEmbers", 1.2, 30, 1.8, 65, 100, 20, 10, { from = 2, follow = "ForgeFlare" }),
             wave("ForgeFlare", 0.95, 30, 1.8, 65, -170, 20, 0, { from = 3, follows = true, keepsAim = true }),
+        },
+    },
+    -- Floor 50, "observation". The queen of the mirrors, who could no longer tell herself from her reflections. Everything she
+    -- does can be seen coming by whoever looks closely, and she is open only to whoever finds the real one.
+    Glasscrown = {
+        prefix = "Mirror", maxHealth = 850, moveSpeed = 12, idle = { min = 0.6, max = 1.0 }, recover = 0.8, staggers = false,
+        armor = 0.75, phases = { 0.68, 0.34 }, breaks = 1.8, pace = 0.75,
+        moves = {
+            fan("MirrorSweep", 0.75, 14, 120, 18),
+            line("MirrorThrust", 0.8, 10, 24, 0.32, 20, 5, { hitRadius = 2.5 }),
+            blink("MirrorStep", 0.8, 34, 7, "MirrorReap", 8),
+            fan("MirrorReap", 1, 13, 100, 20, { follows = true }),
+            beam("MirrorBeam", 1.1, 32, 2, -60, 240, 2.6, 20, 11, { follow = "MirrorReturn" }),
+            beam("MirrorReturn", 0.9, 32, 2, 60, -240, 2.6, 20, 0, { from = 3, follows = true }),
+            shades,
+            echo("MirrorEcho", 2.1, 34, 0.9, 24, 15, { from = 2 }),
         },
     },
 }
