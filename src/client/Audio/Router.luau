@@ -266,7 +266,7 @@ local function tryPlay(state: State, result: Result, cueId: string, now: number)
 end
 
 local function applyAmbient(state: State, result: Result)
-	local nextAmbient = ambientFor(state.phase, state.floor, state.fighting)
+	local nextAmbient: AmbientId = ambientFor(state.phase, state.floor, state.fighting)
 	if nextAmbient ~= state.ambient then
 		state.ambient = nextAmbient
 		result.ambient = nextAmbient

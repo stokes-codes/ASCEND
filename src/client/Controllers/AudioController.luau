@@ -440,7 +440,7 @@ function AudioController.new(): Controller
 		end))
 
 		currentCharacter = player.Character
-		track(player.CharacterAdded:Connect(function(character)
+		track(player.CharacterAdded:Connect(function(character: Model)
 			if currentCharacter ~= nil and character ~= currentCharacter then
 				dispatch({ kind = "CharacterRespawn" })
 			end

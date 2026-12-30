@@ -295,7 +295,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     -- authoritative fill size or display intermediate levels.
     local levelPulse = LevelPulse.new()
     local function fitText(label: TextLabel | TextButton, maxSize: number)
-        label.TextScaled = true
+        (label :: TextLabel).TextScaled = true
         local limit = Instance.new("UITextSizeConstraint")
         limit.MinTextSize = 8
         limit.MaxTextSize = maxSize

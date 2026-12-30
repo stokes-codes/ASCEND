@@ -326,7 +326,7 @@ local function create(hooks: Hooks): Runtime
         ring = function(enemyId: string, ring)
             local actor = actors[enemyId]
             if actor then
-                local parts = if ring
+                local parts: { BasePart } = if ring
                     then TellParts.ring(onGround(ring.center :: any), ring.radius, ring.duration, folder, StalkerBody.look(actor.body))
                     else {}
                 if ring then

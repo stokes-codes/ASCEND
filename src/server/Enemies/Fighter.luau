@@ -83,14 +83,17 @@ end
 -- Behind the player, or beside them when there is a wall or no floor. Nil when there is no room on any side.
 local function wayBehind(fighter: Fighter, senses: any, behind: number, seconds: number): vector?
     local target = senses.target
-    if target and senses.velocity then
+    if not target then
+        return nil
+    end
+    if senses.velocity then
         local way = vector.create(senses.velocity.x, 0, senses.velocity.z) * (seconds * BLINK_LEAD)
         local going = target + vector.normalize(way) * math.min(vector.magnitude(way), BLINK_FAR)
         if vector.magnitude(way) > 0.1 and senses.body.isPathClear(target, going) and senses.body.hasFloor(target, going) then
             target = going
         end
     end
-    for _, side in if target then SIDES else {} do
+    for _, side in SIDES do
         local spot = target + turned(fighter.aim, side) * behind
         if senses.body.isPathClear(target, spot) and senses.body.hasFloor(target, spot) then
             return spot
@@ -491,13 +494,18 @@ local function breakLoose(fighter: Fighter, senses: any, now: number)
     body.pose(fighter.id, fighter.info.prefix .. "Break")
 end
 
+-- One phase after the other, however hard the hit was.
+local function isFreeToBreak(fighter: Fighter, now: number): boolean
+    return fighter.stage ~= "Breaking" or now >= fighter.stageEndsAt
+end
+
 -- Moves through at most one stage per step, so a stall can never skip a warning.
 local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     local body, move, target = senses.body, fighter.move, senses.target
     turnShield(fighter, senses, pose.position, math.max(now - fighter.steppedAt, 0))
     local before = fighter.steppedAt
     fighter.steppedAt = now
-    if fighter.duePhase > fighter.phase and (fighter.stage ~= "Breaking" or now >= fighter.stageEndsAt) then
+    if fighter.duePhase > fighter.phase and isFreeToBreak(fighter, now) then
         breakLoose(fighter, senses, now)
         return
     end
@@ -609,7 +617,8 @@ end
 local function damaged(fighter: Fighter, health: number)
     fighter.struck, fighter.wounded = isGuarding(fighter), true
     fighter.unmasked = fighter.masked ~= nil
-    for index, share in fighter.info.phases or {} do
+    local phases: { number } = fighter.info.phases or {}
+    for index, share in phases do
         if health <= FloorScaling.health(fighter.info.maxHealth, fighter.floor) * share then
             fighter.duePhase = math.max(fighter.duePhase, index + 1)
         end

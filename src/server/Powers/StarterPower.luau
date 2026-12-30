@@ -6,6 +6,8 @@
 
 -- Player instances are only used as keys, so this file has no Roblox instances.
 type Player = any
+-- The same two words as shared/Trials, which the server cannot reach from here.
+type Deed = "Evaded" | "Parried"
 export type PowerId = "Flame" | "Lightning" | "Frost"
 export type Result = { ok: true } | { ok: false, reason: any }
 export type StarterPower = {
@@ -13,7 +15,7 @@ export type StarterPower = {
     -- nil until the player has chosen.
     GetPower: (player: Player) -> PowerId?,
     -- A dodge or parry that stopped an attack.
-    Deed: (player: Player, deed: string) -> (),
+    Deed: (player: Player, deed: Deed) -> (),
     CleanupPlayer: (player: Player) -> (),
 }
 
@@ -45,7 +47,7 @@ local function new(rules: Rules?): StarterPower
         return not trial or (if done then done[powerId] or 0 else 0) >= trial.count
     end
 
-    local function Deed(player: Player, deed: string)
+    local function Deed(player: Player, deed: Deed)
         if not rules or rules.level(player) < CHANGE_LEVEL then
             return
         end
