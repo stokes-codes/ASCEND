@@ -590,16 +590,17 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
         ma, mr, ta, tr = bytearray(), bytearray(), bytearray(), bytearray()
         for x in range(size):
             u = x / size
-            n = _fbm(u, v, 8, seed + 17)
-            vein = 1.0 if abs(math.sin((u * 3.0 + v * 1.5 + n * 1.8) * math.pi)) < 0.08 else 0.0
-            sh = 0.72 + 0.56 * n + 0.24 * vein
+            n = _fbm(u, v, 6, seed + 17)
+            n2 = _fbm(u, v, 16, seed + 41)
+            # Soft organic rose-marble marbling & brushed trim (no thin repeating grid lines)
+            wave = 0.12 * math.sin((u * 2.5 + v * 1.5 + n * 1.8) * math.pi)
+            sh = 0.72 + 0.56 * n + 0.14 * (n2 - 0.5) + wave
             ma.extend((_clamp_u8(c_marble[0] * sh + 8), _clamp_u8(c_marble[1] * sh + 6), _clamp_u8(c_marble[2] * sh + 10)))
-            rg0 = _clamp_u8(96 + 96 * (1.0 - n) - 24 * vein)
+            rg0 = _clamp_u8(96 + 96 * (1.0 - n) + 26 * (n2 - 0.5))
             mr.extend((rg0, rg0, rg0))
-            flute = 1.0 if ((x % 24) < 3) else 0.0
-            ts = 0.74 + 0.52 * n - 0.16 * flute
+            ts = 0.74 + 0.54 * n + 0.16 * (n2 - 0.5)
             ta.extend((_clamp_u8(c_trim[0] * ts), _clamp_u8(c_trim[1] * ts), _clamp_u8(c_trim[2] * ts)))
-            rg1 = _clamp_u8(62 + 86 * (1.0 - n) + 28 * flute)
+            rg1 = _clamp_u8(62 + 86 * (1.0 - n) + 24 * (n2 - 0.5))
             tr.extend((rg1, rg1, rg1))
         rma.append(bytes(ma))
         rmr.append(bytes(mr))
