@@ -177,6 +177,15 @@ def main() -> None:
                 fail("furnace_precentor: Crozier grip collar must contact Crozier shaft")
             if parts["Crozier"]["bboxMinBlender"][2] < 1.0:
                 fail("furnace_precentor: Crozier hangs too close to floor")
+            if "PipeGlow" in parts:
+                fail("furnace_precentor: combined PipeGlow must be split into Left/Center/RightPipeGlow")
+            for gp in ("LeftPipeGlow", "CenterPipeGlow", "RightPipeGlow"):
+                if gp not in parts:
+                    fail(f"furnace_precentor: missing split slot {gp}")
+                if parts[gp]["textured"] or parts[gp]["parentLimb"] != "Torso" or parts[gp]["restingColorHex"] != "#FFFFFF":
+                    fail(f"furnace_precentor: {gp} must be untextured #FFFFFF parented to Torso")
+                if parts[gp]["bboxMinBlender"][1] >= parts["PipeFins"]["bboxMinBlender"][1]:
+                    fail(f"furnace_precentor: {gp} must protrude proud in -Y of PipeFins")
 
         pngs = batch5.generate_texture_pngs(eid, size=64, seed=2026)
         if len(pngs) != 4:

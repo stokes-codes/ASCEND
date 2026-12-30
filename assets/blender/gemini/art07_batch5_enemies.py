@@ -143,12 +143,10 @@ PART_SHAPES: dict[str, dict[str, tuple[ShapeEntry, ...]]] = {
         ),
         # Exposed forward of torso (minY=-0.88 < Torso minY=-0.67)
         "Chest": (_box((0.0, -0.72, 4.92), (0.50, 0.32, 0.74), mat_idx=0),),
-        # Exposed organ-pipe slit glows proud in Y of the 3 pipes (minY=0.84 < 0.90)
-        "PipeGlow": (
-            _box((-1.20, 1.08, 6.32), (0.12, 0.48, 1.84), mat_idx=0),
-            _box((0.0, 1.08, 6.76), (0.14, 0.56, 2.28), mat_idx=0),
-            _box((1.20, 1.08, 6.32), (0.12, 0.48, 1.84), mat_idx=0),
-        ),
+        # 3 independent split organ-pipe slit glows proud in Y of the 3 pipes (minY=0.84 < 0.90)
+        "LeftPipeGlow": (_box((-1.20, 1.08, 6.32), (0.12, 0.48, 1.84), mat_idx=0),),
+        "CenterPipeGlow": (_box((0.0, 1.08, 6.76), (0.14, 0.56, 2.28), mat_idx=0),),
+        "RightPipeGlow": (_box((1.20, 1.08, 6.32), (0.12, 0.48, 1.84), mat_idx=0),),
         # Exposed crozier finial tell protruding proud of head block
         "CrozierGlow": (_box((-1.78, -0.62, 7.98), (0.54, 0.58, 0.32), mat_idx=0),),
     },
@@ -244,7 +242,9 @@ ENEMY_SPECS: dict[str, EnemySpec] = {
             PartSpec("PipeFins", "Torso", (0.0, 1.06, 5.10), 680, True, pivot_note="3 dorsal organ pipes clear +0.23 Y behind Torso/arms"),
             PartSpec("Crozier", "LeftArm", (-1.72, 0.0, 6.52), 520, True, pivot_note="double-ended iron crozier mounted on Blender LeftArm"),
             PartSpec("Chest", "Torso", (0.0, -0.72, 4.92), 56, False, True, "ChestViolet", "#8F62C8", "exposed muted violet core (parent=Torso)"),
-            PartSpec("PipeGlow", "Torso", (0.0, 1.06, 5.10), 90, False, False, "PipeGlow", "#FFFFFF", "exposed sequential organ-pipe slit tells (tint #9822FF)"),
+            PartSpec("LeftPipeGlow", "Torso", (-1.20, 1.08, 6.32), 30, False, False, "LeftPipeGlow", "#FFFFFF", "independent left organ-pipe slit tell (tint #9822FF)"),
+            PartSpec("CenterPipeGlow", "Torso", (0.0, 1.08, 6.76), 30, False, False, "CenterPipeGlow", "#FFFFFF", "independent center organ-pipe slit tell (tint #9822FF)"),
+            PartSpec("RightPipeGlow", "Torso", (1.20, 1.08, 6.32), 30, False, False, "RightPipeGlow", "#FFFFFF", "independent right organ-pipe slit tell (tint #9822FF)"),
             PartSpec("CrozierGlow", "LeftArm", (-1.72, 0.0, 6.52), 74, False, False, "CrozierGlow", "#FFFFFF", "exposed crozier finial tell (tint #9822FF)"),
         ),
         animation_poses={

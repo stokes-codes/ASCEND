@@ -19,7 +19,7 @@
 | Enemy | Archetype | Floors *(proposed)* | Envelope Cap | Packed Textures | Exposed `Chest` (`parent=Torso`) | Exposed Tell Glow (`#FFFFFF`) |
 |---|---|---|---:|---:|---|---|
 | **`CenserWarden`** | Area-control (pendulum censer) | F14–F24 | `3,100 / 3,500` | 4 × 256×256 PNG | `#B8491C` | `CenserGlow` (`LeftArm`, tint `#FF5C1C`) |
-| **`FurnacePrecentor`** | **Elite / Miniboss** (3 organ pipes + crozier) | **F15, F20** | `4,120 / 4,500` | 4 × 256×256 PNG | `#8F62C8` | `PipeGlow` (`Torso`, `#9822FF`), `CrozierGlow` (`LeftArm`, `#9822FF`) |
+| **`FurnacePrecentor`** | **Elite / Miniboss** (3 organ pipes + crozier) | **F15, F20** | `4,120 / 4,500` | 4 × 256×256 PNG | `#8F62C8` | Split `LeftPipeGlow` / `CenterPipeGlow` / `RightPipeGlow` (`Torso`, `#9822FF`), `CrozierGlow` (`LeftArm`, `#9822FF`) |
 
 ---
 
