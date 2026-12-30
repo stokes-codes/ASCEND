@@ -208,6 +208,9 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
                 end
                 for _, pair in pairs do
                     pair.copy.CFrame = pair.turn * pair.real.CFrame
+                    -- One that stands in front of the camera must not hide the fight.
+                    local eye = (workspace.CurrentCamera :: Camera).CFrame.Position
+                    pair.copy.LocalTransparencyModifier = if (pair.copy.Position - eye).Magnitude < 9 then 0.8 else 0
                 end
                 return false
             end)
