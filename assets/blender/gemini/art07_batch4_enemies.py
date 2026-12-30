@@ -80,11 +80,11 @@ def _moth_wing(side: float) -> tuple[ShapeEntry, ...]:
 
 
 def _phalanx_buckler(side: float) -> tuple[ShapeEntry, ...]:
-    # Chevron iron buckler mounted cleanly flush against forearm (side=-1 -> LeftArm/game RightArm, side=+1 -> RightArm/game LeftArm)
+    # Chevron iron buckler shifted 0.09 inward along X (SAT contact ~0.0758 studs w/ forearm; clear of spear & torso)
     return (
-        _box((side * 2.01, -0.18, 3.88), (0.28, 1.18, 1.88), (0.0, 0.0, side * -0.12), mat_idx=0),
-        _box((side * 2.13, -0.22, 4.66), (0.24, 0.96, 0.30), (0.0, 0.0, side * -0.12), mat_idx=1),  # top chevron rim
-        _box((side * 2.13, -0.22, 3.12), (0.24, 0.86, 0.30), (0.0, 0.0, side * -0.12), mat_idx=1),  # bottom chevron rim
+        _box((side * 1.92, -0.18, 3.88), (0.28, 1.18, 1.88), (0.0, 0.0, side * -0.12), mat_idx=0),
+        _box((side * 2.04, -0.22, 4.66), (0.24, 0.96, 0.30), (0.0, 0.0, side * -0.12), mat_idx=1),  # top chevron rim
+        _box((side * 2.04, -0.22, 3.12), (0.24, 0.86, 0.30), (0.0, 0.0, side * -0.12), mat_idx=1),  # bottom chevron rim
     )
 
 

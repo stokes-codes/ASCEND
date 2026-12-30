@@ -19,7 +19,7 @@
 | Enemy | Archetype | Floors *(proposed)* | Envelope Cap | Packed Textures | Exposed `Chest` (`parent=Torso`) | Exposed Tell Glow (`#FFFFFF`) |
 |---|---|---|---:|---:|---|---|
 | **`MothVesper`** | Mobile skirmisher (iron-ribbed moth wings) | F13–F23 | `2,800 / 3,500` | 4 × 256×256 PNG | `#8F62C8` | `LeftWingGlow` (`LeftWing`, tint `#9822FF`), `RightWingGlow` (`RightWing`, tint `#9822FF`) |
-| **`RelicPhalanx`** | Shield guardian (twin bucklers + spear) | F14–F24 | `3,060 / 3,500` | 4 × 256×256 PNG | `#8F62C8` | `SpearGlow` (`LeftArm`, tint `#9822FF`) |
+| **`RelicPhalanx`** | Shield guardian (twin bucklers + spear) | F14–F24 | `3,060 / 3,500` | 4 × 256×256 PNG | `#8F62C8` | `SpearGlow` (`LeftArm`, tint `#9822FF`); bucklers shifted `0.09` inward (`0.0758`-stud SAT contact) |
 | **`ChoirMender`** | Support (dorsal crescent shoulder harp) | F13–F24 | `2,700 / 3,500` | 4 × 256×256 PNG | `#4B7AA8` | `HarpGlow` (`Torso`, tint `#78A0FF`) |
 
 ---

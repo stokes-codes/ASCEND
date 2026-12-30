@@ -52,6 +52,55 @@ def _rgb_std(px: list[tuple[int, int, int]]) -> float:
     return math.sqrt(sum((v - mean) ** 2 for v in lumas) / len(lumas))
 
 
+def _dot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+def _cross(a: tuple[float, float, float], b: tuple[float, float, float]) -> tuple[float, float, float]:
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _norm(v: tuple[float, float, float]) -> tuple[float, float, float] | None:
+    m = math.sqrt(_dot(v, v))
+    return (v[0] / m, v[1] / m, v[2] / m) if m > 1e-9 else None
+
+
+def _obb_axes_and_corners(sh: tuple) -> tuple[list[tuple[float, float, float]], list[tuple[float, float, float]]]:
+    if sh[0] == "box":
+        _, (cx, cy, cz), (sx, sy, sz), (rx, ry, rz), _ = sh
+    else:
+        _, (cx, cy, cz), radius, depth, _segs, (rx, ry, rz), _ = sh
+        sx, sy, sz = radius * 2.0, radius * 2.0, depth
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    axes = [batch4._rot_xyz((1.0, 0.0, 0.0), rx, ry, rz), batch4._rot_xyz((0.0, 1.0, 0.0), rx, ry, rz), batch4._rot_xyz((0.0, 0.0, 1.0), rx, ry, rz)]
+    corners = []
+    for dx in (-hx, hx):
+        for dy in (-hy, hy):
+            for dz in (-hz, hz):
+                ox, oy, oz = batch4._rot_xyz((dx, dy, dz), rx, ry, rz)
+                corners.append((cx + ox, cy + oy, cz + oz))
+    return axes, corners
+
+
+def _obb_signed_gap(sh_a: tuple, sh_b: tuple) -> float:
+    aa, ca = _obb_axes_and_corners(sh_a)
+    ab, cb = _obb_axes_and_corners(sh_b)
+    test = list(aa) + list(ab)
+    for u in aa:
+        for v in ab:
+            n = _norm(_cross(u, v))
+            if n is not None:
+                test.append(n)
+    max_gap = -1e9
+    for ax in test:
+        pa = [_dot(c, ax) for c in ca]
+        pb = [_dot(c, ax) for c in cb]
+        gap = max(min(pa) - max(pb), min(pb) - max(pa))
+        if gap > max_gap:
+            max_gap = gap
+    return max_gap
+
+
 def main() -> None:
     src = (HERE / "art07_batch4_enemies.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
@@ -120,6 +169,18 @@ def main() -> None:
                 fail("relic_phalanx: Spear and SpearGlow must follow LeftArm")
             if parts["SpearGlow"]["bboxMinBlender"][1] >= parts["Spear"]["bboxMinBlender"][1]:
                 fail("relic_phalanx: SpearGlow must protrude forward (-Y) past Spear shaft")
+            ps = batch4.PART_SHAPES["relic_phalanx"]
+            for side_name, arm_name in (("LeftBuckler", "LeftArm"), ("RightBuckler", "RightArm")):
+                gap_arm = _obb_signed_gap(ps[side_name][0], ps[arm_name][1])
+                if gap_arm >= -0.02:
+                    fail(f"relic_phalanx: {side_name} OBB SAT gap vs {arm_name} forearm = {gap_arm:.5f} (must overlap >= 0.02)")
+                for idx, tsh in enumerate(ps["Torso"]):
+                    gap_t = _obb_signed_gap(ps[side_name][0], tsh)
+                    if gap_t <= 0.10:
+                        fail(f"relic_phalanx: {side_name} OBB SAT gap vs Torso[{idx}] = {gap_t:.5f} (too close)")
+            gap_spear = _obb_signed_gap(ps["LeftBuckler"][0], ps["Spear"][0])
+            if gap_spear <= 0.05:
+                fail(f"relic_phalanx: LeftBuckler OBB SAT gap vs Spear = {gap_spear:.5f} (too close)")
         elif eid == "choir_mender":
             rear_clear = max(parts["Torso"]["bboxMaxBlender"][1], parts["LeftArm"]["bboxMaxBlender"][1])
             if parts["ShoulderHarp"]["bboxMinBlender"][1] <= rear_clear:
