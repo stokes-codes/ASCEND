@@ -41,6 +41,8 @@ luau tests/realm_mechanics.luau
 luau tests/realm_support.luau
 luau tests/realm_tells.luau
 luau tests/realm_waves.luau
+luau tests/collection.luau
+luau tests/gate_shop.luau
 luau tests/depths_bodies.luau
 luau tests/screen_look.luau
 luau tests/enemy_bodies.luau
@@ -60,6 +62,8 @@ luau tests/tower_service.luau
 python3 tests/check_solo.py
 python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
+python3 tests/check_gate_input.py
+python3 tests/collection_view.py
 python3 tests/check_action_sound.py
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau

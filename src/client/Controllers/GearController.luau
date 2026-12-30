@@ -12,6 +12,7 @@ local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
 local Gear = require(ReplicatedStorage.ASCEND.Gear)
 local Trials = require(ReplicatedStorage.ASCEND.Trials)
+local VictoryScreen = require(script.Parent.Parent.UI.VictoryScreen)
 local GearLayout = require(script.Parent.Parent.UI.GearLayout)
 local GearPanel = require(script.Parent.Parent.UI.GearPanel)
 local GearState = require(script.Parent.Parent.UI.GearState)
@@ -280,9 +281,16 @@ local function new()
             local size = screen.AbsoluteSize
             local hud = Theme.sanctuaryHud(size.X, size.Y, Settings.scale()) :: any
             local at, place = GearLayout.entries(size.X, size.Y, hud)
+            if view.nextFloor then
+                at = GearLayout.gateEntry(size.X, Theme.victoryLayout(size.X, size.Y).skip)
+                screen.DisplayOrder = VictoryScreen.displayOrder() + 2
+            else
+                screen.DisplayOrder = 10
+            end
             button.Position = UDim2.fromOffset(at.x, at.y)
             button.Size = UDim2.fromOffset(at.w, at.h)
-            button.Text = if at.w < GearLayout.LONG then "SHOP"
+            button.Text = if view.nextFloor and at.w >= 82 and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then "SHOP [X]"
+                elseif at.w < (if view.nextFloor then 82 else GearLayout.LONG) then "SHOP"
                 elseif not view.nextFloor then "SHOP & POWERS"
                 elseif UserInputService.KeyboardEnabled and Settings.actionOf(GearLayout.KEY) == nil then `SHOP  [{GearLayout.KEY}]`
                 else "SHOP"
@@ -421,8 +429,16 @@ local function new()
         player.CharacterAdded:Connect(onCharacter)
         -- The player's own look can change the size of the body after that.
         player.CharacterAppearanceLoaded:Connect(onCharacter)
-        UserInputService.InputBegan:Connect(function(input)
-            if input.KeyCode == Enum.KeyCode.ButtonB and settings and settings.isOpen() then
+        UserInputService.LastInputTypeChanged:Connect(function()
+            if view.nextFloor then placeEntry() end
+        end)
+        UserInputService.InputBegan:Connect(function(input, processed)
+            -- Use the touch button's path only during the between-floor offer.
+            if input.KeyCode == Enum.KeyCode.ButtonX and view.nextFloor and offered and not opened
+                and not opening and gui and gui.Enabled and not processed and not UserInputService:GetFocusedTextBox()
+                and not (settings and settings.isOpen()) and whenPressed then
+                whenPressed()
+            elseif input.KeyCode == Enum.KeyCode.ButtonB and settings and settings.isOpen() then
                 settings.close()
             elseif opened and not opening and input.KeyCode == Enum.KeyCode.ButtonB then
                 close()

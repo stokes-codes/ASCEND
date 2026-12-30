@@ -5,6 +5,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gear = require(ReplicatedStorage.ASCEND.Gear)
+local CollectionView = require(script.Parent.CollectionView)
+local CollectionState = require(script.Parent.CollectionState)
 local GearLayout = require(script.Parent.GearLayout)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
 local GearState = require(script.Parent.GearState)
@@ -31,7 +33,7 @@ type CardParts = {
 }
 export type Panel = {
     -- Of the page that is open.
-    cards: () -> { CardParts },
+    cards: () -> { CollectionView.Focus },
     render: (shown: Shown) -> (),
     turn: (age: number, owned: { [string]: boolean }, reduced: boolean) -> (),
     setVisible: (visible: boolean) -> (),
@@ -204,12 +206,33 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         add(card)
     end
 
+    local collection = CollectionView.new(panel, function(id) onAction("Wear", id) end)
+    local browsing = false
+    local skillsVisible = false
+    local heading = text(panel, "CollectionTitle", 14, "lilac", true)
+    heading.Text = "Equipment collection"
+    local shopLine = ""
+    local notice: string? = nil
+    local function updateMessage()
+        message.Text = notice or (if browsing then "Select an owned item to equip" else shopLine)
+    end
     local function turnTo(next: Page)
         page = next
+        updateMessage()
+        local down = close
         for _, card in cards do
-            card.frame.Visible = card.page == next
+            card.frame.Visible = not browsing and card.page == next
+            if card.frame.Visible and down == close then down = card.button end
         end
+        local active = if next == "Swords" then 2 else 1
+        collection.show(if browsing then (if active == 2 then "Swords" else "Armor") else nil, tabs[active])
+        heading.Visible = browsing
+        level.Visible = not browsing
+        tabs[3].Visible = skillsVisible and not browsing
+        tabs[4].Text = if browsing then "SHOP" else "LOCKER"
+        local first = if browsing then collection.cards()[1] else nil
         for _, tab in tabs do
+            tab.NextSelectionDown = if first then first.button else down
             local chosen = tab.Name == next
             tab.BackgroundColor3 = ink(if chosen then "violetDeep" else "charcoal")
             tab.TextColor3 = ink(if chosen then "ivory" else "silver")
@@ -219,7 +242,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
             end
         end
     end
-    for index, name in { "Armor", "Swords", "Powers" } do
+    for index, name in { "Armor", "Swords", "Powers", "Locker" } do
         local tab = Instance.new("TextButton")
         tab.Name = name
         tab.Text = string.upper(name)
@@ -232,7 +255,13 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         Theme.applyCorner(tab, 10)
         Theme.applyStroke(tab, "silverDeep", 1.2)
         tab.Activated:Connect(function()
-            turnTo(name :: Page)
+            if not tab.Visible then return end
+            if name == "Locker" then
+                browsing = not browsing
+                turnTo(if page == "Powers" then "Armor" else page)
+            else
+                turnTo(name :: Page)
+            end
         end)
         table.insert(tabs, tab)
     end
@@ -248,11 +277,17 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         put(close, layout.close)
         local small = layout.small
         for index, tab in tabs do
-            put(tab, layout.tabs[index])
-            tab.TextSize = if small then 13 else 17
+            local start = layout.tabs[1]
+            local limit = if layout.gold.y > start.y then layout.close.x else layout.gold.x
+            local width = CollectionState.tabWidth(start.x, limit)
+            put(tab, {x=start.x + (index-1)*(width+4), y=start.y, w=width, h=start.h})
+            tab.TextSize = if width < 70 then 11 elseif small then 13 else 17
         end
         put(gold, layout.gold)
         gold.TextSize = if small then 14 else 18
+        collection.list.Position = UDim2.fromOffset(layout.cards[1].x, layout.header)
+        collection.list.Size = UDim2.new(1, -2 * layout.cards[1].x, 1, -layout.header - 6)
+        put(heading, layout.level)
         put(level, layout.level)
         level.TextSize = if small then 11 else 14
         put(message, layout.message)
@@ -282,15 +317,16 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         level.Text = GearState.levelLine(shown.level, strength, shown.maxMana)
         local nextFloor = shown.nextFloor
         local dull = if nextFloor then GearState.dullLine(nextFloor, Gear.keenness(shown.sword, nextFloor)) else nil
-        message.Text = shown.message or dull
-            or (if UIState.isMaxLevel(shown.level, shown.xpToNextLevel)
+        notice = shown.message or dull
+        shopLine = (if UIState.isMaxLevel(shown.level, shown.xpToNextLevel)
                 then "MAX LEVEL"
                 else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - strength))
-        message.TextColor3 = ink(if shown.message or dull then "ivory" else "silver")
-        tabs[3].Visible = shown.skills and not nextFloor
-        if page == "Powers" and not tabs[3].Visible then
-            turnTo("Armor")
-        end
+        message.TextColor3 = ink(if notice then "ivory" else "silver")
+        collection.render(shown)
+        skillsVisible = shown.skills and nextFloor == nil
+        tabs[3].Visible = skillsVisible and not browsing
+        if not skillsVisible and page == "Powers" then turnTo("Armor") end
+        updateMessage()
         for _, card in cards do
             local state = if card.chest then GearState.card(card.chest, shown)
                 elseif card.sword then GearState.swordCard(card.sword, shown)
@@ -332,6 +368,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
 
     -- Turns the figures a little. `owned` chests are gone from their picture.
     local function turn(age: number, owned: { [string]: boolean }, reduced: boolean)
+        if browsing then return end
         for index, card in cards do
             local chest, box, sword = card.chest, card.box, card.sword
             if card.page ~= page or card.power then
@@ -355,10 +392,15 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
 
     return {
         cards = function()
-            local open = {}
+            if browsing then
+                local rows = collection.cards()
+                if #rows == 0 then return { {button=tabs[1], action=nil} } end
+                return rows
+            end
+            local open: { CollectionView.Focus } = {}
             for _, card in cards do
                 if card.page == page then
-                    table.insert(open, card)
+                    table.insert(open, {button=card.button, action=card.action})
                 end
             end
             return open

@@ -161,4 +161,11 @@ local function measure(width: number, height: number, count: number): Layout
     }
 end
 
-return table.freeze({ measure = measure, entry = entry, entries = entries, LONG = LONG, KEY = KEY })
+-- Skip stays centered. Use the space to its right on the victory screen.
+local function gateEntry(width: number, skip: Rect): Rect
+    local x = skip.x + skip.w + 12
+    local w = math.clamp(width - x - 8, 44, 152)
+    return rect(math.min(x, width - w), skip.y, w, skip.h)
+end
+
+return table.freeze({ gateEntry = gateEntry, measure = measure, entry = entry, entries = entries, LONG = LONG, KEY = KEY })
