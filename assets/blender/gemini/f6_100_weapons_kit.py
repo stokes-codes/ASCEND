@@ -273,11 +273,13 @@ def _mirror_rapier() -> MeshBuilder:
 
 
 def _prism_spear_1h() -> MeshBuilder:
-    m = _hilt(guard_w=0.44, guard_h=0.12)
-    m.cyl((0.0, 0.0, 1.95), 0.075, 0.085, 2.6, segs=6, mat_idx=1)
-    m.spike((0.0, 0.0, 3.15), (0.0, 0.0, 4.28), 0.24, segs=4, mat_idx=0)
-    for sx in (-1.0, 1.0):
-        m.spike((sx * 0.14, 0.0, 3.22), (sx * 0.56, 0.0, 3.04), 0.10, segs=4, mat_idx=1)
+    # Asymmetric jagged triple-prong crystal trident-lance (distinct from royal leaf-halberd)
+    m = _hilt(guard_w=0.52, guard_h=0.14)
+    m.cyl((0.0, 0.0, 1.85), 0.085, 0.095, 2.4, segs=6, mat_idx=1)
+    m.cyl((0.0, 0.0, 2.98), 0.22, 0.26, 0.28, segs=6, mat_idx=1)
+    m.spike((0.0, 0.0, 3.06), (0.0, 0.0, 4.38), 0.20, segs=4, mat_idx=0)
+    m.spike((-0.26, 0.0, 3.04), (-0.54, 0.0, 4.02), 0.13, segs=4, mat_idx=0)
+    m.spike((0.26, 0.0, 3.04), (0.48, 0.0, 3.74), 0.12, segs=4, mat_idx=0)
     return m
 
 
@@ -331,9 +333,12 @@ def _seam_shortblade() -> MeshBuilder:
 
 
 def _rift_glaive_1h() -> MeshBuilder:
-    m = _hilt(guard_w=0.44, guard_h=0.12)
-    m.cyl((0.0, 0.0, 1.90), 0.085, 0.10, 2.5, segs=6, mat_idx=1)
-    m.box((0.12, 0.0, 3.38), (0.46, 0.10, 1.68), rot=(0.0, 0.14, 0.0), taper=(0.22, 0.72), mat_idx=0)
+    # Thick beveled blade + dorsal spine rib so unmistakable from straight 0-deg front view
+    m = _hilt(guard_w=0.52, guard_h=0.16)
+    m.cyl((0.0, 0.0, 1.72), 0.095, 0.12, 2.15, segs=6, mat_idx=1)
+    m.box((0.0, 0.0, 2.62), (0.34, 0.34, 0.28), taper=(0.90, 0.90), mat_idx=1)
+    m.box((0.14, 0.0, 3.42), (0.56, 0.24, 1.72), rot=(0.0, 0.14, 0.0), taper=(0.24, 0.78), mat_idx=0)
+    m.box((-0.08, 0.0, 3.38), (0.18, 0.30, 1.56), rot=(0.0, 0.14, 0.0), taper=(0.60, 0.85), mat_idx=1)
     return m
 
 
@@ -363,10 +368,13 @@ def _oath_warhammer() -> MeshBuilder:
 
 
 def _herald_spear_1h() -> MeshBuilder:
-    m = _hilt(guard_w=0.58, guard_h=0.14)
-    m.cyl((0.0, 0.0, 1.92), 0.08, 0.09, 2.55, segs=6, mat_idx=1)
-    m.spike((0.0, 0.0, 3.12), (0.0, 0.0, 4.26), 0.26, segs=4, mat_idx=0)
-    m.box((0.0, 0.0, 3.16), (0.86, 0.12, 0.22), taper=(0.65, 0.85), mat_idx=1)
+    # Broad sweeping royal leaf-halberd with scrolled drooping lug hooks & crown collar
+    m = _hilt(guard_w=0.62, guard_h=0.16)
+    m.cyl((0.0, 0.0, 1.80), 0.09, 0.105, 2.30, segs=6, mat_idx=1)
+    m.torus((0.0, 0.0, 2.92), 0.26, 0.06, major_segs=8, minor_segs=4, mat_idx=1)
+    m.box((0.0, 0.0, 3.55), (0.68, 0.24, 1.24), taper=(0.14, 0.65), mat_idx=0)
+    for sx in (-1.0, 1.0):
+        m.box((sx * 0.44, 0.0, 2.96), (0.54, 0.20, 0.38), rot=(0.0, sx * -0.45, 0.0), taper=(0.38, 0.78), mat_idx=1)
     return m
 
 

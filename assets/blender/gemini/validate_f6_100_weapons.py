@@ -59,6 +59,9 @@ def main() -> None:
     realms: dict[str, int] = {}
     for w in kit.WEAPONS:
         realms[w.realm] = realms.get(w.realm, 0) + 1
+        mn_w, mx_w = w.builder().bounds()
+        if w.weapon_id == "rift_glaive_1h" and (mx_w[1] - mn_w[1]) < 0.20:
+            fail(f"rift_glaive_1h too thin in Y ({mx_w[1] - mn_w[1]:.3f} < 0.20)")
         for tag, fn in (("main", w.builder), ("glow", w.glow_builder)):
             mb = fn()
             if len(mb.tris) > kit.WEAPON_TRI_CAP:
