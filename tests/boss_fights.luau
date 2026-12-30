@@ -46,7 +46,8 @@ local function fight(info: any, start: vector, floor: number?): any
             halt = function() f.walk = nil end,
             face = function(_: string, direction: vector) f.facing = direction end,
             pose = function(_: string, pose: string) table.insert(f.poses, { at = f.now, id = pose }) end,
-            lunge = function() end, ring = function() end, moveRing = function() end, warp = function(_: string, to: vector) f.at = to end, scar = function() end,
+            lunge = function(_: string, way: vector, far: number, seconds: number) f.lunge = { way = way, far = far, seconds = seconds } end,
+            ring = function(_: string, ring: any) f.ring = ring end, moveRing = function() end, warp = function(_: string, to: vector) f.at = to end, scar = function(_: string, scar: any) f.scar = scar end,
             order = function(_: string, order: number) f.order = order end,
             shades = function(_: string, shades: any) f.shades = shades end,
             burst = function() f.bursts += 1 end, isPathClear = function() return true end, hasFloor = function() return true end,
@@ -320,5 +321,79 @@ do
     broken.kind.damaged(broken.brain, broken.health)
     broken.run(FRAME * 2)
     check(broken.shades == nil and broken.last() == "MirrorBreak", "a new phase ends the trick")
+end
+
+-- Riftmason, Floor 75. The floor is a chessboard: the squares that light up strike first, the others right after them.
+do
+    local grid = moveOf(Bosses.Riftmason, "RiftGrid")
+    local function stood(place: (vector, vector) -> vector, moves: ((vector, vector) -> vector)?): any
+        local f = fight(only("Riftmason", { "RiftGrid" }), vector.create(0, 0, -12))
+        check(f.run(6, function(): boolean? return f.last() == "RiftGrid" end), "the grid is announced")
+        local aim = f.facing
+        local side = turned(aim, 90)
+        f.senses.target = place(aim, side)
+        f.run(grid.windup + grid.seconds + 0.2, function(): boolean?
+            if moves and f.now - f.tells[1].at > grid.windup + grid.seconds / 2 then
+                f.senses.target = moves(aim, side)
+            end
+            return nil
+        end)
+        return f
+    end
+    -- He stands on the corner of four squares. The one ahead on his right is lit.
+    local size = grid.tile
+    local function square(east: number, north: number): (vector, vector) -> vector
+        return function(aim: vector, side: vector): vector
+            return aim * ((north + 0.5) * size) + side * ((east + 0.5) * size)
+        end
+    end
+    local function landed(f: any): number
+        return f.hits[1].at - f.tells[1].at - grid.windup
+    end
+    for east = -3, 2 do
+        for north = -3, 2 do
+            local f = stood(square(east, north))
+            local first = (east + north) % 2 == 0
+            check(#f.hits == 1 and not f.hits[1].canParry and f.hits[1].amount == grid.damage, `square {east} {north} strikes {#f.hits} times`)
+            check(math.abs(landed(f) - (if first then 0 else grid.seconds)) < 0.1, `square {east} {north} strikes after {landed(f)} s`)
+        end
+    end
+    check(#stood(square(0, 1), square(0, 0)).hits == 0, "from a dark square onto one that has struck")
+    check(#stood(square(0, math.ceil(grid.radius / size) + 1)).hits == 0, "the board has an end")
+    check(size / 14 < grid.seconds, "there is time for one square")
+end
+
+-- The well pulls towards its middle until it goes off. The players' screens do the pulling, the server only asks where they are.
+do
+    local well = moveOf(Bosses.Riftmason, "RiftWell")
+    check(well.shape == "Ring" and well.pulls.speed < 14, "whoever walks gets away")
+    check(well.radius / (14 - well.pulls.speed) < well.windup, "from the very middle, too")
+    check(well.pulls.radius > well.radius, "it pulls from further away than it hurts")
+    local f = fight(only("Riftmason", { "RiftWell" }), vector.create(0, 0, -12))
+    check(f.run(6, function(): boolean? return f.ring ~= nil end), "the well opens")
+    check(f.ring.pulls == well.pulls and f.ring.move == "RiftWell" and vector.magnitude(f.ring.center - f.senses.target) < 1, "under the player")
+    f.run(well.windup + 0.1)
+    check(#f.hits == 1 and f.ring == nil, "whoever stays is crushed")
+end
+
+-- In at one gate, out of the other, and through the player in one go.
+do
+    local gate, charge = moveOf(Bosses.Riftmason, "RiftGate"), moveOf(Bosses.Riftmason, "RiftCharge")
+    local f = fight(only("Riftmason", { "RiftGate", "RiftCharge" }), vector.create(0, 0, -20))
+    check(f.run(6, function(): boolean? return f.last() == "RiftGate" end), "he opens the gates")
+    local out = f.ring.center
+    check(math.abs(vector.magnitude(out - f.senses.target) - gate.behind) < 1e-3, "one near the player")
+    check(f.run(4, function(): boolean? return f.last() == "RiftCharge" end), "he comes out")
+    check(vector.magnitude(f.at - out) < 1e-3, "where the second gate was")
+    f.run(charge.windup + 0.1)
+    check(f.lunge.far > gate.behind + 4, "and charges past the player")
+end
+
+-- Ground that he broke stays broken for a while, and one patch at a time.
+do
+    local crumble = moveOf(Bosses.Riftmason, "RiftCrumble")
+    local f = fight(only("Riftmason", { "RiftCrumble" }), vector.create(0, 0, -12))
+    check(f.run(8, function(): boolean? return f.scar ~= nil end), "the floor breaks")
+    check(crumble.lingers.seconds >= 4 and crumble.radius <= 10, "for long enough to matter, and never the whole floor")
 end
 print(`Boss fight checks passed ({count})`)

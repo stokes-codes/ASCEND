@@ -2,7 +2,9 @@
 -- Aim and travel tests shared by AshCantor, VaultWarden and HollowSentinel.
 
 -- A warning on the ground that stays where it is. It bursts `duration` seconds after it appears.
-export type Ring = { center: vector, radius: number, duration: number }
+-- `move` is the attack it belongs to. `pulls` draws whoever is within its radius to the middle, so many studs a second.
+export type Pull = { radius: number, speed: number }
+export type Ring = { center: vector, radius: number, duration: number, move: string?, pulls: Pull? }
 
 -- The level direction from one point to another, or `fallback` when one is right above the other.
 local function flatDirection(from: vector, to: vector, fallback: vector): vector
@@ -32,5 +34,15 @@ local function inCross(from: vector, aim: vector, target: vector, reach: number,
     local along, aside = math.abs(vector.dot(way, arm)), math.abs(way.x * arm.z - way.z * arm.x)
     return math.max(along, aside) <= reach and math.min(along, aside) <= width / 2
 end
+-- Which square of a chessboard `target` stands on: 0 for the color of the square ahead on the right, 1 for the other. Nil when
+-- it is more than `reach` away on either side. `from` is a corner of four squares.
+local function tileAt(from: vector, aim: vector, target: vector, tile: number, reach: number): number?
+    local way = vector.create(target.x - from.x, 0, target.z - from.z)
+    local along, aside = vector.dot(way, aim), way.z * aim.x - way.x * aim.z
+    if math.max(math.abs(along), math.abs(aside)) > reach then
+        return nil
+    end
+    return (math.floor(along / tile) + math.floor(aside / tile)) % 2
+end
 
-return table.freeze({ inCross = inCross, ahead = ahead, flatDirection = flatDirection, passes = passes })
+return table.freeze({ tileAt = tileAt, inCross = inCross, ahead = ahead, flatDirection = flatDirection, passes = passes })

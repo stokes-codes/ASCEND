@@ -12,7 +12,8 @@
 -- Wave is a ring that grows out of the enemy to `radius` in `seconds`, with a safe `gap` in degrees, `turn` degrees from its aim.
 -- Beam is a ray from the enemy that starts `turn` degrees from its aim and turns `arcDegrees` further in `seconds`. Echo splits
 -- the floor into thirds that strike one after the other, `seconds` apart, in the order in which the warning showed them.
-export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally" | "Wave" | "Beam" | "Echo"
+-- Grid makes the floor a chessboard with squares of `tile`. One color strikes, and `seconds` later the other.
+export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally" | "Wave" | "Beam" | "Echo" | "Grid"
 export type Move = {
     id: string, shape: Shape, windup: number, damage: number,
     -- How far away the player may be for it to begin.
@@ -29,7 +30,9 @@ export type Move = {
     tracks: number?,
     -- What a ring leaves on the floor: `damage` every so many seconds for whoever stands in it.
     lingers: { seconds: number, every: number, damage: number }?,
-    gap: number?,
+    -- A ring that pulls whoever is near it.
+    pulls: { radius: number, speed: number }?,
+    gap: number?, tile: number?,
     -- The phase of a boss that brings it, and the share of a hit that gets through while it recovers from this one.
     from: number?, opens: number?,
     -- So many of a Blink stand around the player, and all but one are images. Hitting the real one ends the attack.
@@ -119,8 +122,13 @@ end
 local function echo(id: string, windup: number, radius: number, every: number, damage: number, cooldown: number, more: any?): Move
     return special(id, "Echo", windup, radius - 4, damage, cooldown, { radius = radius, seconds = every, recover = every * 2 + 0.5 }, more)
 end
+local function grid(id: string, windup: number, tile: number, reach: number, seconds: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Grid", windup, reach - 4, damage, cooldown, {
+        radius = reach, tile = tile, seconds = seconds, holds = seconds + 0.2, recover = seconds + 0.5,
+    }, more)
+end
 
 return table.freeze({
     fan = fan, circle = circle, line = line, ring = ring, halo = halo, cross = cross, blink = blink, decree = decree, support = support,
-    wave = wave, beam = beam, echo = echo,
+    wave = wave, beam = beam, echo = echo, grid = grid,
 })

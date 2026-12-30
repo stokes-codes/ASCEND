@@ -25,7 +25,7 @@ export type Fighter = {
     -- The phase of a boss, and the one its health calls for. They are reached one at a time.
     phase: number, duePhase: number,
     -- What goes on by itself after its blow, each until it has hit: rings that grow, rays that turn, thirds that strike.
-    waves: { { center: vector, gap: vector, from: number, move: Depths.Move } },
+    waves: { { center: vector, gap: vector, from: number, move: Depths.Move, color: number? } },
     -- The order of the thirds, and the Blink whose images stand around the player.
     order: { number }, masked: Depths.Move?, unmasked: boolean,
 }
@@ -45,7 +45,7 @@ local STANDS, WALKS = 4, 6
 -- These help the others or move itself, so they never wait for the blows of the others.
 local NO_BLOW = { Mend = true, Guard = true, Bond = true, Rally = true, Blink = true }
 -- What lies on the floor, and an order, cannot be parried.
-local NO_PARRY = { Ring = true, Decree = true, Wave = true, Beam = true, Echo = true }
+local NO_PARRY = { Ring = true, Decree = true, Wave = true, Beam = true, Echo = true, Grid = true }
 -- Degrees of one third of the floor.
 local THIRD = 120
 -- A Blink aims at where the player will be after this part of the warning, but never further than this: a dodge is over soon.
@@ -143,7 +143,7 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
     if move.shape == "Ring" and senses.target then
         local lead = if senses.pressure then senses.pressure.lead else 0
         fighter.spot = Reach.ahead(senses.target, senses.velocity, RING_LEAD, lead)
-        body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
+        body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup, move = move.id, pulls = move.pulls })
     elseif move.shape == "Echo" then
         local order = shuffled(senses)
         fighter.order = order
@@ -151,7 +151,7 @@ local function begin(fighter: Fighter, senses: any, pose: Pose, now: number, mov
     elseif move.shape == "Blink" and not move.shades then
         fighter.spot = wayBehind(fighter, senses, move.behind :: number, move.windup)
         if fighter.spot then
-            body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup })
+            body.ring(fighter.id, { center = fighter.spot, radius = move.radius, duration = move.windup, move = move.id })
         end
     end
     body.pose(fighter.id, move.id)
@@ -322,6 +322,10 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
             local gap = turned(fighter.aim, math.rad((third - 1) * THIRD))
             table.insert(fighter.waves, { center = position, gap = gap, from = now + (index - 1) * move.seconds :: number, move = move })
         end
+    elseif move.shape == "Grid" then
+        for color = 0, 1 do
+            table.insert(fighter.waves, { center = position, gap = fighter.aim, from = now + color * move.seconds :: number, move = move, color = color })
+        end
     elseif move.shape == "Blink" then
         if spot then
             body.warp(fighter.id, spot)
@@ -393,6 +397,13 @@ local function sweeps(fighter: Fighter, senses: any, now: number, before: number
         elseif move.shape == "Echo" then
             if now >= wave.from then
                 local stands = target and HitShape.inArc(wave.center, wave.gap, target, move.radius :: number, THIRD)
+                damage += if stands then move.damage else 0
+                table.remove(fighter.waves, index)
+            end
+            continue
+        elseif move.shape == "Grid" then
+            if now >= wave.from then
+                local stands = target and Reach.tileAt(wave.center, wave.gap, target, move.tile :: number, move.radius :: number) == wave.color
                 damage += if stands then move.damage else 0
                 table.remove(fighter.waves, index)
             end

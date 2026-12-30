@@ -2,7 +2,7 @@
 -- The bosses at the end of every 25 floors, from docs/FUTURE_ATTACK_LIBRARY.md. Fighter plays them. Every number is provisional.
 local Moves = require("./Moves")
 local fan, circle, line, wave = Moves.fan, Moves.circle, Moves.line, Moves.wave
-local beam, echo, blink = Moves.beam, Moves.echo, Moves.blink
+local beam, echo, blink, grid, ring = Moves.beam, Moves.echo, Moves.blink, Moves.grid, Moves.ring
 
 local shades: any = blink("MirrorShades", 0.9, 34, 9, "MirrorReap", 14)
 shades.shades, shades.from, shades.opens, shades.recover = 3, 2, 1.6, 2.4
@@ -37,6 +37,22 @@ local bosses: { [string]: Moves.Info } = {
             beam("MirrorReturn", 0.9, 32, 2, 60, -240, 2.6, 20, 0, { from = 3, follows = true }),
             shades,
             echo("MirrorEcho", 2.1, 34, 0.9, 24, 15, { from = 2 }),
+        },
+    },
+    -- Floor 75, "positioning". The mason who laid the rooms of the tower and was walled into the last one. He never aims at
+    -- the player alone: he changes which part of the floor is worth standing on.
+    Riftmason = {
+        prefix = "Rift", maxHealth = 900, moveSpeed = 10, idle = { min = 0.6, max = 1.0 }, recover = 0.85, staggers = false,
+        armor = 0.75, phases = { 0.68, 0.34 }, breaks = 1.8, pace = 0.75,
+        moves = {
+            fan("RiftSwing", 0.8, 13, 130, 20),
+            circle("RiftMaul", 1.2, 12, 32, 9, { recover = 2.2, opens = 1.6 }),
+            blink("RiftGate", 0.95, 36, 11, "RiftCharge", 8),
+            line("RiftCharge", 0.75, 0, 26, 0.4, 22, 0, { hitRadius = 3.2, follows = true }),
+            grid("RiftGrid", 1.5, 9, 36, 0.95, 22, 12, { follow = "RiftRelay" }),
+            grid("RiftRelay", 1.1, 13, 39, 1.1, 22, 0, { from = 3, follows = true }),
+            ring("RiftWell", 1.8, 9, 28, { cooldown = 11, from = 2, pulls = { radius = 30, speed = 7 } }),
+            ring("RiftCrumble", 1, 8, 16, { cooldown = 7, from = 2, lingers = { seconds = 6, every = 0.6, damage = 7 } }),
         },
     },
 }
