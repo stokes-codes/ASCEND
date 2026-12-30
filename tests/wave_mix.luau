@@ -63,8 +63,8 @@ end
 local seen: { [string]: number }, openers: { [string]: boolean } = {}, {}
 local before: { string } = {}
 local met: { [string]: number } = {}
--- A floor with a boss has nobody else. The bosses of 50, 75 and 100 are still to come.
-local BOSSES = { [25] = "Cinderlock" }
+-- A floor with a boss has nobody else. The bosses of 75 and 100 are still to come.
+local BOSSES = { [25] = "Cinderlock", [50] = "Glasscrown" }
 for floor, boss in BOSSES do
     local waves = Tuning.encounterAt(floor).waves
     check(#waves == 1 and waves[1].spawnAfter == 0 and waves[1].count == 1 and #waves[1].slots == 1, `floor {floor} is the boss alone`)

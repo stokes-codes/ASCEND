@@ -6,6 +6,7 @@ local beam, echo, blink = Moves.beam, Moves.echo, Moves.blink
 
 local shades: any = blink("MirrorShades", 0.9, 34, 9, "MirrorReap", 14)
 shades.shades, shades.from, shades.opens, shades.recover = 3, 2, 1.6, 2.4
+shades.minRange = 0
 
 local bosses: { [string]: Moves.Info } = {
     -- Floor 25, "dodge and punish". The smith who forged the locks of the Depths, chained to his own anvil. His armor lets

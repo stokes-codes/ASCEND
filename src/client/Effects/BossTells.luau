@@ -182,7 +182,8 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
                 local turn = CFrame.new(at) * CFrame.Angles(0, 2 * math.pi * index / count, 0) * CFrame.new(-at)
                 table.insert(frames, turn * act.frame)
                 for _, part in model:GetDescendants() do
-                    if part:IsA("BasePart") and part.Transparency < 0.9 then
+                    -- The server's own boxes are hidden under the model (StalkerSkin), and an image has none.
+                    if part:IsA("BasePart") and part.Transparency < 0.9 and part.LocalTransparencyModifier < 0.9 then
                         local copy = part:Clone()
                         for _, child in copy:GetDescendants() do
                             if not child:IsA("SurfaceAppearance") and not child:IsA("SpecialMesh") then
@@ -191,7 +192,8 @@ local function make(kit: any, tools: any): (Drawings, Drawings)
                         end
                         copy.Anchored, copy.CanCollide, copy.CanQuery, copy.CanTouch = true, false, false, false
                         copy.Transparency = math.max(part.Transparency, 0.12)
-                        if string.find(part.Name, "Glow") or part.Name == "Chest" then
+                        local name = part.Name .. (part.Parent :: Instance).Name
+                        if string.find(name, "Glow") or string.find(name, "Chest") then
                             copy.Material, copy.Color = Enum.Material.Glass, Color3.fromRGB(70, 62, 84)
                         end
                         copy.Parent = scene.folder

@@ -280,6 +280,7 @@ end
 -- Three of her stand around the player and only one is real. Hitting that one ends the trick and leaves her open.
 do
     local shades = moveOf(Bosses.Glasscrown, "MirrorShades")
+    check(shades.minRange == 0, "standing right next to her is no way around it")
     local places: { [string]: boolean } = {}
     local function masked(seed: number): any
         local f = fight(only("Glasscrown", { "MirrorShades", "MirrorReap" }), vector.create(0, 0, -12))
