@@ -124,9 +124,9 @@ local CLIPS: { [string]: Clip } = {
     ),
     -- Drags the hammer behind it, then throws itself after its own shoulder.
     ForgeLunge = heave(
-        { pitch = -34, drop = 0.8, fore = -0.7, yaw = 32, rightArm = -52, rightSpread = 28, leftArm = 72, leftSpread = 14, head = 28, leftLeg = 40, rightLeg = -42, headYaw = -26 },
-        { pitch = -40, drop = 1, fore = -1, yaw = 38, rightArm = -62, rightSpread = 30, leftArm = 82, leftSpread = 18, head = 34, leftLeg = 46, rightLeg = -46, headYaw = -32 },
-        { pitch = -30, yaw = -6, fore = 0.8, rightArm = 20, rightSpread = 18, leftArm = -20, head = 22 },
+        { pitch = -34, drop = 0.8, fore = -0.7, yaw = 32, rightArm = -42, rightSpread = 50, leftArm = 72, leftSpread = 14, head = 28, leftLeg = 40, rightLeg = -42, headYaw = -26, wrist = 80 },
+        { pitch = -40, drop = 1, fore = -1, yaw = 38, rightArm = -52, rightSpread = 54, leftArm = 82, leftSpread = 18, head = 34, leftLeg = 46, rightLeg = -46, headYaw = -32, wrist = 84 },
+        { pitch = -30, yaw = -6, fore = 0.8, rightArm = 20, rightSpread = 18, leftArm = -20, head = 22, wrist = 30 },
         { pitch = -26, yaw = -34, fore = 1, rightArm = 104, rightSpread = -10, leftArm = -52, leftSpread = 26, head = 20, leftLeg = -42, rightLeg = 46, headYaw = 26 },
         0.3, 1, 3
     ),
@@ -138,8 +138,8 @@ local CLIPS: { [string]: Clip } = {
     ),
     -- Hammers its fist against its own chest, then tears its arms apart, and the furnace breathes out.
     ForgeEmbers = heave(
-        { pitch = -20, yaw = 26, drop = 0.4, rightArm = -18, rightSpread = 34, leftArm = 112, leftSpread = -62, head = 24, headYaw = -20, leftLegSpread = 14, rightLegSpread = 14 },
-        { pitch = -27, yaw = 31, drop = 0.6, rightArm = -26, rightSpread = 40, leftArm = 122, leftSpread = -70, head = 30, headYaw = -24, leftLegSpread = 16, rightLegSpread = 16 },
+        { pitch = -20, yaw = 26, drop = 0.4, rightArm = -18, rightSpread = 58, leftArm = 112, leftSpread = -62, head = 24, headYaw = -20, leftLegSpread = 14, rightLegSpread = 14, wrist = 30 },
+        { pitch = -27, yaw = 31, drop = 0.6, rightArm = -26, rightSpread = 64, leftArm = 122, leftSpread = -70, head = 30, headYaw = -24, leftLegSpread = 16, rightLegSpread = 16, wrist = 38 },
         { pitch = 10, rise = 0.2, rightArm = 84, rightSpread = 60, leftArm = 84, leftSpread = 60, head = -16 },
         { pitch = 26, rise = 0.4, rightArm = 72, rightSpread = 104, leftArm = 72, leftSpread = 104, head = -34, leftLegSpread = 16, rightLegSpread = 16 },
         0.16, 0.9, 3
@@ -154,8 +154,8 @@ local CLIPS: { [string]: Clip } = {
     ),
     -- The halberd at the end of its reach, drawn round her like a compass.
     MirrorSweep = heave(
-        { yaw = -40, pitch = 3, roll = 6, rightArm = 60, rightSpread = 96, leftArm = 24, leftSpread = 40, head = -6, headYaw = 34, wrist = -14, leftLeg = 14, rightLeg = -10 },
-        { yaw = -52, pitch = 5, roll = 8, rightArm = 64, rightSpread = 108, leftArm = 18, leftSpread = 48, head = -8, headYaw = 44, wrist = -20, leftLeg = 18, rightLeg = -14 },
+        { yaw = -40, pitch = 3, roll = 6, rightArm = 60, rightSpread = 96, leftArm = 24, leftSpread = 40, head = -6, headYaw = 34, wrist = -55, leftLeg = 14, rightLeg = -10 },
+        { yaw = -52, pitch = 5, roll = 8, rightArm = 64, rightSpread = 108, leftArm = 18, leftSpread = 48, head = -8, headYaw = 44, wrist = -64, leftLeg = 18, rightLeg = -14 },
         { yaw = 4, pitch = -8, rightArm = 86, rightSpread = 18, leftArm = -14, leftSpread = 40, headYaw = 0 },
         { yaw = 54, pitch = -10, roll = -6, rightArm = 88, rightSpread = -44, leftArm = -26, leftSpread = 62, headYaw = -38, wrist = 12, leftLeg = -16, rightLeg = 24 },
         0.13, 0.65, 1.5
@@ -172,24 +172,24 @@ local CLIPS: { [string]: Clip } = {
     MirrorStep = heave(
         { yaw = 30, pitch = -6, drop = 0.3, rightArm = 110, rightSpread = -34, leftArm = 60, leftSpread = -30, headYaw = -20, head = 10, wrist = -60 },
         { yaw = 44, pitch = -10, drop = 0.5, rightArm = 118, rightSpread = -44, leftArm = 70, leftSpread = -40, headYaw = -30, head = 16, wrist = -76 },
-        { yaw = -30, pitch = 4, rise = 0.3, rightArm = 40, rightSpread = 40, leftArm = 10, leftSpread = 50, head = -6 },
-        { yaw = -44, pitch = 8, rise = 0.4, rightArm = 24, rightSpread = 62, leftArm = -8, leftSpread = 74, head = -12, headYaw = 30 },
+        { yaw = -30, pitch = 4, rise = 0.3, rightArm = 40, rightSpread = 40, leftArm = 10, leftSpread = 50, head = -6, wrist = 36 },
+        { yaw = -44, pitch = 8, rise = 0.4, rightArm = 24, rightSpread = 62, leftArm = -8, leftSpread = 74, head = -12, headYaw = 30, wrist = 60 },
         0.14, 0.5, 1
     ),
     -- Spreads her arms like the wings of a triptych and leans back.
     MirrorShades = heave(
-        { pitch = 10, rise = 0.3, rightArm = 40, rightSpread = 78, leftArm = 40, leftSpread = 78, head = -16, wrist = 20 },
-        { pitch = 15, rise = 0.5, rightArm = 34, rightSpread = 96, leftArm = 34, leftSpread = 96, head = -24, wrist = 28 },
+        { pitch = 10, rise = 0.3, rightArm = 40, rightSpread = 78, leftArm = 40, leftSpread = 78, head = -16, wrist = 84 },
+        { pitch = 15, rise = 0.5, rightArm = 34, rightSpread = 96, leftArm = 34, leftSpread = 96, head = -24, wrist = 92 },
         { pitch = -10, rightArm = 74, rightSpread = 0, leftArm = 74, leftSpread = 0, head = 10 },
         { pitch = -16, drop = 0.3, rightArm = 82, rightSpread = -30, leftArm = 82, leftSpread = -30, head = 20 },
         0.15, 0.6, 1.5
     ),
     -- The halberd stands straight up over the shoulder, long enough to look at every crown.
     MirrorReap = heave(
-        { yaw = -20, pitch = 12, rise = 0.2, rightArm = 138, rightSpread = 26, leftArm = 104, leftSpread = -26, head = -8, headYaw = 16, wrist = 34, leftLeg = 16, rightLeg = -12 },
-        { yaw = -26, pitch = 18, rise = 0.4, rightArm = 154, rightSpread = 32, leftArm = 116, leftSpread = -30, head = -14, headYaw = 22, wrist = 44, leftLeg = 20, rightLeg = -16 },
+        { yaw = -20, pitch = 12, rise = 0.2, rightArm = 138, rightSpread = 8, leftArm = 104, leftSpread = -26, head = -8, headYaw = 16, wrist = 34, leftLeg = 16, rightLeg = -12 },
+        { yaw = -26, pitch = 18, rise = 0.4, rightArm = 154, rightSpread = 10, leftArm = 116, leftSpread = -30, head = -14, headYaw = 22, wrist = 44, leftLeg = 20, rightLeg = -16 },
         { yaw = 6, pitch = -20, rightArm = 60, rightSpread = 4, leftArm = 44, leftSpread = -14, head = 12 },
-        { yaw = 24, pitch = -32, drop = 0.6, rightArm = 28, rightSpread = -26, leftArm = 14, leftSpread = 20, head = 24, headYaw = -16, wrist = -20, leftLeg = -28, rightLeg = 32 },
+        { yaw = 24, pitch = -32, drop = 0.6, rightArm = 60, rightSpread = -26, leftArm = 14, leftSpread = 20, head = 24, headYaw = -16, wrist = 20, leftLeg = -28, rightLeg = 32 },
         0.13, 0.8, 2.5
     ),
     -- Levels the halberd and turns with the ray, unhurried.
@@ -202,8 +202,8 @@ local CLIPS: { [string]: Clip } = {
     ),
     -- And back, the other hand on the shaft.
     MirrorReturn = heave(
-        { yaw = -54, pitch = -10, drop = 0.3, rightArm = 76, rightSpread = 50, leftArm = 92, leftSpread = 34, headYaw = 40, wrist = 10, leftLeg = 20, rightLeg = -18 },
-        { yaw = -64, pitch = -12, drop = 0.4, rightArm = 84, rightSpread = 58, leftArm = 100, leftSpread = 40, headYaw = 50, wrist = 4, leftLeg = 24, rightLeg = -22 },
+        { yaw = -54, pitch = -10, drop = 0.3, rightArm = 76, rightSpread = 50, leftArm = 92, leftSpread = 34, headYaw = 40, wrist = 40, leftLeg = 20, rightLeg = -18 },
+        { yaw = -64, pitch = -12, drop = 0.4, rightArm = 84, rightSpread = 58, leftArm = 100, leftSpread = 40, headYaw = 50, wrist = 46, leftLeg = 24, rightLeg = -22 },
         { yaw = -30, pitch = -14, drop = 0.4, rightArm = 90, rightSpread = 10, leftArm = 100, leftSpread = 0, headYaw = 20 },
         { yaw = 60, pitch = -12, drop = 0.4, rightArm = 92, rightSpread = -40, leftArm = 96, leftSpread = -34, headYaw = -40, leftLeg = -18, rightLeg = 22 },
         1.6, 3, 1.5
