@@ -56,7 +56,17 @@ locker.render(snapshot)
 armor[1].button.Activated.fire()
 locker.show("Swords",tab)
 local swords=locker.cards()
-assert(#swords==3 and not armor[1].button.Visible)
+-- The shop shows three at a time. The locker must scroll through every sword.
+assert(#swords==#Gear.swords and not armor[1].button.Visible)
+for i, item in swords do
+    local button = item.button
+    assert(button.Name==Gear.swords[i].id)
+    button.SelectionGained.fire()
+    local top = locker.list.CanvasPosition.Y
+    local y = button.Position.Y.Offset
+    assert(top<=y and y+HEIGHT<=top+locker.list.AbsoluteWindowSize.Y)
+    assert(y+HEIGHT<=locker.list.CanvasSize.Y.Offset)
+end
 snapshot.worn=nil
 armor[1].button.Activated.fire()
 assert(#calls==1)

@@ -159,7 +159,7 @@ local function new(): DefeatScreen
         local shown = look.title * (1 - look.close) * lift
         title.Position = middle(layout.title)
         title.Size = UDim2.fromOffset(TITLE_SIZE * 10, TITLE_SIZE * 1.25)
-        titleScale.Scale = layout.title.h * 0.8 / TITLE_SIZE * look.titleScale
+        titleScale.Scale = Theme.resultTitleSize(width, #words, layout.title.h * 0.8, look.titleScale) / TITLE_SIZE
         title.TextTransparency = 1 - shown
         for index, glow in glows do
             local spread = index / GLOW_LAYERS

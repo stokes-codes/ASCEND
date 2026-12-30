@@ -209,7 +209,7 @@ function VictoryScreen.new(parent: any?): VictoryScreenHandle
 			title.TextTransparency = 1 - shown
 		end
 		if titleScale ~= nil then
-			titleScale.Scale = layout.title.h * 0.78 / TITLE_SIZE * look.titleScale
+			titleScale.Scale = Theme.resultTitleSize(viewW, #titleText, layout.title.h * 0.78, look.titleScale) / TITLE_SIZE
 		end
 		if floorCaption ~= nil then
 			floorCaption.Position = middle(layout.floor)

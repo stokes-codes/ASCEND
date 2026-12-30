@@ -147,7 +147,7 @@ local function measure(width: number, height: number, count: number): Layout
     end
     return {
         panel = rect((width - w) / 2, (height - h) / 2, w, h),
-        close = rect(w - 52, 6, 46, 46),
+        close = rect(w - 52, if small then top else 6, if small then BUTTON else 46, if small then BUTTON else 46),
         tabs = { rect(pad, top, tab, BUTTON), rect(pad + tab + 6, top, tab, BUTTON), rect(pad + (tab + 6) * 2, top, tab, BUTTON) },
         gold = if narrow then rect(goldAt, top + BUTTON + 2, goldWidth, 20) else rect(goldAt, top, goldWidth, BUTTON),
         level = rect(pad, top + BUTTON + 2, if narrow then goldAt - pad else (w - pad * 2) * 0.52, 20),

@@ -83,7 +83,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     local title = text(panel, "Title", "Settings", 26, "ivory", true)
     title.Position, title.Size = UDim2.fromOffset(16, 10), UDim2.new(1, -90, 0, 28)
     local note = text(panel, "Note", HINT, 13, "silver", false)
-    note.Position, note.Size = UDim2.fromOffset(16, 38), UDim2.new(1, -32, 0, 18)
+    note.Position = UDim2.fromOffset(16, 38)
     note.TextTruncate = Enum.TextTruncate.AtEnd
     local close = press(panel, "Close", "×")
     close.TextSize = 28
@@ -97,8 +97,6 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     body.BorderSizePixel = 0
     body.ScrollBarThickness = 5
     body.ScrollBarImageColor3 = ink("lilac")
-    body.Position = UDim2.fromOffset(12, HEADER + 4)
-    body.Size = UDim2.new(1, -24, 1, -HEADER - 14)
     body.Parent = panel
 
     local rows: { { frame: Frame, column: number, order: number } } = {}
@@ -205,10 +203,16 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         end
         local wide = screen.X >= 640
         local width = math.min(screen.X - 20, if wide then 820 else 460)
+        -- Reserve a second hint line on phones and keep both lines clear of Close.
+        local extra = if width < 460 then 18 else 0
+        local header = HEADER + extra
+        note.Size = UDim2.new(1, -74, 0, 18 + extra)
+        body.Position = UDim2.fromOffset(12, header + 4)
+        body.Size = UDim2.new(1, -24, 1, -header - 14)
         local tall = #Settings.ORDER + 1
         local lines = if wide then tall else tall + #CHOICES + 1
         local needed = lines * (ROW + GAP)
-        panel.Size = UDim2.fromOffset(width, math.min(screen.Y - 20, HEADER + 18 + needed))
+        panel.Size = UDim2.fromOffset(width, math.min(screen.Y - 20, header + 18 + needed))
         body.CanvasSize = UDim2.fromOffset(0, needed)
         local across = if wide then (width - 24 - 18) / 2 else width - 24 - 8
         for _, item in rows do

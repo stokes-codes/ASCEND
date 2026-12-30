@@ -546,6 +546,12 @@ function Theme.defeatLift(age: number): number
 	return 1 - smooth(age / 0.45)
 end
 
+-- Keep the settled size and limit only entrance zoom. Use victoryLayout's capital width estimate.
+function Theme.resultTitleSize(width: number, letters: number, base: number, zoom: number): number
+	local fit = (width - 12) / (math.max(1, letters) * 0.72)
+	return math.min(base * zoom, math.max(base, fit))
+end
+
 -- Title and line sit above the middle and the note below it, so the body is never covered.
 function Theme.defeatLayout(width: number, height: number): { [string]: LayoutRect }
 	local titleW = width * 0.94
