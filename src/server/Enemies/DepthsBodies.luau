@@ -20,7 +20,7 @@ local hound = {
         { name = "Tail", limb = "Torso", at = { 0, 0.8, 2.37 }, size = { 0.32, 1.56, 1.88 }, color = HORN, material = "Slate" },
     },
     color = { 90, 97, 110 }, chestColor = { 255, 94, 26 }, material = "Slate",
-    tellColor = { 255, 120, 90 }, tellCore = { 255, 214, 200 },
+    tellColor = { 255, 120, 90 }, tellCore = { 255, 238, 240 },
 }
 
 local flayer = {

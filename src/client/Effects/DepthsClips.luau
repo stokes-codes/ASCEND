@@ -172,7 +172,7 @@ local CLIPS: { [string]: Clip } = {
     },
 
     -- Throws its head back until the bell hangs behind it, then bows. The bell rings.
-    BellKnell = { shake = 1,
+    BellToll = { shake = 1,
         wind = {
             key(0.45, "out", {
                 pitch = 20, rise = 0.15, head = -28, headRoll = -10, leftArm = 58, leftSpread = 62, rightArm = 16, rightSpread = 16, leftLeg = -4, rightLeg = 4,
@@ -192,7 +192,7 @@ local CLIPS: { [string]: Clip } = {
         },
     },
     -- Lifts the staff with both hands and drives it into the floor. It rings somewhere else.
-    BellToll = { shake = 1.5,
+    BellKnell = { shake = 1.5,
         wind = {
             key(0.45, "out", {
                 pitch = 8, yaw = -8, rise = 0.2, head = 2, headRoll = 0, leftArm = 84, leftSpread = -18, rightArm = 82, rightSpread = -8, wrist = 24,

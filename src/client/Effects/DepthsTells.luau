@@ -114,11 +114,11 @@ local function make(kit: any): ({ [string]: Drawing }, { [string]: Drawing }, Dr
         end,
 
         -- The bell on its head and the staff glow. What hits is a ring on the floor.
-        BellKnell = function(act)
+        BellToll = function(act)
             kit.charge(act, "Head", 40, 0.8, effects.GLINT)
             return nothing, nothing
         end,
-        BellToll = function(act)
+        BellKnell = function(act)
             kit.charge(act, "WeaponGlow", 60, 0.9, effects.GLINT)
             return nothing, nothing
         end,

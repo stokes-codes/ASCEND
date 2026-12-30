@@ -26,8 +26,8 @@ local poses: { [string]: any } = {
     FlayerCharge = pose(-24, 0.5, 0.25, arm(-44, 12), arm(-48, 12), BOTH, 10),
     FlayerRecover = pose(-28, 0.5, 0.16, arm(16, 20), arm(16, 20), nil, 12),
 
-    BellKnell = pose(22, 0, 0.3, arm(62, 70), arm(16, 16), WEAPON),
-    BellToll = pose(8, 0, 0.3, arm(92, -18), arm(90, -8), WEAPON),
+    BellToll = pose(22, 0, 0.3, arm(62, 70), arm(16, 16), WEAPON),
+    BellKnell = pose(8, 0, 0.3, arm(92, -18), arm(90, -8), WEAPON),
     BellRecover = pose(-26, 0.3, 0.16, arm(20, 10), arm(16, 8)),
 }
 return table.freeze(poses)
