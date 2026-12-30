@@ -9,7 +9,8 @@
 -- enemy outwards. Blink puts the enemy `behind` studs behind the player. Decree is an order for the whole room: whoever
 -- walks as it ends (Still), or stands (Move), is hit. Bond lets only `share` of a hit through to one of the others for
 -- `seconds`, until somebody hits the binder. Rally makes the others `speed` times as fast and `force` times as strong.
-export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally"
+-- Wave is a ring that grows out of the enemy to `radius` in `seconds`, with a safe `gap` in degrees, `turn` degrees from its aim.
+export type Shape = "Fan" | "Circle" | "Line" | "Ring" | "Mend" | "Guard" | "Halo" | "Cross" | "Blink" | "Decree" | "Bond" | "Rally" | "Wave"
 export type Move = {
     id: string, shape: Shape, windup: number, damage: number,
     -- How far away the player may be for it to begin.
@@ -26,6 +27,9 @@ export type Move = {
     tracks: number?,
     -- What a ring leaves on the floor: `damage` every so many seconds for whoever stands in it.
     lingers: { seconds: number, every: number, damage: number }?,
+    gap: number?,
+    -- The phase of a boss that brings it, and the share of a hit that gets through while it recovers from this one.
+    from: number?, opens: number?,
 }
 export type Info = {
     -- What the names of its attacks and poses begin with.
@@ -37,6 +41,9 @@ export type Info = {
     keep: number?,
     -- The share of a hit that gets through from the front, and how fast it turns with the player, in degrees a second.
     shield: { share: number, arcDegrees: number, turn: number }?,
+    -- Only a boss has the rest. Below each share of its health a new phase begins with `breaks` seconds in which nothing
+    -- hurts it. `armor` is the share of a hit that gets through, and every phase waits `pace` times as long as the last.
+    phases: { number }?, breaks: number?, armor: number?, pace: number?,
 }
 
 local function fan(id: string, windup: number, reach: number, arc: number, damage: number, more: any?): Move
@@ -95,7 +102,11 @@ end
 local function support(id: string, shape: "Bond" | "Rally", windup: number, radius: number, cooldown: number, own: any): Move
     return special(id, shape, windup, 40, 0, cooldown, own, { radius = radius })
 end
+local function wave(id: string, windup: number, radius: number, seconds: number, gap: number, turn: number, damage: number, cooldown: number, more: any?): Move
+    return special(id, "Wave", windup, radius - 4, damage, cooldown, { radius = radius, seconds = seconds, gap = gap, turn = turn }, more)
+end
 
 return table.freeze({
     fan = fan, circle = circle, line = line, ring = ring, halo = halo, cross = cross, blink = blink, decree = decree, support = support,
+    wave = wave,
 })

@@ -1,6 +1,7 @@
 --!strict
 -- One way to talk to every enemy's rules, so EnemyService never asks which enemy it has.
 local AshCantor = require("./AshCantor")
+local Bosses = require("./BossTuning")
 local Fallen = require("./FallenTuning")
 local Fighter = require("./Fighter")
 local FloorScaling = require("./FloorScaling")
@@ -147,8 +148,8 @@ local kinds: { [string]: Kind } = {
     EchoCantor = Fighter.kind("EchoCantor") :: any,
     GlassTribune = Fighter.kind("GlassTribune") :: any,
 }
--- Floors 51 to 100. No floor sends them yet: they still need their bodies.
-for _, realm in { Shattered, Fallen } do
+-- Floors 51 to 100, and the bosses.
+for _, realm in { Shattered, Fallen, Bosses } do
     for name, info in realm do
         kinds[name] = Fighter.from(info) :: any
     end

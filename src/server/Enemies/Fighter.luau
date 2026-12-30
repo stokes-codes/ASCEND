@@ -7,7 +7,7 @@ local HitShape = require("../Combat/HitShape")
 local Reach = require("./Reach")
 
 export type Pose = { position: vector, facing: vector }
-type Stage = "Waiting" | "Hunting" | "Warning" | "Dashing" | "Between" | "Recover" | "Staggered"
+type Stage = "Waiting" | "Hunting" | "Warning" | "Dashing" | "Between" | "Recover" | "Staggered" | "Breaking"
 export type Fighter = {
     id: string, info: Depths.Info, floor: number, stage: Stage, stageEndsAt: number, aim: vector, hunting: boolean,
     move: Depths.Move?, readyAt: { [string]: number },
@@ -22,6 +22,10 @@ export type Fighter = {
     crack: { center: vector, radius: number, endsAt: number, nextAt: number, every: number, damage: number }?,
     bondEndsAt: number?,
     wounded: boolean,
+    -- The phase of a boss, and the one its health calls for. They are reached one at a time.
+    phase: number, duePhase: number,
+    -- The rings that are growing, each until it has hit.
+    waves: { { center: vector, gap: vector, from: number, move: Depths.Move } },
 }
 
 local AGGRO_RANGE = 40
@@ -39,7 +43,7 @@ local STANDS, WALKS = 4, 6
 -- These help the others or move itself, so they never wait for the blows of the others.
 local NO_BLOW = { Mend = true, Guard = true, Bond = true, Rally = true, Blink = true }
 -- What lies on the floor, and an order, cannot be parried.
-local NO_PARRY = { Ring = true, Decree = true }
+local NO_PARRY = { Ring = true, Decree = true, Wave = true }
 -- A Blink aims at where the player will be after this part of the warning, but never further than this: a dodge is over soon.
 local BLINK_LEAD, BLINK_FAR = 0.8, 9
 -- Where it may come up around that place, straight behind the player first.
@@ -56,6 +60,10 @@ end
 
 local function wait(fighter: Fighter, senses: any, now: number)
     local idle = (senses.pressure and senses.pressure.idle) or fighter.info.idle
+    if fighter.info.phases then
+        local pace = (fighter.info.pace or 1) ^ (fighter.phase - 1)
+        idle = { min = fighter.info.idle.min * pace, max = fighter.info.idle.max * pace }
+    end
     -- One that runs around needs the time for it.
     if fighter.info.prowl then
         idle = fighter.info.idle
@@ -120,7 +128,7 @@ end
 local function recover(fighter: Fighter, senses: any, now: number)
     local move = fighter.move
     enter(fighter, "Recover", now + ((move and move.recover) or fighter.info.recover))
-    senses.body.pose(fighter.id, fighter.info.prefix .. "Recover")
+    senses.body.pose(fighter.id, fighter.info.prefix .. (if move and move.opens then "Stuck" else "Recover"))
 end
 
 local function isGuarding(fighter: Fighter): boolean
@@ -130,7 +138,7 @@ end
 local function followOf(fighter: Fighter): Depths.Move?
     local follow = fighter.move and fighter.move.follow
     for _, move in fighter.info.moves do
-        if follow and move.id == follow then
+        if follow and move.id == follow and (move.from or 1) <= fighter.phase then
             return move
         end
     end
@@ -157,7 +165,7 @@ local function choose(fighter: Fighter, senses: any, position: vector, distance:
             if now >= (fighter.readyAt[move.id] or 0) and senses.hasFriend(fighter.id, move.radius, move.shape) then
                 return move
             end
-        elseif not move.follows and distance >= move.minRange and distance <= move.maxRange and now >= (fighter.readyAt[move.id] or 0)
+        elseif not move.follows and (move.from or 1) <= fighter.phase and distance >= move.minRange and distance <= move.maxRange and now >= (fighter.readyAt[move.id] or 0)
             and (move.shape ~= "Line" or senses.body.isPathClear(position, senses.target)) then
             table.insert(found, move)
         end
@@ -264,6 +272,9 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
         if spot then
             body.warp(fighter.id, spot)
         end
+    elseif move.shape == "Wave" then
+        local gap = turned(fighter.aim, math.rad(move.turn :: number))
+        table.insert(fighter.waves, { center = position, gap = gap, from = now, move = move })
     elseif move.radius then
         body.burst(fighter.id, spot or position, move.radius)
     end
@@ -291,11 +302,51 @@ local function burns(fighter: Fighter, senses: any, now: number): boolean
     return senses.target ~= nil and vector.magnitude(senses.target - crack.center) <= crack.radius
 end
 
+-- The damage of the rings that pass the player now. They go on growing whatever the boss does, and each hits once.
+local function sweeps(fighter: Fighter, senses: any, now: number, before: number): number
+    local damage, target = 0, senses.target
+    for index = #fighter.waves, 1, -1 do
+        local wave = fighter.waves[index]
+        local move = wave.move
+        local radius, seconds = move.radius :: number, move.seconds :: number
+        local far = if target then vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) else math.huge
+        local front = (now - wave.from) / seconds * radius
+        local passes = far <= math.min(front, radius) and far > (before - wave.from) / seconds * radius
+        if passes and not HitShape.inArc(wave.center, wave.gap, target, math.huge, move.gap :: number) then
+            damage += move.damage
+        end
+        if passes or front >= radius then
+            table.remove(fighter.waves, index)
+        end
+    end
+    return damage
+end
+
+-- A boss gets its next phase: it stops whatever it did, and nothing it began goes off any more.
+local function breakLoose(fighter: Fighter, senses: any, now: number)
+    local body = senses.body
+    body.halt(fighter.id)
+    if fighter.spot then
+        body.ring(fighter.id, nil)
+    end
+    fighter.phase += 1
+    fighter.move, fighter.spot, fighter.dashFrom, fighter.spacingUntil = nil, nil, nil, nil
+    table.clear(fighter.waves)
+    enter(fighter, "Breaking", now + (fighter.info.breaks or 0))
+    body.pose(fighter.id, fighter.info.prefix .. "Break")
+end
+
 -- Moves through at most one stage per step, so a stall can never skip a warning.
 local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     local body, move, target = senses.body, fighter.move, senses.target
     turnShield(fighter, senses, pose.position, math.max(now - fighter.steppedAt, 0))
+    local before = fighter.steppedAt
     fighter.steppedAt = now
+    if fighter.duePhase > fighter.phase and (fighter.stage ~= "Breaking" or now >= fighter.stageEndsAt) then
+        breakLoose(fighter, senses, now)
+        return
+    end
+    local swept = if #fighter.waves > 0 then sweeps(fighter, senses, now, before) else 0
     local crack = fighter.crack
     local burned = burns(fighter, senses, now)
     if fighter.bondEndsAt and (fighter.wounded or now >= fighter.bondEndsAt) then
@@ -342,7 +393,7 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
         else
             recover(fighter, senses, now)
         end
-    elseif fighter.stage == "Recover" or fighter.stage == "Staggered" then
+    elseif fighter.stage == "Recover" or fighter.stage == "Staggered" or fighter.stage == "Breaking" then
         wait(fighter, senses, now)
     else
         fighter.stage = "Hunting"
@@ -351,6 +402,9 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     -- Last, because a hit can end the encounter and remove it.
     if hits and move then
         senses.hit(fighter.id, FloorScaling.damage(move.damage, fighter.floor), not NO_PARRY[move.shape])
+    end
+    if swept > 0 then
+        senses.hit(fighter.id, FloorScaling.damage(swept, fighter.floor), false)
     end
     if burned and crack then
         senses.hit(fighter.id, FloorScaling.damage(crack.damage, fighter.floor), false)
@@ -376,6 +430,13 @@ local function damageTaken(fighter: Fighter, position: vector, from: vector?): n
     if isGuarding(fighter) and from and fighter.move then
         return if HitShape.inArc(position, fighter.aim, from, math.huge, 180) then fighter.move.share :: number else 1
     end
+    if fighter.info.phases then
+        if fighter.stage == "Breaking" or fighter.duePhase > fighter.phase then
+            return 0
+        end
+        local opens = if fighter.stage == "Recover" and fighter.move then fighter.move.opens else nil
+        return opens or fighter.info.armor or 1
+    end
     local shield = fighter.info.shield
     if not shield or not from or (fighter.stage ~= "Hunting" and fighter.stage ~= "Waiting") then
         return 1
@@ -383,14 +444,23 @@ local function damageTaken(fighter: Fighter, position: vector, from: vector?): n
     return if HitShape.inArc(position, fighter.shield, from, math.huge, shield.arcDegrees) then shield.share else 1
 end
 
-local function damaged(fighter: Fighter)
+local function damaged(fighter: Fighter, health: number)
     fighter.struck, fighter.wounded = isGuarding(fighter), true
+    for index, share in fighter.info.phases or {} do
+        if health <= FloorScaling.health(fighter.info.maxHealth, fighter.floor) * share then
+            fighter.duePhase = math.max(fighter.duePhase, index + 1)
+        end
+    end
+end
+
+local function phaseOf(fighter: Fighter): number
+    return fighter.phase
 end
 
 -- What EnemyService needs of an enemy (Kinds.Kind).
 local function from(info: Depths.Info)
     return table.freeze({
-        isBoss = false,
+        isBoss = info.phases ~= nil,
         maxHealth = function(floor: number): number
             return FloorScaling.health(info.maxHealth, floor)
         end,
@@ -400,11 +470,12 @@ local function from(info: Depths.Info)
                 id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
                 readyAt = {}, spot = nil, dashFrom = nil, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
                 mends = 0, struck = false, crack = nil, bondEndsAt = nil, wounded = false,
+                phase = 1, duePhase = 1, waves = {},
             }
             wait(fighter, senses, now)
             return fighter
         end,
-        step = step, stagger = stagger, damageTaken = damageTaken, damaged = damaged,
+        step = step, stagger = stagger, damageTaken = damageTaken, damaged = damaged, phase = phaseOf,
     })
 end
 
