@@ -281,11 +281,15 @@ def _build_f25_cinderlock() -> tuple[dict[str, MeshBuilder], dict[str, MeshBuild
     for bx in (-6.0, -3.0, 0.0, 3.0, 6.0):
         ap.tube([(bx, 39.4, 0.8), (bx, 39.4, 17.6)], [0.46, 0.44], segs=5, mat_idx=1)
     ap.box((0.0, 38.8, 1.2), (22.0, 4.4, 2.4), taper_top=(0.90, 0.82), mat_idx=1)
-    # ONE-SIDED SIGNATURE (East +X ONLY!): colossal tilted hanging molten-iron crucible ladle & gantry crane boom
-    ap.tube([(25.0, 43.0, 29.0), (19.0, 39.5, 26.8), (14.5, 37.8, 25.4)], [1.1, 1.0, 0.95], segs=6, mat_idx=1)
-    ap.chain((14.5, 37.8, 25.0), (14.5, 37.8, 16.8), links=4, width=1.1, tube_r=0.22, mat_idx=1)
-    ap.loft([_make_ring((14.5, 37.8, 10.6), 3.2, 3.2, 10, rot=(0.24, -0.28, 0.0)), _make_ring((14.5, 37.8, 16.2), 4.6, 4.6, 10, rot=(0.24, -0.28, 0.0))], mat_idx=1)
-    ap.loft([_make_ring((14.5, 37.8, 14.4), 3.8, 3.8, 10, rot=(0.24, -0.28, 0.0)), _make_ring((14.5, 37.8, 16.6), 3.4, 3.4, 10, rot=(0.24, -0.28, 0.0))], mat_idx=2)
+    # ONE-SIDED SIGNATURE (East +X ONLY!): COLOSSAL (~3x bigger) molten-iron crucible ladle clearly visible from the south door!
+    ap.tube([(26.0, 42.5, 30.2), (19.5, 36.2, 28.6), (13.5, 30.8, 27.6)], [1.65, 1.50, 1.40], segs=6, mat_idx=1)
+    ap.chain((11.6, 30.8, 27.4), (11.6, 30.8, 20.6), links=4, width=1.4, tube_r=0.28, mat_idx=1)
+    ap.chain((15.4, 30.8, 27.4), (15.4, 30.8, 20.6), links=4, width=1.4, tube_r=0.28, mat_idx=1)
+    ap.loft([_make_ring((13.5, 30.8, 11.4), 5.6, 5.6, 12, rot=(0.30, -0.18, 0.0)), _make_ring((13.5, 30.8, 21.0), 8.2, 8.2, 12, rot=(0.30, -0.18, 0.0))], mat_idx=1)
+    ap.torus((13.5, 30.8, 16.4), 7.2, 0.65, major_segs=14, minor_segs=5, rot=(0.30, -0.18, 0.0), mat_idx=1)
+    ap.loft([_make_ring((13.5, 30.8, 18.6), 6.9, 6.9, 12, rot=(0.30, -0.18, 0.0)), _make_ring((13.5, 30.8, 21.8), 6.4, 6.4, 12, rot=(0.30, -0.18, 0.0))], mat_idx=2)
+    # Pour-lip spout facing south door so silhouette reads unmistakably on entry
+    ap.box((12.4, 24.4, 19.6), (3.8, 4.6, 1.6), rot=(0.38, -0.18, 0.0), mat_idx=1)
     ap.ground_z()
 
     # RoofVisual: RIVETED IRON-PLATE ROOF (mat_idx=4 — distinct from walls!) lowered solidly onto walls (Z=31.2..33.6!)
@@ -591,7 +595,7 @@ ROOM_SPECS: dict[str, RoomSpec] = {
     "f100_uncrowned_colonnade": RoomSpec(
         "f100_uncrowned_colonnade", "Floor 100 — The Uncrowned Shattered-Crown Colonnade", 100, "The Uncrowned",
         92.0, 100.0, 36.0, "CruciformColonnade", False,
-        {"main": "#8A8F9B", "trim": "#C4C9D4", "accent": "#9EC0F0", "floor": "#7E8390", "roof": "#5C616E"},
+        {"main": "#8A8F9B", "trim": "#CBB88A", "accent": "#9EC0F0", "floor": "#7E8390", "roof": "#5C616E"},
         "Cruciform pale-marble colonnade, empty fractured dais & split iron crown (NO reveal text)",
         _rect_walls(92.0, 100.0, 36.0) + (
             ("Proxy_NorthDais", (0.0, 43.2, 14.0), (28.0, 9.8, 28.0)),
@@ -643,6 +647,20 @@ def _encode_png_rgb(w: int, h: int, rows: Sequence[bytes]) -> bytes:
     return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(b"".join(b"\x00" + r for r in rows), 6)) + ch(b"IEND", b"")
 
 
+def _voronoi_toroidal(u: float, v: float, pts: Sequence[tuple[float, float]]) -> tuple[float, float, int]:
+    """Tile-seamless toroidal Voronoi (f1, f2, cell_idx) for non-row cracked slabs."""
+    f1, f2, ci = 9.0, 9.0, 0
+    for idx, (px, py) in enumerate(pts):
+        du = abs(u - px); du = min(du, 1.0 - du)
+        dv = abs(v - py); dv = min(dv, 1.0 - dv)
+        d = math.hypot(du, dv)
+        if d < f1:
+            f2, f1, ci = f1, d, idx
+        elif d < f2:
+            f2 = d
+    return f1, f2, ci
+
+
 def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> dict[str, bytes]:
     spec = ROOM_SPECS[room_id]
     c_main, c_trim = hex_to_rgb(spec.palette["main"]), hex_to_rgb(spec.palette["trim"])
@@ -651,46 +669,95 @@ def generate_texture_pngs(room_id: str, size: int = 256, seed: int = 2026) -> di
     rma, rmr, rta, rtr, rfa, rfr, rra, rrr = [], [], [], [], [], [], [], []
     # Irregular slab split positions per floor row (varied stone widths!)
     row_cols = (2, 3, 2, 4)
+    # Deterministic varied Voronoi seed cells for F75 cracked monolith wall (NO horizontal rows!)
+    v_pts = [(_hash2(i, 7, so + 313), _hash2(i, 19, so + 521)) for i in range(8)]
     for y in range(size):
         v = (y + 0.5) / size
-        gy_w = v * 4.0; ri_w = int(math.floor(gy_w)) % 4; fy_w = gy_w - math.floor(gy_w)  # ~2x BIGGER cut wall blocks!
+        gy_w = v * 4.0; ri_w = int(math.floor(gy_w)) % 4; fy_w = gy_w - math.floor(gy_w)
         gy_f = v * 4.0; ri_f = int(math.floor(gy_f)) % 4; fy_f = gy_f - math.floor(gy_f)
         cols_f = row_cols[ri_f]
-        gy_r = v * 2.0; ri_r = int(math.floor(gy_r)) % 2; fy_r = gy_r - math.floor(gy_r)  # Large riveted iron plates / roof slabs!
+        gy_r = v * 2.0; ri_r = int(math.floor(gy_r)) % 2; fy_r = gy_r - math.floor(gy_r)
         ma, mr, ta, tr, fa, fr, ra, rr = bytearray(), bytearray(), bytearray(), bytearray(), bytearray(), bytearray(), bytearray(), bytearray()
         for x in range(size):
             u = (x + 0.5) / size
             n1, n2 = _fbm(u, v, 4, 3, so), _fbm(u, v, 16, 2, so + 73)
-            # Wall: BIG 4x2 running-bond ashlar blocks w/ clean mortar joints
-            gx_w = u * 2.0 + (0.5 if ri_w % 2 else 0.0); ci_w = int(math.floor(gx_w)) % 2; fx_w = gx_w - math.floor(gx_w)
-            if min(fx_w, 1.0 - fx_w, fy_w, 1.0 - fy_w) < 0.032:
-                ma.extend((24, 22, 26)); mr.extend((246, 246, 246))
+            # --- PER-REALM DISTINCT WALLS (#8229161429) ---
+            if room_id == "f25_cinderlock_foundry":
+                # F6-F25: keep 4x2 brick, joints HALF as wide (0.016) & closer to stone color!
+                gx_w = u * 2.0 + (0.5 if ri_w % 2 else 0.0); ci_w = int(math.floor(gx_w)) % 2; fx_w = gx_w - math.floor(gx_w)
+                if min(fx_w, 1.0 - fx_w, fy_w, 1.0 - fy_w) < 0.016:
+                    ma.extend((_clamp_u8(c_main[0] * 0.72), _clamp_u8(c_main[1] * 0.72), _clamp_u8(c_main[2] * 0.72)))
+                    mr.extend((234, 234, 234))
+                else:
+                    bv = (_hash2(ci_w, ri_w, so + 55) - 0.5) * 28.0
+                    ma.extend((_clamp_u8(c_main[0] + bv + (n1 - 0.5) * 20.0), _clamp_u8(c_main[1] + bv + (n1 - 0.5) * 18.0), _clamp_u8(c_main[2] + bv + (n1 - 0.5) * 20.0)))
+                    rg0 = _clamp_u8(198 + (n2 - 0.5) * 44.0); mr.extend((rg0, rg0, rg0))
+            elif room_id == "f50_glasscrown_rotunda":
+                # F50: TALL MIRROR & DARK GLASS PANELS in crisp SILVER frames (NO brick!)
+                gx_p = u * 4.0; ci_p = int(math.floor(gx_p)) % 4; fx_p = gx_p - math.floor(gx_p)
+                border = min(fx_p, 1.0 - fx_p) < 0.048 or min(v, 1.0 - v) < 0.022 or abs(v - 0.5) < 0.018
+                if border:
+                    ma.extend((208, 218, 234)); mr.extend((58, 58, 58))
+                else:
+                    sheen = max(0.0, math.sin(2.0 * math.pi * (u * 2.0 + v * 1.0 + (n1 - 0.5) * 0.08))) ** 3
+                    if ci_p % 2 == 0:
+                        # Bright tall silvered mirror panel
+                        ma.extend((_clamp_u8(138 + sheen * 54 + (n2 - 0.5) * 14), _clamp_u8(146 + sheen * 56 + (n2 - 0.5) * 14), _clamp_u8(168 + sheen * 58 + (n2 - 0.5) * 16)))
+                        rg0 = _clamp_u8(42 + (1.0 - sheen) * 32); mr.extend((rg0, rg0, rg0))
+                    else:
+                        # Dark smoked crimson-glass panel
+                        ma.extend((_clamp_u8(62 + sheen * 48 + (n2 - 0.5) * 12), _clamp_u8(30 + sheen * 22 + (n2 - 0.5) * 10), _clamp_u8(48 + sheen * 32 + (n2 - 0.5) * 12)))
+                        rg0 = _clamp_u8(54 + (1.0 - sheen) * 38); mr.extend((rg0, rg0, rg0))
+            elif room_id == "f75_riftmason_orrery":
+                # F75: BIG CRACKED SLABS of different sizes (Voronoi, NO rows!) w/ thin VIOLET light in some cracks!
+                _, f2_d, ci_v = _voronoi_toroidal(u, v, v_pts)
+                f1_d, f2_d, ci_v = _voronoi_toroidal(u + (n1 - 0.5) * 0.04, v + (n2 - 0.5) * 0.04, v_pts)
+                edge = f2_d - f1_d
+                lit_crack = (ci_v in (0, 2, 5))
+                if edge < 0.022:
+                    if lit_crack:
+                        ma.extend((164, 91, 255)); mr.extend((82, 82, 82))
+                    else:
+                        ma.extend((52, 50, 62)); mr.extend((232, 232, 232))
+                elif edge < 0.040 and lit_crack:
+                    ma.extend((_clamp_u8(c_main[0] + 44), _clamp_u8(c_main[1] + 22), _clamp_u8(c_main[2] + 74))); mr.extend((162, 162, 162))
+                else:
+                    sv = (_hash2(ci_v, 11, so + 55) - 0.5) * 32.0
+                    ma.extend((_clamp_u8(c_main[0] + sv + (n1 - 0.5) * 24.0), _clamp_u8(c_main[1] + sv + (n1 - 0.5) * 22.0), _clamp_u8(c_main[2] + sv + (n1 - 0.5) * 28.0)))
+                    rg0 = _clamp_u8(192 + (n2 - 0.5) * 46.0); mr.extend((rg0, rg0, rg0))
             else:
-                bv = (_hash2(ci_w, ri_w, so + 55) - 0.5) * 28.0
-                ma.extend((_clamp_u8(c_main[0] + bv + (n1 - 0.5) * 20.0), _clamp_u8(c_main[1] + bv + (n1 - 0.5) * 18.0), _clamp_u8(c_main[2] + bv + (n1 - 0.5) * 20.0)))
-                rg0 = _clamp_u8(198 + (n2 - 0.5) * 44.0); mr.extend((rg0, rg0, rg0))
+                # F100: SMOOTH PALE MARBLE, fluted vertical relief, almost NO joints, subtle warm architectural gold!
+                flute = 0.5 + 0.5 * math.cos(2.0 * math.pi * u * 8.0)
+                vein = math.sin(2.0 * math.pi * (u * 2.0 + v * 1.0 + n1 * 0.9))
+                is_gold = abs(vein) > 0.965 or min(v, 1.0 - v) < 0.012 or abs(v - 0.86) < 0.008
+                if is_gold:
+                    ma.extend((202, 170, 96)); mr.extend((74, 74, 74))
+                else:
+                    shade = 0.92 + (flute - 0.5) * 0.14 + (n1 - 0.5) * 0.12 - (0.05 if abs(vein) < 0.10 else 0.0)
+                    ma.extend((_clamp_u8(178 * shade), _clamp_u8(176 * shade), _clamp_u8(184 * shade)))
+                    rg0 = _clamp_u8(94 + (1.0 - flute) * 28 + (n2 - 0.5) * 24); mr.extend((rg0, rg0, rg0))
             # Trim: brushed metal / carved stone
             br = 0.08 * math.sin(2.0 * math.pi * u * 4.0)
             ts = 0.92 + (n2 - 0.5) * 0.56 + br
             ta.extend((_clamp_u8(c_trim[0] * ts + 4.0), _clamp_u8(c_trim[1] * ts + 4.0), _clamp_u8(c_trim[2] * ts + 4.0)))
             rg1 = _clamp_u8(108 + 72 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
-            # Floor: THIN joints (~half width: 0.026) & VARIED slab widths per row!
+            # Floor: THIN softer joints (0.020) closer to stone color & VARIED slab widths per row!
             gx_f = u * cols_f + (0.37 if ri_f % 2 else 0.0); ci_f = int(math.floor(gx_f)) % cols_f; fx_f = gx_f - math.floor(gx_f)
-            if min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f) < 0.026:
-                fa.extend((28, 26, 30)); fr.extend((244, 244, 244))
+            if min(fx_f, 1.0 - fx_f, fy_f, 1.0 - fy_f) < 0.020:
+                fa.extend((_clamp_u8(c_floor[0] * 0.68), _clamp_u8(c_floor[1] * 0.68), _clamp_u8(c_floor[2] * 0.68))); fr.extend((232, 232, 232))
             else:
                 sv = (_hash2(ci_f, ri_f, so + 99) - 0.5) * 28.0
                 fa.extend((_clamp_u8(c_floor[0] + sv + (n1 - 0.5) * 20.0), _clamp_u8(c_floor[1] + sv + (n1 - 0.5) * 19.0), _clamp_u8(c_floor[2] + sv + (n1 - 0.5) * 21.0)))
                 rgf = _clamp_u8(206 + (n2 - 0.5) * 34.0); fr.extend((rgf, rgf, rgf))
             # Roof: DISTINCT large riveted iron plates / heavy planks / vaulted coffer slabs (mat_idx=4!)
             gx_r = u * 2.0; ci_r = int(math.floor(gx_r)) % 2; fx_r = gx_r - math.floor(gx_r)
-            seam = min(fx_r, 1.0 - fx_r, fy_r, 1.0 - fy_r) < 0.024
+            seam = min(fx_r, 1.0 - fx_r, fy_r, 1.0 - fy_r) < 0.020
             rivet = 1.0 if ((abs(fx_r - 0.1) < 0.02 or abs(fx_r - 0.9) < 0.02) and (abs(fy_r - 0.1) < 0.02 or abs(fy_r - 0.9) < 0.02)) else 0.0
             if seam:
-                ra.extend((20, 18, 22)); rr.extend((230, 230, 230))
+                ra.extend((_clamp_u8(c_roof[0] * 0.58), _clamp_u8(c_roof[1] * 0.58), _clamp_u8(c_roof[2] * 0.58))); rr.extend((222, 222, 222))
             else:
-                rv = (_hash2(ci_r, ri_r, so + 211) - 0.5) * 18.0 + rivet * 22.0
-                ra.extend((_clamp_u8(c_roof[0] + rv + (n1 - 0.5) * 18.0), _clamp_u8(c_roof[1] + rv + (n1 - 0.5) * 18.0), _clamp_u8(c_roof[2] + rv + (n1 - 0.5) * 20.0)))
+                rv = (_hash2(ci_r, ri_r, so + 211) - 0.5) * 28.0 + rivet * 24.0
+                ra.extend((_clamp_u8(c_roof[0] + rv + (n1 - 0.5) * 26.0), _clamp_u8(c_roof[1] + rv + (n1 - 0.5) * 26.0), _clamp_u8(c_roof[2] + rv + (n1 - 0.5) * 28.0)))
                 rgr = _clamp_u8(136 + (n2 - 0.5) * 44.0); rr.extend((rgr, rgr, rgr))
         rma.append(bytes(ma)); rmr.append(bytes(mr)); rta.append(bytes(ta)); rtr.append(bytes(tr))
         rfa.append(bytes(fa)); rfr.append(bytes(fr)); rra.append(bytes(ra)); rrr.append(bytes(rr))

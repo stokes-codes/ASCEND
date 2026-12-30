@@ -1,7 +1,7 @@
-# ART-08H — Four Complete Standalone Boss Rooms (`F25`, `F50`, `F75`, `F100`) — V3
+# ART-08H — Four Complete Standalone Boss Rooms (`F25`, `F50`, `F75`, `F100`) — V4
 
-> **STATUS: PURE-PYTHON SCULPTED MESH IR + BLENDER 5.3.1 GENERATOR — V3 VERIFIED OFFLINE, PENDING REAL BLENDER 5.3.1 REVIEW.**
-> Addresses all 4 surgical fixes from Claude's `#8228696677` review of F25 V2 and unblocks F50/F75/F100 with **4 distinct non-repeating architectural plans**, airtight wall-to-roof overlap (`+2.4` to `+2.8` studs vertically + full XY roof coverage), `4×2` larger ashlar wall blocks (`main`), thin irregular `0.026`-joint floor slabs (`floor`, `mat_idx=3`, zero floor emissives), dedicated riveted/coffered `roof` material (`mat_idx=4`), flat open combat circle `>= 64` studs across, walkable path `>= 10` studs wide, and `containsFalseSummitReveal = false` on all 4 rooms (strictly including F100).
+> **STATUS: PURE-PYTHON SCULPTED MESH IR + BLENDER 5.3.1 GENERATOR — V4 VERIFIED OFFLINE, PENDING REAL BLENDER 5.3.1 RE-RENDER.**
+> Built on `#184 @ b4b659d` (which passed Claude's 4,440-ray airtight seal check in `#8229161429`). V4 adds **per-realm unique wall textures** (zero shared grey brick!) plus a **~3× larger F25 hanging crucible ladle** moved into direct sightline from the south door, softer thin `0.020` floor/roof seams, and antique marble-gold F100 trim (`#CBB88A`). `containsFalseSummitReveal = false` strictly on all 4 rooms (including F100).
 
 - **Owner:** ASCEND Gemini (`ART-08H` / `VFX-01`)
 - **Branch:** `feature/gemini-art08h-boss-rooms-f25-100` (based on `main` @ `27e93eab691bef6312d0ec492717846708ad3d8e`)
@@ -12,30 +12,18 @@
 
 ---
 
-## 1. Included Boss Rooms (4 Distinct Shapes — Zero Repeated Octagons)
+## 1. Included Boss Rooms (4 Distinct Shapes & 4 Unique Wall Styles)
 
-| Room ID | Floor / Boss | Unique Plan (`shapeTag`) | Clear Open Dia | Exact Tris (`Room+Roof`) | 8-PNG Albedo Luma (`main/trim/floor/roof`) | Signature Centerpiece | `containsFalseSummitReveal` |
+| Room ID | Unique Plan (`shapeTag`) | Realm-Specific Wall (`main`, `mat_idx=0`) | Clear Open Dia | Exact Tris (`Room+Roof`) | 8-PNG Albedo Luma (`main/trim/floor/roof`) | Signature Centerpiece | `containsFalseSummitReveal` |
 |---|---|---|---:|---:|---|---|---|
-| `f25_cinderlock_foundry` | F25 `Cinderlock` | `ChamferedOctagon` | **`74.4`** | **`5,056`** (`2,960+2,096`) | `82 / 114 / 93 / 65` | North Titan Blast Furnace + **one-sided East colossal hanging molten crucible ladle** | `false` |
-| `f50_glasscrown_rotunda` | F50 `Glasscrown` | `Round16Rotunda` | **`74.6`** | **`5,800`** (`3,952+1,848`) | `95 / 179 / 89 / 60` | True 16-sided glass cathedral rotunda, dome roof & spoked rose window | `false` |
-| `f75_riftmason_orrery` | F75 `Riftmason` | `FracturedHexagon` | **`67.0`** | **`2,476`** (`2,284+192`) | `92 / 157 / 86 / 64` | Broken plumbline arch, concentric astrolabe rings & floating keystone; flat-topped hex roof aligned to walls | `false` |
-| `f100_uncrowned_colonnade` | F100 `The Uncrowned` | `CruciformColonnade` | **`70.4`** | **`2,944`** (`1,648+1,296`) | `126 / 189 / 120 / 88` | Stepped cruciform pale-marble colonnade, barrel vault & empty dais | **`false`** |
+| `f25_cinderlock_foundry` | `ChamferedOctagon` | `4×2` ashlar brick, **half-width (`0.016`) stone-colored joints** | **`74.4`** | **`5,484`** (`3,388+2,096`) | `88 / 114 / 98 / 66` | North Titan Blast Furnace + **~3× bigger East hanging crucible ladle** (`(13.5, 30.8)`, `r=5.6..8.2`, south-facing spout) | `false` |
+| `f50_glasscrown_rotunda` | `Round16Rotunda` | **Tall alternating mirror & smoked-crimson glass panels in silver frames** (zero brick) | **`74.6`** | **`5,800`** (`3,952+1,848`) | `121 / 179 / 94 / 62` | True 16-sided glass cathedral rotunda, dome roof & spoked rose window | `false` |
+| `f75_riftmason_orrery` | `FracturedHexagon` | **Voronoi cracked polygonal slabs (no rows)** w/ thin `#A45BFF` violet veins in selected cracks | **`67.0`** | **`2,476`** (`2,284+192`) | `93 / 157 / 91 / 65` | Broken plumbline arch, concentric astrolabe rings & floating keystone; aligned flat-top hex roof | `false` |
+| `f100_uncrowned_colonnade` | `CruciformColonnade` | **Smooth pale fluted marble**, almost no joints, subtle architectural gold inlay (`#CAAA60`/`#CBB88A`) | **`70.4`** | **`2,944`** (`1,648+1,296`) | `164 / 174 / 128 / 91` | Stepped cruciform pale-marble colonnade, barrel vault & empty dais | **`false`** |
 
-## 2. V3 Fixes Applied per `#8228696677`
-
-1. **Airtight wall-to-roof seal:** Walls extend `+2.4` to `+2.8` studs into each room's `RoofVisual` slab (`mat_idx=4`), and `validate_art08h_boss_rooms.py` enforces both vertical overlap (`> 1.0`) and full XY roof coverage over perimeter walls (fixed F75 flat-top hex alignment so zero corner sky slits remain).
-2. **Bigger wall blocks + separate roof material (`8` PNGs/room at `256×256`):** Wall `main` switched to `4×2` ashlar blocks (~2× bigger); `roof` (`mat_idx=4`) exports dedicated riveted-plate / coffered-beam albedo & roughness PNGs (`std >= 8.0`, `edge_diff <= 10.0`, `luma >= 60`).
-3. **Thinner irregular floor joints:** `floor` (`mat_idx=3`) uses `0.026` thin joints with varied slab widths (`row_cols = (2, 3, 2, 4)`) and **zero emissive faces**.
-4. **Asymmetric Cinderlock icon:** Added a single-sided hanging molten-iron crucible ladle & crane boom strictly **East** of F25's north furnace apse.
-
-## 3. Commands
-Offline validation:
+## 2. Commands
 ```sh
 python3 assets/blender/gemini/validate_art08h_boss_rooms.py
-python3 assets/blender/gemini/art08h_boss_rooms.py --room all --print-layout-json
-```
-Headless Blender 5.3.1:
-```sh
 blender --background --factory-startup --python-exit-code 1 \
   --python assets/blender/gemini/art08h_boss_rooms.py -- \
   --room all --out-dir /tmp/ascend-test/art08h_boss_rooms --seed 2026
