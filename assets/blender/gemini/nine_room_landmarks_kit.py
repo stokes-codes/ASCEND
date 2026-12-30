@@ -262,35 +262,38 @@ def _mason_colossus() -> tuple[MeshBuilder, MeshBuilder]:
     # Giant fractured stone head + ONE colossal reaching hand emerging from cracked floor rubble (no toy robot!)
     m, g = MeshBuilder(), MeshBuilder()
     # Grounded broken rubble mound base flush at Z=0.000
-    m.cyl((0.0, 0.0, 1.0), 8.6, 6.8, 2.0, segs=10, mat_idx=0)
+    m.loft([_make_ring((0.0, 0.0, 0.0), 8.6, 2.8, 10), _make_ring((0.0, 0.0, 2.0), 6.8, 2.2, 10)], mat_idx=0)
     # Tilted giant sculpted stone skull/face rising from the rubble
     head_rings = [
-        _make_ring((-2.2, 0.0, 1.6), 4.0, 2.8, 10, (0.0, -0.18, 0.0)),
-        _make_ring((-2.6, -0.2, 6.2), 4.8, 3.2, 10, (0.0, -0.22, 0.0)),
-        _make_ring((-2.9, -0.1, 11.4), 4.4, 3.0, 10, (0.0, -0.24, 0.0)),
-        _make_ring((-2.6, 0.1, 15.2), 2.8, 2.0, 10, (0.0, -0.20, 0.0)),
+        _make_ring((-2.2, 0.0, 1.6), 4.0, 2.3, 10, (0.0, -0.18, 0.0)),
+        _make_ring((-2.6, -0.1, 6.2), 4.8, 2.6, 10, (0.0, -0.22, 0.0)),
+        _make_ring((-2.9, 0.0, 11.4), 4.4, 2.5, 10, (0.0, -0.24, 0.0)),
+        _make_ring((-2.6, 0.1, 15.2), 2.8, 1.7, 10, (0.0, -0.20, 0.0)),
     ]
     m.loft(head_rings, mat_idx=0)
     # Carved stone brow ridge, nose bridge & fractured crown cheek slab
-    m.box((-3.2, -2.6, 10.6), (7.6, 1.2, 1.4), rot=(0.0, -0.22, 0.0), taper=(0.86, 0.86), mat_idx=1)
-    m.box((-2.6, -3.1, 8.0), (1.3, 1.4, 4.4), rot=(0.12, -0.22, 0.0), taper=(0.65, 0.72), mat_idx=1)
+    m.box((-3.2, -2.35, 10.6), (7.6, 0.9, 1.4), rot=(0.0, -0.22, 0.0), taper=(0.86, 0.86), mat_idx=1)
+    m.box((-2.6, -2.55, 8.0), (1.3, 1.0, 4.4), rot=(0.12, -0.22, 0.0), taper=(0.65, 0.72), mat_idx=1)
     m.box((-5.6, -1.2, 13.8), (2.4, 2.2, 3.2), rot=(0.1, -0.35, 0.0), taper=(0.55, 0.65), mat_idx=1)
     # Deep recessed glowing eyes beneath carved brow
-    g.box((-4.4, -3.0, 9.2), (1.5, 0.45, 0.72), rot=(0.0, -0.22, 0.0), mat_idx=0)
-    g.box((-1.6, -2.9, 9.8), (1.5, 0.45, 0.72), rot=(0.0, -0.22, 0.0), mat_idx=0)
-    # ONE colossal clawed stone hand thrusting diagonally out of the rubble beside the head
-    m.tube([(5.8, 0.2, 0.6), (6.4, -0.2, 5.4), (6.8, -0.4, 9.6)], [2.4, 2.1, 1.9], segs=8, mat_idx=0)
-    for dx, dy, top_z, bend in ((-1.3, -0.3, 15.8, -0.8), (-0.4, -0.6, 17.6, -0.2), (0.6, -0.5, 18.0, 0.5), (1.4, -0.1, 16.4, 1.1)):
-        m.tube([(6.8 + dx, -0.4 + dy, 9.4), (7.1 + dx + bend * 0.5, -1.1 + dy, 13.2), (6.8 + dx + bend, -2.1 + dy, top_z)], [0.58, 0.48, 0.28], segs=6, mat_idx=1)
-    m.tube([(5.2, -0.8, 8.8), (4.0, -1.9, 11.4), (3.8, -2.6, 13.4)], [0.64, 0.52, 0.30], segs=6, mat_idx=1)
+    g.box((-4.4, -2.60, 9.2), (1.5, 0.45, 0.72), rot=(0.0, -0.22, 0.0), mat_idx=0)
+    g.box((-1.6, -2.55, 9.8), (1.5, 0.45, 0.72), rot=(0.0, -0.22, 0.0), mat_idx=0)
+    # Finished back-of-head occipital spine ridge & fractured nape block (360° Courtyard/Ring view!)
+    m.box((-2.6, 2.35, 8.2), (4.8, 0.9, 9.2), rot=(0.0, -0.20, 0.0), taper=(0.76, 0.85), mat_idx=1)
+    m.box((-2.8, 2.65, 12.2), (3.2, 0.6, 3.2), rot=(0.0, -0.22, 0.0), taper=(0.65, 0.65), mat_idx=0)
+    # ONE colossal clawed stone hand rising beside head (kept strictly within Y <= +/-3.1)
+    m.tube([(5.8, 0.0, 0.8), (6.3, 0.0, 5.4), (6.6, -0.1, 9.6)], [2.1, 1.8, 1.6], segs=8, mat_idx=0)
+    for dx, dy, top_z, bend in ((-1.2, -0.1, 15.8, -0.7), (-0.4, -0.2, 17.6, -0.2), (0.5, -0.2, 18.0, 0.4), (1.3, 0.0, 16.4, 0.9)):
+        m.tube([(6.6 + dx, -0.1 + dy, 9.4), (6.8 + dx + bend * 0.5, -0.4 + dy, 13.2), (6.6 + dx + bend, -0.8 + dy, top_z)], [0.54, 0.44, 0.26], segs=6, mat_idx=1)
+    m.tube([(5.0, -0.3, 8.8), (3.9, -0.8, 11.4), (3.6, -1.1, 13.4)], [0.58, 0.48, 0.28], segs=6, mat_idx=1)
     return m, g
 
 
 def _rift_well() -> tuple[MeshBuilder, MeshBuilder]:
     m, g = MeshBuilder(), MeshBuilder()
     # Grounded circular stone well base flush at Z=0.000 (no hovering!)
-    m.cyl((0.0, 0.0, 0.75), 4.05, 3.85, 1.5, segs=12, mat_idx=0)
-    m.torus((0.0, 0.0, 1.5), 3.4, 0.72, major_segs=12, minor_segs=5, mat_idx=1)
+    m.loft([_make_ring((0.0, 0.0, 0.0), 4.05, 2.75, 12), _make_ring((0.0, 0.0, 1.5), 3.85, 2.60, 12)], mat_idx=0)
+    m.tube([_make_ring((0.0, 0.0, 1.5), 3.4, 2.25, 12)[i] for i in range(12)], [0.58] * 12, segs=5, mat_idx=1, closed=True)
     for sx in (-3.2, 3.2):
         m.box((sx, 0.0, 8.5), (1.6, 2.4, 15.0), taper=(0.82, 0.88), mat_idx=0)
     m.box((0.0, 0.0, 16.2), (7.8, 2.6, 1.6), mat_idx=1)
