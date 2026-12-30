@@ -231,6 +231,22 @@ local function play(seed: number)
         onGrantFailed = function() note("payment failed") end,
     }, TOP)
 
+    -- Roblox tells each service on its own, so they must not depend on who hears it first.
+    local function leave(player: any)
+        local first = chance(0.5)
+        if first then
+            combat.CleanupPlayer(player)
+            power.CleanupPlayer(player)
+        end
+        tower.HandlePlayerLeaving(player)
+        if not first then
+            power.CleanupPlayer(player)
+            combat.CleanupPlayer(player)
+        end
+        if combat.GetCombatState(player) or power.GetPower(player) or tower.IsInRun(player) then
+            wrong(`{player.name} left and is still known`)
+        end
+    end
     local function join(name: string)
         -- The same person, in a new Player object.
         local player: any = { name = name, UserId = table.find(HOLDERS, name), bodyAt = nil, since = now }
@@ -341,8 +357,7 @@ local function play(seed: number)
         elseif chance(0.0007) then
             note("left")
             online[name], poses[player], shown[player] = nil, nil, nil
-            tower.HandlePlayerLeaving(player)
-            combat.CleanupPlayer(player)
+            leave(player)
             player.gone = now
         end
     end
@@ -430,8 +445,7 @@ local function play(seed: number)
     end
     -- Everybody goes home. What was won is still paid.
     for name, player in table.clone(online) do
-        tower.HandlePlayerLeaving(player)
-        combat.CleanupPlayer(player)
+        leave(player)
         online[name] = nil
     end
     for _ = 1, 400 do
