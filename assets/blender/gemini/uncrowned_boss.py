@@ -122,11 +122,12 @@ PART_BOXES: dict[str, tuple[BoxTuple, ...]] = {
     "RightArm": _make_arm_boxes(2.65),
     "LeftLeg": _make_leg_boxes(-1.10),
     "RightLeg": _make_leg_boxes(1.10),
+    # Shifted +0.41 in Blender +Y for dynamic shoulder clearance (#8206148571: minY=1.35 vs salute_tell peak 1.29627 -> +0.05373 clear)
     "ShatteredMantle": (
-        ((-3.05, 1.15, 8.65), (3.10, 0.42, 4.60), (0.0, -0.24, 0.0)),
-        ((3.05, 1.15, 8.65), (3.10, 0.42, 4.60), (0.0, 0.24, 0.0)),
-        ((-2.15, 1.32, 5.20), (2.25, 0.38, 3.90), (0.0, -0.12, 0.0)),
-        ((2.15, 1.32, 5.20), (2.25, 0.38, 3.90), (0.0, 0.12, 0.0)),
+        ((-3.05, 1.56, 8.65), (3.10, 0.42, 4.60), (0.0, -0.24, 0.0)),
+        ((3.05, 1.56, 8.65), (3.10, 0.42, 4.60), (0.0, 0.24, 0.0)),
+        ((-2.15, 1.73, 5.20), (2.25, 0.38, 3.90), (0.0, -0.12, 0.0)),
+        ((2.15, 1.73, 5.20), (2.25, 0.38, 3.90), (0.0, 0.12, 0.0)),
     ),
     "BrokenHaloArc": (
         ((-1.85, 0.60, 12.60), (0.42, 0.32, 2.15), (0.0, -0.40, 0.0)),
@@ -154,7 +155,7 @@ PART_SPECS: tuple[PartSpec, ...] = (
     PartSpec("RightArm", "RightArm", (2.60, 0.0, 9.20), 4, 0, True, note="off-hand royal arm in Blender +X (= game LeftArm)"),
     PartSpec("LeftLeg", "LeftLeg", (-1.10, 0.0, 4.00), 4, 0, True, note="armored royal greave flush at Z=0.000"),
     PartSpec("RightLeg", "RightLeg", (1.10, 0.0, 4.00), 4, 0, True, note="armored royal greave flush at Z=0.000"),
-    PartSpec("ShatteredMantle", "Torso", (0.0, 1.05, 8.60), 4, 0, True, note="wide sweeping dorsal cloak-vanes (pre-bevel width 10.2046 W)"),
+    PartSpec("ShatteredMantle", "Torso", (0.0, 1.46, 8.60), 4, 0, True, note="wide sweeping dorsal cloak-vanes (shifted +0.41 Y for dynamic shoulder clearance, minY=1.35)"),
     PartSpec("BrokenHaloArc", "Head", (0.0, 0.55, 12.20), 4, 0, True, note="fractured open ring behind crownless helm"),
     PartSpec("SovereignGreatsword", "LeftArm", (-2.60, 0.0, 9.20), 5, 0, True, note="monumental greatsword mounted to Blender LeftArm (-X = game RightArm)"),
     PartSpec("HeartCore", "Torso", (0.0, -1.32, 7.60), 0, 1, False, "#FFFFFF", "untextured pure-white chest core; tint #B8D4FF at runtime"),

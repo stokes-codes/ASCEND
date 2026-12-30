@@ -99,8 +99,8 @@ def main() -> None:
         total += p["plannedTriangles"]
     if total != s["plannedTriangles"]:
         fail(f"total tris mismatch: {total} != {s['plannedTriangles']}")
-    if parts["ShatteredMantle"]["bboxMinBlender"][1] <= parts["LeftArm"]["bboxMaxBlender"][1]:
-        fail("ShatteredMantle must clear behind arms in Blender +Y")
+    if parts["ShatteredMantle"]["bboxMinBlender"][1] < 1.35:
+        fail("ShatteredMantle must clear dynamic salute_tell shoulder peak (>= 1.35 Y)")
 
     # Verify verified Blender handedness rule: game RightArm = Blender LeftArm (-X)
     for wname in ("SovereignGreatsword", "WeaponGlow"):
