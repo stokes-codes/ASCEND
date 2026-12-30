@@ -135,7 +135,8 @@ function UIState.isRunSnapshot(snapshot: any): boolean
     then
         return false
     end
-    for _, enemy in ipairs(snapshot.enemies) do
+    -- Every entry, as whoever reads the list goes through all of it.
+    for _, enemy in snapshot.enemies do
         if not UIState.isEnemySnapshot(enemy) then
             return false
         end

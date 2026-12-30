@@ -14,6 +14,7 @@ local FloorRooms = require(Art.FloorRooms)
 local RoomArrival = require(Art.RoomArrival)
 local RoomCamera = require(Art.RoomCamera)
 local RoomDresser = require(Art.RoomDresser)
+local StalkerSkin = require(Art.StalkerSkin)
 
 local REMOTE_TIMEOUT = 10
 -- How long the server's room may take to show here.
@@ -164,6 +165,7 @@ local function new()
         if not room then
             return
         end
+        StalkerSkin.expect(room:GetAttribute("Foes"))
         local function isWanted(): boolean
             return current == encounterId and room.Parent ~= nil
         end

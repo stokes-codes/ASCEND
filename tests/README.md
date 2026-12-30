@@ -35,6 +35,8 @@ luau tests/room_mix.luau
 luau tests/room_plans.luau
 luau tests/random_fights.luau
 luau tests/random_server.luau
+luau tests/random_screens.luau
+luau tests/model_queue.luau
 luau tests/room_dress.luau
 luau tests/wave_mix.luau
 luau tests/fighter.luau
@@ -84,7 +86,7 @@ luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/floor_pressure.luau tests/enemy_bodies.luau
-luau-analyze src/server/Tower/*.luau tests/random_fights.luau tests/random_server.luau tests/tower_service.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
+luau-analyze src/server/Tower/*.luau tests/random_fights.luau tests/random_server.luau tests/random_screens.luau tests/model_queue.luau tests/tower_service.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau

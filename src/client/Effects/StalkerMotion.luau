@@ -22,6 +22,8 @@ local HUNT_SPEED = 2
 local STILL_WALK = 0.22
 -- An attack that arrives without its length.
 local USUAL_WINDUP = 0.8
+-- One without a warning would divide by nothing. Same as in EnemyTells.
+local SHORTEST_WINDUP = 0.05
 local RECOVER = "Recover$"
 -- No attack is still being recovered from this long after its blow.
 local LONGEST_RECOVERY = 3
@@ -265,7 +267,7 @@ local function step(state: State, input: Input): Motion
         -- The server's clock, so the blow falls when the hit does.
         local isKnown = input.attack == state.attack and input.attackAge ~= nil
         local age = if isKnown then input.attackAge :: number else state.attackAge
-        local seconds = if isKnown then input.attackSeconds or USUAL_WINDUP else USUAL_WINDUP
+        local seconds = math.max(if isKnown then input.attackSeconds or USUAL_WINDUP else USUAL_WINDUP, SHORTEST_WINDUP)
         if not isKnown and not isWarning then
             age = seconds + state.poseAge
         end

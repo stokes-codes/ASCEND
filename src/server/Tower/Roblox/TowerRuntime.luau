@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Foes = require("../Foes")
 local GateBuilder = require("./GateBuilder")
 local Gates = require("../Gates")
 local Greybox = require("./Greybox")
@@ -77,6 +78,7 @@ local function create(hooks: Hooks): Runtime
     folder.Name = "Tower"
     -- For the client, which loads the next room ahead of time.
     folder:SetAttribute("LastFloor", Tuning.lastFloor)
+    folder:SetAttribute("Foes", Foes.ahead(Tuning.firstFloor, Tuning.lastFloor))
     local slots: { [string]: Slot } = {}
     local taken: { [number]: boolean } = {}
 
@@ -106,6 +108,7 @@ local function create(hooks: Hooks): Runtime
             -- Which room this is, and which one to get ready for.
             arena.model:SetAttribute("Room", floor)
             arena.model:SetAttribute("NextRoom", if floor < Tuning.lastFloor then floor + 1 else nil)
+            arena.model:SetAttribute("Foes", Foes.ahead(floor, Tuning.lastFloor))
             slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil }
         end,
         enterArena = function(player: Player, encounterId: string): boolean
