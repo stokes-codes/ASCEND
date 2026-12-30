@@ -76,12 +76,19 @@ local function createMixed(floor: number, plan: RoomPlans.Plan, origin: Vector3,
         addPart(part, piece.size, CFrame.new(vector(piece.at)) * CFrame.Angles(0, math.rad(piece.turn), math.rad(piece.tilt)), piece.look)
     end
     local function addLight(at: { number }, color: Color3, range: number, brightness: number)
-        local holder = Instance.new("Attachment")
-        local light = Instance.new("PointLight")
-        light.Color, light.Range, light.Brightness = color, range, brightness
-        light.Parent = holder
-        holder.Parent = model:FindFirstChild("Floor")
-        holder.WorldPosition = origin + vector(at)
+        -- Only the place and the color. The player's screen makes the light: lights that came from the server stayed dark in
+        -- Studio, and those of the uploaded rooms, which are made there too, never did.
+        local holder = Instance.new("Part")
+        holder.Name = "Decor"
+        holder.Anchored = true
+        holder.CanCollide, holder.CanQuery, holder.CanTouch, holder.CastShadow = false, false, false, false
+        holder.Transparency = 1
+        holder.Size = Vector3.one * 0.2
+        holder.Position = origin + vector(at)
+        holder:SetAttribute("Light", color)
+        holder:SetAttribute("Range", range)
+        holder:SetAttribute("Brightness", brightness)
+        holder.Parent = model
     end
     for _, at in plan.lamps do
         addLight(at, rgb(mood.glow):Lerp(Color3.new(1, 1, 1), LAMP_PALE), LAMP_RANGE, LAMP_BRIGHTNESS)

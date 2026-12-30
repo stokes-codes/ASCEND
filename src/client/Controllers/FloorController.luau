@@ -176,6 +176,7 @@ local function new()
         local ambient, haze = room:GetAttribute("Ambient"), room:GetAttribute("Haze")
         if not floor and typeof(ambient) == "Color3" and typeof(haze) == "Color3" and current == encounterId then
             setLight(ambient, haze)
+            RoomDresser.light(room)
             if RoomDresser.load(number) and room.Parent and current == encounterId then
                 RoomDresser.show(room, number)
             end

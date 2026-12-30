@@ -38,6 +38,31 @@ local function tintOf(color: Color3): Color3
     return Color3.new(1, 1, 1):Lerp(Color3.new(color.R / brightest, color.G / brightest, color.B / brightest), TINT)
 end
 
+-- The lamps, where the server put them.
+local function light(room: Model)
+    local lamps = Instance.new("Model")
+    lamps.Name = "Lamps"
+    for _, place in room:GetChildren() do
+        local color = place:GetAttribute("Light")
+        if place:IsA("BasePart") and typeof(color) == "Color3" then
+            local holder = Instance.new("Part")
+            holder.Name = "Lamp"
+            holder.Anchored = true
+            holder.CanCollide, holder.CanQuery, holder.CanTouch, holder.CastShadow = false, false, false, false
+            holder.Transparency = 1
+            holder.Size = place.Size
+            holder.CFrame = place.CFrame
+            local lamp = Instance.new("PointLight")
+            lamp.Color = color
+            lamp.Range = tonumber(place:GetAttribute("Range")) or 30
+            lamp.Brightness = tonumber(place:GetAttribute("Brightness")) or 1
+            lamp.Parent = holder
+            holder.Parent = lamps
+        end
+    end
+    lamps.Parent = room
+end
+
 local function show(room: Model, floor: number)
     local solids, blocks = {}, {} :: { [string]: BasePart }
     local middle = room:GetPivot()
@@ -91,4 +116,4 @@ local function show(room: Model, floor: number)
     end
 end
 
-return table.freeze({ load = load, show = show })
+return table.freeze({ load = load, light = light, show = show })
