@@ -1720,7 +1720,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
 
         setCombat()
         if gear and gear.ready() and (previousRun == nil or previousRun.floor ~= run.floor) then
-            local dull = GearState.dullLine(run.floor, Gear.keenness(player:GetAttribute("WornSword") :: any, run.floor))
+            local dull = GearState.dullNote(Gear.keenness(player:GetAttribute("WornSword") :: any, run.floor))
             if dull then
                 showReject(dull, "SWORD")
             end

@@ -101,6 +101,11 @@ local function dullLine(floor: number, share: number): string?
     return if share < 1 then `Your sword does {percent(share)} damage on Floor {floor}` else nil
 end
 
+-- The same for the small sign in a fight, which has room for about 30 letters.
+local function dullNote(share: number): string?
+    return if share < 1 then `Dull: {percent(share)} damage` else nil
+end
+
 local function levelLine(level: number, power: number, maxMana: number): string
     local gives = if power > 0 then `     +{percent(power)} DAMAGE` else ""
     return `LEVEL {level}{gives}     {math.floor(maxMana)} MANA`
@@ -140,5 +145,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+    card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, dullNote = dullNote, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

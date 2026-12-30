@@ -171,6 +171,8 @@ test("a sword says how long it stays sharp, and the shop says when the one in ha
     equal(GearState.sharpLine(100), "Never goes dull")
     equal(GearState.dullLine(13, 0.95), "Your sword does 95% damage on Floor 13")
     equal(GearState.dullLine(13, 1), nil)
+    equal(GearState.dullNote(0.95), "Dull: 95% damage")
+    equal(GearState.dullNote(1), nil)
 end)
 test("the shop is offered after a floor, but not after the last one", function()
     equal(UIState.betweenFloors("Cleared", nil), true)
