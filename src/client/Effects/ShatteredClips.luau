@@ -22,7 +22,7 @@ local STANCES: { [string]: Pose } = {
 
 -- Winds up, leans a little further into it while the warning lasts, and lands. `peak` is how long the follow-through takes
 -- to its furthest point, `settle` when it stands again.
-local function strike(ready: Pose, contact: Pose, follow: Pose, peak: number, settle: number, shake: number): Clip
+local function strike(ready: Pose, contact: Pose, follow: Pose, peak: number, settle: number, shake: number, recoil: Pose?): Clip
     local further: Pose = {}
     for joint, amount in ready do
         further[joint] = amount * 1.08
@@ -33,7 +33,7 @@ local function strike(ready: Pose, contact: Pose, follow: Pose, peak: number, se
             { at = 0.46, ease = "out", pose = ready }, { at = 0.84, ease = "smooth", pose = further }, { at = 1, ease = "in", pose = contact },
         },
         after = {
-            { at = peak, ease = "out", pose = follow }, { at = (peak + settle) / 2, ease = "smooth", pose = follow },
+            { at = peak, ease = "out", pose = follow }, { at = (peak + settle) / 2, ease = "smooth", pose = recoil or follow },
             { at = settle, ease = "smooth", pose = EMPTY },
         },
     }
@@ -191,7 +191,9 @@ local CLIPS: { [string]: Clip } = {
         { leftArm = 112, rightArm = 112, leftSpread = -30, rightSpread = -30, pitch = 12, head = 14, rise = 0.3 },
         { leftArm = 96, rightArm = 96, leftSpread = 20, rightSpread = 20, head = 4 },
         { leftArm = 84, rightArm = 84, leftSpread = 86, rightSpread = 86, pitch = 8, head = 20, rise = 0.25 },
-        0.12, 0.6, 0.5
+        0.12, 0.6, 0.5,
+        -- The thread pulls both hands back together before the Binder lands.
+        { leftArm = 70, rightArm = 70, leftSpread = 64, rightSpread = 64, pitch = 4, head = 12, rise = 0.16 }
     ),
     -- Slings it from behind its back.
     MortarCast = strike(
@@ -320,6 +322,9 @@ local GAITS: { [string]: Gait } = {
         m.leftLeg += 5 * step
         m.rightLeg -= 5 * step
         m.leftArm += 9 * breath
+        -- The plumb frame stays level while the free hand balances the staff.
+        m.leftArm -= 4 * step
+        m.leftTwist += 6 * step * sway
         m.rise += 0.1 * walk
     end },
     ShardStrider = { speed = 16.5, strideStuds = 8, heavy = false, add = function(m, walk, state, sway)
@@ -339,7 +344,9 @@ local GAITS: { [string]: Gait } = {
         m.pitch += 1.44 * breath
         m.leftLeg += 17 * step
         m.rightLeg -= 17 * step
-        m.leftArm -= 7 * step
+        -- Shift weight behind the stone without swinging it away from the face.
+        m.side += 0.09 * step * sway
+        m.leftArm -= 3 * step
         m.rightArm += 4 * step
         m.head += 4 * breath
         m.drop += 0.12 * math.abs(step)
@@ -351,8 +358,13 @@ local GAITS: { [string]: Gait } = {
         m.leftLeg += 6 * step
         m.rightLeg -= 6 * step
         m.rise += 0.17 * walk
-        m.leftSpread += 6 * breath
-        m.rightSpread += 6 * breath
+        -- Both hands keep the thread taut, unlike the Squire's marching arms.
+        local tension = 6 * breath + 5 * step * sway
+        m.leftSpread += tension
+        m.rightSpread += tension
+        local lift = 3 * math.cos(state.stride) * walk * sway
+        m.leftArm += lift
+        m.rightArm += lift
     end },
     RiftTiller = { speed = 8.7, strideStuds = 8, heavy = true, add = function(m, walk, state, sway)
         local step = math.sin(state.stride) * walk

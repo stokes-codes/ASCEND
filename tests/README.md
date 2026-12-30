@@ -41,6 +41,7 @@ luau tests/realm_mechanics.luau
 luau tests/realm_support.luau
 luau tests/realm_tells.luau
 luau tests/realm_waves.luau
+luau tests/realm_polish.luau
 luau tests/collection.luau
 luau tests/gate_shop.luau
 luau tests/depths_bodies.luau

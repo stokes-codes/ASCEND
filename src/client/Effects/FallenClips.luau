@@ -22,7 +22,7 @@ local STANCES: { [string]: Pose } = {
 
 -- Winds up, leans a little further into it while the warning lasts, and lands. `peak` is how long the follow-through takes
 -- to its furthest point, `settle` when it stands again.
-local function strike(ready: Pose, contact: Pose, follow: Pose, peak: number, settle: number, shake: number): Clip
+local function strike(ready: Pose, contact: Pose, follow: Pose, peak: number, settle: number, shake: number, recoil: Pose?): Clip
     local further: Pose = {}
     for joint, amount in ready do
         further[joint] = amount * 1.08
@@ -33,7 +33,7 @@ local function strike(ready: Pose, contact: Pose, follow: Pose, peak: number, se
             { at = 0.46, ease = "out", pose = ready }, { at = 0.84, ease = "smooth", pose = further }, { at = 1, ease = "in", pose = contact },
         },
         after = {
-            { at = peak, ease = "out", pose = follow }, { at = (peak + settle) / 2, ease = "smooth", pose = follow },
+            { at = peak, ease = "out", pose = follow }, { at = (peak + settle) / 2, ease = "smooth", pose = recoil or follow },
             { at = settle, ease = "smooth", pose = EMPTY },
         },
     }
@@ -202,7 +202,9 @@ local CLIPS: { [string]: Clip } = {
         },
         { rightArm = 150, leftArm = 60, pitch = 4, leftSpread = 20 },
         { rightArm = 150, rightSpread = 60, leftArm = 120, leftSpread = 70, pitch = 16, head = 26, rise = 0.4 },
-        0.12, 0.6, 0.5
+        0.12, 0.6, 0.5,
+        -- Keep the salute high as the free fist drops back to the chest.
+        { rightArm = 142, rightSpread = 46, leftArm = 86, leftSpread = 12, pitch = 8, head = 18, rise = 0.18 }
     ),
     -- Rams a pole into the ground that is not there.
     BannerStake = strike(
@@ -343,8 +345,9 @@ local GAITS: { [string]: Gait } = {
         m.pitch += 1.26 * breath
         m.leftLeg += 14 * step
         m.rightLeg -= 14 * step
-        m.leftArm -= 3 * step
-        m.rightArm += 3 * step
+        -- Keep the staff planted upright. The free hand marks the beat.
+        m.leftArm -= 7 * step
+        m.leftSpread += 5 * math.abs(step) * sway
         m.headRoll += 5 * breath
         m.leftArm += 8 * breath
     end },
@@ -376,9 +379,11 @@ local GAITS: { [string]: Gait } = {
         m.leftLeg += 26 * step
         m.rightLeg -= 26 * step
         m.leftArm -= 12 * step
-        m.rightArm += 12 * step
+        m.rightArm += 16 * step
         m.head += 8 * breath
-        m.rightArm += 4 * step
+        -- The back-mounted standards turn with the shoulders, eyes stay ahead.
+        m.yaw += 5 * step * sway
+        m.headYaw -= 5 * step * sway
     end },
     CenserSeneschal = { speed = 7.9, strideStuds = 6.6, heavy = false, add = function(m, walk, state, sway)
         local step = math.sin(state.stride) * walk
@@ -388,7 +393,9 @@ local GAITS: { [string]: Gait } = {
         m.rightLeg -= 13 * step
         m.leftArm -= 6 * step
         m.rightArm += 6 * step
-        m.rightSpread += 12 * math.abs(step)
+        -- The weight trails the hand as the stride reverses.
+        m.rightArm -= 5 * math.cos(state.stride) * walk * sway
+        m.rightSpread += 8 * walk + 4 * math.abs(step) * sway
         m.headRoll += 4 * breath
     end },
     RegentHollow = { speed = 7, strideStuds = 9, heavy = true, add = function(m, walk, state, sway)
