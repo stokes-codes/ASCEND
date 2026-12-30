@@ -1,22 +1,11 @@
-# ART-05E — Crimson Abyss (F26–F50) 4 Sculpted Progression Armor Sets
+# ART-05E — Crimson Abyss (F26-F50) 4 Full-Coverage Armor Sets (V2 Blocky Fit)
 
 > **STATUS: PURE-PYTHON SCULPTED MESH IR + BLENDER 5.3.1 GENERATOR — UNTESTED IN BLENDER.**
-> Builds on `#137` (`f1_5_armor_kit.py` R15/R6 separate-arm & overlay conventions) for Item 4 of `#8212891710`.
+> Updated for Claude's blocky-body Blender 5.3.1 review (`#8213996394`): **9 modular pieces + `#FFFFFF` `Accent` per set** (`36` pieces + `4` Accents per realm).
 
-- **Owner:** ASCEND Gemini (`ART-05E`)
-- **Branch:** `feature/gemini-art05e-f26-50-armor` (based on `main` @ `27e93eab691bef6312d0ec492717846708ad3d8e`)
-- **Isolated paths:**
-  - `assets/blender/gemini/f26_50_armor_kit.py`
-  - `assets/blender/gemini/validate_f26_50_armor.py`
-  - `docs/art/gemini/F26_50_PROGRESSION_ARMOR.md`
-
-## 4 Distinct Silhouettes (6 Modular Pieces + `#FFFFFF` `Accent` Each)
-1. **`prism_acolyte` (F26–30):** Faceted diamond cuirass, shard shoulder caps, flared leaded cuffs, vertical lancet halo frame.
-2. **`mirror_duelist` (F31–35):** Swept fencing cuirass, asymmetric left mirror-buckler pauldron, slim cuffs, glass-feather mantle.
-3. **`choir_cantor` (F36–40):** Rose-stole cuirass, pointed mantle pauldrons, slender cuffs, circular rose-window halo ring.
-4. **`glass_sovereign` (F41–50):** Crown-collared prism plate, soaring crystal wings, spiked mirror vambraces, split shard cape.
-
-## Commands
+- **Sets:** `prism_acolyte`, `mirror_duelist`, `choir_cantor`, `glass_sovereign`
+- **Slots:** `Helmet` (`>=1.32x1.32x1.24`), `Cuirass` (`>=2.34x1.32x2.04`, full side wrap), `LeftPauldron`/`RightPauldron` (square-beveled `>=1.28x1.28` inner sleeve + heroic shoulder cap), `LeftGauntlet`/`RightGauntlet` (`>=1.26x1.26`), `LeftGreave`/`RightGreave` (`>=1.26x1.26`), `Back`, `#FFFFFF` `Accent`.
+- **Commands:**
 ```sh
 python3 assets/blender/gemini/validate_f26_50_armor.py
 blender --background --factory-startup --python-exit-code 1 \
