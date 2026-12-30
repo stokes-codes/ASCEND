@@ -7,6 +7,8 @@ local beam, echo, blink, grid, ring = Moves.beam, Moves.echo, Moves.blink, Moves
 local shades: any = blink("MirrorShades", 0.9, 34, 9, "MirrorReap", 14)
 shades.shades, shades.from, shades.opens, shades.recover = 3, 2, 1.6, 2.4
 shades.minRange = 0
+local gate: any = blink("RiftGate", 0.95, 36, 11, "RiftCharge", 8)
+gate.minRange = 0
 
 local bosses: { [string]: Moves.Info } = {
     -- Floor 25, "dodge and punish". The smith who forged the locks of the Depths, chained to his own anvil. His armor lets
@@ -47,7 +49,7 @@ local bosses: { [string]: Moves.Info } = {
         moves = {
             fan("RiftSwing", 0.8, 13, 130, 20),
             circle("RiftMaul", 1.2, 12, 32, 9, { recover = 2.2, opens = 1.6 }),
-            blink("RiftGate", 0.95, 36, 11, "RiftCharge", 8),
+            gate,
             line("RiftCharge", 0.75, 0, 26, 0.4, 22, 0, { hitRadius = 3.2, follows = true }),
             grid("RiftGrid", 1.5, 9, 36, 0.95, 22, 12, { follow = "RiftRelay" }),
             grid("RiftRelay", 1.1, 13, 39, 1.1, 22, 0, { from = 3, follows = true }),

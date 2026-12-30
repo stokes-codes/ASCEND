@@ -387,6 +387,8 @@ do
     check(vector.magnitude(f.at - out) < 1e-3, "where the second gate was")
     f.run(charge.windup + 0.1)
     check(f.lunge.far > gate.behind + 4, "and charges past the player")
+    local close = fight(only("Riftmason", { "RiftGate", "RiftCharge" }), vector.create(0, 0, -3))
+    check(close.run(6, function(): boolean? return close.last() == "RiftGate" end), "also from right beside the player")
 end
 
 -- Ground that he broke stays broken for a while, and one patch at a time.
