@@ -19,10 +19,10 @@ No `.luau`, animation clips, shared contracts, or deprecated yellow/gold hexes a
 
 | Boss | Floor | Parts | Bounds (W × D × H studs) | Exact Tris / 6,000 | Shoulder Gaps (L / R) | `containsFalseSummitReveal` | Albedo Luma (main, trim) | Palette (`main` / `trim` / `glow`) |
 | --- | --- | ---: | --- | ---: | --- | --- | --- | --- |
-| `cinderlock` (Cinderlock) | F25 | 10 | `8.53 × 7.69 × 11.40` | `1,986` | `-1.69` / `-1.65` | `false` | `85, 131` | `#5B5558` / `#A8836B` / `#E85A3A` |
-| `glasscrown` (Glasscrown) | F50 | 12 | `6.10 × 4.98 × 13.08` | `1,588` | `-1.32` / `-1.30` | `false` | `68, 219` | `#C62140` / `#DCE6F5` / `#E04A7A` |
-| `riftmason` (Riftmason) | F75 | 11 | `7.36 × 8.54 × 13.18` | `1,296` | `-1.54` / `-1.52` | `false` | `97, 171` | `#565B72` / `#C8B388` / `#A45BFF` |
-| `uncrowned` (The Uncrowned) | F100 | 12 | `8.24 × 11.17 × 13.98` | `2,444` | `-3.11` / `-3.11` | `true` | `168, 176` | `#B0B6C4` / `#CEB882` / `#B8D4FF` |
+| `cinderlock` (Cinderlock) | F25 | 10 | `8.53 × 7.69 × 11.40` | `1,986` | `-1.69` / `-1.65` | `false` | `85, 138` | `#5B5558` / `#A8836B` / `#E85A3A` |
+| `glasscrown` (Glasscrown) | F50 | 12 | `6.10 × 4.98 × 13.08` | `1,588` | `-1.32` / `-1.30` | `false` | `68, 227` | `#C62140` / `#DCE6F5` / `#E04A7A` |
+| `riftmason` (Riftmason) | F75 | 11 | `7.36 × 8.54 × 13.18` | `2,900` | `-1.54` / `-1.52` | `false` | `97, 181` | `#565B72` / `#C8B388` / `#A45BFF` |
+| `uncrowned` (The Uncrowned) | F100 | 12 | `8.24 × 11.17 × 13.98` | `2,444` | `-3.11` / `-3.11` | `true` | `168, 185` | `#B0B6C4` / `#CEB882` / `#B8D4FF` |
 
 *All 4 bosses:* `degens = 0`, `insideOut = 0`, `feetMinZ = 0.0`, `facingBlender = -Y`.
 *Note on `uncrowned` shoulder gap:* `-3.11` includes the flared wing-pauldron armor extending laterally on `Torso` past the arm cylinder socket.
@@ -31,17 +31,18 @@ No `.luau`, animation clips, shared contracts, or deprecated yellow/gold hexes a
 
 - **Cinderlock (F25):** Locked-furnace ribcage vault torso with twin smokestack shoulder vents and vertical furnace grate bars; crucible-grate helm with crown collar; crossed forge chains + waist shackle torus; cuffed gauntlets; colossal ringed forge hammer with weapon glow spike.
 - **Glasscrown (F50):** Corseted faceted ruby-crimson (`#C62140`) & silvered-mirror (`#DCE6F5`) sovereign cuirass with diamond shoulder fins; jagged 5-spike crystal mantle with trailing chains; 7-spike shatter crown + floating quartz halo; prism halberd.
-- **Riftmason (F75):** Fractured keystone torso with masonry shoulder lintels and hanging chains; 4 hovering chamfered arch-stones (`FloatingKeystones`); mitered architect helm with collar torus and plumb glow spike; keystone trowel-maul.
+- **Riftmason (F75, `#8231292057` V2.1 polish):** 4 layered broken basalt chest/rib slab plates flanking `RiftCore` pinned by 3 heavy iron-brass clamp staples; buckled waist belt with twin hanging brass plumb-weights & 3-tier segmented stone-mason's apron (`Z = 4.30..1.65`); collared/chained `FloatingKeystones`; brow-crest & cheek plates on mitered architect helm; keystone trowel-maul.
 - **The Uncrowned (F100, `containsFalseSummitReveal = true`):** 12-flute monumental ivory marble cuirass with gorget/waist toruses, twin wing-pauldrons, and chest drape chains; 6-strip tapered `ShatteredMantle`; crownless veiled helm with cheek-rib fins; curved multi-segment `BrokenHaloArc` with fractured break spikes; faceted diamond `HeartCore`; pommeled crossguard `SovereignGreatsword` with fuller ridge; knee-poleyn greaves.
 
 ## Texture Validation (Seamless 256×256 Procedural PBR PNGs)
 
 All 16 PNGs (`main`/`trim` × `albedo`/`roughness` × 4 bosses) passed:
 
-- `cinderlock`: `main_albedo` (`mean=85.3, std=8.83, ed=0.54`), `main_roughness` (`std=10.38, ed=0.03`), `trim_albedo` (`mean=130.8, std=13.00, ed=1.07`), `trim_roughness` (`std=9.31, ed=0.07`).
-- `glasscrown`: `main_albedo` (`mean=68.2, std=15.44, ed=0.78`), `main_roughness` (`std=15.24, ed=0.70`), `trim_albedo` (`mean=218.6, std=20.65, ed=1.75`), `trim_roughness` (`std=9.33, ed=0.05`).
-- `riftmason`: `main_albedo` (`mean=97.3, std=10.89, ed=1.21`), `main_roughness` (`std=17.68, ed=2.41`), `trim_albedo` (`mean=170.9, std=16.17, ed=1.46`), `trim_roughness` (`std=9.03, ed=0.08`).
-- `uncrowned`: `main_albedo` (`mean=168.2, std=15.25, ed=0.03`), `main_roughness` (`std=17.19, ed=0.01`), `trim_albedo` (`mean=176.0, std=17.13, ed=1.44`), `trim_roughness` (`std=9.25, ed=0.09`).
+- **Sleek metallic trim update (`#8231292057`):** replaced blotchy trim noise with low-noise brushed metal (`Metallic = 0.82`) + smooth lighter bevel edge highlights:
+  - `cinderlock_trim`: albedo `mean=138.3, std=15.20, ed=0.12`, roughness `mean=85.3, std=13.28, ed=0.02`.
+  - `glasscrown_trim`: albedo `mean=226.7, std=17.56, ed=0.00`, roughness `mean=84.7, std=13.54, ed=0.00`.
+  - `riftmason_trim`: albedo `mean=181.0, std=18.64, ed=0.17`, roughness `mean=85.2, std=13.28, ed=0.02`.
+  - `uncrowned_trim`: albedo `mean=185.5, std=18.92, ed=0.13`, roughness `mean=85.0, std=13.39, ed=0.02`.
 
 ## Checks Actually Performed
 

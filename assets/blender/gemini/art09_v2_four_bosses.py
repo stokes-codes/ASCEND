@@ -317,16 +317,38 @@ def _build_glasscrown() -> dict[str, MeshBuilder]:
 def _build_riftmason() -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     t = MeshBuilder()
-    # Fractured split-keystone torso (open rib gap + masonry shoulder lintels)
+    # Fractured split-keystone torso + 4 angled basalt chest slabs, 3 iron-brass clamp staples, buckled mason's apron & plumb-weights
     t.loft([_make_ring((0.0, 0.14, 3.80), 1.60, 1.16, 6), _make_ring((0.0, 0.04, 6.20), 1.88, 1.28, 6), _make_ring((0.0, -0.10, 8.80), 2.38, 1.52, 6), _make_ring((0.0, -0.16, 10.20), 1.85, 1.22, 6)], mat_idx=0)
     for sgn in (-1.0, 1.0):
         t.box((sgn * 1.85, -0.10, 9.20), (1.15, 1.45, 0.95), taper_top=(0.76, 0.82), mat_idx=1)
         t.chain((sgn * 1.65, 0.65, 9.10), (sgn * 1.95, 0.78, 5.20), links=5, width=0.38, tube_r=0.08, mat_idx=1)
+        # 4 layered broken basalt chest/rib slabs framing RiftCore fissure
+        t.box((sgn * 1.02, -1.24, 8.15), (1.18, 0.42, 1.72), rot=(0.14, sgn * -0.18, sgn * 0.14), taper_top=(0.78, 0.84), mat_idx=0)
+        t.box((sgn * 1.18, -1.22, 6.25), (1.04, 0.40, 1.58), rot=(-0.10, sgn * 0.22, sgn * -0.12), taper_top=(0.82, 0.76), mat_idx=0)
+        # Hanging brass hip plumb-weights
+        t.chain((sgn * 1.68, -0.35, 4.25), (sgn * 1.74, -0.35, 2.75), links=3, width=0.22, tube_r=0.055, mat_idx=1)
+        t.spike((sgn * 1.74, -0.35, 2.80), (sgn * 1.74, -0.35, 2.02), 0.30, segs=6, mat_idx=1)
+    # 3 heavy metallic iron-brass clamp staples pinning the fractured chest together
+    for cz, cw in ((5.85, 1.72), (7.15, 1.96), (8.45, 1.84)):
+        t.box((0.0, -1.56, cz), (cw, 0.22, 0.28), mat_idx=1)
+        for sgn in (-1.0, 1.0):
+            t.box((sgn * (cw * 0.5 - 0.10), -1.42, cz), (0.24, 0.36, 0.36), mat_idx=1)
+    # Buckled waist belt + heavy 3-tier segmented stone-mason's apron (Z = 4.30 down to 1.65)
+    t.torus((0.0, 0.04, 4.30), 1.68, 0.26, major_segs=14, minor_segs=5, mat_idx=1)
+    t.box((0.0, -1.62, 4.30), (0.98, 0.36, 0.88), taper_top=(0.76, 0.84), mat_idx=1)
+    for ay, aw, ah, az, rot_x in ((0.0, 1.62, 1.05, 3.35, -0.06), (0.0, 1.48, 0.96, 2.52, -0.10), (0.0, 1.32, 0.78, 1.92, -0.12)):
+        t.box((0.0, -1.38 + ay, az), (aw, 0.26, ah), rot=(rot_x, 0.0, 0.0), taper_top=(0.94, 0.90), mat_idx=0)
+        t.box((0.0, -1.48 + ay, az - ah * 0.42), (aw * 1.04, 0.14, 0.16), rot=(rot_x, 0.0, 0.0), mat_idx=1)
+    for sgn in (-1.0, 1.0):
+        t.box((sgn * 1.18, -0.96, 2.95), (0.86, 0.28, 2.15), rot=(-0.08, sgn * 0.28, sgn * -0.18), taper_top=(0.76, 0.90), mat_idx=0)
+        t.box((sgn * 1.18, -1.04, 1.94), (0.90, 0.16, 0.18), rot=(-0.08, sgn * 0.28, sgn * -0.18), mat_idx=1)
     out["Torso"] = t
 
     fk = MeshBuilder()
     for sx, sz in ((-2.40, 10.40), (-1.20, 11.40), (1.20, 11.40), (2.40, 10.40)):
         fk.box((sx, 1.85, sz), (0.98, 0.72, 1.65), rot=(0.14, 0.18 if sx < 0 else -0.18, 0.12), taper_top=(0.72, 0.78), mat_idx=1)
+        fk.torus((sx, 1.85, sz), 0.62, 0.10, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.18 if sx < 0 else -0.18), mat_idx=1)
+    fk.chain((-1.20, 1.85, 10.70), (1.20, 1.85, 10.70), links=5, width=0.28, tube_r=0.06, mat_idx=1)
     out["FloatingKeystones"] = fk
 
     rc = MeshBuilder(); rc.box((0.0, -1.42, 7.10), (0.58, 0.36, 2.45), taper_top=(0.45, 0.90), mat_idx=0); out["RiftCore"] = rc
@@ -335,6 +357,9 @@ def _build_riftmason() -> dict[str, MeshBuilder]:
     hd.box((0.0, -0.25, 11.35), (1.62, 1.48, 1.72), taper_top=(0.72, 0.78), mat_idx=0)
     hd.box((0.0, -0.25, 12.60), (1.02, 1.02, 1.15), taper_top=(0.35, 0.35), mat_idx=1)
     hd.torus((0.0, -0.25, 11.80), 1.05, 0.14, major_segs=10, minor_segs=4, mat_idx=1)
+    hd.box((0.0, -0.96, 11.82), (1.36, 0.28, 0.24), taper_top=(0.72, 0.80), mat_idx=1)
+    for sgn in (-1.0, 1.0):
+        hd.box((sgn * 0.84, -0.45, 11.18), (0.24, 0.62, 1.02), rot=(0.0, sgn * -0.14, 0.0), taper_top=(0.68, 0.82), mat_idx=1)
     out["Head"] = hd
     out["PlumbGlow"] = MeshBuilder(); out["PlumbGlow"].spike((0.0, -1.06, 11.85), (0.0, -1.06, 10.20), 0.28, segs=4, mat_idx=0)
 
@@ -557,9 +582,12 @@ def generate_texture_pngs(boss_id: str, size: int = 256, seed: int = 2026) -> di
                 sh = 0.92 + (n1 - 0.5) * 0.52 + (n2 - 0.5) * 0.28 + 0.08 * math.sin(2.0 * math.pi * v * 3.0)
                 ma.extend((_clamp_u8(c_main[0] * sh + 8.0), _clamp_u8(c_main[1] * sh + 6.0), _clamp_u8(c_main[2] * sh + 6.0)))
                 rg0 = _clamp_u8(176 + 72 * (0.5 - n1) + 22 * (0.5 - n2)); mr.extend((rg0, rg0, rg0))
-            ts = 0.92 + (n2 - 0.5) * 0.44 + 0.08 * math.sin(2.0 * math.pi * u * 4.0)
-            ta.extend((_clamp_u8(c_trim[0] * ts + 6.0), _clamp_u8(c_trim[1] * ts + 6.0), _clamp_u8(c_trim[2] * ts + 6.0)))
-            rg1 = _clamp_u8(96 + 58 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
+            u2, v2 = (u * 2.0) % 1.0, (v * 2.0) % 1.0
+            ed_d = min(u2, 1.0 - u2, v2, 1.0 - v2)
+            edge_hl = max(0.0, 1.0 - ed_d / 0.16) ** 2
+            ts = 0.94 + (n2 - 0.5) * 0.07 + 0.06 * math.sin(2.0 * math.pi * (u + v)) + 0.24 * edge_hl
+            ta.extend((_clamp_u8(c_trim[0] * ts + 18.0 * edge_hl), _clamp_u8(c_trim[1] * ts + 16.0 * edge_hl), _clamp_u8(c_trim[2] * ts + 12.0 * edge_hl)))
+            rg1 = _clamp_u8(94 - 46 * edge_hl + 14 * (0.5 - n2)); tr.extend((rg1, rg1, rg1))
         rma.append(bytes(ma)); rmr.append(bytes(mr)); rta.append(bytes(ta)); rtr.append(bytes(tr))
     return {
         f"{boss_id}_main_albedo.png": _encode_png_rgb(size, size, rma),
@@ -620,7 +648,7 @@ def _generate_one(boss_id: str, out_dir: Path, seed: int) -> dict[str, Any]:
 
     gm = bpy.data.materials.new(f"{boss_id}_glow"); gm.use_nodes = True
     gm.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = (1.0, 1.0, 1.0, 1.0)
-    mats = {"main": tmat(f"{boss_id}_main", td / f"{boss_id}_main_albedo.png", td / f"{boss_id}_main_roughness.png", 0.22), "trim": tmat(f"{boss_id}_trim", td / f"{boss_id}_trim_albedo.png", td / f"{boss_id}_trim_roughness.png", 0.58), "glow": gm}
+    mats = {"main": tmat(f"{boss_id}_main", td / f"{boss_id}_main_albedo.png", td / f"{boss_id}_main_roughness.png", 0.22), "trim": tmat(f"{boss_id}_trim", td / f"{boss_id}_trim_albedo.png", td / f"{boss_id}_trim_roughness.png", 0.82), "glow": gm}
     col = bpy.data.collections.new(boss_id); bpy.context.scene.collection.children.link(col)
     meshes = build_boss_meshes(boss_id); objs = []
     for p in spec.parts:
