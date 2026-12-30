@@ -61,6 +61,8 @@ luau tests/hero_models.luau
 luau tests/floor_rooms.luau
 luau tests/room_camera.luau
 luau tests/see_through.luau
+luau tests/menu_layout.luau
+luau tests/c13/waves.luau
 luau tests/portal_look.luau
 luau tests/gate_layout.luau
 luau tests/vault.luau
@@ -72,6 +74,10 @@ python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
 python3 tests/check_gate_input.py
 python3 tests/collection_view.py
+python3 tests/check_settings_panel.py
+python3 tests/check_art_manifest.py
+python3 tests/check_wiring.py
+python3 tests/check_listed.py
 python3 tests/check_action_sound.py
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau
