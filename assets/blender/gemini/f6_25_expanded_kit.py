@@ -262,7 +262,10 @@ def _wall_furnace_bay() -> MeshBuilder:
     m.box((0.0, -1.0, 4.6), (4.8, 0.5, 6.4), taper=(0.88, 1.0), mat_idx=1)
     for bx in (-1.6, -0.8, 0.0, 0.8, 1.6):
         m.box((bx, -1.24, 4.4), (0.14, 0.16, 4.8), mat_idx=1)
-    m.tube([(-1.8, -0.85, 8.2), (-1.2, -1.25, 9.6), (0.0, -1.25, 10.2), (1.2, -1.25, 9.6), (1.8, -0.85, 8.2)], [0.22] * 5, segs=6, mat_idx=1)
+    # Solid spring-corbel blocks + arch anchored deeply into furnace surround (Z=7.4) & wall (Y=-0.88)
+    for sx in (-1.8, 1.8):
+        m.box((sx, -0.96, 7.6), (0.72, 0.54, 0.90), mat_idx=1)
+    m.tube([(-1.8, -0.92, 7.4), (-1.4, -1.08, 9.2), (0.0, -1.10, 9.8), (1.4, -1.08, 9.2), (1.8, -0.92, 7.4)], [0.26] * 5, segs=6, mat_idx=1)
     return m
 
 
@@ -356,8 +359,10 @@ def _col_broken() -> MeshBuilder:
 
 def _col_chained() -> MeshBuilder:
     m = _col_whole()
-    m.chain((-0.94, -0.5, 8.8), (-1.2, -0.9, 5.2), links=5, width=0.28, tube_r=0.06, mat_idx=1)
-    m.chain((0.94, -0.5, 8.2), (1.2, -0.9, 4.8), links=5, width=0.28, tube_r=0.06, mat_idx=1)
+    # All chain endpoints anchored solidly into the shaft torus collar bands (r <= 0.86)
+    m.chain((-0.80, -0.38, 9.0), (-0.82, -0.32, 6.0), links=5, width=0.28, tube_r=0.06, mat_idx=1)
+    m.chain((0.80, -0.38, 9.0), (0.82, -0.32, 6.0), links=5, width=0.28, tube_r=0.06, mat_idx=1)
+    m.chain((-0.78, -0.44, 6.0), (0.0, -0.84, 3.0), links=6, width=0.28, tube_r=0.06, mat_idx=1)
     return m
 
 
@@ -568,11 +573,13 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
         ma, mr, ta, tr = bytearray(), bytearray(), bytearray(), bytearray()
         for x in range(size):
             u = x / size
-            n = _fbm(u, v, 8, seed)
-            mortar = 1.0 if ((x % 48) < 2 or (y % 32) < 2) else 0.0
-            sh = 0.72 + 0.56 * n - 0.22 * mortar
+            n = _fbm(u, v, 6, seed)
+            n2 = _fbm(u, v, 16, seed + 53)
+            # Soft organic weathered stone mottle (no thin 2px wireframe-like grid lines)
+            band = 0.08 * math.sin((v * 5.0 + n * 1.4) * math.pi)
+            sh = 0.72 + 0.56 * n + 0.14 * (n2 - 0.5) + band
             ma.extend((_clamp_u8(c_stone[0] * sh + 8), _clamp_u8(c_stone[1] * sh + 8), _clamp_u8(c_stone[2] * sh + 8)))
-            rg0 = _clamp_u8(146 + 88 * (1.0 - n) + 20 * mortar)
+            rg0 = _clamp_u8(146 + 88 * (1.0 - n) + 28 * (n2 - 0.5))
             mr.extend((rg0, rg0, rg0))
             riv = 1.0 if (((x % 32) - 16) ** 2 + ((y % 32) - 16) ** 2) < 9 else 0.0
             ts = 0.74 + 0.54 * n + 0.20 * riv
