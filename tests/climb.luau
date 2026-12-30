@@ -89,8 +89,11 @@ test("it never gets easier on the way up", function()
             and here.together >= below.together and here.lungeCooldown <= below.lungeCooldown, `pressure {floor}`)
         check((here.warning or 1) == 1, "warnings keep their length on every floor")
         check(here.stalkerSpeed <= CombatTuning.Player.walkSpeed + 2, "nobody can walk away")
-        check(#EnemyTuning.encounterAt(floor).waves >= waves, `waves {floor}`)
-        waves = #EnemyTuning.encounterAt(floor).waves
+        -- A boss comes alone, whatever its floor.
+        if not Kinds[EnemyTuning.encounterAt(floor).waves[1].slots[1].kind].isBoss then
+            check(#EnemyTuning.encounterAt(floor).waves >= waves, `waves {floor}`)
+            waves = #EnemyTuning.encounterAt(floor).waves
+        end
     end
 end)
 test("100 is the last level, and XP after it is dropped", function()

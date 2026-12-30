@@ -63,7 +63,19 @@ end
 local seen: { [string]: number }, openers: { [string]: boolean } = {}, {}
 local before: { string } = {}
 local met: { [string]: number } = {}
+-- A floor with a boss has nobody else. The bosses of 50, 75 and 100 are still to come.
+local BOSSES = { [25] = "Cinderlock" }
+for floor, boss in BOSSES do
+    local waves = Tuning.encounterAt(floor).waves
+    check(#waves == 1 and waves[1].spawnAfter == 0 and waves[1].count == 1 and #waves[1].slots == 1, `floor {floor} is the boss alone`)
+    check(waves[1].slots[1].kind == boss and Kinds[boss].isBoss, `floor {floor} belongs to {boss}`)
+    check(Models[boss] ~= nil, `{boss} is still made of blocks`)
+    check(RoomPlans.of(floor) ~= nil and #RoomPlans.of(floor).spawns >= 1, `floor {floor}: a place for the boss`)
+end
 for floor = Climb.BUILT + 1, Climb.TOP do
+    if BOSSES[floor] then
+        continue
+    end
     local waves = Tuning.encounterAt(floor).waves
     check(#waves == 2 + Climb.extraWaves(floor), `floor {floor} has {#waves} waves`)
     local names, last = {}, -1
