@@ -19,8 +19,6 @@ local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 local REMOTE_TIMEOUT = 10
 local GUI, TINT = "ASCENDTutorial", "ASCENDLesson"
 local CARD = Vector2.new(430, 80)
--- Under the floor's name.
-local CARD_Y = 0.165
 local PRAISE_SECONDS, END_SECONDS = 0.8, 3
 local SKILL_MANA = 22
 local TINT_SECONDS = 0.25
@@ -28,7 +26,7 @@ local TINT_SECONDS = 0.25
 local SKIP_KEY = Enum.KeyCode.DPadDown
 
 type Card = {
-    skip: TextButton,
+    skip: TextButton, panel: Frame,
     gui: ScreenGui, scale: UIScale, key: TextLabel, text: TextLabel, note: TextLabel, bar: Frame, fill: Frame,
 }
 
@@ -45,7 +43,6 @@ local function buildCard(onSkip: () -> ()): Card
     local panel = Instance.new("Frame")
     panel.Name = "Card"
     panel.AnchorPoint = Vector2.new(0.5, 0)
-    panel.Position = UDim2.fromScale(0.5, CARD_Y)
     panel.Size = UDim2.fromOffset(CARD.X, CARD.Y)
     Theme.stylePanel(panel)
     panel.Parent = gui
@@ -112,7 +109,7 @@ local function buildCard(onSkip: () -> ()): Card
     end)
     skip.Parent = panel
     gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-    return { skip = skip, gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
+    return { skip = skip, panel = panel, gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
 end
 
 local function getTint(): ColorCorrectionEffect
@@ -211,7 +208,9 @@ local function new()
         shown.text.Size = UDim2.new(1, -32 - width, 0, 48)
         shown.note.Position = UDim2.new(0, 16 + width, 0, 53)
         shown.note.Size = UDim2.new(1, -32 - width, 0, 16)
+        -- Under the floor's name and the Gold, on every screen.
         local view = shown.gui.AbsoluteSize
+        shown.panel.Position = UDim2.new(0.5, 0, 0, Theme.tutorialTop(view.Y))
         shown.scale.Scale = math.clamp(math.min(view.X / 900, view.Y / 560), 0.72, 1.15)
     end
 
