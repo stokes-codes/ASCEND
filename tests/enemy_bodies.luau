@@ -28,9 +28,14 @@ local POSES = {
     BrazierAcolyte = { "Idle", "AcolyteCoals", "AcolyteCoalsAgain", "AcolytePour", "AcolyteRecover", "Stagger" },
     GrateBulwark = { "Idle", "BulwarkShove", "BulwarkSlam", "BulwarkRecover" },
     SlagSower = { "Idle", "SowerSlag", "SowerScoop", "SowerRecover", "Stagger" },
+    KilnReaver = { "Idle", "KilnJab", "KilnHook", "KilnErupt", "KilnRecover" },
+    MothVesper = { "Idle", "MothDive", "MothDust", "MothRecover", "Stagger" },
+    RelicPhalanx = { "Idle", "PhalanxThrust", "PhalanxBash", "PhalanxRecover", "Stagger" },
+    CinderScribe = { "Idle", "ScribeVerse", "ScribeVerseAgain", "ScribeVerseLast", "ScribeLine", "ScribeRecover", "Stagger" },
 }
 local HEIGHT = { HollowStalker = 5.9, AshCantor = 6.6, VaultWarden = 7.2, HollowSentinel = 9.6, SentinelShardling = 2.9, CinderHound = 3.1, IroncladFlayer = 8.05, AshBellCantor = 7.17,
-    SootCleaver = 6.38, BrazierAcolyte = 6.97, GrateBulwark = 7.18, SlagSower = 6 }
+    SootCleaver = 5.84, BrazierAcolyte = 6.97, GrateBulwark = 7.18, SlagSower = 6,
+    KilnReaver = 6.48, MothVesper = 5.98, RelicPhalanx = 7.28, CinderScribe = 6.47 } -- To the top of the head.
 
 for kind in Kinds do
     local plan = BodyPlans[kind]

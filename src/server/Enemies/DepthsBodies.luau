@@ -1,6 +1,6 @@
 --!strict
 -- Bodies of the first enemies of Floors 6 to 25. BodyPlans explains the fields. Every place and size is measured from
--- Gemini's built models (ART-07 V2, 75d60c8 and 50b22a2), whose left is our right because they are turned to face -Z.
+-- Gemini's built models (ART-07 V2, 75d60c8, 50b22a2, c36bf74 and a0a61b7), whose left is our right because they are turned to face -Z.
 local IRON, HORN, GLOW_AT_REST = { 92, 88, 98 }, { 150, 134, 112 }, { 58, 54, 66 }
 
 local hound = {
@@ -70,11 +70,11 @@ local cleaver = {
     height = 3.2, root = { 2.4, 2.8, 1.6 }, hip = -1.12, shoulder = { 1.37, 1.6 }, armLength = 2.8, legLength = 2.08, legOffset = 0.64,
     agentRadius = 2.5,
     limbs = {
-        Torso = { at = { 0, -0.16, 0.05 }, size = { 2.48, 3.9, 1.95 } },
-        Head = { at = { 0.04, 2.35, -0.22 }, size = { 1.07, 1.66, 1.23 } },
-        Chest = { at = { -0.02, 0.28, -0.72 }, size = { 0.65, 0.64, 0.39 } },
-        RightArm = { at = { 1.4, 0.44, -0.3 }, size = { 1.3, 2.47, 1.76 } },
-        LeftArm = { at = { -1.34, -0.07, -0.4 }, size = { 1.07, 3.2, 1.8 } },
+        Torso = { at = { 0, -0.14, -0.1 }, size = { 2.48, 3.93, 2.21 } },
+        Head = { at = { 0, 2, -0.68 }, size = { 1.05, 1.28, 1.14 } },
+        Chest = { at = { 0.24, 0.32, -0.96 }, size = { 0.55, 0.97, 0.38 } },
+        RightArm = { at = { 1.4, 0.37, -0.46 }, size = { 1.3, 2.33, 1.41 } },
+        LeftArm = { at = { -1.34, -0.13, -0.55 }, size = { 1.07, 3.08, 1.48 } },
         RightLeg = { at = { 0.64, -2.16, 0.08 }, size = { 0.81, 2.08, 0.97 } },
         LeftLeg = { at = { -0.64, -2.15, -0.24 }, size = { 0.81, 2.1, 1.13 } },
     },
@@ -150,7 +150,93 @@ local sower = {
     tellColor = { 80, 225, 40 }, tellCore = { 215, 255, 200 },
 }
 
+-- Its fists are furnaces, one on each arm.
+local reaver = {
+    height = 3.5, root = { 3, 3, 2 }, hip = -1.36, shoulder = { 1.8, 1.65 }, armLength = 3, legLength = 2.14, legOffset = 0.76,
+    agentRadius = 3,
+    limbs = {
+        Torso = { at = { 0, 0.71, 0.17 }, size = { 3.11, 5.6, 2.58 } },
+        Head = { at = { 0, 2.33, -0.25 }, size = { 1.78, 1.29, 1.18 } },
+        Chest = { at = { 0, 0.48, -0.92 }, size = { 0.98, 0.22, 0.22 } },
+        RightArm = { at = { 1.86, 0.23, -0.59 }, size = { 1.52, 3.07, 2.46 } },
+        LeftArm = { at = { -1.86, 0.23, -0.59 }, size = { 1.52, 3.07, 2.46 } },
+        RightLeg = { at = { 0.76, -2.43, -0.27 }, size = { 0.94, 2.14, 1.16 } },
+        LeftLeg = { at = { -0.76, -2.43, 0 }, size = { 0.94, 2.13, 1.06 } },
+    },
+    decor = {
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.89, -0.77, -1.49 }, size = { 0.99, 0.98, 0.54 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "SecondGlow", limb = "LeftArm", at = { -1.95, -0.77, -1.49 }, size = { 0.99, 0.98, 0.54 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 78, 62, 56 }, chestColor = { 236, 70, 24 }, material = "CorrodedMetal",
+    tellColor = { 125, 30, 0 }, tellCore = { 255, 185, 165 },
+}
+
+-- The wings hang on the arms, so a spread arm is a spread wing.
+local moth = {
+    height = 3, root = { 1.8, 2.4, 1.2 }, hip = -1.33, shoulder = { 0.9, 1.1 }, armLength = 1.5, legLength = 1.67, legOffset = 0.28,
+    agentRadius = 2,
+    limbs = {
+        Torso = { at = { 0, -0.45, 0.06 }, size = { 1.67, 3.26, 1.39 } },
+        Head = { at = { 0, 2.12, -0.08 }, size = { 2.38, 1.72, 0.76 } },
+        Chest = { at = { 0, 0.42, -0.48 }, size = { 0.14, 0.62, 0.14 } },
+        RightArm = { at = { 0.97, 0.45, -0.35 }, size = { 0.65, 1.55, 1.01 } },
+        LeftArm = { at = { -0.97, 0.45, -0.35 }, size = { 0.65, 1.55, 1.01 } },
+        RightLeg = { at = { 0.28, -2.16, -0.12 }, size = { 0.31, 1.67, 0.5 } },
+        LeftLeg = { at = { -0.28, -2.16, -0.12 }, size = { 0.31, 1.67, 0.5 } },
+    },
+    decor = {
+        { name = "RightWing", limb = "RightArm", at = { 1.75, 0.06, 0.92 }, size = { 2.49, 3.18, 0.44 }, color = { 74, 62, 92 }, material = "Fabric" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.75, 0.34, 0.82 }, size = { 1.25, 2, 0.15 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+        { name = "LeftWing", limb = "LeftArm", at = { -1.76, 0.06, 0.9 }, size = { 2.48, 3.18, 0.44 }, color = { 74, 62, 92 }, material = "Fabric" },
+        { name = "SecondGlow", limb = "LeftArm", at = { -1.75, 0.34, 0.82 }, size = { 1.25, 2, 0.15 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 58, 50, 72 }, chestColor = { 150, 90, 240 }, material = "Fabric",
+    tellColor = { 185, 115, 185 }, tellCore = { 250, 215, 250 },
+}
+
+local phalanx = {
+    height = 3.65, root = { 2.4, 2.8, 1.6 }, hip = -1.34, shoulder = { 1.55, 2 }, armLength = 2.2, legLength = 2.31, legOffset = 0.62,
+    agentRadius = 2.5,
+    limbs = {
+        Torso = { at = { 0, -0.07, -0.01 }, size = { 2.28, 4.37, 1.88 } },
+        Head = { at = { 0, 2.88, -0.11 }, size = { 1.06, 1.5, 1.11 } },
+        Chest = { at = { 0, 0.81, -0.72 }, size = { 0.86, 0.2, 0.18 } },
+        RightArm = { at = { 1.59, 0.99, -0.24 }, size = { 1.18, 2.25, 1.48 } },
+        LeftArm = { at = { -1.59, 0.99, -0.24 }, size = { 1.18, 2.25, 1.48 } },
+        RightLeg = { at = { 0.62, -2.5, -0.3 }, size = { 0.68, 2.31, 1.1 } },
+        LeftLeg = { at = { -0.62, -2.5, 0.04 }, size = { 0.68, 2.31, 0.91 } },
+    },
+    decor = {
+        { name = "Shield", limb = "LeftArm", at = { -2.18, 0.01, -0.82 }, size = { 0.72, 2.47, 1.67 }, color = IRON, material = "Metal" },
+        { name = "SecondShield", limb = "RightArm", at = { 2.18, 0.01, -0.82 }, size = { 0.72, 2.47, 1.67 }, color = IRON, material = "Metal" },
+        { name = "Weapon", limb = "RightArm", at = { 1.62, 0.03, -1.02 }, size = { 0.67, 1.12, 4.52 }, color = IRON, material = "Metal" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.64, 0.03, -3.93 }, size = { 0.43, 1.1, 1.42 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 66, 60, 78 }, chestColor = { 120, 90, 230 }, material = "CorrodedMetal",
+    tellColor = { 60, 0, 190 }, tellCore = { 215, 200, 255 },
+}
+
+local scribe = {
+    height = 3.55, root = { 1.8, 2.4, 1.2 }, hip = -1.98, shoulder = { 1, 1.05 }, armLength = 1.6, legLength = 1.57, legOffset = 0.36,
+    agentRadius = 2.5,
+    limbs = {
+        Torso = { at = { 0, -0.77, 0 }, size = { 1.76, 4.51, 1.55 } },
+        Head = { at = { 0, 2.19, -0.14 }, size = { 0.98, 1.45, 0.98 } },
+        Chest = { at = { 0, 0.47, -0.56 }, size = { 0.16, 0.68, 0.16 } },
+        RightArm = { at = { 1.1, 0.32, -1.01 }, size = { 0.69, 1.61, 2.44 } },
+        LeftArm = { at = { -1.06, 0.38, -0.5 }, size = { 0.81, 1.46, 1.42 } },
+        RightLeg = { at = { 0.36, -2.76, -0.17 }, size = { 0.35, 1.57, 0.69 } },
+        LeftLeg = { at = { -0.36, -2.76, -0.17 }, size = { 0.35, 1.57, 0.69 } },
+    },
+    decor = {
+        { name = "Tablet", limb = "Torso", at = { 0, 0.69, 0.84 }, size = { 2.58, 5.75, 0.41 }, color = IRON, material = "Slate" },
+        { name = "WeaponGlow", limb = "RightArm", at = { 1.21, 0.95, -2.39 }, size = { 0.25, 0.66, 0.79 }, color = GLOW_AT_REST, material = "SmoothPlastic" },
+    },
+    color = { 58, 68, 78 }, chestColor = { 60, 150, 210 }, material = "Fabric",
+    tellColor = { 60, 255, 255 }, tellCore = { 215, 255, 255 },
+}
+
 return table.freeze({
     CinderHound = hound, IroncladFlayer = flayer, AshBellCantor = bell, SootCleaver = cleaver, BrazierAcolyte = acolyte,
-    GrateBulwark = bulwark, SlagSower = sower,
+    GrateBulwark = bulwark, SlagSower = sower, KilnReaver = reaver, MothVesper = moth, RelicPhalanx = phalanx, CinderScribe = scribe,
 })

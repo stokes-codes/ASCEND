@@ -32,6 +32,10 @@ local KINDS: { [string]: { speed: number, recover: string } } = {
     BrazierAcolyte = { speed = Depths.BrazierAcolyte.moveSpeed / 1.15, recover = "AcolyteRecover" },
     GrateBulwark = { speed = Depths.GrateBulwark.moveSpeed / 1.2, recover = "BulwarkRecover" },
     SlagSower = { speed = Depths.SlagSower.moveSpeed, recover = "SowerRecover" },
+    KilnReaver = { speed = Depths.KilnReaver.moveSpeed / 1.167, recover = "KilnRecover" },
+    MothVesper = { speed = Depths.MothVesper.moveSpeed, recover = "MothRecover" },
+    RelicPhalanx = { speed = Depths.RelicPhalanx.moveSpeed / 1.217, recover = "PhalanxRecover" },
+    CinderScribe = { speed = Depths.CinderScribe.moveSpeed / 1.183, recover = "ScribeRecover" },
 }
 -- `lands` is the time between the end of the wind-up and the blow, `rest` when the server lets the enemy move again.
 local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: number } } = {
@@ -64,6 +68,17 @@ local ATTACKS: { [string]: { kind: string, windup: number, lands: number, rest: 
     BulwarkSlam = { kind = "GrateBulwark", windup = 0.85, lands = 0, rest = 1.1 },
     SowerSlag = { kind = "SlagSower", windup = 1, lands = 0, rest = 0.4 },
     SowerScoop = { kind = "SlagSower", windup = 0.65, lands = 0, rest = 0.4 },
+    KilnJab = { kind = "KilnReaver", windup = 0.7, lands = 0, rest = 0.22 + 0.95 },
+    KilnHook = { kind = "KilnReaver", windup = 0.5, lands = 0, rest = 0.95 },
+    KilnErupt = { kind = "KilnReaver", windup = 1.05, lands = 0, rest = 0.95 },
+    MothDive = { kind = "MothVesper", windup = 0.65, lands = 0, rest = 0.36 + 0.55 },
+    MothDust = { kind = "MothVesper", windup = 0.8, lands = 0, rest = 0.55 },
+    PhalanxThrust = { kind = "RelicPhalanx", windup = 0.8, lands = 0, rest = 0.8 },
+    PhalanxBash = { kind = "RelicPhalanx", windup = 0.6, lands = 0, rest = 0.8 },
+    ScribeVerse = { kind = "CinderScribe", windup = 0.9, lands = 0, rest = 0.6 },
+    ScribeVerseAgain = { kind = "CinderScribe", windup = 0.55, lands = 0, rest = 0.6 },
+    ScribeVerseLast = { kind = "CinderScribe", windup = 0.7, lands = 0, rest = 0.6 },
+    ScribeLine = { kind = "CinderScribe", windup = 0.85, lands = 0, rest = 0.6 },
 }
 
 local failures: { string } = {}
@@ -239,6 +254,11 @@ test("the enemies of the depths move like what they are", function()
     check(range(acolyte, "roll") > 10 and range(acolyte, "leftLeg") < 46, "the Acolyte's yoke swings over short steps")
     check(average(bulwark, "yaw") < -8 and range(bulwark, "leftArm") < 14, "the Bulwark keeps its grate in front of it")
     check(range(sower, "yaw") > 14, "the Sower swings its ladle from side to side")
+    local reaver, moth, phalanx, scribe = walk("KilnReaver"), walk("MothVesper"), walk("RelicPhalanx"), walk("CinderScribe")
+    check(range(reaver, "roll") > 12 and average(reaver, "leftArm") > 30 and average(reaver, "rightArm") > 30, "the Reaver rolls its shoulders behind raised fists")
+    check(average(moth, "rise") > 0.3 and range(moth, "leftSpread") > 40 and range(moth, "leftLeg") < 12, "the Moth flies on its wings")
+    check(average(phalanx, "leftArm") > 35 and range(phalanx, "leftArm") < 10 and range(phalanx, "roll") < 5, "the Phalanx marches straight behind its shields")
+    check(average(scribe, "head") > 14 and range(scribe, "rightArm") < 10 and range(scribe, "leftArm") < 10, "the Scribe reads while it walks")
 end)
 
 -- A Hound has no arms: only its body, head and legs show.
@@ -257,7 +277,8 @@ test("a Hound's attacks show on the parts it has", function()
 end)
 
 test("legs swing in turn, and steps follow the distance covered", function()
-    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer", "SootCleaver", "BrazierAcolyte", "GrateBulwark", "SlagSower" } do
+    for _, kind in { "HollowStalker", "VaultWarden", "HollowSentinel", "SentinelShardling", "CinderHound", "IroncladFlayer", "SootCleaver", "BrazierAcolyte", "GrateBulwark", "SlagSower",
+        "KilnReaver", "RelicPhalanx", "CinderScribe" } do
         for index, frame in walk(kind) do
             check(frame.leftLeg * frame.rightLeg <= 20, `{kind} legs swing the same way in frame {index}`)
         end
@@ -471,7 +492,8 @@ end)
 
 test("a heavy step is reported once, for the dust", function()
     for kind, heavy in { VaultWarden = true, HollowSentinel = true, HollowStalker = false, AshCantor = false, IroncladFlayer = true, CinderHound = false,
-        GrateBulwark = true, SootCleaver = false, BrazierAcolyte = false, SlagSower = false } :: { [string]: boolean } do
+        GrateBulwark = true, SootCleaver = false, BrazierAcolyte = false, SlagSower = false,
+        KilnReaver = true, MothVesper = false, RelicPhalanx = false, CinderScribe = false } :: { [string]: boolean } do
         local steps = 0
         for _, frame in walk(kind) do
             if frame.footfall ~= 0 then

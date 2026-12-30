@@ -240,6 +240,136 @@ local function make(kit: any): ({ [string]: Drawing }, { [string]: Drawing }, Dr
                 end
             end
         end,
+
+        -- A straight punch with a trail of fire, and a ring where the fist stops.
+        KilnJab = function(act)
+            local scene = act.scene
+            local area = shapes.lane(scene, act.frame, act.from, act.reach, act.width)
+            kit.charge(act, "WeaponGlow", 70, 1.1, effects.FIRE)
+            return area.show, function()
+                area.strike()
+                kit.streak(act, 0.22, 3)
+                effects.after(scene, 0.18, function()
+                    local fist = kit.ahead(act, act.reach, 1.6)
+                    effects.flash(scene, fist, 14, 3, 0.25)
+                    effects.burst(scene, fist, {
+                        texture = effects.FIRE, count = 26, size = 1.4, speed = 24, life = 0.35, spread = 35, direction = act.frame.LookVector,
+                    })
+                end)
+            end
+        end,
+        -- A thick arc of fire from the left.
+        KilnHook = function(act)
+            local scene, half = act.scene, act.degrees / 2
+            local area = shapes.fan(scene, act.frame, act.reach, act.degrees)
+            kit.charge(act, "SecondGlow", 80, 1.1, effects.FIRE)
+            return area.show, function()
+                area.strike()
+                for index = 0, 1 do
+                    shapes.slash(scene, act.frame, {
+                        radius = act.reach - 1.6 * index, thickness = 2.6 - index, from = half, to = -half, height = 2 - 0.7 * index, tilt = -8 + 12 * index,
+                        seconds = 0.1 + 0.03 * index, linger = 0.32,
+                    })
+                end
+                effects.burst(scene, kit.ahead(act, act.reach * 0.6, 1.4), {
+                    texture = effects.FIRE, count = 30, size = 1.2, speed = 22, life = 0.45, spread = 60, direction = act.frame.RightVector,
+                })
+                kit.quake(act.frame.Position, 16, 0.4)
+            end
+        end,
+
+        KilnErupt = function(act)
+            kit.charge(act, "WeaponGlow", 90, 1.2, effects.FIRE)
+            kit.charge(act, "SecondGlow", 90, 1.2, effects.FIRE)
+            return nothing, nothing
+        end,
+
+        -- Dust falls from the wings, then a pale streak.
+        MothDive = function(act)
+            local scene = act.scene
+            local area = shapes.lane(scene, act.frame, act.from, act.reach, act.width)
+            kit.charge(act, "WeaponGlow", 35, 0.7, effects.GLINT)
+            kit.charge(act, "SecondGlow", 35, 0.7, effects.GLINT)
+            return area.show, function()
+                area.strike()
+                kit.streak(act, 0.36, 5)
+                for step = 1, 5 do
+                    effects.after(scene, 0.36 * step / 5, function()
+                        effects.burst(scene, kit.ahead(act, act.reach * step / 5, 2), {
+                            texture = effects.GLINT, count = 8, size = 0.6, speed = 6, life = 0.7, spread = 180, direction = Vector3.yAxis,
+                        })
+                    end)
+                end
+            end
+        end,
+
+        -- Its ring lies on the floor.
+        MothDust = function(act)
+            kit.charge(act, "WeaponGlow", 50, 0.8, effects.GLINT)
+            kit.charge(act, "SecondGlow", 50, 0.8, effects.GLINT)
+            return nothing, nothing
+        end,
+
+        -- One needle of light along the spear.
+        PhalanxThrust = function(act)
+            local scene = act.scene
+            local area = shapes.fan(scene, act.frame, act.reach, act.degrees)
+            kit.charge(act, "WeaponGlow", 45, 0.6, effects.GLINT)
+            return area.show, function()
+                area.strike()
+                local from, to = kit.ahead(act, 1, 2.2), kit.ahead(act, act.reach, 2.2)
+                shapes.beam(scene, from, to, 1.1, 0.16)
+                shapes.beam(scene, from, to, 0.35, 0.34)
+                effects.burst(scene, to, {
+                    texture = effects.SPARKS, count = 24, size = 0.6, speed = 34, life = 0.35, spread = 18, direction = act.frame.LookVector,
+                })
+            end
+        end,
+        -- Both shields fly apart: two cuts from the middle outward.
+        PhalanxBash = function(act)
+            local scene, half = act.scene, act.degrees / 2
+            local area = shapes.fan(scene, act.frame, act.reach, act.degrees)
+            kit.charge(act, "WeaponGlow", 45, 0.6, effects.SPARKS)
+            return area.show, function()
+                area.strike()
+                for _, side in { -1, 1 } do
+                    shapes.slash(scene, act.frame, {
+                        radius = act.reach, thickness = 2.2, from = 0, to = half * side, height = 2, tilt = 0, seconds = 0.09, linger = 0.24,
+                    })
+                end
+                kit.dust(scene, kit.ahead(act, act.reach * 0.5, 0), 14, 2.4, 20)
+                kit.quake(act.frame.Position, 14, 0.5)
+            end
+        end,
+
+        -- The signs lie on the floor, not at its hand.
+        ScribeVerse = function(act)
+            kit.charge(act, "WeaponGlow", 40, 0.5, effects.GLINT)
+            return nothing, nothing
+        end,
+        ScribeVerseAgain = function(act)
+            kit.charge(act, "WeaponGlow", 40, 0.5, effects.GLINT)
+            return nothing, nothing
+        end,
+        ScribeVerseLast = function(act)
+            kit.charge(act, "WeaponGlow", 70, 0.8, effects.GLINT)
+            return nothing, nothing
+        end,
+        -- A line of ink that jumps up from the floor from near to far.
+        ScribeLine = function(act)
+            local scene = act.scene
+            local area = shapes.fan(scene, act.frame, act.reach, act.degrees)
+            kit.charge(act, "WeaponGlow", 60, 0.6, effects.GLINT)
+            return area.show, function()
+                area.strike()
+                shapes.beam(scene, kit.ahead(act, 0.5, 0.3), kit.ahead(act, act.reach, 0.3), 0.7, 0.4)
+                for step = 1, 6 do
+                    effects.after(scene, 0.018 * step, function()
+                        shapes.pillar(scene, kit.ahead(act, act.reach * step / 6, 0), 0.35 + 0.12 * step, 3 + 0.5 * step, 0.3)
+                    end)
+                end
+            end
+        end,
     }
 
     -- Two rings turn over the spot. When the bell sounds they run outward, one after another.
@@ -346,7 +476,73 @@ local function make(kit: any): ({ [string]: Drawing }, { [string]: Drawing }, Dr
             kit.quake(center, act.reach * 2, 0.5)
         end
     end
+    -- Cracks open from the middle. Then the fire comes up, first in the middle and then around it.
+    local function erupt(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        local lines, open = shapes.cracks(scene, center, act.reach, 7)
+        return function(part: number)
+            area.show(part)
+            open(part)
+        end, function()
+            area.strike()
+            effects.fadeAll(lines, 0.5)
+            shapes.pillar(scene, center, act.reach * 0.35, 11, 0.4)
+            for flame = 0, 4 do
+                effects.after(scene, 0.05 + 0.02 * flame, function()
+                    local out = CFrame.Angles(0, math.rad(72 * flame), 0).LookVector
+                    shapes.pillar(scene, center + out * act.reach * 0.65, act.reach * 0.16, 6, 0.32)
+                end)
+            end
+            shapes.rubble(scene, center, 10, act.reach * 0.6, 20)
+            effects.flash(scene, center + Vector3.yAxis * 2, 18, 3, 0.35)
+            kit.quake(center, act.reach * 2, 0.7)
+        end
+    end
+    -- A cloud that opens like its wings.
+    local function dust(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        local wings = shapes.star(scene, center, act.reach * 0.8, 6, 2, 0.12, 0.45)
+        shapes.spin(scene, wings, center, -0.6)
+        return area.show, function()
+            area.strike()
+            effects.fadeAll(wings, 0.25)
+            shapes.shock(scene, center, act.reach, 0.4, 0.5)
+            for puff = 0, 9 do
+                local out = CFrame.Angles(0, math.rad(36 * puff), 0).LookVector
+                effects.burst(scene, center + out * act.reach * 0.45 + Vector3.yAxis * 1.4, {
+                    texture = effects.GLINT, count = 9, size = 0.8, speed = 11, life = 0.8, spread = 40, direction = out,
+                })
+            end
+        end
+    end
+    -- A sign is written, stroke by stroke, and stamped.
+    local function verse(act: any)
+        local scene, center = act.scene, act.frame.Position
+        local area = shapes.circle(scene, center, act.reach)
+        local points = if act.reach > 6 then 7 else 5
+        local sign = shapes.star(scene, center, act.reach * 0.92, points, 2, 0.16, 1)
+        return function(part: number)
+            area.show(part)
+            for index, stroke in sign do
+                stroke.Transparency = 1 - 0.8 * math.clamp(part * 1.25 * #sign - index + 1, 0, 1)
+            end
+        end, function()
+            area.strike()
+            effects.fadeAll(sign, 0.35)
+            for point = 1, points do
+                local angle = point / points * 2 * math.pi
+                local at = center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * act.reach * 0.92
+                shapes.pillar(scene, at, 0.22, act.reach * 0.9, 0.3)
+            end
+            shapes.shock(scene, center, act.reach, 0.26, 0.5)
+            effects.flash(scene, center + Vector3.yAxis * 2, 14, 2.2, 0.25)
+            kit.quake(center, act.reach * 1.6, 0.3)
+        end
+    end
     local rings: { [string]: Drawing } = {
+        KilnReaver = erupt, MothDust = dust, CinderScribe = verse,
         FlayerWhirl = whirl, IroncladFlayer = whirl, BellToll = bell, AshBellCantor = bell, AcolytePour = pour, BrazierAcolyte = coals,
         SlagSower = slag,
     }

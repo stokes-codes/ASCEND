@@ -1,5 +1,5 @@
 --!strict
--- The enemies of Floors 6 to 25. Fighter plays them. Every number is provisional: Joshua has not seen these yet.
+-- The enemies of Floors 6 to 25. Fighter plays them. Every number is provisional.
 -- Times are seconds, distances are studs, arcs are full angles in degrees, health and damage are those of Floor 1.
 
 -- Fan and Circle go off around the enemy, Line is a dash, Ring lies on the floor where the player was going.
@@ -34,10 +34,10 @@ end
 local function circle(id: string, windup: number, radius: number, damage: number, cooldown: number): Move
     return { id = id, shape = "Circle", windup = windup, minRange = 0, maxRange = radius - 2, radius = radius, damage = damage, cooldown = cooldown }
 end
-local function line(id: string, windup: number, minRange: number, distance: number, duration: number, damage: number, cooldown: number): Move
+local function line(id: string, windup: number, minRange: number, distance: number, duration: number, damage: number, cooldown: number, follow: string?): Move
     return {
         id = id, shape = "Line", windup = windup, minRange = minRange, maxRange = distance, distance = distance, duration = duration,
-        hitRadius = 2.5, damage = damage, cooldown = cooldown,
+        hitRadius = 2.5, damage = damage, cooldown = cooldown, follow = follow,
     }
 end
 local function ring(id: string, windup: number, radius: number, damage: number, more: any?): Move
@@ -82,6 +82,35 @@ local depths: { [string]: Info } = {
     SlagSower = {
         prefix = "Sower", maxHealth = 60, moveSpeed = 11, idle = { min = 0.4, max = 0.7 }, recover = 0.4, staggers = true, keep = 11,
         moves = { ring("SowerSlag", 1.0, 7.5, 12, { minRange = 5 }), fan("SowerScoop", 0.65, 7, 120, 14) },
+    },
+    -- A boxer with furnaces for fists: a jab that closes the gap, then a wide hook. From afar it hits the floor and the fire
+    -- comes up under you.
+    KilnReaver = {
+        prefix = "Kiln", maxHealth = 135, moveSpeed = 10, idle = { min = 0.6, max = 1.0 }, recover = 0.95, staggers = false,
+        moves = {
+            line("KilnJab", 0.7, 0, 8, 0.22, 14, 2.5, "KilnHook"), fan("KilnHook", 0.5, 9, 150, 18, { follows = true }),
+            ring("KilnErupt", 1.05, 7, 18, { minRange = 8, cooldown = 6 }),
+        },
+    },
+    -- Circles wide, then dives through you. Close by, it shakes the dust off its wings.
+    MothVesper = {
+        prefix = "Moth", maxHealth = 40, moveSpeed = 16, idle = { min = 0.8, max = 1.3 }, recover = 0.55, staggers = true, prowl = 12,
+        moves = { line("MothDive", 0.65, 4, 18, 0.36, 13, 2), circle("MothDust", 0.8, 7, 12, 3) },
+    },
+    -- Two shields and a long spear. The shields turn with you, but let more through than the Bulwark's grate.
+    -- Inside the reach of its spear it only has the shields.
+    RelicPhalanx = {
+        prefix = "Phalanx", maxHealth = 105, moveSpeed = 9, idle = { min = 0.6, max = 1.0 }, recover = 0.8, staggers = true,
+        shield = { share = 0.5, arcDegrees = 160, turn = 110 },
+        moves = { fan("PhalanxThrust", 0.8, 14, 20, 20, { minRange = 6 }), fan("PhalanxBash", 0.6, 7, 150, 14) },
+    },
+    -- Writes three signs in a row under your feet, the last one the widest, or draws one long line at you.
+    CinderScribe = {
+        prefix = "Scribe", maxHealth = 54, moveSpeed = 10, idle = { min = 0.8, max = 1.2 }, recover = 0.6, staggers = true, keep = 14,
+        moves = {
+            ring("ScribeVerse", 0.9, 5, 11, { follow = "ScribeVerseAgain" }), ring("ScribeVerseAgain", 0.55, 5, 11, { follows = true, follow = "ScribeVerseLast" }),
+            ring("ScribeVerseLast", 0.7, 7.5, 15, { follows = true }), fan("ScribeLine", 0.85, 18, 16, 16, { cooldown = 4 }),
+        },
     },
     -- The elite of Floor 10: left flail, right flail, and both at once around itself.
     IroncladFlayer = {

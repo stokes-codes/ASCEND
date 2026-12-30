@@ -107,7 +107,7 @@ each(function(name, info)
         end
     end
 end)
-check(names == 7, `{names} enemies, not 7`)
+check(names == 11, `{names} enemies, not 11`)
 
 each(function(name, info)
     -- Somebody who stands still, near and far.
@@ -203,7 +203,7 @@ do
     end)
     check(around > math.pi, `the hound went around by {math.deg(around)} degrees`)
 end
-for _, name in { "BrazierAcolyte", "AshBellCantor", "SlagSower" } do
+for _, name in { "BrazierAcolyte", "AshBellCantor", "SlagSower", "CinderScribe" } do
     -- These keep away from you.
     local f = fight(name, 0, vector.create(0, 0, -5))
     f.run(12)
@@ -235,5 +235,46 @@ do
         end
     end
     check(pairs_ > 0, "the flails come in pairs")
+    -- The Scribe writes three rings in a row, the last one the widest.
+    f = fight("CinderScribe", 30, vector.create(0, 0, -12))
+    local verses = 0
+    for index, tell in f.tells do
+        if tell.id == "ScribeVerse" and f.tells[index + 2] then
+            check(f.tells[index + 1].id == "ScribeVerseAgain" and f.tells[index + 2].id == "ScribeVerseLast", "a verse breaks off")
+            verses += 1
+        end
+    end
+    check(verses > 0 and f.rings[3].radius > f.rings[1].radius, "it writes no verse")
+    -- The Phalanx turns its two shields faster than the Bulwark its grate, but more gets through them.
+    local wall, grate = Depths.RelicPhalanx.shield, Depths.GrateBulwark.shield
+    check(wall.share > grate.share and wall.turn > grate.turn and wall.arcDegrees > grate.arcDegrees, "two shields are not one grate")
+    f = fight("RelicPhalanx", 0, vector.create(0, 0, -30))
+    check(f.kind.damageTaken(f.brain, f.at, front) < 1 and f.kind.damageTaken(f.brain, f.at, behind) == 1, "the shields hold from the front only")
+    for far, id in { [4] = "PhalanxBash", [11] = "PhalanxThrust" } do
+        f = fight("RelicPhalanx", 12, vector.create(0, 0, -far))
+        check(#f.tells > 2, "it fights")
+        for _, tell in f.tells do
+            check(tell.id == id, `{tell.id} at {far} studs`)
+        end
+    end
+    -- The Reaver hits twice up close and only burns the floor under somebody who stays away.
+    f = fight("KilnReaver", 30, vector.create(0, 0, -5))
+    local jabs = 0
+    for index, tell in f.tells do
+        if tell.id == "KilnJab" and f.tells[index + 1] then
+            check(f.tells[index + 1].id == "KilnHook", "the hook follows the jab")
+            jabs += 1
+        end
+    end
+    check(jabs > 0, "it never jabs")
+end
+do
+    -- The moth circles wider than the hound and dives from there.
+    local f = fight("MothVesper", 25, vector.create(0, 0, -10))
+    local dives = 0
+    for _, tell in f.tells do
+        dives += if tell.id == "MothDive" then 1 else 0
+    end
+    check(Depths.MothVesper.prowl > Depths.CinderHound.prowl and dives > 1, "the moth does not dive")
 end
 print(`Fighter checks passed ({count})`)

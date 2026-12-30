@@ -47,5 +47,24 @@ local poses: { [string]: any } = {
     SowerSlag = pose(6, 0.2, 0.3, arm(30, 20), arm(-16, 14), WEAPON),
     SowerScoop = pose(-10, 0.4, 0.2, arm(-10, 30), arm(34, -24), WEAPON, 12),
     SowerRecover = pose(-18, 0.3, 0.14, arm(-6, 20), arm(24, 8)),
+
+    KilnJab = pose(8, 0.4, 0.25, arm(50, 0), arm(-28, 14), WEAPON, 12),
+    KilnHook = pose(4, 0.3, 0.18, arm(50, 80), arm(20, 10), SECOND, 12),
+    KilnErupt = pose(16, 0, 0.3, arm(156, 20), arm(156, 20), BOTH, 14),
+    KilnRecover = pose(-24, 0.6, 0.16, arm(30, 14), arm(30, 14), nil, 14),
+
+    MothDive = pose(20, -0.8, 0.25, arm(10, 104), arm(10, 104), BOTH),
+    MothDust = pose(-16, 0, 0.25, arm(70, -24), arm(70, -24), BOTH),
+    MothRecover = pose(-20, 0, 0.16, arm(-10, 30), arm(-10, 30)),
+
+    PhalanxThrust = pose(4, 0.2, 0.25, arm(62, -10), arm(-24, 8), WEAPON, 12),
+    PhalanxBash = pose(-20, 0.9, 0.2, arm(70, -30), arm(60, -28), WEAPON, 14),
+    PhalanxRecover = pose(-16, 0.4, 0.16, arm(50, -10), arm(20, 6), nil, 12),
+
+    ScribeVerse = pose(8, 0, 0.28, arm(48, -18), arm(118, 22), WEAPON),
+    ScribeVerseAgain = pose(4, 0, 0.18, arm(48, -18), arm(94, -40), WEAPON),
+    ScribeVerseLast = pose(14, -0.2, 0.2, arm(96, 26), arm(150, 26), WEAPON),
+    ScribeLine = pose(0, 0.2, 0.28, arm(40, 0), arm(60, 64), WEAPON),
+    ScribeRecover = pose(-18, 0.2, 0.16, arm(48, -16), arm(36, 0)),
 }
 return table.freeze(poses)

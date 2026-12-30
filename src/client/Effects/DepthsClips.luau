@@ -46,6 +46,24 @@ local STANCES: { [string]: Pose } = {
         pitch = 5, yaw = 12, head = -10, headYaw = -12, leftArm = -14, leftSpread = 22, rightArm = 10, rightSpread = 2, leftLeg = -8, rightLeg = 8,
         leftLegSpread = 5, rightLegSpread = 5,
     },
+    -- A boxer: one shoulder forward, both furnaces up.
+    KilnReaver = {
+        pitch = -9, yaw = 16, drop = 0.25, head = 2, headYaw = -14, leftArm = 48, leftSpread = 10, rightArm = 40, rightSpread = 16,
+        leftLeg = -11, rightLeg = 11, leftLegSpread = 9, rightLegSpread = 9,
+    },
+    -- Never on the ground. Its wings beat, its feet hang.
+    MothVesper = {
+        pitch = -12, rise = 0.45, head = 12, leftArm = -8, leftSpread = 42, rightArm = -8, rightSpread = 42, leftLeg = -14, rightLeg = -10,
+    },
+    -- Behind its left shield, the spear level beside the other.
+    RelicPhalanx = {
+        pitch = -3, yaw = -10, head = 2, headYaw = 8, leftArm = 56, leftSpread = -20, rightArm = 14, rightSpread = 5, wrist = -12,
+        leftLeg = 8, rightLeg = -8, leftLegSpread = 6, rightLegSpread = 6,
+    },
+    -- Bent over the page in its left hand, the pen ready in its right.
+    CinderScribe = {
+        pitch = -8, roll = 3, head = 20, headRoll = -5, leftArm = 52, leftSpread = -20, rightArm = 40, rightSpread = -6, leftLeg = 2, rightLeg = -3,
+    },
 }
 
 local CLIPS: { [string]: Clip } = {
@@ -464,6 +482,273 @@ local CLIPS: { [string]: Clip } = {
             key(0.55, "smooth", EMPTY),
         },
     },
+
+    -- Ducks behind its left fist with the right elbow cocked high, then punches straight through the gap.
+    KilnJab = { shake = 2.5,
+        wind = {
+            key(0.45, "out", {
+                pitch = -14, yaw = -30, roll = -10, drop = 0.7, fore = -0.4, head = 8, headYaw = 26, leftArm = 86, leftSpread = -22, rightArm = 6, rightSpread = 62,
+                leftLeg = 20, rightLeg = -22, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.86, "smooth", {
+                pitch = -17, yaw = -40, roll = -13, drop = 0.9, fore = -0.6, head = 10, headYaw = 34, leftArm = 94, leftSpread = -28, rightArm = 2, rightSpread = 74,
+                leftLeg = 23, rightLeg = -25, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(1, "in", {
+                pitch = -16, yaw = -4, roll = -3, drop = 0.6, fore = 0.1, head = 8, headYaw = 6, leftArm = 62, leftSpread = -6, rightArm = 42, rightSpread = 38,
+                leftLeg = 10, rightLeg = -12, leftLegSpread = 9, rightLegSpread = 9,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -20, yaw = 44, drop = 0.45, fore = 0.9, head = 8, headYaw = -38, leftArm = 26, leftSpread = 18, rightArm = 92, rightSpread = -8,
+                leftLeg = -32, rightLeg = 30, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(0.24, "smooth", {
+                pitch = -18, yaw = 40, drop = 0.4, fore = 0.7, head = 8, headYaw = -34, leftArm = 30, leftSpread = 16, rightArm = 86, rightSpread = -6,
+                leftLeg = -28, rightLeg = 26, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(0.95, "smooth", EMPTY),
+        },
+    },
+    -- The left one comes around wide.
+    KilnHook = { shake = 2.5,
+        wind = {
+            key(0.45, "out", {
+                pitch = -4, yaw = 48, roll = 8, drop = 0.5, head = 4, headYaw = -40, leftArm = 44, leftSpread = 76, rightArm = 46, rightSpread = 2,
+                leftLeg = -18, rightLeg = 18, leftLegSpread = 12, rightLegSpread = 12,
+            }),
+            key(0.86, "smooth", {
+                pitch = -4, yaw = 60, roll = 10, drop = 0.6, head = 4, headYaw = -50, leftArm = 48, leftSpread = 90, rightArm = 48, rightSpread = 0,
+                leftLeg = -21, rightLeg = 21, leftLegSpread = 12, rightLegSpread = 12,
+            }),
+            key(1, "in", {
+                pitch = -12, yaw = 16, roll = 2, drop = 0.6, fore = 0.2, head = 6, headYaw = -14, leftArm = 60, leftSpread = 56, rightArm = 40, rightSpread = 8,
+                leftLeg = -4, rightLeg = 4, leftLegSpread = 12, rightLegSpread = 12,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -20, yaw = -58, roll = -8, drop = 0.6, fore = 0.5, head = 10, headYaw = 46, leftArm = 74, leftSpread = -14, rightArm = 6, rightSpread = 34,
+                leftLeg = 26, rightLeg = -26, leftLegSpread = 12, rightLegSpread = 12,
+            }),
+            key(0.32, "smooth", {
+                pitch = -18, yaw = -62, roll = -9, drop = 0.6, fore = 0.4, head = 10, headYaw = 48, leftArm = 68, leftSpread = -12, rightArm = 8, rightSpread = 32,
+                leftLeg = 25, rightLeg = -25, leftLegSpread = 12, rightLegSpread = 12,
+            }),
+            key(0.9, "smooth", EMPTY),
+        },
+    },
+    -- Both furnaces over its head, then into the floor, down on one knee.
+    KilnErupt = { shake = 3,
+        wind = {
+            key(0.5, "out", {
+                pitch = 14, rise = 0.1, head = -14, leftArm = 142, leftSpread = 22, rightArm = 142, rightSpread = 22, leftLeg = 8, rightLeg = -8,
+                leftLegSpread = 13, rightLegSpread = 13,
+            }),
+            key(0.86, "smooth", {
+                pitch = 19, rise = 0.25, head = -19, leftArm = 160, leftSpread = 26, rightArm = 160, rightSpread = 26, leftLeg = 9, rightLeg = -9,
+                leftLegSpread = 13, rightLegSpread = 13,
+            }),
+            key(1, "in", {
+                pitch = -4, drop = 0.4, head = 0, leftArm = 108, leftSpread = 14, rightArm = 108, rightSpread = 14, leftLeg = 26, rightLeg = -26,
+                leftLegSpread = 11, rightLegSpread = 11,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -46, drop = 1.35, fore = 0.2, head = 26, leftArm = 40, leftSpread = 12, rightArm = 40, rightSpread = 12, leftLeg = 56, rightLeg = -50,
+                leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.38, "smooth", {
+                pitch = -44, drop = 1.35, fore = 0.2, head = 14, leftArm = 38, leftSpread = 12, rightArm = 38, rightSpread = 12, leftLeg = 55, rightLeg = -49,
+                leftLegSpread = 9, rightLegSpread = 9,
+            }),
+            key(0.9, "smooth", EMPTY),
+        },
+    },
+
+    -- Rises with both wings high, folds them and falls on you.
+    MothDive = { shake = 1.5,
+        wind = {
+            key(0.5, "out", { pitch = 18, rise = 1.3, head = -12, leftArm = 14, leftSpread = 96, rightArm = 14, rightSpread = 96, leftLeg = 12, rightLeg = 18 }),
+            key(0.86, "smooth", { pitch = 24, rise = 1.7, head = -18, leftArm = 18, leftSpread = 112, rightArm = 18, rightSpread = 112, leftLeg = 16, rightLeg = 22 }),
+            key(1, "in", { pitch = -14, rise = 1.3, head = 4, leftArm = -8, leftSpread = 72, rightArm = -8, rightSpread = 72, leftLeg = -8, rightLeg = -4 }),
+        },
+        after = {
+            key(0.09, "out", { pitch = -64, rise = 0.3, fore = 0.6, head = 46, leftArm = -46, leftSpread = 14, rightArm = -46, rightSpread = 14, leftLeg = -34, rightLeg = -30 }),
+            key(0.34, "smooth", { pitch = -58, rise = 0.3, fore = 0.5, head = 42, leftArm = -40, leftSpread = 20, rightArm = -40, rightSpread = 20, leftLeg = -30, rightLeg = -26 }),
+            key(0.8, "smooth", EMPTY),
+        },
+    },
+    -- Wraps itself in its wings, then throws them open.
+    MothDust = { shake = 2,
+        wind = {
+            key(0.45, "out", { pitch = -26, rise = 0.2, head = 28, leftArm = 62, leftSpread = -26, rightArm = 62, rightSpread = -26, leftLeg = 22, rightLeg = 28 }),
+            key(0.86, "smooth", { pitch = -32, rise = 0.1, head = 34, leftArm = 74, leftSpread = -34, rightArm = 74, rightSpread = -34, leftLeg = 28, rightLeg = 34 }),
+            key(1, "in", { pitch = -10, rise = 0.5, head = 14, leftArm = 48, leftSpread = 20, rightArm = 48, rightSpread = 20, leftLeg = 8, rightLeg = 12 }),
+        },
+        after = {
+            key(0.09, "out", { pitch = 22, rise = 1, head = -22, leftArm = 8, leftSpread = 108, rightArm = 8, rightSpread = 108, leftLeg = -24, rightLeg = -20 }),
+            key(0.2, "smooth", { pitch = 18, rise = 0.95, head = -18, leftArm = 6, leftSpread = 98, rightArm = 6, rightSpread = 98, leftLeg = -20, rightLeg = -16 }),
+            key(0.52, "smooth", EMPTY),
+        },
+    },
+
+    -- Draws the spear back past its hip. The shield stays up until it thrusts.
+    PhalanxThrust = { shake = 1.5,
+        wind = {
+            key(0.5, "out", {
+                pitch = 5, yaw = -42, drop = 0.3, fore = -0.5, head = -2, headYaw = 36, leftArm = 74, leftSpread = 0, rightArm = -30, rightSpread = 12,
+                wrist = 24, leftLeg = 20, rightLeg = -24, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(0.86, "smooth", {
+                pitch = 7, yaw = -52, drop = 0.4, fore = -0.7, head = -2, headYaw = 44, leftArm = 78, leftSpread = 4, rightArm = -38, rightSpread = 14,
+                wrist = 30, leftLeg = 24, rightLeg = -28, leftLegSpread = 8, rightLegSpread = 8,
+            }),
+            key(1, "in", {
+                pitch = -4, yaw = -14, drop = 0.4, fore = 0.1, head = 2, headYaw = 12, leftArm = 50, leftSpread = 14, rightArm = 14, rightSpread = 8,
+                wrist = -12, leftLeg = 26, rightLeg = -28, leftLegSpread = 7, rightLegSpread = 7,
+            }),
+        },
+        after = {
+            key(0.1, "out", {
+                pitch = -16, yaw = 34, drop = 0.5, fore = 1.1, head = 8, headYaw = -28, leftArm = -14, leftSpread = 40, rightArm = 74, rightSpread = -6,
+                wrist = -58, leftLeg = 34, rightLeg = -38, leftLegSpread = 6, rightLegSpread = 6,
+            }),
+            key(0.28, "smooth", {
+                pitch = -15, yaw = 32, drop = 0.5, fore = 1, head = 8, headYaw = -26, leftArm = -10, leftSpread = 36, rightArm = 72, rightSpread = -6,
+                wrist = -56, leftLeg = 33, rightLeg = -37, leftLegSpread = 6, rightLegSpread = 6,
+            }),
+            key(0.76, "smooth", EMPTY),
+        },
+    },
+    -- Crouches behind both shields and beats them apart.
+    PhalanxBash = { shake = 2.5,
+        wind = {
+            key(0.45, "out", {
+                pitch = -26, yaw = 0, drop = 0.9, head = 20, headYaw = 0, leftArm = 82, leftSpread = -34, rightArm = 74, rightSpread = -34, wrist = 40,
+                leftLeg = 36, rightLeg = -34, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+            key(0.86, "smooth", {
+                pitch = -31, yaw = 0, drop = 1.1, head = 24, headYaw = 0, leftArm = 88, leftSpread = -40, rightArm = 80, rightSpread = -40, wrist = 46,
+                leftLeg = 42, rightLeg = -40, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+            key(1, "in", {
+                pitch = -14, yaw = 0, drop = 0.7, fore = 0.2, head = 10, headYaw = 0, leftArm = 78, leftSpread = -4, rightArm = 72, rightSpread = -4, wrist = 24,
+                leftLeg = 32, rightLeg = -32, leftLegSpread = 10, rightLegSpread = 10,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = 8, yaw = 0, drop = 0.3, fore = 0.7, head = -10, headYaw = 0, leftArm = 60, leftSpread = 84, rightArm = 56, rightSpread = 84, wrist = 0,
+                leftLeg = 26, rightLeg = -30, leftLegSpread = 12, rightLegSpread = 12,
+            }),
+            key(0.26, "smooth", {
+                pitch = 6, yaw = 0, drop = 0.3, fore = 0.6, head = -8, headYaw = 0, leftArm = 56, leftSpread = 78, rightArm = 52, rightSpread = 78, wrist = 0,
+                leftLeg = 24, rightLeg = -28, leftLegSpread = 12, rightLegSpread = 12,
+            }),
+            key(0.76, "smooth", EMPTY),
+        },
+    },
+
+    -- Lifts the pen and strikes the first sign.
+    ScribeVerse = { shake = 1,
+        wind = {
+            key(0.5, "out", {
+                pitch = 5, yaw = -20, roll = -6, head = 0, headYaw = 14, leftArm = 60, leftSpread = -14, rightArm = 116, rightSpread = 34, leftLeg = 6, rightLeg = -10,
+            }),
+            key(0.86, "smooth", {
+                pitch = 7, yaw = -26, roll = -8, head = -3, headYaw = 18, leftArm = 62, leftSpread = -12, rightArm = 126, rightSpread = 42, leftLeg = 8, rightLeg = -12,
+            }),
+            key(1, "in", {
+                pitch = -4, yaw = -4, roll = -2, head = 10, headYaw = 2, leftArm = 56, leftSpread = -16, rightArm = 90, rightSpread = 14, leftLeg = 4, rightLeg = -6,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -18, yaw = 24, roll = 5, fore = 0.2, head = 22, headYaw = -16, leftArm = 46, leftSpread = -22, rightArm = 46, rightSpread = -34,
+                leftLeg = -8, rightLeg = 8,
+            }),
+            key(0.22, "smooth", {
+                pitch = -16, yaw = 22, roll = 4, fore = 0.2, head = 20, headYaw = -14, leftArm = 48, leftSpread = -22, rightArm = 46, rightSpread = -32,
+                leftLeg = -7, rightLeg = 7,
+            }),
+            key(0.56, "smooth", EMPTY),
+        },
+    },
+    -- Back the other way for the second.
+    ScribeVerseAgain = { shake = 1,
+        wind = {
+            key(0.45, "out", {
+                pitch = -4, yaw = 32, roll = 8, head = 10, headYaw = -26, leftArm = 34, leftSpread = 10, rightArm = 84, rightSpread = -46, leftLeg = -12, rightLeg = 10,
+            }),
+            key(0.86, "smooth", {
+                pitch = -4, yaw = 40, roll = 10, head = 10, headYaw = -32, leftArm = 30, leftSpread = 14, rightArm = 90, rightSpread = -56, leftLeg = -14, rightLeg = 12,
+            }),
+            key(1, "in", {
+                pitch = -6, yaw = 8, roll = 2, head = 12, headYaw = -6, leftArm = 42, leftSpread = 0, rightArm = 80, rightSpread = -10, leftLeg = -4, rightLeg = 2,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -8, yaw = -36, roll = -8, fore = 0.2, head = 12, headYaw = 28, leftArm = 60, leftSpread = -28, rightArm = 70, rightSpread = 52,
+                leftLeg = 12, rightLeg = -14,
+            }),
+            key(0.22, "smooth", {
+                pitch = -8, yaw = -32, roll = -7, fore = 0.2, head = 12, headYaw = 26, leftArm = 58, leftSpread = -26, rightArm = 66, rightSpread = 46,
+                leftLeg = 11, rightLeg = -13,
+            }),
+            key(0.56, "smooth", EMPTY),
+        },
+    },
+    -- The page and the pen go up together, and the last sign is stamped.
+    ScribeVerseLast = { shake = 2,
+        wind = {
+            key(0.45, "out", { pitch = 14, rise = 0.25, roll = 0, head = -14, headRoll = 0, leftArm = 118, leftSpread = 24, rightArm = 142, rightSpread = 20, leftLeg = -6, rightLeg = -6 }),
+            key(0.86, "smooth", { pitch = 18, rise = 0.4, roll = 0, head = -20, headRoll = 0, leftArm = 130, leftSpread = 30, rightArm = 156, rightSpread = 24, leftLeg = -8, rightLeg = -8 }),
+            key(1, "in", { pitch = -2, rise = 0, roll = 0, head = 2, headRoll = 0, leftArm = 88, leftSpread = 10, rightArm = 104, rightSpread = 6, leftLeg = 8, rightLeg = -10 }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -42, drop = 0.7, fore = 0.3, roll = 0, head = 30, headRoll = 0, leftArm = 14, leftSpread = 40, rightArm = 24, rightSpread = -10,
+                leftLeg = 30, rightLeg = -34,
+            }),
+            key(0.24, "smooth", {
+                pitch = -38, drop = 0.65, fore = 0.3, roll = 0, head = 28, headRoll = 0, leftArm = 16, leftSpread = 36, rightArm = 24, rightSpread = -10,
+                leftLeg = 28, rightLeg = -32,
+            }),
+            key(0.56, "smooth", EMPTY),
+        },
+    },
+    -- One long stroke: the pen starts far out to the side and ends straight ahead.
+    ScribeLine = { shake = 1.5,
+        wind = {
+            key(0.5, "out", {
+                pitch = -2, yaw = -58, roll = -6, drop = 0.3, head = 6, headYaw = 50, leftArm = 26, leftSpread = 16, rightArm = 66, rightSpread = 62,
+                leftLeg = 18, rightLeg = -20, leftLegSpread = 6, rightLegSpread = 6,
+            }),
+            key(0.86, "smooth", {
+                pitch = -2, yaw = -70, roll = -8, drop = 0.4, head = 6, headYaw = 60, leftArm = 22, leftSpread = 22, rightArm = 70, rightSpread = 76,
+                leftLeg = 21, rightLeg = -23, leftLegSpread = 6, rightLegSpread = 6,
+            }),
+            key(1, "in", {
+                pitch = -6, yaw = -24, roll = -3, drop = 0.3, fore = 0.1, head = 8, headYaw = 20, leftArm = 14, leftSpread = 30, rightArm = 80, rightSpread = 40,
+                leftLeg = 10, rightLeg = -12, leftLegSpread = 6, rightLegSpread = 6,
+            }),
+        },
+        after = {
+            key(0.09, "out", {
+                pitch = -14, yaw = 30, roll = 3, drop = 0.3, fore = 0.8, head = 10, headYaw = -26, leftArm = -26, leftSpread = 44, rightArm = 94, rightSpread = -12,
+                leftLeg = -26, rightLeg = 26, leftLegSpread = 5, rightLegSpread = 5,
+            }),
+            key(0.24, "smooth", {
+                pitch = -13, yaw = 28, roll = 3, drop = 0.3, fore = 0.7, head = 10, headYaw = -24, leftArm = -20, leftSpread = 40, rightArm = 90, rightSpread = -12,
+                leftLeg = -23, rightLeg = 23, leftLegSpread = 5, rightLegSpread = 5,
+            }),
+            key(0.57, "smooth", EMPTY),
+        },
+    },
 }
 
 local GAITS: { [string]: Gait } = {
@@ -574,6 +859,68 @@ local GAITS: { [string]: Gait } = {
         motion.rightSpread += 6 * walk
         motion.leftLeg += -swing * 33 + 6 * walk
         motion.rightLeg += swing * 33 - 6 * walk
+        motion.dim += still * 0.16 * (1 + breath)
+    end },
+    -- Rolls its shoulders over heavy steps, the fists up all the while.
+    KilnReaver = { speed = 8.6, strideStuds = 8, heavy = true, add = function(motion, walk, state, sway)
+        local swing, still = math.sin(state.stride) * walk, 1 - walk
+        local breath, bounce = math.sin(state.time * TAU / 1.9), math.abs(math.sin(state.stride)) * walk
+        motion.pitch += breath * 1.8 * still - 6 * walk
+        motion.yaw += -swing * 9 * sway - 10 * walk
+        motion.headYaw += swing * 6 * sway + 9 * walk
+        motion.roll += swing * 8 * sway
+        motion.drop += 0.08 * (1 + breath) * still + 0.1 * bounce
+        motion.head += 4 * walk
+        motion.leftArm += 5 * breath * still - swing * 9
+        motion.rightArm += -5 * breath * still + swing * 9
+        motion.leftLeg += swing * 30 + 5 * walk
+        motion.rightLeg += -swing * 30 - 5 * walk
+        motion.dim += still * 0.22 * (1 + breath)
+    end },
+    -- Flies: quick, deep wing beats when it moves, slow ones when it hangs in the air.
+    MothVesper = { speed = 16, strideStuds = 9, heavy = false, add = function(motion, walk, state, sway)
+        local still = 1 - walk
+        local slow, fast = math.sin(state.time * TAU / 1.6), math.sin(state.time * TAU / 0.42)
+        local beat = 12 * slow * still + 26 * fast * walk
+        motion.leftSpread += beat + 10 * walk
+        motion.rightSpread += beat + 10 * walk
+        motion.leftArm += -0.3 * beat - 6 * walk
+        motion.rightArm += -0.3 * beat - 6 * walk
+        motion.rise += (-0.1 * slow * still - 0.14 * fast * walk) * sway + 0.15 * walk
+        motion.pitch += 1.6 * slow * still - 20 * walk
+        motion.roll += 7 * math.sin(state.time * TAU / 1.3) * walk * sway
+        motion.head += 14 * walk
+        motion.leftLeg += 1.5 * slow - 14 * walk
+        motion.rightLeg += -1.5 * slow - 14 * walk
+        motion.dim += still * 0.18 * (1 + slow)
+    end },
+    -- Marches: short, even steps and nothing else moves.
+    RelicPhalanx = { speed = 7.4, strideStuds = 6.6, heavy = false, add = function(motion, walk, state, sway)
+        local swing, still = math.sin(state.stride) * walk, 1 - walk
+        local breath, tread = math.sin(state.time * TAU / 3.4), math.abs(math.sin(state.stride)) ^ 4 * walk
+        motion.pitch += breath * 1.3 * still - 5 * walk
+        motion.roll += swing * 1.6 * sway
+        motion.drop += 0.08 * tread
+        motion.head += 3 * walk
+        motion.leftArm += 1.4 * breath * still + 6 * walk - 3 * tread
+        motion.rightArm += 1.4 * breath * still + 3 * tread
+        motion.leftLeg += swing * 24 - 5 * walk
+        motion.rightLeg += -swing * 24 + 5 * walk
+        motion.dim += still * 0.1 * (1 + breath)
+    end },
+    -- Shuffles after its own page. Only the head goes from line to line.
+    CinderScribe = { speed = 8.45, strideStuds = 6.4, heavy = false, add = function(motion, walk, state, sway)
+        local swing, still = math.sin(state.stride) * walk, 1 - walk
+        local breath, reading = math.sin(state.time * TAU / 3.7), math.sin(state.time * TAU / 2.3)
+        motion.pitch += breath * 1.5 * still - 5 * walk
+        motion.roll += swing * 3 * sway
+        motion.yaw += -swing * 4 * sway
+        motion.headYaw += 9 * reading * sway
+        motion.head += 1.5 * breath
+        motion.leftArm += 1.5 * breath * still + 3 * swing
+        motion.rightArm += 3 * reading * still - 3 * swing
+        motion.leftLeg += swing * 22 - 2 * walk
+        motion.rightLeg += -swing * 22 + 3 * walk
         motion.dim += still * 0.16 * (1 + breath)
     end },
 }
