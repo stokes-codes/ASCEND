@@ -158,4 +158,10 @@ for floor = 6, 100 do
     check(not shapes[shape], `{label} is built like floor {shapes[shape]}`)
     shapes[shape] = floor
 end
+-- Lamps are the first thing a weak phone leaves out. The room still has to be readable without them.
+for name, mood in Moods do
+    local r, g, b = table.unpack(mood.ambient)
+    local light = 0.3 * r + 0.59 * g + 0.11 * b
+    check(light >= 87, `{name} is too dark without its lamps: {light}`)
+end
 print(`Room plan checks passed ({count})`)
