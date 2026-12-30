@@ -296,8 +296,10 @@ def _make_set(set_id: str) -> "ArmorSetSpec":
             m.box((0.0, -0.66, 0.16), (1.36, 0.34, 0.96), rot=(0.18, 0.0, 0.0), taper=(0.86, 0.82), mat_idx=1)
         elif set_id == "cinder_knight":
             _inner_helmet(m, mat_idx=0)
-            # Sharp forward-pointed houndskull beak visor
-            m.spike((0.0, -0.58, 0.10), (0.0, -1.62, -0.08), 0.48, segs=4, mat_idx=1)
+            # Wide full-front houndskull visor + dark eye slit framing entire helm face
+            m.box((0.0, -0.74, 0.06), (1.36, 0.34, 0.92), taper=(0.92, 0.88), mat_idx=1)
+            m.wedge((0.0, -1.16, 0.04), 0.38, 1.18, 0.62, 0.82, rot=(-1.5708, 0.0, 0.0), mat_idx=1)
+            m.box((0.0, -0.94, 0.24), (1.16, 0.14, 0.12), mat_idx=2)
             m.box((0.0, 0.18, 0.82), (0.22, 1.18, 0.38), taper=(0.55, 0.85), mat_idx=1)
         elif set_id == "prism_acolyte":
             # Deep swept-back pointed cowl hood (NOT a box helm)
@@ -651,7 +653,7 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
             ts = 0.80 + 0.44 * facet
             ta.extend((_clamp_u8(c_trim[0] * ts + 6), _clamp_u8(c_trim[1] * ts + 6), _clamp_u8(c_trim[2] * ts + 8)))
             # 3) Matte vertical cloth folds (periodic 2*pi pleats)
-            pleat = 0.88 + 0.20 * math.sin(2.0 * math.pi * u * 6.0) + 0.16 * (n - 0.5)
+            pleat = 0.88 + 0.10 * math.sin(2.0 * math.pi * (u * 2.0 + n * 0.35)) + 0.07 * math.sin(2.0 * math.pi * (u * 3.0 - n * 0.25)) + 0.05 * math.cos(2.0 * math.pi * (u * 5.0 + v * 1.0)) + 0.14 * (n - 0.5)
             ca.extend((_clamp_u8(c_cloth[0] * pleat), _clamp_u8(c_cloth[1] * pleat), _clamp_u8(c_cloth[2] * pleat)))
             rv = _clamp_u8(74 + 68 * (1.0 - brush))
             rg.extend((rv, rv, rv))
