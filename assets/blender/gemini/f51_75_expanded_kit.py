@@ -582,11 +582,13 @@ def generate_texture_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]
         ma, mr, ta, tr = bytearray(), bytearray(), bytearray(), bytearray()
         for x in range(size):
             u = x / size
-            n = _fbm(u, v, 8, seed + 43)
-            seam = 1.0 if ((x % 64) < 2 or (y % 48) < 2) else 0.0
-            sh = 0.72 + 0.56 * n - 0.22 * seam
+            n = _fbm(u, v, 6, seed + 43)
+            n2 = _fbm(u, v, 16, seed + 89)
+            # Soft organic fractured basalt-slate grain (no thin 2px grid seams)
+            strata = 0.09 * math.sin((u * 3.0 + v * 4.0 + n * 1.6) * math.pi)
+            sh = 0.72 + 0.58 * n + 0.14 * (n2 - 0.5) + strata
             ma.extend((_clamp_u8(c_slate[0] * sh + 8), _clamp_u8(c_slate[1] * sh + 8), _clamp_u8(c_slate[2] * sh + 10)))
-            rg0 = _clamp_u8(138 + 90 * (1.0 - n) + 22 * seam)
+            rg0 = _clamp_u8(138 + 90 * (1.0 - n) + 26 * (n2 - 0.5))
             mr.extend((rg0, rg0, rg0))
             tick = 1.0 if (((y % 16) < 2) and (x % 32) < 12) else 0.0
             ts = 0.74 + 0.52 * n + 0.16 * tick
