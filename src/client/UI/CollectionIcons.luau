@@ -8,6 +8,8 @@ local shapes: { [string]: Bands } = {
     cinder_edge = {{6,0,2,9},{5,2,1,6},{4,8,6,1},{6,9,1,3},{5,12,3,1}},
     keepers_oath = {{6,0,1,9},{5,2,3,6},{3,8,7,1},{3,7,1,1},{9,7,1,1},{6,9,1,3},{5,12,3,1}},
     hollowfang = {{7,0,2,3,25},{5,2,3,6,12},{4,4,2,1},{4,6,2,1},{3,8,6,1,12},{5,9,1,4}},
+    vaultsplitter = {{3,0,7,3},{4,3,5,3},{5,6,3,3},{3,9,7,1},{6,10,1,3}},
+    crownless = {{6,0,1,2},{5,1,1,7},{7,1,1,7},{2,6,1,3},{4,7,1,2},{8,7,1,2},{10,6,1,3},{2,9,9,1},{6,10,1,3}},
 }
 local function draw(parent: Frame, id: string, armor: boolean)
     local bands = shapes[id] or shapes[if armor then "ashen_guard" else "keepers_oath"]

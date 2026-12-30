@@ -158,9 +158,11 @@ end)
 
 -- Requests from the network
 -- Swords. Joshua, 2026-12-29: "add an option to buy things like swords".
-test("three swords with rising prices and strength", function()
-    local expected = { { "cinder_edge", 120, 0.10 }, { "keepers_oath", 260, 0.20 }, { "hollowfang", 600, 0.35 } }
-    equal(#Gear.swords, 3)
+test("five swords with rising prices and strength, so there is something to save for on every stretch of the tower", function()
+    local expected = {
+        { "cinder_edge", 120, 0.10 }, { "keepers_oath", 260, 0.20 }, { "hollowfang", 600, 0.35 }, { "vaultsplitter", 1100, 0.55 }, { "crownless", 1700, 0.80 },
+    }
+    equal(#Gear.swords, 5)
     for index, row in expected do
         local sword = Gear.swords[index]
         equal(sword.id, row[1])
@@ -206,7 +208,8 @@ test("the starter sword goes dull above Floor 5, and every better sword lasts lo
         { nil, 1, 1 }, { nil, 5, 1 }, { nil, 6, 0.95 }, { nil, 10, 0.75 }, { nil, 17, 0.40 }, { nil, 100, 0.40 },
         { "cinder_edge", 12, 1 }, { "cinder_edge", 13, 0.95 }, { "cinder_edge", 24, 0.40 },
         { "keepers_oath", 25, 1 }, { "keepers_oath", 30, 0.75 }, { "keepers_oath", 60, 0.40 },
-        { "hollowfang", 26, 1 }, { "hollowfang", 100, 1 },
+        { "hollowfang", 45, 1 }, { "hollowfang", 50, 0.75 }, { "hollowfang", 100, 0.40 },
+        { "vaultsplitter", 70, 1 }, { "vaultsplitter", 80, 0.50 }, { "crownless", 71, 1 }, { "crownless", 100, 1 },
     } :: { any } do
         near(Gear.keenness(row[1], row[2]), row[3], `{row[1] or "starter"} on Floor {row[2]}`)
     end
@@ -228,7 +231,7 @@ test("the Gold of a first climb pays for each sword before the one before it is 
     local Tower = require("../src/server/Tower/Tuning") :: any
     local gold, spent, held, worst = 0, 0, nil :: string?, 1
     local nextSword = 1
-    for floor = 1, 40 do
+    for floor = 1, 100 do
         worst = math.min(worst, Gear.keenness(held, floor))
         gold += Tower.floorAt(floor).gold
         while Gear.swords[nextSword] and gold - spent >= Gear.swords[nextSword].price do
@@ -237,7 +240,7 @@ test("the Gold of a first climb pays for each sword before the one before it is 
             nextSword += 1
         end
     end
-    equal(held, "hollowfang")
+    equal(held, "crownless")
     assert(worst >= 0.85, `somebody who buys swords gets as low as {worst}`)
 end)
 test("only a well formed request is read", function()

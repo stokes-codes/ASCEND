@@ -61,6 +61,15 @@ local function swordCard(sword: Sword, view: View): Card
     return result
 end
 
+-- The first of the three swords the shop shows: the best one owned, so that what comes next stands beside it.
+local function shelf(swords: { any }, owned: { [string]: boolean }): number
+    local best = 1
+    for index, sword in swords do
+        best = if owned[sword.id] then index else best
+    end
+    return math.clamp(best, 1, math.max(#swords - 2, 1))
+end
+
 type PowerView = { powerId: string?, level: number, pending: string? }
 
 type Trial = { count: number, word: string, line: string }
@@ -145,5 +154,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, dullNote = dullNote, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+    shelf = shelf, card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, dullNote = dullNote, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

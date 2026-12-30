@@ -1,5 +1,5 @@
 --!strict
--- The shop: one page with three chests and their armor, one with three swords and one with the three powers. A card has a picture, what it does
+-- The shop: one page with three chests and their armor, one with three of the swords and one with the three powers. A card has a picture, what it does
 -- and one button.
 -- It only draws and reports presses. GearState decides what a card says and GearLayout where everything goes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -208,6 +208,12 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
 
     local collection = CollectionView.new(panel, function(id) onAction("Wear", id) end)
     local browsing = false
+    -- The swords stand on a shelf that moves on as the player buys them.
+    local firstSword = 1
+    local function placeOf(card: any): number?
+        local place = card.button.LayoutOrder - (if card.sword then firstSword - 1 else 0)
+        return if place >= 1 and place <= #Gear.chests then place else nil
+    end
     local skillsVisible = false
     local heading = text(panel, "CollectionTitle", 14, "lilac", true)
     heading.Text = "Equipment collection"
@@ -221,7 +227,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         updateMessage()
         local down = close
         for _, card in cards do
-            card.frame.Visible = not browsing and card.page == next
+            card.frame.Visible = not browsing and card.page == next and placeOf(card) ~= nil
             if card.frame.Visible and down == close then down = card.button end
         end
         local active = if next == "Swords" then 2 else 1
@@ -294,7 +300,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         message.TextSize = if small then 11 else 13
         message.TextXAlignment = Enum.TextXAlignment.Right
         for _, card in cards do
-            put(card.frame, layout.cards[card.button.LayoutOrder])
+            put(card.frame, layout.cards[placeOf(card) or 1])
             put(card.picture, layout.inside.picture)
             if card.skills then
                 put(card.skills, layout.inside.picture)
@@ -327,6 +333,12 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         tabs[3].Visible = skillsVisible and not browsing
         if not skillsVisible and page == "Powers" then turnTo("Armor") end
         updateMessage()
+        local first = GearState.shelf(Gear.swords, shown.owned)
+        if first ~= firstSword then
+            firstSword = first
+            resize()
+            turnTo(page)
+        end
         for _, card in cards do
             local state = if card.chest then GearState.card(card.chest, shown)
                 elseif card.sword then GearState.swordCard(card.sword, shown)

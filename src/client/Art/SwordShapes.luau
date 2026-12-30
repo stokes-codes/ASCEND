@@ -1,5 +1,5 @@
 --!strict
--- The three swords as plain boxes, in studs. The hand holds the sword at zero and the blade goes up along Y.
+-- The swords as plain boxes, in studs. The hand holds the sword at zero and the blade goes up along Y.
 -- Stand-ins until Gemini's models may be uploaded. Never the yellow of an enemy warning.
 -- One box: x, y, z, width (thin), height, depth (the cutting edge looks along -Z), paint, tilt in degrees.
 export type Box = { any }
@@ -50,6 +50,30 @@ local shapes: { [string]: Shape } = {
     }, {
         grip = paint(30, 27, 38, "Fabric"), trim = paint(90, 85, 104, "Metal"),
         blade = paint(46, 42, 58, "Metal"), glow = paint(120, 160, 255, "Neon"),
+    }),
+    -- A slab of dressed stone that gets wider towards the end, like a keystone, with light in its seams.
+    vaultsplitter = shape({
+        { 0, 0, 0, 0.24, 1.5, 0.24, "grip" }, { 0, -0.88, 0, 0.4, 0.34, 0.46, "trim" }, { 0, -0.88, 0, 0.44, 0.1, 0.5, "glow" },
+        { 0, 0.86, 0, 0.36, 0.3, 1.3, "trim" }, { 0, 1.06, 0.56, 0.3, 0.42, 0.22, "trim", -14 }, { 0, 1.06, -0.56, 0.3, 0.42, 0.22, "trim", 14 },
+        { 0, 1.62, 0, 0.2, 1.2, 0.62, "blade" }, { 0, 2.24, 0, 0.23, 0.08, 0.66, "glow" },
+        { 0, 2.82, 0, 0.2, 1.1, 0.76, "blade" }, { 0, 3.4, 0, 0.23, 0.08, 0.8, "glow" },
+        { 0, 3.96, 0, 0.2, 1.06, 0.92, "blade" }, { 0, 3, -0.43, 0.1, 2.9, 0.1, "trim", -3 },
+        { 0, 4.52, 0.2, 0.16, 0.3, 0.44, "blade", 28 }, { 0, 4.52, -0.2, 0.16, 0.3, 0.44, "blade", -28 },
+    }, {
+        grip = paint(38, 42, 54, "Fabric"), trim = paint(120, 132, 150, "Metal"),
+        blade = paint(64, 72, 88, "Slate"), glow = paint(64, 200, 255, "Neon"),
+    }),
+    -- Tall, thin and pale. Its guard is a crown somebody broke in two, and the middle of the blade is open and lit.
+    crownless = shape({
+        { 0, 0, 0, 0.18, 1.5, 0.2, "grip" }, { 0, -0.86, 0, 0.26, 0.26, 0.26, "glow", 45 }, { 0, -0.7, 0, 0.28, 0.1, 0.34, "trim" },
+        { 0, 0.84, 0, 0.3, 0.16, 1.5, "trim" },
+        { 0, 1.16, 0.7, 0.16, 0.6, 0.16, "trim", 10 }, { 0, 1.08, 0.44, 0.16, 0.42, 0.14, "trim", 4 },
+        { 0, 1.16, -0.7, 0.16, 0.6, 0.16, "trim", -10 }, { 0, 1.08, -0.44, 0.16, 0.42, 0.14, "trim", -4 },
+        { 0, 2.5, 0.17, 0.11, 3.2, 0.16, "blade" }, { 0, 2.5, -0.17, 0.11, 3.2, 0.16, "blade" }, { 0, 2.4, 0, 0.07, 2.9, 0.14, "glow" },
+        { 0, 4.28, 0, 0.11, 0.6, 0.42, "blade" }, { 0, 4.62, 0, 0.1, 0.42, 0.42, "blade", 45 }, { 0, 4.86, 0, 0.08, 0.4, 0.16, "blade" },
+    }, {
+        grip = paint(46, 30, 42, "Fabric"), trim = paint(112, 104, 126, "Metal"),
+        blade = paint(222, 218, 232, "Metal"), glow = paint(255, 60, 150, "Neon"),
     }),
 }
 

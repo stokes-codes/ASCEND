@@ -69,6 +69,14 @@ test("nothing can be pressed while an answer is on its way", function()
     equal(GearState.card(Gear.chests[2], view({ gold = 500, pending = "cinder-cache" })).action, nil, "the other chest")
 end)
 -- Swords
+test("the shop shows three swords: the best one you own and what comes after it", function()
+    local count = #Gear.swords
+    equal(GearState.shelf(Gear.swords, {}), 1)
+    equal(GearState.shelf(Gear.swords, { cinder_edge = true }), 1)
+    equal(GearState.shelf(Gear.swords, { cinder_edge = true, keepers_oath = true }), 2)
+    equal(GearState.shelf(Gear.swords, { keepers_oath = true, ashen_guard = true }), 2, "armor is no sword")
+    equal(GearState.shelf(Gear.swords, { [Gear.swords[count].id] = true }), count - 2, "never fewer than three")
+end)
 test("a sword is bought, taken in hand and shown as held", function()
     local sword = { id = "cinder_edge", price = 120, power = 0.10 }
     local function hold(change: any): any
