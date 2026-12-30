@@ -1,0 +1,470 @@
+--!strict
+-- Three players on one server who do random things: start runs, press every key, walk, die, fall out of the world, shop, skip,
+-- leave and come back. Payments fail now and then. Everything here is the real server code but the enemies' heads and the world:
+-- combat, tower, Gold, XP, shop and powers. No Roblox instances.
+-- After every step the books are checked: health and mana in range, every won floor paid once, no Gold from nowhere, no arena
+-- or fight without a run, and no run that never ends.
+-- Run: luau tests/random_server.luau   (more: -a 200)
+local ActionRequest = require("../src/server/Combat/ActionRequest") :: any
+local CombatService = require("../src/server/Combat/CombatService") :: any
+local DataService = require("../src/server/Data/DataService") :: any
+local EconomyService = require("../src/server/Economy/EconomyService") :: any
+local EnemyService = require("../src/server/Enemies/EnemyService") :: any
+local Gear = require("../src/shared/Gear") :: any
+local GearService = require("../src/server/Progression/GearService") :: any
+local ProgressionService = require("../src/server/Progression/ProgressionService") :: any
+local Skills = require("../src/shared/Skills") :: any
+local StarterPower = require("../src/server/Powers/StarterPower") :: any
+local TowerService = require("../src/server/Tower/TowerService") :: any
+local TowerTuning = require("../src/server/Tower/Tuning") :: any
+local Trials = require("../src/shared/Trials") :: any
+
+local STEP, SECONDS, TOP = 1 / 20, 240, 100
+local GAMES = tonumber((...)) or 12
+local HOLDERS = { "ada", "bo", "cy" }
+
+local function dice(seed: number): (number, number) -> number
+    local state = seed * 7919 % 2147483646 + 1
+    return function(low: number, high: number): number
+        state = state * 48271 % 2147483647
+        return low + (high - low) * state / 2147483647
+    end
+end
+
+local seen: { [string]: number } = {}
+local function note(what: string)
+    seen[what] = (seen[what] or 0) + 1
+end
+
+local function play(seed: number)
+    local random = dice(seed)
+    local function chance(share: number): boolean
+        return random(0, 1) < share
+    end
+    local function pick(list: { any }): any
+        return list[math.min(math.floor(random(0, 1) * #list) + 1, #list)]
+    end
+    local now = 1000
+    local store = DataService.new()
+    local economy, progression = EconomyService.new(store.applyGrant), ProgressionService.new(store.applyGrant)
+    -- What the books have to say, by UserId. Kept apart from the code under test.
+    local earned: { [number]: number }, spent: { [number]: number } = {}, {}
+    local owed: { [string]: any }, paid: { [string]: boolean } = {}, {}
+    local arenas: { [string]: boolean }, fights: { [string]: boolean } = {}, {}
+    local poses: { [any]: any }, online: { [string]: any } = {}, {}
+    local revisions: { [any]: number } = {}
+    local shown: { [any]: any } = {}
+    local problem = ""
+    local function wrong(text: string)
+        if problem == "" then
+            problem = string.format("game %d at %.2f s: %s", seed, now - 1000, text)
+        end
+    end
+
+    local combat, tower, gear, power, enemies
+    local bodies: { [string]: vector } = {}
+    enemies = EnemyService.new({
+        now = function() return now end,
+        getPose = function(id: string)
+            return if bodies[id] then { position = bodies[id], facing = vector.create(0, 0, 1) } else nil
+        end,
+        getSpawnPoints = function()
+            local points = {}
+            for index = 1, 8 do
+                points[index] = vector.create(index * 6 - 27, 3, -16)
+            end
+            return points
+        end,
+        isPathClear = function() return true end, isSightClear = function() return true end, hasFloor = function() return true end,
+        hasRoom = function() return true end,
+        chase = function(id: string, goal: vector, speed: number)
+            local way = goal - bodies[id]
+            local far = vector.magnitude(way)
+            bodies[id] += if far > 0.1 then way * math.min(speed * STEP / far, 1) else vector.zero
+        end,
+        halt = function() end, face = function() end, lunge = function() end, pose = function() end, ring = function() end, moveRing = function() end,
+        scar = function() end, bolt = function() end, drop = function() end, shades = function() end, order = function() end, aura = function() end,
+        burst = function() end, mark = function() end,
+        warp = function(id: string, at: vector) bodies[id] = at end,
+        spawnBody = function(id: string, _kind: string, at: vector) bodies[id] = at end,
+        removeBody = function(id: string) bodies[id] = nil end,
+    }, {
+        getTargetPosition = function(id: string)
+            local player = combat.GetEncounterPlayer(id)
+            local pose = if player then poses[player] else nil
+            return if pose then pose.position else nil
+        end,
+        hasTargetActed = function(id: string) return combat.HasActed(id) end,
+        hitTarget = function(id: string, amount: number, source: string, canParry: boolean)
+            local player = combat.GetEncounterPlayer(id)
+            if player then
+                combat.ApplyIncomingDamage(player, amount, source, canParry)
+            end
+        end,
+        onTell = function() end,
+        onCleared = function(id: string) tower.OnEncounterCleared(id) end,
+    })
+    local function levelOf(player: any): number
+        return store.service.GetProfile(player).level
+    end
+    gear = GearService.new({
+        catalog = Gear, getProfile = store.service.GetProfile, applyGrant = store.applyGrant,
+        isShopOpen = function(player: any) return tower.IsShopOpen(player) end,
+        getFloor = function(player: any) return tower.FloorOf(player) end,
+    })
+    power = StarterPower.new({ level = levelOf, isInRun = function(player: any) return tower.IsInRun(player) end, trials = Trials, onTrial = function() end })
+    combat = CombatService.new({
+        now = function() return now end,
+        getPose = function(player: any) return poses[player] end,
+        getPing = function() return random(0, 0.2) end,
+        dash = function(player: any, way: vector, distance: number)
+            local pose = poses[player]
+            if pose then
+                poses[player] = { position = pose.position + way * distance, facing = pose.facing }
+            end
+        end,
+        setMoveMultiplier = function(player: any, share: number)
+            if not (share >= 0 and share <= 3) then
+                wrong(`{player.name} walks at {share}`)
+            end
+        end,
+        -- The body comes a moment later, as in the game.
+        spawnCharacter = function(player: any) poses[player], player.place, player.bodyAt = nil, "home", now + random(0, 0.6) end,
+        getLevel = levelOf, getBoost = function(player: any) return gear.GetBoost(player) end,
+        getSkills = function(player: any) return Skills.open(power.GetPower(player), levelOf(player)) end,
+        onDeed = power.Deed,
+    }, {
+        getTargets = enemies.Enemies.getTargets, stagger = enemies.Enemies.stagger, slow = enemies.Enemies.slow,
+        -- Strong enough to get somewhere.
+        damage = function(id: string, amount: number, from: vector?) return enemies.Enemies.damage(id, amount * 4, from) end,
+    }, function(player: any, id: string) tower.OnPlayerDefeated(player, id) end)
+
+    local runIds = 0
+    tower = TowerService.new({
+        now = function() return now end,
+        newRunId = function()
+            runIds += 1
+            return "run" .. runIds
+        end,
+        newSeed = function() return math.floor(random(1, 1e6)) end,
+        openArena = function(id: string)
+            if arenas[id] then
+                wrong(`arena {id} is open already`)
+            end
+            arenas[id] = true
+        end,
+        enterArena = function(player: any, id: string): boolean
+            if not poses[player] or chance(0.02) then
+                note("not loaded")
+                return false
+            end
+            poses[player] = { position = vector.create(0, 3, 20), facing = vector.create(0, 0, -1) }
+            player.place = id
+            return true
+        end,
+        closeArena = function(id: string) arenas[id] = nil end,
+        openGate = function(id: string)
+            if not arenas[id] then
+                wrong(`a gate in {id}, which is closed`)
+            end
+        end,
+        -- As TowerRuntime: a new body stands in the Sanctuary, and the one that came in is gone.
+        checkGate = function(player: any, id: string)
+            return if not poses[player] or player.place ~= id then "Gone" elseif chance(0.05) then "Through" else "Waiting"
+        end,
+        crossGate = function() note("gate") end,
+    }, {
+        combat = combat,
+        enemies = {
+            SpawnEncounter = function(id: string, floor: number, number: number)
+                local result = enemies.SpawnEncounter(id, floor, number)
+                fights[id] = result.ok or nil
+                return result
+            end,
+            ClearEncounter = function(id: string)
+                fights[id] = nil
+                enemies.ClearEncounter(id)
+            end,
+        },
+        getSnapshots = enemies.GetSnapshots, getPower = power.GetPower, getLevel = levelOf,
+        grantEncounterRewards = function(player: any, id: string, xp: number, gold: number): any
+            local what = random(0, 1)
+            if what < 0.1 then
+                error("the store is away")
+            elseif what < 0.2 then
+                return { ok = false, reason = "Unavailable" }
+            end
+            local first = progression.GrantExperience(player, xp, id)
+            if what < 0.3 then
+                -- XP arrived, Gold did not.
+                return { ok = false, reason = "Unavailable" }
+            end
+            local second = economy.GrantGold(player, gold, id)
+            local isNew = second.ok
+            if isNew then
+                if paid[id] then
+                    wrong(`{id} is paid twice`)
+                end
+                paid[id], owed[id] = true, nil
+                earned[player.UserId] = (earned[player.UserId] or 0) + gold
+            end
+            if what < 0.35 then
+                error("the answer got lost")
+            end
+            return if isNew then second elseif first.ok then { ok = true } else second
+        end,
+        onRunChanged = function(player: any, snapshot: any)
+            if snapshot.revision <= (revisions[player] or 0) then
+                wrong(`revision {snapshot.revision} after {revisions[player]}`)
+            end
+            revisions[player] = snapshot.revision
+            local before = shown[player]
+            if snapshot.phase == "Cleared" and (not before or before.phase ~= "Cleared") then
+                note("cleared")
+                owed[snapshot.encounterId] = { id = snapshot.encounterId, at = now }
+            elseif snapshot.phase == "Defeat" and (not before or before.phase ~= "Defeat") then
+                note("defeat")
+            end
+            shown[player] = snapshot
+        end,
+        onReturned = function(player: any) shown[player] = nil end,
+        onGrantFailed = function() note("payment failed") end,
+    }, TOP)
+
+    local function join(name: string)
+        -- The same person, in a new Player object.
+        local player: any = { name = name, UserId = table.find(HOLDERS, name), bodyAt = nil, since = now }
+        online[name] = player
+        combat.SpawnPlayer(player)
+    end
+    for _, name in HOLDERS do
+        join(name)
+    end
+
+    local actions = { "Basic", "Basic", "Basic", "Dodge", "Parry", "Block", "Skill1", "Skill2", "Skill3", "Ultimate" }
+    local aims: { any } = { vector.create(0, 0, -1), vector.zero, vector.create(1, 0, 1), vector.create(0, 1, 0), vector.create(0 / 0, 0, 0), vector.create(math.huge, 0, 0), "north", 5 }
+    local offers: { string } = { "nothing", "" }
+    for _, list in { Gear.chests, Gear.swords } do
+        for _, offer in list do
+            table.insert(offers, offer.id)
+        end
+    end
+    local wearable = table.clone(offers)
+    for id in Gear.armor do
+        table.insert(wearable, id)
+    end
+    local function buy(player: any)
+        local before = store.service.GetProfile(player).gold
+        local id = pick(offers)
+        local result = gear.Buy(player, id)
+        local offer = Gear.swordById(id) or Gear.chestById(id)
+        local after = store.service.GetProfile(player).gold
+        if result.ok then
+            note("bought")
+            spent[player.UserId] = (spent[player.UserId] or 0) + offer.price
+            if before - after ~= offer.price or not tower.IsShopOpen(player) then
+                wrong(`{id} cost {before - after}`)
+            end
+        elseif before ~= after then
+            wrong(`{id} was refused and cost {before - after}`)
+        end
+    end
+    local function act(player: any)
+        local pose = poses[player]
+        local payload: any = { actionId = if chance(0.97) then pick(actions) else pick({ "Fly", 3, false }), aim = if chance(0.9) then aims[1] else pick(aims) }
+        if payload.actionId == "Block" and chance(0.5) then
+            payload.released = true
+        elseif chance(0.02) then
+            payload.extra = 1
+        end
+        local parsed = ActionRequest.parse(payload, if pose then pose.facing else nil)
+        if parsed.ok then
+            local result = combat.HandleAction(player, parsed.request)
+            note(if result.ok then "action" else "refused")
+        end
+    end
+
+    local function one(player: any)
+        local name = player.name
+        if player.bodyAt and now >= player.bodyAt then
+            player.bodyAt = nil
+            poses[player] = { position = vector.create(0, 3, 200), facing = vector.create(0, 0, -1) }
+        end
+        local fighting = combat.IsFighting(player)
+        if fighting and poses[player] then
+            -- Near the first enemy, looking at it.
+            local snapshot = shown[player]
+            for _, target in enemies.Enemies.getTargets(if snapshot then snapshot.encounterId else "") do
+                local way = target.position - poses[player].position
+                local far = vector.magnitude(way)
+                if far > 0.5 then
+                    local look = vector.normalize(vector.create(way.x, 0, way.z + 1e-6))
+                    poses[player] = { position = poses[player].position + (if far > 5 then look * 0.8 else vector.zero), facing = look }
+                    aims[1] = look
+                end
+                break
+            end
+        end
+        if chance(if fighting then 0.35 else 0.05) then
+            act(player)
+        end
+        if chance(0.06) then
+            tower.BeginRun(player, if chance(0.95) then "Solo" else pick({ "Duo", 5 }))
+        end
+        if chance(0.03) then
+            power.ChoosePower(player, pick({ "Flame", "Lightning", "Frost", "Moon" }))
+        end
+        if chance(0.05) then
+            buy(player)
+        end
+        if chance(0.03) then
+            gear.Wear(player, pick(wearable))
+        end
+        if chance(0.03) then
+            tower.Browse(player, chance(0.4))
+        end
+        if chance(0.01) then
+            local snapshot = shown[player]
+            tower.SkipReturn(player, if snapshot and chance(0.8) then snapshot.runId else pick({ "run0", 7 }))
+        end
+        if chance(0.01) then
+            local snapshot = shown[player]
+            tower.CompleteFloor(player, if snapshot then snapshot.encounterId else "run1:none")
+        end
+        if chance(0.01) then
+            tower.Publish(player)
+        end
+        if poses[player] and chance(if fighting then 0.0004 elseif player.place ~= "home" then 0.006 else 0.00002) then
+            note("fell")
+            poses[player] = nil
+            combat.HandleCharacterLost(player)
+        elseif chance(0.0007) then
+            note("left")
+            online[name], poses[player], shown[player] = nil, nil, nil
+            tower.HandlePlayerLeaving(player)
+            combat.CleanupPlayer(player)
+            player.gone = now
+        end
+    end
+
+    local inPhase: { [any]: { key: string, since: number } } = {}
+    local function check()
+        local running, fighting = 0, 0
+        for name, player in online do
+            local state = combat.GetCombatState(player)
+            if not state then
+                wrong(`{name} has no state`)
+                return
+            elseif not (state.health >= 0 and state.health <= state.maxHealth and state.health % 0.5 == 0) then
+                wrong(`{name} has {state.health} of {state.maxHealth} health`)
+            elseif not (state.mana >= 0 and state.mana <= state.maxMana + 1e-6) then
+                wrong(`{name} has {state.mana} of {state.maxMana} mana`)
+            end
+            local inRun = tower.IsInRun(player)
+            running += if inRun then 1 else 0
+            local snapshot = shown[player]
+            if inRun ~= (snapshot ~= nil) then
+                wrong(`{name}: in a run {inRun}, but the screen says {snapshot and snapshot.phase}`)
+            end
+            if snapshot and (snapshot.phase == "Combat" or snapshot.phase == "Boss") then
+                fighting += 1
+                if not fights[snapshot.encounterId] or not combat.IsFighting(player) then
+                    wrong(`{name} is in {snapshot.encounterId} without a fight`)
+                end
+            elseif combat.IsFighting(player) then
+                wrong(`{name} still fights after {snapshot and snapshot.phase}`)
+            end
+            -- Nobody stays in one phase for ever.
+            local key = if snapshot then `{snapshot.encounterId} {snapshot.phase}` else "home"
+            local known = inPhase[player]
+            if not known or known.key ~= key then
+                inPhase[player] = { key = key, since = now }
+            elseif snapshot and now - known.since > 60 then
+                wrong(`{name} is stuck in {key}`)
+            end
+        end
+        for id in arenas do
+            running -= 1
+        end
+        if running ~= 0 then
+            wrong(`{-running} arenas too many`)
+        end
+        for id in fights do
+            fighting -= 1
+        end
+        if fighting ~= 0 then
+            wrong(`{-fighting} fights too many`)
+        end
+        for _, userId in { 1, 2, 3 } do
+            local profile = store.service.GetProfile({ UserId = userId })
+            local due = (earned[userId] or 0) - (spent[userId] or 0)
+            if profile.gold ~= due or profile.gold < 0 then
+                wrong(`player {userId} has {profile.gold} Gold, not {due}`)
+            elseif profile.level < 1 or profile.level > 100 or profile.xp < 0 then
+                wrong(`player {userId} is level {profile.level} with {profile.xp} XP`)
+            end
+        end
+    end
+
+    while now - 1000 < SECONDS and problem == "" do
+        now += STEP
+        local ran, err = xpcall(function()
+            for _, name in HOLDERS do
+                local player = online[name]
+                if player then
+                    one(player)
+                elseif chance(0.02) then
+                    note("joined again")
+                    join(name)
+                end
+            end
+            enemies.Step()
+            combat.Step()
+            tower.Step()
+            check()
+            return nil
+        end, function(message: any) return tostring(message) .. "\n" .. debug.traceback() end)
+        if not ran then
+            wrong(err :: any)
+        end
+    end
+    -- Everybody goes home. What was won is still paid.
+    for name, player in table.clone(online) do
+        tower.HandlePlayerLeaving(player)
+        combat.CleanupPlayer(player)
+        online[name] = nil
+    end
+    for _ = 1, 400 do
+        now += 1
+        tower.Step()
+    end
+    if problem == "" and (next(arenas) or next(fights) or next(bodies)) then
+        wrong("something is left behind")
+    elseif problem == "" and next(owed) then
+        wrong(`never paid: {next(owed)}`)
+    end
+    if problem ~= "" then
+        error(problem, 0)
+    end
+end
+
+local failures: { string } = {}
+for seed = 1, GAMES do
+    local ok, err = pcall(play, seed)
+    if not ok then
+        table.insert(failures, tostring(err))
+    end
+end
+if #failures > 0 then
+    error(`{#failures} of {GAMES} random games went wrong:\n{table.concat(failures, "\n")}`, 0)
+end
+for _, what in { "action", "bought", "cleared", "defeat", "fell", "gate", "joined again", "left", "not loaded", "payment failed" } do
+    assert(seen[what], `nobody ever: {what}`)
+end
+if (...) then
+    for what, times in seen do
+        print(what, times)
+    end
+end
+assert(TowerTuning.lastFloor == 1, "the game itself still ends after Floor 1")
+print(`Random server games passed: {GAMES}`)

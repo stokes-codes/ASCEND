@@ -29,7 +29,7 @@ export type World = {
     enterArena: (player: Player, encounterId: string) -> boolean,
     closeArena: (encounterId: string) -> (),
     openGate: (encounterId: string, floor: number) -> (),
-    -- "Gone" when the character died or is missing.
+    -- "Gone" when the character that came in died, is missing or was replaced.
     checkGate: (player: Player, encounterId: string) -> "Waiting" | "Through" | "Gone",
     -- The player has stepped in and leaves this floor in `seconds`.
     crossGate: (encounterId: string, seconds: number) -> (),

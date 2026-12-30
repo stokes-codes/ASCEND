@@ -55,7 +55,11 @@ export type Runtime = {
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
-type Slot = { index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3?, gateModel: Model? }
+type Slot = {
+    index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3?, gateModel: Model?,
+    -- The body that was brought in. Another one of the same player stands in the Sanctuary.
+    visitor: Model?,
+}
 
 local function getLiving(player: Player): (Model?, BasePart?)
     local character = player.Character
@@ -110,7 +114,9 @@ local function create(hooks: Hooks): Runtime
             if not character then
                 return false
             end
-            character:PivotTo(slots[encounterId].arena.entrance)
+            local slot = slots[encounterId]
+            character:PivotTo(slot.arena.entrance)
+            slot.visitor = character
             return true
         end,
         openGate = function(encounterId: string, floor: number)
@@ -129,7 +135,8 @@ local function create(hooks: Hooks): Runtime
         checkGate = function(player: Player, encounterId: string): "Waiting" | "Through" | "Gone"
             local character, root = getLiving(player)
             local gate = slots[encounterId].gate
-            if not character or not root then
+            -- Whoever resets their character after a win gets the next one in the Sanctuary, where no gate can be reached.
+            if not character or not root or character ~= slots[encounterId].visitor then
                 return "Gone"
             end
             local offset = if gate then root.Position - gate else nil
