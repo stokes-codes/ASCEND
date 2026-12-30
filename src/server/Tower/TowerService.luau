@@ -84,6 +84,8 @@ type Run = {
     gateOpen: boolean,
     -- When a player who stepped into the gate arrives on the next floor.
     crossesAt: number?,
+    -- The player is in the shop, so the timer to the next floor waits.
+    browsing: boolean,
     enemies: { EnemySnapshot },
     -- Set by a win.
     reward: Reward?,
@@ -215,6 +217,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             known[run.floor] = true
             climbed[player] = known
             run.floor, run.encounterId, run.phase, run.reward = floor, encounterId, "Combat", nil
+            run.browsing = false
             publish(player, run)
             return
         end
@@ -231,6 +234,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         elseif not run.gateOpen and not (climbed[player] and climbed[player][run.floor]) then
             run.gateOpen = true
             world.openGate(run.encounterId, run.floor)
+        elseif not run.gateOpen and run.browsing then
+            return
         end
         local gate = if run.gateOpen then world.checkGate(player, run.encounterId) else "Through"
         local crossesAt = run.crossesAt
@@ -307,6 +312,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             goesHome = false,
             gateOpen = false,
             crossesAt = nil,
+            browsing = false,
             enemies = {},
             reward = nil,
         }
@@ -382,6 +388,32 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
 
     function service.IsInRun(player: Player): boolean
         return runs[player] ~= nil
+    end
+
+    -- Between two floors: won, not on the way home and not in the gate.
+    local function isBetween(run: Run): boolean
+        return run.phase == "Cleared" and not run.goesHome and not run.crossesAt
+    end
+
+    function service.IsShopOpen(player: Player): boolean
+        local run = runs[player]
+        return not run or isBetween(run)
+    end
+
+    function service.FloorOf(player: Player): number?
+        local run = runs[player]
+        return if run then run.floor else nil
+    end
+
+    -- The player opened or closed the shop. A gate already waits as long as they like, so only the timer needs this.
+    function service.Browse(player: Player, open: boolean)
+        local run = runs[player]
+        if not run or not isBetween(run) then
+            return
+        elseif run.browsing and not open then
+            run.leavesAt = math.max(run.leavesAt, world.now() + Tuning.afterShop)
+        end
+        run.browsing = open
     end
 
     function service.Step()

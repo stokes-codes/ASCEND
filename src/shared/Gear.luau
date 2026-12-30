@@ -11,11 +11,16 @@ export type Armor = {
     protection: number,
     power: number,
 }
-export type Sword = { id: string, name: string, line: string, price: number, power: number }
-export type Boost = { dealt: number, taken: number }
+export type Sword = { id: string, name: string, line: string, price: number, power: number, sharpTo: number }
+-- `blade` is only for the sword itself, not for skills.
+export type Boost = { dealt: number, taken: number, blade: number }
 
 local LEVEL_POWER = 0.03
 local LAST_LEVEL = 100
+-- Joshua, 2026-12-30: the first sword does less to higher enemies, so players want armor and swords. Every sword is sharp up
+-- to a floor and loses a share of its damage on each one above. The Gold of a first climb pays for each in time. Provisional.
+local STARTER_SHARP_TO = 5
+local DULL_PER_FLOOR, DULL_LEAST = 0.05, 0.40
 
 local chests: { Chest } = {
     { id = "cinder-cache", name = "Cinder Cache", price = 80, armorId = "ashen_guard" },
@@ -40,9 +45,9 @@ local armor: { [string]: Armor } = {
 
 -- Bought as they are, without a chest. Names are provisional too.
 local swords: { Sword } = {
-    { id = "cinder_edge", name = "Cinder Edge", line = "Still warm from the first floor.", price = 120, power = 0.10 },
-    { id = "keepers_oath", name = "Keeper's Oath", line = "Carried by those who guard the gate.", price = 260, power = 0.20 },
-    { id = "hollowfang", name = "Hollowfang", line = "It remembers every Stalker it cut.", price = 600, power = 0.35 },
+    { id = "cinder_edge", name = "Cinder Edge", line = "Still warm from the first floor.", price = 120, power = 0.10, sharpTo = 12 },
+    { id = "keepers_oath", name = "Keeper's Oath", line = "Carried by those who guard the gate.", price = 260, power = 0.20, sharpTo = 25 },
+    { id = "hollowfang", name = "Hollowfang", line = "It remembers every Stalker it cut.", price = 600, power = 0.35, sharpTo = 100 },
 }
 
 for _, chest in chests do
@@ -77,13 +82,21 @@ local function levelPower(level: number): number
     return LEVEL_POWER * math.clamp(level - 1, 0, LAST_LEVEL - 1)
 end
 
+-- The share of its damage a sword still does on a floor. No sword is the one everybody starts with, no floor the Sanctuary.
+local function keenness(swordId: string?, floor: number?): number
+    local held = if swordId then swordById(swordId) else nil
+    local above = (floor or 0) - (if held then held.sharpTo else STARTER_SHARP_TO)
+    return math.clamp(1 - DULL_PER_FLOOR * above, DULL_LEAST, 1)
+end
+
 -- What to multiply damage with, dealt and taken.
-local function boost(level: number, armorId: string?, swordId: string?): Boost
+local function boost(level: number, armorId: string?, swordId: string?, floor: number?): Boost
     local held = if swordId then swordById(swordId) else nil
     local worn = if armorId then armor[armorId] else nil
     return {
         dealt = 1 + levelPower(level) + (if worn then worn.power else 0) + (if held then held.power else 0),
         taken = 1 - (if worn then worn.protection else 0),
+        blade = keenness(swordId, floor),
     }
 end
 
@@ -94,5 +107,6 @@ return table.freeze({
     chestById = chestById,
     swordById = swordById,
     levelPower = levelPower,
+    keenness = keenness,
     boost = boost,
 })

@@ -8,6 +8,7 @@ local GearBoxes = require("../src/client/Art/GearBoxes") :: any
 local GearLayout = require("../src/client/UI/GearLayout") :: any
 local Trials = require("../src/shared/Trials") :: any
 local GearState = require("../src/client/UI/GearState") :: any
+local UIState = require("../src/client/UI/Slice0UIState") :: any
 local Theme = require("../src/client/UI/Slice0UITheme") :: any
 
 local SwordShapes = require("../src/client/Art/SwordShapes") :: any
@@ -165,9 +166,21 @@ test("the level line says what the level gives and what comes next", function()
     equal(GearState.nextLine(12, 70, 0.03), "58 XP to the next level: +3% damage")
     equal(GearState.nextLine(12, 160, 0), "148 XP to the next level")
 end)
+test("a sword says how long it stays sharp, and the shop says when the one in hand is dull", function()
+    equal(GearState.sharpLine(12), "Sharp up to Floor 12")
+    equal(GearState.sharpLine(100), "Never goes dull")
+    equal(GearState.dullLine(13, 0.95), "Your sword does 95% damage on Floor 13")
+    equal(GearState.dullLine(13, 1), nil)
+end)
+test("the shop is offered after a floor, but not after the last one", function()
+    equal(UIState.betweenFloors("Cleared", nil), true)
+    equal(UIState.betweenFloors("Cleared", 500), false)
+    equal(UIState.betweenFloors("Combat", nil), false)
+    equal(UIState.betweenFloors("Defeat", nil), false)
+end)
 test("a refusal is explained", function()
     equal(GearState.refusal("NotEnoughGold"), "Not enough Gold yet. Clear floors to earn more.")
-    equal(GearState.refusal("InRun"), "Return to the Sanctuary first.")
+    equal(GearState.refusal("InRun"), "Clear this floor first.")
     equal(GearState.refusal("something new"), "That did not work. Try again.")
 end)
 test("an answer only counts for the try it belongs to", function()

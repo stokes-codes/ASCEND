@@ -30,7 +30,8 @@ export type World = {
     -- A dodge or parry of this player stopped an attack.
     onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?,
 }
-export type Boost = { dealt: number, taken: number }
+-- `blade` is what is left of a dull sword. Skills do not use it.
+export type Boost = { dealt: number, taken: number, blade: number? }
 export type Target = { id: string, position: vector }
 -- C19: internal to the gameplay folders, not a shared contract.
 export type Enemies = {
@@ -276,7 +277,8 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         attack.struck = true
         if pose and encounterId then
             local shape = attack.shape
-            local dealt = boostOf(player).dealt
+            local boost = boostOf(player)
+            local dealt = boost.dealt * (if shape.isBlow then boost.blade or 1 else 1)
             local bonus = if record.storm then record.storm.bonus else 0
             for _, target in enemies.getTargets(encounterId) do
                 if record.attack ~= attack then

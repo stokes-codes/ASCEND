@@ -19,6 +19,7 @@ local SwordModels = require(script.Parent.Parent.Art.SwordModels)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local SettingsPanel = require(script.Parent.Parent.UI.SettingsPanel)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
+local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 
 local REMOTE_TIMEOUT = 10
 -- An answer that takes longer is lost. The next press asks again and the server never charges twice.
@@ -35,7 +36,7 @@ export type Shop = {
     focus: () -> (),
     -- While this is true, nothing behind the settings may answer a key.
     inSettings: () -> boolean,
-    -- The button in the Sanctuary, and what a press does.
+    -- The button in the Sanctuary and between floors, and what a press does.
     offer: (visible: boolean) -> (),
     onPress: (act: () -> ()) -> (),
 }
@@ -43,7 +44,7 @@ export type Shop = {
 local function new()
     local player = Players.LocalPlayer
     local view: GearPanel.Shown = {
-        powerId = nil, skills = false, trials = {}, gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil,
+        powerId = nil, skills = false, trials = {}, gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil, nextFloor = nil,
     }
     local gui: ScreenGui? = nil
     local panel: GearPanel.Panel? = nil
@@ -52,6 +53,7 @@ local function new()
     local settings: SettingsPanel.Panel? = nil
     local choosePower: RemoteEvent? = nil
     local requests: RemoteEvent? = nil
+    local browsing: RemoteEvent? = nil
     local opened, openedAt = false, 0
     local whenClosed: (() -> ())? = nil
     local whenPressed: (() -> ())? = nil
@@ -94,6 +96,9 @@ local function new()
         end
         opened = false
         view.message = nil
+        if browsing then
+            browsing:FireServer(false)
+        end
         if turning then
             turning:Disconnect()
             turning = nil
@@ -172,6 +177,10 @@ local function new()
         view.message = nil
         render()
         shown.setVisible(true)
+        -- The timer to the next floor waits until the shop is closed.
+        if browsing then
+            browsing:FireServer(true)
+        end
         turning = RunService.PreRender:Connect(function()
             shown.turn(os.clock() - openedAt, view.owned, GuiService.ReducedMotionEnabled)
         end)
@@ -265,6 +274,27 @@ local function new()
         render()
     end
 
+    local function placeEntry()
+        local button, screen = entry, gui
+        if button and screen then
+            local size = screen.AbsoluteSize
+            local hud = Theme.sanctuaryHud(size.X, size.Y, Settings.scale()) :: any
+            local at, place = GearLayout.entries(size.X, size.Y, hud)
+            button.Position = UDim2.fromOffset(at.x, at.y)
+            button.Size = UDim2.fromOffset(at.w, at.h)
+            button.Text = if at.w < GearLayout.LONG then "SHOP"
+                elseif not view.nextFloor then "SHOP & POWERS"
+                elseif UserInputService.KeyboardEnabled and Settings.actionOf(GearLayout.KEY) == nil then `SHOP  [{GearLayout.KEY}]`
+                else "SHOP"
+            local other = settingsEntry
+            if other then
+                other.Text = if place.w < 88 then "SET" else "SETTINGS"
+                other.Position = UDim2.fromOffset(place.x, place.y)
+                other.Size = UDim2.fromOffset(place.w, place.h)
+            end
+        end
+    end
+
     local function onRun(run: any)
         -- A fight never waits for a menu.
         if type(run) == "table" and (run.phase == "Combat" or run.phase == "Boss") then
@@ -276,6 +306,10 @@ local function new()
             end
             close()
         end
+        local between = type(run) == "table" and type(run.floor) == "number" and UIState.betweenFloors(run.phase, run.returnsAt)
+        view.nextFloor = if between then run.floor + 1 else nil
+        placeEntry()
+        render()
     end
 
     local function onCharacter(character: Model)
@@ -289,24 +323,6 @@ local function new()
                 dressNow()
             end
         end)
-    end
-
-    local function placeEntry()
-        local button, screen = entry, gui
-        if button and screen then
-            local size = screen.AbsoluteSize
-            local hud = Theme.sanctuaryHud(size.X, size.Y, Settings.scale()) :: any
-            local at, place = GearLayout.entries(size.X, size.Y, hud)
-            button.Position = UDim2.fromOffset(at.x, at.y)
-            button.Size = UDim2.fromOffset(at.w, at.h)
-            button.Text = if at.w < GearLayout.LONG then "SHOP" else "SHOP & POWERS"
-            local other = settingsEntry
-            if other then
-                other.Text = if place.w < 88 then "SET" else "SETTINGS"
-                other.Position = UDim2.fromOffset(place.x, place.y)
-                other.Size = UDim2.fromOffset(place.w, place.h)
-            end
-        end
     end
 
     local function build()
@@ -382,6 +398,10 @@ local function new()
         end
         build()
         requests = request
+        local browse = network:FindFirstChild("GearBrowse")
+        if browse and browse:IsA("RemoteEvent") then
+            browsing = browse
+        end
         local power = network:FindFirstChild("ChoosePower")
         if power and power:IsA("RemoteEvent") then
             choosePower = power
@@ -430,7 +450,7 @@ local function new()
                 entry.Visible = visible
             end
             if settingsEntry then
-                settingsEntry.Visible = visible
+                settingsEntry.Visible = visible and not view.nextFloor
             end
         end,
         onPress = function(act: () -> ())

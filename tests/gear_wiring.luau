@@ -44,9 +44,11 @@ local GearWiring = load()
 local store = DataService.new()
 local running = false
 local gear = GearService.new({ catalog = Gear, getProfile = store.service.GetProfile, applyGrant = store.applyGrant,
-    isInRun = function() return running end })
+    isShopOpen = function() return not running end })
 local published, broken, refused = 0, false, 0
+local browsed: { any } = {}
 local wiring = GearWiring.create({ gear = gear, network = { IsDescendantOf = function() return false end },
+    browse = function(p, open) table.insert(browsed, { p, open }) end,
     publish = function() published += 1 if broken then error("no HUD") end if refused > 0 then refused -= 1 return false end return true end })
 wiring.component.init()
 wiring.component.start()
@@ -118,6 +120,13 @@ clock += 2
 local before = #ada.answers
 for _ = 1, 20 do fire(ada, { action = "Wear", id = "ashen_guard", token = 1 }) end
 assert(#ada.answers == before + 4)
+-- Looking around in the shop holds the timer to the next floor. Every message counts: a lost one would hold it for good.
+local look = remotes.GearBrowse.OnServerEvent.fire
+for index = 1, 10 do look(ada, index % 2 == 1) end
+assert(#browsed == 10 and browsed[1][1] == ada and browsed[1][2] == true and browsed[10][2] == false)
+for _, bad in { "yes", 1, {} } :: { any } do look(ada, bad) end
+look(ada) look(ada, true, "extra")
+assert(#browsed == 10, "only a plain yes or no")
 -- Somebody who already left.
 bo.Parent = nil
 fire(bo, { action = "Buy", id = "cinder-cache", token = 1 })

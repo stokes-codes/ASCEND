@@ -15,6 +15,9 @@ local SanctuaryLayout = require(script.Parent.Parent.UI.SanctuaryLayout)
 local LevelPulse = require(script.Parent.Parent.UI.LevelPulse)
 local Shop = require(script.Parent.Parent.UI.Slice0Shop)
 local Settings = require(script.Parent.Parent.UI.Settings)
+local GearLayout = require(script.Parent.Parent.UI.GearLayout)
+local GearState = require(script.Parent.Parent.UI.GearState)
+local Gear = require(ReplicatedStorage.ASCEND.Gear)
 local Skills = require(ReplicatedStorage.ASCEND.Skills)
 local Trials = require(ReplicatedStorage.ASCEND.Trials)
 
@@ -900,6 +903,17 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         enemyBars[enemy.enemyId] = billboard
     end
 
+    -- XP, Gold and Skip come in with the title, after the final kill had the screen for itself.
+    local function spoilsMayShow(): boolean
+        return GuiService.ReducedMotionEnabled or os.clock() - clearedAt >= Theme.VICTORY_WAIT + 0.4
+    end
+
+    -- The shop between floors waits until the final blow had the screen for itself.
+    local function mayShopBetween(): boolean
+        local run = latestRun
+        return run ~= nil and UIState.betweenFloors(run.phase, run.returnsAt) and gear ~= nil and gear.ready() and spoilsMayShow()
+    end
+
     local function refreshSanctuaryChrome()
         local inSanctuary = latestRun == nil
             or (
@@ -922,7 +936,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         shopPlus.Visible = inSanctuary and not shopOpen
         shopPlus.Active = shopPlus.Visible
         if gear then
-            gear.offer(inSanctuary and not shopOpen)
+            gear.offer((inSanctuary or mayShopBetween()) and not shopOpen)
         end
     end
 
@@ -1001,11 +1015,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         applyVictoryResultLayout(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
     end
 
-    -- XP, Gold and Skip come in with the title, after the final kill had the screen for itself.
-    local function spoilsMayShow(): boolean
-        return GuiService.ReducedMotionEnabled or os.clock() - clearedAt >= Theme.VICTORY_WAIT + 0.4
-    end
-
     local function hideVictoryCinematic()
         if victoryCinematic or victoryScreen.isVisible() then
             victoryScreen.hide()
@@ -1013,13 +1022,17 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         restResultChrome()
     end
 
-    local function uncoverGate()
+    local function endVictory()
         victoryLapsed = true
         hideVictoryCinematic()
         Theme.playPanelClose(resultPanel)
         vitals.Visible = true
         progress.Visible = true
         floorChip.Visible = true
+    end
+
+    local function uncoverGate()
+        endVictory()
         showReject(Theme.copy.gateOpen, "GATE")
     end
 
@@ -1411,10 +1424,14 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     end
 
     local function openShop()
-        if latestRun ~= nil or isActiveCombat() then
+        local between = mayShopBetween()
+        if shopOpen or (latestRun ~= nil and not between) then
             return
         end
         shopOpen = true
+        if between and not victoryLapsed then
+            endVictory()
+        end
         Theme.hidePanelNow(sanctuary)
         if gear and gear.ready() then
             gear.open(latestState, closeShop)
@@ -1664,8 +1681,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
             sanctuaryCollapsed = false
             sanctuaryReopen.Visible = false
             sanctuaryClose.Visible = false
-            closeShop()
+            -- The same win can arrive again while the player is in the shop between floors.
+            if enteringResult or not mayShopBetween() then
+                closeShop()
+            end
             Theme.playPanelClose(sanctuary)
+            refreshSanctuaryChrome()
             actions.Visible = false
             enemyPanel.Visible = false
             flags.Visible = false
@@ -1698,6 +1719,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         end
 
         setCombat()
+        if gear and gear.ready() and (previousRun == nil or previousRun.floor ~= run.floor) then
+            local dull = GearState.dullLine(run.floor, Gear.keenness(player:GetAttribute("WornSword") :: any, run.floor))
+            if dull then
+                showReject(dull, "SWORD")
+            end
+        end
         if run.boss ~= nil then
             bossLabel.Text = Theme.enemyDisplayName(run.boss.name)
             bossValue.Text = UIState.formatNumber(run.boss.health) .. "/" .. UIState.formatNumber(run.boss.maxHealth)
@@ -1891,6 +1918,13 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
             if processed or UserInputService:GetFocusedTextBox() then return end
             if input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then
                 activateEntry(if gate.Visible then "StartRun" else "ChoosePower")
+            elseif input.KeyCode.Name == GearLayout.KEY and Settings.actionOf(GearLayout.KEY) == nil
+                and gui.Enabled and gear and gear.ready() and not gear.inSettings() then
+                if shopOpen then
+                    closeShop()
+                else
+                    openShop()
+                end
             end
         end)
         sanctuaryClose.Activated:Connect(function()
@@ -2158,6 +2192,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
                 if run ~= nil and run.phase == "Cleared" then
                     if not victoryLapsed and not resultPanel.Visible and spoilsMayShow() then
                         resultPanel.Visible = true
+                        refreshSanctuaryChrome()
                     end
                     local remaining = UIState.victoryCountdownRemaining(run.returnsAt, serverTime)
                     if skipPendingRunId == run.runId then

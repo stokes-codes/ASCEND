@@ -22,7 +22,7 @@ export type Card = {
 
 local REFUSALS: { [string]: string } = {
     NotEnoughGold = "Not enough Gold yet. Clear floors to earn more.",
-    InRun = "Return to the Sanctuary first.",
+    InRun = "Clear this floor first.",
     Owned = "That is already yours.",
     NotOwned = "Buy it first.",
 }
@@ -90,6 +90,17 @@ local function effects(armor: Armor): { string }
     return lines
 end
 
+local LAST_FLOOR = 100
+
+local function sharpLine(sharpTo: number): string
+    return if sharpTo >= LAST_FLOOR then "Never goes dull" else `Sharp up to Floor {sharpTo}`
+end
+
+-- `share` is Gear.keenness on that floor. Nothing while the sword is sharp.
+local function dullLine(floor: number, share: number): string?
+    return if share < 1 then `Your sword does {percent(share)} damage on Floor {floor}` else nil
+end
+
 local function levelLine(level: number, power: number, maxMana: number): string
     local gives = if power > 0 then `     +{percent(power)} DAMAGE` else ""
     return `LEVEL {level}{gives}     {math.floor(maxMana)} MANA`
@@ -129,5 +140,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+    card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

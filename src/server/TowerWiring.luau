@@ -92,6 +92,9 @@ local function create(deps: Dependencies)
         tower = tower.service,
         publishRun = tower.publish,
         isInRun = tower.isInRun,
+        isShopOpen = tower.isShopOpen,
+        browse = tower.browse,
+        floorOf = tower.floorOf,
         disconnectNetwork = function()
             if disconnectSkip then disconnectSkip() end
             combat.disconnectNetwork()

@@ -5,12 +5,12 @@
 type Player = any
 type Chest = { id: string, price: number, armorId: string }
 type Sword = { id: string, price: number }
-type Boost = { dealt: number, taken: number }
+type Boost = { dealt: number, taken: number, blade: number }
 export type Catalog = {
     armor: { [string]: any },
     chestById: (id: string) -> Chest?,
     swordById: (id: string) -> Sword?,
-    boost: (level: number, armorId: string?, swordId: string?) -> Boost,
+    boost: (level: number, armorId: string?, swordId: string?, floor: number?) -> Boost,
 }
 type Profile = { level: number, gold: number }
 export type Dependencies = {
@@ -18,7 +18,10 @@ export type Dependencies = {
     getProfile: (player: Player) -> Profile?,
     -- DataService.applyGrant.
     applyGrant: (player: Player, kind: any, amount: number, transactionId: string, change: (profile: any) -> ()) -> any,
-    isInRun: (player: Player) -> boolean,
+    -- In the Sanctuary and between floors.
+    isShopOpen: (player: Player) -> boolean,
+    -- Nothing in the Sanctuary. Swords go dull on high floors.
+    getFloor: ((player: Player) -> number?)?,
 }
 export type Reason = "Invalid" | "InRun" | "Owned" | "NotOwned" | "NotEnoughGold"
 -- `armorId` is also the sword, when it was one.
@@ -89,7 +92,7 @@ local function new(deps: Dependencies): GearService
         local profile = deps.getProfile(player)
         if not offer or not profile then
             return fail("Invalid")
-        elseif deps.isInRun(player) then
+        elseif not deps.isShopOpen(player) then
             return fail("InRun")
         end
         local record = recordOf(player)
@@ -117,7 +120,7 @@ local function new(deps: Dependencies): GearService
         local sword = catalog.swordById(armorId)
         if not (catalog.armor[armorId] or sword) or not deps.getProfile(player) then
             return fail("Invalid")
-        elseif deps.isInRun(player) then
+        elseif not deps.isShopOpen(player) then
             return fail("InRun")
         end
         local record = recordOf(player)
@@ -140,7 +143,7 @@ local function new(deps: Dependencies): GearService
     function service.GetBoost(player: Player): Boost
         local profile = deps.getProfile(player)
         local record = recordOf(player)
-        return catalog.boost(if profile then profile.level else 1, record.worn, record.sword)
+        return catalog.boost(if profile then profile.level else 1, record.worn, record.sword, if deps.getFloor then deps.getFloor(player) else nil)
     end
 
     return service

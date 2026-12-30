@@ -1,5 +1,5 @@
 --!strict
--- Lets a player buy chests and change armor from the Sanctuary. GearService owns the rules and SessionWiring the
+-- Lets a player buy chests and change armor in the Sanctuary and between floors. GearService owns the rules and SessionWiring the
 -- folder; this only carries requests and answers. Staged: the real Bootstrap does not load it.
 -- What a player owns and wears is on the Player object, so a screen that joins late has it too:
 -- OwnedArmor (armor IDs with commas between them) and WornArmor.
@@ -17,6 +17,8 @@ export type Dependencies = {
     network: Folder,
     -- Sends StateChanged, which carries the new Gold.
     publish: (player: Player) -> boolean,
+    -- The player opened or closed the shop.
+    browse: (player: Player, open: boolean) -> (),
 }
 
 local function create(deps: Dependencies)
@@ -26,7 +28,7 @@ local function create(deps: Dependencies)
         remote.Parent = deps.network
         return remote
     end
-    local requests, answers = event("GearRequest"), event("GearAnswer")
+    local requests, answers, browsing = event("GearRequest"), event("GearAnswer"), event("GearBrowse")
     local recent: { [Player]: { number } } = {}
 
     local function show(player: Player)
@@ -108,6 +110,12 @@ local function create(deps: Dependencies)
             end,
             start = function()
                 requests.OnServerEvent:Connect(onRequest)
+                -- No limit here: it only sets a flag, and a dropped "closed" would hold the player on this floor.
+                browsing.OnServerEvent:Connect(function(player: Player, open: any, ...: any)
+                    if player.Parent == Players and type(open) == "boolean" and select("#", ...) == 0 then
+                        deps.browse(player, open)
+                    end
+                end)
                 Players.PlayerAdded:Connect(show)
                 Players.PlayerRemoving:Connect(function(player)
                     recent[player] = nil

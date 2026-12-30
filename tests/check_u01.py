@@ -144,7 +144,9 @@ assert "reject.Visible = true" not in ui
 assert "selectShopOffer" in ui
 assert "restyleShopCards" in ui
 assert "shopOfferCards[offer.id] = card" in ui
-assert "if latestRun ~= nil or isActiveCombat() then" in ui
+# Joshua, 2026-12-30: the shop is open between floors too, and nowhere else in a run.
+assert "if shopOpen or (latestRun ~= nil and not between) then" in ui
+assert "UIState.betweenFloors(run.phase, run.returnsAt)" in ui
 assert "function Shop.canOpenDuringCombat" in shop
 assert "shopPlus.Visible = inSanctuary" in ui
 assert "table.freeze(OFFERS)" in shop

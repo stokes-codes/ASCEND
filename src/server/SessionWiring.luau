@@ -15,7 +15,7 @@ type Dependencies = {
     progression: Services.ProgressionService,
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
     -- Level and armor. Optional: only the play copy has armor.
-    getBoost: ((Player) -> { dealt: number, taken: number })?,
+    getBoost: ((Player) -> { dealt: number, taken: number, blade: number? })?,
     -- Skills that open with levels, and changing the power. Optional: only the play copy has them.
     skills: boolean?,
 }
@@ -98,6 +98,10 @@ local function create(deps: Dependencies)
         -- For GearWiring, which adds its remotes before the folder is published.
         network = network,
         isInRun = stack.isInRun,
+        -- For GearService and GearWiring.
+        isShopOpen = stack.isShopOpen,
+        browse = stack.browse,
+        floorOf = stack.floorOf,
         publish = stack.combat.publish,
         disconnectNetwork = function()
             if joined then joined:Disconnect() end

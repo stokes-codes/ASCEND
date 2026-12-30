@@ -30,7 +30,7 @@ local function refused(result: any, reason: string)
 end
 
 local function shop(gold: number): any
-    local s: any = { ada = { UserId = 1 }, bo = { UserId = 2 }, running = false }
+    local s: any = { ada = { UserId = 1 }, bo = { UserId = 2 }, running = false, floor = nil }
     local store = DataService.new()
     s.store = store
     if gold > 0 then
@@ -40,7 +40,8 @@ local function shop(gold: number): any
         catalog = Gear,
         getProfile = store.service.GetProfile,
         applyGrant = store.applyGrant,
-        isInRun = function(_player: any) return s.running end,
+        isShopOpen = function(_player: any) return not s.running end,
+        getFloor = function(_player: any) return s.floor end,
     })
     function s.gold(): number
         return store.service.GetProfile(s.ada).gold
@@ -198,6 +199,46 @@ test("swords follow the same rules as armor", function()
     refused(s.gear.Wear(s.ada, "keepers_oath"), "InRun")
     refused(s.gear.Buy(s.ada, "hollowfang"), "InRun")
     equal(s.gear.Get(s.bo).sword, nil)
+end)
+test("the starter sword goes dull above Floor 5, and every better sword lasts longer", function()
+    for _, row in {
+        -- sword, floor, share of its damage
+        { nil, 1, 1 }, { nil, 5, 1 }, { nil, 6, 0.95 }, { nil, 10, 0.75 }, { nil, 17, 0.40 }, { nil, 100, 0.40 },
+        { "cinder_edge", 12, 1 }, { "cinder_edge", 13, 0.95 }, { "cinder_edge", 24, 0.40 },
+        { "keepers_oath", 25, 1 }, { "keepers_oath", 30, 0.75 }, { "keepers_oath", 60, 0.40 },
+        { "hollowfang", 26, 1 }, { "hollowfang", 100, 1 },
+    } :: { any } do
+        near(Gear.keenness(row[1], row[2]), row[3], `{row[1] or "starter"} on Floor {row[2]}`)
+    end
+    -- No floor: the Sanctuary.
+    equal(Gear.keenness(nil, nil), 1)
+end)
+test("only the sword goes dull: skills, level and armor keep their strength", function()
+    local s = shop(1000)
+    s.floor = 10
+    near(s.gear.GetBoost(s.ada).blade, 0.75)
+    near(s.gear.GetBoost(s.ada).dealt, 1)
+    s.gear.Buy(s.ada, "cinder_edge")
+    near(s.gear.GetBoost(s.ada).blade, 1)
+    s.floor = 15
+    near(s.gear.GetBoost(s.ada).blade, 0.85)
+    near(s.gear.GetBoost(s.ada).dealt, 1.10)
+end)
+test("the Gold of a first climb pays for each sword before the one before it is worn out", function()
+    local Tower = require("../src/server/Tower/Tuning") :: any
+    local gold, spent, held, worst = 0, 0, nil :: string?, 1
+    local nextSword = 1
+    for floor = 1, 40 do
+        worst = math.min(worst, Gear.keenness(held, floor))
+        gold += Tower.floorAt(floor).gold
+        while Gear.swords[nextSword] and gold - spent >= Gear.swords[nextSword].price do
+            spent += Gear.swords[nextSword].price
+            held = Gear.swords[nextSword].id
+            nextSword += 1
+        end
+    end
+    equal(held, "hollowfang")
+    assert(worst >= 0.85, `somebody who buys swords gets as low as {worst}`)
 end)
 test("only a well formed request is read", function()
     local read = GearService.parse({ action = "Buy", id = "cinder-cache", token = 7 })

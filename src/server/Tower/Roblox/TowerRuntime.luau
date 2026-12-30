@@ -47,6 +47,10 @@ export type Runtime = {
     publish: (player: Player) -> boolean,
     -- From the first floor until the player is back in the Sanctuary.
     isInRun: (player: Player) -> boolean,
+    -- In the Sanctuary and between floors. `browse` holds the timer to the next floor.
+    isShopOpen: (player: Player) -> boolean,
+    browse: (player: Player, open: boolean) -> (),
+    floorOf: (player: Player) -> number?,
     -- For SkipReturnAdapter. Ends the countdown after a win, and ignores a run that is not this player's or is not won.
     skipReturn: (player: Player, runId: string) -> (),
     -- Register with Lifecycle.boot, after Combat.
@@ -164,6 +168,9 @@ local function create(hooks: Hooks): Runtime
         end,
         publish = tower.Publish,
         isInRun = tower.IsInRun,
+        isShopOpen = tower.IsShopOpen,
+        browse = tower.Browse,
+        floorOf = tower.FloorOf,
         skipReturn = function(player: Player, runId: string)
             tower.SkipReturn(player, runId)
         end,

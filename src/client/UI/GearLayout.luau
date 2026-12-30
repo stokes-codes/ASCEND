@@ -31,6 +31,8 @@ end
 -- The button in the Sanctuary goes to the first place where it covers nothing. `hud` is Slice0UITheme.hudLayout.
 local AROUND = { "sanctuary", "progress", "floor", "vitals", "menu" }
 local LONG, SHORT = 168, 88
+-- Opens and closes the shop, unless the player gave this key to an action.
+local KEY = "B"
 
 local function covers(a: Rect, b: Rect): boolean
     return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
@@ -159,4 +161,4 @@ local function measure(width: number, height: number, count: number): Layout
     }
 end
 
-return table.freeze({ measure = measure, entry = entry, entries = entries, LONG = LONG })
+return table.freeze({ measure = measure, entry = entry, entries = entries, LONG = LONG, KEY = KEY })

@@ -18,6 +18,8 @@ local Theme = require(script.Parent.Slice0UITheme)
 
 export type Shown = GearState.View & {
     powerId: string?, skills: boolean, trials: { [string]: number }, level: number, xp: number, xpToNextLevel: number, maxMana: number, message: string?,
+    -- Set between two floors. Powers only change in the Sanctuary.
+    nextFloor: number?,
 }
 export type Page = "Armor" | "Swords" | "Powers"
 type CardParts = {
@@ -118,7 +120,7 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     local effects = text(frame, "Effects", 14, "lilac", false)
     effects.TextYAlignment = Enum.TextYAlignment.Top
     effects.Text = if power then POWER_LINES[power] else table.concat(if chest then GearState.effects(thing)
-        else GearState.effects({ protection = 0, power = thing.power }), "\n")
+        else { GearState.effects({ protection = 0, power = thing.power })[1], GearState.sharpLine(thing.sharpTo) }, "\n")
     local button = Instance.new("TextButton")
     button.Name = "Action"
     button.LayoutOrder = index
@@ -278,12 +280,17 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         gold.Text = `{math.floor(shown.gold)} Gold`
         local strength = Gear.levelPower(shown.level)
         level.Text = GearState.levelLine(shown.level, strength, shown.maxMana)
-        message.Text = shown.message
+        local nextFloor = shown.nextFloor
+        local dull = if nextFloor then GearState.dullLine(nextFloor, Gear.keenness(shown.sword, nextFloor)) else nil
+        message.Text = shown.message or dull
             or (if UIState.isMaxLevel(shown.level, shown.xpToNextLevel)
                 then "MAX LEVEL"
                 else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - strength))
-        message.TextColor3 = ink(if shown.message then "ivory" else "silver")
-        tabs[3].Visible = shown.skills
+        message.TextColor3 = ink(if shown.message or dull then "ivory" else "silver")
+        tabs[3].Visible = shown.skills and not nextFloor
+        if page == "Powers" and not tabs[3].Visible then
+            turnTo("Armor")
+        end
         for _, card in cards do
             local state = if card.chest then GearState.card(card.chest, shown)
                 elseif card.sword then GearState.swordCard(card.sword, shown)

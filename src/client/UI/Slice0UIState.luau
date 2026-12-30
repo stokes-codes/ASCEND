@@ -179,6 +179,11 @@ end
 -- moment, so only a waiting gate is ever uncovered by it.
 local GATE_SCREEN_SECONDS = 4.5
 
+-- A floor is won and the run goes on. A win that ends the run has a time of return.
+function UIState.betweenFloors(phase: RunPhase, returnsAt: number?): boolean
+    return phase == "Cleared" and returnsAt == nil
+end
+
 function UIState.victoryScreenLapsed(returnsAt: number?, secondsSinceClear: number): boolean
     return returnsAt == nil and secondsSinceClear >= GATE_SCREEN_SECONDS
 end

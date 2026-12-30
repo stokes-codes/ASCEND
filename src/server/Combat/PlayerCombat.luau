@@ -14,7 +14,8 @@ export type Skill = {
     ward: { seconds: number, share: number }?,
     storm: { seconds: number, speed: number, bonus: number, dodge: number }?,
 }
-export type LiveAttack = Tuning.Attack & { serial: number, skill: Skill? }
+-- `isBlow`: made with the sword, so a dull one does less.
+export type LiveAttack = Tuning.Attack & { serial: number, skill: Skill?, isBlow: boolean? }
 export type Dash = { direction: vector, distance: number, duration: number }
 export type State = {
     clock: number,
@@ -300,7 +301,9 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     end
 
     if id == "Basic" then
-        return { ok = true, attack = beginAttack(state, nextComboAttack(state, now), now) }
+        local blow = beginAttack(state, nextComboAttack(state, now), now)
+        blow.isBlow = true
+        return { ok = true, attack = blow }
     elseif skill then
         local dash = skill.dash
         return {

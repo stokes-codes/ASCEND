@@ -51,6 +51,8 @@ return table.freeze({
     lastFloor = 1,
     -- From a win to the next floor. Not approved yet.
     nextFloorDelay = 4.0,
+    -- The shop holds that timer. This long is left at least when it closes.
+    afterShop = 1.5,
     -- From stepping into a gate to the next floor. The player's screen shows them turning to light.
     gateSeconds = 1.2,
     -- From defeat to the Sanctuary respawn (C14).
