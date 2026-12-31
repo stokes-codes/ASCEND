@@ -447,9 +447,15 @@ local function new()
         player.CharacterAdded:Connect(onCharacter)
         -- The player's own look can change the size of the body after that.
         player.CharacterAppearanceLoaded:Connect(onCharacter)
-        UserInputService.LastInputTypeChanged:Connect(function()
+        local device = ""
+        UserInputService.LastInputTypeChanged:Connect(function(input)
             if view.nextFloor then placeEntry() end
-            if opened and view.skills then render() end
+            -- The power cards name the buttons of the device in use. A mouse that moves and clicks is still the same one.
+            local now = Theme.inputKind(input.Name)
+            if now ~= device then
+                device = now
+                if opened and view.skills then render() end
+            end
         end)
         UserInputService.InputBegan:Connect(function(input, processed)
             -- Use the touch button's path only during the between-floor offer.

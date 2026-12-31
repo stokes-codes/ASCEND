@@ -17,8 +17,9 @@ for _, mode in Modes.list do
     local size = sizes[mode.id]
     if size > 1 then
         assert(string.find(mode.line, `{size} players`, 1, true), mode.id)
-        -- Both services spawn a single shared boss encounter regardless of party size.
-        assert(string.find(mode.line, "share bosses", 1, true), mode.line)
+        -- Joshua, 2026-12-30: two, three and four times the enemies. A boss is one for all.
+        local much = if mode.world == "Tower" then `{size}x the foes` else `{size} waves at once`
+        assert(string.find(mode.line, much, 1, true) and string.find(mode.line, "shared bosses", 1, true), mode.line)
     end
 end
 
