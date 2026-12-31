@@ -10,6 +10,7 @@ export type Panel = { open: () -> (), close: () -> (), isOpen: () -> boolean, fo
 
 local ROW, GAP, HEADER = 44, 6, 58
 local HINT = "Press a key to change it. A controller keeps its own buttons."
+local TOUCH_HINT = "Changes count at once."
 local CHOICES: { { id: string, name: string } } = {
     { id = "size", name = "HUD size" },
     { id = "skillBar", name = "Skill buttons" },
@@ -19,6 +20,15 @@ local CHOICES: { { id: string, name: string } } = {
 
 local function ink(name: string): Color3
     return assert(Theme.color(name), name)
+end
+
+-- A phone has no keys to change.
+local function hasKeys(): boolean
+    return UserInputService.KeyboardEnabled
+end
+
+local function hint(): string
+    return if hasKeys() then HINT else TOUCH_HINT
 end
 
 local function onController(): boolean
@@ -81,7 +91,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     Theme.styleMistPanel(panel)
     local title = text(panel, "Title", "Settings", 26, "ivory", true)
     title.Position, title.Size = UDim2.fromOffset(16, 2), UDim2.new(1, -90, 0, 38)
-    local note = text(panel, "Note", HINT, 13, "silver", false)
+    local note = text(panel, "Note", hint(), 13, "silver", false)
     note.Position = UDim2.fromOffset(16, 40)
     note.TextTruncate = Enum.TextTruncate.AtEnd
     local close = press(panel, "Close", "×")
@@ -144,7 +154,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
                 return
             end
             waiting = if waiting == actionId then nil else actionId
-            note.Text = if waiting then `Press the new key for {Settings.NAMES[actionId]}.` else HINT
+            note.Text = if waiting then `Press the new key for {Settings.NAMES[actionId]}.` else hint()
             render()
         end)
     end
@@ -162,7 +172,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     local back = row("Reset", "Start over", 2, #CHOICES)
     back.Text = "Reset"
     back.Activated:Connect(function()
-        waiting, note.Text = nil, HINT
+        waiting, note.Text = nil, hint()
         Settings.reset()
     end)
 
@@ -175,7 +185,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         waiting = nil
         local answer = Settings.bind(actionId, input.KeyCode.Name)
         if answer.ok then
-            note.Text = if answer.swapped then `Traded places with {Settings.NAMES[answer.swapped]}.` else HINT
+            note.Text = if answer.swapped then `Traded places with {Settings.NAMES[answer.swapped]}.` else hint()
         else
             note.Text = answer.reason
         end
@@ -200,7 +210,11 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         if screen.X < 1 or screen.Y < 1 then
             return
         end
-        local wide = screen.X >= 640
+        local keyed = hasKeys()
+        if not waiting then
+            note.Text = hint()
+        end
+        local wide = keyed and screen.X >= 640
         local width = math.min(screen.X - 20, if wide then 820 else 460)
         -- Reserve a second hint line on phones and keep both lines clear of Close.
         local extra = if width < 460 then 18 else 0
@@ -208,13 +222,14 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         note.Size = UDim2.new(1, -74, 0, 18 + extra)
         body.Position = UDim2.fromOffset(12, header + 4)
         body.Size = UDim2.new(1, -24, 1, -header - 14)
-        local tall = #Settings.ORDER + 1
+        local tall = if keyed then #Settings.ORDER + 1 else 0
         local lines = if wide then tall else tall + #CHOICES + 1
         local needed = lines * (ROW + GAP)
         panel.Size = UDim2.fromOffset(width, math.min(screen.Y - 20, header + 18 + needed))
         body.CanvasSize = UDim2.fromOffset(0, needed)
         local across = if wide then (width - 24 - 18) / 2 else width - 24 - 8
         for _, item in rows do
+            item.frame.Visible = keyed or item.column == 2
             local line = if wide or item.column == 1 then item.order else tall + item.order
             item.frame.Position = UDim2.fromOffset(if wide and item.column == 2 then across + 10 else 0, line * (ROW + GAP))
             item.frame.Size = UDim2.fromOffset(across, ROW)
@@ -238,7 +253,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
             return
         end
         if waiting then
-            waiting, note.Text = nil, HINT
+            waiting, note.Text = nil, hint()
             render()
         end
         local selected = GuiService.SelectedObject
@@ -251,7 +266,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         if not opened then
             return
         end
-        opened, waiting, note.Text = false, nil, HINT
+        opened, waiting, note.Text = false, nil, hint()
         shade.Visible = false
         render()
         Theme.playPanelClose(panel)
@@ -261,6 +276,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     return {
         open = function()
             opened, shade.Visible = true, true
+            resize()
             body.CanvasPosition = Vector2.zero
             Theme.playPanelOpen(panel)
             focus()

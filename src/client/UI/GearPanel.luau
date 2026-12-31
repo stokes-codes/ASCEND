@@ -351,7 +351,10 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
             end
             turnTo(page)
         end
+        -- By its middle, because it opens and closes towards that.
         put(panel, layout.panel)
+        panel.AnchorPoint = Vector2.new(0.5, 0.5)
+        panel.Position += UDim2.fromOffset(layout.panel.w / 2, layout.panel.h / 2)
         put(close, layout.close)
         put(back, layout.back)
         put(onward, layout.next)
