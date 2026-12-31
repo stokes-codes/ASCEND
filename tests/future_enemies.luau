@@ -4,6 +4,8 @@
 local AshCantor = require("../src/server/Enemies/AshCantor") :: any
 local FloorScaling = require("../src/server/Enemies/FloorScaling") :: any
 local HollowSentinel = require("../src/server/Enemies/HollowSentinel") :: any
+local HollowStalker = require("../src/server/Enemies/HollowStalker") :: any
+local SentinelShardling = require("../src/server/Enemies/SentinelShardling") :: any
 local VaultWarden = require("../src/server/Enemies/VaultWarden") :: any
 
 local failures: { string } = {}
@@ -60,7 +62,7 @@ local function stage(kind: any, target: vector?, options: any?): any
         hit = function(_id: string, amount: number, canParry: boolean)
             table.insert(s.hits, { amount = amount, canParry = canParry, at = s.now })
         end }
-    s.body = body
+    s.body, s.senses = body, senses
     s.enemy = kind.new("E1", senses, s.now, s.floor)
     function s.run(seconds: number, done: (() -> boolean)?)
         for _ = 1, math.round(seconds / FRAME) do
@@ -626,6 +628,172 @@ test("a long frame never skips a warning", function()
         assert(#s.hits <= 1, "at most one hit after a stall")
         equal(#s.tells <= 2, true, "no burst of tells")
     end
+end)
+
+-- The moment to strike back. `rest` is the recovery and the shortest wait after it.
+local PACE = {
+    { name = "Stalker", kind = HollowStalker, far = 5, rest = 0.45 + 0.7 },
+    { name = "Cantor", kind = AshCantor, far = 20, rest = 0.45 + 0.7 },
+    { name = "Warden", kind = VaultWarden, far = 5, rest = 0.8 + 0.7 },
+    { name = "Sentinel", kind = HollowSentinel, far = 8, rest = 0.9 },
+    { name = "Shardling", kind = SentinelShardling, far = 3, rest = 0.7 + 0.9 },
+}
+local function attacksOf(s: any): { any }
+    local list = {}
+    for _, tell in s.tells do
+        if not string.find(tell.id, "Recover") then
+            table.insert(list, tell)
+        end
+    end
+    return list
+end
+test("after every attack there is a break, in which it stands open", function()
+    for _, one in PACE do
+        for _, roll in { 0, 0.99 } do
+            local s = stage(one.kind, at(0, -one.far), { roll = roll })
+            local rested = 0
+            s.run(25, function()
+                local attacks = attacksOf(s)
+                local last = attacks[#attacks]
+                -- The Rush and the Lunge go on after their warning.
+                if last and not string.find(last.id, "Rush") and not string.find(last.id, "Lunge") then
+                    local since = s.now - last.at - last.duration
+                    if since > 0.1 and since < 0.4 then
+                        equal(string.find(s.pose, "Recover") ~= nil, true, `{one.name} after {last.id} shows {s.pose}`)
+                        rested += 1
+                    end
+                end
+                return false
+            end)
+            equal(rested > 30, true, `{one.name} rests`)
+            local attacks = attacksOf(s)
+            equal(#attacks >= 4, true, `{one.name} attacks {#attacks} times`)
+            for index = 2, #attacks do
+                local before = attacks[index - 1]
+                local rest = attacks[index].at - before.at - before.duration
+                equal(rest >= one.rest - 0.02, true, `{one.name} attacks again {rest} s after {before.id}`)
+            end
+        end
+    end
+end)
+test("a fight is the same wherever in the room it happens", function()
+    for _, one in PACE do
+        local function told(position: vector): string
+            local s = stage(one.kind, position + at(0, -one.far), { position = position, roll = 0.6 })
+            s.run(25)
+            local list = {}
+            for _, tell in s.tells do
+                table.insert(list, `{tell.id} {math.round(tell.at * 60)}`)
+            end
+            for _, hit in s.hits do
+                table.insert(list, `{hit.amount} {tostring(hit.canParry)} {math.round(hit.at * 60)}`)
+            end
+            equal(#s.hits > 0, true, `{one.name} hits`)
+            return table.concat(list, ", ")
+        end
+        equal(told(at(64, -32)), told(at(0, 0)), one.name)
+    end
+end)
+test("under pressure a Warden adds the other blow once, and then still rests", function()
+    local s = stage(VaultWarden, at(0, -5))
+    s.senses.pressure = { chain = 1, lead = 0, flank = 0, together = 9 }
+    s.run(25)
+    local attacks = attacksOf(s)
+    equal(#attacks >= 6, true, "attacks")
+    for index = 2, #attacks do
+        local before, now = attacks[index - 1], attacks[index]
+        local rest = now.at - before.at - before.duration
+        if index % 2 == 0 then
+            near(rest, 0.25, 0.05, "the second blow")
+            equal(now.id ~= before.id, true, "is the other one")
+        else
+            equal(rest >= 1.48, true, `then it rests for {rest} s`)
+        end
+    end
+    -- Out of reach, or not allowed to warn: no second blow.
+    for _, why in { "far", "held" } do
+        local other = stage(VaultWarden, at(0, -5))
+        other.senses.pressure = { chain = 1, lead = 0, flank = 0, together = 9 }
+        local first = nil :: any
+        other.run(8, function() first = attacksOf(other)[1] return first ~= nil end)
+        if why == "far" then
+            other.target = at(0, -30)
+        else
+            other.held = true
+        end
+        other.run(first.duration + 0.5)
+        equal(#attacksOf(other), 1, why)
+        equal(other.pose, "WardenRecover", why)
+    end
+end)
+test("a Cantor makes room only where there is some, and only for a second", function()
+    local s = stage(AshCantor, at(0, -14))
+    s.held = true
+    s.run(1.5, function() return s.goal ~= nil end)
+    equal(s.goal ~= nil and s.goal.z > 0, true, "steps back")
+    for _, closed in { "wall", "edge" } do
+        local other = stage(AshCantor, at(0, -14), {
+            clear = if closed == "wall" then function(from: vector, to: vector) return to.z < from.z end else true,
+            hasFloor = if closed == "edge" then function(from: vector, to: vector) return to.z < from.z end else nil,
+        })
+        other.run(12)
+        equal(other.position.z < 0.01, true, `{closed}: stays at {other.position.z}`)
+        equal(#other.tells >= 3, true, `{closed}: casts`)
+    end
+    -- Somebody who keeps coming closer does not keep it from casting.
+    local chased = stage(AshCantor, at(0, -14))
+    chased.run(10, function()
+        chased.target = chased.position + at(0, -14)
+        return false
+    end)
+    equal(#attacksOf(chased) >= 3, true, "casts while followed")
+end)
+
+test("it walks up to a player on any side, faces them and hits them", function()
+    for _, one in PACE do
+        for _, side in { at(1, 0), at(-1, 0), at(0, 1) } do
+            local s = stage(one.kind, side * 34, { roll = 0.6, awake = true })
+            s.run(25)
+            local label = `{one.name} toward {side.x} {side.z}`
+            equal(#s.hits > 0, true, `{label}: hits`)
+            equal(vector.magnitude(s.target - s.position) < 30, true, `{label}: comes near`)
+            local way = vector.normalize(s.target - s.position)
+            equal(vector.dot(way, s.facing) > 0.99, true, `{label}: looks at them`)
+        end
+    end
+end)
+test("a Warden guards once for a blow, and not again within six seconds", function()
+    local function guards(s: any): { any }
+        local list = {}
+        for _, tell in s.tells do
+            if tell.id == "WardenGuard" then
+                table.insert(list, tell)
+            end
+        end
+        return list
+    end
+    local once = stage(VaultWarden, at(0, -5))
+    VaultWarden.struck(once.enemy)
+    once.run(30)
+    equal(#guards(once), 1, "for one blow")
+    local often = stage(VaultWarden, at(0, -5))
+    often.run(40, function()
+        VaultWarden.struck(often.enemy)
+        return false
+    end)
+    local list = guards(often)
+    equal(#list >= 3, true, "it guards again")
+    for index = 2, #list do
+        equal(list[index].at - list[index - 1].at >= 6, true, "not too often")
+    end
+end)
+test("the Sentinel's blade can be parried", function()
+    local s = stage(HollowSentinel, at(0, -8), { roll = 0 })
+    s.untilTell("SentinelCleave", 20)
+    s.hits = {}
+    s.run(1.2, function() return #s.hits > 0 end)
+    equal(#s.hits, 1)
+    equal(s.hits[1].canParry, true)
 end)
 
 if #failures > 0 then
