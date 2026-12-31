@@ -35,8 +35,9 @@ local function game(options: any?): any
     for key, value in options or {} :: any do
         g[key] = value
     end
-    local player = { name = "Ada" }
-    local other = { name = "Bo" }
+    local people: { any } = { { name = "Ada" }, { name = "Bo" }, { name = "Cy" }, { name = "Di" } }
+    local player, other = people[1], people[2]
+    g.people, g.lastOf, g.statusOf, g.waiting, g.spawnedFor, g.loadsAt, g.strengths = people, {}, {}, {}, {}, {}, {}
     local combat: any, limitless: any
     local enemies = EnemyService.new(setmetatable({
         now = function() return g.now end,
@@ -77,7 +78,10 @@ local function game(options: any?): any
         now = function() return g.now end,
         getPose = function() return { position = vector.zero, facing = vector.create(0, 0, -1) } end,
         getPing = function() return 0 end, dash = function() end, setMoveMultiplier = function() end,
-        spawnCharacter = function() g.homes += 1 end,
+        spawnCharacter = function(who: any)
+            g.homes += 1
+            g.loadsAt[who] = g.now + 1
+        end,
     }, enemies.Enemies, function(who: any, id: string) limitless.OnPlayerDefeated(who, id) end)
     local ids = 0
     limitless = LimitlessService.new({
@@ -89,13 +93,21 @@ local function game(options: any?): any
         newSeed = function() return g.seed end,
         openArena = function(id: string, foes: any) g.arenas[id], g.foes = true, foes end,
         expect = function(_id: string, foes: any) g.foes = foes end,
-        enterArena = function() return g.loaded end,
+        hasBody = function(who: any) return g.loaded and g.now >= (g.loadsAt[who] or 0) end,
+        enterArena = function(who: any, _id: string, place: number)
+            g.place = place
+            return g.loaded and g.now >= (g.loadsAt[who] or 0)
+        end,
         closeArena = function(id: string)
             equal(g.arenas[id], true, "closed an open arena")
             g.arenas[id] = nil
         end,
     }, {
-        combat = combat,
+        combat = combat, join = combat.JoinEncounter, setStrength = function(id: string, strength: number)
+            g.strengths[id] = strength
+            enemies.SetStrength(id, strength)
+        end,
+        onWaiting = function(who: any, waiting: any) g.waiting[who] = waiting end,
         spawn = function(id: string, floor: number, seed: number, how: any): any
             if not g.takes then
                 return { ok = false, reason = "Unavailable" }
@@ -104,18 +116,24 @@ local function game(options: any?): any
             return enemies.SpawnEncounter(id, floor, seed, how)
         end,
         clear = enemies.ClearEncounter, countAlive = enemies.GetAliveCount, getSnapshots = enemies.GetSnapshots,
-        getPower = function() return g.power end, getLevel = function() return g.level end,
-        onRunChanged = function(_who: any, snapshot: any)
+        getPower = function() return g.power end,
+        getLevel = function(who: any) return if g.levels then g.levels[who.name] else g.level end,
+        onRunChanged = function(who: any, snapshot: any)
+            g.lastOf[who] = snapshot
             assert(UIState.isRunSnapshot(snapshot), `the HUD refuses {snapshot.phase}`)
             table.insert(g.sent, snapshot)
             g.last = snapshot
         end,
-        onStatus = function(_who: any, status: any) g.status = status end,
-        onReturned = function(_who: any, summary: any) table.insert(g.summaries, summary) end,
+        onStatus = function(who: any, status: any) g.status, g.statusOf[who] = status, status end,
+        onReturned = function(who: any, summary: any)
+            summary.who = who
+            table.insert(g.summaries, summary)
+        end,
     })
-    combat.SpawnPlayer(player)
-    combat.SpawnPlayer(other)
-    g.homes = 0
+    for _, who in people do
+        combat.SpawnPlayer(who)
+    end
+    g.homes, g.loadsAt = 0, {}
     g.player, g.other, g.combat, g.enemies, g.service = player, other, combat, enemies, limitless
     function g.play(seconds: number)
         for _ = 1, math.round(seconds / FRAME) do
@@ -127,6 +145,13 @@ local function game(options: any?): any
     end
     function g.start(): string
         assert(limitless.BeginRun(player).ok, "the run starts")
+        return g.last.encounterId
+    end
+    -- Starts a team and returns its room.
+    function g.gather(mode: string, size: number): string
+        for index = 1, size do
+            assert(limitless.BeginRun(people[index], mode).ok, `player {index} may wait`)
+        end
         return g.last.encounterId
     end
     function g.kill(room: string, most: number?)
@@ -328,6 +353,184 @@ test("nobody starts without a power or a body, and nobody is stuck when a wave c
     g.play(6.2)
     equal(g.homes, 1)
     equal(g.service.IsInRun(g.player), false)
+end)
+
+-- Together --
+-- Joshua, 2026-12-31: "also the limitless mode should have a multiplayer mode too". The rules are those of the tower.
+local SIZES: { [string]: number } = { LimitlessDuo = 2, LimitlessTrio = 3, LimitlessSquad = 4 }
+local function first(): number
+    return #Waves.at(1, 1, 11).kinds
+end
+test("a team waits until it is complete, then stands in one arena with a wave for each of them", function()
+    for mode, size in SIZES do
+        local g = game()
+        for index = 1, size - 1 do
+            equal(g.service.BeginRun(g.people[index], mode).ok, true)
+        end
+        equal(g.last, nil, "nobody starts yet")
+        equal(g.waiting[g.player].count, size - 1)
+        equal(g.waiting[g.player].size, size)
+        equal(g.service.BeginRun(g.people[size], mode).ok, true)
+        equal(g.waiting[g.player], nil)
+        local room = g.last.encounterId
+        for index = 1, size do
+            equal(g.lastOf[g.people[index]].encounterId, room, "one arena")
+            equal(g.statusOf[g.people[index]].number, 1)
+        end
+        g.play(4.2)
+        equal(#g.lastOf[g.people[size]].enemies, first() * size, `{mode}: enemies`)
+        equal(#g.service.GetMembers(room .. "#1"), size)
+        g.clear(room, 1)
+        equal(g.status.kills, first() * size)
+    end
+end)
+test("somebody can stop waiting, and choosing another size leaves the first line", function()
+    local g = game()
+    equal(g.service.BeginRun(g.player, "LimitlessDuo").ok, true)
+    equal(g.service.BeginRun(g.player, "LimitlessTrio").ok, true)
+    equal(g.waiting[g.player].mode, "LimitlessTrio")
+    equal(g.service.BeginRun(g.other, "LimitlessDuo").ok, true)
+    equal(g.last, nil, "one waits for two, the other for three")
+    equal(g.service.BeginRun(g.player, "Cancel").ok, true)
+    equal(g.waiting[g.player], nil)
+    refused(g.service.BeginRun(g.player, "Cancel"), "WrongPhase")
+    refused(g.service.BeginRun(g.player, "LimitlessTen"), "Invalid")
+    g.service.HandlePlayerLeaving(g.other)
+    equal(g.service.BeginRun(g.player, "LimitlessDuo").ok, true)
+    equal(g.last, nil, "whoever left does not count")
+end)
+test("a boss is one enemy with health for everybody, and weaker when somebody falls", function()
+    local function bossOf(mode: string?, size: number): (any, string, number)
+        local g = game({ level = 40 })
+        local room = if mode then g.gather(mode, size) else g.start()
+        g.clear(room, 9)
+        g.play(8.2)
+        equal(g.last.phase, "Boss")
+        equal(#g.last.enemies, 1)
+        return g, room, g.last.boss.maxHealth
+    end
+    local _, _, alone = bossOf(nil, 1)
+    local g, _, whole = bossOf("LimitlessSquad", 4)
+    equal(whole, alone * 4)
+    g.combat.HandleCharacterLost(g.people[4])
+    g.play(0.1)
+    equal(g.lastOf[g.player].boss.maxHealth, alone * 3)
+    g.combat.HandleCharacterLost(g.people[3])
+    g.play(0.1)
+    equal(g.lastOf[g.player].boss.maxHealth, alone * 2)
+end)
+test("the enemies of a fallen player go with them, and the player is back when the arena is empty", function()
+    local g = game()
+    local room = g.gather("LimitlessDuo", 2)
+    g.play(4.2)
+    equal(#g.last.enemies, first() * 2)
+    g.combat.HandleCharacterLost(g.other)
+    g.play(0.1)
+    equal(#g.lastOf[g.player].enemies, first(), "as if they were never there")
+    equal(g.lastOf[g.player].phase, "Combat")
+    equal(g.lastOf[g.other].phase, "Defeat")
+    equal(g.lastOf[g.other].returnsAt, nil)
+    equal(g.service.StateOf(g.other), "Down")
+    equal(#g.service.GetStanding(room .. "#1"), 1)
+    equal(#g.service.GetMembers(room .. "#1"), 2)
+    g.play(10)
+    equal(g.homes, 0, "they wait")
+    g.clear(room, 1)
+    g.play(5)
+    equal(g.service.StateOf(g.other), "Fighting")
+    equal(g.lastOf[g.other].phase, "Combat")
+    equal(g.combat.IsFighting(g.other), true)
+    equal(#g.summaries, 0)
+    g.play(5)
+    equal(#g.last.enemies, #Waves.at(2, 1, 11).kinds * 2, "the next wave counts them again")
+end)
+test("the wave waits for somebody who is on the way back, but not forever", function()
+    local g = game()
+    local room = g.gather("LimitlessDuo", 2)
+    g.play(4.2)
+    g.combat.HandleCharacterLost(g.other)
+    g.clear(room, 1)
+    -- The new body never comes.
+    g.loadsAt = setmetatable({}, { __index = function(_, who) return if who == g.other then math.huge else 0 end, __newindex = function() end })
+    g.play(6)
+    equal(g.status.number, 2)
+    equal(g.status.nextAt ~= nil, true, "it waits")
+    g.play(20)
+    equal(g.service.IsInRun(g.other), false, "and then goes on without them")
+    equal(#g.last.enemies > 0, true)
+end)
+test("the run ends when nobody stands, for everybody once", function()
+    local g = game()
+    local room = g.gather("LimitlessTrio", 3)
+    g.clear(room, 1)
+    g.play(5.2)
+    for index = 1, 3 do
+        equal(#g.summaries, 0)
+        g.combat.HandleCharacterLost(g.people[index])
+        g.play(0.5)
+    end
+    equal(g.bodyCount(), 0)
+    g.play(3)
+    equal(#g.summaries, 3)
+    for index = 1, 3 do
+        equal(g.summaries[index].cleared, 1)
+        equal(g.service.IsInRun(g.people[index]), false)
+        equal(g.statusOf[g.people[index]], nil)
+    end
+    equal(next(g.arenas), nil)
+    g.play(20)
+    equal(#g.summaries, 3)
+end)
+test("a fallen player can go home alone, a standing one cannot, and the others fight on", function()
+    local g = game()
+    local room = g.gather("LimitlessDuo", 2)
+    g.play(4.2)
+    refused(g.service.SkipReturn(g.other, g.last.runId), "WrongPhase")
+    g.combat.HandleCharacterLost(g.other)
+    equal(g.service.SkipReturn(g.other, g.last.runId).ok, true)
+    equal(#g.summaries, 1)
+    equal(g.summaries[1].who, g.other)
+    equal(g.arenas[room], true)
+    equal(g.service.IsInRun(g.player), true)
+    g.status = g.statusOf[g.player]
+    g.clear(room, 2)
+    equal(#g.last.enemies, 0)
+end)
+test("whoever leaves the game takes their enemies along, and the last one closes the arena", function()
+    local g = game()
+    local room = g.gather("LimitlessTrio", 3)
+    g.play(4.2)
+    g.service.HandlePlayerLeaving(g.people[3])
+    equal(#g.enemies.GetSnapshots(room), first() * 2)
+    g.combat.HandleCharacterLost(g.other)
+    g.service.HandlePlayerLeaving(g.player)
+    g.play(2.5)
+    equal(#g.summaries, 1, "only a fallen one was left, so it is over")
+    equal(next(g.arenas), nil)
+    equal(g.bodyCount(), 0)
+end)
+test("the arena takes more enemies for a team, and the strength is the middle of their levels", function()
+    local g = game({ levels = { Ada = 1, Bo = 41, Cy = 1, Di = 1 } })
+    local room = g.gather("LimitlessDuo", 2)
+    g.play(4.2)
+    equal(g.service.FloorOf(g.player), Waves.at(1, 21, 11).strength)
+    g.play(600)
+    equal(g.peak <= LimitlessService.FIELD * 2, true, `{g.peak} at once`)
+    equal(g.peak > LimitlessService.FIELD, true)
+    equal(#g.enemies.GetSnapshots(room) > 0, true)
+end)
+test("every enemy is after somebody who stands, and its place in the arena follows its player", function()
+    local g = game()
+    local room = g.gather("LimitlessSquad", 4)
+    g.play(4.2)
+    local hunted = {}
+    for index = 1, 4 do
+        local prey = g.service.GetPrey(`{room}#{index}`, g.combat.IsFighting)
+        equal(prey, g.people[index])
+        hunted[prey] = true
+        equal(g.service.PlaceOf(`{room}#{index}`), index)
+        equal(g.service.PartsOf(g.people[index]), `{room}#{index}`)
+    end
 end)
 
 if #failures > 0 then

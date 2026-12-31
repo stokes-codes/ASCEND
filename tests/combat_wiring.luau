@@ -430,7 +430,7 @@ end
 -- What the arena of Limitless is told, by the ID of its run.
 local arenas = {}
 local function loadLimitless()
-    local Vector3 = {new = vector.create, xAxis = vector.create(1,0,0)}
+    local Vector3 = {new = vector.create, xAxis = vector.create(1,0,0), zero = vector.zero}
     local Random = {new = function() return {NextInteger = function() return 4 end} end}
     local task = {delay = function(_, fn) fn() end}
     local import = require
@@ -914,14 +914,65 @@ do
     assert(loads[hero] == before + 1 and not both.isInRun(hero) and both.isShopOpen(hero) and not arenas[1].isOpen)
     assert(string.find(hero.WaveResult, "^" .. run.runId .. "|1|%d+|%d+$"), hero.WaveResult)
     assert(#grants == paidBefore and not both.publishRun(hero))
+    -- Two together: one arena, a wave for each, and the enemies of the fallen one leave.
+    do
+        local friend = player()
+        friend.UserId = 78
+        friend.SetAttribute = function(self, name, value) self[name] = value end
+        track(friend)
+        profiles[friend] = {level = 21, xp = 0, gold = 0}
+        both.combat.service.SpawnPlayer(friend)
+        for _, one in {hero, friend} do
+            one.Character.IsDescendantOf = function() return true end
+            one.Character.PivotTo = function() end
+        end
+        players.GetPlayers = function() return {hero, friend} end
+        table.clear(spawned)
+        assert(both.tower.BeginRun(hero, "LimitlessDuo").ok and hero.WaitMode == "LimitlessDuo" and hero.WaitCount == 1)
+        assert(both.tower.BeginRun(hero, "Trio").ok and hero.WaitMode == "Trio", "waits in two lines")
+        assert(both.tower.BeginRun(hero, "LimitlessDuo").ok and hero.WaitMode == "LimitlessDuo")
+        assert(both.tower.BeginRun(hero, "Cancel").ok and not hero.WaitMode)
+        assert(both.tower.BeginRun(hero, "LimitlessDuo").ok)
+        local joined = both.tower.BeginRun(friend, "LimitlessDuo")
+        assert(joined.ok, joined.reason)
+        local id = hero.RunId
+        assert(id and friend.RunId == id and hero.Fallen == false and not hero.WaitMode and #arenas == 2)
+        now += 4.1
+        heartbeat.fire()
+        local room = "Limitless:" .. id
+        assert(#spawned == 2 and spawned[1].id == room .. "#1" and spawned[2].id == room .. "#2")
+        assert(hero.Part == room .. "#1" and friend.Part == room .. "#2")
+        assert(hooks.getEncounterPlayer(room .. "#2") == friend and #hooks.getStanding(room .. "#1") == 2)
+        hooks.hitPlayer(friend, 1e6, "enemy1")
+        now += 0.5
+        heartbeat.fire()
+        assert(friend.Fallen and friend.Part == room .. "#2" and cleared[room .. "#2"] and #hooks.getStanding(room .. "#1") == 1)
+        assert(hero.Fallen == false and both.isInRun(friend))
+        full.SkipReturn.OnServerEvent.fire(friend, {runId = id})
+        assert(not both.isInRun(friend) and not friend.RunId and friend.WaveResult and both.isInRun(hero))
+        hooks.hitPlayer(hero, 1e6, "enemy1")
+        now += 0.5
+        heartbeat.fire()
+        now += 2.1
+        heartbeat.fire()
+        assert(not both.isInRun(hero) and not hero.RunId and not arenas[2].isOpen)
+        players.PlayerRemoving.fire(friend)
+        players.GetPlayers = function() return {hero} end
+    end
     -- The tower after it. The HUD must not take its messages for old ones.
     hero.Character.IsDescendantOf = function() return true end
     hero.Character.PivotTo = function() end
     assert(both.tower.BeginRun(hero, "Solo").ok and lastRun().floor == 1 and hero.RunId == lastRun().runId)
-    for index = 2, #sent do
-        assert(sent[index].value.revision == sent[index - 1].value.revision + 1, "a message out of order")
+    local seen, count = 0, 0
+    for _, message in sent do
+        if message.owner == hero then
+            count += 1
+            assert(seen == 0 or message.value.revision == seen + 1, `a message out of order: {message.value.revision} after {seen}`)
+            seen = message.value.revision
+        end
     end
-    assert(both.tower.BeginRun(hero, "Limitless").reason == "Conflict" and #arenas == 1)
+    assert(count > 5 and lastRun().revision == seen, `{count} messages, the last is {seen}`)
+    assert(both.tower.BeginRun(hero, "Limitless").reason == "Conflict" and #arenas == 2)
     players.PlayerRemoving.fire(hero)
     both.disconnectNetwork()
     enemyWorld.create = plain

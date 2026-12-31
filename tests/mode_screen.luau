@@ -3,8 +3,11 @@
 local ModeScreen = require("../src/client/UI/ModeScreen") :: any
 local Modes = require("../src/shared/Modes") :: any
 local Theme = require("../src/client/UI/Slice0UITheme") :: any
+local LimitlessService = require("../src/server/Limitless/LimitlessService") :: any
 local TowerService = require("../src/server/Tower/TowerService") :: any
 
+local CARDS = 5
+local CARDS = 5
 local count = 0
 local function check(passed: boolean, label: string)
     count += 1
@@ -19,13 +22,17 @@ for _, mode in Modes.list do
     check(not seen[mode.id], `{mode.id} is there twice`)
     seen[mode.id] = true
     check(#mode.name > 0 and #mode.line > 0 and #mode.line <= 46, `{mode.id}: words`)
-    -- Limitless is not in the tower.
-    if mode.isOpen and mode.id ~= "Limitless" then
-        check(TowerService.SIZES[mode.id] == mode.size, `{mode.id}: the server starts it with {tostring(TowerService.SIZES[mode.id])} players`)
+    local sizes = if mode.world == "Tower" then TowerService.SIZES else LimitlessService.SIZES
+    check(sizes[mode.id] == mode.size, `{mode.id}: the server starts it with {tostring(sizes[mode.id])} players`)
+    check(Modes.of(mode.world, mode.size) == mode, `{mode.id}: found by place and size`)
+end
+for _, sizes in { TowerService.SIZES, LimitlessService.SIZES } do
+    for id in sizes do
+        check(seen[id], `{id} cannot be picked`)
     end
 end
-for id in TowerService.SIZES do
-    check(seen[id], `{id} cannot be picked`)
+for size = 1, 4 do
+    check(Modes.of("Tower", size) ~= nil and Modes.of("Limitless", size) ~= nil, `both places take {size}`)
 end
 check(Modes.get("Duo").size == 2 and Modes.get("Nothing") == nil and Modes.get(nil) == nil, "looking up a mode")
 
@@ -52,14 +59,14 @@ local SCREENS = {
 for _, size in SCREENS do
     local width, height = size[1], size[2]
     local at = `{width}x{height}`
-    local layout = ModeScreen.measure(width, height, #Modes.list)
+    local layout = ModeScreen.measure(width, height, CARDS)
     local panel = layout.panel
     check(panel.x >= 0 and panel.y >= 0 and panel.x + panel.w <= width and panel.y + panel.h <= height, `{at}: the panel leaves the screen`)
     local all: { { name: string, rect: any } } = {
         { name = "title", rect = layout.title }, { name = "close", rect = layout.close },
         { name = "store", rect = layout.store }, { name = "wait", rect = layout.wait },
     }
-    check(#layout.cards == #Modes.list, `{at}: cards`)
+    check(#layout.cards == CARDS, `{at}: cards`)
     for index, card in layout.cards do
         table.insert(all, { name = `card {index}`, rect = card.frame })
         check(card.frame.w >= 88 and card.frame.h >= 44, `{at}: card {index} is {card.frame.w}x{card.frame.h}`)

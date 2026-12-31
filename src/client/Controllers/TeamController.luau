@@ -26,16 +26,24 @@ local function new()
     local panel: TeamPanel.Handle? = nil
     local modes: ModeScreen.Handle? = nil
     local gates = ModeGates.new(Modes.list, Modes.gateAt)
+    local withGates: { any } = {}
+    for _, mode in Modes.list do
+        if mode.gate then
+            table.insert(withGates, mode)
+        end
+    end
     -- The gate the player walked into. They have to step out before it opens the screen again.
     local atGate: string? = nil
     local atShop = false
     local store: Store.Handle? = nil
     local limitless: Limitless.Handle? = nil
     local mayGather = false
-    local run: { runId: string, phase: string, returnsAt: number? }? = nil
+    local run: { runId: string, floor: number, phase: string, returnsAt: number? }? = nil
     local fellAt: number?, busyUntil = nil :: number?, 0
     local price: number? = nil
     local askedPrice = false
+    -- "Again" takes the same number of players.
+    local lastLimitless = "Limitless"
 
     local function network(): Instance?
         local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
@@ -49,6 +57,10 @@ local function new()
         end
     end
     local function choose(mode: string)
+        local picked = Modes.get(mode)
+        if picked and picked.world == "Limitless" then
+            lastLimitless = mode
+        end
         send("StartRun", { modeId = mode })
     end
 
@@ -62,7 +74,8 @@ local function new()
         local folder = network()
         local product = folder and tonumber(folder:GetAttribute("ReviveProduct")) or 0
         local isFree = folder ~= nil and folder:GetAttribute("ReviveFree") == true
-        if product == 0 and not isFree then
+        -- Limitless sells nothing. It has no floor.
+        if (product == 0 and not isFree) or (run and run.floor == 0) then
             return nil
         end
         if product ~= 0 and not askedPrice then
@@ -105,7 +118,7 @@ local function new()
         end
         local mode = player:GetAttribute("WaitMode")
         local waiting = if type(mode) == "string" then {
-            mode = mode, count = tonumber(player:GetAttribute("WaitCount")) or 1, size = tonumber(player:GetAttribute("WaitSize")) or 2,
+            mode = if Modes.get(mode) then (Modes.get(mode) :: Modes.Mode).name else mode, count = tonumber(player:GetAttribute("WaitCount")) or 1, size = tonumber(player:GetAttribute("WaitSize")) or 2,
         } else nil
         local picker = modes
         if picker then
@@ -178,7 +191,7 @@ local function new()
             return
         end
         watchMate(mates)
-        shown.showCard(offerNow(), TeamPanel.lineText(standing, left), isBusy)
+        shown.showCard(offerNow(), TeamPanel.lineText(standing, left, current ~= nil and current.floor == 0), isBusy)
     end
 
     return {
@@ -206,9 +219,9 @@ local function new()
             local playerGui = player:WaitForChild("PlayerGui")
             store = Store.start(playerGui)
             limitless = Limitless.start(playerGui, function()
-                choose("Limitless")
+                choose(lastLimitless)
             end)
-            modes = ModeScreen.new(playerGui, Modes.list, {
+            modes = ModeScreen.new(playerGui, withGates, {
                 choose = choose,
                 cancel = function()
                     choose("Cancel")
@@ -250,7 +263,7 @@ local function new()
                         event.OnClientEvent:Connect(function(update: any)
                             if type(update) == "table" and type(update.runId) == "string" and type(update.phase) == "string" then
                                 run = {
-                                    runId = update.runId, phase = update.phase,
+                                    runId = update.runId, floor = tonumber(update.floor) or 0, phase = update.phase,
                                     returnsAt = if type(update.returnsAt) == "number" then update.returnsAt else nil,
                                 }
                                 if update.phase ~= "Defeat" then

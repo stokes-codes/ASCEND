@@ -16,6 +16,9 @@ local TowerService = require("../../Tower/TowerService")
 
 -- South of the Sanctuary. The floors of the tower are north of it.
 local FIRST_ARENA, SPACING = Vector3.new(0, 100, 320), 160
+-- Where the players of a team come in, and how much nearer to the middle the enemies of each next one come up. The floor is flat.
+local PLACES = { Vector3.zero, Vector3.new(-4, 0, 0), Vector3.new(4, 0, 0), Vector3.new(0, 0, -4) }
+local PART_STEP = 4
 -- The old character still stands in the arena while its replacement loads.
 local LINGER = 5
 -- What the player's screen shows (Controllers/Limitless).
@@ -29,7 +32,11 @@ export type Hooks = {
     getSnapshots: (encounterId: string) -> { TowerService.EnemySnapshot },
     getPower: (player: Player) -> string?,
     getLevel: ((player: Player) -> number)?,
-    onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot) -> (),
+    join: (player: Player, encounterId: string) -> TowerService.Result,
+    setStrength: (encounterId: string, strength: number) -> (),
+    onWaiting: (player: Player, waiting: TowerService.Waiting?) -> (),
+    -- `state` and `parts` are nil for somebody who fights alone.
+    onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot, state: string?, parts: string?) -> (),
     onReturned: (player: Player) -> (),
 }
 type Slot = { index: number, arena: Greybox.Arena }
@@ -57,7 +64,8 @@ local function create(hooks: Hooks)
         end
     end
 
-    local limitless = LimitlessService.new({
+    local limitless: typeof(LimitlessService.new({} :: LimitlessService.World, {} :: LimitlessService.Dependencies))
+    limitless = LimitlessService.new({
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,
@@ -83,10 +91,13 @@ local function create(hooks: Hooks)
             arena.model:SetAttribute("EncounterId", encounterId)
         end,
         expect = setFoes,
-        enterArena = function(player: Player, encounterId: string): boolean
+        hasBody = function(player: Player): boolean
+            return getLiving(player) ~= nil
+        end,
+        enterArena = function(player: Player, encounterId: string, place: number): boolean
             local character = getLiving(player)
             if character then
-                character:PivotTo(slots[encounterId].arena.entrance)
+                character:PivotTo(slots[encounterId].arena.entrance + (PLACES[place] or Vector3.zero))
             end
             return character ~= nil
         end,
@@ -107,6 +118,7 @@ local function create(hooks: Hooks)
             Mend = hooks.mend,
         },
         spawn = hooks.spawn,
+        join = hooks.join, setStrength = hooks.setStrength, onWaiting = hooks.onWaiting,
         clear = hooks.enemies.ClearEncounter,
         countAlive = hooks.enemies.GetAliveCount,
         getSnapshots = hooks.getSnapshots,
@@ -116,7 +128,8 @@ local function create(hooks: Hooks)
         end,
         onRunChanged = function(player: Player, snapshot: TowerService.RunSnapshot)
             if player.Parent == Players then
-                hooks.onRunChanged(player, snapshot)
+                local isTeam = #limitless.GetMembers(snapshot.encounterId or "") > 1
+                hooks.onRunChanged(player, snapshot, if isTeam then limitless.StateOf(player) else nil, limitless.PartsOf(player))
             end
         end,
         onStatus = function(player: Player, status: LimitlessService.Status?)
@@ -144,15 +157,22 @@ local function create(hooks: Hooks)
             local both = table.clone(tower)
             local begin = tower.service.BeginRun :: (player: Player, modeId: any) -> TowerService.Result
             both.service = {
-                BeginRun = function(player: Player, modeId: any)
-                    if modeId ~= "Limitless" then
-                        return if limitless.IsInRun(player) then { ok = false, reason = "Conflict" } else begin(player, modeId)
-                    elseif tower.isInRun(player) then
+                BeginRun = function(player: Player, modeId: any): TowerService.Result
+                    if limitless.IsInRun(player) or (tower.isInRun(player) and LimitlessService.isMode(modeId)) then
                         return { ok = false, reason = "Conflict" }
+                    elseif tower.isInRun(player) then
+                        return begin(player, modeId)
                     end
-                    -- Nobody waits for a team in there.
-                    begin(player, "Cancel")
-                    return limitless.BeginRun(player)
+                    -- Nobody waits in two lines.
+                    if LimitlessService.isMode(modeId) then
+                        begin(player, "Cancel")
+                        return limitless.BeginRun(player, modeId)
+                    end
+                    local hasLeft = limitless.BeginRun(player, "Cancel").ok
+                    if hasLeft and modeId == "Cancel" then
+                        return { ok = true }
+                    end
+                    return begin(player, modeId)
                 end,
                 CompleteFloor = tower.service.CompleteFloor,
             } :: any
@@ -175,7 +195,16 @@ local function create(hooks: Hooks)
                     return tower.getSpawnPoints(encounterId, floor)
                 end
                 local slot = slots[tower.getRoom(encounterId)]
-                return if slot then slot.arena.spawnPoints else {}
+                local nearer = PART_STEP * (limitless.PlaceOf(encounterId) - 1)
+                if not slot or nearer == 0 then
+                    return if slot then slot.arena.spawnPoints else {}
+                end
+                local points: { Vector3 } = {}
+                for index, point in slot.arena.spawnPoints do
+                    local way = (slot.arena.entrance.Position - point) * Vector3.new(1, 0, 1)
+                    points[index] = point + way.Unit * nearer
+                end
+                return points
             end
             both.publish = function(player)
                 return limitless.Publish(player) or tower.publish(player)
@@ -203,7 +232,7 @@ local function create(hooks: Hooks)
                 return if LimitlessService.owns(encounterId) then limitless.GetMembers(encounterId) else tower.getMembers(encounterId)
             end
             both.getStanding = function(encounterId)
-                return if LimitlessService.owns(encounterId) then limitless.GetMembers(encounterId) else tower.getStanding(encounterId)
+                return if LimitlessService.owns(encounterId) then limitless.GetStanding(encounterId) else tower.getStanding(encounterId)
             end
             return both
         end,

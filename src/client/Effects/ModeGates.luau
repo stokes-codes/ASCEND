@@ -6,7 +6,7 @@ local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
 local Gates = {}
 
-type Mode = { id: string, name: string, line: string, size: number, isOpen: boolean, gate: number }
+type Mode = { id: string, world: "Tower" | "Limitless", name: string, line: string, size: number, isOpen: boolean, gate: number? }
 export type Handle = {
     -- The veils are only there while a mode can be picked, so no scene shows them.
     show: (isShown: boolean) -> (),
@@ -23,6 +23,9 @@ function Gates.sizeText(mode: Mode): string
     if not mode.isOpen then
         return "Coming soon"
     end
+    if mode.world == "Limitless" then
+        return "1 to 4 players"
+    end
     return if mode.size == 1 then "1 player" else `{mode.size} players`
 end
 
@@ -37,13 +40,13 @@ local function originOf(floor: BasePart): CFrame
     return floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
 end
 
-local function makeVeil(mode: Mode, origin: CFrame, parent: Instance)
+local function makeVeil(mode: Mode, gate: number, origin: CFrame, parent: Instance)
     local part = Instance.new("Part")
     part.Name = "Veil" .. mode.id
     part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
     part.Size = VEIL
     -- Turned round, so that the front looks into the hall.
-    part.CFrame = origin * CFrame.new(mode.gate, VEIL.Y / 2, Z) * CFrame.Angles(0, math.pi, 0)
+    part.CFrame = origin * CFrame.new(gate, VEIL.Y / 2, Z) * CFrame.Angles(0, math.pi, 0)
     part.Material = Enum.Material.Neon
     part.Color = assert(Theme.color(if mode.isOpen then "violet" else "locked"), "veil")
     part.Transparency = if mode.isOpen then 0.72 else 0.85
@@ -92,7 +95,9 @@ function Gates.new(list: { Mode }, gateAt: (x: number, z: number) -> string?): H
                 local made = Instance.new("Folder")
                 made.Name = "ASCENDModeGates"
                 for _, mode in list do
-                    makeVeil(mode, originOf(floor), made)
+                    if mode.gate then
+                        makeVeil(mode, mode.gate, originOf(floor), made)
+                    end
                 end
                 made.Parent = Workspace
                 folder = made

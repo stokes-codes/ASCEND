@@ -1,5 +1,5 @@
 --!strict
--- Who climbs together, from what the server writes on the players: RunId, Fallen, Part, Health and MaxHealth.
+-- Who plays together, from what the server writes on the players: RunId, Fallen, Part, Health and MaxHealth.
 local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
 
 local Team = {}
@@ -25,8 +25,11 @@ end
 function Team.isGone(enemyId: string): boolean
     for _, mate in Team.mates() do
         local part = mate:GetAttribute("Part")
-        if mate:GetAttribute("Fallen") == true and type(part) == "string" and HitFeed.belongs(enemyId, part) then
-            return true
+        -- Limitless may send two waves for one player, so there can be more than one part.
+        for _, one in string.split(if mate:GetAttribute("Fallen") == true and type(part) == "string" then part else "", ",") do
+            if one ~= "" and HitFeed.belongs(enemyId, one) then
+                return true
+            end
         end
     end
     return false

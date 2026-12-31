@@ -87,6 +87,7 @@ test("the card says what getting up costs and how long there is", function()
     equal(TeamPanel.lineText(1, nil), "A teammate is still fighting. If they win, you are back.")
     equal(TeamPanel.lineText(2, nil), "2 teammates are still fighting. If they win, you are back.")
     equal(TeamPanel.lineText(0, nil), "A teammate is getting up.")
+    equal(TeamPanel.lineText(1, nil, true), "A teammate is still fighting. When the arena is clear, you are back.")
 end)
 test("the card stays while a teammate gets up, and never shows alone without an offer", function()
     -- held run, teammates, seconds left, waiting for the server

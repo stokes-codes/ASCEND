@@ -79,14 +79,15 @@ function Panel.upText(offer: Offer): string
     return if offer.price then `Get up · {offer.price} Robux` else "Get up"
 end
 
--- `left` is how long the offer lasts, when nobody of the team stands any more.
-function Panel.lineText(standing: number, left: number?): string
+-- `left` is how long the offer lasts, when nobody of the team stands any more. In Limitless nobody wins; a wave ends.
+function Panel.lineText(standing: number, left: number?, isLimitless: boolean?): string
+    local back = if isLimitless then "When the arena is clear, you are back." else "If they win, you are back."
     if left then
         return `The run ends in {math.max(0, math.ceil(left))}.`
     elseif standing == 1 then
-        return "A teammate is still fighting. If they win, you are back."
+        return `A teammate is still fighting. {back}`
     elseif standing > 1 then
-        return `{standing} teammates are still fighting. If they win, you are back.`
+        return `{standing} teammates are still fighting. {back}`
     end
     return "A teammate is getting up."
 end

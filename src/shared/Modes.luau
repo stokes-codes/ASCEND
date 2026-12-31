@@ -1,21 +1,34 @@
 --!strict
--- The ways to play, in the order in which the lobby shows them. The words are proposals.
--- `gate` is where the mode's gate stands in the lobby, sideways from the middle of the north wall.
--- TowerService decides how many players a mode of the tower takes; tests/mode_screen.luau holds the two together.
--- Limitless has a service of its own (Server/Limitless).
-export type Mode = { id: string, name: string, line: string, size: number, isOpen: boolean, gate: number }
+-- The ways to play: where to go and how many go together. The words are proposals.
+-- `gate` is where a gate stands in the lobby, sideways from the middle of the north wall. Limitless has one for all sizes.
+-- TowerService and LimitlessService decide how many players a mode takes; tests/mode_screen.luau holds them together.
+export type World = "Tower" | "Limitless"
+export type Mode = { id: string, world: World, name: string, line: string, size: number, isOpen: boolean, gate: number? }
 
 local list: { Mode } = {
-    { id = "Solo", name = "Solo", line = "Climb the tower alone.", size = 1, isOpen = true, gate = 0 },
-    { id = "Duo", name = "Duo", line = "Two players, twice the enemies.", size = 2, isOpen = true, gate = -14 },
-    { id = "Trio", name = "Trio", line = "Three players, three times the enemies.", size = 3, isOpen = true, gate = -28 },
-    { id = "Squad", name = "Squad", line = "Four players, four times the enemies.", size = 4, isOpen = true, gate = 14 },
-    { id = "Limitless", name = "Limitless", line = "One arena. The waves never end.", size = 1, isOpen = true, gate = 28 },
+    { id = "Solo", world = "Tower", name = "Solo", line = "Climb the tower alone.", size = 1, isOpen = true, gate = 0 },
+    { id = "Duo", world = "Tower", name = "Duo", line = "Two players, twice the enemies.", size = 2, isOpen = true, gate = -14 },
+    { id = "Trio", world = "Tower", name = "Trio", line = "Three players, three times the enemies.", size = 3, isOpen = true, gate = -28 },
+    { id = "Squad", world = "Tower", name = "Squad", line = "Four players, four times the enemies.", size = 4, isOpen = true, gate = 14 },
+    { id = "Limitless", world = "Limitless", name = "Limitless", line = "One arena. The waves never end.", size = 1, isOpen = true, gate = 28 },
+    { id = "LimitlessDuo", world = "Limitless", name = "Limitless Duo", line = "Two players, two waves at once.", size = 2, isOpen = true, gate = nil },
+    { id = "LimitlessTrio", world = "Limitless", name = "Limitless Trio", line = "Three players, three waves at once.", size = 3, isOpen = true, gate = nil },
+    { id = "LimitlessSquad", world = "Limitless", name = "Limitless Squad", line = "Four players, four waves at once.", size = 4, isOpen = true, gate = nil },
 }
 
 local function get(id: any): Mode?
     for _, mode in list do
         if mode.id == id then
+            return mode
+        end
+    end
+    return nil
+end
+
+-- The way to play for a place to go and a number of players.
+local function of(world: World, size: number): Mode?
+    for _, mode in list do
+        if mode.world == world and mode.size == size then
             return mode
         end
     end
@@ -29,11 +42,11 @@ local function gateAt(x: number, z: number): string?
         return nil
     end
     for _, mode in list do
-        if math.abs(x - mode.gate) <= HALF then
+        if mode.gate and math.abs(x - mode.gate) <= HALF then
             return mode.id
         end
     end
     return nil
 end
 
-return table.freeze({ list = table.freeze(list), get = get, gateAt = gateAt })
+return table.freeze({ list = table.freeze(list), get = get, of = of, gateAt = gateAt })

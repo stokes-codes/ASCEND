@@ -4,6 +4,7 @@
 -- Step runs once per server frame. Only the reward grant may yield.
 local Climb = require("./Climb")
 local EnemyService = require("../Enemies/EnemyService")
+local Gathering = require("./Gathering")
 local Tuning = require("./Tuning")
 
 -- Player instances are only used as keys and handed back to the world.
@@ -39,7 +40,7 @@ export type World = {
     -- The player has stepped in and leaves this floor in `seconds`.
     crossGate: (encounterId: string, seconds: number) -> (),
 }
-export type Waiting = { mode: string, count: number, size: number }
+export type Waiting = Gathering.Waiting
 -- Duo, trio and squad runs, and getting up again. Without it only solo runs start and a defeat is final.
 export type Teams = {
     hasBoss: (floor: number) -> boolean,
@@ -175,7 +176,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     local runs: { [Player]: Run } = {}
     -- From the ID of a room or of a part of it.
     local rooms: { [string]: Run } = {}
-    local waiting: { [string]: { Player } } = {}
+    local gathering: Gathering.Gathering
     local revisions: { [Player]: number } = {}
     -- Floors whose gate a player has been through, until they leave the server. The timer takes them up from there.
     local climbed: { [Player]: { [number]: boolean } } = {}
@@ -595,35 +596,6 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return deps.combat.GetCombatState(player) ~= nil and deps.getPower(player) ~= nil
     end
 
-    local function sayWaiting(player: Player, how: Waiting?)
-        if teams then
-            teams.onWaiting(player, how)
-        end
-    end
-
-    -- Tells everybody who waits for the same team how many they are.
-    local function tellWaiting(mode: string)
-        local queue = waiting[mode]
-        if queue then
-            for _, player in queue do
-                sayWaiting(player, { mode = mode, count = math.min(#queue, SIZES[mode]), size = SIZES[mode] })
-            end
-        end
-    end
-
-    local function stopWaiting(player: Player): boolean
-        for mode, players in waiting do
-            local index = table.find(players, player)
-            if index then
-                table.remove(players, index)
-                sayWaiting(player, nil)
-                tellWaiting(mode)
-                return true
-            end
-        end
-        return false
-    end
-
     local function start(players: { Player }): Result
         local floor = firstFloor or Tuning.firstFloor
         local id = world.newRunId()
@@ -674,26 +646,17 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return { ok = true }
     end
 
-    -- Starts the first players who can come in, once they are enough. A new body takes a moment to load, and until then
-    -- the whole team waits. Whoever is left over waits for the next team.
-    local function gather(mode: string): Result
-        local queue, size = waiting[mode], SIZES[mode]
-        local team: { Player } = {}
-        for _, player in queue do
-            if #team < size and world.hasBody(player) then
-                table.insert(team, player)
+    gathering = Gathering.new({
+        sizes = SIZES,
+        isReady = isReady,
+        hasBody = world.hasBody,
+        onWaiting = function(player: Player, how: Waiting?)
+            if teams then
+                teams.onWaiting(player, how)
             end
-        end
-        if #team < size then
-            return { ok = true }
-        end
-        for _, player in team do
-            table.remove(queue, table.find(queue, player))
-            sayWaiting(player, nil)
-        end
-        tellWaiting(mode)
-        return start(team)
-    end
+        end,
+        start = start,
+    })
 
     -- "Solo" starts at once. "Duo", "Trio" and "Squad" wait in the Sanctuary until enough players chose the same, and
     -- "Cancel" stops waiting.
@@ -701,32 +664,15 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         local current = runs[player]
         local size = if type(modeId) == "string" then SIZES[modeId] else nil
         if teams and modeId == "Cancel" then
-            return if stopWaiting(player) then { ok = true } else fail("WrongPhase")
+            return if gathering.Leave(player) then { ok = true } else fail("WrongPhase")
         elseif not size or (size > 1 and not teams) then
             return fail("Invalid")
         elseif current then
             return fail(if current.phase == "Combat" then "Conflict" else "WrongPhase")
         elseif not isReady(player) then
             return fail("Unavailable")
-        elseif size == 1 then
-            stopWaiting(player)
-            return start({ player })
         end
-        local queue: { Player } = waiting[modeId] or {}
-        waiting[modeId] = queue
-        if table.find(queue, player) then
-            return fail("Duplicate")
-        end
-        stopWaiting(player)
-        table.insert(queue, player)
-        for index = #queue, 1, -1 do
-            -- A profile or a character can be gone by now.
-            if not isReady(queue[index]) then
-                stopWaiting(queue[index])
-            end
-        end
-        tellWaiting(modeId)
-        return gather(modeId)
+        return gathering.Join(player, modeId)
     end
 
     -- Pays a won floor now instead of waiting for Step. Works after the return too, while the reward is owed.
@@ -872,7 +818,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
 
     -- No defeat and no respawn for a player who left. A reward they already won is still owed.
     function service.HandlePlayerLeaving(player: Player)
-        stopWaiting(player)
+        gathering.Leave(player)
         local run, member = memberOf(player)
         revisions[player] = nil
         climbed[player] = nil
@@ -970,11 +916,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 stepRun(run)
             end
         end
-        for mode, queue in waiting do
-            if #queue >= SIZES[mode] then
-                gather(mode)
-            end
-        end
+        gathering.Step()
         -- After the runs, so a slow grant never holds one up.
         for _, reward in table.clone(owed) do
             if world.now() >= reward.retryAt then

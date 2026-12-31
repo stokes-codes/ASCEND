@@ -103,7 +103,7 @@ local function create(deps: Dependencies)
             spawn = encounters.teams.spawn, hasBoss = encounters.teams.hasBoss, withdraw = encounters.teams.withdraw,
             giveBack = encounters.teams.giveBack, setStrength = encounters.teams.setStrength,
             join = combat.join, offersRevive = offers, onChanged = changed,
-            onWaiting = function(player, waiting)
+            onWaiting = function(player: Player, waiting: { mode: string, count: number, size: number }?)
                 player:SetAttribute("WaitMode", if waiting then waiting.mode else nil)
                 player:SetAttribute("WaitCount", if waiting then waiting.count else nil)
                 player:SetAttribute("WaitSize", if waiting then waiting.size else nil)
@@ -151,11 +151,22 @@ local function create(deps: Dependencies)
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
-    if revive then
+    if teams then
         local limitless = LimitlessRuntime.create({
+            join = teams.join, setStrength = teams.setStrength, onWaiting = teams.onWaiting,
             combat = combat.service, mend = combat.mend, enemies = encounters.enemies, spawn = encounters.teams.spawn,
             getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
-            onRunChanged = sendRun,
+            onRunChanged = function(player, snapshot, state, parts)
+                if state then
+                    player:SetAttribute("RunId", snapshot.runId)
+                    player:SetAttribute("Fallen", state ~= "Fighting")
+                    -- What left with somebody was not killed, so their screen keeps the last parts.
+                    if state == "Fighting" then
+                        player:SetAttribute("Part", parts)
+                    end
+                end
+                sendRun(player, snapshot)
+            end,
             onReturned = function(player)
                 forgetTeam(player)
                 combat.publish(player)
