@@ -1,8 +1,39 @@
-# Power activation icon redesign — concept spec, revision 2
+# Power activation icon redesign — concept spec
 
 Status: **concept only**. Not wired into Luau. No Roblox upload. No Studio playtest.
 
-Owner feedback on the first pack: the icons still read as AI / vibe-coded. Revision 2 replaces that pass. The first SVGs are kept in `svg-v1/` for comparison.
+The owner chose painted art for the inner icon artwork. Revision 3 is the current hero set, in `painted/`. Revision 2 engraved vectors stay in this folder as an alternate. The first SVGs stay in `svg-v1/`.
+
+## Painted art — revision 3
+
+Pipeline:
+
+1. `painted/source.jpg` is the painted source sheet: eight hero scenes in a 4×2 grid.
+2. `painted/build.py` crops each scene, fits it into an octagonal chipped iron bezel, and writes the three states.
+3. Masters land in `painted/png/<power>_<state>_512.png` and `_256.png`.
+4. `painted/preview-sheet-rev3.png` shows Ready, Cooldown, and Locked at 128 px and 48 px, plus a grayscale 48 px check.
+
+Hero powers in this pass: Flame, Frost, Lightning, Basic, Dodge, Parry, Block, Sweep.
+
+Polish applied on top of the delivered pack:
+
+- Flame is cropped from the top of its cell so the fire tip stays in frame.
+- Dodge is brightened and given a little more contrast so the cloak reads at 48 px.
+- Cooldown is darker, with a stronger radial sweep and a brighter leading edge.
+
+States:
+
+- **Ready.** Full painting, ember rim on the inner lip.
+- **Cooldown.** Desaturated and darkened, with a radial sweep shadow from 12 o'clock and a light leading edge.
+- **Locked.** Painting darkened, with an iron strap and seal plate built into the bezel.
+
+Sizes: 512 px master, 256 px upload candidate, 48 px mobile check. Transparent outside the bezel.
+
+The 11 non-hero powers still need painted art in this same style: Hearthstep, Pyre Ring, Ashen Verdict, Volt Dash, Static Needle, Chain Flash, Stormstride, Frost Bolt, Rime Field, Iceguard, and Stillheart. Until those paintings exist, revision 2 remains the alternate for the full set.
+
+## Revision 2 — engraved alternate
+
+Owner feedback on the first pack: the icons still read as AI / vibe-coded. Revision 2 replaced that pass with engraved iron relief. It is kept as an alternate, not the chosen direction.
 
 This pack is review art for the HUD ability buttons. It follows `src/client/UI/Slice0UITheme.luau`. It does not copy Diablo IV or any other game. Astra remains the owner-assigned implementer for live HUD wiring.
 
@@ -69,7 +100,7 @@ These eight were redrawn as small moments. Silhouette still has to read at 48 px
 
 ## Remaining powers
 
-Hearthstep, Pyre Ring, Ashen Verdict, Volt Dash, Static Needle, Chain Flash, Stormstride, Frost Bolt, Rime Field, Iceguard, and Stillheart now sit in the same bezel and use the same Ready / Cooldown / Locked treatment. Their inner scenes are still simpler than the hero set. They are the next art pass, not finished hero work.
+Hearthstep, Pyre Ring, Ashen Verdict, Volt Dash, Static Needle, Chain Flash, Stormstride, Frost Bolt, Rime Field, Iceguard, and Stillheart still need painted art in the revision 3 style. Revision 2 engraved scenes remain the alternate for those eleven.
 
 ## State rules
 
@@ -105,14 +136,16 @@ No remote, contract, or timing change.
 
 ## Files
 
-- `png/512/` and `png/256/` — current masters
-- `preview-sheet.png` — revision 2 sheet, with hero old-versus-new
+- `painted/` — revision 3 painted hero set, source sheet, builder, and preview
+- `png/512/` and `png/256/` — revision 2 engraved masters, kept as alternate
+- `preview-sheet.png` — revision 2 sheet
 - `preview-sheet-v1.png` — first pack
 - `svg-v1/` — first-pack SVGs
-- `paint_icons.py` — painter
-- `render_preview.py` — sheet
+- `paint_icons.py` — revision 2 painter
+- `render_preview.py` — revision 2 sheet
 
 ```bash
+python3 docs/design/power-icons/painted/build.py
 python3 docs/design/power-icons/paint_icons.py
 python3 docs/design/power-icons/render_preview.py
 ```
