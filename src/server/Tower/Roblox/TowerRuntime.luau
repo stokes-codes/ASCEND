@@ -23,6 +23,15 @@ local SANCTUARY = Vector3.new(0, 100, 0)
 local LOBBY = Vector3.new(-160, 100, 0)
 -- Under an open sky, so nothing of the tower's rooms may be in sight.
 local BASTION = Vector3.new(-3000, 100, 0)
+-- The dummies of the training area at the height of a body. None while the lobby of before is open.
+local DUMMIES: { Vector3 } = {}
+if Bastion.isOpen then
+    for _, at in Bastion.dummies do
+        table.insert(DUMMIES, BASTION + Vector3.new(at[1], 3, at[2]))
+    end
+end
+-- Whoever practises already leaves a little later, so nobody flickers on the edge.
+local YARD_MARGIN = 2
 -- How high a root part is over the floor, and the opening of the Sanctuary's gate, from the middle of its floor.
 local STAND = Vector3.new(0, 3.5, 0)
 local GATE_HALF, GATE_NEAR, GATE_FAR = 4, -16.5, -22
@@ -70,6 +79,8 @@ export type Runtime = {
     isInRun: (player: Player) -> boolean,
     -- In the Sanctuary, between the lobby and the first floor.
     isInHall: (player: Player) -> boolean,
+    -- With a living body in the training area of the lobby. `isOn`: practising already.
+    isInYard: (player: Player, isOn: boolean) -> boolean,
     -- In the Sanctuary and between floors. `browse` holds the timer to the next floor.
     isShopOpen: (player: Player) -> boolean,
     browse: (player: Player, open: boolean) -> (),
@@ -310,6 +321,14 @@ local function create(hooks: Hooks): Runtime
         isInHall = function(player: Player): boolean
             return hall ~= nil and hall.IsIn(player)
         end,
+        isInYard = function(player: Player, isOn: boolean): boolean
+            if player:GetAttribute("Room") ~= "Lobby" or hooks.isLoading(player) then
+                return false
+            end
+            local _, root = getLiving(player)
+            local at = if root then root.Position - BASTION else nil
+            return at ~= nil and math.abs(at.Y) < 20 and Bastion.isInYard(at.X, at.Z, if isOn then YARD_MARGIN else 0)
+        end,
         isShopOpen = tower.IsShopOpen,
         browse = tower.Browse,
         floorOf = tower.FloorOf,
@@ -367,4 +386,4 @@ local function create(hooks: Hooks): Runtime
     }
 end
 
-return table.freeze({ create = create })
+return table.freeze({ create = create, dummies = DUMMIES })

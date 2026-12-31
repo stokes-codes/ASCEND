@@ -4,6 +4,7 @@
 -- Step runs once per server frame. Nothing here yields.
 local HitShape = require("./HitShape")
 local PlayerCombat = require("./PlayerCombat")
+local Practice = require("./Practice")
 local SkillAim = require("./SkillAim")
 local Tuning = require("./Tuning")
 
@@ -612,13 +613,17 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             return fail("Dead")
         elseif record.encounterId == encounterId then
             return fail("Duplicate")
-        elseif record.encounterId then
+        elseif record.encounterId and not (Practice.owns(record.encounterId) and not Practice.owns(encounterId)) then
             return fail("Conflict")
         end
         for _, other in records do
             if alone and other.encounterId == encounterId then
                 return fail("Conflict")
             end
+        end
+        if record.encounterId then
+            -- A real fight ends practice, with everything that was still in the air.
+            service.UnbindEncounter(player, record.encounterId)
         end
         record.encounterId = encounterId
         record.hasActed = nil
@@ -696,7 +701,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         local record = records[player]
         if not record or record.state.dead then
             return
-        elseif record.encounterId then
+        elseif record.encounterId and not Practice.owns(record.encounterId) then
             PlayerCombat.kill(record.state)
             defeat(player, record)
         else

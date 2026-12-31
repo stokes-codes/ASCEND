@@ -916,6 +916,11 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         return player:GetAttribute("Room") == name
     end
 
+    -- In the training area of the lobby. The attack keys work there, and no run comes with it.
+    local function isPractising(): boolean
+        return player:GetAttribute("Practice") == true
+    end
+
     -- Between two waves of Limitless the shop is open.
     local function isWaveBreak(): boolean
         local run = latestRun
@@ -1054,7 +1059,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local function setSanctuary()
         defeatScreen.hide()
         hideVictoryCinematic()
-        actions.Visible = false
+        actions.Visible = isPractising()
         enemyPanel.Visible = false
         Theme.hidePanelNow(reject)
         floorChip.Visible = true
@@ -1104,7 +1109,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     end
 
     local function isActiveCombat(): boolean
-        return latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
+        return isPractising() or (latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss"))
     end
 
     local function sendAction(actionId: string, released: boolean?)
@@ -1785,6 +1790,16 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
         end)
 
+        player:GetAttributeChangedSignal("Practice"):Connect(function()
+            if latestRun ~= nil then
+                return
+            end
+            actions.Visible = isPractising()
+            -- A chosen button would take the first press of a controller.
+            if currentInputKind() == "gamepad" then
+                GuiService.SelectedObject = if not isPractising() and playButton.Visible then playButton else nil
+            end
+        end)
         player:GetAttributeChangedSignal("Room"):Connect(function()
             if latestRun == nil then
                 closeShop()

@@ -22,6 +22,9 @@ local bays: { { mode: string, at: { number } } } = {
     { mode = "LimitlessSquad", at = { 52, -8 } },
 }
 local SHOP = { -52, 24 }
+-- The training area: two dummies, and from its middle to its sides.
+local DUMMIES: { { number } } = { { 44, 24 }, { 52, 24 } }
+local YARD, YARD_HALF = { 48, 24 }, { 14, 14 }
 -- The middle of a spot to its rim.
 local BAY_REACH = 3.5
 -- Half of the way through a gate, and how far in front of it and behind it counts.
@@ -57,12 +60,18 @@ local function isAtShop(x: number, z: number): boolean
     return isIn(SHOP, x, z, SHOP_NEAR[1], SHOP_NEAR[2])
 end
 
+-- `margin` makes it bigger, for whoever is in already.
+local function isInYard(x: number, z: number, margin: number?): boolean
+    local more = margin or 0
+    return isIn(YARD, x, z, YARD_HALF[1] + more, YARD_HALF[2] + more)
+end
+
 return table.freeze({
     isOpen = OPEN, width = 144, depth = 100,
-    spawn = { 0, 36 }, gates = gates, bays = bays, bayReach = BAY_REACH, shop = SHOP,
-    -- Only to look at: a board for each world, two dummies, the statues and the bell.
+    spawn = { 0, 36 }, gates = gates, bays = bays, bayReach = BAY_REACH, shop = SHOP, dummies = DUMMIES,
+    -- Only to look at: a board for each world, the statues and the bell.
     extras = {
-        boardTower = { -24, -4 }, boardLimitless = { 24, -4 }, dummies = { 48, 24 }, statues = { -12, 8 }, bell = { 12, 8 },
+        boardTower = { -24, -4 }, boardLimitless = { 24, -4 }, statues = { -12, 8 }, bell = { 12, 8 },
     } :: { [string]: { number } },
-    bayAt = bayAt, gateAt = gateAt, isAtShop = isAtShop,
+    bayAt = bayAt, gateAt = gateAt, isAtShop = isAtShop, isInYard = isInYard,
 })

@@ -40,7 +40,7 @@ local services = {
         FindFirstChild = function() return nil end,
         Raycast = function() return rayHit end,
     },
-    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills", Bastion = "../../../shared/Bastion"}},
+    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills", Bastion = "../../../shared/Bastion", PracticeHits = "../../../shared/PracticeHits"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
 local delayed = {}
@@ -275,11 +275,12 @@ local enemyWorld = {
         }
     end,
 }
+local Practice, PracticeHits = require("../Practice"), require("../../../shared/PracticeHits")
 local function loadEncounters()
-    local script = {Parent = {CombatWiring = Wiring, Enemies = {
+    local script = {Parent = {CombatWiring = Wiring, Combat = {Practice = Practice}, Enemies = {
         EnemyService = {}, Roblox = {EnemyRuntime = enemyWorld},
     }}}
-    local function require(module) return module end
+    local function require(module) return if module == services.ReplicatedStorage.ASCEND.PracticeHits then PracticeHits else module end
     -- INSERT ENCOUNTERS
 end
 local Encounters = loadEncounters()
@@ -348,6 +349,36 @@ for _, canParry in {true, false} do
 end
 deps.enemies.getTargets = getTargets
 encounters.combat.disconnectNetwork()
+-- The training area of the lobby, over the real combat wiring. Its hits go to the dummy and to the screen of the player.
+do
+    local mayPractise, realHits = true, 0
+    local place = table.clone(options)
+    place.yard = {places = {vector.create(0, 0, -5)}, mayPractise = function(who) return who == a and mayPractise end}
+    local damage = deps.enemies.damage
+    deps.enemies.damage = function() realHits += 1 return "Hit" end
+    local hall = Encounters.create(place)
+    assert(hall.components[2].name == "Combat" and hall.components[3].name == "Practice")
+    Lifecycle.boot(hall.components)
+    players.GetPlayers = function() return {a, b} end
+    a.SetAttribute = function(self, name, value) self[name] = value end
+    b.SetAttribute = a.SetAttribute
+    a.GetNetworkPing = function() return 0 end
+    hall.combat.service.SpawnPlayer(a)
+    hall.combat.service.SpawnPlayer(b)
+    now += 5
+    heartbeat.fire()
+    assert(a.Practice == true and b.Practice == nil)
+    send(a, "Basic")
+    for _ = 1, 30 do now += 1 / 60 heartbeat.fire() end
+    assert(string.match(a.PracticeHits, "^1:1:10"), a.PracticeHits)
+    assert(realHits == 0 and b.PracticeHits == nil)
+    mayPractise = false
+    heartbeat.fire()
+    assert(a.Practice == nil and not hall.combat.isFighting(a))
+    deps.enemies.damage = damage
+    hall.combat.disconnectNetwork()
+    players.GetPlayers = nil
+end
 print("C19/C23 encounter integration passed")
 
 -- Fresh signals for a separate server. Run TowerRuntime and TowerService against

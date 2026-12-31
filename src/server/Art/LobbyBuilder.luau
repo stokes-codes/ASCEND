@@ -133,18 +133,23 @@ local function addBay(model: Model, at: Vector3, size: number, color: Color3)
 	end
 end
 
--- What is only there to look at, as tall as it will be.
+-- The dummies, and what is only there to look at, as tall as it will be.
 local function addExtras(model: Model, origin: Vector3)
 	local stone = GothicKit.colorOf(Theme.palette.slateMid)
+	-- The client finds a dummy by its number, to show what a hit did.
+	for index, at in Bastion.dummies do
+		local dummy = Instance.new("Model")
+		dummy.Name = "Dummy"
+		dummy:SetAttribute("Dummy", index)
+		dummy.PrimaryPart = GothicKit.solid("Body", Vector3.new(2, 5.5, 1.2), origin + Vector3.new(at[1], 2.75, at[2]), stone, Enum.Material.Basalt, dummy)
+		dummy.Parent = model
+	end
 	local function block(name: string, place: string, x: number, size: Vector3)
 		local at = Bastion.extras[place]
 		GothicKit.solid(name, size, origin + Vector3.new(at[1] + x, size.Y / 2, at[2]), stone, Enum.Material.Basalt, model)
 	end
 	block("Board", "boardTower", 0, Vector3.new(3, 4.5, 1))
 	block("Board", "boardLimitless", 0, Vector3.new(3, 4.5, 1))
-	for _, x in { -4, 4 } do
-		block("Dummy", "dummies", x, Vector3.new(2, 5.5, 1.2))
-	end
 	for _, x in { -5, 0, 5 } do
 		block("Statue", "statues", x, Vector3.new(2.4, 9, 2.4))
 	end
@@ -166,6 +171,10 @@ local function buildBastion(origin: Vector3, parent: Instance): SpawnLocation
 		{ at = Vector3.new(Bastion.spawn[1], 12, Bastion.spawn[2]), color = ember, range = 50 },
 		{ at = Vector3.new(Bastion.shop[1] + 4, 10, Bastion.shop[2]), color = ember, range = 40 },
 	}
+	-- One over each dummy, a little toward the middle of the terrace, so that the side a player sees is lit.
+	for _, at in Bastion.dummies do
+		table.insert(lights, { at = Vector3.new(at[1], 11, at[2] + 5), color = ember, range = 34 })
+	end
 	for _, gate in Bastion.gates do
 		addGate(model, on(gate.at))
 		local color = if gate.world == "Tower" then ember else violet

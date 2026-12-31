@@ -21,6 +21,7 @@ local UserInputService = { InputEnded = signal(), WindowFocusReleased = signal()
 local button = { InputBegan = signal(), InputEnded = signal() }
 local actionButtons = { Block = button }
 local latestRun = { phase = "Combat" }
+local function isPractising() return false end
 local isBlockHeld, blockTouchInput = false, nil
 local presses, releases = 0, 0
 local function sendAction(id, released)

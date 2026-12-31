@@ -33,6 +33,7 @@ local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 local Settings = require(script.Parent.Parent.UI.Settings)
+local PracticeHits = require(ReplicatedStorage.ASCEND.PracticeHits)
 local Skills = require(ReplicatedStorage.ASCEND.Skills)
 
 local REMOTE_TIMEOUT = 60
@@ -149,7 +150,8 @@ function CombatController.new(): Controller
     local feed = HitFeed.new()
     local remote: RemoteEvent? = nil
     local runId: string? = nil
-    local fighting = false
+    -- In a run, in the training area of the lobby, or either.
+    local inRun, practising, fighting = false, false, false
     local living: { [string]: boolean } = {}
     local dash: Dash? = nil
     local facing: { direction: Vector3, endsAt: number }? = nil
@@ -223,8 +225,28 @@ function CombatController.new(): Controller
         return nil
     end
 
+    local function findDummies(): { Model }
+        local tower = Workspace:FindFirstChild("Tower")
+        local lobby = tower and tower:FindFirstChild("Bastion")
+        local found: { Model } = {}
+        local models: { Instance } = if lobby then lobby:GetChildren() else {}
+        for _, model in models do
+            if model:IsA("Model") and model:GetAttribute("Dummy") then
+                table.insert(found, model)
+            end
+        end
+        return found
+    end
+
     local function getTargets(): { vector }
         local targets: { vector } = {}
+        local dummies: { Model } = if practising then findDummies() else {}
+        for _, dummy in dummies do
+            local root = dummy.PrimaryPart
+            if root then
+                table.insert(targets, root.Position :: any)
+            end
+        end
         for enemyId in living do
             local model = findEnemy(enemyId)
             local root = model and model.PrimaryPart
@@ -920,7 +942,8 @@ function CombatController.new(): Controller
         -- After the hits: it takes the body of the enemy away.
         local kills = HitFeed.finalKills(update, hits)
         noteFinish(kills, body)
-        fighting = update.phase == "Combat" or update.phase == "Boss"
+        inRun = update.phase == "Combat" or update.phase == "Boss"
+        fighting = inRun or practising
         if fighting and not wasFighting then
             PlayerMotion.readyUp(motion)
         end
@@ -934,6 +957,39 @@ function CombatController.new(): Controller
             -- The blow that made the final kill is held with everything else, and runs out by itself.
             if #kills == 0 then
                 playing = nil
+            end
+        end
+    end
+
+    -- The server says when somebody is in the training area. No run comes with it.
+    local function onPractice()
+        practising = Players.LocalPlayer:GetAttribute("Practice") == true
+        local wasFighting = fighting
+        fighting = inRun or practising
+        if fighting and not wasFighting then
+            PlayerMotion.readyUp(motion)
+            local body = getBody()
+            if body then
+                CombatEffects.prepare(body.character)
+            end
+        elseif wasFighting and not fighting then
+            letGo()
+            endSkills()
+            gate.queued = nil
+            playing = nil
+        end
+    end
+
+    local lastPracticeHit = 0
+    local function onPracticeHits()
+        local hits, last = PracticeHits.fresh(Players.LocalPlayer:GetAttribute("PracticeHits"), lastPracticeHit)
+        lastPracticeHit = last
+        local body, attacked = getBody(), os.clock() - lastAttackAt < 0.7
+        for _, hit in hits do
+            for _, dummy in findDummies() do
+                if dummy:GetAttribute("Dummy") == hit.dummy then
+                    CombatEffects.hit(dummy, hit.damage, false, if body and attacked then body.humanoid else nil)
+                end
             end
         end
     end
@@ -986,6 +1042,9 @@ function CombatController.new(): Controller
                 event.OnClientEvent:Connect(handle)
             end)
         end
+        Players.LocalPlayer:GetAttributeChangedSignal("Practice"):Connect(onPractice)
+        Players.LocalPlayer:GetAttributeChangedSignal("PracticeHits"):Connect(onPracticeHits)
+        onPractice()
         local function onDodge(_: string, state: Enum.UserInputState): Enum.ContextActionResult
             if not fighting or UserInputService:GetFocusedTextBox() then
                 return Enum.ContextActionResult.Pass
