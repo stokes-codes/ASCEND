@@ -110,6 +110,20 @@ test("an enemy belongs to the player it came for", function()
     equal(HitFeed.belongs("run1:F10:3", "run1:F1"), false)
 end)
 
+test("an old message about the run never brings the card of a fall back", function()
+    local revisions = {}
+    local function read(revision: any, phase: string): any
+        return TeamPanel.readRun(revisions, { version = 1, revision = revision, runId = "run1", phase = phase, floor = 3, returnsAt = 9 })
+    end
+    equal(read(30, "Boss").phase, "Boss")
+    equal(read(32, "Boss").returnsAt, 9)
+    equal(read(31, "Defeat"), nil)
+    equal(read(32, "Boss").floor, 3, "the same one may be sent again")
+    equal(read(33, "Defeat").phase, "Defeat")
+    equal(read(0 / 0, "Boss"), nil)
+    equal(TeamPanel.readRun(revisions, "broken"), nil)
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} team panel checks failed:\n  {table.concat(failures, "\n  ")}`)
 end

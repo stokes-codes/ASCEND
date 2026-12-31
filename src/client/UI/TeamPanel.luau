@@ -1,12 +1,15 @@
 --!strict
 -- Everything a team sees outside the mode screen: who still has to come while that is closed, the health of the others, and the
 -- card after a fall. TeamController holds the state. The words are proposals.
+local UIState = require("./Slice0UIState")
+
 local Panel = {}
 
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Card = { panel: Rect, title: Rect, line: Rect, up: Rect, leave: Rect }
 export type Offer = { credits: number, isFree: boolean, price: number? }
 export type Mate = { name: string, health: number, maxHealth: number, fallen: boolean }
+export type Run = { runId: string, floor: number, phase: string, returnsAt: number? }
 export type Handle = {
     -- The row in the Sanctuary while the player waits and has the mode screen closed.
     -- In the campaign's hall it says what to do there instead.
@@ -103,6 +106,17 @@ function Panel.lineText(standing: number, left: number?, isLimitless: boolean?):
 end
 
 -- Alone it is there only while there is something to decide. With a team it stays until the player stands or leaves.
+-- What the server says about the run. Nothing when it is broken or older than what is known, as in Slice0UI.
+function Panel.readRun(revisions: { [string]: number }, update: any): Run?
+    if type(update) ~= "table" or type(update.runId) ~= "string" or type(update.phase) ~= "string" or not UIState.isCurrent(revisions, "run", update) then
+        return nil
+    end
+    return {
+        runId = update.runId, floor = tonumber(update.floor) or 0, phase = update.phase,
+        returnsAt = if type(update.returnsAt) == "number" then update.returnsAt else nil,
+    }
+end
+
 function Panel.showsCard(isHeld: boolean, mates: number, left: number?, isBusy: boolean): boolean
     return isHeld and (mates > 0 or left ~= nil or isBusy)
 end

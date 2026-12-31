@@ -38,7 +38,8 @@ local function new()
     local store: Store.Handle? = nil
     local limitless: Limitless.Handle? = nil
     local mayGather = false
-    local run: { runId: string, floor: number, phase: string, returnsAt: number? }? = nil
+    local run: TeamPanel.Run? = nil
+    local revisions: { [string]: number } = {}
     local fellAt: number?, busyUntil = nil :: number?, 0
     local price: number? = nil
     local askedPrice = false
@@ -319,12 +320,10 @@ local function new()
                     local event = folder and folder:WaitForChild("RunChanged", REMOTE_TIMEOUT)
                     if event and event:IsA("RemoteEvent") then
                         event.OnClientEvent:Connect(function(update: any)
-                            if type(update) == "table" and type(update.runId) == "string" and type(update.phase) == "string" then
-                                run = {
-                                    runId = update.runId, floor = tonumber(update.floor) or 0, phase = update.phase,
-                                    returnsAt = if type(update.returnsAt) == "number" then update.returnsAt else nil,
-                                }
-                                if update.phase ~= "Defeat" then
+                            local newer = TeamPanel.readRun(revisions, update)
+                            if newer then
+                                run = newer
+                                if newer.phase ~= "Defeat" then
                                     busyUntil = 0
                                 end
                                 refresh()

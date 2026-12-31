@@ -75,6 +75,7 @@ type Enemy = {
     -- A short slow lies on top of the long one.
     slow: Slow?, deepSlow: Slow?,
     bond: Bond?, rally: Rally?,
+    origin: Origin?,
 }
 -- What every kind can sense. HollowStalker has the narrowest list and the others add to it.
 type Senses = {
@@ -109,7 +110,11 @@ type Coming = { archetypeId: string, points: { vector }, at: number }
 -- `waves` come instead of the floor's own (Limitless).
 export type Options = { room: string?, strength: number?, waves: { Tuning.Wave }? }
 -- What is left of an encounter whose player is gone, until they are back.
-type Away = { since: number, enemies: { { archetypeId: string, health: number, maxHealth: number } } }
+-- The health of a boss before the team changed, for how many it was, and what was made of it. The next change starts from it
+-- again, so rounding never adds up.
+type Origin = { health: number, maxHealth: number, strength: number, shown: number }
+type Held = { archetypeId: string, health: number, maxHealth: number, origin: Origin? }
+type Away = { since: number, enemies: { Held } }
 type Encounter = {
     id: string,
     room: string,
@@ -766,24 +771,37 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         return false
     end
 
+    -- The health of a boss for another number of players.
+    local function rescale(boss: { health: number, maxHealth: number, origin: Origin? }, from: number, to: number)
+        local origin: Origin = boss.origin or { health = boss.health, maxHealth = boss.maxHealth, strength = from, shown = boss.health }
+        if origin.shown ~= boss.health then
+            -- It was hit since.
+            origin = { health = boss.health, maxHealth = boss.maxHealth, strength = from, shown = boss.health }
+        end
+        local by = to / origin.strength
+        boss.maxHealth, boss.health = math.round(origin.maxHealth * by), math.max(1, math.round(origin.health * by))
+        origin.shown = boss.health
+        boss.origin = origin
+    end
+
     -- A player of this room fell or came back. A boss keeps the share of its health that it had.
     function service.SetStrength(encounterId: string, strength: number)
         local encounter = encounters[encounterId]
         if not encounter or strength < 1 or strength == encounter.strength then
             return
         end
-        local by = strength / encounter.strength
+        local before = encounter.strength
         encounter.strength = strength
         local away = encounter.away
-        local kept: { { archetypeId: string, health: number, maxHealth: number } } = if away then away.enemies else {}
+        local kept: { Held } = if away then away.enemies else {}
         for _, held in kept do
             if Kinds[held.archetypeId].isBoss then
-                held.maxHealth, held.health = math.round(held.maxHealth * by), math.max(1, math.round(held.health * by))
+                rescale(held :: any, before, strength)
             end
         end
         for _, enemy in encounter.enemies do
             if enemy.kind.isBoss then
-                enemy.maxHealth, enemy.health = math.round(enemy.maxHealth * by), math.max(1, math.round(enemy.health * by))
+                rescale(enemy :: any, before, strength)
                 tellHealth(encounter, enemy)
             end
         end
@@ -798,7 +816,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local away: Away = { since = world.now(), enemies = {} }
         dropComing(encounter)
         for _, enemy in encounter.enemies do
-            table.insert(away.enemies, { archetypeId = enemy.archetypeId, health = enemy.health, maxHealth = enemy.maxHealth })
+            table.insert(away.enemies, { archetypeId = enemy.archetypeId, health = enemy.health, maxHealth = enemy.maxHealth, origin = enemy.origin })
             encounterOf[enemy.id] = nil
             world.removeBody(enemy.id, false)
         end
@@ -823,7 +841,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             end
             addEnemy(encounter, held.archetypeId, takeSpawnPoint(encounter, points, free))
             local enemy = encounter.enemies[#encounter.enemies]
-            enemy.health, enemy.maxHealth = held.health, held.maxHealth
+            enemy.health, enemy.maxHealth, enemy.origin = held.health, held.maxHealth, held.origin
             if held.health < held.maxHealth then
                 tellHealth(encounter, enemy)
             end

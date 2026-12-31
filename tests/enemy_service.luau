@@ -1009,6 +1009,42 @@ test("a boss has a part of its health for every player and loses it with them", 
     equal(s.service.GetSnapshots("room")[1].health, 1, "leaving never kills it")
     equal(#a.clears, 0)
 end)
+test("falling and getting up again and again never changes what a boss has left", function()
+    for _, isAway in { false, true } do
+        for blow = 1, 40 do
+            local a = arena()
+            a.service.SpawnEncounter("room", 5, 7, { strength = 4 })
+            a.run(a.now + 5.2)
+            a.service.Enemies.damage(a.service.GetSnapshots("room")[1].enemyId, blow)
+            local before = a.service.GetSnapshots("room")[1]
+            for _ = 1, 5 do
+                for _, strength in { 3, 2, 1 } do
+                    a.service.SetStrength("room", strength)
+                end
+                if isAway then
+                    a.service.Withdraw("room")
+                end
+                for _, strength in { 2, 3 } do
+                    a.service.SetStrength("room", strength)
+                end
+                if isAway then
+                    a.service.Return("room")
+                end
+                a.service.SetStrength("room", 4)
+            end
+            local after = a.service.GetSnapshots("room")[1]
+            equal(after.health, before.health, `health after a blow of {blow}`)
+            equal(after.maxHealth, before.maxHealth)
+            if not isAway then
+                -- A blow in between still counts. One that just came back has to rise first.
+                a.service.SetStrength("room", 3)
+                a.service.Enemies.damage(after.enemyId, 1)
+                a.service.SetStrength("room", 4)
+                equal(a.service.GetSnapshots("room")[1].health < before.health, true, "the blow in between")
+            end
+        end
+    end
+end)
 test("ordinary enemies keep their health whatever the size of the team", function()
     local a, b = arena(), arena()
     a.service.SpawnEncounter("room", 1, 7)
