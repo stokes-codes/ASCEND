@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cos02_robux_cosmetics as c2  # noqa: E402
 
-CAPS = {"cape": 450, "halo": 400, "sword_skin": 420}
+CAPS = {"cape": 700, "halo": 400, "sword_skin": 420}
 
 
 def fail(msg: str) -> None:

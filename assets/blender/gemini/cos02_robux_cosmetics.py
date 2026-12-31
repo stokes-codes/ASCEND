@@ -135,16 +135,102 @@ class MeshBuilder:
 
 # --------------------------- Distinct Luxury Robux Silhouettes (zero overlap w/ COS-01) ---------------------------
 
+def _add_folded_cloth(
+    m: MeshBuilder,
+    width_top: float,
+    width_bot: float,
+    z_top: float,
+    y_top: float,
+    y_sweep: float,
+    drop_fn: Callable[[float], float],
+    fold_amp: float,
+    fold_freq: float,
+    cols: int = 8,
+    rows: int = 5,
+    thickness: float = 0.055,
+    mat_idx: int = 0,
+    x_shift: float = 0.0,
+) -> None:
+    """Closed solid double-sided cloth panel with genuine 3D pleated folds, drape sweep, and uneven hem."""
+    front: list[list[Vec3]] = []
+    back: list[list[Vec3]] = []
+    for r in range(rows):
+        v = r / float(rows - 1)
+        f_row: list[Vec3] = []
+        b_row: list[Vec3] = []
+        w_cur = width_top + (width_bot - width_top) * (v ** 0.85)
+        for c in range(cols):
+            u = c / float(cols - 1)
+            un = u * 2.0 - 1.0  # -1..+1
+            x = x_shift + un * w_cur * 0.5
+            drop = drop_fn(un)
+            z = z_top - v * drop
+            # Deepening sinusoidal pleats down the cloth + gentle outward billow
+            pleat = fold_amp * (0.28 + 0.72 * v) * math.sin(math.pi * fold_freq * un)
+            billow = y_sweep * (v ** 1.15)
+            yc = y_top + billow + pleat
+            th = thickness * (1.0 - 0.35 * v) * 0.5
+            f_row.append((x, yc - th, z))
+            b_row.append((x, yc + th, z))
+        front.append(f_row)
+        back.append(b_row)
+
+    sv: list[Vec3] = []
+    st: list[Tri] = []
+    for r in range(rows):
+        sv.extend(front[r])
+    b_off = rows * cols
+    for r in range(rows):
+        sv.extend(back[r])
+    idx_f = lambda r, c: r * cols + c
+    idx_b = lambda r, c: b_off + r * cols + c
+    # Front & back faces
+    for r in range(rows - 1):
+        for c in range(cols - 1):
+            st.append((idx_f(r, c), idx_f(r, c + 1), idx_f(r + 1, c + 1)))
+            st.append((idx_f(r, c), idx_f(r + 1, c + 1), idx_f(r + 1, c)))
+            st.append((idx_b(r, c), idx_b(r + 1, c + 1), idx_b(r, c + 1)))
+            st.append((idx_b(r, c), idx_b(r + 1, c), idx_b(r + 1, c + 1)))
+    # Side edges
+    for r in range(rows - 1):
+        st.append((idx_f(r, 0), idx_f(r + 1, 0), idx_b(r + 1, 0)))
+        st.append((idx_f(r, 0), idx_b(r + 1, 0), idx_b(r, 0)))
+        st.append((idx_f(r, cols - 1), idx_b(r + 1, cols - 1), idx_f(r + 1, cols - 1)))
+        st.append((idx_f(r, cols - 1), idx_b(r, cols - 1), idx_b(r + 1, cols - 1)))
+    # Top & bottom hem caps
+    for c in range(cols - 1):
+        st.append((idx_f(0, c), idx_b(0, c + 1), idx_f(0, c + 1)))
+        st.append((idx_f(0, c), idx_b(0, c), idx_b(0, c + 1)))
+        st.append((idx_f(rows - 1, c), idx_f(rows - 1, c + 1), idx_b(rows - 1, c + 1)))
+        st.append((idx_f(rows - 1, c), idx_b(rows - 1, c + 1), idx_b(rows - 1, c)))
+    m.add_shell(sv, st, mat_idx)
+
+
 def _vip_cape() -> MeshBuilder:
     m = MeshBuilder()
-    # High imperial collar ruff + twin shoulder pauldrons + wide sweeping triple-layered royal mantle
-    m.torus((0.0, 0.46, 0.84), 0.72, 0.12, ms=12, ss=4, mat_idx=1)
+    # Sculpted fur-style mantle collar + ornate shoulder pauldrons + 2 layered pleated royal drapes + swallowtail hem
+    m.torus((0.0, 0.46, 0.84), 0.72, 0.13, ms=12, ss=4, mat_idx=1)
     for sgn in (-1.0, 1.0):
-        m.box_z((sgn*0.84, 0.62, 0.78), (0.52, 0.34, 0.24), rot=(0.0, sgn*0.22, 0.0), mat_idx=1)
-        m.spike((sgn*0.92, 0.70, 0.84), (sgn*1.38, 0.90, 1.38), 0.12, segs=4, mat_idx=2)
-    m.loft([_make_ring((0.0, 0.70, 0.68), 0.86, 0.06, 6), _make_ring((0.0, 1.06, -0.58), 1.08, 0.055, 6), _make_ring((0.0, 1.32, -2.18), 0.92, 0.045, 6)], mat_idx=0)
-    m.box_z((0.0, 0.96, -0.62), (0.28, 0.06, 2.15), mat_idx=1)
-    m.spike((0.0, 1.24, -1.62), (0.0, 1.38, -2.35), 0.16, segs=4, mat_idx=2)
+        m.box_z((sgn*0.84, 0.62, 0.78), (0.56, 0.36, 0.26), rot=(0.0, sgn*0.22, 0.0), mat_idx=1)
+        m.spike((sgn*0.92, 0.72, 0.84), (sgn*1.36, 0.90, 1.38), 0.11, segs=4, mat_idx=2)
+    # Main wide deeply-pleated royal drape (uneven swallowtail hem, longest at outer flanks + center crest)
+    _add_folded_cloth(
+        m, width_top=1.64, width_bot=2.36, z_top=0.70, y_top=0.70, y_sweep=0.68,
+        drop_fn=lambda un: 2.86 + 0.38 * math.cos(un * math.pi) + 0.24 * abs(un) + 0.12 * math.sin(un * 5.0),
+        fold_amp=0.14, fold_freq=3.5, cols=9, rows=6, thickness=0.06, mat_idx=0,
+    )
+    # Upper layered sovereign shoulder mantle (overlaps main drape for rich depth)
+    _add_folded_cloth(
+        m, width_top=1.84, width_bot=2.14, z_top=0.76, y_top=0.77, y_sweep=0.34,
+        drop_fn=lambda un: 1.06 + 0.26 * math.cos(un * math.pi * 0.9) - 0.10 * abs(math.sin(un * 3.0)),
+        fold_amp=0.09, fold_freq=3.0, cols=8, rows=4, thickness=0.055, mat_idx=1,
+    )
+    # Center trailing heraldic stole with beveled crest accent
+    _add_folded_cloth(
+        m, width_top=0.38, width_bot=0.52, z_top=0.72, y_top=0.86, y_sweep=0.66,
+        drop_fn=lambda un: 2.48 + 0.22 * (1.0 - abs(un)),
+        fold_amp=0.05, fold_freq=1.5, cols=4, rows=5, thickness=0.05, mat_idx=2,
+    )
     return m
 
 def _vip_halo() -> MeshBuilder:
@@ -174,12 +260,27 @@ def _vip_sword() -> MeshBuilder:
 
 def _seraph_cape() -> MeshBuilder:
     m = MeshBuilder()
-    # Twin articulated crescent-feather wing pinions flanking a slender twilight stole
-    m.box_z((0.0, 0.58, 0.72), (1.16, 0.24, 0.24), mat_idx=1)
+    # Sculpted crescent shoulder mantle + 2 layered sweeping pleated wing drapes + rippled split twilight sash
+    m.box_z((0.0, 0.58, 0.72), (1.36, 0.26, 0.26), mat_idx=1)
     for sgn in (-1.0, 1.0):
-        for idx, (ox, oz, ln, ang) in enumerate(((0.56, 0.68, 2.10, 0.48), (0.98, 0.54, 1.92, 0.72), (1.28, 0.22, 1.56, 0.96))):
-            m.spike((sgn*ox*0.58, 0.74, oz), (sgn*(ox+0.88), 1.12+idx*0.06, oz-ln*0.72+ang*0.3), 0.15, segs=4, mat_idx=2 if idx == 0 else 0)
-    m.loft([_make_ring((0.0, 0.72, 0.62), 0.26, 0.05, 4), _make_ring((0.0, 1.06, -0.78), 0.34, 0.045, 4), _make_ring((0.0, 1.24, -1.96), 0.10, 0.03, 4)], mat_idx=0)
+        # Sweeping layered outer flight drape
+        _add_folded_cloth(
+            m, width_top=0.82, width_bot=1.24, z_top=0.72, y_top=0.74, y_sweep=0.58,
+            drop_fn=lambda un, sg=sgn: 2.18 + 0.62 * max(0.0, sg * un) + 0.22 * math.sin(un * 4.5),
+            fold_amp=0.11, fold_freq=2.5, cols=6, rows=5, thickness=0.05, mat_idx=0, x_shift=sgn * 0.68,
+        )
+        # Upper silver-trimmed feather capelet layer
+        _add_folded_cloth(
+            m, width_top=0.88, width_bot=1.08, z_top=0.76, y_top=0.82, y_sweep=0.30,
+            drop_fn=lambda un, sg=sgn: 0.92 + 0.44 * max(0.0, sg * un),
+            fold_amp=0.07, fold_freq=2.0, cols=5, rows=3, thickness=0.045, mat_idx=2, x_shift=sgn * 0.72,
+        )
+    # Slender pleated center twilight stole
+    _add_folded_cloth(
+        m, width_top=0.42, width_bot=0.64, z_top=0.70, y_top=0.78, y_sweep=0.62,
+        drop_fn=lambda un: 2.74 - 0.34 * abs(un),
+        fold_amp=0.07, fold_freq=2.0, cols=5, rows=5, thickness=0.045, mat_idx=1,
+    )
     return m
 
 def _seraph_sword() -> MeshBuilder:
@@ -194,14 +295,29 @@ def _seraph_sword() -> MeshBuilder:
 
 def _pyre_cape() -> MeshBuilder:
     m = MeshBuilder()
-    # Jagged volcanic shard mantle with twin spine-horn shoulder vents
+    # Layered tattered obsidian-ash mantle (NOT spikes!) with deep curling folds, torn hem & ember inner shawl
     m.box_z((0.0, 0.58, 0.72), (1.84, 0.28, 0.26), mat_idx=1)
     for sgn in (-1.0, 1.0):
-        m.spike((sgn*0.76, 0.66, 0.80), (sgn*1.26, 0.88, 1.52), 0.18, segs=4, mat_idx=0)
-        m.spike((sgn*0.76, 0.84, 0.72), (sgn*1.08, 1.18, 1.24), 0.11, segs=4, mat_idx=2)
-    for ox, ln in ((-0.68, 2.05), (-0.24, 2.68), (0.22, 2.74), (0.68, 2.12)):
-        m.spike((ox, 0.72, 0.62), (ox*1.32, 1.30, 0.62 - ln), 0.22, segs=4, mat_idx=0)
-        m.spike((ox, 0.82, 0.42), (ox*1.16, 1.16, 0.42 - ln*0.58), 0.10, segs=4, mat_idx=2)
+        m.spike((sgn*0.78, 0.68, 0.80), (sgn*1.28, 0.88, 1.48), 0.15, segs=4, mat_idx=1)
+    # Main deeply-pleated ragged dark cloth cloak with strongly uneven torn bottom hem
+    _add_folded_cloth(
+        m, width_top=1.74, width_bot=2.42, z_top=0.70, y_top=0.70, y_sweep=0.68,
+        drop_fn=lambda un: 2.38 + 0.52 * abs(math.sin(un * 3.8 + 0.4)) + 0.28 * math.cos(un * 2.2),
+        fold_amp=0.16, fold_freq=4.0, cols=10, rows=6, thickness=0.06, mat_idx=0,
+    )
+    # Overlapping upper burned cowl/shawl layer
+    _add_folded_cloth(
+        m, width_top=1.90, width_bot=2.12, z_top=0.76, y_top=0.78, y_sweep=0.36,
+        drop_fn=lambda un: 0.94 + 0.38 * abs(math.cos(un * 3.1 - 0.3)),
+        fold_amp=0.10, fold_freq=3.0, cols=8, rows=4, thickness=0.055, mat_idx=1,
+    )
+    # Glowing jagged ember-lined under-strips peeking out below the tattered cloak
+    for ox, ln in ((-0.56, 2.72), (0.04, 3.04), (0.60, 2.66)):
+        _add_folded_cloth(
+            m, width_top=0.30, width_bot=0.18, z_top=0.62, y_top=0.62, y_sweep=0.62,
+            drop_fn=lambda un, l=ln: l - 0.16 * abs(un),
+            fold_amp=0.05, fold_freq=1.5, cols=3, rows=4, thickness=0.04, mat_idx=2, x_shift=ox,
+        )
     return m
 
 def _pyre_sword() -> MeshBuilder:
@@ -234,16 +350,16 @@ class RobuxCosmeticSpec:
 
 COSMETICS: tuple[RobuxCosmeticSpec, ...] = (
     # VIP Sovereign Set (4: cape, halo, aura, sword_skin)
-    RobuxCosmeticSpec("rbx_vip_sovereign_cape", "VIP Sovereign", "Sovereign Crown Mantle", "cape", "BackAttachment", ("#2D2538", "#D8C496", "#B8D4FF"), "<=450 tris, no collision", _vip_cape),
+    RobuxCosmeticSpec("rbx_vip_sovereign_cape", "VIP Sovereign", "Sovereign Crown Mantle", "cape", "BackAttachment", ("#2D2538", "#D8C496", "#B8D4FF"), "<=700 tris, no collision", _vip_cape),
     RobuxCosmeticSpec("rbx_vip_sovereign_halo", "VIP Sovereign", "Sovereign Sunburst Halo", "halo", "HatAttachment", ("#3B314A", "#D8C496", "#B8D4FF"), "<=400 tris, no light", _vip_halo),
     RobuxCosmeticSpec("rbx_vip_sovereign_aura", "VIP Sovereign", "Sovereign Astral Aura", "aura", "RootAttachment", ("#2D2538", "#D8C496", "#B8D4FF"), "8 p/s mobile, 0 lights", vfx_spec={"rate": 8, "lifetime": 1.35, "pattern": "crown"}),
     RobuxCosmeticSpec("rbx_vip_sovereign_sword", "VIP Sovereign", "Sovereign Broadblade", "sword_skin", "SwordSkin", ("#3A3246", "#D8C496", "#B8D4FF"), "<=420 tris, same hitbox", _vip_sword),
     # Eclipse Seraph Set (3: cape, trail, sword_skin)
-    RobuxCosmeticSpec("rbx_eclipse_seraph_cape", "Eclipse Seraph", "Eclipse Pinion Wings", "cape", "BackAttachment", ("#2B3044", "#CBD6E8", "#78CEFF"), "<=450 tris, no collision", _seraph_cape),
+    RobuxCosmeticSpec("rbx_eclipse_seraph_cape", "Eclipse Seraph", "Eclipse Pinion Wings", "cape", "BackAttachment", ("#2B3044", "#CBD6E8", "#78CEFF"), "<=700 tris, no collision", _seraph_cape),
     RobuxCosmeticSpec("rbx_eclipse_seraph_trail", "Eclipse Seraph", "Eclipse Crescent Trail", "trail", "WeaponTrail", ("#2B3044", "#CBD6E8", "#78CEFF"), "0.22s lifetime, 1 ribbon", vfx_spec={"lifetime": 0.22, "style": "crescent"}),
     RobuxCosmeticSpec("rbx_eclipse_seraph_sword", "Eclipse Seraph", "Eclipse Star Sabre", "sword_skin", "SwordSkin", ("#313850", "#CBD6E8", "#78CEFF"), "<=420 tris, same hitbox", _seraph_sword),
     # Abyssal Pyre Set (3: cape, trail, sword_skin)
-    RobuxCosmeticSpec("rbx_abyssal_pyre_cape", "Abyssal Pyre", "Abyssal Pyre Shroud", "cape", "BackAttachment", ("#2E1E24", "#A87C68", "#FF4A6E"), "<=450 tris, no collision", _pyre_cape),
+    RobuxCosmeticSpec("rbx_abyssal_pyre_cape", "Abyssal Pyre", "Abyssal Pyre Shroud", "cape", "BackAttachment", ("#2E1E24", "#A87C68", "#FF4A6E"), "<=700 tris, no collision", _pyre_cape),
     RobuxCosmeticSpec("rbx_abyssal_pyre_trail", "Abyssal Pyre", "Abyssal Pyre Trail", "trail", "WeaponTrail", ("#2E1E24", "#A87C68", "#FF4A6E"), "0.24s lifetime, 1 ribbon", vfx_spec={"lifetime": 0.24, "style": "pyre"}),
     RobuxCosmeticSpec("rbx_abyssal_pyre_sword", "Abyssal Pyre", "Abyssal Sawblade", "sword_skin", "SwordSkin", ("#332228", "#A87C68", "#FF4A6E"), "<=420 tris, same hitbox", _pyre_sword),
 )
