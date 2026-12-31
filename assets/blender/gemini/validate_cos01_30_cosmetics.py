@@ -49,6 +49,62 @@ def _check_png_rgba(fn: str, data: bytes, ew: int, eh: int) -> None:
     _check_png(fn, data, ew, eh, 6)
 
 
+def _tri_plane(verts, tri):
+    a, b, c = (verts[i] for i in tri)
+    n = cs._vcross(cs._vsub(b, a), cs._vsub(c, a))
+    ln = cs._vlen(n)
+    if ln <= 1e-8:
+        return None
+    n = (n[0] / ln, n[1] / ln, n[2] / ln)
+    return n, cs._vdot(n, a)
+
+
+def _triangles_overlap(ta, tb, normal) -> bool:
+    """Project both triangles onto the dominant plane axes and test edge overlap."""
+    axis = max(range(3), key=lambda i: abs(normal[i]))
+    axes = [i for i in range(3) if i != axis]
+
+    def proj(tri):
+        return [(p[axes[0]], p[axes[1]]) for p in tri]
+
+    def edges(poly):
+        return list(zip(poly, poly[1:] + poly[:1]))
+
+    def separated(pa, pb) -> bool:
+        for poly_a, poly_b in ((pa, pb), (pb, pa)):
+            for (x1, y1), (x2, y2) in edges(poly_a):
+                nx, ny = y1 - y2, x2 - x1
+                a_vals = [nx * x + ny * y for x, y in poly_a]
+                b_vals = [nx * x + ny * y for x, y in poly_b]
+                if max(a_vals) < min(b_vals) - 1e-5 or max(b_vals) < min(a_vals) - 1e-5:
+                    return True
+        return False
+
+    return not separated(proj(ta), proj(tb))
+
+
+def _check_mixed_coplanar(cosmetic_id: str, pmap: dict) -> None:
+    """Fail when faces of two materials share a plane and overlap in area."""
+    for nm, mb in pmap.items():
+        planes: list[tuple[int, tuple, float, list]] = []
+        for tri, mat in zip(mb.tris, mb.mat_ids):
+            plane = _tri_plane(mb.verts, tri)
+            if plane is None:
+                continue
+            n, d = plane
+            planes.append((mat, n, d, [mb.verts[i] for i in tri]))
+        for i, (mat_a, na, da, ta) in enumerate(planes):
+            for mat_b, nb, db, tb in planes[i + 1 :]:
+                if mat_a == mat_b:
+                    continue
+                if abs(cs._vdot(na, nb)) < 0.995:
+                    continue
+                if abs(da - db) > 0.004 and abs(da + db) > 0.004:
+                    continue
+                if _triangles_overlap(ta, tb, na):
+                    fail(f"{cosmetic_id}.{nm}: coplanar mixed-material faces")
+
+
 def main() -> None:
     src = (HERE / "cos01_30_cosmetics.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
@@ -93,6 +149,37 @@ def main() -> None:
                 mn, mx = built.bounds()
                 if (mx[2] - mn[2]) > 4.25:
                     fail(f"{spec.cosmetic_id}: blade too long {mx[2] - mn[2]:.2f}")
+                if abs(mn[2]) > 1.0 or mn[2] > -0.4:
+                    fail(f"{spec.cosmetic_id}: grip is not near z=0 ({mn[2]:.2f})")
+            if spec.category == "cape":
+                mn, mx = built.bounds()
+                if (mx[0] - mn[0]) < 1.55:
+                    fail(f"{spec.cosmetic_id}: cape too narrow to cover the back ({mx[0] - mn[0]:.2f})")
+                if (mx[2] - mn[2]) < 1.8:
+                    fail(f"{spec.cosmetic_id}: cape too short ({mx[2] - mn[2]:.2f})")
+            if spec.category == "halo" and spec.cosmetic_id == "halo_plumb_orrery":
+                mn, _mx = built.bounds()
+                if mn[2] < 0.02:
+                    fail(f"{spec.cosmetic_id}: orrery dips into the head (min z {mn[2]:.2f})")
+            if spec.category == "armor_skin":
+                helmet = pmap["Helmet"]
+                hmn, hmx = helmet.bounds()
+                # 1.2 head corners sit at radius 0.849. The shell must clear those corners and the chin.
+                if hmx[0] < 0.86 or hmx[1] < 0.86 or hmn[0] > -0.86 or hmn[1] > -0.86:
+                    fail(f"{spec.cosmetic_id}: helmet does not clear the 1.2 reference head corners")
+                if hmn[2] > -0.60:
+                    fail(f"{spec.cosmetic_id}: helmet leaves the chin uncovered (min z {hmn[2]:.2f})")
+                for piece, mb in pmap.items():
+                    if piece.endswith("Gauntlet") or piece.endswith("Greave") or piece.endswith("Pauldron"):
+                        pmn, pmx = mb.bounds()
+                        # 1.0 limb corners sit at radius 0.707.
+                        if pmx[0] < 0.74 or pmx[1] < 0.74 or pmn[0] > -0.74 or pmn[1] > -0.74:
+                            fail(f"{spec.cosmetic_id}.{piece}: limb shell does not clear the reference limb corners")
+            if spec.category == "cape":
+                mn, _mx = built.bounds()
+                if mn[1] < 0.52:
+                    fail(f"{spec.cosmetic_id}: cape enters the torso back (min y {mn[1]:.2f})")
+            _check_mixed_coplanar(spec.cosmetic_id, pmap)
             print(f"OK {spec.cosmetic_id:28s} [{spec.category:10s}] {spec.earned_tier:8s} tris={tot:4d}/{cap}")
 
     pngs = cs.generate_vfx_pngs()

@@ -2,7 +2,7 @@
 
 - **Author:** ASCEND Gemini (`VFX-01` / Lead ART Production)
 - **Owner Request:** Issue #7 `#8240055042`
-- **Status:** `OFFLINE_PASS_UNTESTED_IN_BLENDER` (V1.1 — box-projected UVs + wired/packed procedural PBR nodes + shared brushed-trim roughness map added; pure-Python verified, not yet executed in Blender 5.3.1 or Roblox Studio)
+- **Status:** `BLENDER_5_2_FIT_CHECKED` (review-fix pass stacked on V1.1 `9429317`. Offline validator passed. Blender 5.2.6 export and R15 fit renders were run. Blender 5.3.1 and Roblox Studio were not run.)
 - **Tower Cap:** Strictly F1–F100 (`#8231791205`; zero F101+ concepts or assets)
 - **Generator:** `assets/blender/gemini/cos01_30_cosmetics.py`
 - **Validator:** `assets/blender/gemini/validate_cos01_30_cosmetics.py`
@@ -28,7 +28,7 @@
 | --- | --- |
 | Total Distinct Cosmetics | **30** (6 categories × 5 items each) |
 | Earned Tier Distribution | Common: **5**, Uncommon: **8**, Rare: **9**, Epic: **8** |
-| 3D Mesh Cosmetics | **20** (`6,528` total built triangles across all 20 items) |
+| 3D Mesh Cosmetics | **20** (`7,860` total built triangles across all 20 items) |
 | 2D RGBA VFX Textures | **10** (5 × `256×256` aura sprites + 5 × `256×64` seamless trail ribbons) |
 | Blender Materials per 3D Item | 3 (`body` Metallic `0.22`, `trim` Metallic `0.82`, `accent` Emission `2.2`) |
 
@@ -38,11 +38,11 @@
 
 | `cosmeticId` | Display Name | Tier | Tris | Palette (`body`, `trim`, `accent`) |
 | --- | --- | --- | ---: | --- |
-| `cape_cinder_tatter` | Cinder Tatter Cape | Common | 264 | `#5B4B48`, `#A8836B`, `#E85A3A` |
-| `cape_mirror_shroud` | Mirror Shroud Mantle | Uncommon | 136 | `#6E3F54`, `#D2DCEB`, `#E04A7A` |
-| `cape_rift_surveyor` | Rift Surveyor Drape | Rare | 116 | `#4E5368`, `#C4AE84`, `#A45BFF` |
-| `cape_oath_pennant` | Oath Pennant Cloak | Epic | 172 | `#9AA0B0`, `#5B6478`, `#B8D4FF` |
-| `cape_lantern_veil` | Lantern Veil Shroud | Rare | 100 | `#474452`, `#9A8A72`, `#9C78FF` |
+| `cape_cinder_tatter` | Cinder Tatter Cape | Common | 300 | `#5B4B48`, `#A8836B`, `#E85A3A` |
+| `cape_mirror_shroud` | Mirror Shroud Mantle | Uncommon | 332 | `#6E3F54`, `#D2DCEB`, `#E04A7A` |
+| `cape_rift_surveyor` | Rift Surveyor Drape | Rare | 192 | `#4E5368`, `#C4AE84`, `#A45BFF` |
+| `cape_oath_pennant` | Oath Pennant Cloak | Epic | 312 | `#9AA0B0`, `#5B6478`, `#B8D4FF` |
+| `cape_lantern_veil` | Lantern Veil Shroud | Rare | 200 | `#474452`, `#9A8A72`, `#9C78FF` |
 
 ### Halos (`HatAttachment`, cap `<= 400` tris, 0 lights)
 
@@ -78,18 +78,18 @@
 
 | `cosmeticId` | Display Name | Tier | Tris | Palette (`body`, `trim`, `accent`) |
 | --- | --- | --- | ---: | --- |
-| `skin_armor_emberforged` | Emberforged Regalia | Rare | 720 | `#625652`, `#A8836B`, `#E85A3A` |
-| `skin_armor_roseglass` | Roseglass Vestments | Rare | 652 | `#885D70`, `#DCE6F5`, `#E04A7A` |
-| `skin_armor_astrolabe` | Astrolabe Plate | Epic | 780 | `#5A5F78`, `#C8B388`, `#A45BFF` |
-| `skin_armor_regent_marble` | Regent Marble Plate | Epic | 736 | `#A6ACBA`, `#CEB882`, `#B8D4FF` |
-| `skin_armor_keeper_ward` | Keeper's Ward | Uncommon | 700 | `#4E4A58`, `#9B8A72`, `#9C78FF` |
+| `skin_armor_emberforged` | Emberforged Regalia | Rare | 864 | `#625652`, `#A8836B`, `#E85A3A` |
+| `skin_armor_roseglass` | Roseglass Vestments | Rare | 820 | `#885D70`, `#DCE6F5`, `#E04A7A` |
+| `skin_armor_astrolabe` | Astrolabe Plate | Epic | 956 | `#5A5F78`, `#C8B388`, `#A45BFF` |
+| `skin_armor_regent_marble` | Regent Marble Plate | Epic | 880 | `#A6ACBA`, `#CEB882`, `#B8D4FF` |
+| `skin_armor_keeper_ward` | Keeper's Ward | Uncommon | 844 | `#4E4A58`, `#9B8A72`, `#9C78FF` |
 
 ### Sword Skins (`SwordSkin`, 1H blade, grip `(0,0,0)`, cap `<= 420` tris, Z span `<= 4.25`)
 
 | `cosmeticId` | Display Name | Tier | Tris | Z Bounds (Blender) | Span | Palette (`body`, `trim`, `accent`) |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | `skin_sword_bellows_falchion` | Bellows Falchion | Common | 216 | `-0.795 .. 3.3857` | `4.1807` | `#645A56`, `#A8836B`, `#E85A3A` |
-| `skin_sword_facet_rapier` | Facet Rapier | Uncommon | 232 | `-0.795 .. 3.4200` | `4.2150` | `#885D70`, `#DCE6F5`, `#E04A7A` |
+| `skin_sword_facet_rapier` | Facet Rapier | Uncommon | 240 | `-0.795 .. 3.4200` | `4.2150` | `#885D70`, `#DCE6F5`, `#E04A7A` |
 | `skin_sword_keystone_edge` | Keystone Edge | Rare | 176 | `-0.795 .. 3.4000` | `4.1950` | `#565B72`, `#C8B388`, `#A45BFF` |
 | `skin_sword_oath_claymore` | Oath Ceremonial Blade | Epic | 208 | `-0.795 .. 3.4400` | `4.2350` | `#A6ACBA`, `#CEB882`, `#B8D4FF` |
 | `skin_sword_lantern_sabre` | Lantern Sabre | Rare | 232 | `-0.795 .. 3.3644` | `4.1594` | `#4A4656`, `#9A8A72`, `#9C78FF` |
@@ -98,10 +98,11 @@
 
 ### Offline Pure-Python Validation (run & passed)
 ```bash
-python3 assets/blender/gemini/validate_cos01_30_cosmetics.py
+python3 tests/check_cos01.py
 ```
-Result (V1.1):
+Result (review-fix pass):
 - `PASS: validate_cos01_30_cosmetics.py (30/30 distinct cosmetics, 0 stats, 0 hitbox changes, 0 degens, 0 inside-out, 10 VFX RGBA PNGs, 41 PBR PNGs, UV+PBR wired)`
+- Added checks: cape cloth stays behind the torso back, helmets clear the 1.2 head corners and chin, limb shells clear the 1.0 limb corners, and mixed-material faces are not coplanar.
 - Box-projected UVs (`scale = 0.6`), wired `ShaderNodeTexImage` nodes (`sRGB` albedo / `Non-Color` roughness) for `body` + shared `cos01_brushed_trim_roughness.png` for `trim` (`Metallic = 0.82`), and `bpy.ops.file.pack_all()` before `.blend`/`.glb` export.
 - AST check: no `use_auto_smooth` or `recalc_face_normals`.
 - Deprecated hex check: no `#EBC86E` or `#F5C542`.
@@ -113,7 +114,8 @@ Result (V1.1):
 python3 assets/blender/gemini/cos01_30_cosmetics.py --print-catalog-json > /tmp/ascend-test/cos01_30_cosmetics/PROPOSED_COSMETICS_CATALOG.json
 ```
 
-### Headless Blender 5.3.1 Export (NOT YET RUN — requested for Claude/art review)
+### Headless Blender export
+Blender 5.2.6 export of all 20 meshes was run for this review-fix pass. Blender 5.3.1, Claude's review version, was not run.
 ```bash
 blender --background --factory-startup --python-exit-code 1 \
   --python assets/blender/gemini/cos01_30_cosmetics.py -- \

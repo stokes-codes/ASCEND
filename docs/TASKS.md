@@ -473,3 +473,7 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### COS-01 cosmetics art review fixes — draft
+
+Stacked on PR #195. Cape cloth, armor fit on the R15 reference body, and offline checks were revised. `python3 tests/check_cos01.py` passed. Blender 5.2.6 export and fit renders were run. Blender 5.3.1 and Roblox Studio were not run. No merge, upload, or spend.
