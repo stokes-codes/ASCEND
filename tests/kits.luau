@@ -5,6 +5,9 @@ local KitIndex = require("../src/client/Art/KitIndex") :: any
 local KitRooms = require("../src/client/Art/KitRooms") :: any
 local Layout = require("../src/server/Art/Layout") :: any
 local Modes = require("../src/shared/Modes") :: any
+local PowerIcons = require("../src/client/Art/PowerIcons") :: any
+local Skills = require("../src/shared/Skills") :: any
+local Store = require("../src/shared/Store") :: any
 local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
 
 local count = 0
@@ -90,5 +93,40 @@ for index, gate in gates do
     check(math.abs(gate.at[1] / out - spawn[1] / 38) < 0.01 and math.abs(gate.at[3] / out - spawn[3] / 38) < 0.01, `gate {index} is not behind its spawn`)
     local turn = math.rad(gate.turn)
     check(math.abs(math.sin(turn) + gate.at[1] / out) < 0.01 and math.abs(math.cos(turn) + gate.at[3] / out) < 0.01, `gate {index} looks away`)
+end
+
+-- The painted pictures: every place has one, and none is used twice.
+local usedBy: { [number]: string } = {}
+local function picture(id: any, label: string)
+    check(type(id) == "number" and id > 1e9 and id % 1 == 0, `{label}: no picture`)
+    check(usedBy[id] == nil, `{label} has the picture of {usedBy[id]}`)
+    usedBy[id] = label
+end
+for name, id in Modes.pictures do
+    picture(id, name)
+end
+for _, pass in Store.passes do
+    if not pass.floor then
+        picture(pass.picture, pass.id)
+    end
+end
+picture(Store.art.header, "the shop's head")
+picture(Store.art.vipRibbon, "the ribbon")
+local icons = 0
+for name, icon in PowerIcons.icons do
+    icons += 1
+    for _, state in { "ready", "cooldown", "locked" } do
+        picture(icon[state], `{name} {state}`)
+    end
+end
+check(icons == 19, "an icon too many or too few")
+for _, action in { "Basic", "Dodge", "Parry", "Block" } do
+    check(PowerIcons.of(nil, action) == PowerIcons.icons[action], `{action} looks the same with every power`)
+end
+for _, power in Skills.powers do
+    check(PowerIcons.icons[power] ~= nil, `{power}: no icon for its card`)
+    for _, action in Skills.order do
+        check(PowerIcons.of(power, action) ~= nil and PowerIcons.of(nil, action) == nil, `{power} {action}: icon`)
+    end
 end
 print(`Kit checks passed ({count})`)

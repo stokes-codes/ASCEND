@@ -54,13 +54,13 @@ local looks: { [string]: Look } = {
 }
 
 local passes: { Pass } = {
-    { id = "Vip", name = "VIP", line = "Cape, halo, aura and sword look.", passId = 0, picture = 0, gives = { "VipCape", "VipHalo", "VipAura", "VipSword" } },
-    { id = "FrostCape", name = "Winterglass Cape", line = "A cape of pale blue ice.", passId = 0, picture = 0, gives = { "FrostCape" } },
-    { id = "FrostTrail", name = "Winterglass Trail", line = "Cold light follows your steps.", passId = 0, picture = 0, gives = { "FrostTrail" } },
-    { id = "FrostSword", name = "Winterglass Blade", line = "Any sword you hold turns to ice.", passId = 0, picture = 0, gives = { "FrostSword" } },
-    { id = "RoseCape", name = "Thornrose Cape", line = "A deep red cape with a bright hem.", passId = 0, picture = 0, gives = { "RoseCape" } },
-    { id = "RoseTrail", name = "Thornrose Trail", line = "Rose light follows your steps.", passId = 0, picture = 0, gives = { "RoseTrail" } },
-    { id = "RoseSword", name = "Thornrose Blade", line = "Any sword you hold turns to rose.", passId = 0, picture = 0, gives = { "RoseSword" } },
+    { id = "Vip", name = "VIP", line = "Cape, halo, aura and sword look.", passId = 0, picture = 115368653905808, gives = { "VipCape", "VipHalo", "VipAura", "VipSword" } },
+    { id = "FrostCape", name = "Winterglass Cape", line = "A cape of pale blue ice.", passId = 0, picture = 134848031258903, gives = { "FrostCape" } },
+    { id = "FrostTrail", name = "Winterglass Trail", line = "Cold light follows your steps.", passId = 0, picture = 104154265759803, gives = { "FrostTrail" } },
+    { id = "FrostSword", name = "Winterglass Blade", line = "Any sword you hold turns to ice.", passId = 0, picture = 70775367358828, gives = { "FrostSword" } },
+    { id = "RoseCape", name = "Thornrose Cape", line = "A deep red cape with a bright hem.", passId = 0, picture = 130463287567351, gives = { "RoseCape" } },
+    { id = "RoseTrail", name = "Thornrose Trail", line = "Rose light follows your steps.", passId = 0, picture = 133702779822391, gives = { "RoseTrail" } },
+    { id = "RoseSword", name = "Thornrose Blade", line = "Any sword you hold turns to rose.", passId = 0, picture = 124073630087765, gives = { "RoseSword" } },
 }
 
 -- Gemini's COS-01 looks. Never for sale: clearing `floor` in the Campaign gives one. Floors are provisional.
@@ -100,7 +100,7 @@ local all = table.clone(passes)
 table.move(earned, 1, #earned, #all + 1, all)
 
 -- The shop's own pictures. Like `picture` above: Gemini paints them, and 0 means not uploaded yet, so a plain look stays.
-local art: Art = { header = 0, vipRibbon = 0 }
+local art: Art = { header = 138484616183857, vipRibbon = 80973535699867 }
 
 return table.freeze({ art = art, slots = slots, looks = table.freeze(looks), passes = table.freeze(passes),
     earned = table.freeze(earned), all = table.freeze(all),

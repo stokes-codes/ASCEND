@@ -17,8 +17,11 @@ local list: { Mode } = {
     { id = "LimitlessSquad", world = "Limitless", name = "Limitless Squad", line = "Four players, four waves at once.", size = 4, isOpen = true, gate = nil },
 }
 
--- Image IDs, 0 for none yet. Every size of Limitless shares one.
-local pictures: { [string]: number } = { Solo = 0, Duo = 0, Trio = 0, Squad = 0, Limitless = 0 }
+-- Image IDs, 0 for none yet. Every size of Limitless shares one. Gemini's paintings (PR 201).
+local pictures: { [string]: number } = {
+    Solo = 80579988545554, Duo = 88093999881020, Trio = 135656448033009, Squad = 100198621891168,
+    Limitless = 140562362635591,
+}
 
 local function get(id: any): Mode?
     for _, mode in list do
