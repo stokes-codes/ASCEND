@@ -1,139 +1,119 @@
-# Power activation icon redesign — concept spec
+# Power activation icon redesign — concept spec, revision 2
 
 Status: **concept only**. Not wired into Luau. No Roblox upload. No Studio playtest.
 
-This pack replaces the current geometric HUD marks (`Theme.paintActionIcon` sword / dash / ring / shield / cross, and the starter-card glyphs `*`, `/`, `+`) with original illustrated ability art. It follows the ASCEND charcoal / obsidian HUD already in `src/client/UI/Slice0UITheme.luau`. It does not copy Diablo IV or any other game.
+Owner feedback on the first pack: the icons still read as AI / vibe-coded. Revision 2 replaces that pass. The first SVGs are kept in `svg-v1/` for comparison.
 
-Owner direction on Issue #7 ([8240135445](https://github.com/stokes-codes/ASCEND/issues/7#issuecomment-8240135445)) assigned the live redesign to Astra. This branch is a review pack only.
+This pack is review art for the HUD ability buttons. It follows `src/client/UI/Slice0UITheme.luau`. It does not copy Diablo IV or any other game. Astra remains the owner-assigned implementer for live HUD wiring.
 
-## What exists today
+## What the first pack got wrong
 
-On `main`, combat buttons are 58×58 ornate slots (48×48 minimum). `Theme.paintActionIcon` draws Frame primitives:
+Verified against `preview-sheet-v1.png`:
 
-| Action | Current kind | Current read |
+- Each power was a centered clip-art glyph on the same rounded tile.
+- Shapes were symmetric and geometric.
+- Fills were flat, with one bright accent.
+- Some marks were thin line art and others were filled plates.
+- Flame, sword, ring, and hex lattice read as stock motifs.
+- Locked used a small bar badge laid on top of the tile.
+
+## Illustration language
+
+One treatment for the set: **engraved iron relief**.
+
+- Light comes from the upper left.
+- Forms are cut with hatch that stays inside the shape.
+- Grain sits on the iron and in the well.
+- Compositions are slightly asymmetric and often crop the well.
+- No neon, no bloom, no emoji flame, no single jewel dot as the identity.
+
+The frame is an ASCEND bezel, not a rounded square:
+
+- Chamfered iron plate with unequal corner cuts.
+- A chip bitten from the upper-right iron.
+- Four rivets of slightly different size.
+- Inner lip carries a muted element tint: warm iron for Flame, cold iron for Frost, pale iron for Lightning, steel with a trace of gold for the shared actions.
+- Ready adds a faint ember rim on the well.
+
+## Palette
+
+Values stay on `Slice0UITheme.paletteRgb`. Element color is earthy and secondary to the silhouette.
+
+| Token | RGB | Use |
 |---|---|---|
-| Basic | `sword` | ivory blade, silver guard |
-| Dodge | `dash` | three bars and a chevron |
-| Parry | `ring` | hollow circle |
-| Block | `shield` | rounded plate |
-| Skill1 | `cross` | plus sign |
-
-Starter cards still use text glyphs: Flame `*`, Lightning `/`, Frost `+`.
-
-Ready: full ivory mark, keybind pill visible.  
-Cooldown: mark faded to about 0.42, recess sweep and radial shade, remaining seconds in ivory.  
-Stun: mark faded to 0.50.  
-Locked starter cards: `locked` fill, muted title, `Locked` badge, not selectable.
-
-The play copy on `feature/floor-mix` adds Skill2 `lane`, Skill3 `burst`, and Ultimate `crown`. Those generic kinds are why this pack draws the named Milestone 1 skills instead.
-
-Bindings stay as they are. Key labels stay outside the icon, on the existing pill.
-
-## Palette tokens
-
-Values are `Slice0UITheme.paletteRgb`.
-
-| Token | RGB | Icon use |
-|---|---|---|
-| `obsidian` | 10, 9, 12 | sheet background, tile fill |
-| `charcoal` | 22, 20, 24 | inner tile |
-| `recess` | 6, 5, 8 | cooldown / locked tile fill |
-| `inset` | 12, 11, 14 | cooldown inner |
-| `ivory` | 246, 240, 228 | ready metal and blades |
-| `pearl` | 236, 234, 228 | ready highlight |
-| `silver` | 186, 190, 198 | secondary metal |
-| `silverDeep` | 92, 96, 108 | ready stroke, cooldown mix |
-| `edge` | 214, 216, 222 | ready outer rim |
-| `gold` | 206, 168, 78 | restrained metal accent, not a neon rim |
-| `ember` | 232, 122, 48 | Flame and Cinder Sweep |
+| `obsidian` | 10, 9, 12 | sheet and well |
+| `charcoal` | 22, 20, 24 | sheet bands |
+| `recess` / `shadow` | 6, 5, 8 / 8, 6, 10 | cooldown shade, locked darkening |
+| `silver` / `silverDeep` | 186, 190, 198 / 92, 96, 108 | iron and blades |
+| `pearl` / `ivory` | 236, 234, 228 / 246, 240, 228 | lit edges |
+| `ember` / `gold` | 232, 122, 48 / 206, 168, 78 | Flame and Sweep, kept muted |
 | `crimsonDeep` | 92, 18, 26 | Flame shadow |
-| `sapphireDeep` | 20, 44, 92 | Frost / Lightning shadow |
-| `sapphireSheen` | 96, 150, 214 | Frost facet, Lightning edge |
-| `purple` | 135, 92, 170 | Lightning body, kept muted |
-| `locked` | 86, 80, 96 | locked stroke, sealed bar, locked mix |
-| `muted` | 156, 152, 160 | locked rivet highlight |
-| `shadow` | 8, 6, 10 | sealed-bar well |
+| `sapphireDeep` | 20, 44, 92 | Frost and Lightning shadow |
+| `locked` | 86, 80, 96 | chains and seal strap |
+| `slate` / `muted` | 36, 33, 40 / 156, 152, 160 | stone and worn cloth |
 
-Typography on the preview sheet uses a serif title to stand in for `Merriweather` and a sans label to stand in for `GothamMedium`. The icons themselves carry no type.
+## Hero scenes
 
-Corner language: outer tile radius 16 (`panelCornerRadius`), inner 12 (`buttonCornerRadius`). Stroke stays near the theme’s 1.1–1.4 px bevel, scaled to the 128 px master.
+These eight were redrawn as small moments. Silhouette still has to read at 48 px and in grayscale.
 
-## Silhouette rationale
-
-Each mark is built to read in grayscale at 48 px. Color supports the read. It is never the only difference.
-
-| Power | Silhouette | Why this shape |
+| Power | Scene | 48 px read |
 |---|---|---|
-| Flame | Tall hearth tongue, split tip, square ember core | Starter identity. Warmer and more vertical than Lightning’s fork. |
-| Frost | Three crystal shards, long center, two shorter sides | Angular cluster. Distinct from Flame’s curve and Lightning’s bolt. |
-| Lightning | Forked bolt with a side spark | Thin angular cut, matching Arc Cuts language. |
-| Basic | Diagonal arming sword, guard, gold pommel | Shared Basic. Same job on every starter. |
-| Dodge | Three rising afterimage cuts and a lean arrow | Motion, not a menu of bars. Not a second Volt Dash. |
-| Parry | Open ward ring, gold catch, small notch | Hollow ring. Cannot be mistaken for Block. |
-| Block | Kite shield, ridge, gold boss | Closed frontal mass. |
-| Sweep | Crossed blades over a 70° ember cone | Keeps the current cross read and adds the Cinder Sweep fan. |
-| Hearthstep | Forward ember lane with three step marks | Flame Skill2. A travel lane, not Dodge. |
-| Pyre Ring | Broken fire ring with three tongues | Flame Skill3. Flame ring, not Parry’s metal ring. |
-| Ashen Verdict | Downward blade onto a square-cut ground plate | Ultimate delay circle with a square rim, as the telegraph brief asks. |
-| Volt Dash | Thick travel wedge and a forked head | Lightning Skill1. Wider than Static Needle, straighter than Dodge. |
-| Static Needle | Hairline needle, diamond grip, bright tip | Lightning Skill2. Thin line, readable on a phone. |
-| Chain Flash | Three nodes joined by hop links | Lightning Skill3. Count of targets is the shape. |
-| Stormstride | Upright stride inside two orbiting arcs | Lightning Ultimate. Aura and stride, not a second bolt. |
-| Frost Bolt | Broad crystal shard with a short trail | Frost Skill1. Solid shard, not CantorBolt’s round mote. |
-| Rime Field | Circle of hex plates | Frost Skill2. Lattice ground, not a hostile gold ring. |
-| Iceguard | Body-hugging hexagonal shell with two bands | Frost Skill3. Close ward. Not Block’s kite and not Parry’s ring. |
-| Stillheart | Inward crystal heart with three ticks | Frost Ultimate. Gather-then-nova. |
+| Flame | Uneven fire rising from a hatched brazier, tallest tongue off-center | Vertical fire mass |
+| Frost | Three unequal shards breaking from a cracked slab, one shard in shadow | Tall crystal cluster |
+| Lightning | A strike splitting an iron spike, bolt entering from the cropped top | Jagged vertical strike |
+| Basic | Sword mid-cut, fuller lit, grip and pommel low left, tip toward the rim | Single diagonal blade |
+| Dodge | Cloak cropped on the left, three unequal cuts, shoulder leading right | Rightward motion |
+| Parry | Worn ring set low, blade catching the rim from the upper right | Ring plus crossing blade |
+| Block | Shield with thickness, ridge, worn boss, impact scar on the lit side | Broad shield mass |
+| Sweep | Two tapered blades crossing over a burning arc that leaves the right rim | X over a crescent |
 
-Power-specific Basics (Ember Cuts, Arc Cuts, Rime Cuts) stay on the shared Basic sword unless Joshua asks for tinted variants.
+## Remaining powers
+
+Hearthstep, Pyre Ring, Ashen Verdict, Volt Dash, Static Needle, Chain Flash, Stormstride, Frost Bolt, Rime Field, Iceguard, and Stillheart now sit in the same bezel and use the same Ready / Cooldown / Locked treatment. Their inner scenes are still simpler than the hero set. They are the next art pass, not finished hero work.
 
 ## State rules
 
-**Ready.** Full mark. Ivory / pearl metal. One restrained accent: ember for Flame, sapphire / purple for Lightning, ice-white and sapphire for Frost. Outer rim `edge`, inner stroke `silverDeep`. No bloom, no neon gradient.
+**Ready.** Full engraved detail. Faint ember rim on the well. Key label stays outside the icon.
 
-**Cooldown.** Same silhouette. Colors mixed 55% toward `silverDeep`. Tile fill `recess` / `inset`. A light recess veil sits over the mark. The HUD still owns the sweep, radial shade, and remaining-seconds label. The icon itself stays identifiable while dimmed.
+**Cooldown.** The icon is desaturated and darkened. A radial shadow sweeps from 12 o'clock across the well. The silhouette stays readable. The HUD can still draw its own seconds label.
 
-**Locked.** Same silhouette, mixed 62% toward `locked`. Tile stroke `locked`. A sealed iron bar with two rivets sits on the bottom of the tile. The power remains recognizable. The bar is the non-color locked cue. Starter cards can keep the existing `Locked` word beside the card.
+**Locked.** The whole icon is darkened. Chain links and a riveted iron strap are drawn into the lower bezel. There is no separate badge floating over the art. The power remains recognizable.
 
-Stun continues to use the current fade. It is not a fourth icon file.
+Stun stays a HUD fade. It is not a fourth master.
 
 ## Export sizes
 
-| Use | Size | Notes |
+| Use | Size | File |
 |---|---|---|
-| Master SVG | 128×128 viewBox | Source of truth in `svg/` |
-| HUD desktop | 58 px slot, icon drawn inside | Matches current `Slice0UI` slot |
-| HUD mobile | 48 px | Minimum touch target |
-| Upload PNG | 128×128 and 256×256 | Transparent outside the rounded tile, or keep the charcoal tile if the ImageLabel replaces the painted Frame icon |
-| Preview sheet | `preview-sheet.png` | Every power, three states, 96 px and 48 px, grayscale 48 px, background `obsidian` |
+| Master | 512×512 PNG | `png/512/<power>-<state>.png` |
+| Upload / HUD source | 256×256 PNG | `png/256/<power>-<state>.png` |
+| Mobile check | 48×48 | shown on the preview sheet |
+| Preview | sheet | `preview-sheet.png` |
 
-Filename pattern: `svg/<power-id>-<ready\|cooldown\|locked>.svg`.
+Transparent outside the bezel. The painter `paint_icons.py` is the source of truth. SVG is kept only as the archived first pass in `svg-v1/`, because flat SVG fills could not carry the engraving.
 
-## Roblox upload and wiring (proposal only)
+## Roblox wiring (proposal only)
 
-Do this only after Joshua approves a set, and only on the branch that owns the HUD files.
+After Joshua approves a set, and only on the branch that owns the HUD files:
 
-1. Rasterize approved SVGs to PNG at 128 and 256.
-2. Upload through the owner’s Roblox account. Record each asset id. Do not upload from this concept branch.
-3. Keep `Theme.actionIconKinds` and the action ids. Add an optional `Theme.actionIconAssets` map from action id + state to `rbxassetid://…`.
-4. In `paintActionIcon`, if an asset id exists, parent an `ImageLabel` named `Icon` in the same 0.76 × 0.52 well. If the id is missing, keep the current Frame drawing as fallback.
-5. Drive Ready / Cooldown / Locked by swapping `Image`, or by tinting one Ready image and keeping the sealed bar as a child. Prefer three images so Locked stays readable when the mark is muted.
-6. Leave keybind pills, cooldown sweep, radial shade, and remaining-seconds text unchanged.
-7. Skill1 art should follow the chosen power: Cinder Sweep, Volt Dash, or Frost Bolt. Skill2, Skill3, and Ultimate use the named marks in this pack when those slots are shown.
-8. Starter cards can swap the text glyph for the Flame / Frost / Lightning Ready or Locked image.
+1. Upload the 256 px PNGs. Record asset ids. Do not upload from this concept branch.
+2. Keep action ids and keybinds.
+3. Show the matching state image in the existing ability slot. Fall back to the current Frame icon if an id is missing.
+4. Leave keybind pills and the seconds label in place. The cooldown master already carries a sweep, so the HUD sweep can stay subtle or be reduced after a Studio check.
 
 No remote, contract, or timing change.
 
 ## Files
 
-- `svg/` — 19 powers × 3 states
-- `preview-sheet.png` — review sheet
-- `generate_icons.py` — regenerates the SVGs from the theme tokens
-- `render_preview.py` — regenerates the sheet
-
-Regenerate:
+- `png/512/` and `png/256/` — current masters
+- `preview-sheet.png` — revision 2 sheet, with hero old-versus-new
+- `preview-sheet-v1.png` — first pack
+- `svg-v1/` — first-pack SVGs
+- `paint_icons.py` — painter
+- `render_preview.py` — sheet
 
 ```bash
-python3 docs/design/power-icons/generate_icons.py
+python3 docs/design/power-icons/paint_icons.py
 python3 docs/design/power-icons/render_preview.py
 ```
 
