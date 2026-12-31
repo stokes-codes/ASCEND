@@ -12,6 +12,8 @@ export type Handle = {
     show: (isShown: boolean) -> (),
     -- The gate a character stands in, else nil.
     at: (character: Model?) -> string?,
+    -- Right before the shop's plinths.
+    atShop: (character: Model?) -> boolean,
 }
 
 local VEIL = Vector3.new(7, 10.4, 0.1)
@@ -64,9 +66,17 @@ local function makeVeil(mode: Mode, origin: CFrame, parent: Instance)
     line(Gates.sizeText(mode), 28, 0.4, if mode.isOpen then "gold" else "silver", false)
 end
 
+-- Where the shop is, from the middle of the floor (server/Art/Layout.lobby.shop), and how near counts.
+local SHOP, NEAR = Vector3.new(37, 0, 4), Vector3.new(6.5, 20, 7)
+
 function Gates.new(list: { Mode }, gateAt: (x: number, z: number) -> string?): Handle
     local folder: Folder? = nil
     local floorNow: BasePart? = nil
+    local function placeOf(character: Model?): Vector3?
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        local floor = floorNow
+        return if floor and root and root:IsA("BasePart") then originOf(floor):PointToObjectSpace(root.Position) else nil
+    end
     return {
         show = function(isShown)
             local floor = if isShown then floorOf() else nil
@@ -89,14 +99,14 @@ function Gates.new(list: { Mode }, gateAt: (x: number, z: number) -> string?): H
             end
         end,
         at = function(character)
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-            local floor = floorNow
-            if not floor or not root or not root:IsA("BasePart") then
-                return nil
-            end
-            local at = originOf(floor):PointToObjectSpace(root.Position)
+            local at = placeOf(character)
             -- Somebody on another floor is not at a gate.
-            return if math.abs(at.Y) < 20 and at.Z > -22 then gateAt(at.X, at.Z) else nil
+            return if at and math.abs(at.Y) < 20 and at.Z > -22 then gateAt(at.X, at.Z) else nil
+        end,
+        atShop = function(character)
+            local at = placeOf(character)
+            local off = if at then at - SHOP else nil
+            return off ~= nil and math.abs(off.X) < NEAR.X and math.abs(off.Y) < NEAR.Y and math.abs(off.Z) < NEAR.Z
         end,
     }
 end

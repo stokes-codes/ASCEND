@@ -80,6 +80,10 @@ local function create(deps: Dependencies)
     local disconnectSnapshots: (() -> ())? = nil
     local joined: RBXScriptConnection? = nil
     local components = table.clone(stack.components)
+    if deps.skills then
+        -- The Robux shop. Its remote has to be in the folder before that is published.
+        table.insert(components, require(script.Parent.StoreWiring).create({ network = network }).component)
+    end
     table.insert(components, {
         name = "SessionRequests",
         init = function()

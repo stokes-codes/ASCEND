@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Store = require(script.Parent.Store)
 local Team = require(script.Parent.Team)
 local ModeGates = require(script.Parent.Parent.Effects.ModeGates)
 local ModeScreen = require(script.Parent.Parent.UI.ModeScreen)
@@ -26,6 +27,8 @@ local function new()
     local gates = ModeGates.new(Modes.list, Modes.gateAt)
     -- The gate the player walked into. They have to step out before it opens the screen again.
     local atGate: string? = nil
+    local atShop = false
+    local store: Store.Handle? = nil
     local mayGather = false
     local run: { runId: string, phase: string, returnsAt: number? }? = nil
     local fellAt: number?, busyUntil = nil :: number?, 0
@@ -104,16 +107,32 @@ local function new()
         } else nil
         local picker = modes
         if picker then
-            if picker.isOpen() and not mayPick() then
-                picker.close()
+            local shop = store
+            if not mayPick() then
+                if picker.isOpen() then
+                    picker.close()
+                end
+                if shop and shop.isOpen() then
+                    shop.close()
+                end
             end
             picker.setWaiting(waiting)
             gates.show(mayPick())
             local gate = gates.at(player.Character)
             if gate ~= atGate then
                 atGate = gate
-                if gate and not waiting and not picker.isOpen() then
+                if gate and not waiting and not picker.isOpen() and not (shop and shop.isOpen()) then
                     picker.open(gate)
+                end
+            end
+            if shop and shop.isThere() then
+                picker.setStore(true)
+                local isNear = gates.atShop(player.Character)
+                if isNear ~= atShop then
+                    atShop = isNear
+                    if isNear and mayPick() and not picker.isOpen() and not shop.isOpen() then
+                        shop.open()
+                    end
                 end
             end
         end
@@ -178,12 +197,18 @@ local function new()
         init = function() end,
         start = function()
             local playerGui = player:WaitForChild("PlayerGui")
+            store = Store.start(playerGui)
             modes = ModeScreen.new(playerGui, Modes.list, {
                 choose = choose,
                 cancel = function()
                     choose("Cancel")
                 end,
-                store = function() end,
+                store = function()
+                    if modes and store and mayPick() then
+                        modes.close()
+                        store.open()
+                    end
+                end,
             })
             panel = TeamPanel.new(playerGui, {
                 cancel = function()
