@@ -164,3 +164,14 @@
 |---|---|---|---|---|---|
 | **#195** | `feature/gemini-cos01-30-cosmetics` (`9429317`, V1.1) | **COS-01: 30 Purely Visual Cosmetics** (5 capes, 5 halos, 5 aura `256×256` RGBA, 5 trail `256×64` RGBA, 5 9-pc armor skins, 5 1H sword skins; `6,528` 3D tris; **+41 `256×256` PBR maps, box UVs, packed shader nodes**) | `OFFLINE-PASS` (`validate_cos01_30_cosmetics.py`) | **NOT YET RUN** | Earned-gameplay-only, `0` stats, `0` hitbox changes, `reveal=false`; ready for Spencer chest pool & Grok/Astra Cosmetics tab |
 | **#196** | `feature/gemini-art10-high-graphics-f1-100` (`15fa995`, V1.1) | **ART-10: Additive High Graphics Preset Layer F1–F100** (20 zero-collision `HighOnly` meshes, `3,840` unique tris, 15 seamless `512×512` PBR PNGs + **`256×256` brushed-trim roughness, box UVs, packed normal/PBR nodes**, `<=4` unshadowed accent lights/room) | `OFFLINE-PASS` (`validate_art10_high_graphics_details.py`) | **NOT YET RUN** | Frozen baseline (`#183`–`#194`) untouched; wall inset `<=1.36` st (`room_camera` `1.60`), marble veins `5.35%`, `isFloorOverlay=false`, `reveal=false`, strictly F1–F100 |
+
+---
+
+## 5. Lobby, Menu Art, Robux Cosmetics & Limitless Arena (`#8241035982` / `#8241065977`)
+
+| Order | PR | Branch / Commit | Package | Offline Status | Blender / Studio Status |
+|---|---|---|---|---|---|
+| **A** | **#198** | `feature/gemini-art11a-lobby` (`8bd0cf1`) | **ART-11A: Sanctuary Lobby** (`80×40×20`, 5 shape-distinct gates `6.76W×10.20H` w/ Limitless open-top, Robux shop alcove `15.54×4.77×11.59` w/ 3 plinths, 7 PBR PNGs, UV+PBR wired) | `OFFLINE-PASS` (`validate_art11a_lobby.py`) | **NOT YET RUN** |
+| **B** | **#201** | `feature/gemini-art11b-menu-art` (`6a8e028`) | **ART-11B: 7 Painted Dark-Fantasy Menu PNGs** (`mode_solo/duo/trio/squad/limitless` `512×512`, `vip_crest` `512×512`, `shop_banner` `1024×256`; zero text; Nano Banana painted) | `VISUAL + OFFLINE-PASS` (`validate_art11b_menu_art.py`) | **NOT uploaded / NOT in Studio** |
+| **C** | **#199** | `feature/gemini-cos02-robux-cosmetics` (`13fc095`) | **COS-02: 10 Robux-Exclusive Cosmetics** (VIP Sovereign 4 + Eclipse Seraph 3 + Abyssal Pyre 3; `source="Robux"`, `isRandomBox=false`, 0 overlap w/ `#195`, 3 VFX + 15 PBR PNGs, UV+PBR wired) | `OFFLINE-PASS` (`validate_cos02_robux_cosmetics.py`) | **NOT YET RUN** |
+| **D** | **#200** | `feature/gemini-art11d-limitless-arena` (`440fecd`) | **ART-11D: Limitless Endless Survival Arena** (`100×100×26`, `r>=42` clear, 8 flush entrances `r=38`, inset `<=1.36`, dark floor luma `36.4/255`, 3 `HighOnly` variants, 7 PBR PNGs, UV+PBR wired) | `OFFLINE-PASS` (`validate_art11d_limitless_arena.py`) | **NOT YET RUN** |
