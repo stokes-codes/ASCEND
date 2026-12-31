@@ -703,6 +703,19 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         encounter.enemies = {}
     end
 
+    -- A boss is one enemy for a whole team. Everything else comes once for every player.
+    function service.HasBoss(floor: number): boolean
+        local encounter = Tuning.encounterAt(floor)
+        for _, wave in if encounter then encounter.waves else {} do
+            for _, slot in wave.slots or {} do
+                if Kinds[slot.kind].isBoss then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
     -- A player of this room fell or came back. A boss keeps the share of its health that it had.
     function service.SetStrength(encounterId: string, strength: number)
         local encounter = encounters[encounterId]

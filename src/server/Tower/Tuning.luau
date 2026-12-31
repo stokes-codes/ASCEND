@@ -59,6 +59,16 @@ return table.freeze({
     defeatDelay = 2.0,
     -- Owner decision: the countdown after a win. Skip ends it early.
     victoryDelay = 5.0,
+    -- Teams, all provisional. How long a fallen player can still take a revive when nobody of their run stands,
+    reviveSeconds = 15.0,
+    -- and at most from opening the purchase window.
+    holdSeconds = 60.0,
+    -- How long a new character may take to load before the run goes on without it.
+    arriveSeconds = 20.0,
+    -- From the first player in the gate until the whole team goes.
+    callSeconds = 8.0,
+    -- A boss turns to another player after this long.
+    preySeconds = 8.0,
     -- An unpaid reward is tried again after grantRetry, then after twice as long each time, up to grantRetryMax.
     -- The docs give no numbers.
     grantRetry = 1.0,

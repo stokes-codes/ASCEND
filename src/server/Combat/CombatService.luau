@@ -586,14 +586,18 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         return nil
     end
 
-    -- Whether the living player bound to an encounter has attacked, dodged, parried or blocked in it.
-    -- Internal: enemies wake up on it.
+    -- Whether a living player bound to an encounter has attacked, dodged, parried or blocked in it.
+    -- Internal: enemies wake up on it, those of a whole team together.
     function service.HasActed(encounterId: string): boolean
-        local player = service.GetEncounterPlayer(encounterId)
-        return player ~= nil and records[player].hasActed == true
+        for _, record in records do
+            if record.encounterId == encounterId and not record.state.dead and record.hasActed then
+                return true
+            end
+        end
+        return false
     end
 
-    function service.BindEncounter(player: Player, encounterId: string): Result
+    local function join(player: Player, encounterId: string, alone: boolean): Result
         local record = records[player]
         if not record then
             return fail("Unavailable")
@@ -607,7 +611,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             return fail("Conflict")
         end
         for _, other in records do
-            if other.encounterId == encounterId then
+            if alone and other.encounterId == encounterId then
                 return fail("Conflict")
             end
         end
@@ -616,6 +620,15 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         followLevel(player, record)
         PlayerCombat.refill(record.state)
         return { ok = true }
+    end
+
+    function service.BindEncounter(player: Player, encounterId: string): Result
+        return join(player, encounterId, true)
+    end
+
+    -- Internal. Teammates may be in there already.
+    function service.JoinEncounter(player: Player, encounterId: string): Result
+        return join(player, encounterId, false)
     end
 
     function service.UnbindEncounter(player: Player, encounterId: string): Result
