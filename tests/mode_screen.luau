@@ -71,9 +71,20 @@ for _, size in SCREENS do
         local rect = one.rect
         check(rect.x >= 0 and rect.y >= 0 and rect.x + rect.w <= panel.w and rect.y + rect.h <= panel.h, `{at}: {one.name} leaves the panel`)
         for second = first + 1, #all do
-            check(not Theme.rectsOverlap(rect, all[second].rect), `{at}: {one.name} covers {all[second].name}`)
+            local takesTurns = one.name == "store" and all[second].name == "wait" and not layout.isShared
+            check(takesTurns or not Theme.rectsOverlap(rect, all[second].rect), `{at}: {one.name} covers {all[second].name}`)
         end
     end
     check(layout.close.w >= 44 and layout.close.h >= 44 and layout.store.h >= 44, `{at}: small buttons`)
 end
+-- Who a team waits for can be read on every screen. Where the shop's button leaves no room, it makes way.
+for _, size in { { 320, 568 }, { 320, 510 }, { 360, 640 }, { 375, 667 }, { 390, 786 }, { 568, 262 }, { 844, 390 }, { 1920, 1080 } } do
+    local layout = ModeScreen.measure(size[1], size[2], 5)
+    local at = `{size[1]}x{size[2]}`
+    check(layout.wait.w - ModeScreen.CANCEL >= 150, `{at}: no room for the waiting text ({layout.wait.w - ModeScreen.CANCEL})`)
+    check(layout.wait.x >= 0 and layout.wait.x + layout.wait.w <= layout.panel.w, `{at}: the waiting line leaves the panel`)
+    check(not layout.isShared or layout.wait.x >= layout.store.x + layout.store.w, `{at}: the waiting line covers the shop's button`)
+end
+check(ModeScreen.measure(1920, 1080, 5).isShared and not ModeScreen.measure(320, 568, 5).isShared, "a wide screen shows both")
+
 print(`Mode screen checks passed ({count})`)

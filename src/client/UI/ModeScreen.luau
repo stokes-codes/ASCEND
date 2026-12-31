@@ -6,7 +6,8 @@ local Screen = {}
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Mode = { id: string, name: string, line: string, size: number, isOpen: boolean, gate: number }
 export type Card = { frame: Rect, picture: Rect, name: Rect, line: Rect?, action: Rect }
-export type Layout = { panel: Rect, title: Rect, close: Rect, cards: { Card }, store: Rect, wait: Rect }
+-- `isShared`: the shop's button and the waiting line fit side by side. If not, the button makes way while a team waits.
+export type Layout = { panel: Rect, title: Rect, close: Rect, cards: { Card }, store: Rect, wait: Rect, isShared: boolean }
 export type Waiting = { mode: string, count: number, size: number }
 export type Handle = {
     -- `chosen` is the card that a controller starts on.
@@ -28,6 +29,9 @@ local GLYPHS: { [string]: string } = { Solo = "I", Duo = "II", Trio = "III", Squ
 local EDGE, PAD, GAP = 8, 14, 8
 local HEAD, FOOT = 44, 48
 local ORDER = 40
+-- What the button to stop waiting takes from its line, and the least that is left for the words.
+Screen.CANCEL = 124
+local WORDS = 150
 
 function Screen.measure(width: number, height: number, count: number): Layout
     local isTall = height > width or width < 560
@@ -71,13 +75,16 @@ function Screen.measure(width: number, height: number, count: number): Layout
         end
     end
     local storeW = math.min(170, (w - pad * 2 - GAP) * 0.42)
+    local isShared = w - pad * 2 - storeW - GAP - Screen.CANCEL >= WORDS
+    local waitX = if isShared then pad + storeW + GAP else pad
     return {
         panel = { x = (width - w) / 2, y = (height - h) / 2, w = w, h = h },
         title = { x = pad, y = pad, w = w - pad * 2 - HEAD - GAP, h = HEAD },
         close = { x = w - pad - HEAD, y = pad, w = HEAD, h = HEAD },
         cards = cards,
         store = { x = pad, y = h - pad - FOOT, w = storeW, h = FOOT },
-        wait = { x = pad + storeW + GAP, y = h - pad - FOOT, w = w - pad * 2 - storeW - GAP, h = FOOT },
+        wait = { x = waitX, y = h - pad - FOOT, w = w - pad - waitX, h = FOOT },
+        isShared = isShared,
     }
 end
 
@@ -171,13 +178,17 @@ function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Han
     end
     local store = button(panel, "Store", Screen.copy.store, nil, actions.store)
     store.Visible = false
+    local hasStore, isShared = false, true
+    local function showStore()
+        store.Visible = hasStore and (isShared or waitingNow == nil)
+    end
     local wait = Instance.new("Frame")
     wait.Name, wait.BackgroundTransparency, wait.Visible = "Wait", 1, false
     wait.Parent = panel
     local waitText = label(wait, "Text", "", 15, "ivory", false)
-    waitText.Size = UDim2.new(1, -124, 1, 0)
+    waitText.Size = UDim2.new(1, -Screen.CANCEL, 1, 0)
     local cancel = button(wait, "Cancel", Screen.copy.cancel, "violet", actions.cancel)
-    cancel.AnchorPoint, cancel.Position, cancel.Size = Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.new(0, 116, 1, 0)
+    cancel.AnchorPoint, cancel.Position, cancel.Size = Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.new(0, Screen.CANCEL - GAP, 1, 0)
 
     local function place()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
@@ -190,6 +201,8 @@ function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Han
         put(close, layout.close)
         put(store, layout.store)
         put(wait, layout.wait)
+        isShared = layout.isShared
+        showStore()
         for index, mode in modes do
             local made, at = cards[mode.id], layout.cards[index]
             put(made.frame, at.frame)
@@ -238,6 +251,7 @@ function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Han
         setWaiting = function(waiting)
             local isNew = (waiting == nil) ~= (waitingNow == nil)
             waitingNow = waiting
+            showStore()
             wait.Visible = waiting ~= nil
             if waiting then
                 waitText.Text = Screen.waitText(waiting)
@@ -256,7 +270,8 @@ function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Han
             end
         end,
         setStore = function(isThere)
-            store.Visible = isThere
+            hasStore = isThere
+            showStore()
         end,
     }
 end

@@ -193,6 +193,8 @@ function Panel.new(playerGui: Instance, items: { Item }, onPress: (id: string) -
     return {
         open = function()
             place()
+            -- A controller starts on the first item, so the list has to show it.
+            list.CanvasPosition = Vector2.zero
             gui.Enabled = true
             if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
                 GuiService.SelectedObject = if shown[1] then cards[shown[1]].button else close
