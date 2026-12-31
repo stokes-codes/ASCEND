@@ -44,7 +44,7 @@ local function yard(): any
         join = function(player: any, id: string) return a.service.JoinEncounter(player, id) end,
         leave = function(player: any, id: string) return a.service.UnbindEncounter(player, id) end,
         onChanged = function(player: any, isOn: boolean) table.insert(a.changes, `{player.name} {isOn}`) end,
-        onHits = function(player: any, text: string) a.notes[player] = text end,
+        onHits = function(player: any, text: string) a.notes[player] = text a.told = (a.told or 0) + 1 end,
     }, {
         getTargets = function(id: string) return if id == "run1" then { { id = "stalker", position = vector.create(0, 0, -4) } } else {} end,
         damage = function(id: string, amount: number) table.insert(a.real.hits, `{id} {amount}`) return "Hit" end,
@@ -185,6 +185,18 @@ test("whoever loses their body in the yard gets a new one and no defeat", functi
     equal(#a.defeats, 0)
     a.wait(0.1)
     equal(a.act(ada, "Basic").ok, true, "and goes on with practice")
+end)
+
+test("a hit is sent to the screen once, and a dummy of somebody who left is gone", function()
+    local a = yard()
+    local ada = a.join("Ada")
+    a.wait(0.1)
+    a.act(ada, "Basic")
+    a.wait(0.5)
+    equal(a.told, 1, "sent")
+    a.practice.forget(ada)
+    equal(a.practice.enemies.damage("Practice:1:1", 5), "Gone")
+    equal(#a.real.hits, 0, "the real enemies are not asked")
 end)
 
 test("somebody who leaves the game is forgotten", function()

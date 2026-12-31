@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
 local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
 local Skills = require(game:GetService("ReplicatedStorage").ASCEND.Skills)
+local Moves = require(game:GetService("ReplicatedStorage").ASCEND.Moves)
 local Services = require(script.Parent.ServiceTypes)
 local Combat = require(script.Parent.Combat.CombatService)
 local StateWatch = require(script.Parent.Combat.StateWatch)
@@ -60,6 +61,13 @@ local function snapshot(runtime: Runtime.Runtime, deps: Dependencies, player: Pl
 end
 
 local function create(deps: Dependencies)
+    -- For the screens of the others. A skill goes out with its power, because no two powers look the same.
+    local moves: {[Player]: number} = {}
+    local function tellOthers(player: Player, name: string, aim: vector)
+        moves[player] = (moves[player] or 0) + 1
+        local isSkill = name == "Ultimate" or string.sub(name, 1, 5) == "Skill"
+        player:SetAttribute("Move", Moves.text(moves[player], if isSkill then (deps.getPower(player) or "Flame") .. name else name, aim))
+    end
     local publishChanges: () -> ()
     local runtime = Runtime.create(deps.enemies, deps.onPlayerDefeated, function()
         publishChanges()
@@ -68,7 +76,7 @@ local function create(deps: Dependencies)
         return if profile then profile.level else nil
     end, deps.getBoost, deps.getSkills, if deps.getSkills then function(player: Player): number
         return Skills.basicChill(deps.getPower(player))
-    end else nil, deps.onDeed)
+    end else nil, deps.onDeed, tellOthers)
     local revisions: {[Player]: number} = {}
     local watches: {[Player]: StateWatch.Watch} = {}
     local active = false
@@ -139,6 +147,7 @@ local function create(deps: Dependencies)
         leaving = Players.PlayerRemoving:Connect(function(player)
             revisions[player] = nil
             watches[player] = nil
+            moves[player] = nil
         end)
         disconnect = Adapter.bind(deps.CombatAction, deps.ActionRejected, runtime.service.HandleAction)
         active = true

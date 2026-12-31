@@ -51,7 +51,8 @@ local function create(
     getBoost: ((player: Player) -> CombatService.Boost)?,
     getSkills: ((player: Player) -> { [string]: any })?,
     getBasicChill: ((player: Player) -> number)?,
-    onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?
+    onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?,
+    onMove: ((player: Player, name: string, aim: vector) -> ())?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     -- The dashes that are still to be checked.
@@ -95,6 +96,7 @@ local function create(
         getSkills = getSkills,
         getBasicChill = getBasicChill,
         onDeed = onDeed,
+        onMove = onMove,
         onSafe = function(player: Player, seconds: number)
             -- For the glow on their screen.
             player:SetAttribute("SafeUntil", Workspace:GetServerTimeNow() + seconds)

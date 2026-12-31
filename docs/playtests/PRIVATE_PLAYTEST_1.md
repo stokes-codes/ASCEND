@@ -64,7 +64,7 @@ Mark each line: works / does not work / did not try.
 15. Both of you arrive in the same room and fight the same enemies.
 16. One of you falls. The other can go on, and it gets fair for one person.
 17. You see each other's armor, sword and looks.
-18. You see each other attack, dodge and block. *Known gap on 2026-12-31: you do not. Being built.*
+18. You see each other attack, dodge and block.
 
 **Devices** (each one you have)
 19. Keyboard and mouse. 20. Controller, all menus without a mouse. 21. Phone, all buttons can be reached and no text is cut off.

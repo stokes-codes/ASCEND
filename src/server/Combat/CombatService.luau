@@ -32,6 +32,9 @@ export type World = {
     onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?,
     -- This player is back in the fight, and nothing hurts them for so long.
     onSafe: ((player: Player, seconds: number) -> ())?,
+    -- The server accepted a move, so everybody may see it: the action, for the sword with the number of the hit. "End" when a
+    -- guard went down without another move.
+    onMove: ((player: Player, name: string, aim: vector) -> ())?,
 }
 -- `blade` is what is left of a dull sword. Skills do not use it.
 export type Boost = { dealt: number, taken: number, blade: number? }
@@ -75,6 +78,8 @@ type Record = {
     encounterId: string?,
     -- Whether an action was accepted since the encounter was bound.
     hasActed: boolean?,
+    -- Everybody was told that this guard is up.
+    guarding: boolean?,
     -- How long nothing hurts the player once they are in the next fight.
     safeSeconds: number?,
     attack: Attack?,
@@ -157,6 +162,12 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         if record.moveMultiplier ~= multiplier then
             record.moveMultiplier = multiplier
             world.setMoveMultiplier(player, multiplier)
+        end
+        if record.guarding and not state.blocking then
+            record.guarding = nil
+            if world.onMove then
+                world.onMove(player, "End", vector.create(0, 0, -1))
+            end
         end
     end
 
@@ -477,6 +488,10 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
         if result.dash then
             world.dash(player, result.dash.direction, result.dash.distance, result.dash.duration)
+        end
+        if world.onMove and not request.released and not result.ignored then
+            record.guarding = if request.actionId == "Block" then true else nil
+            world.onMove(player, if request.actionId == "Basic" then "Basic" .. state.comboStep else request.actionId, request.aim)
         end
         syncMovement(player, record)
         return { ok = true }

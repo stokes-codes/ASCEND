@@ -40,7 +40,7 @@ local services = {
         FindFirstChild = function() return nil end,
         Raycast = function() return rayHit end,
     },
-    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills", Bastion = "../../../shared/Bastion", PracticeHits = "../../../shared/PracticeHits"}},
+    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills", Bastion = "../../../shared/Bastion", PracticeHits = "../../../shared/PracticeHits", Moves = "../../../shared/Moves"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
 local delayed = {}
@@ -88,6 +88,7 @@ local function player()
         IsA = function(_, class) return class == "BasePart" end}
     return {
         GetNetworkPing = function() return 0.05 end, Parent = players, CharacterAdded = signal(), LoadCharacterAsync = function() end,
+        SetAttribute = function(self, name, value) self[name] = value end,
         Character = {FindFirstChild = function() return root end, FindFirstChildOfClass = function() return {Health = 100} end},
     }
 end
@@ -230,6 +231,8 @@ now += 0.3
 root.Position = vector.create(12, 0, 0)
 press("Skill1")
 assert(#delayed == 4, "The server must check both")
+-- Everybody else learns of each move, a skill with the power it belongs to.
+assert(string.match(a.Move, "^%d+:FlameSkill1:0.000:0.000:%-1.000$") and not b.Move, tostring(a.Move))
 now += 0.23
 root.Position = vector.create(26, 0, 0)
 delayed[3]()
