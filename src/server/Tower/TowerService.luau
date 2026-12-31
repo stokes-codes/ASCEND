@@ -51,6 +51,8 @@ export type Teams = {
     -- Like BindEncounter, with teammates in the same room.
     join: (player: Player, encounterId: string) -> Result,
     offersRevive: (player: Player) -> boolean,
+    -- Somebody fell, or stands in the room again. At that moment, for who must not miss it.
+    onChanged: (player: Player, state: "Down" | "Fighting") -> (),
     -- Who waits for a team in the Sanctuary. nil when the player does not wait any more.
     onWaiting: (player: Player, waiting: Waiting?) -> (),
 }
@@ -238,6 +240,13 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             end
         end
         run.isHeld = false
+    end
+
+    local function setState(member: Member, state: "Down" | "Fighting")
+        member.state = state
+        if teams then
+            teams.onChanged(member.player, state)
+        end
     end
 
     local function startRespawn(member: Member)
@@ -430,7 +439,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         end
         for _, member in table.clone(run.members) do
             if not table.find(inside, member) then
-                member.state = "Down"
+                setState(member, "Down")
             end
         end
         return result, moved
@@ -524,7 +533,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 isIn = bind(run, member.player, run.encounterId).ok
             end
             if isIn then
-                member.state = "Fighting"
+                setState(member, "Fighting")
                 if run.phase == "Combat" then
                     giveBack(run, member)
                     if not settle(run) then
@@ -828,7 +837,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         if not run or not member or run.encounterId ~= encounterId or run.phase ~= "Combat" or member.state ~= "Fighting" then
             return
         end
-        member.state = "Down"
+        setState(member, "Down")
         deps.combat.UnbindEncounter(player, encounterId)
         takeAway(run, member)
         if not settle(run) then

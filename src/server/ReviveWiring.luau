@@ -48,6 +48,7 @@ local function create(deps: Dependencies)
     local connections: { RBXScriptConnection } = {}
     return {
         offers = revives.Offers,
+        changed = revives.Changed,
         component = {
             name = "Revive",
             init = function() end,

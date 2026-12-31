@@ -98,11 +98,11 @@ local function create(deps: Dependencies)
     end
     local teams: TowerRuntime.Teams? = nil
     if revive then
-        local offers = revive.offers
+        local offers, changed = revive.offers, revive.changed
         teams = {
             spawn = encounters.teams.spawn, hasBoss = encounters.teams.hasBoss, withdraw = encounters.teams.withdraw,
             giveBack = encounters.teams.giveBack, setStrength = encounters.teams.setStrength,
-            join = combat.join, offersRevive = offers,
+            join = combat.join, offersRevive = offers, onChanged = changed,
             onWaiting = function(player, waiting)
                 player:SetAttribute("WaitMode", if waiting then waiting.mode else nil)
                 player:SetAttribute("WaitCount", if waiting then waiting.count else nil)

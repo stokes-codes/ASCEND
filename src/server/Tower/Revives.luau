@@ -26,6 +26,10 @@ local function new(world: World)
     local purchases: { [string]: Purchase } = {}
     -- The kept ones of a player, oldest first.
     local kept: { [Player]: { Purchase } } = {}
+    -- Only the IDs, so nobody is kept in memory.
+    local used: { [string]: boolean } = {}
+    -- Who pressed the button and has not got up, fallen again or paid since. A purchase that arrives without that waits.
+    local asking: { [Player]: boolean } = {}
 
     local function tell(player: Player)
         local credits = 0
@@ -55,6 +59,7 @@ local function new(world: World)
             end
         end
         if world.product ~= 0 then
+            asking[player] = true
             world.hold(player)
             world.prompt(player, world.product)
         elseif world.isFree then
@@ -65,13 +70,18 @@ local function new(world: World)
     -- A paid receipt. Waits until it is used, and is true then. False when the player left before that: Roblox keeps the
     -- purchase and delivers it again.
     function service.Receive(player: Player, id: string): boolean
+        if used[id] then
+            return true
+        end
         local known = purchases[id]
-        local purchase: Purchase = known or { id = id, player = player, state = "Asked" }
+        local purchase: Purchase = known or { id = id, player = player, state = if asking[player] then "Asked" else "Kept" }
         if not known then
+            asking[player] = nil
             purchases[id] = purchase
             local list = kept[player] or {}
             kept[player] = list
             table.insert(list, purchase)
+            tell(player)
         end
         local isMine = known == nil
         while purchase.state ~= "Used" do
@@ -81,17 +91,19 @@ local function new(world: World)
                     purchases[id] = nil
                 end
                 return false
+            elseif purchases[id] ~= purchase then
+                -- It waited for an earlier visit of the same player, and that one is over.
+                return service.Receive(player, id)
             end
             if isMine then
                 local state = world.stateOf(player)
                 if purchase.state == "Asked" then
-                    purchase.state = if state == "Down" and world.revive(player).ok then "Rising" else "Kept"
+                    -- First, because the player can stand before `revive` is back.
+                    purchase.state = "Rising"
+                    if state ~= "Down" or not world.revive(player).ok then
+                        purchase.state = "Kept"
+                    end
                     tell(player)
-                elseif purchase.state == "Rising" and state == "Fighting" then
-                    purchase.state = "Used"
-                    table.remove(kept[player], table.find(kept[player], purchase))
-                    tell(player)
-                    break
                 elseif purchase.state == "Rising" and state ~= "Arriving" then
                     purchase.state = "Kept"
                     tell(player)
@@ -102,7 +114,24 @@ local function new(world: World)
         return true
     end
 
+    -- The tower tells about every fall and every arrival in a room. `Receive` only looks now and then and can miss one.
+    function service.Changed(player: Player, state: "Down" | "Fighting")
+        asking[player] = nil
+        local list: { Purchase } = kept[player] or {}
+        for index, purchase in list do
+            if state == "Fighting" and purchase.state == "Rising" then
+                purchase.state = "Used"
+                used[purchase.id] = true
+                purchases[purchase.id] = nil
+                table.remove(list, index)
+                tell(player)
+                return
+            end
+        end
+    end
+
     function service.Forget(player: Player)
+        asking[player] = nil
         for _, purchase in (kept[player] or {}) :: { Purchase } do
             if purchases[purchase.id] == purchase then
                 purchases[purchase.id] = nil

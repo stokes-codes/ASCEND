@@ -6,6 +6,7 @@
 local CombatService = require("../src/server/Combat/CombatService") :: any
 local EnemyService = require("../src/server/Enemies/EnemyService") :: any
 local TowerService = require("../src/server/Tower/TowerService") :: any
+local Revives = require("../src/server/Tower/Revives") :: any
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
 local UIState = require("../src/client/UI/Slice0UIState") :: any
 
@@ -159,6 +160,11 @@ local function party(options: any?): any
             spawn = enemies.SpawnEncounter, hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return,
             setStrength = enemies.SetStrength, join = combat.JoinEncounter,
             offersRevive = function() return g.revives end,
+            onChanged = function(player: any, state: string)
+                if g.paid then
+                    g.paid.Changed(player, state)
+                end
+            end,
             onWaiting = function(player: any, info: any) g.waiting[player] = info end,
         },
     }, g.lastFloor, g.floor)
@@ -602,6 +608,75 @@ test("a boss hits everybody who stands in its blow, but nobody far away, down or
     end
     equal(both >= 2, true, `both hit at once {both} times`)
     equal(health(3), full, "the one far away")
+end)
+
+-- The paid revive on the real tower. The handler looks five times a second, so it does not see everything itself.
+local function sell(g: any): (string) -> any
+    local gone = false
+    g.credits, g.prompts = 0, 0
+    g.leave = function() gone = true end
+    g.paid = Revives.new({
+        product = 77, isFree = false, stateOf = g.tower.StateOf, revive = g.tower.Revive, hold = g.tower.HoldRevive,
+        prompt = function() g.prompts += 1 end, isHere = function() return not gone end,
+        wait = function() coroutine.yield() end, onCredits = function(_player: any, credits: number) g.credits = credits end,
+    })
+    return function(id: string): any
+        local receipt: any = {}
+        local thread = coroutine.create(function() receipt.answer = g.paid.Receive(g.players[1], id) end)
+        function receipt.look()
+            if receipt.answer == nil then
+                assert(coroutine.resume(thread))
+            end
+        end
+        receipt.look()
+        return receipt
+    end
+end
+test("a paid revive counts as soon as the player stands, whatever comes next", function()
+    for _, what in { "falls", "leaves" } do
+        local g = party({ revives = true })
+        g.start(2)
+        local buy = sell(g)
+        g.fall(1)
+        g.paid.Ask(g.players[1])
+        local receipt = buy("p1")
+        for _ = 1, 90 do
+            if g.tower.StateOf(g.players[1]) == "Fighting" then
+                break
+            end
+            g.step()
+        end
+        equal(g.tower.StateOf(g.players[1]), "Fighting")
+        if what == "falls" then
+            g.fall(1)
+        else
+            g.leave()
+            g.tower.HandlePlayerLeaving(g.players[1])
+        end
+        receipt.look()
+        equal(receipt.answer, true, what)
+        equal(g.credits, 0, what)
+    end
+end)
+test("a purchase from the last run does not start a revive in this one by itself", function()
+    local g = party({ revives = true })
+    local buy = sell(g)
+    g.start(1)
+    g.fall(1)
+    g.paid.Ask(g.players[1])
+    accepted(g.tower.SkipReturn(g.players[1], g.last[g.players[1]].runId))
+    g.play(1.2)
+    g.start(1)
+    g.fall(1)
+    local receipt = buy("p1")
+    g.play(0.2)
+    receipt.look()
+    equal(g.tower.StateOf(g.players[1]), "Down")
+    equal(g.credits, 1)
+    g.paid.Ask(g.players[1])
+    receipt.look()
+    equal(g.tower.StateOf(g.players[1]), "Arriving")
+    equal(g.prompts, 1, "paid once")
 end)
 
 if #failures > 0 then

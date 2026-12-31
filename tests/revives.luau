@@ -39,15 +39,24 @@ local function desk(options: any?): any
             equal(product, 77)
             d.prompts += 1
         end,
-        isHere = function() return d.here end,
+        isHere = function(player: any) return d.here and not player.isGone end,
         wait = function() coroutine.yield() end,
         onCredits = function(_player: any, credits: number) d.credits = credits end,
     })
+    -- The tower tells about every fall and every arrival, between two looks of the handler too.
+    function d.fall()
+        d.state = "Down"
+        d.service.Changed(d.player, "Down")
+    end
+    function d.stand()
+        d.state = "Fighting"
+        d.service.Changed(d.player, "Fighting")
+    end
     -- Runs a receipt until it answers. Every pass is one wait of the handler.
-    function d.receipt(id: string): any
+    function d.receipt(id: string, player: any?): any
         local receipt: any = { answer = nil }
         local thread = coroutine.create(function()
-            receipt.answer = d.service.Receive(d.player, id)
+            receipt.answer = d.service.Receive(player or d.player, id)
         end)
         function receipt.pass(times: number?)
             for _ = 1, times or 1 do
@@ -93,21 +102,23 @@ test("without a product nothing is offered, except for free in a test place", fu
 end)
 test("a paid revive is granted only once the player stands", function()
     local d = desk()
+    d.service.Ask(d.player)
     local receipt = d.receipt("p1")
     equal(d.revives, 1)
     receipt.pass(5)
     equal(receipt.answer, nil, "still on the way")
-    d.state = "Fighting"
+    d.stand()
     receipt.pass(2)
     equal(receipt.answer, true)
     equal(d.credits, 0)
 end)
 test("the same purchase never counts twice", function()
     local d = desk()
+    d.service.Ask(d.player)
     local receipt = d.receipt("p1")
-    d.state = "Fighting"
+    d.stand()
     receipt.pass(2)
-    d.state = "Down"
+    d.fall()
     local again = d.receipt("p1")
     equal(again.answer, true)
     equal(d.revives, 1)
@@ -116,12 +127,12 @@ test("the same receipt delivered again while the first waits is not a second rev
     local d = desk({ state = "none" })
     local first, second = d.receipt("p1"), d.receipt("p1")
     equal(d.credits, 1)
-    d.state = "Down"
+    d.fall()
     d.service.Ask(d.player)
     first.pass(2)
     second.pass(2)
     equal(d.revives, 1)
-    d.state = "Fighting"
+    d.stand()
     first.pass(3)
     second.pass(3)
     equal(first.answer, true)
@@ -134,14 +145,14 @@ test("paid too late, it is kept and used at the next fall without paying again",
     receipt.pass(20)
     equal(receipt.answer, nil)
     equal(d.credits, 1)
-    d.state = "Down"
+    d.fall()
     receipt.pass(20)
     equal(d.revives, 0, "the player decides when")
     d.service.Ask(d.player)
     equal(d.prompts, 0)
     receipt.pass(2)
     equal(d.revives, 1)
-    d.state = "Fighting"
+    d.stand()
     receipt.pass(2)
     equal(receipt.answer, true)
     equal(d.credits, 0)
@@ -155,15 +166,16 @@ test("a player who leaves first has not used it, so it comes again", function()
 end)
 test("a player who could not come back keeps the revive", function()
     local d = desk()
+    d.service.Ask(d.player)
     local receipt = d.receipt("p1")
     d.state = "none"
     receipt.pass(3)
     equal(receipt.answer, nil)
     equal(d.credits, 1)
-    d.state = "Down"
+    d.fall()
     d.service.Ask(d.player)
     receipt.pass(2)
-    d.state = "Fighting"
+    d.stand()
     receipt.pass(2)
     equal(receipt.answer, true)
 end)
@@ -172,12 +184,12 @@ test("two purchases are two revives", function()
     local first, second = d.receipt("p1"), d.receipt("p2")
     equal(d.credits, 2)
     for round = 1, 2 do
-        d.state = "Down"
+        d.fall()
         d.service.Ask(d.player)
         first.pass(2)
         second.pass(2)
         equal(d.revives, round)
-        d.state = "Fighting"
+        d.stand()
         first.pass(3)
         second.pass(3)
         equal(d.credits, 2 - round)
@@ -192,9 +204,90 @@ test("whoever leaves is forgotten", function()
     receipt.pass(2)
     d.service.Forget(d.player)
     d.here = true
-    d.state = "Down"
+    d.fall()
     d.service.Ask(d.player)
     equal(d.prompts, 1, "nothing is left over from before")
+end)
+
+test("standing up and falling again between two looks still uses it up", function()
+    local d = desk()
+    d.service.Ask(d.player)
+    local receipt = d.receipt("p1")
+    d.stand()
+    d.fall()
+    receipt.pass(3)
+    equal(receipt.answer, true)
+    equal(d.credits, 0)
+    equal(d.revives, 1)
+end)
+test("standing up and leaving between two looks still uses it up", function()
+    local d = desk()
+    d.service.Ask(d.player)
+    local receipt = d.receipt("p1")
+    d.stand()
+    d.here = false
+    receipt.pass()
+    equal(receipt.answer, true)
+end)
+test("a late purchase from an earlier fall waits until the player asks", function()
+    local d = desk()
+    d.service.Ask(d.player)
+    d.state = "none"
+    d.fall()
+    local receipt = d.receipt("p1")
+    receipt.pass(5)
+    equal(d.revives, 0)
+    equal(d.credits, 1, "and the screen says that it is there")
+    d.service.Ask(d.player)
+    receipt.pass(2)
+    equal(d.revives, 1)
+    equal(d.prompts, 1, "not paid again")
+end)
+test("one press gets one revive, also with two late purchases", function()
+    local d = desk()
+    d.service.Ask(d.player)
+    local first, second = d.receipt("p1"), d.receipt("p2")
+    d.stand()
+    first.pass()
+    d.fall()
+    second.pass(5)
+    equal(d.revives, 1)
+    equal(d.credits, 1)
+end)
+test("back on the server before the old visit is over, the purchase moves along", function()
+    local d = desk({ state = "none" })
+    local old = d.receipt("p1")
+    local again = { name = "Ada" }
+    local new = d.receipt("p1", again)
+    d.player.isGone = true
+    new.pass(2)
+    old.pass(2)
+    d.service.Forget(d.player)
+    equal(old.answer, false)
+    d.credits = 0
+    new.pass(3)
+    equal(new.answer, nil)
+    equal(d.credits, 1)
+    d.state = "Down"
+    d.service.Changed(again, "Down")
+    d.service.Ask(again)
+    new.pass(2)
+    d.service.Changed(again, "Fighting")
+    new.pass(2)
+    equal(new.answer, true)
+end)
+test("somebody who used a revive and left is not held in memory", function()
+    local d = desk()
+    d.service.Ask(d.player)
+    local receipt = d.receipt("p1")
+    d.stand()
+    receipt.pass(2)
+    d.service.Forget(d.player)
+    local weak: any = setmetatable({ d.player }, { __mode = "v" })
+    d.player, receipt = nil, nil
+    local collect = (getfenv() :: any).collectgarbage
+    collect("collect")
+    equal(weak[1], nil)
 end)
 
 if #failures > 0 then

@@ -260,6 +260,7 @@ local function play(seed: number)
             hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return, setStrength = enemies.SetStrength,
             join = combat.JoinEncounter,
             offersRevive = function() return true end,
+            onChanged = function() end,
             onWaiting = function(player: any, info: any)
                 player.waits = info
                 if info then
