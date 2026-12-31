@@ -233,11 +233,26 @@ local function new(world: World, deps: Dependencies)
         end
     end
 
+    -- Ends a break early once everybody wants that.
+    local function goOnTogether(run: Run)
+        for _, member in run.members do
+            if not run.ready[member.player] then
+                return
+            end
+        end
+        run.waveAt = math.min(run.waveAt, world.now() + READY_SECONDS)
+        tell(run)
+    end
+
     -- Takes a player out of a run. The last one closes the arena.
     local function remove(run: Run, member: Member)
         runs[member.player] = nil
         run.browsing[member.player], run.ready[member.player] = nil, nil
         table.remove(run.members, table.find(run.members, member))
+        if isBreak(run) then
+            -- They may have been the only one the others waited for.
+            goOnTogether(run)
+        end
     end
 
     local function closeEmpty(run: Run)
@@ -534,18 +549,6 @@ local function new(world: World, deps: Dependencies)
         end
     end
 
-    -- Ends a break early once everybody wants that.
-    local function goOn(run: Run, player: Player)
-        run.ready[player], run.browsing[player] = true, nil
-        for _, member in run.members do
-            if not run.ready[member.player] then
-                return
-            end
-        end
-        run.waveAt = math.min(run.waveAt, world.now() + READY_SECONDS)
-        tell(run)
-    end
-
     -- After a fall, for somebody who does not want to wait, and in a break to go on. `runId` comes from the client and may be
     -- anything.
     function service.SkipReturn(player: Player, runId: any): Result
@@ -553,7 +556,8 @@ local function new(world: World, deps: Dependencies)
         if not run or not member or run.id ~= runId then
             return fail("Invalid")
         elseif service.IsShopOpen(player) then
-            goOn(run, player)
+            run.ready[player], run.browsing[player] = true, nil
+            goOnTogether(run)
             return { ok = true }
         elseif run.phase ~= "Defeat" and member.state ~= "Down" then
             return fail("WrongPhase")

@@ -772,6 +772,33 @@ test("a body that never loads after a revive closes the arena once", function()
     equal(#g.summaries, 1)
 end)
 
+test("a team that is ready goes on when the one it waits for is gone", function()
+    for _, way in { "leaves", "falls" } do
+        local g = game()
+        local room = g.gather("LimitlessTrio", 3)
+        g.clear(room, 5)
+        g.play(1)
+        for index = 1, 2 do
+            assert(g.service.SkipReturn(g.people[index], g.last.runId).ok, "ready")
+        end
+        equal(g.status.nextAt > g.now + 20, true, "it waits for the third")
+        if way == "leaves" then
+            g.service.HandlePlayerLeaving(g.people[3])
+            g.combat.CleanupPlayer(g.people[3])
+            equal(g.status.nextAt <= g.now + 3, true, "the others go on")
+            g.play(3.2)
+            equal(g.status.number, 6)
+            equal(g.status.isBreak, false)
+        else
+            -- They are back in a moment, and may still want the shop.
+            g.combat.HandleCharacterLost(g.people[3])
+            g.play(4)
+            equal(g.service.StateOf(g.people[3]), "Fighting")
+            equal(g.status.isBreak, true)
+        end
+    end
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} Limitless checks failed:\n  {table.concat(failures, "\n  ")}`, 0)
 end
