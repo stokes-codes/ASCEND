@@ -544,7 +544,8 @@ local function new(world: World, deps: Dependencies)
             run.browsing[player] = true
         elseif run.browsing[player] then
             run.browsing[player] = nil
-            run.waveAt = math.max(run.waveAt, world.now() + READY_SECONDS)
+            -- A moment to put things away, but a team waits no longer than for a shop that stayed open.
+            run.waveAt = math.max(run.waveAt, math.min(world.now() + READY_SECONDS, if #run.members > 1 then run.shopsUntil else math.huge))
             tell(run)
         end
     end

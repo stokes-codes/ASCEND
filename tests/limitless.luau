@@ -436,6 +436,94 @@ test("an open shop holds the next wave: alone as long as it takes, in a team not
     g.play(LimitlessService.SHOP_SECONDS)
     equal(#g.last.enemies > 0, true)
 end)
+test("opening and closing the shop again and again holds a team no longer than one open shop, and nobody who is alone", function()
+    for _, isTeam in { true, false } do
+        local g = game({ level = 40 })
+        g.clear(if isTeam then g.gather("LimitlessDuo", 2) else g.start(), 5)
+        local wait = 0
+        while #g.last.enemies == 0 and wait < 200 do
+            g.service.Browse(g.player, true)
+            g.play(0.5)
+            g.service.Browse(g.player, false)
+            g.play(0.5)
+            wait += 1
+        end
+        if isTeam then
+            equal(wait <= LimitlessService.BREAK_SECONDS + LimitlessService.SHOP_SECONDS + 1, true, `the team waited {wait} seconds`)
+        else
+            equal(wait, 200, "alone there is no limit")
+        end
+    end
+end)
+
+test("a break knows nothing of the one before it: neither who was ready nor an open shop", function()
+    local g = game({ level = 40 })
+    local room = g.gather("LimitlessDuo", 2)
+    g.clear(room, 5)
+    for _, who in { g.player, g.other } do
+        equal(g.service.SkipReturn(who, g.last.runId).ok, true)
+    end
+    equal(math.abs(g.status.nextAt - g.now - 3) < 0.01, true, "three seconds to get ready")
+    g.clear(room, 10)
+    equal(g.service.SkipReturn(g.player, g.last.runId).ok, true)
+    g.play(4)
+    equal(#g.last.enemies, 0, "the other one was ready five waves ago")
+
+    g = game({ level = 40 })
+    room = g.gather("LimitlessDuo", 2)
+    g.clear(room, 5)
+    g.service.Browse(g.other, true)
+    g.clear(room, 10)
+    g.play(LimitlessService.BREAK_SECONDS + 1)
+    equal(#g.last.enemies > 0, true, "the shop was open five waves ago")
+end)
+
+test("a wave is beaten when the last ones left belonged to somebody who falls, and the fall has a moment for itself", function()
+    local g = game()
+    g.gather("LimitlessDuo", 2)
+    g.play(4.2)
+    -- One player's half.
+    g.kill(g.last.encounterId, #g.last.enemies / 2)
+    g.play(0.1)
+    local stands, falls = g.player, g.other
+    if g.service.PartsOf(stands) then
+        stands, falls = falls, stands
+    end
+    equal(g.service.PartsOf(stands), nil)
+    equal(g.status.cleared, 0, "the other half is still there")
+    g.combat.HandleCharacterLost(falls)
+    equal(g.statusOf[stands].cleared, 1)
+    equal(math.abs(g.statusOf[stands].nextAt - g.now - 5) < 0.01, true, "the pause after a wave")
+    local paid = 0
+    for key in g.paid do
+        paid += 1
+        equal(string.sub(key, 1, #stands.name), stands.name, "only who stands is paid")
+    end
+    equal(paid, 1)
+    g.play(1)
+    equal(g.homes, 0)
+    g.play(2.5)
+    equal(g.homes, 1)
+    equal(g.service.StateOf(falls), "Fighting")
+end)
+
+test("the countdown to a wave stands still while a revive is on offer, and is not on the screen", function()
+    local g = game({ revives = true })
+    g.start()
+    g.play(1)
+    -- The second time shows that the first one is not counted again.
+    for _ = 1, 2 do
+        local left = g.status.nextAt - g.now
+        g.combat.HandleCharacterLost(g.player)
+        equal(g.status, nil, "no countdown over the offer")
+        g.play(10)
+        equal(g.service.Revive(g.player).ok, true)
+        g.play(1.2)
+        equal(g.service.StateOf(g.player), "Fighting")
+        equal(math.abs(g.status.nextAt - g.now - left) < 0.3, true, `{g.status.nextAt - g.now} seconds instead of {left}`)
+    end
+end)
+
 test("every wave pays Gold once to everybody who stands, more for elites and bosses", function()
     local g = game({ level = 40 })
     local room = g.gather("LimitlessDuo", 2)
