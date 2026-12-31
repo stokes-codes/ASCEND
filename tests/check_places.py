@@ -234,6 +234,27 @@ lob.leave(gus)
 for _ = 1, 3 do lob.step(3.1) end
 assert(#trips == 1 and #trips[1].team == 1 and trips[1].team[1] == fay)
 carry.leave = slow
+-- Hub 8249697091. News about the first journey says nothing about the second one to the same place.
+local hal = lob.join("Hal")
+trips = {}
+assert(lob.wiring.startRun(hal, "Solo").ok)
+lob.step(61)
+local before = hal.CrossingFailed
+assert(not hal.Crossing and lob.wiring.startRun(hal, "Solo").ok and #trips == 2 and trips[1].reserved ~= trips[2].reserved)
+lob.failed.fire(hal, Enum.TeleportResult.GameFull, "", 22, trips[1].options)
+assert(hal.Crossing == "Tower" and hal.CrossingFailed == before, "the old journey ended the new one")
+-- The same failure told twice is tried again once.
+for _ = 1, 2 do lob.failed.fire(hal, Enum.TeleportResult.Failure, "", 22, trips[2].options) end
+lob.step(1.1)
+assert(#trips == 3 and trips[3].reserved == trips[2].reserved, `{#trips - 2} tries for one failure`)
+lob.failed.fire(hal, Enum.TeleportResult.GameFull, "", 22, trips[2].options)
+assert(not hal.Crossing and hal.CrossingFailed == before + 1)
+-- Also when the call throws and the failure is told as well.
+trips, refuse = {}, 1
+assert(lob.wiring.startRun(hal, "Solo").ok and #trips == 0)
+lob.failed.fire(hal, Enum.TeleportResult.Failure, "", 22)
+lob.step(1.1)
+assert(#trips == 1, `{#trips} tries after an error that was told twice`)
 print("Places passed")
 """
 

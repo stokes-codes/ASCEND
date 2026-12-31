@@ -75,18 +75,37 @@ function Travel.send(team: { Player }, placeId: number, ticket: Departure.Ticket
             end
             return ok
         end
+        -- Whoever was refused is sent again on their own, by `failed` alone. `resting` is the time before that.
         local tries: { [Player]: number } = {}
+        local resting: { [Player]: boolean } = {}
+        local function together(): { Player }
+            local team: { Player } = {}
+            for _, player in saved do
+                if not tries[player] then
+                    table.insert(team, player)
+                end
+            end
+            return team
+        end
         local failed: RBXScriptConnection
-        failed = TeleportService.TeleportInitFailed:Connect(function(player: any, result: Enum.TeleportResult, _message: string, place: number)
-            if place ~= placeId or not table.find(saved, player) or not mayGo(player) then
+        failed = TeleportService.TeleportInitFailed:Connect(function(player: any, result: Enum.TeleportResult, _message: string, place: number, used: any)
+            if place ~= placeId or not table.find(saved, player) or not mayGo(player) or resting[player] then
+                return
+            end
+            -- An older journey to the same place had another server. The lobby has none to tell them apart by.
+            local server = if used then used.ReservedServerId else nil
+            if isPrivate and server and server ~= "" and server ~= options.ReservedServerId then
                 return
             end
             tries[player] = (tries[player] or 0) + 1
             local again = result == Enum.TeleportResult.Flooded or result == Enum.TeleportResult.Failure
             local rest = if result == Enum.TeleportResult.Flooded then FLOOD_REST else REST
             while again and tries[player] < TRIES do
+                resting[player] = true
                 task.wait(rest)
-                if try({ player }) then
+                resting[player] = nil
+                -- The call may fail and be told as a failure too. Then that one goes on.
+                if try({ player }) or resting[player] then
                     return
                 end
                 tries[player] += 1
@@ -95,10 +114,10 @@ function Travel.send(team: { Player }, placeId: number, ticket: Departure.Ticket
             giveUp({ player })
         end)
         for count = 1, TRIES do
-            if try(saved) then
+            if try(together()) then
                 break
             elseif count == TRIES then
-                giveUp(saved)
+                giveUp(together())
             else
                 task.wait(REST * count)
             end
