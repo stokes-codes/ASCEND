@@ -76,6 +76,7 @@ luau tests/team_panel.luau
 luau tests/mode_screen.luau
 luau tests/lobby.luau
 luau tests/store.luau
+luau tests/others_gear.luau
 luau tests/limitless_waves.luau
 luau tests/limitless.luau
 luau tests/wave_panel.luau

@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
+local OthersGear = require(script.Parent.Parent.Effects.OthersGear)
 local Gear = require(ReplicatedStorage.ASCEND.Gear)
 local Trials = require(ReplicatedStorage.ASCEND.Trials)
 local VictoryScreen = require(script.Parent.Parent.UI.VictoryScreen)
@@ -448,6 +449,12 @@ local function new()
         if player.Character then
             onCharacter(player.Character)
         end
+        OthersGear.start(Players, player, {
+            hasLimbs = GearModels.hasLimbs, dress = GearModels.dress, hold = SwordModels.hold,
+            later = function(act)
+                task.defer(act)
+            end,
+        })
     end
 
     local shop: Shop = {
