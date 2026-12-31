@@ -57,3 +57,33 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 ### Tests
 - Performed: `python3 tests/check_art12c.py`; Python GLB export; Blender 5.2.6 renders of the five eye-height views and one overview.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
+
+## Session 2026-12-31 — ART-12C look pass after Claude review of `3cecf14`
+
+| Field | Value |
+| --- | --- |
+| Owner assignment | Joshua confirmed the next lobby C version; Claude review `8262074483`; owner lighting request `8263162549` |
+| Working branch | `cursor/lobby-c-bastion-a888` |
+| Exclusive files | same ART-12C set, plus `assets/blender/lobby_c/lobby_lighting_proposal.json` |
+
+### What changed
+- Kept every placement and the `lobby_collisions.json` boxes. SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+- `limitless_observatory` is a round broken dome with pointed windows, open to the sky, middle left free.
+- `tower_gatehouse` has a pointed arch, raised portcullis, corner turrets with spires, and chains.
+- `vista_tower` has buttresses, a broken crown, and narrow pointed windows.
+- Visual parapet is 3.5 studs. Collision boxes stay 16 studs high. Wall stone moved into texture. Cliff rocks and mist cards sit beyond the wall.
+- Stone texture averages are in 70–90/255: wall 81.4/77.4/89.6, floor 81.6/79.6/85.6, obsidian 75.3/71.3/85.6.
+- Floor top now faces up and shows large uneven paving slabs, flat at `Y=0`.
+- Tower braziers are bowls with coals. Fire stays in code.
+- Shop awning and knight silhouettes were kept and slightly extended.
+- Training ground `x 34..62`, `z 10..38` stays free except the existing dummies and ring.
+- Runtime lighting proposal: `assets/blender/lobby_c/lobby_lighting_proposal.json`. No Lighting code was edited.
+- Unique finished triangles: 13000. Placed scene with two dummies: 13168.
+
+### What did not change
+- Anchors, collision boxes, gameplay/server/UI/backend.
+- No merge, upload, spend, or Issue #7 post.
+
+### Tests
+- Performed: `python3 tests/check_art12c.py` PASS; Python GLB export; Blender 5.2.6 before renders of `3cecf14` and after renders of the five eye-height views, overview, and night concept angle.
+- Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload. Instagram reel page loaded only a still and comments; Claude's written guidance was applied.

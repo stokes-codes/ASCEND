@@ -131,6 +131,65 @@ def add_cylinder(
         mesh.add_tri(ct, ring_t[i], ring_t[j])
 
 
+def add_oriented_box(
+    mesh: Mesh,
+    cx: float,
+    cy: float,
+    cz: float,
+    sx: float,
+    sy: float,
+    sz: float,
+    yaw: float,
+) -> None:
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    c, s = math.cos(yaw), math.sin(yaw)
+
+    def rot(x: float, z: float) -> tuple[float, float]:
+        return cx + x * c - z * s, cz + x * s + z * c
+
+    corners = []
+    for y in (cy - hy, cy + hy):
+        for x, z in ((-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)):
+            rx, rz = rot(x, z)
+            corners.append((rx, y, rz))
+    b = corners[0:4]
+    t = corners[4:8]
+    mesh.add_quad(t[0], t[1], t[2], t[3])
+    mesh.add_quad(b[3], b[2], b[1], b[0])
+    mesh.add_quad(b[3], t[3], t[2], b[2])
+    mesh.add_quad(b[1], t[1], t[0], b[0])
+    mesh.add_quad(b[2], t[2], t[1], b[1])
+    mesh.add_quad(b[0], t[0], t[3], b[3])
+
+
+def add_ring_slice(
+    mesh: Mesh,
+    cx: float,
+    cz: float,
+    r_inner: float,
+    r_outer: float,
+    y0: float,
+    y1: float,
+    a0: float,
+    a1: float,
+    steps: int = 3,
+    caps: bool = True,
+) -> None:
+    def pt(radius: float, ang: float, y: float) -> tuple[float, float, float]:
+        return (cx + math.cos(ang) * radius, y, cz + math.sin(ang) * radius)
+
+    for i in range(steps):
+        t0 = a0 + (a1 - a0) * i / steps
+        t1 = a0 + (a1 - a0) * (i + 1) / steps
+        mesh.add_quad(pt(r_outer, t0, y0), pt(r_outer, t1, y0), pt(r_outer, t1, y1), pt(r_outer, t0, y1))
+        mesh.add_quad(pt(r_inner, t1, y0), pt(r_inner, t0, y0), pt(r_inner, t0, y1), pt(r_inner, t1, y1))
+        mesh.add_quad(pt(r_inner, t0, y1), pt(r_outer, t0, y1), pt(r_outer, t1, y1), pt(r_inner, t1, y1))
+        mesh.add_quad(pt(r_inner, t1, y0), pt(r_outer, t1, y0), pt(r_outer, t0, y0), pt(r_inner, t0, y0))
+    if caps:
+        mesh.add_quad(pt(r_inner, a0, y0), pt(r_outer, a0, y0), pt(r_outer, a0, y1), pt(r_inner, a0, y1))
+        mesh.add_quad(pt(r_outer, a1, y0), pt(r_inner, a1, y0), pt(r_inner, a1, y1), pt(r_outer, a1, y1))
+
+
 def add_disc(mesh: Mesh, cx: float, cz: float, radius: float, height: float, segs: int = 16) -> None:
     add_cylinder(mesh, cx, height * 0.5, cz, radius, height, segs=segs, y0=0.0)
 

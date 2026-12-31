@@ -44,24 +44,28 @@ def setup_world() -> None:
     scene.render.resolution_y = 720
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
-    scene.view_settings.exposure = 1.4
+    scene.view_settings.exposure = 1.55
     scene.view_settings.gamma = 1.0
     if hasattr(scene, "eevee"):
-        scene.eevee.taa_render_samples = 16
+        scene.eevee.taa_render_samples = 24
     world = bpy.data.worlds.new("LobbyWorld")
     scene.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (0.18, 0.20, 0.28, 1.0)
-    bg.inputs[1].default_value = 1.8
+    bg.inputs[0].default_value = (0.16, 0.18, 0.24, 1.0)
+    bg.inputs[1].default_value = 1.15
+    if hasattr(scene.world, "mist_settings"):
+        scene.world.mist_settings.use_mist = True
+        scene.world.mist_settings.start = 28.0
+        scene.world.mist_settings.depth = 70.0
     sun = bpy.data.lights.new("Moon", "SUN")
-    sun.energy = 8.0
+    sun.energy = 3.4
     sun.color = (0.82, 0.86, 1.0)
     sun_obj = bpy.data.objects.new("Moon", sun)
     bpy.context.scene.collection.objects.link(sun_obj)
     sun_obj.rotation_euler = (math.radians(42), math.radians(18), math.radians(25))
     fill = bpy.data.lights.new("Fill", "SUN")
-    fill.energy = 3.0
+    fill.energy = 1.8
     fill.color = (0.7, 0.74, 0.85)
     fill_obj = bpy.data.objects.new("Fill", fill)
     bpy.context.scene.collection.objects.link(fill_obj)
@@ -105,9 +109,19 @@ def render_views(out_dir: Path) -> None:
         "shop": ((-28.0, 5.0, 36.0), (-52.0, 4.0, 24.0)),
         "back_to_spawn": ((0.0, 5.0, -16.0), (0.0, 5.0, 36.0)),
         "overview": ((0.0, 38.0, 68.0), (0.0, 6.0, -18.0)),
+        "night_concept": ((6.0, 16.0, 46.0), (0.0, 8.0, -24.0)),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, (eye, target) in views.items():
+        night = name == "night_concept"
+        bpy.context.scene.view_settings.exposure = 0.95 if night else 0.85
+        bg = bpy.context.scene.world.node_tree.nodes["Background"]
+        if night:
+            bg.inputs[0].default_value = (0.05, 0.06, 0.11, 1.0)
+            bg.inputs[1].default_value = 0.7
+        else:
+            bg.inputs[0].default_value = (0.16, 0.18, 0.24, 1.0)
+            bg.inputs[1].default_value = 1.15
         cam.location = game_to_blender(*eye)
         look_at(cam, game_to_blender(*target))
         bpy.context.scene.render.filepath = str(out_dir / f"{name}.png")
@@ -119,6 +133,9 @@ def main() -> None:
     mode = "finished"
     if "--mode" in argv:
         mode = argv[argv.index("--mode") + 1]
+    out_name = mode
+    if "--out" in argv:
+        out_name = argv[argv.index("--out") + 1]
     folder = HERE / ("exports" if mode == "finished" else "blockout")
     layout = json.loads((HERE / "lobby_layout.json").read_text(encoding="utf-8"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -127,7 +144,7 @@ def main() -> None:
     for asset, place in placements.items():
         src = "training_dummy" if asset.startswith("training_dummy") else asset
         import_asset(folder / f"{src}.glb", tuple(place))
-    out = HERE / "renders" / mode
+    out = HERE / "renders" / out_name
     render_views(out)
     print(f"wrote renders to {out}")
 

@@ -38,12 +38,16 @@ Collision boxes: `assets/blender/lobby_c/lobby_collisions.json` (`center`, `size
 1. `Bastion.luau` uses `GATE_HALF = 4` (8-stud trigger). Art openings are 10 wide so the doorway rule is met. Claude may widen the trigger later if he wants it to match the mesh.
 2. Dummy, statue, and vista placements are art offsets around the existing extras anchors.
 
-## Detail pass
+## Look pass after `3cecf14`
 
-Finished models add masonry and trim, varied merlons, banners, bay braziers and crystals, carved info pieces, a shop awning with wares, sculpted knights, a bell, cliff rocks beyond the parapet, a taller vista tower, and a flat `Y=0` floor texture with tiles and worn paths. Collision boxes were not changed. Unique finished triangles: 30008.
+Claude's review asked for a round broken observatory, a pointed gatehouse, a stronger vista tower, a low wall, brighter stone, paving slabs, and coal bowls. Those shapes are in the finished kit. Collision boxes were not changed. Visual parapet height is 3.5 studs. Unique finished triangles: 13000. Placed scene with two dummies: 13168.
+
+Stone averages out of 255: `lobby_c_wall` 81.4/77.4/89.6, `lobby_c_floor` 81.6/79.6/85.6, `lobby_c_obsidian` 75.3/71.3/85.6.
+
+Lighting, Atmosphere, and light placements are a proposal for Claude in `assets/blender/lobby_c/lobby_lighting_proposal.json`. They are not runtime code.
 
 ## Checks
 
 - `python3 tests/check_art12c.py`
-- Blender 5.2.6 eye-height renders and one overview in `assets/blender/lobby_c/renders/finished/`
+- Blender 5.2.6 renders in `assets/blender/lobby_c/renders/before_3cecf14/` and `assets/blender/lobby_c/renders/finished/`. These are Blender renders, not Studio captures.
 - Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload

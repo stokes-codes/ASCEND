@@ -20,18 +20,16 @@
       ]
     },
     "tower_gatehouse": {
-      "triangles": 144,
+      "triangles": 1068,
       "meshes": [
-        "tower_gatehouse_BlockGray",
-        "tower_gatehouse_GlowWarm"
+        "tower_gatehouse_BlockGray"
       ],
       "materials": [
-        "BlockGray",
-        "GlowWarm"
+        "BlockGray"
       ]
     },
     "limitless_observatory": {
-      "triangles": 168,
+      "triangles": 1008,
       "meshes": [
         "limitless_observatory_BlockDark",
         "limitless_observatory_BlockGray",
@@ -44,7 +42,7 @@
       ]
     },
     "tower_bay_1": {
-      "triangles": 216,
+      "triangles": 288,
       "meshes": [
         "tower_bay_1_BlockDark",
         "tower_bay_1_BlockGray",
@@ -57,7 +55,7 @@
       ]
     },
     "tower_bay_2": {
-      "triangles": 368,
+      "triangles": 512,
       "meshes": [
         "tower_bay_2_BlockDark",
         "tower_bay_2_BlockGray",
@@ -70,7 +68,7 @@
       ]
     },
     "tower_bay_3": {
-      "triangles": 520,
+      "triangles": 736,
       "meshes": [
         "tower_bay_3_BlockDark",
         "tower_bay_3_BlockGray",
@@ -83,7 +81,7 @@
       ]
     },
     "tower_bay_4": {
-      "triangles": 672,
+      "triangles": 960,
       "meshes": [
         "tower_bay_4_BlockDark",
         "tower_bay_4_BlockGray",
@@ -233,7 +231,7 @@
       ]
     },
     "vista_tower": {
-      "triangles": 96,
+      "triangles": 72,
       "meshes": [
         "vista_tower_BlockGray",
         "vista_tower_GlowWarm"
@@ -244,5 +242,5 @@
       ]
     }
   },
-  "triangles": 4428
+  "triangles": 6888
 }

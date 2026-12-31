@@ -19,7 +19,18 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-from glb_io import Mesh, add_banner, add_box, add_cylinder, add_disc, add_rock, add_taper, write_glb
+from glb_io import (
+    Mesh,
+    add_banner,
+    add_box,
+    add_cylinder,
+    add_disc,
+    add_oriented_box,
+    add_ring_slice,
+    add_rock,
+    add_taper,
+    write_glb,
+)
 
 HERE = Path(__file__).resolve().parent
 
@@ -72,7 +83,7 @@ PLACEMENTS = {
 }
 
 FLOOR_W, FLOOR_D, FLOOR_T = 144.0, 100.0, 2.0
-WALL_T, WALL_H, GUARD_H = 2.0, 8.0, 16.0
+WALL_T, WALL_H, GUARD_H = 2.0, 3.5, 16.0
 DOOR_W, DOOR_H = 10.0, 14.0
 BAY_R, BAY_H = 3.5, 0.12
 RING_H = 0.12
@@ -176,31 +187,40 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
     def floor_pix(x, y, size):
         wx = (x / size) * 144.0 - 72.0
         wz = (y / size) * 100.0 - 50.0
-        tile = 4.0
-        lx = abs((wx + 72.0) % tile - tile * 0.5)
-        lz = abs((wz + 50.0) % tile - tile * 0.5)
+        # Large uneven paving slabs. Cell size and splits vary so the floor is not a grid.
+        cell = 18.0
+        warp_x = wx + 1.1 * math.sin(wz * 0.07) + 0.6 * math.sin(wx * 0.05)
+        warp_z = wz + 0.9 * math.sin(wx * 0.06) + 0.5 * math.cos(wz * 0.04)
+        gx = int(math.floor((warp_x + 72.0) / cell))
+        gz = int(math.floor((warp_z + 50.0) / cell))
+        split = 0.34 + 0.34 * _hash(gx, gz, 3)
+        local_x = ((warp_x + 72.0) / cell) - gx
+        local_z = ((warp_z + 50.0) / cell) - gz
+        cut = 0.36 + 0.28 * _hash(gx, gz, 5)
+        sx = gx * 2 + (1 if local_x > split else 0)
+        sz = gz * 2 + (1 if local_z > cut else 0)
         n = _hash(x, y, 11)
-        m = _hash(int(wx // tile), int(wz // tile), 19)
-        base = 34 + int(10 * m) + int(8 * n)
-        if lx > 1.78 or lz > 1.78:
-            base -= 10
-        # Worn paths from spawn toward both gates and the shop.
-        path = 0.0
-        for gx, gz in ((-40.0, -28.0), (40.0, -28.0), (-52.0, 24.0), (48.0, 24.0), (0.0, 8.0)):
-            dx, dz = gx - 0.0, gz - 36.0
-            length = math.hypot(dx, dz) or 1.0
-            t = max(0.0, min(1.0, ((wx - 0.0) * dx + (wz - 36.0) * dz) / (length * length)))
-            px, pz = 0.0 + dx * t, 36.0 + dz * t
-            dist = math.hypot(wx - px, wz - pz)
-            path = max(path, max(0.0, 1.0 - dist / 3.4))
-        base = int(base * (1.0 - 0.22 * path) + 28 * path)
-        return (max(0, min(255, base)), max(0, min(255, base - 1)), max(0, min(255, base + 4)))
+        slab = 74 + int(18 * _hash(sx, sz, 19)) + int(8 * n)
+        edge_x = min(local_x, abs(local_x - split), 1.0 - local_x)
+        edge_z = min(local_z, abs(local_z - cut), 1.0 - local_z)
+        if edge_x < 0.028 or edge_z < 0.03:
+            slab -= 20
+        wear = 0.0
+        for px, pz in ((0.0, 36.0), (-40.0, -28.0), (40.0, -28.0), (-52.0, 24.0)):
+            wear = max(wear, max(0.0, 1.0 - math.hypot(wx - px, wz - pz) / 12.0) * 0.28)
+        slab = int(slab * (1.0 - 0.1 * wear) + 72 * wear)
+        return (max(0, min(255, slab)), max(0, min(255, slab - 2)), max(0, min(255, slab + 4)))
 
     def rock_pix(x, y, size):
         n = _hash(x, y, 71)
         m = _hash(x // 6, y // 6, 73)
-        v = int(28 + 22 * n + 10 * m)
-        return (v, v - 1, v + 3)
+        v = int(62 + 18 * n + 10 * m)
+        return (v, v - 2, v + 4)
+
+    def mist_pix(x, y, size):
+        n = _hash(x, y, 91)
+        v = int(188 + 24 * n)
+        return (v - 8, v - 4, min(255, v + 10))
 
     def banner_pix(base, seed):
         def pix(x, y, size):
@@ -213,13 +233,14 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
 
     specs = {
         "lobby_c_floor.png": (512, floor_pix),
-        "lobby_c_wall.png": (512, stone((46, 43, 54), 30, 23, mortar=True)),
-        "lobby_c_trim.png": (256, stone((118, 98, 72), 20, 41, mortar=False)),
+        "lobby_c_wall.png": (512, stone((84, 80, 92), 26, 23, mortar=True)),
+        "lobby_c_trim.png": (256, stone((128, 112, 88), 18, 41, mortar=False)),
         "lobby_c_iron.png": (256, iron(7)),
         "lobby_c_wood.png": (256, wood(19)),
         "lobby_c_cloth.png": (256, cloth((92, 48, 78), 29)),
-        "lobby_c_obsidian.png": (256, stone((22, 20, 30), 16, 53, mortar=False)),
+        "lobby_c_obsidian.png": (256, stone((78, 74, 88), 16, 53, mortar=True)),
         "lobby_c_rock.png": (512, rock_pix),
+        "lobby_c_mist.png": (256, mist_pix),
         "lobby_c_banner_warm.png": (256, banner_pix((128, 72, 36), 81)),
         "lobby_c_banner_cold.png": (256, banner_pix((62, 58, 118), 83)),
     }
@@ -300,6 +321,12 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "roughnessFactor": 0.92,
             "texture": "lobby_c_rock.png",
         },
+        "Mist": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 1.0,
+            "texture": "lobby_c_mist.png",
+        },
         "BannerWarm": {
             "baseColorFactor": [1, 1, 1, 1],
             "metallicFactor": 0.0,
@@ -338,6 +365,7 @@ def mats(mode: str) -> dict[str, str]:
             "cloth": "BlockGray",
             "obsidian": "BlockDark",
             "rock": "BlockGray",
+            "mist": "BlockGray",
             "banner_w": "BlockGray",
             "banner_c": "BlockGray",
             "glow_w": "GlowWarm",
@@ -352,6 +380,7 @@ def mats(mode: str) -> dict[str, str]:
         "cloth": "Cloth",
         "obsidian": "Obsidian",
         "rock": "Rock",
+        "mist": "Mist",
         "banner_w": "BannerWarm",
         "banner_c": "BannerCold",
         "glow_w": "GlowWarm",
@@ -364,10 +393,10 @@ def build_terrace_floor(mode: str) -> list[Mesh]:
     floor = _mesh("terrace_floor_stone", m["floor"])
     hx, hz = FLOOR_W * 0.5, FLOOR_D * 0.5
     y0, y1 = -FLOOR_T, 0.0
-    # Top uses 0-1 UVs so the tile and worn-path map stays aligned and flat at Y=0.
-    floor.add_tri((-hx, y1, -hz), (hx, y1, -hz), (hx, y1, hz), ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0)))
-    floor.add_tri((-hx, y1, -hz), (hx, y1, hz), (-hx, y1, hz), ((0.0, 0.0), (1.0, 1.0), (0.0, 1.0)))
-    floor.add_quad((-hx, y0, hz), (hx, y0, hz), (hx, y0, -hz), (-hx, y0, -hz))
+    # Top uses 0-1 UVs and an upward normal so the paving map is the visible face.
+    floor.add_tri((-hx, y1, -hz), (hx, y1, hz), (hx, y1, -hz), ((0.0, 0.0), (1.0, 1.0), (1.0, 0.0)))
+    floor.add_tri((-hx, y1, -hz), (-hx, y1, hz), (hx, y1, hz), ((0.0, 0.0), (0.0, 1.0), (1.0, 1.0)))
+    floor.add_quad((-hx, y0, -hz), (hx, y0, -hz), (hx, y0, hz), (-hx, y0, hz))
     floor.add_quad((-hx, y0, hz), (-hx, y1, hz), (hx, y1, hz), (hx, y0, hz))
     floor.add_quad((hx, y0, -hz), (hx, y1, -hz), (-hx, y1, -hz), (-hx, y0, -hz))
     floor.add_quad((hx, y0, hz), (hx, y1, hz), (hx, y1, -hz), (hx, y0, -hz))
@@ -394,139 +423,172 @@ def build_terrace_parapet(mode: str) -> list[Mesh]:
     add_box(trim, hw + WALL_T * 0.5, WALL_H + 0.28, 0.0, WALL_T + 0.16, 0.44, FLOOR_D + 0.2)
     if mode == "finished":
         merlon = _mesh("terrace_parapet_merlon", m["trim"])
-        masonry = _mesh("terrace_parapet_masonry", m["wall"])
         rock = _mesh("terrace_parapet_rock", m["rock"])
         banner_w = _mesh("terrace_parapet_banner_w", m["banner_w"])
         banner_c = _mesh("terrace_parapet_banner_c", m["banner_c"])
         iron = _mesh("terrace_parapet_iron", m["iron"])
-        # Varied merlons and crenel gaps.
-        for i, x in enumerate(range(-70, 71, 5)):
-            h = 1.15 + (0.35 if i % 3 == 0 else 0.0) - (0.25 if i % 5 == 0 else 0.0)
-            add_box(merlon, float(x), WALL_H + 0.52 + h * 0.5, -(hd + WALL_T * 0.5), 2.2, h, WALL_T - 0.15)
-            add_box(merlon, float(x) + 1.4, WALL_H + 0.52 + (h - 0.2) * 0.5, hd + WALL_T * 0.5, 1.8, h - 0.2, WALL_T - 0.15)
-        for i, z in enumerate(range(-46, 47, 5)):
-            h = 1.05 + (0.4 if i % 2 == 0 else 0.1)
-            add_box(merlon, -(hw + WALL_T * 0.5), WALL_H + 0.52 + h * 0.5, float(z), WALL_T - 0.15, h, 2.1)
-            add_box(merlon, hw + WALL_T * 0.5, WALL_H + 0.52 + h * 0.5, float(z) + 1.2, WALL_T - 0.15, h - 0.15, 1.9)
-        # Masonry courses proud of the inner wall faces.
-        for y in (1.1, 2.5, 3.9, 5.3, 6.7):
-            for x in range(-70, 71, 3):
-                add_box(masonry, float(x), y, -(hd - 0.08), 2.6, 1.15, 0.16)
-                add_box(masonry, float(x) + 1.2, y + 0.12, hd - 0.08, 2.5, 1.1, 0.16)
-                add_box(masonry, float(x), y, -(hd + WALL_T + 0.08), 2.6, 1.15, 0.16)
-                add_box(masonry, float(x) + 1.2, y + 0.12, hd + WALL_T + 0.08, 2.5, 1.1, 0.16)
-            for z in range(-46, 47, 3):
-                add_box(masonry, -(hw - 0.08), y, float(z), 0.16, 1.15, 2.6)
-                add_box(masonry, hw - 0.08, y + 0.1, float(z) + 1.2, 0.16, 1.1, 2.5)
-                add_box(masonry, -(hw + WALL_T + 0.08), y, float(z), 0.16, 1.15, 2.6)
-                add_box(masonry, hw + WALL_T + 0.08, y + 0.1, float(z) + 1.2, 0.16, 1.1, 2.5)
-        # Buttresses
-        for x in (-60, -36, -12, 12, 36, 60):
-            add_box(wall, float(x), 3.4, -(hd + WALL_T + 0.55), 2.2, 6.9, 1.1)
-            add_box(wall, float(x), 3.4, hd + WALL_T + 0.55, 2.2, 6.9, 1.1)
-        for z in (-32, -8, 16, 40):
-            add_box(wall, -(hw + WALL_T + 0.55), 3.4, float(z), 1.1, 6.9, 2.2)
-            add_box(wall, hw + WALL_T + 0.55, 3.4, float(z), 1.1, 6.9, 2.2)
-        # Cliff rocks beyond the closed wall.
+        # Low wall, about 3.5 studs, with modest varied merlons so cliffs stay visible.
+        for i, x in enumerate(range(-68, 69, 8)):
+            h = 0.7 + (0.25 if i % 2 == 0 else 0.0)
+            add_box(merlon, float(x), WALL_H + 0.52 + h * 0.5, -(hd + WALL_T * 0.5), 2.0, h, WALL_T - 0.2)
+            add_box(merlon, float(x) + 2.0, WALL_H + 0.52 + h * 0.45, hd + WALL_T * 0.5, 1.7, h - 0.1, WALL_T - 0.2)
+        for i, z in enumerate(range(-40, 41, 8)):
+            h = 0.65 + (0.2 if i % 2 == 0 else 0.0)
+            add_box(merlon, -(hw + WALL_T * 0.5), WALL_H + 0.52 + h * 0.5, float(z), WALL_T - 0.2, h, 1.9)
+            add_box(merlon, hw + WALL_T * 0.5, WALL_H + 0.52 + h * 0.5, float(z), WALL_T - 0.2, h, 1.9)
+        for x in (-60, -36, 36, 60):
+            add_box(wall, float(x), 1.7, -(hd + WALL_T + 0.45), 1.8, 3.5, 0.9)
+            add_box(wall, float(x), 1.7, hd + WALL_T + 0.45, 1.8, 3.5, 0.9)
+        mist = _mesh("terrace_parapet_mist", m["mist"])
         seed = 3
         for x in range(-70, 71, 6):
-            add_rock(rock, float(x), -1.6, -(hd + WALL_T + 3.4), 6.5, 4.2, 4.8, seed)
-            add_rock(rock, float(x) + 2.0, -2.4, hd + WALL_T + 3.6, 6.0, 5.0, 4.4, seed + 4)
-            add_rock(rock, float(x) + 1.0, -4.2, -(hd + WALL_T + 6.2), 5.2, 3.6, 4.0, seed + 9)
+            # Cliff tops rise above the 3.5-stud wall and stay under the 6-stud visual cap.
+            add_rock(rock, float(x), 1.5, -(hd + WALL_T + 5.2), 7.4, 7.2, 6.2, seed)
+            add_rock(rock, float(x) + 2.0, -1.6, hd + WALL_T + 5.0, 6.4, 6.2, 5.4, seed + 4)
+            add_rock(rock, float(x) + 1.0, -3.4, -(hd + WALL_T + 8.4), 5.6, 5.0, 4.6, seed + 9)
             seed += 1
         for z in range(-46, 47, 6):
-            add_rock(rock, -(hw + WALL_T + 3.5), -1.8, float(z), 4.6, 4.4, 6.2, seed)
-            add_rock(rock, hw + WALL_T + 3.5, -2.2, float(z) + 1.5, 4.4, 5.0, 6.0, seed + 7)
+            add_rock(rock, -(hw + WALL_T + 5.0), 0.6, float(z), 5.4, 6.6, 6.6, seed)
+            add_rock(rock, hw + WALL_T + 5.0, 0.2, float(z) + 1.5, 5.2, 6.4, 6.4, seed + 7)
             seed += 1
-        # Banners on the north overlook.
-        for x, mesh_b in ((-28.0, banner_w), (-16.0, banner_w), (16.0, banner_c), (28.0, banner_c)):
-            add_box(iron, x, 7.4, -(hd - 0.18), 0.12, 0.12, 0.7)
-            add_banner(mesh_b, x, 7.3, -(hd - 0.22), 2.2, 4.4, facing="z")
-        return [wall, trim, merlon, masonry, rock, banner_w, banner_c, iron]
+        for x in range(-66, 67, 12):
+            add_box(rock, float(x), 4.55, -(hd + WALL_T + 6.8), 5.2, 2.5, 3.2)
+            add_box(rock, float(x) + 4.0, 4.15, hd + WALL_T + 6.6, 4.4, 2.1, 2.8)
+        for x, mesh_b in ((-28.0, banner_w), (28.0, banner_c)):
+            add_box(iron, x, 3.2, -(hd - 0.18), 0.12, 0.12, 0.55)
+            add_banner(mesh_b, x, 3.15, -(hd - 0.22), 1.8, 2.4, facing="z")
+        # Restrained mist banks beyond the low north wall, clear of the vista tower.
+        for x in (-48.0, -24.0, 24.0, 48.0):
+            add_box(mist, x, 5.05, -(hd + WALL_T + 10.5), 22.0, 1.5, 4.0)
+        return [wall, trim, merlon, rock, banner_w, banner_c, iron, mist]
     return [wall, trim]
 
 
-def _gate_shell(mode: str, cold: bool) -> list[Mesh]:
-    m = mats(mode)
-    wall = _mesh("gate_wall", m["obsidian"] if cold else m["wall"])
-    trim = _mesh("gate_trim", m["trim"] if not cold else m["iron"])
-    iron = _mesh("gate_iron", m["iron"])
-    glow = _mesh("gate_glow", m["glow_c"] if cold else m["glow_w"])
-    # Opening 10 wide, 14 high, facing south (+Z). Depth 12.
-    half = DOOR_W * 0.5
-    depth = 12.0
-    jamb = 3.0
-    # Left / right masses
-    add_box(wall, -(half + jamb * 0.5), 10.96, 0.0, jamb, 22.08, depth)
-    add_box(wall, half + jamb * 0.5, 10.96, 0.0, jamb, 22.08, depth)
-    # Back wall behind the opening
-    add_box(wall, 0.0, 10.96, -(depth * 0.5 - 1.0), DOOR_W + jamb * 2, 22.08, 2.0)
-    # Lintel above the opening, sitting on the jambs
-    add_box(wall, 0.0, DOOR_H + 4.0, depth * 0.5 - 1.0, DOOR_W, 8.0, 2.0)
-    # Trim proud of the opening, not coplanar with wall faces
-    add_box(trim, -(half + 0.18), DOOR_H * 0.5, depth * 0.5 + 0.12, 0.36, DOOR_H, 0.28)
-    add_box(trim, half + 0.18, DOOR_H * 0.5, depth * 0.5 + 0.12, 0.36, DOOR_H, 0.28)
-    add_box(trim, 0.0, DOOR_H + 0.22, depth * 0.5 + 0.12, DOOR_W + 0.7, 0.4, 0.28)
-    if cold:
-        # Broken observatory crown
-        add_box(wall, -6.4, 23.4, -1.2, 3.2, 2.8, 3.2)
-        add_box(wall, 6.2, 24.2, -0.6, 2.6, 4.4, 2.6)
-        add_cylinder(glow, 0.0, 16.5, -1.0, 1.1, 8.0, segs=12, y0=12.4)
-        add_box(iron, 0.0, 22.2, 0.0, 8.0, 0.4, 8.0)
-    else:
-        # Gatehouse towers and chain bar
-        add_box(wall, -8.4, 12.96, 0.0, 4.4, 26.08, 8.0)
-        add_box(wall, 8.4, 12.96, 0.0, 4.4, 26.08, 8.0)
-        add_box(iron, 0.0, 12.6, 5.4, 9.2, 0.28, 0.28)
-        add_box(glow, -8.4, 20.4, 4.2, 0.7, 0.9, 0.7)
-        add_box(glow, 8.4, 20.4, 4.2, 0.7, 0.9, 0.7)
-    if mode == "finished":
-        banner = _mesh("gate_banner", m["banner_c"] if cold else m["banner_w"])
-        # Masonry and a pointed arch that stays outside the 10 x 12 opening.
-        for y in (1.4, 2.8, 4.2, 5.6, 7.0, 8.4, 9.8, 11.2, 15.0, 17.0, 19.0):
-            add_box(trim, -(half + jamb * 0.5), y, depth * 0.5 + 0.08, jamb - 0.3, 0.22, 0.18)
-            add_box(trim, half + jamb * 0.5, y, depth * 0.5 + 0.08, jamb - 0.3, 0.22, 0.18)
-            add_box(wall, -(half + jamb * 0.5), y + 0.5, depth * 0.5 + 0.06, jamb - 0.5, 0.7, 0.14)
-            add_box(wall, half + jamb * 0.5, y + 0.5, depth * 0.5 + 0.06, jamb - 0.5, 0.7, 0.14)
-        for i, ang in enumerate((-0.7, -0.35, 0.0, 0.35, 0.7)):
-            ax = math.sin(ang) * 5.6
-            ay = DOOR_H + 1.4 + math.cos(ang) * 1.8
-            add_box(trim, ax, ay, depth * 0.5 + 0.16, 1.3, 0.7, 0.28)
-        if cold:
-            for i in range(8):
-                ang = i / 8 * math.tau
-                add_box(wall, math.cos(ang) * 7.4, 23.6 + (i % 3) * 0.5, math.sin(ang) * 4.2 - 1.0, 1.6, 2.2 + (i % 2), 1.4)
-            add_taper(glow, 0.0, -1.0, 0.85, 0.15, 20.2, 24.8, segs=8)
-            add_cylinder(iron, 0.0, 14.2, -1.0, 1.7, 0.28, segs=12, y0=14.05)
-            add_banner(banner, -7.6, 16.5, 5.9, 1.8, 5.2, facing="z")
-            add_banner(banner, 7.6, 16.5, 5.9, 1.8, 5.2, facing="z")
-        else:
-            for sx in (-8.4, 8.4):
-                add_box(trim, sx, 26.4, 0.0, 5.0, 0.5, 8.6)
-                for mx in (-1.4, 1.4):
-                    add_box(trim, sx + mx, 27.4, 3.4, 1.1, 1.5, 1.1)
-                    add_box(trim, sx + mx, 27.4, -3.4, 1.1, 1.5, 1.1)
-                add_box(iron, sx, 18.0, 4.15, 0.18, 6.5, 0.18)
-            add_box(iron, -6.3, 8.4, 4.15, 0.16, 8.2, 0.16)
-            add_box(iron, 6.3, 8.4, 4.15, 0.16, 8.2, 0.16)
-            add_banner(banner, -8.4, 19.6, 4.15, 2.0, 5.6, facing="z")
-            add_banner(banner, 8.4, 19.6, 4.15, 2.0, 5.6, facing="z")
-        return [wall, trim, iron, glow, banner]
-    return [wall, trim, iron, glow]
-
-
-def build_tower_gatehouse(mode: str) -> list[Mesh]:
-    meshes = _gate_shell(mode, cold=False)
-    for mesh in meshes:
-        mesh.name = mesh.name.replace("gate_", "tower_gatehouse_")
-    return meshes
+def _pointed_arch_stones(trim: Mesh, z: float, spring: float, rise: float, half: float) -> None:
+    for side in (-1.0, 1.0):
+        for i in range(7):
+            t = i / 6
+            ax = side * half * (1.0 - t)
+            ay = spring + rise * t
+            add_oriented_box(trim, ax, ay, z, 1.35, 0.48, 0.42, side * (0.95 - t * 0.95))
+    add_box(trim, 0.0, spring + rise + 0.35, z, 1.15, 0.85, 0.46)
 
 
 def build_limitless_observatory(mode: str) -> list[Mesh]:
-    meshes = _gate_shell(mode, cold=True)
-    for mesh in meshes:
-        mesh.name = mesh.name.replace("gate_", "limitless_observatory_")
-    return meshes
+    m = mats(mode)
+    wall = _mesh("limitless_observatory_Obsidian", m["obsidian"])
+    trim = _mesh("limitless_observatory_Iron", m["iron"])
+    glow = _mesh("limitless_observatory_GlowCold", m["glow_c"])
+    # Round broken dome, open to the sky. Middle stays empty for Claude's stream.
+    r_in, r_out = 8.15, 9.85
+    segs = 24
+    south = math.pi * 0.5
+    open_half = 0.72
+    for i in range(segs):
+        a0 = i / segs * math.tau
+        a1 = (i + 1) / segs * math.tau
+        mid = (a0 + a1) * 0.5
+        in_door = abs(((mid - south + math.pi) % math.tau) - math.pi) < open_half
+        if in_door:
+            continue
+        broken = i in (3, 4, 14, 15, 16)
+        wall_top = 10.6 if broken else 15.4
+        # Pointed window gap on intact bays.
+        if mode == "finished" and not broken and i % 2 == 0:
+            add_ring_slice(wall, 0.0, 0.0, r_in, r_out, -0.04, 5.4, a0, a1, steps=2)
+            add_ring_slice(wall, 0.0, 0.0, r_in, r_out, 12.6, wall_top, a0, a1, steps=2)
+            # Side piers leave a narrow pointed opening.
+            add_ring_slice(wall, 0.0, 0.0, r_in, r_out, 5.4, 12.6, a0, a0 + 0.07, steps=1)
+            add_ring_slice(wall, 0.0, 0.0, r_in, r_out, 5.4, 12.6, a1 - 0.07, a1, steps=1)
+            wx = math.cos(mid) * (r_out + 0.08)
+            wz = math.sin(mid) * (r_out + 0.08)
+            add_oriented_box(trim, wx, 8.8, wz, 0.22, 6.6, 0.18, mid + math.pi * 0.5)
+            add_taper(trim, wx, wz, 0.42, 0.06, 12.2, 13.6, segs=5)
+        else:
+            add_ring_slice(wall, 0.0, 0.0, r_in, r_out, -0.04, wall_top, a0, a1, steps=2)
+    # South pointed doorway, at least 10 wide and open above 12.
+    for side in (-1.0, 1.0):
+        add_box(wall, side * 6.7, 7.4, 8.3, 2.4, 14.9, 2.2)
+        add_box(trim, side * 5.35, 6.2, 9.15, 0.38, 12.2, 0.32)
+    _pointed_arch_stones(trim, 9.2, 12.2, 4.6, 5.15)
+    add_box(wall, 0.0, 16.6, 8.5, 8.4, 2.2, 1.8)
+    # Broken dome shell, open in the middle.
+    dome_segs = 16
+    for i in range(dome_segs):
+        if i in (2, 3, 9, 10):
+            continue
+        a0 = i / dome_segs * math.tau
+        a1 = (i + 1) / dome_segs * math.tau
+        add_ring_slice(wall, 0.0, 0.0, 6.4, 9.5, 15.2, 17.4, a0, a1, steps=2, caps=False)
+        if i % 2 == 0:
+            add_ring_slice(wall, 0.0, 0.0, 4.6, 7.0, 17.2, 19.6, a0, a1, steps=2, caps=True)
+            add_ring_slice(trim, 0.0, 0.0, 3.5, 4.8, 19.4, 20.6, a0 + 0.04, a1 - 0.04, steps=1)
+    if mode == "finished":
+        for i in range(8):
+            if i in (1, 6):
+                continue
+            ang = i / 8 * math.tau + 0.2
+            add_oriented_box(
+                wall,
+                math.cos(ang) * 7.4,
+                17.6,
+                math.sin(ang) * 7.4,
+                0.55,
+                4.4,
+                1.6,
+                ang,
+            )
+    add_box(glow, -7.6, 9.4, 5.2, 0.32, 0.7, 0.32)
+    add_box(glow, 7.6, 9.4, 5.2, 0.32, 0.7, 0.32)
+    return [wall, trim, glow]
+
+
+def build_tower_gatehouse(mode: str) -> list[Mesh]:
+    m = mats(mode)
+    wall = _mesh("tower_gatehouse_WallStone", m["wall"])
+    trim = _mesh("tower_gatehouse_TrimStone", m["trim"])
+    iron = _mesh("tower_gatehouse_Iron", m["iron"])
+    glow = _mesh("tower_gatehouse_GlowWarm", m["glow_w"])
+    banner = _mesh("tower_gatehouse_BannerWarm", m["banner_w"])
+    # Pointed arch opening, 10 wide, facing south. No flat wall across the passage.
+    add_box(wall, -6.6, 10.4, 0.0, 3.2, 20.9, 10.4)
+    add_box(wall, 6.6, 10.4, 0.0, 3.2, 20.9, 10.4)
+    add_box(wall, -6.6, 10.4, -5.4, 3.2, 20.9, 2.2)
+    add_box(wall, 6.6, 10.4, -5.4, 3.2, 20.9, 2.2)
+    # Wall above the pointed arch, kept outside the opening.
+    add_box(wall, -3.3, 18.6, 5.1, 3.4, 5.2, 1.8)
+    add_box(wall, 3.3, 18.6, 5.1, 3.4, 5.2, 1.8)
+    add_box(wall, 0.0, 20.4, 5.1, 3.2, 2.4, 1.8)
+    add_box(trim, -5.28, 6.2, 5.35, 0.4, 12.2, 0.34)
+    add_box(trim, 5.28, 6.2, 5.35, 0.4, 12.2, 0.34)
+    _pointed_arch_stones(trim, 5.45, 12.15, 5.3, 5.2)
+    # Corner turrets with spires.
+    for sx, sz in ((-8.6, 4.2), (8.6, 4.2), (-8.6, -4.4), (8.6, -4.4)):
+        add_cylinder(wall, sx, 13.4, sz, 2.15, 26.9, segs=10, y0=-0.05)
+        add_taper(wall, sx, sz, 2.35, 0.22, 26.6, 32.4, segs=8)
+        add_box(trim, sx, 26.5, sz, 4.5, 0.38, 4.5)
+        if mode == "finished":
+            add_box(glow, sx, 18.4, sz + (0.9 if sz > 0 else -0.9), 0.38, 0.7, 0.28)
+    # Raised portcullis sits above the 12-stud doorway.
+    for x in (-3.6, -2.4, -1.2, 0.0, 1.2, 2.4, 3.6):
+        add_box(iron, x, 14.55, 5.05, 0.14, 4.3, 0.14)
+    for y in (12.7, 14.1, 15.5, 16.6):
+        add_box(iron, 0.0, y, 5.05, 8.2, 0.14, 0.14)
+    # Chains hang beside the arch, outside the walk opening.
+    for sx in (-5.7, 5.7):
+        add_box(iron, sx, 15.6, 5.55, 0.12, 8.4, 0.12)
+        for link_y in (12.2, 13.4, 14.6, 15.8, 17.0, 18.2):
+            add_box(iron, sx, link_y, 5.55, 0.38, 0.16, 0.16)
+            add_box(iron, sx, link_y + 0.45, 5.55, 0.16, 0.38, 0.16)
+    if mode == "finished":
+        add_banner(banner, -8.6, 22.4, 5.6, 1.7, 5.4, facing="z")
+        add_banner(banner, 8.6, 22.4, 5.6, 1.7, 5.4, facing="z")
+        for y in (2.2, 4.4, 6.6, 8.8, 11.0):
+            add_box(trim, -6.6, y, 5.28, 2.6, 0.18, 0.16)
+            add_box(trim, 6.6, y, 5.28, 2.6, 0.18, 0.16)
+    return [wall, trim, iron, glow, banner]
+
+
 
 
 def _bay(mode: str, count: int, cold: bool) -> list[Mesh]:
@@ -536,7 +598,7 @@ def _bay(mode: str, count: int, cold: bool) -> list[Mesh]:
     glow = _mesh("bay_glow", m["glow_c"] if cold else m["glow_w"])
     add_cylinder(pad, 0.0, 0.0, 0.0, BAY_R, BAY_H + 0.02, segs=16, y0=-0.02)
     # Count markers sit north of the pad so the 3.5-stud stand circle stays clear.
-    span = 1.8
+    span = 2.15
     start = -((count - 1) * span) * 0.5
     for i in range(count):
         x = start + i * span
@@ -546,13 +608,14 @@ def _bay(mode: str, count: int, cold: bool) -> list[Mesh]:
             add_cylinder(post, x, 3.5, z, 0.48, 0.22, segs=8, y0=3.38)
             add_taper(glow, x, z, 0.26, 0.04, 3.55, 4.55, segs=7)
         else:
-            add_cylinder(post, x, 3.52, z, 0.58, 0.22, segs=10, y0=3.4)
-            add_taper(post, x, z, 0.52, 0.34, 3.58, 3.95, segs=10)
-            add_taper(glow, x, z, 0.26, 0.08, 3.92, 4.55, segs=8)
+            add_cylinder(post, x, 3.42, z, 0.78, 0.16, segs=12, y0=3.32)
+            add_taper(post, x, z, 0.52, 0.78, 3.46, 3.92, segs=12)
+            add_cylinder(post, x, 3.96, z, 0.8, 0.12, segs=12, y0=3.88)
+            add_cylinder(glow, x, 3.78, z, 0.28, 0.18, segs=10, y0=3.68)
         if mode == "finished":
             add_box(post, x, 0.18, z, 0.95, 0.28, 0.95)
             if not cold:
-                add_box(post, x, 3.48, z, 0.7, 0.12, 0.7)
+                add_cylinder(post, x, 3.72, z, 0.28, 0.16, segs=8, y0=3.64)
     return [pad, post, glow]
 
 
@@ -617,6 +680,12 @@ def build_shop_stall(mode: str) -> list[Mesh]:
         add_box(stone, -2.8, 5.1, -3.05, 0.8, 0.8, 0.5)
         add_box(wood, 0.0, 5.15, -3.05, 0.4, 0.9, 0.4)
         add_box(cloth, 2.8, 5.05, -3.05, 1.0, 0.7, 0.45)
+        add_box(wood, -4.6, 1.0, 3.3, 1.4, 1.2, 1.1)
+        add_box(wood, 4.5, 0.9, 3.2, 1.2, 1.0, 1.0)
+        add_taper(cloth, 0.0, 4.2, 6.2, 5.4, 8.55, 7.6, segs=8)
+        add_box(cloth, 0.0, 8.15, 0.1, 11.6, 0.7, 7.6)
+        add_box(wood, -5.5, 4.3, 3.6, 0.28, 7.4, 0.28)
+        add_box(wood, 5.5, 4.3, 3.6, 0.28, 7.4, 0.28)
         add_cylinder(glow, 4.6, 3.7, 2.8, 0.16, 0.35, segs=8, y0=3.55)
         add_cylinder(glow, -4.6, 3.7, 2.8, 0.16, 0.35, segs=8, y0=3.55)
     return [wood, cloth, stone, glow]
@@ -703,6 +772,9 @@ def _statue(mode: str, variant: str) -> list[Mesh]:
         add_box(trim, 1.05, 2.9, 0.2, 0.7, 1.5, 0.16)
         add_box(stone, 0.0, 6.65, -0.05, 0.9, 0.35, 0.9)
         add_box(trim, 0.0, 3.2, 0.5, 0.9, 0.9, 0.12)
+    add_box(stone, -0.42, 2.55, 0.0, 0.7, 0.35, 0.75)
+    add_box(stone, 0.42, 2.55, 0.0, 0.7, 0.35, 0.75)
+    add_box(trim, 0.0, 5.55, 0.38, 0.9, 0.22, 0.12)
     return [stone, trim]
 
 
@@ -733,41 +805,42 @@ def build_vista_tower(mode: str) -> list[Mesh]:
     wall = _mesh("vista_tower_wall", m["wall"])
     trim = _mesh("vista_tower_trim", m["trim"])
     glow = _mesh("vista_tower_glow", m["glow_w"])
-    add_box(wall, 0.0, 17.96, 0.0, 18.0, 36.08, 18.0)
-    add_box(wall, -10.0, 13.96, 2.0, 8.0, 28.08, 8.0)
-    add_box(wall, 10.0, 15.96, -2.0, 7.0, 32.08, 7.0)
-    add_box(trim, 0.0, 37.0, 0.0, 20.0, 2.0, 20.0)
-    add_box(wall, 0.0, 46.0, 0.0, 8.0, 16.0, 8.0)
-    add_box(glow, 0.0, 28.0, 9.2, 1.4, 2.2, 0.3)
-    add_box(glow, -4.0, 22.0, 9.2, 1.2, 1.8, 0.3)
-    add_box(glow, 4.0, 24.0, 9.2, 1.2, 1.8, 0.3)
+    add_box(wall, 0.0, 20.0, 0.0, 14.0, 40.0, 14.0)
+    add_box(wall, -9.2, 16.0, 1.4, 5.4, 32.0, 6.2)
+    add_box(wall, 9.4, 18.0, -1.2, 5.0, 36.0, 5.8)
+    add_box(trim, 0.0, 40.4, 0.0, 15.2, 1.2, 15.2)
+    add_box(wall, 0.0, 48.0, 0.0, 7.2, 14.0, 7.2)
     if mode == "finished":
         rock = _mesh("vista_tower_rock", m["rock"])
         banner = _mesh("vista_tower_banner", m["banner_w"])
         iron = _mesh("vista_tower_iron", m["iron"])
-        # Cliff footing, extra towers, battlements, and a spire.
         add_rock(rock, 0.0, -3.5, 2.0, 28.0, 8.0, 22.0, 11)
         add_rock(rock, -12.0, -4.5, -4.0, 12.0, 7.0, 12.0, 17)
         add_rock(rock, 13.0, -4.0, 3.0, 11.0, 6.5, 11.0, 23)
-        add_box(wall, -16.0, 18.0, -6.0, 6.0, 36.0, 6.0)
-        add_box(wall, 16.5, 20.0, 5.0, 5.5, 40.0, 5.5)
-        add_box(trim, 0.0, 36.4, 0.0, 19.2, 0.7, 19.2)
-        for x in range(-8, 9, 4):
-            add_box(trim, float(x), 38.4, 9.2, 1.6, 1.8, 1.4)
-            add_box(trim, float(x), 38.4, -9.2, 1.6, 1.8, 1.4)
-        add_taper(wall, 0.0, 0.0, 4.2, 0.4, 54.0, 68.0, segs=8)
-        add_box(iron, 0.0, 68.6, 0.0, 0.25, 2.4, 0.25)
-        add_box(trim, 0.0, 53.4, 0.0, 8.6, 0.4, 8.6)
-        for y in (10.0, 14.0, 18.0, 22.0, 26.0, 30.0, 34.0):
-            add_box(glow, -3.2, y, 9.15, 1.1, 2.0, 0.22)
-            add_box(glow, 3.2, y + 1.5, 9.15, 1.1, 2.0, 0.22)
-            add_box(trim, 0.0, y, 9.2, 18.4, 0.28, 0.22)
-        for y in range(4, 36, 3):
-            add_box(trim, -9.15, float(y), 0.0, 0.22, 0.28, 16.4)
-            add_box(trim, 9.15, float(y), 0.0, 0.22, 0.28, 16.4)
-        add_banner(banner, -6.5, 32.0, 9.2, 2.4, 7.0, facing="z")
-        add_banner(banner, 6.5, 32.0, 9.2, 2.4, 7.0, facing="z")
+        add_box(wall, -15.4, 18.0, -5.4, 4.6, 36.0, 4.6)
+        add_box(wall, 15.6, 20.0, 4.4, 4.4, 40.0, 4.4)
+        add_taper(wall, -15.4, -5.4, 2.5, 0.2, 36.0, 42.5, segs=7)
+        add_taper(wall, 15.6, 4.4, 2.4, 0.2, 40.0, 47.0, segs=7)
+        for sx in (-1.0, 1.0):
+            add_oriented_box(wall, sx * 10.4, 16.5, 6.4, 2.0, 18.0, 2.2, sx * 0.35)
+            add_oriented_box(wall, sx * 11.6, 10.0, 8.6, 2.4, 8.0, 2.6, sx * 0.55)
+            add_box(wall, sx * 12.4, 4.2, 10.2, 2.8, 8.4, 3.0)
+        for x, h in ((-5.4, 2.6), (-2.2, 1.4), (2.6, 2.2), (5.2, 0.8)):
+            add_box(trim, x, 41.2 + h * 0.5, 6.6, 1.4, h, 1.2)
+        for x, h in ((-4.6, 1.1), (1.4, 2.4), (4.8, 1.6)):
+            add_box(trim, x, 41.0 + h * 0.5, -6.6, 1.3, h, 1.2)
+        add_taper(wall, 0.0, 0.0, 3.6, 0.7, 55.0, 63.5, segs=8)
+        add_box(wall, 1.6, 64.2, -0.8, 2.0, 2.6, 1.6)
+        add_box(iron, 0.5, 66.0, -0.3, 0.2, 1.8, 0.2)
+        for y in (14.0, 22.0, 30.0, 38.0):
+            for x in (-2.6, 2.6):
+                add_box(trim, x, y, 7.12, 0.85, 4.2, 0.2)
+                add_taper(trim, x, 7.12, 0.46, 0.06, y + 2.1, y + 3.3, segs=5)
+                add_box(glow, x, y, 7.02, 0.32, 3.1, 0.1)
+        add_banner(banner, -5.4, 34.0, 7.2, 2.0, 6.4, facing="z")
+        add_banner(banner, 5.4, 34.0, 7.2, 2.0, 6.4, facing="z")
         return [wall, trim, glow, rock, banner, iron]
+    add_box(glow, 0.0, 28.0, 7.2, 0.5, 2.4, 0.2)
     return [wall, trim, glow]
 
 

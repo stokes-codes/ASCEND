@@ -236,11 +236,47 @@ def check_dir(folder: Path, finished: bool) -> int:
                 w, h = struct.unpack(">II", blob[16:24])
                 if w != h or w not in (256, 512):
                     fail(f"{asset}: texture {img.get('name')} is {w}x{h}")
+        if asset == "limitless_observatory":
+            for mesh in gltf["meshes"]:
+                for prim in mesh["primitives"]:
+                    for x, y, z in positions(gltf, prim):
+                        if (x * x + z * z) < 2.2 ** 2 and y > 1.0:
+                            fail("limitless_observatory middle is not free")
+        if asset == "terrace_parapet" and maxs[1] > 6.0:
+            fail(f"visual parapet is {maxs[1]} high, expected about 3.5 plus low merlons")
     if total > 60000:
         fail(f"triangle total {total} exceeds 60000")
-    if finished and total < 30000:
-        fail(f"finished triangle total {total} is below the 30000 detail-pass floor")
     return total
+
+
+def png_average(path: Path) -> tuple[float, float, float]:
+    data = path.read_bytes()
+    pos = 8
+    width = height = 0
+    idat = b""
+    while pos < len(data):
+        n = struct.unpack(">I", data[pos : pos + 4])[0]
+        tag = data[pos + 4 : pos + 8]
+        chunk = data[pos + 8 : pos + 8 + n]
+        if tag == b"IHDR":
+            width, height = struct.unpack(">II", chunk[:8])
+        elif tag == b"IDAT":
+            idat += chunk
+        elif tag == b"IEND":
+            break
+        pos += 12 + n
+    import zlib
+
+    raw = zlib.decompress(idat)
+    stride = 1 + width * 3
+    rs = gs = bs = 0
+    count = width * height
+    for y in range(height):
+        row = raw[y * stride + 1 : (y + 1) * stride]
+        rs += sum(row[0::3])
+        gs += sum(row[1::3])
+        bs += sum(row[2::3])
+    return rs / count, gs / count, bs / count
 
 
 def check_collisions() -> None:
@@ -300,6 +336,15 @@ def main() -> None:
             w, h = png_size(png)
             if w != h or w not in (256, 512):
                 fail(f"{png.name} is {w}x{h}")
+        for name in ("lobby_c_wall.png", "lobby_c_floor.png", "lobby_c_obsidian.png"):
+            avg = png_average(tex_dir / name)
+            if any(v < 70.0 or v > 90.0 for v in avg):
+                fail(f"{name} average {tuple(round(v, 1) for v in avg)} is outside 70-90")
+    import hashlib
+
+    digest = hashlib.sha256((HERE / "lobby_collisions.json").read_bytes()).hexdigest()
+    if digest != "31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871":
+        fail("lobby_collisions.json changed")
     print(
         json.dumps(
             {
