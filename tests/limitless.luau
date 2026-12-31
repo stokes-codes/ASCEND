@@ -744,6 +744,34 @@ test("every enemy is after somebody who stands, and its place in the arena follo
     end
 end)
 
+-- Found by random_waves.luau.
+test("a fall in an empty arena waits for the revive like every other", function()
+    local g = game({ revives = true })
+    g.start()
+    g.play(1)
+    g.combat.HandleCharacterLost(g.player)
+    equal(g.last.phase, "Defeat")
+    g.play(5)
+    equal(g.service.StateOf(g.player), "Down", "nobody gets up for nothing")
+    assert(g.service.Revive(g.player).ok, "a revive is still on offer")
+    g.play(2)
+    equal(g.last.phase, "Combat")
+    equal(g.combat.IsFighting(g.player), true)
+end)
+
+test("a body that never loads after a revive closes the arena once", function()
+    local g = game({ revives = true })
+    local room = g.start()
+    g.play(6)
+    g.combat.HandleCharacterLost(g.player)
+    assert(g.service.Revive(g.player).ok, "a revive is on offer")
+    g.loaded = false
+    g.play(12)
+    equal(g.arenas[room], nil)
+    equal(g.service.IsInRun(g.player), false)
+    equal(#g.summaries, 1)
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} Limitless checks failed:\n  {table.concat(failures, "\n  ")}`, 0)
 end

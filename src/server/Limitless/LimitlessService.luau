@@ -241,7 +241,7 @@ local function new(world: World, deps: Dependencies)
     end
 
     local function closeEmpty(run: Run)
-        if #run.members == 0 then
+        if #run.members == 0 and rooms[run.encounterId] == run then
             for id in table.clone(run.parts) do
                 dropPart(run, id)
             end
@@ -703,6 +703,9 @@ local function new(world: World, deps: Dependencies)
                     end
                 end
             end
+            return
+        elseif run.phase == "Held" then
+            -- Only a revive goes on from here, also when the arena is empty.
             return
         end
         local isWaiting = stepFallen(run)
