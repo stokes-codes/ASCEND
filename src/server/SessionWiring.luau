@@ -18,6 +18,11 @@ type Dependencies = {
     getBoost: ((Player) -> { dealt: number, taken: number, blade: number? })?,
     -- Skills that open with levels, and changing the power. Optional: only the play copy has them.
     skills: boolean?,
+    -- Brings progress from one place to the next. Without it the lobby, the tower and the arena are one place.
+    carry: {
+        leave: (player: Player) -> boolean,
+        arrive: (player: Player) -> boolean,
+    }?,
 }
 
 local function create(deps: Dependencies)
@@ -48,6 +53,7 @@ local function create(deps: Dependencies)
     } else nil)
     -- The client shows skills and the change of power only when the server has them.
     network:SetAttribute("Skills", deps.skills == true)
+    local onReturned: ((Player) -> ())? = nil
     stack = TowerWiring.create({
         data = deps.data, progression = deps.progression, getPower = power.GetPower,
         getBoost = deps.getBoost,
@@ -63,16 +69,26 @@ local function create(deps: Dependencies)
         ChooseEnding = if deps.skills then event("ChooseEnding") else nil,
         Revive = if deps.skills then event("Revive") else nil,
         network = network,
+        onReturned = function(player: Player)
+            if onReturned then onReturned(player) end
+        end,
         -- For the closing scene and the Keeper. The count tells two equal answers apart. Not saved.
         onEnding = if deps.skills then function(player: Player, choice: string)
             player:SetAttribute("Ending", choice)
             player:SetAttribute("Endings", (tonumber(player:GetAttribute("Endings")) or 0) + 1)
         end else nil,
     })
+    local places = if deps.skills then require(script.Parent.PlacesWiring).create({
+        network = network, begin = stack.tower.BeginRun, isInRun = stack.isInRun, carry = deps.carry,
+        isReady = function(player: Player): boolean
+            return power.GetPower(player) ~= nil and stack.combat.service.GetCombatState(player) ~= nil
+        end,
+    }) else nil
+    onReturned = if places then places.onReturned else nil
     local requests = {
         ChoosePower = event("ChoosePower"), StartRun = event("StartRun"),
         RequestRejected = event("RequestRejected"), power = power,
-        startRun = stack.tower.BeginRun, publish = stack.combat.publish,
+        startRun = if places then places.startRun else stack.tower.BeginRun, publish = stack.combat.publish,
     }
     local requestSnapshot = event("RequestSnapshot")
 
@@ -83,6 +99,9 @@ local function create(deps: Dependencies)
     if deps.skills then
         -- The Robux shop. Its remote has to be in the folder before that is published.
         table.insert(components, require(script.Parent.StoreWiring).create({ network = network }).component)
+    end
+    if places then
+        table.insert(components, places.component)
     end
     table.insert(components, {
         name = "SessionRequests",

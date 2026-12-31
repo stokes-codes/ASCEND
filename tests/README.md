@@ -79,12 +79,14 @@ luau tests/store.luau
 luau tests/others_gear.luau
 luau tests/limitless_waves.luau
 luau tests/limitless.luau
+luau tests/places.luau
 luau tests/wave_panel.luau
 luau tests/revives.luau
 python3 tests/check_solo.py
 python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
 python3 tests/check_entry_panel.py
+python3 tests/check_places.py
 python3 tests/check_gate_input.py
 python3 tests/collection_view.py
 python3 tests/check_settings_panel.py
@@ -107,6 +109,7 @@ luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/floor_pressure.luau tests/enemy_bodies.luau
+luau-analyze src/shared/Places.luau src/server/Places/*.luau tests/places.luau
 luau-analyze src/server/Limitless/*.luau tests/limitless_waves.luau tests/limitless.luau tests/wave_panel.luau
 luau-analyze src/server/Tower/*.luau src/shared/Modes.luau src/shared/Store.luau src/server/Store/StoreService.luau tests/store.luau tests/mode_screen.luau tests/lobby.luau tests/random_fights.luau tests/random_server.luau tests/random_screens.luau tests/model_queue.luau tests/tower_service.luau tests/teams.luau tests/bystanders.luau tests/revives.luau tests/team_panel.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau

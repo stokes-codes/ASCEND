@@ -24,6 +24,8 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     -- Teams and revives, with the folder that holds the remotes. Without them everybody climbs alone.
     Revive: RemoteEvent?,
     network: Folder?,
+    -- After a run, once the player is back and has a new snapshot.
+    onReturned: ((Player) -> ())?,
 }
 -- How often teammates see each other's health.
 local VITALS_SECONDS = 0.2
@@ -146,6 +148,7 @@ local function create(deps: Dependencies)
         onReturned = function(player)
             if teams then forgetTeam(player) end
             combat.publish(player)
+            if deps.onReturned then deps.onReturned(player) end
         end,
         onEnding = deps.onEnding, teams = teams,
     })
@@ -170,6 +173,7 @@ local function create(deps: Dependencies)
             onReturned = function(player)
                 forgetTeam(player)
                 combat.publish(player)
+                if deps.onReturned then deps.onReturned(player) end
             end,
         })
         tower = limitless.over(tower)
