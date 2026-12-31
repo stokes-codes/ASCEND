@@ -141,4 +141,99 @@ step = BayStep.new()
 step.step(0, at("Duo"))
 check(step.step(HOLD * 3, { isHere = true, isBusy = true, bay = "Duo" }) == nil, "picked behind a menu")
 check(step.step(HOLD * 3 + 0.2, at("Duo")) == nil and step.step(HOLD * 4 + 0.01, at("Duo")) == "Duo", "the whole time again")
+
+-- Found by Original Astra (hub 8252325167): the answer to a Cancel takes a moment. The next spot must not wait for ever.
+step = BayStep.new()
+step.step(0, at("Duo"))
+step.step(HOLD, at("Duo"))
+check(step.step(1.4, at("Trio", "Duo")) == "Cancel" and step.step(1.6, at("Trio", "Duo")) == nil and step.step(1.8, at("Trio")) == nil, "still leaving")
+check(step.step(1.6 + HOLD - 0.01, at("Trio")) == nil and step.share(1.6 + HOLD / 2) > 0.4, "the time counts from the answer")
+check(step.step(1.8 + HOLD, at("Trio")) == "Trio", "the next spot after a slow Cancel")
+-- An answer from before that comes in between does not make it forget the spot.
+step = BayStep.new()
+step.step(0, at("Trio"))
+step.step(HOLD, at("Trio"))
+step.step(2, at("Trio", "Trio"))
+check(step.step(2.2, at("Trio", "Duo")) == nil and step.step(2.4, at("Trio", "Trio")) == nil, "an old answer")
+check(step.step(2.6, at(nil, "Trio")) == "Cancel", "stepped off after an old answer")
+-- Picked in the menu instead, and off the spot: what the menu says stays, also when it is the same way again.
+step = BayStep.new()
+step.step(0, at("Trio"))
+step.step(HOLD, at("Trio"))
+step.step(2, at("Trio", "Trio"))
+step.step(3, at("Trio", "Squad"))
+check(step.step(4, at(nil, "Squad")) == nil and step.step(5, at(nil, "Trio")) == nil, "a menu pick is kept")
+-- Lost their body while waiting. Whoever comes back somewhere else is off the spot; on the spot they go on waiting.
+step = BayStep.new()
+step.step(0, at("Duo"))
+step.step(HOLD, at("Duo"))
+step.step(2, at("Duo", "Duo"))
+check(step.step(3, at(nil, "Duo", false)) == nil and step.step(6, at(nil, "Duo", false)) == nil, "nothing while gone")
+check(step.step(7, at(nil, "Duo")) == "Cancel" and step.step(7.2, at(nil)) == nil, "back off the spot")
+step = BayStep.new()
+step.step(0, at("Duo"))
+step.step(HOLD, at("Duo"))
+check(step.step(1.4, at(nil, nil, false)) == nil and step.step(1.6, at(nil, "Duo", false)) == nil, "gone before the answer")
+check(step.step(3, at(nil, "Duo")) == "Cancel", "the answer came meanwhile")
+step = BayStep.new()
+step.step(0, at("Duo"))
+step.step(HOLD, at("Duo"))
+check(step.step(1.4, at(nil, nil, false)) == nil and step.step(30, at(nil, nil, false)) == nil, "off to a run")
+check(step.step(60, at(nil, "Duo")) == nil, "a pick from before the run is forgotten")
+
+-- Lost their body with a Cancel on its way.
+step = BayStep.new()
+step.step(0, at("Duo"))
+step.step(HOLD, at("Duo"))
+step.step(2, at("Trio", "Duo"))
+step.step(2.2, at(nil, "Duo", false))
+check(step.step(2.4, at("Trio", "Duo")) == nil and step.step(2.6, at("Trio")) == nil and step.step(2.6 + HOLD, at("Trio")) == "Trio", "back on a spot")
+
+-- Random walks over the spots, with slow answers and lost bodies. After some quiet seconds the server and the feet agree.
+local function dice(seed: number): (number) -> number
+    local state = seed * 7919 % 2147483646 + 1
+    return function(high: number): number
+        state = state * 48271 % 2147483647
+        return high * state / 2147483647
+    end
+end
+for seed = 1, tonumber((...)) or 300 do
+    local random = dice(seed)
+    local walker = BayStep.new()
+    local places: { string | false } = { "Duo", "Trio", "LimitlessSquad", false }
+    local bay: string | false, goneUntil = false :: string | false, -1
+    -- In the order they were sent, as Roblox does it.
+    local asks: { { at: number, what: string } }, news: { { at: number, what: string | false } } = {}, {}
+    local server: string | false, client: string | false = false, false
+    local slow = random(1.2)
+    local moves = 0
+    local last = 0
+    for tick = 1, 600 do
+        local now = tick * 0.2
+        if tick < 540 and random(1) < 0.08 then
+            bay = places[math.floor(random(#places - 1e-6)) + 1]
+            moves += 1
+            last = now
+        elseif tick < 540 and random(1) < 0.01 then
+            goneUntil, bay, last = now + random(5), false, now + 5
+        end
+        while asks[1] and asks[1].at <= now do
+            local what = (table.remove(asks, 1) :: any).what
+            local after: string | false = if what == "Cancel" then false else what
+            if after ~= server then
+                server = after
+                table.insert(news, { at = now + random(slow), what = server })
+            end
+        end
+        while news[1] and (news[1].at <= now) do
+            client = (table.remove(news, 1) :: any).what
+        end
+        local isHere = now >= goneUntil
+        local ask = walker.step(now, { isHere = isHere, bay = if isHere and bay then bay else nil, waiting = client or nil })
+        if ask then
+            table.insert(asks, { at = now + random(slow), what = ask })
+        end
+    end
+    check(server == bay and client == bay, `walk {seed}: stands on {bay} after {moves} moves (last at {last} s), and the server has {server}`)
+end
 print(`Bastion checks passed ({count})`)

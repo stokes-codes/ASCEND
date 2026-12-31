@@ -27,10 +27,19 @@ local function new(): Handle
     -- What was asked for from a spot, and whether the server has answered it.
     local asked: string?, isWaiting = nil :: string?, false
     local askedAt = 0
+    -- What was cancelled here and is still on its way out.
+    local leaving: string? = nil
     return {
         step = function(now, at)
+            if at.waiting == nil then
+                leaving = nil
+            end
             if not at.isHere then
-                bay, since, asked, isWaiting = nil, nil, nil, false
+                bay, since = nil, nil
+                -- Without a body for a moment, or off to a run. Whoever still waits for this counts as off the spot later.
+                if asked and at.waiting ~= asked and (isWaiting or now > askedAt + ANSWER) then
+                    asked, isWaiting = nil, false
+                end
                 return nil
             end
             if at.bay ~= bay then
@@ -40,21 +49,21 @@ local function new(): Handle
             if asked then
                 if at.waiting == asked then
                     if at.bay ~= asked then
-                        asked, isWaiting = nil, false
+                        leaving, asked, isWaiting = asked, nil, false
                         return "Cancel"
                     end
                     isWaiting = true
-                elseif isWaiting then
-                    -- Stopped with the button.
+                elseif isWaiting and (at.waiting == nil or at.bay ~= asked) then
+                    -- Stopped with the button, or picked another one there.
                     asked, isWaiting = nil, false
                 elseif at.bay ~= asked and now > askedAt + ANSWER then
                     asked = nil
                 end
                 return nil
             end
-            if at.waiting then
+            if at.waiting and at.waiting ~= leaving then
                 since = nil
-            elseif at.isBusy and since then
+            elseif (at.waiting or at.isBusy) and since then
                 since = now
             end
             local began = since
