@@ -491,55 +491,92 @@ def frost_scene(p: Painter, img: Image.Image) -> Image.Image:
     return img
 
 
+def _ribbon(points, half):
+    """Closed polygon around a jagged centerline. half may be one width or one per point."""
+    left = []
+    right = []
+    count = len(points)
+    for i, (x, y) in enumerate(points):
+        if i == 0:
+            dx, dy = points[1][0] - x, points[1][1] - y
+        elif i == count - 1:
+            dx, dy = x - points[i - 1][0], y - points[i - 1][1]
+        else:
+            dx = points[i + 1][0] - points[i - 1][0]
+            dy = points[i + 1][1] - points[i - 1][1]
+        length = math.hypot(dx, dy) or 1.0
+        nx, ny = -dy / length, dx / length
+        width = half[i] if isinstance(half, (list, tuple)) else half
+        left.append((x + nx * width, y + ny * width))
+        right.append((x - nx * width, y - ny * width))
+    return left + right[::-1]
+
+
 def lightning_scene(p: Painter, img: Image.Image) -> Image.Image:
     u = p.u
-    # Broad forked bolt. The wide top is the 48 px read, not a thin strike.
-    shade = [
-        (u(108), u(118)),
-        (u(430), u(78)),
-        (u(468), u(148)),
-        (u(352), u(176)),
-        (u(392), u(228)),
-        (u(456), u(292)),
-        (u(404), u(332)),
-        (u(328), u(268)),
-        (u(292), u(312)),
-        (u(248), u(412)),
-        (u(196), u(456)),
-        (u(156), u(412)),
-        (u(214), u(312)),
-        (u(168), u(268)),
-        (u(214), u(196)),
-        (u(132), u(168)),
+    # Classic upright zigzag, two thinner forks, bright strike. Not a dash, needle, ring, or arrow.
+    violet = mix(rgb("pearl"), rgb("locked"), 0.28)
+    core = mix(rgb("ivory"), rgb("locked"), 0.12)
+    shade_col = mix(rgb("silverDeep"), rgb("sapphireDeep"), 0.42)
+
+    main = [
+        (u(292), u(52)),
+        (u(338), u(112)),
+        (u(236), u(168)),
+        (u(318), u(236)),
+        (u(214), u(300)),
+        (u(286), u(352)),
+        (u(248), u(404)),
     ]
-    lit = [
-        (u(78), u(92)),
-        (u(404), u(52)),
-        (u(444), u(118)),
-        (u(328), u(148)),
-        (u(368), u(200)),
-        (u(432), u(264)),
-        (u(380), u(304)),
-        (u(304), u(240)),
-        (u(268), u(284)),
-        (u(224), u(384)),
-        (u(172), u(428)),
-        (u(132), u(384)),
-        (u(190), u(284)),
-        (u(144), u(240)),
-        (u(190), u(168)),
-        (u(104), u(140)),
-    ]
-    img = _shadow(img, shade, u(8), u(10))
-    img = _plate(img, shade, mix(rgb("silverDeep"), rgb("sapphireDeep"), 0.28), rgb("shadow") + (70,), u(8), 24)
-    img = _plate(img, lit, mix(rgb("pearl"), rgb("sapphireDeep"), 0.1), rgb("sapphireDeep") + (45,), u(8), 18)
+    widths = [u(28), u(26), u(24), u(22), u(18), u(14), u(5)]
+    bolt = _ribbon(main, widths)
+    lit = _ribbon(
+        [(x - u(8), y - u(6)) for x, y in main],
+        [w * 0.62 for w in widths],
+    )
+    img = _shadow(img, bolt, u(7), u(9))
+    img = _plate(img, bolt, shade_col, rgb("shadow") + (80,), u(7), 62)
+    img = _plate(img, lit, violet, rgb("sapphireDeep") + (50,), u(6), 48)
+
+    fork_a = _ribbon(
+        [(u(236), u(168)), (u(168), u(194)), (u(118), u(246))],
+        [u(11), u(8), u(3)],
+    )
+    fork_b = _ribbon(
+        [(u(318), u(236)), (u(378), u(258)), (u(424), u(308))],
+        [u(10), u(7), u(3)],
+    )
+    img = _shadow(img, fork_a, u(4), u(5))
+    img = _shadow(img, fork_b, u(4), u(5))
+    img = _plate(img, fork_a, mix(violet, rgb("silver"), 0.25), rgb("shadow") + (60,), u(5), 40)
+    img = _plate(img, fork_b, mix(core, rgb("silver"), 0.15), rgb("sapphireDeep") + (40,), u(5), 28)
+
     d = ImageDraw.Draw(img, "RGBA")
-    d.line([(u(92), u(100)), (u(396), u(64))], fill=rgb("ivory") + (230,), width=max(4, int(u(6))))
-    d.line([(u(104), u(140)), (u(190), u(168))], fill=rgb("pearl") + (180,), width=max(3, int(u(4))))
-    d.polygon([(u(404), u(52)), (u(468), u(40)), (u(444), u(118))], fill=rgb("ivory") + (220,))
-    d.polygon([(u(432), u(264)), (u(484), u(248)), (u(456), u(300))], fill=rgb("pearl") + (210,))
-    d.polygon([(u(172), u(428)), (u(132), u(468)), (u(196), u(448))], fill=rgb("silver") + (200,))
-    d.polygon([(u(268), u(284)), (u(304), u(240)), (u(292), u(312))], fill=rgb("ivory") + (190,))
+    d.line([(u(286), u(64)), (u(326), u(112)), (u(232), u(164))], fill=rgb("ivory") + (220,), width=max(3, int(u(4))))
+    d.line([(u(300), u(224)), (u(214), u(292))], fill=core + (180,), width=max(2, int(u(3))))
+
+    # Bright impact inside the well, large enough to hold at 48 px.
+    tip_x, tip_y = u(248), u(408)
+    d.polygon(
+        [
+            (tip_x, tip_y - u(26)),
+            (tip_x + u(24), tip_y),
+            (tip_x, tip_y + u(22)),
+            (tip_x - u(24), tip_y),
+        ],
+        fill=rgb("ivory") + (245,),
+    )
+    d.polygon(
+        [
+            (tip_x, tip_y - u(12)),
+            (tip_x + u(11), tip_y),
+            (tip_x, tip_y + u(12)),
+            (tip_x - u(11), tip_y),
+        ],
+        fill=rgb("pearl") + (255,),
+    )
+    d.polygon([(u(214), u(418)), (u(176), u(432)), (u(228), u(428))], fill=violet + (230,))
+    d.polygon([(u(282), u(418)), (u(324), u(434)), (u(270), u(428))], fill=rgb("pearl") + (220,))
     return img
 
 

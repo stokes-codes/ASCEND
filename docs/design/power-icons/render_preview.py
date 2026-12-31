@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent
 PNG = ROOT / "png" / "256"
 REV2 = ROOT / "archive" / "rev2" / "png" / "256"
 REV4 = ROOT / "archive" / "rev4" / "png" / "256"
+REV41 = ROOT / "archive" / "rev4.1" / "png" / "256"
 OUT = ROOT / "preview-sheet.png"
 
 CHANGED = ("hearthstep", "lightning", "static-needle", "frost-bolt", "iceguard", "rime-field")
@@ -71,6 +72,11 @@ def load_rev4(power: str, size: int) -> Image.Image:
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def load_rev41(power: str, size: int) -> Image.Image:
+    im = Image.open(REV41 / f"{power}-ready.png").convert("RGBA")
+    return im.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def grayscale(im: Image.Image) -> Image.Image:
     g = im.convert("L")
     return Image.merge("RGBA", (g, g, g, im.split()[-1]))
@@ -84,13 +90,14 @@ def main() -> None:
     header_h = 148
     compare_h = 168
     polish_h = 132
+    bolt_h = 108
     gray_h = 86
     width = 1280
-    height = header_h + compare_h + polish_h + len(POWERS) * row_h + gray_h + 36
+    height = header_h + compare_h + polish_h + bolt_h + len(POWERS) * row_h + gray_h + 36
     sheet = Image.new("RGB", (width, height), BG)
     draw = ImageDraw.Draw(sheet)
 
-    draw.text((pad, 20), "ASCEND  ·  Power activation icons  ·  revision 4.1", font=font(26, True), fill=IVORY)
+    draw.text((pad, 20), "ASCEND  ·  Power activation icons  ·  revision 4.2", font=font(26, True), fill=IVORY)
     draw.text(
         (pad, 56),
         "Engraved iron relief  ·  Ready / Cooldown / Locked  ·  96px and 48px  ·  background obsidian {10, 9, 12}",
@@ -99,12 +106,12 @@ def main() -> None:
     )
     draw.text(
         (pad, 80),
-        "Revision 4.1 polish. Same revision 4 bezel and craft. Changed silhouettes are marked in the before and after row.",
+        "Revision 4.2 redraws Lightning as a jagged forked bolt. Other revision 4.1 icons stay as they were.",
         font=font(15),
         fill=SILVER,
     )
 
-    draw.text((pad, 112), "Hero set  ·  revision 2 ready  vs  revision 4.1 ready", font=font(14), fill=GOLD)
+    draw.text((pad, 112), "Hero set  ·  revision 2 ready  vs  revision 4.2 ready", font=font(14), fill=GOLD)
     x = pad
     for power in HERO:
         old = load_rev2(power, 56)
@@ -125,6 +132,14 @@ def main() -> None:
         draw.text((x, polish_top + 78), LABELS[power][0], font=font(12), fill=MUTED)
         x += 200
 
+    bolt_top = header_h + compare_h + polish_h
+    draw.text((pad, bolt_top), "Lightning  ·  revision 4.1  vs  revision 4.2, Ready", font=font(14), fill=GOLD)
+    before_bolt = load_rev41("lightning", 56)
+    after_bolt = load_new("lightning", "ready", 56)
+    sheet.paste(before_bolt, (pad, bolt_top + 24), before_bolt)
+    sheet.paste(after_bolt, (pad + 64, bolt_top + 24), after_bolt)
+    draw.text((pad + 132, bolt_top + 42), "4.1 block  →  4.2 zigzag bolt", font=font(13), fill=MUTED)
+
     headers = [
         (left, "Ready"),
         (left + 120, "Cooldown"),
@@ -134,7 +149,7 @@ def main() -> None:
         (left + 540, "Lock 48"),
         (left + 640, "Gray 48"),
     ]
-    top = header_h + compare_h + polish_h
+    top = header_h + compare_h + polish_h + bolt_h
     for x, label in headers:
         draw.text((x, top - 22), label, font=font(13), fill=GOLD)
 
