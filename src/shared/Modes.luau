@@ -16,6 +16,9 @@ local list: { Mode } = {
     { id = "LimitlessSquad", world = "Limitless", name = "Limitless Squad", line = "Four players, four waves at once.", size = 4, isOpen = true, gate = nil },
 }
 
+-- Image IDs, 0 for none yet. Every size of Limitless shares one.
+local pictures: { [string]: number } = { Solo = 0, Duo = 0, Trio = 0, Squad = 0, Limitless = 0 }
+
 local function get(id: any): Mode?
     for _, mode in list do
         if mode.id == id then
@@ -49,4 +52,4 @@ local function gateAt(x: number, z: number): string?
     return nil
 end
 
-return table.freeze({ list = table.freeze(list), get = get, of = of, gateAt = gateAt })
+return table.freeze({ list = table.freeze(list), pictures = table.freeze(pictures), get = get, of = of, gateAt = gateAt })

@@ -95,10 +95,11 @@ local page, tabs, cards = "Armor", {}, {}
 local message, level, gold, close = {}, {}, {}, {}
 local function text() return {} end
 local function ink(c) return c end
-Enum.Font = {GothamBold=1}
+Enum.Font = {BuilderSansBold=1}
+Theme.resizeLabel = function() end
 Theme.applyStroke = function() end
 Instance.new = function()
-    return {Visible=true, Activated=signal(), FindFirstChildOfClass=function() end}
+    return {Visible=true, Activated=signal(), FindFirstChildOfClass=function() end, FindFirstChild=function() end}
 end
 """ + tabs + render + """
 end

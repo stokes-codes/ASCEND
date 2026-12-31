@@ -19,7 +19,7 @@ local function new(panel: Frame, equip: (string) -> ())
     list.BackgroundTransparency = 1
     list.BorderSizePixel = 0
     list.ScrollBarThickness = 5
-    list.ScrollBarImageColor3 = ink("lilac")
+    list.ScrollBarImageColor3 = ink("silver")
     list.ScrollingDirection = Enum.ScrollingDirection.Y
     list.Parent = panel
     local rows: { Row } = {}
@@ -34,11 +34,11 @@ local function new(panel: Frame, equip: (string) -> ())
         button.Selectable = true
         button.BorderSizePixel = 0
         button.Parent = list
-        Theme.applyCorner(button, 9)
+        Theme.applyCorner(button, 4)
         local icon = Instance.new("Frame")
         icon.Name = "Silhouette"
         icon.BackgroundTransparency = 1
-        icon.BackgroundColor3 = ink("lilac")
+        icon.BackgroundColor3 = ink("silver")
         icon.Position = UDim2.fromOffset(12, 15)
         icon.Size = UDim2.fromOffset(38, 38)
         icon.Parent = button
@@ -89,10 +89,10 @@ local function new(panel: Frame, equip: (string) -> ())
             local button = row.focus.button
             row.focus.action = if allowed then "Wear" else nil
             button.AutoButtonColor = allowed
-            button.BackgroundColor3 = ink(if status == "Equipped" then "violetDeep" else "charcoal")
+            button.BackgroundColor3 = ink(if status == "Equipped" then "lifted" else "charcoal")
             row.label.TextColor3 = ink(if status == "Locked" then "silver" else "ivory")
-            row.badge.Text = if allowed then "Owned\nEQUIP" else status
-            row.badge.TextColor3 = ink(if status == "Equipped" then "gold" elseif allowed then "lilac" else "silver")
+            row.badge.Text = if allowed then "Owned\nEquip" else status
+            row.badge.TextColor3 = ink(if status == "Equipped" then "gold" elseif allowed then "ivory" else "silver")
         end
     end
     local function show(tab: State.Tab?, above: TextButton)

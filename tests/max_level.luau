@@ -13,7 +13,7 @@ assert(UI.rewardProgress(99, 500, 500, false) == "XP  500")
 assert(UI.rewardProgress(99, 12, 500, true) == "XP  12/500")
 for _, crossing in { true, false } do
     for _, xp in { 0, 31, 500 } do
-        assert(UI.rewardProgress(100, xp, 0, crossing) == "LEVEL 100  ·  MAX")
+        assert(UI.rewardProgress(100, xp, 0, crossing) == "Level 100  ·  highest")
     end
 end
 assert(UI.rewardProgress(2, 10, 80, false) == "XP  10")

@@ -73,7 +73,7 @@ assert 'run.phase == "Boss"' in ui
 assert "progressLabel" in ui
 assert "Emblem" in entry
 assert "StarterBadge" in entry
-assert 'button.BackgroundColor3 = ink("ember")' in entry
+assert 'Theme.styleButton(flame, "ember")' in entry
 assert 'flame.Visible = not bound' in entry
 assert 'label("LockedBadge"' in entry
 assert "void" in theme and "violetDeep" in theme and "lilac" in theme
@@ -94,7 +94,7 @@ assert "function Theme.rememberActionIconFadeTargets" in theme
 assert "Theme.rememberActionIconFadeTargets(icon)" in theme
 assert "icon:GetDescendants()" not in theme.split("function Theme.setActionIconFade", 1)[1].split("function Theme.shopTabsTop", 1)[0]
 assert 'Theme.applyStroke(track, "silverDeep", 1)' not in ui
-assert "trackStroke.Color = silver" in ui
+assert "UIStroke" not in theme.split("function Theme.styleButton", 1)[1].split("function Theme.bindHoverPress", 1)[0]
 assert "function UIState.shouldRequestInitialSnapshot" in state
 assert "function UIState.shouldKeepInitialSnapshotRetry" in state
 assert "UIState.shouldRequestInitialSnapshot" in ui
@@ -154,7 +154,7 @@ assert "MouseButton1Down:Connect" not in theme
 assert "MouseButton1Up:Connect" not in theme
 assert "layout.menu" in ui
 assert "entry.resize(layout.sanctuary.w, layout.sanctuary.h)" in ui
-assert "FLOOR" in theme
+assert 'floorPrefix = "Floor"' in theme
 assert "LastInputTypeChanged" in ui
 assert "Theme.keybindLabel" in ui
 assert "CooldownSweep" in ui

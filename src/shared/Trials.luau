@@ -15,10 +15,10 @@ export type Trial = {
 
 local trials: { [string]: Trial } = {
     Lightning = table.freeze({
-        deed = "Evaded", count = 15, word = "DODGED", line = "Dodge through 15 attacks", attribute = "TrialLightning",
+        deed = "Evaded", count = 15, word = "Dodged", line = "Dodge through 15 attacks", attribute = "TrialLightning",
     }) :: any,
     Frost = table.freeze({
-        deed = "Parried", count = 15, word = "PARRIED", line = "Parry 15 attacks", attribute = "TrialFrost",
+        deed = "Parried", count = 15, word = "Parried", line = "Parry 15 attacks", attribute = "TrialFrost",
     }) :: any,
 }
 

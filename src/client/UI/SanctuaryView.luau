@@ -68,63 +68,32 @@ end
 local function new(gui: ScreenGui)
     local panel = Instance.new("Frame")
     panel.Name = "Sanctuary"
-    panel.BackgroundColor3 = Color3.new(1, 1, 1)
-    panel.BorderSizePixel = 0
     panel.Visible = false
+    Theme.stylePanel(panel)
     panel.Parent = gui
-    local gradient = Instance.new("UIGradient")
-    gradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, ink("plum")),
-        ColorSequenceKeypoint.new(0.55, ink("panel")),
-        ColorSequenceKeypoint.new(1, ink("obsidian")),
-    })
-    gradient.Rotation = 24
-    gradient.Parent = panel
-    Theme.applyStroke(panel, "gold", 1)
     local scale = Instance.new("UIScale")
     scale.Parent = panel
-    for _, x in {0, 1} do
-        for _, y in {0, 1} do
-            local jewel = line(panel, x, y, 0, 0, "gold", 45)
-            jewel.Size = UDim2.fromOffset(7, 7)
-        end
-    end
     local crest = emblem(panel)
-    local function label(name: string, text: string, token: string, size: number)
+    local function label(name: string, text: string, token: string, size: number, isTitle: boolean): TextLabel
         local item = Instance.new("TextLabel")
         item.Name = name
-        item.BackgroundTransparency = 1
         item.TextXAlignment = Enum.TextXAlignment.Left
-        item.TextColor3 = ink(token)
-        item.Font = Enum.Font.GothamMedium
-        item.TextSize = size
+        Theme.styleLabel(item, size, token, isTitle)
         item.Text = text
         item.Parent = panel
         return item
     end
-    local kicker = label("StarterBadge", "S T A R T E R   P O W E R", "gold", 11)
-    local title = label("Title", Theme.copy.flameTitle, "ivory", 34)
-    title.Font = Enum.Font.Merriweather
-    local detail = label("Ability", "Cinder Sweep burns enemies in a wide arc.", "parchment", 16)
+    local kicker = label("StarterBadge", "Your first power", "ember", 14, false)
+    local title = label("Title", Theme.copy.flameTitle, "ivory", 34, true)
+    local detail = label("Ability", "Cinder Sweep burns enemies in a wide arc.", "ivory", 16, false)
     detail.TextWrapped = true
-    local locked = label("LockedBadge", "Locked   •   Lightning   /   Frost", "silver", 13)
-    local function primary(name: string, copy: string)
-        local button = Instance.new("TextButton")
-        button.Name = name
-        button.Text = copy
-        button.Font = Enum.Font.GothamBold
-        button.TextSize = 17
-        button.TextColor3 = ink("obsidian")
-        button.BackgroundColor3 = ink("ember")
-        button.AutoButtonColor = false
-        button.BorderSizePixel = 0
-        button.Parent = panel
-        Theme.applyCorner(button, 5)
-        Theme.applyStroke(button, "gold", 1)
-        Theme.bindHoverPress(button, "parchment", "ember")
-        return button
-    end
-    local flame = primary("Flame", Theme.copy.chooseFlame)
+    local locked = label("LockedBadge", "Lightning and Frost open later", "silver", 13, false)
+    local flame = Instance.new("TextButton")
+    flame.Name, flame.Text, flame.Selectable = "Flame", Theme.copy.chooseFlame, true
+    Theme.styleButton(flame, "ember")
+    flame.TextSize = 18
+    flame.Parent = panel
+    Theme.bindHoverPress(flame, "emberHot", "ember")
     local function place(widget: GuiObject, rect: Theme.LayoutRect)
         widget.Position = UDim2.fromOffset(rect.x, rect.y)
         widget.Size = UDim2.fromOffset(rect.w, rect.h)
@@ -133,10 +102,10 @@ local function new(gui: ScreenGui)
         local rect = Layout.measure(w, h)
         place(crest, rect.crest)
         place(title, rect.title)
-        title.TextSize = math.clamp(math.floor(rect.title.w / 6.8), 18, if h >= 240 then 36 else 26)
+        title.TextSize = math.clamp(math.floor(rect.title.w / 5.6), 22, if h >= 240 then 46 else 32)
         place(flame, rect.primary)
         place(locked, rect.locked)
-        locked.TextSize = if rect.locked.w < 210 then 11 else 13
+        locked.TextSize = if rect.locked.w < 210 then 13 else 14
         detail.Visible = rect.detail ~= nil
         if rect.detail then place(detail, rect.detail) end
         kicker.Visible = rect.kicker ~= nil
@@ -144,7 +113,7 @@ local function new(gui: ScreenGui)
     end
     local function selectFlame(bound: boolean)
         title.Text = if bound then Theme.copy.flameSelected else Theme.copy.flameTitle
-        kicker.Text = if bound then "S A N C T U A R Y" else "S T A R T E R   P O W E R"
+        kicker.Text = if bound then "You carry" else "Your first power"
         flame.Visible = not bound
     end
     return { panel = panel, flame = flame, resize = resize, selectFlame = selectFlame }

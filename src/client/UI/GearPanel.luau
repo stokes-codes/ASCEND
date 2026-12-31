@@ -45,15 +45,15 @@ local POWER_COLORS: { [string]: Color3 } = {
 local POWER_LINES: { [string]: string } = {
     Flame = "Area damage", Lightning = "Speed", Frost = "Control",
 }
-type Look = { fill: string, text: string, stroke: string }
+type Look = { fill: string, text: string }
 
 -- One strong button per card at most: only a chest that can be opened is bright.
 local LOOKS: { [string]: Look } = {
-    Buy = { fill = "lilac", text = "obsidian", stroke = "pearl" },
-    Wear = { fill = "slate", text = "ivory", stroke = "lilac" },
-    Worn = { fill = "violetDeep", text = "lilac", stroke = "violet" },
-    Short = { fill = "charcoal", text = "muted", stroke = "silverDeep" },
-    Wait = { fill = "charcoal", text = "muted", stroke = "silverDeep" },
+    Buy = { fill = "ember", text = "obsidian" },
+    Wear = { fill = "lifted", text = "ivory" },
+    Worn = { fill = "slate", text = "ivory" },
+    Short = { fill = "locked", text = "muted" },
+    Wait = { fill = "locked", text = "muted" },
 }
 
 local function ink(name: string): Color3
@@ -80,12 +80,10 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     local thing: any = if power then { id = power, name = power } else sword or Gear.armor[(chest :: Gear.Chest).armorId]
     local frame = Instance.new("Frame")
     frame.Name = if chest then chest.id else thing.id
-    frame.BackgroundColor3 = ink("panelRaised")
+    frame.BackgroundColor3 = ink("charcoal")
     frame.BorderSizePixel = 0
     frame.Parent = parent
-    Theme.applyCorner(frame, 12)
-    Theme.applyStroke(frame, "silverDeep", 1)
-    Theme.applyVerticalGradient(frame, "plum", "obsidian")
+    Theme.applyCorner(frame, 4)
 
     local picture = Instance.new("ViewportFrame")
     picture.Name = "Picture"
@@ -109,7 +107,11 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     if power then
         local list = text(frame, "Skills", 15, "ivory", false)
         list.RichText = true
-        list.TextYAlignment = Enum.TextYAlignment.Center
+        list.TextYAlignment = Enum.TextYAlignment.Top
+        list.LineHeight = 1.5
+        local space = Instance.new("UIPadding")
+        space.PaddingTop, space.PaddingLeft = UDim.new(0, 14), UDim.new(0, 10)
+        space.Parent = list
         skills = list
     end
     local camera = Instance.new("Camera")
@@ -119,7 +121,7 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
 
     local name = text(frame, "Name", 18, "ivory", true)
     name.Text = thing.name
-    local effects = text(frame, "Effects", 14, "lilac", false)
+    local effects = text(frame, "Effects", 14, "silver", false)
     effects.TextYAlignment = Enum.TextYAlignment.Top
     effects.Text = if power then POWER_LINES[power] else table.concat(if chest then GearState.effects(thing)
         else { GearState.effects({ protection = 0, power = thing.power })[1], GearState.sharpLine(thing.sharpTo) }, "\n")
@@ -128,12 +130,11 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     button.LayoutOrder = index
     button.AutoButtonColor = false
     button.BorderSizePixel = 0
-    button.Font = Enum.Font.GothamBold
-    button.TextSize = 15
+    button.Font = Enum.Font.BuilderSansBold
+    button.TextSize = 16
     button.Selectable = true
     button.Parent = frame
-    Theme.applyCorner(button, 10)
-    Theme.applyStroke(button, "silverDeep", 1.2)
+    Theme.applyCorner(button, 3)
     return {
         frame = frame, picture = picture, camera = camera, name = name, effects = effects, button = button,
         page = if chest then "Armor" elseif sword then "Swords" else "Powers", chest = chest, sword = sword, power = power, skills = skills, box = box, action = nil, id = nil, look = "",
@@ -165,13 +166,13 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
     local tabs: { TextButton } = {}
     local gold = text(panel, "Gold", 18, "gold", true)
     gold.TextXAlignment = Enum.TextXAlignment.Right
-    local level = text(panel, "Level", 14, "lilac", false)
+    local level = text(panel, "Level", 14, "silver", false)
     local message = text(panel, "Message", 13, "silver", false)
     local close = Instance.new("TextButton")
     close.Name = "Close"
     close.Text = "×"
     close.TextSize = 30
-    close.Font = Enum.Font.GothamMedium
+    close.Font = Enum.Font.BuilderSansMedium
     close.TextColor3 = ink("parchment")
     close.BackgroundTransparency = 1
     close.Selectable = true
@@ -215,7 +216,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         return if place >= 1 and place <= #Gear.chests then place else nil
     end
     local skillsVisible = false
-    local heading = text(panel, "CollectionTitle", 14, "lilac", true)
+    local heading = text(panel, "CollectionTitle", 14, "silver", true)
     heading.Text = "Equipment collection"
     local shopLine = ""
     local notice: string? = nil
@@ -235,31 +236,34 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         heading.Visible = browsing
         level.Visible = not browsing
         tabs[3].Visible = skillsVisible and not browsing
-        tabs[4].Text = if browsing then "SHOP" else "LOCKER"
+        tabs[4].Text = if browsing then "Shop" else "Locker"
         local first = if browsing then collection.cards()[1] else nil
         for _, tab in tabs do
             tab.NextSelectionDown = if first then first.button else down
             local chosen = tab.Name == next
-            tab.BackgroundColor3 = ink(if chosen then "violetDeep" else "charcoal")
-            tab.TextColor3 = ink(if chosen then "ivory" else "silver")
-            local edge = tab:FindFirstChildOfClass("UIStroke")
-            if edge then
-                edge.Color = ink(if chosen then "lilac" else "silverDeep")
+            tab.TextColor3 = ink(if chosen then "ivory" else "muted")
+            local line = tab:FindFirstChild("Line")
+            if line and line:IsA("Frame") then
+                line.Visible = chosen
             end
         end
     end
     for index, name in { "Armor", "Swords", "Powers", "Locker" } do
         local tab = Instance.new("TextButton")
         tab.Name = name
-        tab.Text = string.upper(name)
+        tab.Text = name
         tab.LayoutOrder = index
         tab.AutoButtonColor = false
         tab.BorderSizePixel = 0
-        tab.Font = Enum.Font.GothamBold
+        tab.BackgroundTransparency = 1
+        tab.Font = Enum.Font.BuilderSansBold
         tab.Selectable = true
         tab.Parent = panel
-        Theme.applyCorner(tab, 10)
-        Theme.applyStroke(tab, "silverDeep", 1.2)
+        -- The open page is underlined.
+        local line = Instance.new("Frame")
+        line.Name, line.BorderSizePixel, line.BackgroundColor3, line.Visible = "Line", 0, ink("ember"), false
+        line.AnchorPoint, line.Position, line.Size = Vector2.new(0.5, 1), UDim2.fromScale(0.5, 1), UDim2.new(1, -16, 0, 3)
+        line.Parent = tab
         tab.Activated:Connect(function()
             if not tab.Visible then return end
             if name == "Locker" then
@@ -287,31 +291,31 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
             local limit = if layout.gold.y > start.y then layout.close.x else layout.gold.x
             local width = CollectionState.tabWidth(start.x, limit)
             put(tab, {x=start.x + (index-1)*(width+4), y=start.y, w=width, h=start.h})
-            tab.TextSize = if width < 70 then 11 elseif small then 13 else 17
+            tab.TextSize = if width < 70 then 13 elseif small then 15 else 19
         end
         put(gold, layout.gold)
-        gold.TextSize = if small then 14 else 18
+        Theme.resizeLabel(gold, if small then 14 else 17, false)
         collection.list.Position = UDim2.fromOffset(layout.cards[1].x, layout.header)
         collection.list.Size = UDim2.new(1, -2 * layout.cards[1].x, 1, -layout.header - 6)
         put(heading, layout.level)
         put(level, layout.level)
-        level.TextSize = if small then 11 else 14
+        Theme.resizeLabel(level, if small then 11 else 14, false)
         put(message, layout.message)
-        message.TextSize = if small then 11 else 13
+        Theme.resizeLabel(message, if small then 11 else 13, false)
         message.TextXAlignment = Enum.TextXAlignment.Right
         for _, card in cards do
             put(card.frame, layout.cards[placeOf(card) or 1])
             put(card.picture, layout.inside.picture)
             if card.skills then
                 put(card.skills, layout.inside.picture)
-                card.skills.TextSize = if small then 12 else 16
+                Theme.resizeLabel(card.skills, if small then 12 else 15, false)
             end
             put(card.name, layout.inside.name)
             put(card.effects, layout.inside.effects)
             put(card.button, layout.inside.button)
-            card.name.TextSize = if small then 15 else 20
-            card.effects.TextSize = if small then 12 else 15
-            card.button.TextSize = if small then 13 else 15
+            Theme.resizeLabel(card.name, if small then 15 else 20, true)
+            Theme.resizeLabel(card.effects, if small then 12 else 14, false)
+            card.button.TextSize = if small then 14 else 16
         end
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
@@ -325,7 +329,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         local dull = if nextFloor then GearState.dullLine(nextFloor, Gear.keenness(shown.sword, nextFloor)) else nil
         notice = shown.message or dull
         shopLine = (if UIState.isMaxLevel(shown.level, shown.xpToNextLevel)
-                then "MAX LEVEL"
+                then "Highest level"
                 else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - strength))
         message.TextColor3 = ink(if notice then "ivory" else "silver")
         collection.render(shown)
@@ -365,15 +369,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
                 local look = LOOKS[state.look]
                 card.button.BackgroundColor3 = ink(look.fill)
                 card.button.TextColor3 = ink(look.text)
-                local edge = card.button:FindFirstChildOfClass("UIStroke")
-                if edge then
-                    edge.Color = ink(look.stroke)
-                end
-                local rim = card.frame:FindFirstChildOfClass("UIStroke")
-                if rim then
-                    rim.Color = ink(if state.look == "Worn" then "violet" else "silverDeep")
-                    rim.Thickness = if state.look == "Worn" then 2 else 1
-                end
+                card.frame.BackgroundColor3 = ink(if state.look == "Worn" then "lifted" else "charcoal")
             end
         end
     end

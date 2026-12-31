@@ -26,12 +26,6 @@ local function new()
     local panel: TeamPanel.Handle? = nil
     local modes: ModeScreen.Handle? = nil
     local gates = ModeGates.new(Modes.list, Modes.gateAt)
-    local withGates: { any } = {}
-    for _, mode in Modes.list do
-        if mode.gate then
-            table.insert(withGates, mode)
-        end
-    end
     -- The gate the player walked into. They have to step out before it opens the screen again.
     local atGate: string? = nil
     local atShop = false
@@ -221,7 +215,7 @@ local function new()
             limitless = Limitless.start(playerGui, function()
                 choose(lastLimitless)
             end)
-            modes = ModeScreen.new(playerGui, withGates, {
+            modes = ModeScreen.new(playerGui, Modes.list, Modes.pictures :: any, {
                 choose = choose,
                 cancel = function()
                     choose("Cancel")

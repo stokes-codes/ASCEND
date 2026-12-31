@@ -150,7 +150,7 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
     row.Parent = hud
     local waitText = label(row, "Waiting", 15, "ivory", false)
     waitText.BackgroundColor3, waitText.BackgroundTransparency = assert(Theme.color("void"), "void"), 0.35
-    Theme.applyCorner(waitText, 10)
+    Theme.applyCorner(waitText, 4)
     local cancel = button(row, "Cancel", Panel.copy.cancel, nil, actions.cancel)
 
     local list = Instance.new("Frame")
@@ -164,12 +164,12 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
         frame.Position = UDim2.fromOffset(0, (index - 1) * (MATE_HEIGHT + MATE_GAP))
         frame.Size = UDim2.new(1, 0, 0, MATE_HEIGHT)
         frame.Parent = list
-        Theme.applyCorner(frame, 6)
+        Theme.applyCorner(frame, 2)
         local fill = Instance.new("Frame")
         fill.Name, fill.BorderSizePixel = "Fill", 0
         fill.BackgroundColor3 = assert(Theme.color("crimson"), "crimson")
         fill.Parent = frame
-        Theme.applyCorner(fill, 6)
+        Theme.applyCorner(fill, 2)
         local name = label(frame, "Name", 13, "ivory", false)
         name.TextXAlignment, name.TextTruncate, name.TextWrapped = Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd, false
         name.Position, name.Size, name.ZIndex = UDim2.fromOffset(8, 0), UDim2.new(1, -16, 1, 0), 3
@@ -183,7 +183,7 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
     end
     card.Parent = over
     Theme.stylePanel(card)
-    local title = label(card, "Title", 22, "ivory", true)
+    local title = label(card, "Title", 26, "ivory", true)
     title.Text = Panel.copy.fallen
     local line = label(card, "Line", 15, "silver", false)
     local up = button(card, "GetUp", "", "violet", actions.getUp)

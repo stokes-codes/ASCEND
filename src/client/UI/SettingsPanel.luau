@@ -40,16 +40,15 @@ local function press(parent: Instance, name: string, copy: string): TextButton
     local button = Instance.new("TextButton")
     button.Name = name
     button.Text = copy
-    button.Font = Enum.Font.GothamBold
-    button.TextSize = 15
+    button.Font = Enum.Font.BuilderSansBold
+    button.TextSize = 16
     button.TextColor3 = ink("ivory")
     button.BackgroundColor3 = ink("slate")
     button.BorderSizePixel = 0
     button.AutoButtonColor = false
     button.Selectable = true
     button.Parent = parent
-    Theme.applyCorner(button, 10)
-    Theme.applyStroke(button, "silverDeep", 1.2)
+    Theme.applyCorner(button, 3)
     return button
 end
 
@@ -81,9 +80,9 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     Theme.stylePanel(panel)
     Theme.styleMistPanel(panel)
     local title = text(panel, "Title", "Settings", 26, "ivory", true)
-    title.Position, title.Size = UDim2.fromOffset(16, 10), UDim2.new(1, -90, 0, 28)
+    title.Position, title.Size = UDim2.fromOffset(16, 2), UDim2.new(1, -90, 0, 38)
     local note = text(panel, "Note", HINT, 13, "silver", false)
-    note.Position = UDim2.fromOffset(16, 38)
+    note.Position = UDim2.fromOffset(16, 40)
     note.TextTruncate = Enum.TextTruncate.AtEnd
     local close = press(panel, "Close", "×")
     close.TextSize = 28
@@ -96,18 +95,18 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     body.BackgroundTransparency = 1
     body.BorderSizePixel = 0
     body.ScrollBarThickness = 5
-    body.ScrollBarImageColor3 = ink("lilac")
+    body.ScrollBarImageColor3 = ink("lifted")
     body.Parent = panel
 
     local rows: { { frame: Frame, column: number, order: number } } = {}
     local function row(name: string, copy: string, column: number, order: number): TextButton
         local frame = Instance.new("Frame")
         frame.Name = name
-        frame.BackgroundColor3 = ink("panelRaised")
-        frame.BackgroundTransparency = 0.25
+        frame.BackgroundColor3 = ink("charcoal")
+        frame.BackgroundTransparency = 0
         frame.BorderSizePixel = 0
         frame.Parent = body
-        Theme.applyCorner(frame, 10)
+        Theme.applyCorner(frame, 3)
         local label = text(frame, "Label", copy, 16, "ivory", false)
         label.Position, label.Size = UDim2.fromOffset(12, 0), UDim2.new(1, -142, 1, 0)
         local button = press(frame, "Change", "")
@@ -122,20 +121,20 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
     local function render()
         for actionId, button in keys do
             local listening = waiting == actionId
-            button.Text = if listening then "PRESS A KEY" else string.upper(Settings.label(Settings.keyOf(actionId) or ""))
-            button.BackgroundColor3 = ink(if listening then "lilac" else "slate")
+            button.Text = if listening then "Press a key" else Settings.label(Settings.keyOf(actionId) or "")
+            button.BackgroundColor3 = ink(if listening then "ember" else "slate")
             button.TextColor3 = ink(if listening then "obsidian" else "ivory")
         end
         local hud: any = Settings.hud()
         for id, button in choices do
             local value = hud[id]
-            button.Text = if type(value) == "string" then string.upper(value) elseif value then "ON" else "OFF"
-            button.BackgroundColor3 = ink(if value == false then "charcoal" else "violetDeep")
+            button.Text = if type(value) == "string" then value elseif value then "On" else "Off"
+            button.BackgroundColor3 = ink(if value == false then "locked" else "lifted")
             button.TextColor3 = ink(if value == false then "muted" else "ivory")
         end
     end
     local attack = row("Basic", "Attack", 1, 0)
-    attack.Text, attack.TextColor3, attack.Selectable = "LEFT CLICK", ink("muted"), false
+    attack.Text, attack.TextColor3, attack.Selectable = "Left click", ink("muted"), false
     for index, actionId in Settings.ORDER do
         local button = row(actionId, Settings.NAMES[actionId], 1, index)
         keys[actionId] = button
@@ -161,7 +160,7 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         end)
     end
     local back = row("Reset", "Start over", 2, #CHOICES)
-    back.Text = "RESET"
+    back.Text = "Reset"
     back.Activated:Connect(function()
         waiting, note.Text = nil, HINT
         Settings.reset()

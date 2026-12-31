@@ -290,14 +290,14 @@ local function new()
             end
             button.Position = UDim2.fromOffset(at.x, at.y)
             button.Size = UDim2.fromOffset(at.w, at.h)
-            button.Text = if view.nextFloor and at.w >= 82 and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then "SHOP [X]"
-                elseif at.w < (if view.nextFloor then 82 else GearLayout.LONG) then "SHOP"
-                elseif not view.nextFloor then "SHOP & POWERS"
-                elseif UserInputService.KeyboardEnabled and Settings.actionOf(GearLayout.KEY) == nil then `SHOP  [{GearLayout.KEY}]`
-                else "SHOP"
+            button.Text = if view.nextFloor and at.w >= 82 and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then "Shop [X]"
+                elseif at.w < (if view.nextFloor then 82 else GearLayout.LONG) then "Shop"
+                elseif not view.nextFloor then "Shop & powers"
+                elseif UserInputService.KeyboardEnabled and Settings.actionOf(GearLayout.KEY) == nil then `Shop  [{GearLayout.KEY}]`
+                else "Shop"
             local other = settingsEntry
             if other then
-                other.Text = if place.w < 88 then "SET" else "SETTINGS"
+                other.Text = if place.w < 88 then "Set" else "Settings"
                 other.Position = UDim2.fromOffset(place.x, place.y)
                 other.Size = UDim2.fromOffset(place.w, place.h)
             end
@@ -346,7 +346,7 @@ local function new()
         button.Selectable = true
         button.Visible = offered
         Theme.styleButton(button, "lilac")
-        Theme.bindHoverPress(button, "slate", "charcoal")
+        Theme.bindHoverPress(button, "lifted", "slate")
         button.Parent = screen
         button.Activated:Connect(function()
             if whenPressed then
@@ -356,11 +356,11 @@ local function new()
         entry = button
         local other = Instance.new("TextButton")
         other.Name = "OpenSettings"
-        other.Text = "SETTINGS"
+        other.Text = "Settings"
         other.Selectable = true
         other.Visible = offered
         Theme.styleButton(other, "lilac")
-        Theme.bindHoverPress(other, "slate", "charcoal")
+        Theme.bindHoverPress(other, "lifted", "slate")
         other.Parent = screen
         local made = SettingsPanel.new(screen, function()
             -- Back to where the controller came from, unless a run started.

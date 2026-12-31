@@ -4,7 +4,7 @@
 -- `passId` is 0 until then: a live game does not show the item, a test place gives it away. Names and colors are proposals.
 export type Look = { slot: string, main: { number }, core: { number } }
 export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string } }
-export type Art = { header: number, cardBack: number, vipRibbon: number }
+export type Art = { header: number, vipRibbon: number }
 
 local slots = table.freeze({ "Cape", "Halo", "Aura", "Trail", "Sword" })
 
@@ -32,6 +32,6 @@ local passes: { Pass } = {
 }
 
 -- The shop's own pictures. Like `picture` above: Gemini paints them, and 0 means not uploaded yet, so a plain look stays.
-local art: Art = { header = 0, cardBack = 0, vipRibbon = 0 }
+local art: Art = { header = 0, vipRibbon = 0 }
 
 return table.freeze({ art = art, slots = slots, looks = table.freeze(looks), passes = table.freeze(passes) })

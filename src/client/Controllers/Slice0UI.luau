@@ -242,6 +242,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local victoryCinematic = false
 
     local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.12), UDim2.fromScale(0.02, 0.86))
+    -- Bars and numbers in the corners need no box.
+    vitals.BackgroundTransparency = 1
     local vitalsConstraint = Instance.new("UISizeConstraint")
     vitalsConstraint.MaxSize = Vector2.new(340, 72)
     vitalsConstraint.MinSize = Vector2.new(148, 44)
@@ -261,6 +263,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
 
     local progress =
         createPanel(gui, "Progress", UDim2.fromScale(0.22, 0.12), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
+    progress.BackgroundTransparency = 1
     local progressConstraint = Instance.new("UISizeConstraint")
     progressConstraint.MaxSize = Vector2.new(260, 80)
     progressConstraint.MinSize = Vector2.new(132, 44)
@@ -272,8 +275,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     coinIcon.BackgroundColor3 = Theme.color("gold") or Color3.fromRGB(206, 168, 78)
     coinIcon.BorderSizePixel = 0
     coinIcon.Parent = progress
-    Theme.applyCorner(coinIcon, 9)
-    Theme.applyStroke(coinIcon, "silverDeep", 1)
+    Theme.applyCorner(coinIcon, 99)
     local goldBadge = createText(progress, "GoldBadge", "0", 16, UDim2.fromOffset(30, 6))
     goldBadge.Size = UDim2.new(1, -78, 0, 22)
     Theme.styleLabel(goldBadge, 16, "pearl", true)
@@ -285,9 +287,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     shopPlus.Text = "+"
     shopPlus.Selectable = true
     Theme.styleButton(shopPlus, "lilac")
-    Theme.bindHoverPress(shopPlus, "slate", "charcoal")
+    Theme.bindHoverPress(shopPlus, "lifted", "slate")
     shopPlus.Parent = progress
-    local progressLabel = createText(progress, "Progress", "LEVEL --", 15, UDim2.fromOffset(8, 32))
+    local progressLabel = createText(progress, "Progress", "Level --", 15, UDim2.fromOffset(8, 32))
     progressLabel.Size = UDim2.new(1, -16, 0, 18)
     Theme.styleLabel(progressLabel, 15, "ivory", true)
     local xpTrack, xpFill, xpLabel = createBar(progress, "XPBar", "XPFill", 0.72, "xp", "xpDeep", "xpSheen", nil)
@@ -302,8 +304,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         limit.MaxTextSize = maxSize
         limit.Parent = label
     end
-    fitText(progressLabel, 15)
-    fitText(goldBadge, 16)
+    fitText(progressLabel, 16)
+    fitText(goldBadge, 18)
+    Theme.liftLabel(progressLabel)
+    Theme.liftLabel(goldBadge)
     fitText(xpLabel, 12)
 
     local function bindLevelCue()
@@ -359,7 +363,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local floorLabel = createText(floorChip, "FloorLabel", Theme.copy.sanctuary, 13)
     floorLabel.Size = UDim2.fromScale(1, 1)
     floorLabel.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.styleLabel(floorLabel, 13, "ivory", true)
+    Theme.styleLabel(floorLabel, 20, "ivory", true)
+    Theme.liftLabel(floorLabel)
 
     local runPanel =
         createPanel(gui, "Run", UDim2.fromScale(0.22, 0.05), UDim2.fromScale(0.5, 0.02), Vector2.new(0.5, 0))
@@ -406,8 +411,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     playButton.Text = Theme.copy.play
     playButton.Visible = false
     playButton.Selectable = true
-    Theme.styleButton(playButton, "lilac")
-    Theme.bindHoverPress(playButton, "slate", "charcoal")
+    Theme.styleButton(playButton, "ember")
+    Theme.bindHoverPress(playButton, "emberHot", "ember")
     playButton.Parent = gui
     local playButtonConstraint = Instance.new("UISizeConstraint")
     playButtonConstraint.MinSize = Vector2.new(48, 48)
@@ -418,14 +423,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         createPanel(gui, "Actions", UDim2.fromScale(0.28, 0.1), UDim2.fromScale(0.5, 0.98), Vector2.new(0.5, 1))
     actions.Visible = false
     actions.BackgroundTransparency = 1
-    local actionsStroke = actions:FindFirstChildOfClass("UIStroke")
-    if actionsStroke ~= nil then
-        actionsStroke.Enabled = false
-    end
-    local actionsBevel = actions:FindFirstChild("BevelInset")
-    if actionsBevel ~= nil and actionsBevel:IsA("GuiObject") then
-        actionsBevel.Visible = false
-    end
     local actionsConstraint = Instance.new("UISizeConstraint")
     actionsConstraint.MaxSize = Vector2.new(340, 64)
     actionsConstraint.MinSize = Vector2.new(240, 48)
@@ -477,7 +474,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         keyPill.ZIndex = 5
         keyPill.Parent = button
         Theme.applyCorner(keyPill, 7)
-        Theme.applyStroke(keyPill, "silverDeep", 1)
         local keyBadge = createText(keyPill, "Keybind", Theme.keybinds[actionId], 10)
         keyBadge.Size = UDim2.fromScale(1, 1)
         keyBadge.TextXAlignment = Enum.TextXAlignment.Center
@@ -596,7 +592,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     skipButton.Text = Theme.copy.skip
     skipButton.Selectable = true
     Theme.styleButton(skipButton, "violet")
-    Theme.bindHoverPress(skipButton, "ivory", "pearl")
+    Theme.bindHoverPress(skipButton, "emberHot", "ember")
     skipButton.Parent = resultPanel
 
     local shopPanel =
@@ -620,7 +616,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     shopClose.Text = "X"
     shopClose.Selectable = true
     Theme.styleButton(shopClose, "lilac")
-    Theme.bindHoverPress(shopClose, "slate", "charcoal")
+    Theme.bindHoverPress(shopClose, "lifted", "slate")
     shopClose.Parent = shopPanel
     local shopTabs = Instance.new("Frame")
     shopTabs.Name = "Tabs"
@@ -643,7 +639,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         tabButton.Selectable = true
         Theme.styleTab(tabButton)
         fitText(tabButton, 14)
-        Theme.bindHoverPress(tabButton, "slate", "charcoal")
+        Theme.bindHoverPress(tabButton, "lifted", "slate")
         tabButton.Parent = shopTabs
         shopTabButtons[tab.id] = tabButton
     end
@@ -699,7 +695,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     shopAction.Text = "Preview"
     shopAction.Selectable = true
     Theme.styleButton(shopAction, "violet")
-    Theme.bindHoverPress(shopAction, "ivory", "pearl")
+    Theme.bindHoverPress(shopAction, "emberHot", "ember")
     shopAction.Parent = shopDetail
     local shopStatus = createText(shopDetail, "Status", "", 12, UDim2.new(0, 10, 1, -40))
     shopStatus.Size = UDim2.new(1, -20, 0, 28)
@@ -750,12 +746,11 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local rewardAnimFromLevel = 1
     local rewardAnimToLevel = 1
 
-    local function showReject(message: string, cue: string?)
-        local displayText = "[" .. string.upper(cue or "WAIT") .. "] " .. message
-        rejectLabel.Text = displayText
+    local function showReject(message: string)
+        rejectLabel.Text = message
         Theme.playPanelOpen(reject)
         task.delay(2.5, function()
-            if rejectLabel.Text == displayText then
+            if rejectLabel.Text == message then
                 Theme.playPanelClose(reject)
             end
         end)
@@ -764,7 +759,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     for powerId, trial in Trials do
         player:GetAttributeChangedSignal(trial.attribute):Connect(function()
             if player:GetAttribute(trial.attribute) == trial.count then
-                showReject(`{powerId} earned: see the shop`, "spark")
+                showReject(`{powerId} earned: see the shop`)
             end
         end)
     end
@@ -874,14 +869,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         track.ClipsDescendants = true
         track.Parent = billboard
         Theme.styleBarHousing(track)
-        local trackStroke = track:FindFirstChildOfClass("UIStroke")
-        if trackStroke ~= nil then
-            local silver = Theme.color("silverDeep")
-            if silver ~= nil then
-                trackStroke.Color = silver
-            end
-            trackStroke.Thickness = 1
-        end
         local fill = Instance.new("Frame")
         fill.Name = "Fill"
         fill.Size = UDim2.new(Theme.fillRatio(enemy.health, enemy.maxHealth), 0, 1, 0)
@@ -963,14 +950,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         resultConstraint.MaxSize = Vector2.new(Theme.resultPanelMaxSize())
         resultConstraint.MinSize = Vector2.new(240, Theme.resultPanelMinHeight())
         Theme.stylePanel(resultPanel)
-        local stroke = resultPanel:FindFirstChildOfClass("UIStroke")
-        if stroke ~= nil then
-            stroke.Enabled = true
-        end
-        local bevel = resultPanel:FindFirstChild("BevelInset")
-        if bevel ~= nil and bevel:IsA("GuiObject") then
-            bevel.Visible = true
-        end
         resultLabel.TextTransparency = 0
         resultLabel.Visible = true
         floorCaption.Visible = false
@@ -989,14 +968,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         resultConstraint.MaxSize = Vector2.new(100000, 100000)
         resultConstraint.MinSize = Vector2.new(240, Theme.resultPanelMinHeight())
         resultPanel.BackgroundTransparency = 1
-        local stroke = resultPanel:FindFirstChildOfClass("UIStroke")
-        if stroke ~= nil then
-            stroke.Enabled = false
-        end
-        local bevel = resultPanel:FindFirstChild("BevelInset")
-        if bevel ~= nil and bevel:IsA("GuiObject") then
-            bevel.Visible = false
-        end
         -- The cinematic title lives on ASCENDVictory; ResultLabel stays named for observers.
         resultLabel.Visible = true
         resultLabel.TextTransparency = 1
@@ -1050,7 +1021,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
 
     local function uncoverGate()
         endVictory()
-        showReject(Theme.copy.gateOpen, "GATE")
+        showReject(Theme.copy.gateOpen)
     end
 
     local function setSanctuary()
@@ -1290,14 +1261,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local function restyleShopCards()
         for offerId, card in pairs(shopOfferCards) do
             local selected = shopSelectedId == offerId
-            local fill = Theme.color(if selected then "slate" else "charcoal")
+            local fill = Theme.color(if selected then "lifted" else "slate")
             if fill ~= nil then
                 card.BackgroundColor3 = fill
-            end
-            local stroke = card:FindFirstChildOfClass("UIStroke")
-            local strokeColor = Theme.color(if selected then "edge" else "silverDeep")
-            if stroke ~= nil and strokeColor ~= nil then
-                stroke.Color = strokeColor
             end
         end
     end
@@ -1368,13 +1334,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         clearShopCards()
         shopDetail.CanvasPosition = Vector2.zero
         for _, button in pairs(shopTabButtons) do
-            local stroke = button:FindFirstChildOfClass("UIStroke")
-            if stroke ~= nil then
-                local selected = button.Name == shopTab
-                local color = Theme.color(if selected then "edge" else "silverDeep")
-                if color ~= nil then
-                    stroke.Color = color
-                end
+            local color = Theme.color(if button.Name == shopTab then "ivory" else "muted")
+            if color ~= nil then
+                button.TextColor3 = color
             end
         end
         if shopTab == "BuyCoins" or shopTab == "Inventory" then
@@ -1394,8 +1356,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             card.Text = ""
             card.AutoButtonColor = false
             Theme.styleButton(card, "lilac")
-            Theme.bindHoverPress(card, "slate", function()
-                return if shopSelectedId == offer.id then "slate" else "charcoal"
+            Theme.bindHoverPress(card, "lifted", function()
+                return if shopSelectedId == offer.id then "lifted" else "slate"
             end)
             card.Parent = shopCards
             shopOfferCards[offer.id] = card
@@ -1475,7 +1437,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         if skillsOn() and before ~= nil and before.powerId == state.powerId and state.level > before.level then
             local last = Skills.nextUp(state.powerId, before.level)
             if last and state.level >= last.level then
-                showReject(`New skill: {last.name}`, "spark")
+                showReject(`New skill: {last.name}`)
             end
         end
         local badge = sanctuary:FindFirstChild("LockedBadge", true)
@@ -1734,7 +1696,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         if gear and gear.ready() and (previousRun == nil or previousRun.floor ~= run.floor) then
             local dull = GearState.dullNote(Gear.keenness(player:GetAttribute("WornSword") :: any, run.floor))
             if dull then
-                showReject(dull, "SWORD")
+                showReject(dull)
             end
         end
         if run.boss ~= nil then
@@ -1852,20 +1814,20 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             elseif parent.Name == "ActionRejected" then
                 parent.OnClientEvent:Connect(function(snapshot: any)
                     if not UIState.isRejectSnapshot(snapshot) then
-                        showReject("Action failed.", "invalid")
+                        showReject("Action failed.")
                         return
                     end
                     -- CombatController tries these again by itself.
                     if snapshot.reason == "Cooldown" or snapshot.reason == "Conflict" then
                         return
                     end
-                    local copy, cue = UIState.actionRejectCopy(snapshot.reason)
-                    showReject(copy, cue)
+                    local copy = UIState.actionRejectCopy(snapshot.reason)
+                    showReject(copy)
                 end)
             elseif parent.Name == "RequestRejected" then
                 parent.OnClientEvent:Connect(function(snapshot: any)
                     if not UIState.isRejectSnapshot(snapshot) then
-                        showReject("Request failed.", "invalid")
+                        showReject("Request failed.")
                         return
                     end
                     if UIState.isSkipRequestRejected(snapshot) then
@@ -1873,13 +1835,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                     end
                     local currentPowerId = if latestState ~= nil then latestState.powerId else nil
                     local copy: string
-                    local cue: string
                     if snapshot.request == "StartRun" then
-                        copy, cue = UIState.startRunRejectCopy(snapshot.reason, currentPowerId)
+                        copy = UIState.startRunRejectCopy(snapshot.reason, currentPowerId)
                     else
-                        copy, cue = UIState.requestRejectCopy(snapshot.reason)
+                        copy = UIState.requestRejectCopy(snapshot.reason)
                     end
-                    showReject(copy, cue)
+                    showReject(copy)
                 end)
             end
         end
@@ -2062,8 +2023,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end
 
         onPressRefused(function(reason: string)
-            local copy, cue = UIState.actionRejectCopy(reason)
-            showReject(copy, cue)
+            local copy = UIState.actionRejectCopy(reason)
+            showReject(copy)
         end)
         UserInputService.InputEnded:Connect(function(input: InputObject)
             local heldTouch = blockTouchInput

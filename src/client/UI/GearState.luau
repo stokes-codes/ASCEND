@@ -37,13 +37,13 @@ local function card(chest: Chest, view: View): Card
         return { button = "...", look = "Wait" }
     elseif view.owned[armorId] then
         if view.worn == armorId then
-            return { button = "WEARING", look = "Worn" }
+            return { button = "Wearing", look = "Worn" }
         end
-        return { button = "WEAR", look = "Wear", action = if view.pending then nil else "Wear", id = armorId }
+        return { button = "Wear", look = "Wear", action = if view.pending then nil else "Wear", id = armorId }
     elseif view.gold < chest.price then
-        return { button = `{chest.price - view.gold} MORE GOLD`, look = "Short" }
+        return { button = `{chest.price - view.gold} more Gold`, look = "Short" }
     end
-    return { button = `OPEN  {chest.price} GOLD`, look = "Buy", action = if view.pending then nil else "Buy", id = chest.id }
+    return { button = `Open for {chest.price} Gold`, look = "Buy", action = if view.pending then nil else "Buy", id = chest.id }
 end
 
 local function swordCard(sword: Sword, view: View): Card
@@ -52,11 +52,11 @@ local function swordCard(sword: Sword, view: View): Card
     shown.worn = view.sword
     local result = card({ id = sword.id, name = "", price = sword.price, armorId = sword.id }, shown)
     if result.look == "Buy" then
-        result.button = `BUY  {sword.price} GOLD`
+        result.button = `Buy for {sword.price} Gold`
     elseif result.look == "Wear" then
-        result.button = "TAKE"
+        result.button = "Take"
     elseif result.look == "Worn" then
-        result.button = "IN HAND"
+        result.button = "In hand"
     end
     return result
 end
@@ -79,13 +79,13 @@ local function powerCard(powerId: string, view: PowerView, changeLevel: number, 
     if view.pending == powerId then
         return { button = "...", look = "Wait" }
     elseif view.powerId == powerId then
-        return { button = "YOUR POWER", look = "Worn" }
+        return { button = "Your power", look = "Worn" }
     elseif view.level < changeLevel then
-        return { button = `LEVEL {changeLevel}`, look = "Short", task = if trial then trial.line else nil }
+        return { button = `Level {changeLevel}`, look = "Short", task = if trial then trial.line else nil }
     elseif trial and (done or 0) < trial.count then
         return { button = `{trial.word} {done or 0} / {trial.count}`, look = "Short", task = trial.line }
     end
-    return { button = "USE", look = "Buy", action = if view.pending then nil else "Power", id = powerId }
+    return { button = "Use", look = "Buy", action = if view.pending then nil else "Power", id = powerId }
 end
 
 local function effects(armor: Armor): { string }
@@ -116,8 +116,8 @@ local function dullNote(share: number): string?
 end
 
 local function levelLine(level: number, power: number, maxMana: number): string
-    local gives = if power > 0 then `     +{percent(power)} DAMAGE` else ""
-    return `LEVEL {level}{gives}     {math.floor(maxMana)} MANA`
+    local gives = if power > 0 then `     +{percent(power)} damage` else ""
+    return `Level {level}{gives}     {math.floor(maxMana)} mana`
 end
 
 -- `gain` is the damage the next level adds.

@@ -67,13 +67,13 @@ local function buildCard(onSkip: () -> ()): Card
     key.BackgroundColor3 = ink("ivory")
     key.TextStrokeTransparency = 1
     key.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.applyCorner(key, 8)
+    Theme.applyCorner(key, 3)
     local pad = Instance.new("UIPadding")
     pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
     pad.Parent = key
     local text = label("Text", 18, "ivory", false)
     text.TextWrapped = true
-    local note = label("Note", 13, "lilac", false)
+    local note = label("Note", 13, "silver", false)
 
     local bar = Instance.new("Frame")
     bar.Name = "Time"
@@ -88,7 +88,7 @@ local function buildCard(onSkip: () -> ()): Card
     fill.Name = "Left"
     fill.BorderSizePixel = 0
     fill.Size = UDim2.fromScale(1, 1)
-    fill.BackgroundColor3 = ink("lilac")
+    fill.BackgroundColor3 = ink("ember")
     fill.Parent = bar
     Theme.applyCorner(fill, 3)
 
@@ -100,9 +100,9 @@ local function buildCard(onSkip: () -> ()): Card
     skip.Size = UDim2.fromOffset(180, 44)
     skip.BackgroundTransparency = 1
     skip.Text = "Skip tips"
-    skip.Font = Enum.Font.GothamMedium
-    skip.TextSize = 14
-    skip.TextColor3 = ink("lilac")
+    skip.Font = Enum.Font.BuilderSansMedium
+    skip.TextSize = 16
+    skip.TextColor3 = ink("silver")
     skip.TextStrokeTransparency = 0.6
     skip.Selectable = false
     skip.Activated:Connect(function()

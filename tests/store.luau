@@ -259,7 +259,7 @@ check(#s.asked == 1, "went on asking after the purchase")
 for _, pass in Store.passes do
     check(type(pass.picture) == "number" and pass.picture >= 0 and pass.picture % 1 == 0, pass.id .. ": picture")
 end
-for _, name in { "header", "cardBack", "vipRibbon" } do
+for _, name in { "header", "vipRibbon" } do
     local id = Store.art[name]
     check(type(id) == "number" and id >= 0 and id % 1 == 0, "art " .. name)
 end

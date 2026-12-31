@@ -6,8 +6,6 @@ local Theme = require("../src/client/UI/Slice0UITheme") :: any
 local LimitlessService = require("../src/server/Limitless/LimitlessService") :: any
 local TowerService = require("../src/server/Tower/TowerService") :: any
 
-local CARDS = 5
-local CARDS = 5
 local count = 0
 local function check(passed: boolean, label: string)
     count += 1
@@ -43,63 +41,63 @@ check(ModeScreen.actionText(Modes.get("Trio")) == "Find 2 players", "a trio need
 check(ModeScreen.actionText(Modes.get("Duo")) == "Find 1 player", "a duo needs one more")
 check(ModeScreen.actionText({ id = "X", size = 1, isOpen = false }) == "Coming soon", "a closed mode")
 
--- When the cards are drawn again, and when a second press counts --
-local duo, trio = { mode = "Duo", count = 1, size = 2 }, { mode = "Trio", count = 1, size = 3 }
-check(ModeScreen.isOther(nil, duo) and ModeScreen.isOther(duo, nil), "waiting begins or ends")
-check(ModeScreen.isOther(duo, trio), "the Duo card stays bright while a trio is waited for")
-check(not ModeScreen.isOther(duo, { mode = "Duo", count = 2, size = 2 }) and not ModeScreen.isOther(nil, nil), "nothing to draw again")
+-- A press counts, and the picture that goes with a choice --
 check(ModeScreen.mayChoose(nil, 5) and not ModeScreen.mayChoose(5, 5.15), "a double tap is one choice")
 check(ModeScreen.mayChoose(5, 6.1), "no answer came, so it can be pressed again")
+check(ModeScreen.find(Modes.list, "Tower", 3) == Modes.get("Trio"), "three into the tower")
+check(ModeScreen.find(Modes.list, "Limitless", 4) == Modes.get("LimitlessSquad"), "four into Limitless")
+check(ModeScreen.find(Modes.list, "Tower", 9) == nil, "nobody asks for nine")
+for _, mode in Modes.list do
+    check(type(Modes.pictures[ModeScreen.pictureOf(mode)]) == "number", `{mode.id}: a picture`)
+end
+check(ModeScreen.pictureOf(Modes.get("Duo")) == "Duo" and ModeScreen.pictureOf(Modes.get("LimitlessDuo")) == "Limitless", "swords grow with the party")
 
 -- Where everything is --
 local SCREENS = {
     { 1920, 1080 }, { 1280, 720 }, { 1198, 419 }, { 1040, 520 }, { 844, 390 }, { 768, 1024 }, { 736, 356 }, { 667, 317 },
     { 568, 320 }, { 568, 262 }, { 390, 786 }, { 375, 667 }, { 360, 640 }, { 320, 568 }, { 320, 510 },
 }
+local function apart(at: string, items: { { name: string, rect: any } }, w: number, h: number)
+    for first, one in items do
+        local rect = one.rect
+        check(rect.x >= 0 and rect.y >= 0 and rect.x + rect.w <= w + 0.01 and rect.y + rect.h <= h + 0.01, `{at}: {one.name} sticks out`)
+        for second = first + 1, #items do
+            check(not Theme.rectsOverlap(rect, items[second].rect), `{at}: {one.name} covers {items[second].name}`)
+        end
+    end
+end
 for _, size in SCREENS do
     local width, height = size[1], size[2]
     local at = `{width}x{height}`
-    local layout = ModeScreen.measure(width, height, CARDS)
+    local layout = ModeScreen.measure(width, height)
     local panel = layout.panel
     check(panel.x >= 0 and panel.y >= 0 and panel.x + panel.w <= width and panel.y + panel.h <= height, `{at}: the panel leaves the screen`)
-    local all: { { name: string, rect: any } } = {
-        { name = "title", rect = layout.title }, { name = "close", rect = layout.close },
-        { name = "store", rect = layout.store }, { name = "wait", rect = layout.wait },
+    local top = {
+        { name = "title", rect = layout.title }, { name = "store", rect = layout.store }, { name = "close", rect = layout.close },
     }
-    check(#layout.cards == CARDS, `{at}: cards`)
-    for index, card in layout.cards do
-        table.insert(all, { name = `card {index}`, rect = card.frame })
-        check(card.frame.w >= 88 and card.frame.h >= 44, `{at}: card {index} is {card.frame.w}x{card.frame.h}`)
-        local inner = { card.picture, card.name, card.action }
-        if card.line then
-            table.insert(inner, card.line)
-        end
-        for first, a in inner do
-            check(a.x >= 0 and a.y >= 0 and a.x + a.w <= card.frame.w and a.y + a.h <= card.frame.h, `{at}: part {first} leaves card {index}`)
-            for second = first + 1, #inner do
-                check(not Theme.rectsOverlap(a, inner[second]), `{at}: parts {first} and {second} of card {index}`)
-            end
-        end
-        check(card.name.h >= 18 and card.name.w >= 56 and card.action.h >= 16, `{at}: words of card {index}`)
+    check(#layout.worlds == 2 and #layout.sizes == 4, `{at}: two places, four sizes`)
+    for index, world in layout.worlds do
+        table.insert(top, { name = `place {index}`, rect = world.frame })
+        apart(`{at} place {index}`, {
+            { name = "picture", rect = world.picture }, { name = "name", rect = world.name }, { name = "line", rect = world.line },
+        }, world.frame.w, world.frame.h)
+        check(world.name.w >= 118 and world.name.h >= 28 and world.line.w >= 118 and world.line.h >= 18, `{at}: words of place {index}`)
+        check(world.picture.w >= 64 and world.picture.h >= 64, `{at}: picture {index} is {world.picture.w}x{world.picture.h}`)
     end
-    for first, one in all do
-        local rect = one.rect
-        check(rect.x >= 0 and rect.y >= 0 and rect.x + rect.w <= panel.w and rect.y + rect.h <= panel.h, `{at}: {one.name} leaves the panel`)
-        for second = first + 1, #all do
-            local takesTurns = one.name == "store" and all[second].name == "wait" and not layout.isShared
-            check(takesTurns or not Theme.rectsOverlap(rect, all[second].rect), `{at}: {one.name} covers {all[second].name}`)
-        end
+    local picking, waiting = table.clone(top), table.clone(top)
+    table.insert(picking, { name = "players", rect = layout.players })
+    for index, rect in layout.sizes do
+        check(rect.w >= 40 and rect.h >= 44, `{at}: size {index} is {rect.w}x{rect.h}`)
+        table.insert(picking, { name = `size {index}`, rect = rect })
     end
-    check(layout.close.w >= 44 and layout.close.h >= 44 and layout.store.h >= 44, `{at}: small buttons`)
+    table.insert(picking, { name = "action", rect = layout.action })
+    table.insert(waiting, { name = "wait", rect = layout.wait })
+    table.insert(waiting, { name = "cancel", rect = layout.cancel })
+    apart(at, picking, panel.w, panel.h)
+    apart(`{at} waiting`, waiting, panel.w, panel.h)
+    check(layout.action.w >= 150 and layout.action.h >= 44, `{at}: the main button is {layout.action.w}x{layout.action.h}`)
+    check(layout.wait.w >= 200 and layout.cancel.w >= 116 and layout.cancel.h >= 44, `{at}: waiting`)
+    check(layout.close.w >= 44 and layout.close.h >= 44 and layout.store.h >= 44 and layout.store.w >= 96, `{at}: small buttons`)
 end
--- Who a team waits for can be read on every screen. Where the shop's button leaves no room, it makes way.
-for _, size in { { 320, 568 }, { 320, 510 }, { 360, 640 }, { 375, 667 }, { 390, 786 }, { 568, 262 }, { 844, 390 }, { 1920, 1080 } } do
-    local layout = ModeScreen.measure(size[1], size[2], 5)
-    local at = `{size[1]}x{size[2]}`
-    check(layout.wait.w - ModeScreen.CANCEL >= 150, `{at}: no room for the waiting text ({layout.wait.w - ModeScreen.CANCEL})`)
-    check(layout.wait.x >= 0 and layout.wait.x + layout.wait.w <= layout.panel.w, `{at}: the waiting line leaves the panel`)
-    check(not layout.isShared or layout.wait.x >= layout.store.x + layout.store.w, `{at}: the waiting line covers the shop's button`)
-end
-check(ModeScreen.measure(1920, 1080, 5).isShared and not ModeScreen.measure(320, 568, 5).isShared, "a wide screen shows both")
 
 print(`Mode screen checks passed ({count})`)

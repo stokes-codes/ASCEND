@@ -403,7 +403,7 @@ end
 
 function UIState.rewardProgress(level: number, xp: number, target: number, leveledUp: boolean): string
     if UIState.isMaxLevel(level, target) then
-        return "LEVEL " .. UIState.formatNumber(level) .. "  ·  MAX"
+        return "Level " .. UIState.formatNumber(level) .. "  ·  highest"
     end
     local amount = "XP  " .. UIState.formatNumber(xp)
     return if leveledUp then amount .. "/" .. UIState.formatNumber(target) else amount

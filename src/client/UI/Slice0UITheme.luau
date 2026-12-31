@@ -7,31 +7,35 @@ local Theme = {}
 
 export type Rgb = { number }
 
+-- The look of every menu (2026-12-31): flat ink and bone, nearly square, no outlines, bevels, gradients or gloss. Size and
+-- brightness say what matters. Ember is for the one thing to press; gold is for coins and VIP only.
 local PALETTE_RGB = table.freeze({
-	obsidian = table.freeze({ 10, 9, 12 }),
-	charcoal = table.freeze({ 22, 20, 24 }),
-	slate = table.freeze({ 36, 33, 40 }),
+	obsidian = table.freeze({ 12, 10, 16 }),
+	charcoal = table.freeze({ 23, 20, 29 }),
+	slate = table.freeze({ 46, 41, 56 }),
+	lifted = table.freeze({ 68, 61, 82 }),
 	panel = table.freeze({ 18, 16, 20 }),
 	panelRaised = table.freeze({ 32, 28, 36 }),
 	gold = table.freeze({ 206, 168, 78 }),
-	ember = table.freeze({ 232, 122, 48 }),
+	ember = table.freeze({ 240, 110, 46 }),
+	emberHot = table.freeze({ 255, 146, 82 }),
 	parchment = table.freeze({ 238, 232, 220 }),
-	ivory = table.freeze({ 246, 240, 228 }),
-	muted = table.freeze({ 156, 152, 160 }),
-	crimson = table.freeze({ 168, 36, 44 }),
+	ivory = table.freeze({ 240, 234, 220 }),
+	muted = table.freeze({ 164, 158, 172 }),
+	crimson = table.freeze({ 196, 44, 48 }),
 	crimsonDeep = table.freeze({ 92, 18, 26 }),
 	crimsonSheen = table.freeze({ 214, 86, 88 }),
-	sapphire = table.freeze({ 46, 92, 172 }),
+	sapphire = table.freeze({ 62, 112, 200 }),
 	sapphireDeep = table.freeze({ 20, 44, 92 }),
 	sapphireSheen = table.freeze({ 96, 150, 214 }),
 	xp = table.freeze({ 214, 216, 220 }),
 	xpDeep = table.freeze({ 148, 152, 160 }),
 	xpSheen = table.freeze({ 246, 246, 248 }),
 	purple = table.freeze({ 135, 92, 170 }),
-	locked = table.freeze({ 86, 80, 96 }),
+	locked = table.freeze({ 34, 31, 41 }),
 	stroke = table.freeze({ 196, 200, 208 }),
 	shadow = table.freeze({ 8, 6, 10 }),
-	silver = table.freeze({ 186, 190, 198 }),
+	silver = table.freeze({ 182, 176, 190 }),
 	silverDeep = table.freeze({ 92, 96, 108 }),
 	inset = table.freeze({ 12, 11, 14 }),
 	bevel = table.freeze({ 210, 214, 220 }),
@@ -73,13 +77,13 @@ Theme.copy = table.freeze({
 	frostTitle = "Frost",
 	frostBody = "A later climb unlocks this path.",
 	enemies = "Foes",
-	skip = "SKIP",
+	skip = "Skip",
 	shop = "Shop",
 	menu = "Menu",
 	play = "Play",
-	floorPrefix = "FLOOR",
+	floorPrefix = "Floor",
 	coins = "Coins",
-	level = "LEVEL",
+	level = "Level",
 	buyCoinsTitle = "Buy Coins",
 	previewOnly = "Preview only. Purchases stay server-owned and are not wired.",
 })
@@ -108,14 +112,14 @@ Theme.controllerKeybinds = table.freeze({
 } :: { [string]: string })
 
 Theme.actionNames = table.freeze({
-	Basic = "BASIC",
-	Dodge = "DODGE",
-	Parry = "PARRY",
-	Block = "BLOCK",
-	Skill1 = "SWEEP",
-	Skill2 = "SKILL 2",
-	Skill3 = "SKILL 3",
-	Ultimate = "ULTIMATE",
+	Basic = "Attack",
+	Dodge = "Dodge",
+	Parry = "Parry",
+	Block = "Block",
+	Skill1 = "Sweep",
+	Skill2 = "Skill 2",
+	Skill3 = "Skill 3",
+	Ultimate = "Ultimate",
 } :: { [string]: string })
 
 Theme.actionGlyphs = table.freeze({
@@ -233,15 +237,7 @@ function Theme.floorLabel(floor: number?): string
 end
 
 function Theme.floorChipText(floor: number?): string
-	local label = Theme.floorLabel(floor)
-	local spaced = ""
-	for index = 1, #label do
-		if index > 1 then
-			spaced ..= " "
-		end
-		spaced ..= string.sub(label, index, index)
-	end
-	return spaced
+	return Theme.floorLabel(floor)
 end
 
 function Theme.vitalReadout(current: number, maximum: number): string
@@ -620,9 +616,9 @@ end
 
 function Theme.victoryFloorCaption(floor: number?): string
 	if type(floor) ~= "number" or floor ~= floor then
-		return Theme.copy.floorPrefix
+		return string.upper(Theme.copy.floorPrefix)
 	end
-	return Theme.floorLabel(floor)
+	return string.upper(Theme.floorLabel(floor))
 end
 
 -- Full-screen cinematic layout. Rewards sit in a centered strip; countdown and Skip
@@ -1152,12 +1148,13 @@ function Theme.panelMotionIsHidden(state: PanelMotionState): boolean
 	return (not state.visible) and state.phase == "closed"
 end
 
+-- One corner for everything. 99 and more is a circle.
 function Theme.applyCorner(parent: Instance, radius: number)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
+	corner.CornerRadius = if radius >= 99 then UDim.new(0.5, 0) else UDim.new(0, math.min(radius, Theme.panelCornerRadius()))
 	corner.Parent = parent
 end
 
@@ -1207,18 +1204,58 @@ function Theme.applyVerticalGradient(parent: Instance, topName: string, bottomNa
 	gradient.Parent = parent
 end
 
+-- The carved letters need room, so a small title is set in the plain face.
+function Theme.titleFont(size: number): Enum.Font
+	return if size >= 18 then Enum.Font.GrenzeGotisch else Enum.Font.BuilderSansBold
+end
+
+-- Both faces are drawn smaller than their size says.
+function Theme.textSize(size: number, title: boolean?): number
+	if title and size >= 18 then
+		return math.floor(size * 1.25 + 0.5)
+	end
+	return if size < 14 then math.min(14, size + 2) else math.floor(size * 1.1 + 0.5)
+end
+
 function Theme.styleLabel(label: TextLabel, size: number, colorName: string, title: boolean?)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
 	label.BackgroundTransparency = 1
-	label.Font = if title then Enum.Font.Merriweather else Enum.Font.GothamMedium
-	label.TextSize = size
+	label.Font = if title then Theme.titleFont(size) else Enum.Font.BuilderSansMedium
+	label.TextSize = Theme.textSize(size, title)
 	local color = Theme.color(colorName)
 	if color ~= nil then
 		label.TextColor3 = color
 	end
-	label.TextStrokeTransparency = 0.45
+	label.TextStrokeTransparency = 1
+end
+
+-- For a label whose size depends on the screen.
+function Theme.resizeLabel(label: TextLabel, size: number, title: boolean?)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	label.Font = if title then Theme.titleFont(size) else Enum.Font.BuilderSansMedium
+	label.TextSize = Theme.textSize(size, title)
+end
+
+-- The letters of the fall and the win, which Joshua approved.
+function Theme.sceneLabel(label: TextLabel, size: number, colorName: string, title: boolean?)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	Theme.styleLabel(label, size, colorName, title)
+	label.Font = if title then Enum.Font.Merriweather else Enum.Font.GothamMedium
+	label.TextSize = size
+end
+
+-- For words that stand in the open, over the fight.
+function Theme.liftLabel(label: TextLabel)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	label.TextStrokeTransparency = 0.55
 	local shadow = Theme.color("shadow")
 	if shadow ~= nil then
 		label.TextStrokeColor3 = shadow
@@ -1226,49 +1263,30 @@ function Theme.styleLabel(label: TextLabel, size: number, colorName: string, tit
 end
 
 function Theme.panelCornerRadius(): number
-	return 16
+	return 4
 end
 
 function Theme.buttonCornerRadius(): number
-	return 12
+	return 3
 end
 
 function Theme.tabCornerRadius(): number
-	return 18
+	return 3
 end
 
-function Theme.applyBevel(panel: GuiObject)
+-- `topName` and `bottomName` were a gloss once. A bar is one color now, a little brighter along its upper edge.
+function Theme.applyBarSheen(fill: Frame, topName: string, _bottomName: string)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	Theme.applyStroke(panel, "edge", 1.1)
-	local inner = Instance.new("Frame")
-	inner.Name = "BevelInset"
-	inner.BackgroundTransparency = 1
-	inner.BorderSizePixel = 0
-	inner.Position = UDim2.fromOffset(3, 3)
-	inner.Size = UDim2.new(1, -6, 1, -6)
-	inner.Active = false
-	inner.Parent = panel
-	Theme.applyCorner(inner, 12)
-	Theme.applyStroke(inner, "recess", 1)
-end
-
-function Theme.applyBarSheen(fill: Frame, topName: string, bottomName: string)
-	if not Theme.hasRobloxVisuals() then
-		return
-	end
-	Theme.applyVerticalGradient(fill, topName, bottomName)
-	local gloss = Instance.new("Frame")
-	gloss.Name = "Sheen"
-	gloss.BackgroundColor3 = Theme.color("pearl") or Color3.fromRGB(236, 234, 228)
-	gloss.BackgroundTransparency = 0.72
-	gloss.BorderSizePixel = 0
-	gloss.Size = UDim2.new(1, 0, 0.38, 0)
-	gloss.Active = false
-	gloss.ZIndex = fill.ZIndex + 1
-	gloss.Parent = fill
-	Theme.applyCorner(gloss, 6)
+	local light = Instance.new("Frame")
+	light.Name = "Light"
+	light.BackgroundColor3 = Theme.color(topName) or Color3.fromRGB(236, 234, 228)
+	light.BorderSizePixel = 0
+	light.Size = UDim2.new(1, 0, 0, 2)
+	light.Active = false
+	light.ZIndex = fill.ZIndex + 1
+	light.Parent = fill
 end
 
 function Theme.styleBarHousing(track: Frame)
@@ -1279,10 +1297,9 @@ function Theme.styleBarHousing(track: Frame)
 	if fill ~= nil then
 		track.BackgroundColor3 = fill
 	end
+	track.BackgroundTransparency = 0.25
 	track.BorderSizePixel = 0
-	Theme.applyCorner(track, 8)
-	Theme.applyStroke(track, "shadow", 1.2)
-	Theme.applyVerticalGradient(track, "inset", "recess")
+	Theme.applyCorner(track, 2)
 end
 
 function Theme.stylePanel(panel: Frame)
@@ -1293,13 +1310,12 @@ function Theme.stylePanel(panel: Frame)
 	if fill ~= nil then
 		panel.BackgroundColor3 = fill
 	end
-	panel.BackgroundTransparency = 0.06
+	panel.BackgroundTransparency = 0.03
 	panel.BorderSizePixel = 0
 	Theme.applyCorner(panel, Theme.panelCornerRadius())
-	Theme.applyBevel(panel)
-	Theme.applyVerticalGradient(panel, "slate", "obsidian")
 end
 
+-- A whole screen: darker than a panel, so its cards stand out without lines.
 function Theme.styleMistPanel(panel: Frame)
 	if not Theme.hasRobloxVisuals() then
 		return
@@ -1308,47 +1324,17 @@ function Theme.styleMistPanel(panel: Frame)
 	if fill ~= nil then
 		panel.BackgroundColor3 = fill
 	end
-	panel.BackgroundTransparency = 0.04
-	Theme.applyVerticalGradient(panel, "plum", "obsidian")
-	local mist = Instance.new("Frame")
-	mist.Name = "MistWash"
-	mist.BackgroundColor3 = Theme.color("mist") or Color3.fromRGB(26, 18, 32)
-	mist.BackgroundTransparency = 0.55
-	mist.BorderSizePixel = 0
-	mist.Size = UDim2.fromScale(1, 1)
-	mist.Active = false
-	mist.ZIndex = 0
-	mist.Parent = panel
-	Theme.applyCorner(mist, Theme.panelCornerRadius())
-	Theme.applyVerticalGradient(mist, "plum", "obsidian")
+	panel.BackgroundTransparency = 0.02
+	panel.BorderSizePixel = 0
 end
 
+-- A line of words over the fight needs no box.
 function Theme.styleGlassPill(panel: Frame)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("obsidian")
-	if fill ~= nil then
-		panel.BackgroundColor3 = fill
-	end
-	panel.BackgroundTransparency = 0.18
+	panel.BackgroundTransparency = 1
 	panel.BorderSizePixel = 0
-	Theme.applyCorner(panel, 14)
-	local stroke = panel:FindFirstChildOfClass("UIStroke")
-	if stroke ~= nil then
-		local color = Theme.color("edge")
-		if color ~= nil then
-			stroke.Color = color
-		end
-		stroke.Thickness = 1
-	else
-		Theme.applyStroke(panel, "edge", 1)
-	end
-	local bevel = panel:FindFirstChild("BevelInset")
-	if bevel ~= nil and bevel:IsA("GuiObject") then
-		bevel.Visible = false
-	end
-	Theme.applyVerticalGradient(panel, "charcoal", "obsidian")
 end
 
 local function paintIconPart(
@@ -1521,59 +1507,38 @@ function Theme.styleOrnateSlot(slot: GuiObject)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("obsidian")
+	local fill = Theme.color("charcoal")
 	if fill ~= nil then
 		slot.BackgroundColor3 = fill
 	end
-	slot.BackgroundTransparency = 0.02
+	slot.BackgroundTransparency = 0.12
 	slot.BorderSizePixel = 0
-	Theme.applyCorner(slot, 12)
-	Theme.applyBevel(slot)
-	Theme.applyVerticalGradient(slot, "charcoal", "recess")
-	local shade = Instance.new("Frame")
-	shade.Name = "InnerShadow"
-	shade.BackgroundColor3 = Theme.color("recess") or Color3.fromRGB(6, 5, 8)
-	shade.BackgroundTransparency = 0.45
-	shade.BorderSizePixel = 0
-	shade.Position = UDim2.fromOffset(4, 4)
-	shade.Size = UDim2.new(1, -8, 1, -8)
-	shade.Active = false
-	shade.ZIndex = 1
-	shade.Parent = slot
-	Theme.applyCorner(shade, 8)
 end
 
+-- "violet" and "ember" are the one thing to press on a screen. "locked" cannot be pressed.
 function Theme.styleButton(button: TextButton, accentName: string?)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
 	local primary = accentName == "violet" or accentName == "ember"
 	local locked = accentName == "locked"
-	local fill = Theme.color(if locked then "locked" elseif primary then "pearl" else "charcoal")
+	local fill = Theme.color(if locked then "locked" elseif primary then "ember" else "slate")
 	if fill ~= nil then
 		button.BackgroundColor3 = fill
 	end
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = false
-	button.Font = Enum.Font.GothamBold
-	button.TextSize = 14
-	local text = Theme.color(if primary then "obsidian" else "ivory")
+	button.Font = Enum.Font.BuilderSansBold
+	button.TextSize = 16
+	local text = Theme.color(if primary then "obsidian" elseif locked then "muted" else "ivory")
 	if text ~= nil then
 		button.TextColor3 = text
 	end
 	Theme.applyCorner(button, Theme.buttonCornerRadius())
-	Theme.applyStroke(button, if locked then "locked" elseif primary then "edge" else "silverDeep", 1.2)
 end
 
 function Theme.styleTab(button: TextButton)
 	Theme.styleButton(button, "lilac")
-	if not Theme.hasRobloxVisuals() then
-		return
-	end
-	local corner = button:FindFirstChildOfClass("UICorner")
-	if corner ~= nil then
-		corner.CornerRadius = UDim.new(0, Theme.tabCornerRadius())
-	end
 end
 
 local function ensureScale(target: GuiObject): UIScale?

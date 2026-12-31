@@ -39,7 +39,7 @@ local function text(parent: Instance, name: string, words: string, size: number,
     local label = Instance.new("TextLabel")
     label.Name = name
     label.Text = words
-    Theme.styleLabel(label, size, color, isTitle)
+    Theme.sceneLabel(label, size, color, isTitle)
     label.TextStrokeTransparency = 1
     label.TextTransparency = 1
     label.AnchorPoint = Vector2.new(0.5, 0.5)

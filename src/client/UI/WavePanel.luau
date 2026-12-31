@@ -124,16 +124,18 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
     chip.Name, chip.Visible = "Wave", false
     chip.Parent = hud
     Theme.styleGlassPill(chip)
-    local chipText = label(chip, "Text", 13, "ivory", true)
+    local chipText = label(chip, "Text", 18, "ivory", true)
+    Theme.liftLabel(chipText)
     chipText.Size, chipText.TextXAlignment = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center
     local banner = label(hud, "Banner", 28, "ivory", true)
-    banner.TextXAlignment, banner.TextStrokeTransparency, banner.Visible = Enum.TextXAlignment.Center, 0.4, false
+    banner.TextXAlignment, banner.Visible = Enum.TextXAlignment.Center, false
+    Theme.liftLabel(banner)
 
     local card = Instance.new("Frame")
     card.Name, card.Visible, card.SelectionGroup = "Card", false, true
     card.Parent = over
     Theme.stylePanel(card)
-    local title = label(card, "Title", 22, "gold", true)
+    local title = label(card, "Title", 26, "ivory", true)
     title.Text, title.TextXAlignment = Panel.copy.over, Enum.TextXAlignment.Center
     local rows: { TextLabel } = {}
     for index = 1, 3 do
@@ -171,7 +173,7 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
             banner.Visible = announced ~= nil
             if announced then
                 banner.Text = announced
-                banner.TextColor3 = assert(Theme.color(if isSpecial then "gold" else "ivory"), "banner")
+                banner.TextColor3 = assert(Theme.color(if isSpecial then "ember" else "ivory"), "banner")
             end
         end,
         hide = function()

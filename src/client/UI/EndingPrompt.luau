@@ -111,10 +111,9 @@ function Prompt.new(playerGui: Instance): Handle
         local function choice(id: string, title: string, body: string): TextButton
             local button = Instance.new("TextButton")
             button.Name, button.Text, button.AutoButtonColor, button.Selectable = id, "", false, true
-            button.BackgroundColor3, button.BorderSizePixel = ink("violetDeep"), 0
+            button.BackgroundColor3, button.BorderSizePixel = ink("slate"), 0
             button.Parent = panel
-            Theme.applyCorner(button, 12)
-            Theme.applyStroke(button, "lilac", 1.4)
+            Theme.applyCorner(button, 4)
             local head = label(button, "Title", title, 20, "ivory", true)
             head.Position, head.Size = UDim2.new(0, 8, 0.5, -26), UDim2.new(1, -16, 0, 26)
             local text = label(button, "Body", body, 14, "ivory", false)

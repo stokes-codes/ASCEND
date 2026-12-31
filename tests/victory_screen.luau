@@ -18,9 +18,9 @@ assert(VictoryScreen.displayOrder() < 50)
 
 assert(Theme.victoryTitle(1) == "FLOOR CLEARED")
 assert(Theme.victoryFloorCaption(1) == "FLOOR 1")
-assert(Theme.victoryFloorCaption(nil) == Theme.copy.floorPrefix)
+assert(Theme.victoryFloorCaption(nil) == "FLOOR")
 assert(Theme.copy.floorClear == "Floor Cleared")
-assert(Theme.copy.skip == "SKIP")
+assert(Theme.copy.skip == "Skip")
 
 -- Reveal starts from nothing, shows the title, and settles before the return deadline.
 local function victoryLook(age: number, reduced: boolean?): Theme.VictoryLook

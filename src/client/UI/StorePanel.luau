@@ -8,7 +8,7 @@ export type Card = { frame: Rect, picture: Rect, name: Rect, line: Rect, button:
 export type Layout = { panel: Rect, header: Rect, title: Rect, close: Rect, note: Rect, list: Rect, cards: { Card }, canvas: number }
 export type Item = { id: string, name: string, line: string, kinds: string, main: Color3, core: Color3, picture: number }
 -- Image IDs, 0 for none yet.
-export type Art = { header: number, cardBack: number, vipRibbon: number }
+export type Art = { header: number, vipRibbon: number }
 export type State = { isOwned: boolean, isWorn: boolean, isFree: boolean, price: number?, isBusy: boolean }
 export type Handle = {
     open: () -> (),
@@ -39,7 +39,7 @@ function Panel.measure(width: number, height: number, count: number): Layout
     local w, h = math.min(width - EDGE * 2, 940), math.min(height - EDGE * 2, 780)
     local pad = if h < 340 then 8 else PAD
     local listW = w - pad * 2
-    -- The list cuts off what lies outside, and a card's border does.
+    -- Room for the frame of a controller's selection, which the list would cut off.
     local inner = listW - BAR - RIM * 2
     local standing = math.floor((inner + GAP) / (STANDING_WIDTH + GAP))
     local stands = standing >= 3 and h >= STANDING_ROOM
@@ -47,18 +47,18 @@ function Panel.measure(width: number, height: number, count: number): Layout
     local listY = top + HEAD + NOTE + 6
     local columns = if stands then math.min(standing, 4) else math.clamp(math.floor((inner + GAP) / (LYING_WIDTH + GAP)), 1, 3)
     local cardW = math.floor((inner - GAP * (columns - 1)) / columns)
-    local side = if stands then cardW - 16 else LYING_HEIGHT - 16
+    local side = if stands then cardW else LYING_HEIGHT
     local cardH = if stands then side + STANDING_TEXT else LYING_HEIGHT
     local cards: { Card } = {}
     for index = 1, count do
         local column, row = (index - 1) % columns, (index - 1) // columns
-        local x, y = if stands then 8 else side + 16, if stands then side + 12 else 6
-        local textW = cardW - x - 8
+        local x, y = if stands then 12 else side + 12, if stands then side + 10 else 6
+        local textW = cardW - x - (if stands then 12 else 8)
         cards[index] = {
             frame = { x = RIM + (cardW + GAP) * column, y = RIM + (cardH + GAP) * row, w = cardW, h = cardH },
-            picture = { x = 8, y = 8, w = side, h = side },
-            name = { x = x, y = y, w = textW, h = 22 },
-            line = { x = x, y = y + 22, w = textW, h = 36 },
+            picture = { x = 0, y = 0, w = side, h = side },
+            name = { x = x, y = y, w = textW, h = 24 },
+            line = { x = x, y = y + 24, w = textW, h = 34 },
             button = { x = x, y = cardH - 44 - 7, w = textW, h = 44 },
         }
     end
@@ -105,6 +105,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
     end
     panel.Parent = gui
     Theme.stylePanel(panel)
+    Theme.styleMistPanel(panel)
 
     local function put(item: GuiObject, rect: Rect)
         item.Position, item.Size = UDim2.fromOffset(rect.x, rect.y), UDim2.fromOffset(rect.w, rect.h)
@@ -155,7 +156,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
     close.TextSize = 26
     local list = Instance.new("ScrollingFrame")
     list.Name, list.BackgroundTransparency, list.BorderSizePixel, list.ScrollBarThickness = "List", 1, 0, 5
-    list.ScrollBarImageColor3 = assert(Theme.color("lilac"), "lilac")
+    list.ScrollBarImageColor3 = assert(Theme.color("lifted"), "lifted")
     list.ScrollingDirection = Enum.ScrollingDirection.Y
     list.Parent = panel
 
@@ -165,31 +166,29 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
     for _, item in items do
         local frame = Instance.new("Frame")
         frame.Name, frame.BorderSizePixel, frame.Visible = item.id, 0, false
-        frame.BackgroundColor3, frame.BackgroundTransparency = assert(Theme.color("panelRaised"), "panelRaised"), 0.15
+        frame.BackgroundColor3, frame.BackgroundTransparency = assert(Theme.color("charcoal"), "charcoal"), 0
         frame.Parent = list
-        Theme.applyCorner(frame, 10)
-        Theme.applyStroke(frame, if item.id == "Vip" then "gold" else "violet", if item.id == "Vip" then 2 else 1)
-        image(frame, "Back", art.cardBack, 10)
+        Theme.applyCorner(frame, 4)
         local picture = Instance.new("Frame")
         picture.Name, picture.BorderSizePixel, picture.BackgroundColor3 = "Picture", 0, Color3.new(1, 1, 1)
         picture.Parent = frame
-        Theme.applyCorner(picture, 8)
+        Theme.applyCorner(picture, 4)
         local shades = Instance.new("UIGradient")
         shades.Color, shades.Rotation = ColorSequence.new(item.core, item.main), 70
         shades.Parent = picture
         local kinds = label(picture, "Kinds", item.kinds, 13, "ivory", true)
         kinds.TextXAlignment = Enum.TextXAlignment.Center
         kinds.Size = UDim2.fromScale(1, 1)
-        kinds.TextStrokeTransparency = 0.4
-        image(picture, "Preview", item.picture, 8)
+        Theme.liftLabel(kinds)
+        image(picture, "Preview", item.picture, 4)
         if item.id == "Vip" then
             local ribbon = image(picture, "Ribbon", art.vipRibbon, 0)
             ribbon.AnchorPoint, ribbon.Position, ribbon.Size = Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.fromScale(0.4, 0.4)
         end
         cards[item.id] = {
             frame = frame, picture = picture,
-            name = label(frame, "Name", item.name, 16, "ivory", true), line = label(frame, "Line", item.line, 13, "silver", false),
-            button = button(frame, "Act", "", "violet", function()
+            name = label(frame, "Name", item.name, 18, if item.id == "Vip" then "gold" else "ivory", true), line = label(frame, "Line", item.line, 13, "silver", false),
+            button = button(frame, "Act", "", if item.id == "Vip" then "ember" else "lilac", function()
                 onPress(item.id)
             end),
         }
