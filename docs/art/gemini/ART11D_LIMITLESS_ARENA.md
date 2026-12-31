@@ -27,3 +27,10 @@
   - **South (`Z=+50`):** Sunken Bell-Vault Gate — triple-stepped pointed gable arch, horizontal lantern slits, twin hanging iron bell alcoves (`S=330` eye-level tris).
   - **East (`X=+50`):** Chained Portcullis Gate — fortress piers, 5 hanging iron teeth, chevron emblem, giant diagonal swept chains (`E=364` eye-level tris).
   - **West (`X=-50`):** Fractured Orrery Gate — ringed door arch, giant 12-seg concentric astrolabe ring (`r=7.4`), broken meridian bar, twin diamond plumb-bobs (`W=312` eye-level tris).
+
+### V4 Connected Geometry Fix (`#8243400071`)
+- Replaced every disconnected bar with continuous overlapping beams grounded at floor/posts/brackets (`limitless_walls`: `2,256/2,800` tris, `r >= 42` clear, inset `<= 1.40` st):
+  - **North:** Continuous 4-seg floor-to-top tapered zig-zag crimson rift (`Y=0..20`) + continuous flanking 3-seg fault scars (`N=212` eye-level tris).
+  - **South:** Gable roof beams meet tightly at apex `(0,17.6)` and rest squarely on posts `(±6,11.4)`; lantern slits mounted on jamb-to-jamb backing bars; bell rods unbroken from lintel (`S=308` eye-level tris).
+  - **East:** Continuous chain core spine + 9 overlapping forged link collars anchored to top (`Y=17.4, Z=±31`) and bottom (`Y=2.2, Z=±9`) brackets (`E=514` eye-level tris).
+  - **West:** Closed 16-seg overlapping astrolabe ring (`ext=0.32`) with 1 deliberate fracture break (`i==2`), anchored to floor plinth (`Y=0..3.8`) & jambs; unbroken meridian bar & plumb-bob rods (`W=384` eye-level tris).

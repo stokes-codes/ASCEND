@@ -104,6 +104,44 @@ class MeshBuilder:
         bot = [_vadd(c, _rot_xyz(p, *rot)) for p in ((-hx,-hy,-hz),(hx,-hy,-hz),(hx,-hy,hz),(-hx,-hy,hz))]
         top = [_vadd(c, _rot_xyz(p, *rot)) for p in ((-hx*tx,hy,-hz*tz),(hx*tx,hy,-hz*tz),(hx*tx,hy,hz*tz),(-hx*tx,hy,hz*tz))]
         self.loft([bot, top], mat_idx=mat_idx)
+    def seg_wall_z(self, x0: float, y0: float, x1: float, y1: float, z_c: float, depth: float, w0: float, w1: float, ext: float = 0.22, mat_idx: int = 0) -> None:
+        """Continuous tapered beam in the XY plane (north/south walls) connecting (x0,y0)->(x1,y1) with overlap."""
+        dx, dy = x1 - x0, y1 - y0
+        ln = math.hypot(dx, dy)
+        if ln < 1e-6: return
+        tx, ty = dx / ln, dy / ln
+        nx, ny = -ty, tx
+        p0x, p0y = x0 - tx * ext, y0 - ty * ext
+        p1x, p1y = x1 + tx * ext, y1 + ty * ext
+        hz = depth * 0.5
+        r0 = [(p0x - nx * w0 * 0.5, p0y - ny * w0 * 0.5, z_c - hz),
+              (p0x + nx * w0 * 0.5, p0y + ny * w0 * 0.5, z_c - hz),
+              (p0x + nx * w0 * 0.5, p0y + ny * w0 * 0.5, z_c + hz),
+              (p0x - nx * w0 * 0.5, p0y - ny * w0 * 0.5, z_c + hz)]
+        r1 = [(p1x - nx * w1 * 0.5, p1y - ny * w1 * 0.5, z_c - hz),
+              (p1x + nx * w1 * 0.5, p1y + ny * w1 * 0.5, z_c - hz),
+              (p1x + nx * w1 * 0.5, p1y + ny * w1 * 0.5, z_c + hz),
+              (p1x - nx * w1 * 0.5, p1y - ny * w1 * 0.5, z_c + hz)]
+        self.loft([r0, r1], mat_idx=mat_idx)
+    def seg_wall_x(self, z0: float, y0: float, z1: float, y1: float, x_c: float, depth: float, w0: float, w1: float, ext: float = 0.22, mat_idx: int = 0) -> None:
+        """Continuous tapered beam in the YZ plane (east/west walls) connecting (z0,y0)->(z1,y1) with overlap."""
+        dz, dy = z1 - z0, y1 - y0
+        ln = math.hypot(dz, dy)
+        if ln < 1e-6: return
+        tz, ty = dz / ln, dy / ln
+        nz, ny = -ty, tz
+        p0z, p0y = z0 - tz * ext, y0 - ty * ext
+        p1z, p1y = z1 + tz * ext, y1 + ty * ext
+        hx = depth * 0.5
+        r0 = [(x_c - hx, p0y - ny * w0 * 0.5, p0z - nz * w0 * 0.5),
+              (x_c + hx, p0y - ny * w0 * 0.5, p0z - nz * w0 * 0.5),
+              (x_c + hx, p0y + ny * w0 * 0.5, p0z + nz * w0 * 0.5),
+              (x_c - hx, p0y + ny * w0 * 0.5, p0z + nz * w0 * 0.5)]
+        r1 = [(x_c - hx, p1y - ny * w1 * 0.5, p1z - nz * w1 * 0.5),
+              (x_c + hx, p1y - ny * w1 * 0.5, p1z - nz * w1 * 0.5),
+              (x_c + hx, p1y + ny * w1 * 0.5, p1z + nz * w1 * 0.5),
+              (x_c - hx, p1y + ny * w1 * 0.5, p1z + nz * w1 * 0.5)]
+        self.loft([r0, r1], mat_idx=mat_idx)
     def bounds(self) -> tuple[list[float], list[float]]:
         return ([round(min(v[i] for v in self.verts), 4) for i in range(3)], [round(max(v[i] for v in self.verts), 4) for i in range(3)])
 
@@ -138,85 +176,96 @@ def build_limitless_walls() -> MeshBuilder:
     # All non-corner protrusions stay strictly <= 1.32 studs inside +-50 (inner >= 48.68 >> 42)
     # =========================================================================
 
-    # 1. NORTH (Z = -50): SHATTERED RIFT GATE (broken open-top splayed jambs, NO flat lintel, zig-zag fault rift)
+    # 1. NORTH (Z = -50): SHATTERED RIFT GATE (continuous floor-to-top tapered zig-zag fault cracks, zero floating bars)
     for sgn in (-1.0, 1.0):
-        # Splayed jagged door jambs curving outward (no connecting top beam!)
-        m.box((sgn * 6.2, 6.2, -49.45), (2.0, 12.4, 1.05), rot=(0.0, 0.0, sgn * 0.08), mat_idx=1)
-        m.box((sgn * 7.2, 14.2, -49.45), (1.7, 5.4, 1.05), rot=(0.0, 0.0, -sgn * 0.16), taper_top=(0.45, 0.8), mat_idx=0)
-        # Flanking diagonal stepped fault scar fissures at eye level (X = +-19, +-31, Y = 4..16)
-        m.box((sgn * 18.5, 7.0, -49.55), (1.2, 6.2, 0.85), rot=(0.0, 0.0, sgn * 0.34), mat_idx=1)
-        m.box((sgn * 20.2, 13.0, -49.55), (0.9, 5.8, 0.80), rot=(0.0, 0.0, -sgn * 0.28), mat_idx=2)
-        m.box((sgn * 30.5, 9.6, -49.55), (2.4, 11.4, 0.88), taper_top=(0.58, 0.9), mat_idx=0)
-        m.box((sgn * 30.5, 9.6, -49.18), (0.48, 8.8, 0.28), mat_idx=2)
-    # Central 3-segment jagged zig-zag crimson fault rift (Y = 3..17.5, NO plain straight bar!)
-    m.box((-0.6, 5.4, -49.55), (0.72, 5.2, 0.72), rot=(0.0, 0.0, -0.22), mat_idx=2)
-    m.box((0.5, 10.2, -49.55), (0.72, 5.4, 0.72), rot=(0.0, 0.0, 0.24), mat_idx=2)
-    m.box((-0.5, 15.0, -49.55), (0.64, 5.0, 0.72), rot=(0.0, 0.0, -0.18), mat_idx=2)
+        # Continuous splayed jambs grounded at Y=0.0 joining upper jagged spire
+        m.seg_wall_z(sgn * 6.0, 0.0, sgn * 6.8, 12.2, -49.45, 1.05, 2.2, 1.7, ext=0.1, mat_idx=1)
+        m.seg_wall_z(sgn * 6.8, 12.2, sgn * 5.8, 17.8, -49.45, 1.05, 1.7, 0.55, ext=0.25, mat_idx=0)
+        # Flanking continuous zig-zag fault scar grounded at Y=0.0 up to Y=18.2
+        m.seg_wall_z(sgn * 18.0, 0.0, sgn * 20.6, 6.4, -49.52, 0.85, 1.45, 0.95, ext=0.15, mat_idx=1)
+        m.seg_wall_z(sgn * 20.6, 6.4, sgn * 17.6, 12.6, -49.52, 0.80, 0.95, 0.65, ext=0.22, mat_idx=2)
+        m.seg_wall_z(sgn * 17.6, 12.6, sgn * 19.8, 18.2, -49.52, 0.78, 0.65, 0.32, ext=0.22, mat_idx=1)
+        # Grounded outer buttress + inset glowing seam (flush on buttress)
+        m.box((sgn * 30.5, 9.5, -49.52), (2.5, 19.0, 0.92), taper_top=(0.58, 0.92), mat_idx=0)
+        m.box((sgn * 30.5, 8.6, -49.04), (0.46, 15.2, 0.24), mat_idx=2)
+    # Central unbroken 4-segment tapered crimson fault rift grounded at Y=0.0..20.0
+    m.seg_wall_z(0.0, 0.0, -1.1, 4.8, -49.54, 0.72, 1.05, 0.78, ext=0.05, mat_idx=2)
+    m.seg_wall_z(-1.1, 4.8, 1.0, 10.2, -49.54, 0.72, 0.78, 0.56, ext=0.24, mat_idx=2)
+    m.seg_wall_z(1.0, 10.2, -0.9, 15.2, -49.54, 0.72, 0.56, 0.42, ext=0.24, mat_idx=2)
+    m.seg_wall_z(-0.9, 15.2, 0.2, 20.0, -49.54, 0.72, 0.42, 0.24, ext=0.20, mat_idx=2)
 
-    # 2. SOUTH (Z = +50): SUNKEN BELL-VAULT GATE (pointed triple-stepped gable arch + twin hanging bell alcoves)
+    # 2. SOUTH (Z = +50): SUNKEN BELL-VAULT GATE (roof beams meet tightly at apex & rest squarely on posts)
     for sx in (-6.0, 6.0):
         m.box((sx, 5.8, 49.45), (2.2, 11.6, 1.05), mat_idx=1)
-    # Pointed triple-stepped gable arch slopes (Y = 11.5..17.8)
-    for sgn in (-1.0, 1.0):
-        m.box((sgn * 3.8, 13.8, 49.45), (5.8, 1.5, 1.05), rot=(0.0, 0.0, -sgn * 0.56), mat_idx=1)
-        m.box((sgn * 1.4, 16.4, 49.45), (3.4, 1.3, 1.05), rot=(0.0, 0.0, -sgn * 0.78), mat_idx=0)
-    m.box((0.0, 17.5, 49.35), (1.4, 1.4, 1.05), rot=(0.0, 0.0, math.pi * 0.25), mat_idx=2)
-    # Twin eye-level horizontal lantern slits (NOT a vertical bar!)
-    m.box((0.0, 5.2, 49.55), (4.6, 0.55, 0.65), mat_idx=2)
-    m.box((0.0, 11.8, 49.55), (3.2, 0.55, 0.65), mat_idx=2)
-    # Flanking twin arched bell-bay relief alcoves with hanging iron bells (X = +-19, Y = 3.5..16.5)
+    # Continuous pointed gable beams resting squarely on posts (+-6.0, 11.4) meeting tightly at apex (0.0, 17.6)
+    m.seg_wall_z(-6.0, 11.4, 0.0, 17.6, 49.45, 1.05, 1.55, 1.35, ext=0.45, mat_idx=1)
+    m.seg_wall_z(6.0, 11.4, 0.0, 17.6, 49.45, 1.05, 1.55, 1.35, ext=0.45, mat_idx=1)
+    m.box((0.0, 17.6, 49.35), (1.7, 1.7, 1.15), rot=(0.0, 0.0, math.pi * 0.25), mat_idx=2)
+    # Twin horizontal lantern slits mounted on recessed backing bar connecting jamb-to-jamb (no floating bars!)
+    m.box((0.0, 5.2, 49.68), (12.0, 0.95, 0.48), mat_idx=0)
+    m.box((0.0, 5.2, 49.42), (6.4, 0.45, 0.26), mat_idx=2)
+    m.box((0.0, 11.6, 49.68), (12.0, 0.95, 0.48), mat_idx=0)
+    m.box((0.0, 11.6, 49.42), (4.6, 0.45, 0.26), mat_idx=2)
+    # Flanking twin bell-bay alcoves grounded at Y=0.0, unbroken rod from lintel into bell
     for sgn in (-1.0, 1.0):
         bx = sgn * 19.5
-        m.box((bx - 3.0, 9.6, 49.48), (1.3, 12.6, 0.98), mat_idx=0)
-        m.box((bx + 3.0, 9.6, 49.48), (1.3, 12.6, 0.98), mat_idx=0)
-        m.box((bx, 15.8, 49.48), (7.6, 1.2, 0.98), mat_idx=1)
-        # Hanging iron bell silhouette at eye level (Y = 7.2..13.2)
-        m.box((bx, 13.6, 49.55), (0.45, 3.2, 0.55), mat_idx=1)
+        m.box((bx - 3.0, 8.0, 49.48), (1.3, 16.0, 0.98), mat_idx=0)
+        m.box((bx + 3.0, 8.0, 49.48), (1.3, 16.0, 0.98), mat_idx=0)
+        m.box((bx, 15.8, 49.48), (7.6, 1.3, 0.98), mat_idx=1)
+        m.box((bx, 13.7, 49.55), (0.50, 4.2, 0.55), mat_idx=1)  # unbroken hanger Y=11.6..15.8
         m.box((bx, 9.8, 49.52), (3.4, 4.4, 0.85), taper_top=(0.54, 0.72), mat_idx=1)
         m.box((bx, 7.6, 49.52), (3.9, 0.55, 0.92), mat_idx=2)
-    # Upper belfry crown
     m.box((0.0, 22.9, 50.8), (7.2, 5.8, 2.4), taper_top=(0.82, 0.85), mat_idx=0)
 
-    # 3. EAST (X = +50): CHAINED PORTCULLIS GATE (fortress piers + 5 iron teeth + diagonal swept chains)
+    # 3. EAST (X = +50): CHAINED PORTCULLIS GATE (continuous linked chains anchored to wall brackets at both ends!)
     for sz in (-6.2, 6.2):
-        m.box((49.45, 7.2, sz), (1.05, 14.4, 2.6), taper_top=(0.95, 0.78), mat_idx=1)
+        m.box((49.45, 7.4, sz), (1.05, 14.8, 2.6), taper_top=(0.95, 0.78), mat_idx=1)
     m.box((49.42, 14.8, 0.0), (1.10, 1.8, 15.4), mat_idx=0)
-    # 5 heavy hanging portcullis grate teeth (Y = 9.4..14.0)
+    # 5 heavy portcullis grate teeth solidly embedded in upper lintel (Y=14.8) & crossbeam (Y=12.4)
     for tz in (-3.6, -1.8, 0.0, 1.8, 3.6):
-        m.box((49.50, 11.7, tz), (0.78, 4.6, 0.62), taper_top=(1.0, 0.45), mat_idx=1)
-    m.box((49.48, 12.6, 0.0), (0.74, 0.55, 10.6), mat_idx=1)
-    # Forged glowing chevron emblem above portcullis (Y = 15.6..18.0)
-    m.box((49.42, 16.9, -1.4), (0.68, 0.55, 3.2), rot=(0.52, 0.0, 0.0), mat_idx=2)
-    m.box((49.42, 16.9, 1.4), (0.68, 0.55, 3.2), rot=(-0.52, 0.0, 0.0), mat_idx=2)
-    # Flanking diagonal sculpted iron chains sweeping down across eye level (Z = +-32..+-11, Y = 4.5..17.2)
+        m.box((49.50, 12.1, tz), (0.78, 5.4, 0.62), taper_top=(1.0, 0.45), mat_idx=1)
+    m.box((49.48, 12.4, 0.0), (0.76, 0.65, 11.4), mat_idx=1)
+    # Continuous connected chevron emblem resting on lintel Y=15.5
+    m.seg_wall_x(-2.8, 15.5, 0.0, 18.0, 49.42, 0.65, 0.62, 0.56, ext=0.20, mat_idx=2)
+    m.seg_wall_x(2.8, 15.5, 0.0, 18.0, 49.42, 0.65, 0.62, 0.56, ext=0.20, mat_idx=2)
+    # Unbroken continuous heavy chains anchored top (Y=17.4, Z=+-31) -> bottom pier (Y=4.0, Z=+-9.0), ZERO gaps!
     for sgn in (-1.0, 1.0):
-        for i in range(5):
-            t = i / 4.0
-            cz = sgn * (31.0 - t * 20.0)
-            cy = 16.6 - t * 11.4
-            m.box((49.55, cy, cz), (0.68, 1.55, 3.2), rot=(sgn * 0.52, 0.0, 0.0), mat_idx=1 if i % 2 == 0 else 0)
-            if i == 2:
-                m.box((49.30, cy, cz), (0.38, 0.85, 1.4), rot=(sgn * 0.52, 0.0, 0.0), mat_idx=2)
+        # Solid top & bottom anchor piers grounded/mounted cleanly
+        m.box((49.42, 17.4, sgn * 31.0), (1.05, 2.0, 2.2), mat_idx=1)
+        m.box((49.42, 2.2, sgn * 9.0), (1.05, 4.4, 2.0), mat_idx=1)
+        # Continuous core chain spine + overlapping alternating perpendicular forged link collars
+        m.seg_wall_x(sgn * 31.0, 17.4, sgn * 9.0, 4.0, 49.48, 0.48, 0.68, 0.68, ext=0.25, mat_idx=0)
+        for i in range(9):
+            t = i / 8.0
+            cz = sgn * (31.0 - t * 22.0)
+            cy = 17.4 - t * 13.4
+            sz_y, sz_z = (1.15, 2.2) if i % 2 == 0 else (1.55, 1.65)
+            m.box((49.42, cy, cz), (0.76, sz_y, sz_z), rot=(sgn * 0.54, 0.0, 0.0), mat_idx=2 if i == 4 else 1)
     m.box((50.8, 23.0, 0.0), (2.4, 6.0, 3.8), taper_top=(0.45, 0.35), mat_idx=1)
 
-    # 4. WEST (X = -50): FRACTURED ORRERY GATE (ringed door arch + giant 12-seg astrolabe ring + diamond plumb-bobs)
+    # 4. WEST (X = -50): FRACTURED ORRERY GATE (closed 16-seg overlapping ring w/ 1 deliberate break + grounded plinth!)
     for sz in (-6.0, 6.0):
-        m.box((-49.45, 5.6, sz), (1.05, 11.2, 1.9), mat_idx=1)
-    # Concentric 12-segment stone/brass astrolabe ring spanning Y = 3..18 centered at (Z=0, Y=10.5)
+        m.box((-49.45, 5.8, sz), (1.05, 11.6, 1.9), mat_idx=1)
+    # Bottom anchor plinth connecting floor Y=0.0 up into ring bottom (Y=3.1)
+    m.box((-49.46, 1.9, 0.0), (1.05, 3.8, 5.4), mat_idx=1)
     ring_r = 7.4
-    for i in range(12):
-        ang = i * (2.0 * math.pi / 12.0)
-        rz = ring_r * math.cos(ang)
-        ry = 10.5 + ring_r * math.sin(ang)
-        m.box((-49.46, ry, rz), (0.94, 0.92, 4.15), rot=(ang + math.pi * 0.5, 0.0, 0.0), mat_idx=2 if i % 3 == 0 else 1)
-    # Broken diagonal meridian bar across ring (clear above door floor at Y=7..16)
-    m.box((-49.52, 11.2, 0.0), (0.68, 10.2, 0.72), rot=(0.68, 0.0, 0.0), mat_idx=0)
-    # Twin flanking giant diamond plumb-bobs (Z = +-21, Y = 4.5..16.5)
+    segs = 16
+    for i in range(segs):
+        if i == 2: continue  # EXACTLY ONE clear deliberate fracture break at upper-right!
+        a0 = i * (2.0 * math.pi / segs)
+        a1 = (i + 1) * (2.0 * math.pi / segs)
+        z0, y0 = ring_r * math.cos(a0), 10.5 + ring_r * math.sin(a0)
+        z1, y1 = ring_r * math.cos(a1), 10.5 + ring_r * math.sin(a1)
+        m.seg_wall_x(z0, y0, z1, y1, -49.46, 0.92, 0.96, 0.96, ext=0.32, mat_idx=2 if i % 4 == 0 else 1)
+    # Connected diagonal meridian bar spanning across ring interior (ends anchored into ring rim)
+    m.seg_wall_x(-5.4, 5.8, 5.4, 15.2, -49.54, 0.64, 0.72, 0.72, ext=0.35, mat_idx=0)
+    # Twin flanking diamond plumb-bobs anchored continuously from wall top bracket (Y=18.2) down to diamond
     for sgn in (-1.0, 1.0):
         pz = sgn * 21.5
-        m.box((-49.52, 13.8, pz), (0.62, 5.6, 0.62), mat_idx=1)
+        m.box((-49.46, 18.0, pz), (1.02, 1.2, 2.2), mat_idx=1)
+        m.box((-49.52, 13.8, pz), (0.62, 8.8, 0.62), mat_idx=1)  # unbroken rod Y=9.4..18.2
         m.box((-49.46, 8.2, pz), (0.86, 4.0, 4.0), rot=(math.pi * 0.25, 0.0, 0.0), mat_idx=0)
-        m.box((-49.30, 8.2, pz), (0.46, 1.9, 1.9), rot=(math.pi * 0.25, 0.0, 0.0), mat_idx=2)
+        m.box((-49.26, 8.2, pz), (0.42, 1.9, 1.9), rot=(math.pi * 0.25, 0.0, 0.0), mat_idx=2)
     for sgn, h in ((-1.0, 5.4), (1.0, 4.4)):
         m.box((-50.8, 20.0 + h * 0.5, sgn * 3.0), (2.3, h, 3.4), rot=(sgn * 0.14, 0.0, 0.0), taper_top=(0.7, 0.55), mat_idx=0)
 
@@ -281,7 +330,7 @@ def build_high_broken_crown() -> MeshBuilder:
 
 ASSETS: list[dict[str, Any]] = [
     {"id": "limitless_floor", "tier": "Baseline", "solid": True, "builder": build_limitless_floor, "triCap": 32},
-    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 2400},
+    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 2800},
     {"id": "limitless_spawn_rings", "tier": "Baseline", "solid": False, "builder": build_spawn_rings, "triCap": 1400},
     {"id": "limitless_high_wall_relief", "tier": "HighOnly", "solid": False, "builder": build_high_wall_relief, "triCap": 120},
     {"id": "limitless_high_sconce_brazier", "tier": "HighOnly", "solid": False, "builder": build_high_sconce_brazier, "triCap": 80},
