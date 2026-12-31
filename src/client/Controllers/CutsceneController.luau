@@ -618,7 +618,8 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     local function once(name: string, enter: () -> ())
         if not seen[name] then
             seen[name] = true
-            task.spawn(enter)
+            -- After everybody has heard the same news: a chest that opens gives the camera back first.
+            task.defer(enter)
         end
     end
 

@@ -250,6 +250,10 @@ local function new(onEnter: (() -> ())?)
             or not playerGui or not veil or not veil:IsA("BasePart") then
             return
         end
+        -- First of all: whatever else has the camera or hides the HUD gives them back, before both are remembered here.
+        if onEnter then
+            onEnter()
+        end
         local reduced = Theme.reducedMotionEnabled()
         local fades: { Fade } = {}
         for _, part in character:GetDescendants() do
@@ -307,9 +311,6 @@ local function new(onEnter: (() -> ())?)
         end
         if not reduced then
             camera.CameraType = Enum.CameraType.Scriptable
-        end
-        if onEnter then
-            onEnter()
         end
         -- Right after the game has read the player's keys.
         RunService:BindToRenderStep(WALK, Enum.RenderPriority.Input.Value + 1, walk)

@@ -315,17 +315,22 @@ local function new()
         end
     end
 
+    -- The shop, a chest that opens and the settings make way for a fight or a gate.
+    local function makeWay()
+        if opening then
+            opening.finish()
+        end
+        if settings then
+            settings.close()
+        end
+        close()
+    end
+
     local function onRun(run: any)
         -- A fight never waits for a menu. Between two waves of Limitless there is none.
         local isBreak = player:GetAttribute("WaveBreak") == true and type(run) == "table" and type(run.enemies) == "table" and #run.enemies == 0
         if type(run) == "table" and (run.phase == "Combat" or run.phase == "Boss") and not isBreak then
-            if opening then
-                opening.finish()
-            end
-            if settings then
-                settings.close()
-            end
-            close()
+            makeWay()
         end
         local between = type(run) == "table" and type(run.floor) == "number" and UIState.betweenFloors(run.phase, run.returnsAt) and run.floor < UIState.LAST_FLOOR
         view.nextFloor = if between then run.floor + 1 else nil
@@ -494,6 +499,7 @@ local function new()
     }
     return {
         shop = shop,
+        makeWay = makeWay,
         init = function() end,
         start = function()
             task.spawn(connect)

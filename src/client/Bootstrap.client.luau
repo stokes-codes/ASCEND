@@ -67,7 +67,11 @@ local audio = AudioController.new()
 combat.setOnAction(audio.act)
 local cutscene = CutsceneController.new(combat.arise, combat.settle)
 local floors = FloorController.new()
-local gates = GateController.new(audio.enterPortal)
+local gates = GateController.new(function()
+    -- In a team the others can leave while this player still watches a chest open.
+    gear.makeWay()
+    audio.enterPortal()
+end)
 local tutorial = TutorialController.new()
 local ending = EndingController.new(cutscene.playEnding)
 
