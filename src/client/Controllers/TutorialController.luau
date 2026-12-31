@@ -27,7 +27,7 @@ local TINT_SECONDS = 0.25
 local SKIP_KEY = Enum.KeyCode.DPadDown
 
 type Card = {
-    skip: TextButton, panel: Frame,
+    skip: TextLabel, panel: Frame,
     gui: ScreenGui, scale: UIScale, key: TextLabel, text: TextLabel, note: TextLabel, bar: Frame, fill: Frame,
 }
 
@@ -99,18 +99,32 @@ local function buildCard(onSkip: () -> ()): Card
     skip.Position = UDim2.new(0.5, 0, 1, 4)
     skip.Size = UDim2.fromOffset(180, 44)
     skip.BackgroundTransparency = 1
-    skip.Text = "Skip tips"
-    skip.Font = Enum.Font.BuilderSansMedium
-    skip.TextSize = 16
-    skip.TextColor3 = ink("silver")
-    skip.TextStrokeTransparency = 0.6
+    skip.Text = ""
+    -- On its own dark ground: the monster and its name are often right behind it.
+    local skipText = Instance.new("TextLabel")
+    skipText.Name = "Label"
+    skipText.AnchorPoint = Vector2.new(0.5, 0)
+    skipText.Position = UDim2.fromScale(0.5, 0)
+    skipText.Size = UDim2.fromOffset(0, 28)
+    skipText.AutomaticSize = Enum.AutomaticSize.X
+    skipText.BackgroundColor3 = panel.BackgroundColor3
+    skipText.BackgroundTransparency = panel.BackgroundTransparency
+    skipText.BorderSizePixel = 0
+    skipText.Text = "Skip tips"
+    skipText.Font = Enum.Font.BuilderSansMedium
+    skipText.TextSize = 16
+    skipText.TextColor3 = ink("silver")
+    local skipPadding = Instance.new("UIPadding")
+    skipPadding.PaddingLeft, skipPadding.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
+    skipPadding.Parent = skipText
+    skipText.Parent = skip
     skip.Selectable = false
     skip.Activated:Connect(function()
         onSkip()
     end)
     skip.Parent = panel
     gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-    return { skip = skip, panel = panel, gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
+    return { skip = skipText, panel = panel, gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
 end
 
 local function getTint(): ColorCorrectionEffect
