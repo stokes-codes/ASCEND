@@ -99,8 +99,15 @@ type Senses = {
 }
 -- Helpers that are marked on the floor and not there yet.
 type Coming = { archetypeId: string, points: { vector }, at: number }
+-- `room` is shared by the encounters of a team, one for every player. `strength` is how many players a boss stands against.
+export type Options = { room: string?, strength: number? }
+-- What is left of an encounter whose player is gone, until they are back.
+type Away = { since: number, enemies: { { archetypeId: string, health: number, maxHealth: number } } }
 type Encounter = {
     id: string,
+    room: string,
+    strength: number,
+    away: Away?,
     floor: number,
     waves: { Tuning.Wave },
     wavesSpawned: number,
@@ -116,6 +123,8 @@ type Encounter = {
     random: (min: number, max: number) -> number,
 }
 
+-- Two bodies closer than this come up inside each other.
+local BODY_SPACE = 4
 local DEFAULT_KIND = "HollowStalker"
 
 -- Park-Miller generator, so a seed replays the same fight here and in Studio.
@@ -163,6 +172,47 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         world.chase(enemyId, position, speed * share * (if rally then rally.speed else 1))
     end
 
+    local function inRoom(room: string): { Encounter }
+        local found: { Encounter } = {}
+        for _, encounter in encounters do
+            if encounter.room == room then
+                table.insert(found, encounter)
+            end
+        end
+        -- Always in the same order, so a snapshot only changes when an enemy does.
+        table.sort(found, function(a, b)
+            return a.id < b.id
+        end)
+        return found
+    end
+
+    -- The numbers of the points a wave may use. In a team, those where another part's enemy stands only if there are too few.
+    local function freePoints(encounter: Encounter, points: { vector }, wanted: number): { number }
+        local free: { number }, held: { number } = {}, {}
+        local others: { vector } = {}
+        for _, other in inRoom(encounter.room) do
+            for _, enemy in if other ~= encounter then other.enemies else {} do
+                local pose = world.getPose(enemy.id)
+                if pose then
+                    table.insert(others, pose.position)
+                end
+            end
+        end
+        for number, point in points do
+            local isFree = true
+            for _, at in others do
+                if vector.magnitude((at - point) * vector.create(1, 0, 1)) < BODY_SPACE then
+                    isFree = false
+                end
+            end
+            table.insert(if isFree then free else held, number)
+        end
+        while #free < wanted and #held > 0 do
+            table.insert(free, table.remove(held, 1) :: number)
+        end
+        return free
+    end
+
     -- Prefers an unused point away from the player, else the unused point farthest from them.
     -- `free` holds the numbers of the unused points, and `places` those this enemy may take.
     local function takeSpawnPoint(encounter: Encounter, points: { vector }, free: { number }, places: { number }?): vector
@@ -192,7 +242,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
 
     local function addEnemy(encounter: Encounter, archetypeId: string, point: vector, share: number?)
         local kind = Kinds[archetypeId]
-        local health = math.round(kind.maxHealth(encounter.floor) * (share or 1))
+        local health = math.round(kind.maxHealth(encounter.floor) * (share or 1)) * (if kind.isBoss then encounter.strength else 1)
         encounter.enemiesSpawned += 1
         local id = `{encounter.id}:{encounter.enemiesSpawned}`
         world.spawnBody(id, archetypeId, point)
@@ -210,11 +260,13 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
     local function spawnWave(encounter: Encounter)
         encounter.wavesSpawned += 1
         local points = world.getSpawnPoints(encounter.id, encounter.floor)
-        local free: { number } = {}
-        for number in points do
-            table.insert(free, number)
-        end
         local wave = encounter.waves[encounter.wavesSpawned]
+        local slots: { Tuning.Slot } = wave.slots or {}
+        local hasPlaces = false
+        for _, slot in slots do
+            hasPlaces = hasPlaces or slot.places ~= nil
+        end
+        local free = freePoints(encounter, points, if hasPlaces then #points else wave.count)
         encounter.senses.pressure = wave.pressure or encounter.senses.pressure
         for index = 1, wave.count do
             local slot = if wave.slots then wave.slots[index] else nil
@@ -254,7 +306,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
                 table.insert(free, number)
             end
         end
-        local wanted = math.min(count, Summon.most - alive, #free)
+        local wanted = math.min(count * encounter.strength, Summon.most * encounter.strength - alive, #free)
         if wanted <= 0 then
             return
         end
@@ -523,19 +575,23 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
     end
 
     -- C19: CombatService's access to enemies. Internal to the gameplay folders.
-    local function getTargets(encounterId: string): { CombatService.Target }
+    -- Everybody in a room can hit every enemy in it.
+    local function getTargets(room: string): { CombatService.Target }
         local targets: { CombatService.Target } = {}
-        local encounter = encounters[encounterId]
-        if not encounter then
-            return targets
-        end
-        for _, enemy in encounter.enemies do
-            local pose = world.getPose(enemy.id)
-            if pose then
-                table.insert(targets, { id = enemy.id, position = pose.position })
+        for _, encounter in inRoom(room) do
+            for _, enemy in encounter.enemies do
+                local pose = world.getPose(enemy.id)
+                if pose then
+                    table.insert(targets, { id = enemy.id, position = pose.position })
+                end
             end
         end
         return targets
+    end
+
+    -- A boss changes its phase at a share of its own health, not of the team's.
+    local function tellHealth(encounter: Encounter, enemy: Enemy)
+        enemy.kind.damaged(enemy.brain, if enemy.kind.isBoss then enemy.health / encounter.strength else enemy.health)
     end
 
     local function damage(enemyId: string, amount: number, from: vector?): "Hit" | "Killed" | "Gone"
@@ -550,7 +606,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         share *= if enemy.bond then enemy.bond.share else 1
         enemy.health = math.max(0, enemy.health - (if share == 1 then amount else math.round(amount * share)))
         if enemy.health > 0 then
-            enemy.kind.damaged(enemy.brain, enemy.health)
+            tellHealth(encounter, enemy)
             return "Hit"
         end
         kill(encounter, enemyId)
@@ -582,7 +638,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
     local combatAccess: CombatService.Enemies = { getTargets = getTargets, damage = damage, stagger = stagger, slow = slow }
     local service = { Enemies = combatAccess }
 
-    function service.SpawnEncounter(encounterId: string, floor: number, seed: number): CombatService.Result
+    function service.SpawnEncounter(encounterId: string, floor: number, seed: number, options: Options?): CombatService.Result
         if type(encounterId) ~= "string" or encounterId == "" or type(floor) ~= "number" then
             return { ok = false, reason = "Invalid" }
         elseif type(seed) ~= "number" or not (math.abs(seed) < math.huge) then
@@ -613,6 +669,9 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local random = seededRandom(math.floor(seed))
         local encounter: Encounter = {
             id = encounterId,
+            room = if options and options.room then options.room else encounterId,
+            strength = if options and options.strength then options.strength else 1,
+            away = nil,
             floor = floor,
             waves = authored.waves,
             wavesSpawned = 0,
@@ -644,26 +703,87 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         encounter.enemies = {}
     end
 
+    -- A player of this room fell or came back. A boss keeps the share of its health that it had.
+    function service.SetStrength(encounterId: string, strength: number)
+        local encounter = encounters[encounterId]
+        if not encounter or strength < 1 or strength == encounter.strength then
+            return
+        end
+        local by = strength / encounter.strength
+        encounter.strength = strength
+        local away = encounter.away
+        for _, held in if away then away.enemies else {} do
+            if Kinds[held.archetypeId].isBoss then
+                held.maxHealth, held.health = math.round(held.maxHealth * by), math.max(1, math.round(held.health * by))
+            end
+        end
+        for _, enemy in encounter.enemies do
+            if enemy.kind.isBoss then
+                enemy.maxHealth, enemy.health = math.round(enemy.maxHealth * by), math.max(1, math.round(enemy.health * by))
+                tellHealth(encounter, enemy)
+            end
+        end
+    end
+
+    -- The player of this encounter is gone. So is everything that came for them, without a clear signal.
+    function service.Withdraw(encounterId: string)
+        local encounter = encounters[encounterId]
+        if not encounter or encounter.away then
+            return
+        end
+        local away: Away = { since = world.now(), enemies = {} }
+        dropComing(encounter)
+        for _, enemy in encounter.enemies do
+            table.insert(away.enemies, { archetypeId = enemy.archetypeId, health = enemy.health, maxHealth = enemy.maxHealth })
+            encounterOf[enemy.id] = nil
+            world.removeBody(enemy.id, false)
+        end
+        encounter.enemies = {}
+        encounter.away = away
+    end
+
+    -- They are back, and so is what was left of it.
+    function service.Return(encounterId: string)
+        local encounter = encounters[encounterId]
+        local away = if encounter then encounter.away else nil
+        if not encounter or not away then
+            return
+        end
+        encounter.away = nil
+        encounter.startedAt += world.now() - away.since
+        local points = world.getSpawnPoints(encounter.id, encounter.floor)
+        local free = freePoints(encounter, points, #away.enemies)
+        for _, held in away.enemies do
+            if #free == 0 then
+                free = freePoints(encounter, points, #points)
+            end
+            addEnemy(encounter, held.archetypeId, takeSpawnPoint(encounter, points, free))
+            local enemy = encounter.enemies[#encounter.enemies]
+            enemy.health, enemy.maxHealth = held.health, held.maxHealth
+            if held.health < held.maxHealth then
+                tellHealth(encounter, enemy)
+            end
+        end
+    end
+
     function service.GetAliveCount(encounterId: string): number
         local encounter = encounters[encounterId]
         return if encounter then #encounter.enemies else 0
     end
 
-    -- Living enemies for RunChanged.enemies (C09).
-    function service.GetSnapshots(encounterId: string): { Snapshot }
+    -- Living enemies of a whole room for RunChanged.enemies (C09).
+    function service.GetSnapshots(room: string): { Snapshot }
         local snapshots: { Snapshot } = {}
-        local encounter = encounters[encounterId]
-        if not encounter then
-            return snapshots
-        end
-        for _, enemy in encounter.enemies do
-            table.insert(snapshots, {
-                enemyId = enemy.id,
-                archetypeId = enemy.archetypeId,
-                health = enemy.health,
-                maxHealth = enemy.maxHealth,
-                isBoss = enemy.kind.isBoss,
-            })
+        for _, encounter in inRoom(room) do
+            for _, enemy in encounter.enemies do
+                table.insert(snapshots, {
+                    enemyId = enemy.id,
+                    archetypeId = enemy.archetypeId,
+                    health = enemy.health,
+                    maxHealth = enemy.maxHealth,
+                    isBoss = enemy.kind.isBoss,
+                })
+            end
         end
         return snapshots
     end
@@ -671,7 +791,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
     function service.Step()
         local now = world.now()
         for id, encounter in table.clone(encounters) do
-            if encounters[id] == encounter then
+            if encounters[id] == encounter and not encounter.away then
                 stepEncounter(encounter, now)
             end
         end

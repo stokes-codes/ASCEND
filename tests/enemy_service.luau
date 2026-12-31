@@ -939,6 +939,135 @@ test("a Stalker that is safe to hit bends forward with a dim chest and no arm gl
     equal(StalkerPose.StalkerLunge.chestScale < StalkerPose.Idle.chestScale, true, "lunge pulls the chest glow tight")
 end)
 
+-- Teams. Joshua, 2026-12-30: twice, three and four times the enemies, and a dead player's part goes "as if they were never
+-- there". Every player brings one encounter of their own into the same room; a boss is one enemy with a part for everybody.
+local function ids(snapshots: { any }): string
+    local list = {}
+    for _, snapshot in snapshots do
+        table.insert(list, snapshot.enemyId)
+    end
+    table.sort(list)
+    return table.concat(list, " ")
+end
+test("encounters of one room are hit and shown together, and cleared one by one", function()
+    local a = arena()
+    equal(a.service.SpawnEncounter("room", 1, 7).ok, true)
+    local alone = #a.service.GetSnapshots("room")
+    equal(a.service.SpawnEncounter("room#2", 1, 8, { room = "room" }).ok, true)
+    equal(#a.service.GetSnapshots("room"), alone * 2, "twice the enemies")
+    equal(#a.service.Enemies.getTargets("room"), alone * 2)
+    equal(#a.service.GetSnapshots("room#2"), 0, "a part is not a room")
+    equal(a.service.GetAliveCount("room#2"), alone)
+    a.service.ClearEncounter("room")
+    equal(#a.service.GetSnapshots("room"), alone)
+    a.service.ClearEncounter("room#2")
+    equal(#a.service.GetSnapshots("room"), 0)
+    equal(next(a.bodies), nil)
+end)
+test("two parts of a room do not come up in the same place", function()
+    local points = {}
+    for number = 1, 8 do
+        points[number] = vector.create(number * 20, 0, -60)
+    end
+    for seed = 1, 30 do
+        local a = arena({ points = points })
+        for part = 1, 4 do
+            equal(a.service.SpawnEncounter("room#" .. part, 1, seed * 10 + part, { room = "room" }).ok, true)
+        end
+        local used: { [number]: boolean } = {}
+        for _, body in a.bodies do
+            equal(used[body.position.x], nil, `seed {seed} point`)
+            used[body.position.x] = true
+        end
+    end
+end)
+test("a boss has a part of its health for every player and loses it with them", function()
+    local function boss(strength: number?): any
+        local a = arena()
+        equal(a.service.SpawnEncounter("room", 25, 7, { strength = strength }).ok, true)
+        return a
+    end
+    local one = boss(nil).service.GetSnapshots("room")[1]
+    for strength = 2, 4 do
+        local shown = boss(strength).service.GetSnapshots("room")
+        equal(#shown, 1, "one boss")
+        equal(shown[1].maxHealth, one.maxHealth * strength)
+        equal(shown[1].health, one.maxHealth * strength)
+    end
+    local a = boss(4)
+    local id = a.service.GetSnapshots("room")[1].enemyId
+    equal(a.service.Enemies.damage(id, one.maxHealth * 2), "Hit")
+    -- Some bosses soften a blow, so only the share that is left can be compared.
+    local left = a.service.GetSnapshots("room")[1].health / (one.maxHealth * 4)
+    between(left, 0.4, 0.95, "share left")
+    a.service.SetStrength("room", 3)
+    local after = a.service.GetSnapshots("room")[1]
+    equal(after.maxHealth, one.maxHealth * 3)
+    between(after.health / after.maxHealth, left - 0.001, left + 0.001, "the same share of it is left")
+    a.service.SetStrength("room", 4)
+    between(a.service.GetSnapshots("room")[1].health / (one.maxHealth * 4), left - 0.001, left + 0.001, "and it is back with them")
+    -- The Sentinel takes a blow in full, but only once it has risen.
+    local s = arena()
+    s.service.SpawnEncounter("room", 5, 7, { strength = 4 })
+    s.run(s.now + 5.2)
+    local full = s.service.GetSnapshots("room")[1]
+    s.service.Enemies.damage(full.enemyId, full.maxHealth - 1)
+    equal(s.service.GetSnapshots("room")[1].health, 1)
+    s.service.SetStrength("room", 1)
+    equal(s.service.GetSnapshots("room")[1].health, 1, "leaving never kills it")
+    equal(#a.clears, 0)
+end)
+test("ordinary enemies keep their health whatever the size of the team", function()
+    local a, b = arena(), arena()
+    a.service.SpawnEncounter("room", 1, 7)
+    b.service.SpawnEncounter("room", 1, 7, { strength = 4 })
+    b.service.SetStrength("room", 2)
+    equal(b.service.GetSnapshots("room")[1].maxHealth, a.service.GetSnapshots("room")[1].maxHealth)
+end)
+test("a part that is withdrawn is gone, does nothing, and comes back as it was", function()
+    local a = arena()
+    a.service.SpawnEncounter("room", 1, 7)
+    a.service.SpawnEncounter("room#2", 1, 8, { room = "room" })
+    local alone = a.service.GetAliveCount("room")
+    local hurt = a.ids[alone + 1]
+    a.service.Enemies.damage(hurt, 25)
+    a.service.Withdraw("room#2")
+    a.service.Withdraw("room#2")
+    equal(#a.service.GetSnapshots("room"), alone, "as if they were never there")
+    equal(a.bodies[hurt], nil)
+    equal(a.service.Enemies.damage(hurt, 5), "Gone")
+    a.run(a.now + 30)
+    equal(#a.clears, 0, "gone is not beaten")
+    for _, tell in a.tells do
+        equal(tell.encounterId, "room")
+    end
+    local count = #a.service.GetSnapshots("room")
+    a.service.Return("room#2")
+    a.service.Return("room#2")
+    equal(#a.service.GetSnapshots("room"), count + alone)
+    local missing = 0
+    for index, snapshot in a.service.GetSnapshots("room") do
+        if index > count then
+            missing += snapshot.maxHealth - snapshot.health
+        end
+    end
+    equal(missing, 25, "health is kept")
+    local before = a.service.GetAliveCount("room#2")
+    a.run(a.now + 1)
+    equal(a.service.GetAliveCount("room#2"), before, "the time away does not call the next wave")
+end)
+test("clearing a withdrawn part forgets it", function()
+    local a = arena()
+    a.service.SpawnEncounter("room", 1, 7)
+    a.service.Withdraw("room")
+    a.service.ClearEncounter("room")
+    a.service.Return("room")
+    equal(#a.service.GetSnapshots("room"), 0)
+    equal(next(a.bodies), nil)
+    a.service.Withdraw("nothing")
+    a.service.SetStrength("nothing", 2)
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} enemy checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end
