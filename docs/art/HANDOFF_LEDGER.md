@@ -34,3 +34,26 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 - Continue from this lobby C branch. Do not rebuild concepts A or B.
 - Arena V7 remains on PR #205.
 - Ask Claude to check the models against `Bastion.luau` before any upload.
+
+## Session 2026-12-31 — ART-12C detail pass
+
+| Field | Value |
+| --- | --- |
+| Owner assignment | Joshua approved a detail pass on lobby C / PR [#207](https://github.com/stokes-codes/ASCEND/pull/207) |
+| Working branch | `cursor/lobby-c-bastion-a888` |
+| Exclusive files | same ART-12C set as the first lobby C session |
+
+### What changed
+- Finished kit now has masonry, varied merlons, banners, bay brazier/crystal detail, carved lectern/stele, shop awning and wares, sculpted knights, a bell, cliff rocks beyond the parapet, a taller vista tower, and a flat floor texture with tiles and worn paths.
+- Unique finished triangles: 30008. Placed scene with two dummies: 30176.
+- Re-rendered the five eye-height views and added `overview.png`.
+- Validator now requires the finished kit to stay between 30000 and 60000 triangles, and allows parapet cliff rocks to drop below the old -0.55 sink limit.
+
+### What did not change
+- Concept C / `Bastion.luau` anchors and placements.
+- `lobby_collisions.json` gameplay boxes.
+- No merge, upload, spend, or Issue #7 post.
+
+### Tests
+- Performed: `python3 tests/check_art12c.py`; Python GLB export; Blender 5.2.6 renders of the five eye-height views and one overview.
+- Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.

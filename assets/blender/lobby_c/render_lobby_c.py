@@ -104,6 +104,7 @@ def render_views(out_dir: Path) -> None:
         "gate_limitless": ((40.0, 5.0, 2.0), (40.0, 10.0, -28.0)),
         "shop": ((-28.0, 5.0, 36.0), (-52.0, 4.0, 24.0)),
         "back_to_spawn": ((0.0, 5.0, -16.0), (0.0, 5.0, 36.0)),
+        "overview": ((0.0, 38.0, 68.0), (0.0, 6.0, -18.0)),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, (eye, target) in views.items():

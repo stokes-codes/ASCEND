@@ -178,7 +178,8 @@ def check_dir(folder: Path, finished: bool) -> int:
         elif asset != "vista_tower":
             if mins[1] > 0.02:
                 fail(f"{asset}: floats, min Y={mins[1]}")
-            if mins[1] < -0.55:
+            sink_limit = -8.0 if asset == "terrace_parapet" else -0.55
+            if mins[1] < sink_limit:
                 fail(f"{asset}: sinks too far, min Y={mins[1]}")
         if asset.startswith("tower_bay_") or asset.startswith("limitless_bay_"):
             # Pad is the lowest disc; count glow clusters for 1/2/3/4.
@@ -237,6 +238,8 @@ def check_dir(folder: Path, finished: bool) -> int:
                     fail(f"{asset}: texture {img.get('name')} is {w}x{h}")
     if total > 60000:
         fail(f"triangle total {total} exceeds 60000")
+    if finished and total < 30000:
+        fail(f"finished triangle total {total} is below the 30000 detail-pass floor")
     return total
 
 

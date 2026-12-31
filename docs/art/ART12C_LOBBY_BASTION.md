@@ -4,7 +4,7 @@
 - **Owner pick:** Joshua Stokes confirmed lobby **C: Cliffside Bastion** on 2026-12-31
 - **Base:** PR [#204](https://github.com/stokes-codes/ASCEND/pull/204) `f3f8f9d`
 - **Server layout:** Claude `src/shared/Bastion.luau` on `feature/floor-mix` / draft PR [#177](https://github.com/stokes-codes/ASCEND/pull/177)
-- **Status:** Gray blockout and finished GLBs for a private feedback playtest. No merge, upload, or spend.
+- **Status:** Detail pass on the finished kit after Joshua's approval. No merge, upload, or spend.
 
 North is `-Z`. Footprint `144 × 100`. Anchors stay on the concept C 4-stud table and match `Bastion.luau`. No gameplay anchor was moved.
 
@@ -38,8 +38,12 @@ Collision boxes: `assets/blender/lobby_c/lobby_collisions.json` (`center`, `size
 1. `Bastion.luau` uses `GATE_HALF = 4` (8-stud trigger). Art openings are 10 wide so the doorway rule is met. Claude may widen the trigger later if he wants it to match the mesh.
 2. Dummy, statue, and vista placements are art offsets around the existing extras anchors.
 
+## Detail pass
+
+Finished models add masonry and trim, varied merlons, banners, bay braziers and crystals, carved info pieces, a shop awning with wares, sculpted knights, a bell, cliff rocks beyond the parapet, a taller vista tower, and a flat `Y=0` floor texture with tiles and worn paths. Collision boxes were not changed. Unique finished triangles: 30008.
+
 ## Checks
 
 - `python3 tests/check_art12c.py`
-- Blender 5.2.6 eye-height renders in `assets/blender/lobby_c/renders/finished/`
+- Blender 5.2.6 eye-height renders and one overview in `assets/blender/lobby_c/renders/finished/`
 - Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload

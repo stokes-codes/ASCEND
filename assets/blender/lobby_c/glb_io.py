@@ -58,9 +58,22 @@ class Mesh:
         b: tuple[float, float, float],
         c: tuple[float, float, float],
         d: tuple[float, float, float],
+        uv_scale: float = 0.18,
     ) -> None:
-        self.add_tri(a, b, c, ((0.0, 0.0), (1.0, 0.0), (1.0, 1.0)))
-        self.add_tri(a, c, d, ((0.0, 0.0), (1.0, 1.0), (0.0, 1.0)))
+        pts = (a, b, c, d)
+        nx = abs((b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]))
+        ny = abs((b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]))
+        nz = abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+        uvs = []
+        for p in pts:
+            if ny >= nx and ny >= nz:
+                uvs.append((p[0] * uv_scale, p[2] * uv_scale))
+            elif nx >= nz:
+                uvs.append((p[2] * uv_scale, p[1] * uv_scale))
+            else:
+                uvs.append((p[0] * uv_scale, p[1] * uv_scale))
+        self.add_tri(a, b, c, (uvs[0], uvs[1], uvs[2]))
+        self.add_tri(a, c, d, (uvs[0], uvs[2], uvs[3]))
 
     @property
     def triangles(self) -> int:
@@ -120,6 +133,89 @@ def add_cylinder(
 
 def add_disc(mesh: Mesh, cx: float, cz: float, radius: float, height: float, segs: int = 16) -> None:
     add_cylinder(mesh, cx, height * 0.5, cz, radius, height, segs=segs, y0=0.0)
+
+
+def add_taper(
+    mesh: Mesh,
+    cx: float,
+    cz: float,
+    r0: float,
+    r1: float,
+    y0: float,
+    y1: float,
+    segs: int = 8,
+) -> None:
+    ring_b = []
+    ring_t = []
+    for i in range(segs):
+        ang = (i / segs) * math.tau
+        ring_b.append((cx + math.cos(ang) * r0, y0, cz + math.sin(ang) * r0))
+        ring_t.append((cx + math.cos(ang) * r1, y1, cz + math.sin(ang) * r1))
+    cb = (cx, y0, cz)
+    ct = (cx, y1, cz)
+    for i in range(segs):
+        j = (i + 1) % segs
+        mesh.add_quad(ring_b[i], ring_b[j], ring_t[j], ring_t[i])
+        mesh.add_tri(cb, ring_b[j], ring_b[i])
+        if r1 > 0.02:
+            mesh.add_tri(ct, ring_t[i], ring_t[j])
+        else:
+            mesh.add_tri(ct, ring_t[i], ring_t[j])
+
+
+def add_rock(
+    mesh: Mesh,
+    cx: float,
+    cy: float,
+    cz: float,
+    sx: float,
+    sy: float,
+    sz: float,
+    seed: int,
+) -> None:
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    corners = []
+    for ix, x in enumerate((-hx, hx)):
+        for iy, y in enumerate((-hy, hy)):
+            for iz, z in enumerate((-hz, hz)):
+                n = ((seed * 17 + ix * 13 + iy * 7 + iz * 3) % 11) / 11.0
+                corners.append(
+                    (
+                        cx + x * (0.82 + 0.28 * n),
+                        cy + y * (0.78 + 0.3 * ((n * 3) % 1)),
+                        cz + z * (0.8 + 0.3 * ((n * 5) % 1)),
+                    )
+                )
+    # corners index: x major, then y, then z -> 0..7
+    faces = (
+        (1, 3, 7, 5),
+        (0, 4, 6, 2),
+        (2, 6, 7, 3),
+        (0, 1, 5, 4),
+        (4, 5, 7, 6),
+        (0, 2, 3, 1),
+    )
+    for a, b, c, d in faces:
+        mesh.add_quad(corners[a], corners[b], corners[c], corners[d])
+
+
+def add_banner(
+    mesh: Mesh,
+    cx: float,
+    top: float,
+    cz: float,
+    width: float,
+    height: float,
+    facing: str = "z",
+) -> None:
+    hw = width * 0.5
+    y0 = top - height
+    if facing == "z":
+        mesh.add_quad((cx - hw, y0, cz), (cx + hw, y0, cz), (cx + hw, top, cz), (cx - hw, top, cz))
+        mesh.add_quad((cx - hw, top, cz + 0.04), (cx + hw, top, cz + 0.04), (cx + hw, y0, cz + 0.04), (cx - hw, y0, cz + 0.04))
+    else:
+        mesh.add_quad((cx, y0, cz - hw), (cx, y0, cz + hw), (cx, top, cz + hw), (cx, top, cz - hw))
+        mesh.add_quad((cx + 0.04, top, cz - hw), (cx + 0.04, top, cz + hw), (cx + 0.04, y0, cz + hw), (cx + 0.04, y0, cz - hw))
 
 
 def write_glb(
