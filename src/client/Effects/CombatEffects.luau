@@ -297,7 +297,7 @@ local function float(position: Vector3, text: string, color: Color3, size: numbe
     local label = Instance.new("TextLabel")
     label.BackgroundTransparency = 1
     label.Size = UDim2.fromScale(1, 1)
-    label.Font = Enum.Font.GothamBlack
+    label.Font = Enum.Font.BuilderSansExtraBold
     label.Text = text
     label.TextColor3 = color
     label.TextSize = size * 1.5
@@ -360,7 +360,7 @@ local function parried(root: BasePart, humanoid: Humanoid?)
     local front = root.Position + root.CFrame.LookVector * 2
     ring(front, GOLD, 3, 14, 0.35)
     burst(front, 36, 40, ColorSequence.new(Color3.new(1, 1, 1), GOLD))
-    float(front + Vector3.yAxis * 2.5, "PARRY!", GOLD, 32)
+    float(front + Vector3.yAxis * 2.5, "Parry", GOLD, 32)
     shake(humanoid, 0.5)
 end
 

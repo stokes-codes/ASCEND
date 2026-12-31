@@ -1,5 +1,5 @@
 --!strict
--- An enemy gives an order: STAND STILL or KEEP MOVING. The words, a sign and a bar that runs out, over the middle of the
+-- An enemy gives an order: Stand still or Keep moving. The words, a sign and a bar that runs out, over the middle of the
 -- screen, because the floor shows nothing. The two differ in word, sign and color, so color alone never decides.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -10,8 +10,8 @@ local DISPLAY_ORDER = 3
 local LEAVES = 0.45
 type Look = { word: string, sign: string, color: Color3 }
 local LOOKS: { [string]: Look } = {
-    Still = { word = "STAND STILL", sign = "■", color = Color3.fromRGB(255, 96, 96) },
-    Move = { word = "KEEP MOVING", sign = "▶▶", color = Color3.fromRGB(110, 240, 200) },
+    Still = { word = "Stand still", sign = "■", color = Color3.fromRGB(255, 96, 96) },
+    Move = { word = "Keep moving", sign = "▶▶", color = Color3.fromRGB(110, 240, 200) },
 }
 table.freeze(LOOKS)
 
@@ -23,7 +23,7 @@ local function addLabel(parent: Instance, text: string, color: Color3, size: UDi
     label.BackgroundTransparency = 1
     label.Size = size
     label.Position = position
-    label.Font = Enum.Font.GothamBlack
+    label.Font = Enum.Font.BuilderSansExtraBold
     label.Text = text
     label.TextColor3 = color
     label.TextScaled = true

@@ -214,14 +214,9 @@ assert 'skip.Name = "Skip"' in cutscene
 assert "skip.AnchorPoint = Vector2.new(1, 1)" in cutscene
 assert "UDim2.new(1, -layout.pad, 1, -layout.pad)" in cutscene
 assert 'paint("crimson")' in cutscene
-assert 'Theme.applyVerticalGradient(skip, "crimson", "crimsonDeep")' in cutscene
-# Keep the caption out of the button gradient and center both parts as one label.
-assert 'skip.Text = ""' in cutscene
-assert "caption.Text = CutsceneOverlay.copy.skip" in cutscene
-assert 'caption.TextColor3 = paint("ivory")' in cutscene
-assert "caption.Parent = skip" in cutscene
-assert "caption.Size = UDim2.fromScale(1, 1)" in cutscene
-assert 'Theme.applyStroke(skip, "edge", 1.4)' in cutscene
+assert "skip.Text = CutsceneOverlay.copy.skip" in cutscene
+# Flat like the other screens: no gradients, no outlines.
+assert "applyVerticalGradient" not in cutscene and "applyStroke" not in cutscene
 assert "constraint.MinSize = Vector2.new(48, 48)" in cutscene
 assert 'created.Name = "ASCENDCutscene"' in cutscene
 assert "created.DisplayOrder = DISPLAY_ORDER" in cutscene

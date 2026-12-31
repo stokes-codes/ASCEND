@@ -24,9 +24,7 @@ export type OverlayLayout = {
 
 export type SkipStyle = {
 	fill: Theme.Rgb,
-	fillDeep: Theme.Rgb,
 	hover: Theme.Rgb,
-	stroke: Theme.Rgb,
 	text: Theme.Rgb,
 	anchorX: number,
 	anchorY: number,
@@ -71,15 +69,13 @@ export type CutsceneOverlayHandle = {
 
 -- Above the combat HUD (default 0) and under DefeatScreen (50).
 local DISPLAY_ORDER = 40
-local SKIP_LABEL = "SKIP  >>"
+local SKIP_LABEL = "Skip"
 local DEFAULT_WIDTH = 1280
 local DEFAULT_HEIGHT = 720
 local LETTERBOX_TWEEN = 0.22
 
 CutsceneOverlay.copy = table.freeze({
 	skip = SKIP_LABEL,
-	skipWord = "SKIP",
-	skipChevron = ">>",
 })
 
 function CutsceneOverlay.displayOrder(): number
@@ -105,9 +101,7 @@ end
 function CutsceneOverlay.skipStyle(): SkipStyle
 	return {
 		fill = Theme.paletteRgb.crimson,
-		fillDeep = Theme.paletteRgb.crimsonDeep,
 		hover = Theme.paletteRgb.crimsonSheen,
-		stroke = Theme.paletteRgb.edge,
 		text = Theme.paletteRgb.ivory,
 		anchorX = 1,
 		anchorY = 1,
@@ -178,7 +172,7 @@ function CutsceneOverlay.layout(
 	local compact = viewH < 500 or viewW < 960
 	local pad = CutsceneOverlay.safePad(viewW, viewH, insetRight, insetBottom)
 	local barH = math.clamp(math.floor(viewH * 0.10), 36, 88)
-	local skipW = if compact then 112 else 128
+	local skipW = if compact then 88 else 96
 	local skipH = 48
 	local skipX = viewW - pad - skipW
 	local skipY = viewH - pad - skipH
@@ -378,7 +372,7 @@ local function new(parent: any): CutsceneOverlayHandle
 		end
 		local plate = nameplate
 		if plate then
-			plate.Text = string.upper(speakerText)
+			plate.Text = speakerText
 			plate.Visible = visible and speakerText ~= "" and subtitleText ~= ""
 		end
 		local line = subtitleLabel
@@ -603,7 +597,6 @@ local function new(parent: any): CutsceneOverlayHandle
 		top.Position = UDim2.fromOffset(0, -72)
 		top.ZIndex = 1
 		top.Parent = created
-		Theme.applyVerticalGradient(top, "obsidian", "charcoal")
 		topBar = top
 
 		local bottom = Instance.new("Frame")
@@ -616,7 +609,6 @@ local function new(parent: any): CutsceneOverlayHandle
 		bottom.Position = UDim2.new(0, 0, 1, 0)
 		bottom.ZIndex = 1
 		bottom.Parent = created
-		Theme.applyVerticalGradient(bottom, "charcoal", "obsidian")
 		bottomBar = bottom
 
 		local banner = Instance.new("Frame")
@@ -627,19 +619,7 @@ local function new(parent: any): CutsceneOverlayHandle
 		banner.Visible = false
 		banner.ZIndex = 2
 		banner.Parent = created
-		Theme.applyCorner(banner, 10)
-		Theme.applyStroke(banner, "edge", 1.1)
-		Theme.applyVerticalGradient(banner, "charcoal", "obsidian")
-		local mist = Instance.new("Frame")
-		mist.Name = "MistWash"
-		mist.BackgroundColor3 = paint("mist") or Color3.fromRGB(26, 18, 32)
-		mist.BackgroundTransparency = 0.72
-		mist.BorderSizePixel = 0
-		mist.Size = UDim2.fromScale(1, 1)
-		mist.Active = false
-		mist.ZIndex = 2
-		mist.Parent = banner
-		Theme.applyCorner(mist, 10)
+		Theme.applyCorner(banner, Theme.panelCornerRadius())
 		titleBanner = banner
 
 		local title = Instance.new("TextLabel")
@@ -657,17 +637,12 @@ local function new(parent: any): CutsceneOverlayHandle
 		speaker.Name = "Speaker"
 		speaker.AnchorPoint = Vector2.new(0.5, 0)
 		speaker.Size = UDim2.fromOffset(136, 22)
-		speaker.BackgroundColor3 = paint("panelRaised") or Color3.fromRGB(32, 28, 36)
-		speaker.BorderSizePixel = 0
-		speaker.Font = Enum.Font.GothamBold
-		speaker.TextSize = 13
-		speaker.TextColor3 = paint("gold") or Color3.fromRGB(206, 168, 78)
+		Theme.styleLabel(speaker, 16, "gold", true)
+		speaker.TextXAlignment = Enum.TextXAlignment.Center
 		speaker.TextTruncate = Enum.TextTruncate.AtEnd
 		speaker.Visible = false
 		speaker.ZIndex = 3
 		speaker.Parent = created
-		Theme.applyCorner(speaker, 4)
-		Theme.applyStroke(speaker, "gold", 1)
 		nameplate = speaker
 
 		local subtitle = Instance.new("TextLabel")
@@ -686,36 +661,24 @@ local function new(parent: any): CutsceneOverlayHandle
 		skip.Name = "Skip"
 		skip.AnchorPoint = Vector2.new(1, 1)
 		skip.Position = UDim2.new(1, -16, 1, -16)
-		skip.Size = UDim2.fromOffset(128, 48)
+		skip.Size = UDim2.fromOffset(96, 48)
 		skip.BackgroundColor3 = paint("crimson") or Color3.fromRGB(168, 36, 44)
 		skip.BorderSizePixel = 0
 		skip.AutoButtonColor = false
-		skip.Text = ""
+		skip.Font, skip.TextSize = Enum.Font.BuilderSansBold, 18
+		skip.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
+		skip.Text = CutsceneOverlay.copy.skip
 		skip.Visible = false
 		skip.Active = false
 		skip.Selectable = true
 		skip.ZIndex = 4
 		skip.Parent = created
 		Theme.applyCorner(skip, Theme.buttonCornerRadius())
-		Theme.applyStroke(skip, "edge", 1.4)
-		Theme.applyVerticalGradient(skip, "crimson", "crimsonDeep")
 		local constraint = Instance.new("UISizeConstraint")
 		constraint.MinSize = Vector2.new(48, 48)
 		constraint.Parent = skip
 		Theme.bindHoverPress(skip, "crimsonSheen", "crimson")
 		skipButton = skip
-
-		-- Keep the lettering off the gradient so the word and arrows stay ivory together.
-		local caption = Instance.new("TextLabel")
-		caption.Name = "Caption"
-		caption.BackgroundTransparency = 1
-		caption.Size = UDim2.fromScale(1, 1)
-		caption.Font = Enum.Font.GothamBold
-		caption.Text = CutsceneOverlay.copy.skip
-		caption.TextSize = 18
-		caption.TextColor3 = paint("ivory") or Color3.fromRGB(246, 240, 228)
-		caption.ZIndex = 5
-		caption.Parent = skip
 
 		table.insert(
 			connections,
@@ -857,10 +820,6 @@ local function new(parent: any): CutsceneOverlayHandle
 		local skip: TextButton? = skipButton
 		if skip ~= nil then
 			Theme.cancelTween(skip)
-			local stroke = skip:FindFirstChildOfClass("UIStroke")
-			if stroke ~= nil then
-				Theme.cancelTween(stroke)
-			end
 			local scale = skip:FindFirstChildOfClass("UIScale")
 			if scale ~= nil then
 				Theme.cancelTween(scale)
