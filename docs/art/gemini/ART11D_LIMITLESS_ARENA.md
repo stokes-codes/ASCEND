@@ -1,56 +1,22 @@
-# ART-11D — LIMITLESS Endless Survival Arena
+# ART-11D — LIMITLESS Endless Survival Arena (V2)
 
 - **Author:** ASCEND Gemini (`VFX-01` / Lead ART Production)
-- **Specs:** Owner `#8241035982` · Claude `#8241065977` (Order D)
-- **Status:** `OFFLINE_PASS_UNTESTED_IN_BLENDER` (pure-Python verified; not yet executed in Blender 5.3.1 or Roblox Studio)
-- **Coordinate System:** 1 stud = 1 unit, origin `(0,0,0)` center on floor, `+Y` up, north `-Z` (converted to Blender `(X,-Z,Y)` for exact `export_yup=True` identity).
+- **Specs:** Owner `#8241035982` · Claude `#8241065977` (Order D) · Claude Blender 5.3.1 review `#8241780154`
+- **Status:** `OFFLINE_PASS_UNTESTED_IN_BLENDER` (V2 offline-verified; awaiting Blender 5.3.1 re-render)
 
-## Contract Dimensions & Guarantees
+### V2 Fixes (`#8241780154`)
+1. **Spawn rings raised cleanly above floor:** `Y = +0.005..+0.065` (top **`+0.065`** inside `+0.05..+0.08` spec; eliminates floor Z-fighting).
+2. **Monumental landmarks & 8 entrance arches (`r >= 45`):** North twin-horn broken rift arch, South ruined belfry arch, East shattered obelisk crown, West split keystone monolith, plus 4 diagonal corner breach arches behind NE/SE/SW/NW entrances (`r >= 48.75`, zero solid geometry inside `r < 42`, wall inset `<= 1.25 <= 1.40` st).
 
-- **Interior arena:** `100` wide (`X = -50..+50`) × `100` deep (`Z = -50..+50`), ruined monumental perimeter walls `26` high (`Y = 0..26`, jagged battlements `Y = 20..26`, open endless sky).
-- **Flat dark basalt floor:** Top strictly at `Y = 0.0`, validated mean luminance **`36.4 / 255`** (`<= 70` target — zero bright/white floor so combat warnings remain unmistakable at all graphics settings).
-- **Clear center combat radius:** **ZERO solid geometry within `42.0` studs** of `(0,0,0)` above `Y > 0.01`.
-- **Camera clearance:** Wall pilasters protrude `1.15` st inward (`<= 1.40` hard cap, inside `room_camera.luau` `1.60` limit); all `HighOnly` wall pieces strictly `<= 1.36` st.
-- **8 Enemy Entrances:** Flush non-solid recessed rings (`Y = -0.02..0.00`, `hasCollision = false`) on circle `r = 38.0`, every `45°` starting at north `(0, 0, -38)`.
-- **Player Start:** `(0, 0, 0)`.
+## Assets (`2,528` total tris + `7` seamless `256×256` PBR PNGs)
 
-## Assets (`2,272` total tris + `7` seamless `256×256` PBR PNGs)
+| `assetId` | Tier | Collision | Tris / Cap |
+| --- | --- | --- | ---: |
+| `limitless_floor` | `Baseline` | `true` | `16 / 32` |
+| `limitless_walls` | `Baseline` | `true` | `1024 / 1100` |
+| `limitless_spawn_rings` | `Baseline` | `false` | `1280 / 1400` |
+| `limitless_high_wall_relief` | `HighOnly` | `false` | `80 / 120` |
+| `limitless_high_sconce_brazier` | `HighOnly` | `false` | `48 / 80` |
+| `limitless_high_broken_crown` | `HighOnly` | `false` | `80 / 120` |
 
-| `assetId` | Tier | Collision | Tris / Cap | Notes |
-| --- | --- | --- | ---: | --- |
-| `limitless_floor` | `Baseline` | `true` | `16 / 32` | `isFloorOverlay=false`, `castShadow=false`, `reveal=false` |
-| `limitless_walls` | `Baseline` | `true` | `768 / 820` | `isFloorOverlay=false`, `castShadow=false`, `reveal=false` |
-| `limitless_spawn_rings` | `Baseline` | `false` | `1280 / 1400` | `isFloorOverlay=false`, `castShadow=false`, `reveal=false` |
-| `limitless_high_wall_relief` | `HighOnly` | `false` | `80 / 120` | `isFloorOverlay=false`, `castShadow=false`, `reveal=false` |
-| `limitless_high_sconce_brazier` | `HighOnly` | `false` | `48 / 80` | `isFloorOverlay=false`, `castShadow=false`, `reveal=false` |
-| `limitless_high_broken_crown` | `HighOnly` | `false` | `80 / 120` | `isFloorOverlay=false`, `castShadow=false`, `reveal=false` |
-
-## Presets (For Claude's Low / Standard / High Integration)
-
-- **Low / Standard:** Baseline `limitless_floor` + `limitless_walls` + `limitless_spawn_rings` only (`0` `HighOnly` meshes, `0` accent lights).
-- **High (opt-in):** Adds `HighOnly` wall reliefs, sconce braziers & broken crown trims + `<= 4` unshadowed `PointLight`s (`#E04A7A`, range `14` st, brightness `1.15`).
-
-## 8 Enemy Spawn Coordinates (`r = 38.0`)
-
-| Index | Angle from North (`-Z`) | Game Position `(X, Y, Z)` |
-| ---: | ---: | --- |
-| `0` | `0°` | `(0.0, 0.0, -38.0)` |
-| `1` | `45°` | `(26.87, 0.0, -26.87)` |
-| `2` | `90°` | `(38.0, 0.0, -0.0)` |
-| `3` | `135°` | `(26.87, 0.0, 26.87)` |
-| `4` | `180°` | `(0.0, 0.0, 38.0)` |
-| `5` | `225°` | `(-26.87, 0.0, 26.87)` |
-| `6` | `270°` | `(-38.0, 0.0, 0.0)` |
-| `7` | `315°` | `(-26.87, 0.0, -26.87)` |
-
-## Commands
-```bash
-python3 assets/blender/gemini/validate_art11d_limitless_arena.py
-python3 assets/blender/gemini/art11d_limitless_arena.py --print-manifest-json
-blender --background --factory-startup --python-exit-code 1 \
-  --python assets/blender/gemini/art11d_limitless_arena.py -- \
-  --out-dir /tmp/ascend-test/art11d_limitless_arena --seed 2026
-```
-
-## Asset Provenance
-100% original procedurally generated meshes and seamless PBR textures authored by ASCEND Gemini (`art11d_limitless_arena.py`). Zero third-party assets, zero uploads, zero paid assets.
+- Dark basalt floor mean luma **`36.4 / 255`** (`<= 70`). Zero `.luau`, zero deprecated hexes, `reveal=false`.

@@ -119,33 +119,74 @@ def build_limitless_floor() -> MeshBuilder:
 
 def build_limitless_walls() -> MeshBuilder:
     m = MeshBuilder()
-    # Perimeter walls strictly outside |X|,|Z| = 50 (inward ribs protrude <= 1.20 studs -> inner edge >= 48.80!)
+    # Perimeter walls strictly outside |X|,|Z| = 50 (inward ribs protrude <= 1.25 studs -> inner edge >= 48.75!)
     m.box((0.0, 10.0, -51.2), (104.8, 20.0, 2.4), mat_idx=0)
     m.box((0.0, 10.0, 51.2), (104.8, 20.0, 2.4), mat_idx=0)
     m.box((-51.2, 10.0, 0.0), (2.4, 20.0, 100.0), mat_idx=0)
     m.box((51.2, 10.0, 0.0), (2.4, 20.0, 100.0), mat_idx=0)
-    # Ruined jagged broken battlements along top Y=20..26 (varied heights, open endless sky!)
-    for idx, pos in enumerate((-38.0, -22.0, -6.0, 10.0, 26.0, 40.0)):
-        h = 6.0 if idx % 3 == 0 else (4.2 if idx % 2 == 0 else 2.8)
-        m.box((pos, 20.0 + h * 0.5, -51.2), (8.4, h, 2.3), taper_top=(0.72, 0.85), mat_idx=0)
-        m.box((-pos, 20.0 + h * 0.5, 51.2), (8.4, h, 2.3), taper_top=(0.76, 0.85), mat_idx=0)
-        m.box((-51.2, 20.0 + h * 0.5, pos), (2.3, h, 8.4), taper_top=(0.85, 0.72), mat_idx=0)
-        m.box((51.2, 20.0 + h * 0.5, -pos), (2.3, h, 8.4), taper_top=(0.85, 0.76), mat_idx=0)
-    # Flush monumental vertical pilasters protruding strictly 1.15 studs inside +-50 (inner edge 48.85 >= 48.60)
-    for pos in (-36.0, -18.0, 0.0, 18.0, 36.0):
-        m.box((pos, 10.0, -49.425), (2.4, 20.0, 1.15), mat_idx=1)
-        m.box((pos, 10.0, 49.425), (2.4, 20.0, 1.15), mat_idx=1)
-        m.box((-49.425, 10.0, pos), (1.15, 20.0, 2.4), mat_idx=1)
-        m.box((49.425, 10.0, pos), (1.15, 20.0, 2.4), mat_idx=1)
+
+    # Ruined jagged broken battlements along top Y=20..25.6 (open endless sky!)
+    for idx, pos in enumerate((-38.0, -24.0, 24.0, 38.0)):
+        h = 5.4 if idx % 2 == 0 else 3.2
+        m.box((pos, 20.0 + h * 0.5, -51.2), (7.6, h, 2.3), taper_top=(0.72, 0.85), mat_idx=0)
+        m.box((-pos, 20.0 + h * 0.5, 51.2), (7.6, h, 2.3), taper_top=(0.76, 0.85), mat_idx=0)
+        m.box((-51.2, 20.0 + h * 0.5, pos), (2.3, h, 7.6), taper_top=(0.85, 0.72), mat_idx=0)
+        m.box((51.2, 20.0 + h * 0.5, -pos), (2.3, h, 7.6), taper_top=(0.85, 0.76), mat_idx=0)
+
+    # 4 Cardinal Entrance Arches + Distinct Side Landmarks (flush <= 1.25 st inside +-50, radius >= 48.75 >> 45)
+    # North (-Z): Twin-horn broken rift arch
+    for sx in (-5.6, 5.6):
+        m.box((sx, 7.0, -49.40), (1.8, 14.0, 1.20), mat_idx=1)
+        m.box((sx, 22.8, -50.8), (2.6, 5.6, 2.2), taper_top=(0.55, 0.7), mat_idx=0)
+    m.box((0.0, 14.4, -49.45), (13.4, 1.5, 1.10), mat_idx=1)
+    m.box((0.0, 7.2, -49.82), (0.65, 11.4, 0.36), mat_idx=2)
+    m.box((-3.2, 21.8, -50.8), (1.8, 3.6, 1.9), rot=(0.0, 0.0, 0.24), taper_top=(0.45, 0.7), mat_idx=1)
+    m.box((3.2, 22.4, -50.8), (1.8, 4.8, 1.9), rot=(0.0, 0.0, -0.24), taper_top=(0.45, 0.7), mat_idx=1)
+
+    # South (+Z): Ruined belfry arch landmark
+    for sx in (-5.6, 5.6):
+        m.box((sx, 7.0, 49.40), (1.8, 14.0, 1.20), mat_idx=1)
+    m.box((0.0, 14.4, 49.45), (13.4, 1.5, 1.10), mat_idx=1)
+    m.box((0.0, 7.2, 49.82), (0.65, 11.4, 0.36), mat_idx=2)
+    m.box((0.0, 22.9, 50.8), (7.2, 5.8, 2.4), taper_top=(0.82, 0.85), mat_idx=0)
+    m.box((0.0, 22.6, 49.55), (2.2, 3.6, 0.85), mat_idx=2)
+
+    # East (+X): Shattered obelisk crown arch landmark
+    for sz in (-5.6, 5.6):
+        m.box((49.40, 7.0, sz), (1.20, 14.0, 1.8), mat_idx=1)
+    m.box((49.45, 14.4, 0.0), (1.10, 1.5, 13.4), mat_idx=1)
+    m.box((49.82, 7.2, 0.0), (0.36, 11.4, 0.65), mat_idx=2)
+    m.box((50.8, 23.0, 0.0), (2.4, 6.0, 3.8), taper_top=(0.45, 0.35), mat_idx=1)
+    for sz in (-4.8, 4.8):
+        m.box((50.8, 21.8, sz), (2.1, 3.6, 2.2), taper_top=(0.6, 0.5), mat_idx=0)
+
+    # West (-X): Split keystone monolith arch landmark
+    for sz in (-5.6, 5.6):
+        m.box((-49.40, 7.0, sz), (1.20, 14.0, 1.8), mat_idx=1)
+    m.box((-49.45, 14.4, 0.0), (1.10, 1.5, 13.4), mat_idx=1)
+    m.box((-49.82, 7.2, 0.0), (0.36, 11.4, 0.65), mat_idx=2)
+    for sgn, h in ((-1.0, 5.4), (1.0, 4.4)):
+        m.box((-50.8, 20.0 + h * 0.5, sgn * 3.0), (2.3, h, 3.4), rot=(sgn * 0.14, 0.0, 0.0), taper_top=(0.7, 0.55), mat_idx=0)
+    m.box((-49.62, 16.4, 0.0), (0.76, 2.2, 2.2), rot=(math.pi * 0.25, 0.0, 0.0), mat_idx=2)
+
+    # 4 Diagonal Corner Breach Arches (behind NE/SE/SW/NW entrances, r ~ 64 >> 45, zero interior obstruction)
+    for sx, sz in ((1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0)):
+        cx, cz = sx * 46.8, sz * 46.8
+        yaw = math.atan2(-sx, sz)
+        for off in (-4.4, 4.4):
+            px = cx + off * math.cos(yaw)
+            pz = cz + off * math.sin(yaw)
+            m.box((px, 7.2, pz), (1.8, 14.4, 1.8), rot=(0.0, -yaw, 0.0), mat_idx=1)
+        m.box((cx, 14.8, cz), (11.0, 1.6, 1.8), rot=(0.0, -yaw, 0.0), mat_idx=0)
+        m.box((cx, 16.4, cz), (4.6, 1.6, 1.4), rot=(0.0, -yaw, 0.0), taper_top=(0.62, 0.72), mat_idx=2)
     return m
 
 
 def build_spawn_rings() -> MeshBuilder:
-    """8 flush non-solid recessed entrance rings on r=38 every 45 deg from north (0,0,-38)."""
+    """8 non-solid entrance rings raised cleanly above floor (top Y=+0.065) on r=38 every 45 deg from north."""
     m = MeshBuilder()
     for k in range(8):
         ang = k * (math.pi / 4.0)
-        # North = -Z -> sin(0)=0, -cos(0)=-1 -> (0, 0, -38)
         cx = SPAWN_RADIUS * math.sin(ang)
         cz = -SPAWN_RADIUS * math.cos(ang)
         segs = 10
@@ -153,8 +194,8 @@ def build_spawn_rings() -> MeshBuilder:
             a0 = s * (2.0 * math.pi / segs)
             px = cx + 2.8 * math.cos(a0)
             pz = cz + 2.8 * math.sin(a0)
-            # Strictly recessed Y = -0.02..0.00 (no bump, non-solid, subtle crimson accent ring!)
-            m.box((px, -0.01, pz), (1.65, 0.02, 0.34), rot=(0.0, -a0 + math.pi * 0.5, 0.0), mat_idx=2)
+            # Raised above floor: Y = +0.005..+0.065 (top +0.065 inside Claude's +0.05..+0.08 spec, zero Z-fighting!)
+            m.box((px, 0.035, pz), (1.65, 0.06, 0.34), rot=(0.0, -a0 + math.pi * 0.5, 0.0), mat_idx=2)
     return m
 
 
@@ -189,7 +230,7 @@ def build_high_broken_crown() -> MeshBuilder:
 
 ASSETS: list[dict[str, Any]] = [
     {"id": "limitless_floor", "tier": "Baseline", "solid": True, "builder": build_limitless_floor, "triCap": 32},
-    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 820},
+    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 1100},
     {"id": "limitless_spawn_rings", "tier": "Baseline", "solid": False, "builder": build_spawn_rings, "triCap": 1400},
     {"id": "limitless_high_wall_relief", "tier": "HighOnly", "solid": False, "builder": build_high_wall_relief, "triCap": 120},
     {"id": "limitless_high_sconce_brazier", "tier": "HighOnly", "solid": False, "builder": build_high_sconce_brazier, "triCap": 80},

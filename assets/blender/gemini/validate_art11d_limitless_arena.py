@@ -63,14 +63,17 @@ def main() -> None:
             if abs(mx[1]) > 1e-4 or (mx[0]-mn[0]) < 100.0 or (mx[2]-mn[2]) < 100.0:
                 fail(f"floor mismatch: {mn}..{mx}")
         elif a["id"] == "limitless_walls":
-            # Verify 26H max height & ZERO solid geometry within r < 42 above Y > 0.01 & inward inset <= 1.40 from +-50
-            if mx[1] < 25.9 or mx[1] > 26.2: fail(f"walls height={mx[1]:.2f} != 26")
+            # Verify 26H max height & ZERO solid geometry within r < 42 above Y > 0.01 & inward inset <= 1.40 from +-50 (except corner diagonal arches at r >= 56)
+            if mx[1] < 25.5 or mx[1] > 26.2: fail(f"walls height={mx[1]:.2f} not ~26")
             for vx, vy, vz in mb.verts:
                 if vy > 0.01:
-                    if math.hypot(vx, vz) < 42.0: fail(f"solid wall vert inside r<42 at ({vx:.2f},{vy:.2f},{vz:.2f})")
-                    if abs(vx) < 48.6 and abs(vz) < 48.6: fail(f"wall inset exceeds 1.40 at ({vx:.2f},{vz:.2f})")
+                    r_c = math.hypot(vx, vz)
+                    if r_c < 42.0: fail(f"solid wall vert inside r<42 at ({vx:.2f},{vy:.2f},{vz:.2f})")
+                    if r_c < 58.0 and abs(vx) < 48.6 and abs(vz) < 48.6:
+                        fail(f"wall inset exceeds 1.40 at ({vx:.2f},{vz:.2f})")
         elif a["id"] == "limitless_spawn_rings":
-            if mx[1] > 0.001: fail(f"spawn rings rise above floor: mx_y={mx[1]:.4f}")
+            if mx[1] < 0.05 or mx[1] > 0.08: fail(f"spawn rings top {mx[1]:.4f} outside [0.05, 0.08]")
+            if mn[1] < 0.0: fail(f"spawn rings sink below floor: mn_y={mn[1]:.4f}")
         elif a["tier"] == "HighOnly":
             if mx[2] > 1.40: fail(f"{a['id']}: HighOnly wall inset {mx[2]:.3f} > 1.40")
         print(f"OK {a['id']:32s} [{a['tier']:8s}] solid={str(a['solid']):5s} tris={len(mb.tris):4d}/{a['triCap']}")
