@@ -20,6 +20,7 @@ luau tests/slice0_ui.luau
 luau tests/sanctuary.luau
 luau tests/cutscene_overlay.luau
 luau tests/cutscene.luau
+luau tests/ending.luau
 luau tests/victory_screen.luau
 python3 tests/check_u01.py
 luau tests/combat.luau

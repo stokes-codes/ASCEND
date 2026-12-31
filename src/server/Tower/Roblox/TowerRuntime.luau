@@ -36,6 +36,8 @@ export type Hooks = {
     onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot) -> (),
     -- Combat state is fresh again: publish StateChanged.
     onReturned: (player: Player) -> (),
+    -- The answer after Floor 100. Optional: only the play copy asks.
+    onEnding: ((player: Player, choice: string) -> ())?,
 }
 export type Runtime = {
     service: ServiceTypes.TowerService,
@@ -53,6 +55,8 @@ export type Runtime = {
     floorOf: (player: Player) -> number?,
     -- For SkipReturnAdapter. Ends the countdown after a win, and ignores a run that is not this player's or is not won.
     skipReturn: (player: Player, runId: string) -> (),
+    -- For EndingAdapter. The one answer after Floor 100.
+    chooseEnding: (player: Player, runId: string, choice: string) -> (),
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
@@ -162,6 +166,7 @@ local function create(hooks: Hooks): Runtime
         grantEncounterRewards = hooks.grantEncounterRewards,
         onRunChanged = hooks.onRunChanged,
         onReturned = hooks.onReturned,
+        onEnding = hooks.onEnding,
         onGrantFailed = function(player: Player, transactionId: string, reason: string)
             warn(`[ASCEND] Floor rewards for {player.UserId} are still owed ({reason}): {transactionId}`)
         end,
@@ -182,6 +187,9 @@ local function create(hooks: Hooks): Runtime
         floorOf = tower.FloorOf,
         skipReturn = function(player: Player, runId: string)
             tower.SkipReturn(player, runId)
+        end,
+        chooseEnding = function(player: Player, runId: string, choice: string)
+            tower.ChooseEnding(player, runId, choice)
         end,
         component = {
             name = "Tower",

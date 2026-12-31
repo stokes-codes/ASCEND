@@ -23,6 +23,7 @@ with tempfile.TemporaryDirectory() as temp:
         "SNAPSHOT_ADAPTER": "Network/SnapshotRequestAdapter.luau",
         "SESSION_WIRING": "SessionWiring.luau",
         "SKIP": "Network/SkipReturnAdapter.luau",
+        "ENDING": "Network/EndingAdapter.luau",
         "WIRING": "CombatWiring.luau",
     }.items():
         marker = "-- INSERT " + key

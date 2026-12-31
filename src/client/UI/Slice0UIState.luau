@@ -185,6 +185,9 @@ function UIState.betweenFloors(phase: RunPhase, returnsAt: number?): boolean
     return phase == "Cleared" and returnsAt == nil
 end
 
+-- The top of the tower. Its win leads to a question, not to another floor.
+UIState.LAST_FLOOR = 100
+
 function UIState.victoryScreenLapsed(returnsAt: number?, secondsSinceClear: number): boolean
     return returnsAt == nil and secondsSinceClear >= GATE_SCREEN_SECONDS
 end

@@ -6,6 +6,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -40,6 +41,9 @@ local ROLLED = "Flame"
 local ROLL_WAIT = 10
 -- Under the bars and Skip.
 local DARK_ORDER = 39
+-- The two endings.
+local DAYLIGHT, NIGHT = Color3.fromRGB(255, 249, 236), Color3.fromRGB(14, 9, 24)
+local LIFT_SECONDS = 1.2
 -- What the words at the altar say: E, a click, a tap, or X on a controller.
 local ROLL_KEYS = { [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonX] = true }
 -- After this long without an answer the menu comes back, so nobody is stuck without a power.
@@ -62,6 +66,8 @@ type Scene = {
     still: boolean,
     isOver: () -> boolean,
     step: ((age: number) -> ())?,
+    -- Which way the held player walks by themselves, as Player:Move takes it.
+    walk: ((age: number) -> Vector3)?,
     done: (() -> ())?,
 }
 type Playing = {
@@ -179,7 +185,8 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     local function hold()
         local current = playing
         if current then
-            Players.LocalPlayer:Move(Vector3.zero)
+            local walk = current.scene.walk
+            Players.LocalPlayer:Move(if walk then walk(current.scene.age()) else Vector3.zero)
             current.humanoid.Jump = false
         end
     end
@@ -320,7 +327,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
     end
 
-    local function makeDark(): (ScreenGui, Frame)
+    local function makeSheet(color: Color3): (ScreenGui, Frame)
         local gui = Instance.new("ScreenGui")
         gui.Name = "ASCENDOpening"
         gui.IgnoreGuiInset = true
@@ -329,7 +336,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         local sheet = Instance.new("Frame")
         sheet.Size = UDim2.fromScale(1, 1)
         sheet.BorderSizePixel = 0
-        sheet.BackgroundColor3 = Color3.new(0, 0, 0)
+        sheet.BackgroundColor3 = color
         sheet.Parent = gui
         gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
         return gui, sheet
@@ -429,7 +436,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     local function enterOpening()
         local reduced = GuiService.ReducedMotionEnabled
         local opening = CutsceneShots.Opening
-        local dark, sheet = makeDark()
+        local dark, sheet = makeSheet(Color3.new(0, 0, 0))
         local deadline = os.clock() + OPENING_SECONDS
         while not fighting do
             -- The menu works behind the dark too, and a key would press it.
@@ -484,6 +491,85 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             task.wait()
         end
         dark:Destroy()
+        showHud()
+    end
+
+    -- After Floor 100. The sheet covers the way back to the Sanctuary, lifts for the scene and carries the card at its end.
+    local function enterEnding(choice: string)
+        local ending = CutsceneShots.Endings[choice]
+        if not ending then
+            return
+        end
+        local reduced = GuiService.ReducedMotionEnabled
+        local gui, sheet = makeSheet(if ending.isLight then DAYLIGHT else NIGHT)
+        local words: { TextLabel } = {}
+        for index, copy in ending.words do
+            local word = Instance.new("TextLabel")
+            word.BackgroundTransparency, word.TextTransparency = 1, 1
+            word.AnchorPoint = Vector2.new(0.5, 0.5)
+            word.Position, word.Size = UDim2.fromScale(0.5, 0.3 + 0.13 * index), UDim2.fromScale(0.86, if index == 1 then 0.14 else 0.07)
+            word.Font = if index == 1 then Enum.Font.Merriweather else Enum.Font.GothamMedium
+            word.TextColor3 = if ending.isLight then NIGHT else DAYLIGHT
+            word.Text, word.TextScaled = copy, true
+            local limit = Instance.new("UITextSizeConstraint")
+            limit.MaxTextSize = if index == 1 then 72 else 26
+            limit.Parent = word
+            word.Parent = sheet
+            table.insert(words, word)
+        end
+        local function lift()
+            for _, word in words do
+                word.TextTransparency = 1
+            end
+            local tween = TweenService:Create(sheet, TweenInfo.new(LIFT_SECONDS), { BackgroundTransparency = 1 })
+            tween.Completed:Once(function()
+                gui:Destroy()
+            end)
+            tween:Play()
+        end
+        local deadline = os.clock() + OPENING_SECONDS
+        while not fighting and os.clock() < deadline do
+            hideHud()
+            local _, root = getBody()
+            local middle = KeeperWalk.findMiddle()
+            -- Until the server's new body is here, the old one still stands on Floor 100.
+            if root and middle and (root.Position - middle.Position).Magnitude < ARRIVE_DISTANCE then
+                local pad, walk, said = ending.pad, ending.walk, nil :: string?
+                root.CFrame = middle * CFrame.new(pad.x, middle:PointToObjectSpace(root.Position).Y, pad.z)
+                local isShown = play({
+                    title = "", subtitle = "", shots = ending.shots, frame = middle,
+                    age = clock(), holds = true, patient = true, still = reduced,
+                    isOver = function()
+                        return fighting
+                    end,
+                    walk = function(age: number): Vector3
+                        local isWalking = age >= walk.from and age < walk.to
+                        return if isWalking then middle:VectorToWorldSpace(Vector3.zAxis * walk.pace) else Vector3.zero
+                    end,
+                    step = function(age: number)
+                        local seen = 1 - math.clamp(age / LIFT_SECONDS, 0, 1)
+                        sheet.BackgroundTransparency = 1 - math.max(seen, CutsceneShots.coverAt(ending, age))
+                        local card = CutsceneShots.cardAt(ending, age)
+                        for _, word in words do
+                            word.TextTransparency = 1 - card
+                        end
+                        local line = CutsceneShots.lineAt(ending.lines, age)
+                        local text = if line then line.text else ""
+                        if text ~= said and overlay then
+                            said = text
+                            overlay.setSubtitle(text, if line then line.speaker else nil)
+                        end
+                    end,
+                    done = lift,
+                })
+                if isShown then
+                    return
+                end
+                break
+            end
+            task.wait()
+        end
+        lift()
         showHud()
     end
 
@@ -558,6 +644,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     end
 
     return {
+        playEnding = enterEnding,
         init = function() end,
         start = function()
             overlay = CutsceneOverlay.new(Players.LocalPlayer:WaitForChild("PlayerGui"))

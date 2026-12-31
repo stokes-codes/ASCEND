@@ -314,7 +314,7 @@ local function new()
             end
             close()
         end
-        local between = type(run) == "table" and type(run.floor) == "number" and UIState.betweenFloors(run.phase, run.returnsAt)
+        local between = type(run) == "table" and type(run.floor) == "number" and UIState.betweenFloors(run.phase, run.returnsAt) and run.floor < UIState.LAST_FLOOR
         view.nextFloor = if between then run.floor + 1 else nil
         placeEntry()
         render()

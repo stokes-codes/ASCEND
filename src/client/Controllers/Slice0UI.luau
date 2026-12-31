@@ -909,7 +909,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
     -- The shop between floors waits until the final blow had the screen for itself.
     local function mayShopBetween(): boolean
         local run = latestRun
-        return run ~= nil and UIState.betweenFloors(run.phase, run.returnsAt) and gear ~= nil and gear.ready() and spoilsMayShow()
+        return run ~= nil and UIState.betweenFloors(run.phase, run.returnsAt) and run.floor < UIState.LAST_FLOOR and gear ~= nil and gear.ready() and spoilsMayShow()
     end
 
     local function refreshSanctuaryChrome()
@@ -1648,12 +1648,13 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
                     end
                     resultPanel.Visible = spoilsMayShow()
                 end
-            elseif enteringResult then
+            else
+                -- EndingController asks its question over an empty screen.
                 hideVictoryCinematic()
                 defeatScreen.hide()
-                Theme.playEntrance(resultPanel)
-            else
-                resultPanel.Visible = true
+                Theme.hidePanelNow(resultPanel)
+                vitals.Visible = false
+                progress.Visible = false
             end
             local isVictory = run.phase == "Cleared"
             local hasReturnDeadline = isVictory and run.returnsAt ~= nil
@@ -1695,7 +1696,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
             enemyPanel.Visible = false
             flags.Visible = false
             clearEnemyBars()
-            if run.phase ~= "Cleared" then
+            if run.phase == "Defeat" then
                 task.delay(2, function()
                     local currentRun = latestRun
                     if currentRun ~= nil and currentRun.runId == run.runId and currentRun.phase == run.phase then
@@ -1791,6 +1792,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         startRunRemote = findAscendRemote("StartRun")
         requestSnapshotRemote = findCanonicalNetworkRemote("RequestSnapshot")
         skipReturnRemote = findCanonicalNetworkRemote("SkipReturn")
+        -- The answer after Floor 100 is in, and the player is back.
+        player:GetAttributeChangedSignal("Endings"):Connect(function()
+            if latestRun ~= nil and latestRun.phase == "Conquest" then
+                finishVictoryReturn()
+            end
+        end)
 
         local network = ascend:FindFirstChild("Network")
         local receiveConnections: { [string]: boolean } = {}

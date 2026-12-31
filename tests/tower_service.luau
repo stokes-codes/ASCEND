@@ -40,7 +40,7 @@ local function tower(options: any?): any
         onGrant = function() end, afterReturn = function() end,
         power = "Flame", loaded = true, combatReady = true,
         -- Slice 0 ends after Floor 1.
-        lastFloor = 1, gate = "Waiting",
+        lastFloor = 1, gate = "Waiting", endings = {},
         bindResult = { ok = true }, spawnResult = { ok = true }, grantResult = { ok = true },
     }
     for key, value in options or {} :: any do
@@ -105,6 +105,9 @@ local function tower(options: any?): any
             table.insert(t.returned, player)
             t.afterReturn()
         end,
+        onEnding = if t.asks then function(player: any, choice: string)
+            table.insert(t.endings, `{player.name} {choice}`)
+        end else nil,
         onGrantFailed = function(_player: any, transactionId: string, reason: string)
             table.insert(t.failed, `{transactionId} {reason}`)
         end,
@@ -1228,6 +1231,102 @@ test("real Stalkers defeat an idle player, who is back at full health 2 seconds 
     equal(g.combat.GetCombatState(g.player).health, 100)
     equal(#g.grants, 0)
     equal(next(g.bodies), nil)
+end)
+
+-- After Floor 100. Joshua, 2026-12-30: exactly 100 floors, then go home, or stay and help. Both are a win.
+local function atTheTop(options: any?): any
+    local t = tower({ lastFloor = 100, gate = "Through", asks = true })
+    for key, value in options or {} :: any do
+        t[key] = value
+    end
+    t.begin()
+    while last(t).floor < 100 do
+        t.service.OnEncounterCleared(last(t).encounterId)
+        t.play(t.now + 7)
+    end
+    return t
+end
+test("Floor 100 is won like any other, then asks its question and waits for as long as it takes", function()
+    local t = atTheTop()
+    local id = last(t).encounterId
+    t.service.OnEncounterCleared(id)
+    equal(last(t).phase, "Cleared")
+    equal(last(t).returnsAt, nil, "no countdown")
+    refused(t.service.SkipReturn(t.player, last(t).runId), "WrongPhase")
+    equal(t.service.IsShopOpen(t.player), false, "no shop on the way to the question")
+    t.play(t.now + 1)
+    equal(#t.grants, 100, "paid before the question")
+    refused(t.service.ChooseEnding(t.player, "run1", "Home"), "WrongPhase")
+    t.play(t.now + 7)
+    equal(last(t).phase, "Conquest")
+    equal(last(t).floor, 100)
+    t.play(t.now + 60)
+    equal(last(t).phase, "Conquest")
+    equal(#t.returned, 0)
+    equal(t.count(`gate {id}`), 0, "no gate above the last floor")
+    equal(t.service.IsShopOpen(t.player), false)
+    refused(t.service.SkipReturn(t.player, "run1"), "WrongPhase")
+    refused(t.service.BeginRun(t.player, "Solo"), "WrongPhase")
+    equal(#t.endings, 0)
+end)
+test("the first valid answer counts, brings the player back and never pays again", function()
+    for _, choice in { "Home", "Stay" } do
+        local t = atTheTop()
+        t.service.OnEncounterCleared(last(t).encounterId)
+        t.play(t.now + 7)
+        for _, junk in { "home", "", 7, true, {} } :: { any } do
+            refused(t.service.ChooseEnding(t.player, "run1", junk), "Invalid")
+        end
+        refused(t.service.ChooseEnding(t.player, "run1", nil), "Invalid")
+        refused(t.service.ChooseEnding(t.player, "run2", choice), "Invalid")
+        refused(t.service.ChooseEnding({ name = "Cy" }, "run1", choice), "Invalid")
+        accepted(t.service.ChooseEnding(t.player, "run1", choice))
+        refused(t.service.ChooseEnding(t.player, "run1", "Home"), "Invalid")
+        equal(table.concat(t.endings, ";"), `Ada {choice}`)
+        equal(#t.returned, 1)
+        t.play(t.now + 20)
+        equal(#t.grants, 100)
+        equal(#t.returned, 1)
+        equal(t.service.IsShopOpen(t.player), true)
+        accepted(t.service.BeginRun(t.player, "Solo"))
+        equal(last(t).floor, 1)
+    end
+end)
+test("a late payment does not hold up the question and is still paid once after the answer", function()
+    local t = atTheTop()
+    t.grantResult = { ok = false, reason = "Unavailable" }
+    t.service.OnEncounterCleared(last(t).encounterId)
+    t.play(t.now + 7)
+    equal(last(t).phase, "Conquest")
+    accepted(t.service.ChooseEnding(t.player, "run1", "Stay"))
+    t.grantResult = { ok = true }
+    local tried = #t.grants
+    t.play(t.now + 60)
+    equal(#t.grants, tried + 1)
+end)
+test("leaving before the answer chooses nothing, and dying on Floor 100 asks nothing", function()
+    local t = atTheTop()
+    local id = last(t).encounterId
+    t.service.OnEncounterCleared(id)
+    t.play(t.now + 7)
+    t.service.HandlePlayerLeaving(t.player)
+    refused(t.service.ChooseEnding(t.player, "run1", "Home"), "Invalid")
+    equal(#t.endings, 0)
+    equal(t.count(`close {id}`), 1)
+    local d = atTheTop()
+    d.service.OnPlayerDefeated(d.player, last(d).encounterId)
+    refused(d.service.ChooseEnding(d.player, "run1", "Home"), "WrongPhase")
+    d.play(d.now + 3)
+    equal(last(d).phase, "Defeat")
+    equal(#d.returned, 1)
+    equal(#d.endings, 0)
+end)
+test("a tower that ends before Floor 100, or a server without endings, keeps its countdown", function()
+    local short = tower({ lastFloor = 1, asks = true })
+    short.service.OnEncounterCleared(short.begin())
+    equal(last(short).returnsAt ~= nil, true)
+    short.play(short.now + 6)
+    equal(#short.returned, 1)
 end)
 
 if #failures > 0 then

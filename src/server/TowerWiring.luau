@@ -6,6 +6,7 @@ local CombatWiring = require(script.Parent.CombatWiring)
 local EncounterWiring = require(script.Parent.EncounterWiring)
 local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
 local SkipReturnAdapter = require(script.Parent.Network.SkipReturnAdapter)
+local EndingAdapter = require(script.Parent.Network.EndingAdapter)
 local PlayerSpawn = require(script.Parent.PlayerSpawn)
 local Services = require(script.Parent.ServiceTypes)
 
@@ -15,6 +16,9 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     CombatTell: RemoteEvent,
     RunChanged: RemoteEvent,
     SkipReturn: RemoteEvent,
+    -- Both or neither. Without them Floor 100 ends like the last floor of a shorter run.
+    ChooseEnding: RemoteEvent?,
+    onEnding: ((Player, string) -> ())?,
 }
 
 local function create(deps: Dependencies)
@@ -25,6 +29,11 @@ local function create(deps: Dependencies)
     checkRemote(deps.CombatTell, "CombatTell")
     checkRemote(deps.RunChanged, "RunChanged")
     checkRemote(deps.SkipReturn, "SkipReturn")
+    local chooseEnding = deps.ChooseEnding
+    assert((chooseEnding ~= nil) == (deps.onEnding ~= nil), "An ending needs its remote and its handler")
+    if chooseEnding then
+        checkRemote(chooseEnding, "ChooseEnding")
+    end
 
     -- Runtime constructors never invoke their hooks before registration.
     local tower: TowerRuntime.Runtime
@@ -71,6 +80,7 @@ local function create(deps: Dependencies)
             end
         end,
         onReturned = function(player) combat.publish(player) end,
+        onEnding = deps.onEnding,
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
@@ -85,6 +95,17 @@ local function create(deps: Dependencies)
             disconnectSkip = SkipReturnAdapter.bind(deps.SkipReturn, tower.skipReturn)
         end,
     })
+    local disconnectEnding: (() -> ())? = nil
+    if chooseEnding then
+        table.insert(components, {
+            name = "Ending",
+            init = function() end,
+            start = function()
+                assert(not disconnectEnding, "ChooseEnding already bound")
+                disconnectEnding = EndingAdapter.bind(chooseEnding, tower.chooseEnding)
+            end,
+        })
+    end
     table.insert(components, PlayerSpawn.create(combat.service))
     return {
         components = components,
@@ -97,6 +118,7 @@ local function create(deps: Dependencies)
         floorOf = tower.floorOf,
         disconnectNetwork = function()
             if disconnectSkip then disconnectSkip() end
+            if disconnectEnding then disconnectEnding() end
             combat.disconnectNetwork()
         end,
     }

@@ -401,10 +401,14 @@ local function loadSkip()
     local os = {clock = function() return now end}
     -- INSERT SKIP
 end
+local function loadEnding()
+    local os = {clock = function() return now end}
+    -- INSERT ENDING
+end
 local skipRemote = remote("SkipReturn")
 local function loadTowerWiring()
     local script = {Parent = {
-        Network = {SkipReturnAdapter = loadSkip()},
+        Network = {SkipReturnAdapter = loadSkip(), EndingAdapter = loadEnding()},
         PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
         Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
     }}
@@ -443,6 +447,12 @@ local config = {
 for _, key in {"CombatTell", "RunChanged", "SkipReturn", "grantEncounterRewards"} do
     local bad = table.clone(config)
     bad[key] = nil
+    assert(not pcall(TowerWiring.create, bad) and heartbeat.empty())
+end
+-- The ending needs both halves, and the right remote.
+for _, half in {{ChooseEnding = remote("ChooseEnding")}, {onEnding = function() end}, {ChooseEnding = runs, onEnding = function() end}} do
+    local bad = table.clone(config) :: any
+    for key, value in half do bad[key] = value end
     assert(not pcall(TowerWiring.create, bad) and heartbeat.empty())
 end
 local swapped = table.clone(config)
@@ -751,6 +761,33 @@ now += 1
 fire(alice, {runId = id})
 assert(attempts == 3)
 print("SkipReturn boundary passed with simulated Tower handler")
+
+local endingRemote = remote("ChooseEnding")
+local answers = {}
+local endingAdapter = loadEnding()
+local function choose(_, runId, choice) table.insert(answers, runId .. choice) end
+assert(not pcall(endingAdapter.bind, skip, choose) and not pcall(endingAdapter.bind, endingRemote, nil))
+local disconnectEnding = endingAdapter.bind(endingRemote, choose)
+local answer = endingRemote.OnServerEvent.fire
+for _, junk in {false, {runId = id}, {choice = "Home"}, {runId = "short", choice = "Home"}, {runId = id, choice = "home"},
+    {runId = id, choice = true}, {runId = id, choice = "Home", floor = 100}} do
+    now += 1
+    answer(alice, junk)
+end
+now += 1
+answer(alice, {runId = id, choice = "Home"}, 1)
+assert(#answers == 0, "junk reached the tower")
+answer(alice, {runId = id, choice = "Home"})
+answer(alice, {runId = id, choice = "Stay"})
+assert(#answers == 1 and answers[1] == id .. "Home")
+now += 1
+answer(alice, {runId = id, choice = "Stay"})
+assert(#answers == 2)
+disconnectEnding()
+now += 1
+answer(alice, {runId = id, choice = "Stay"})
+assert(#answers == 2)
+print("ChooseEnding boundary passed")
 
 -- A new server with two clients, real B01 services and fake Roblox instances.
 do

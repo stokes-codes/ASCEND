@@ -28,6 +28,7 @@ for module in ("Config", "Lifecycle", "Types"):
     check("ReplicatedStorage/ASCEND/" + module, "ModuleScript")
 check("ServerScriptService/ASCEND/ServiceTypes", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/SkipReturnAdapter", "ModuleScript")
+check("ServerScriptService/ASCEND/Network/EndingAdapter", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/BlockRelease", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/CombatActionAdapter", "ModuleScript")
 check("ServerScriptService/ASCEND/PlayerSpawn", "ModuleScript")

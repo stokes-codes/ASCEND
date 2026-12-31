@@ -5,6 +5,8 @@ export type PowerId = "Flame" | "Lightning" | "Frost"
 export type ActionId = "Basic" | "Dodge" | "Parry" | "Block" | "Skill1" | "Skill2" | "Skill3" | "Ultimate"
 export type ChoosePower = { powerId: PowerId }
 export type SkipReturn = { runId: string }
+-- After Floor 100. Joshua, 2026-12-30.
+export type ChooseEnding = { runId: string, choice: "Home" | "Stay" }
 export type StartRun = { modeId: "Solo" }
 -- requestId, when present, must be a string of at most 36 bytes.
 -- C16: the server must reject released on every action except Block, even false.

@@ -60,6 +60,12 @@ local function create(deps: Dependencies)
         CombatAction = event("CombatAction"), CombatTell = event("CombatTell"),
         StateChanged = event("StateChanged"), ActionRejected = event("ActionRejected"),
         RunChanged = event("RunChanged"), SkipReturn = event("SkipReturn"),
+        ChooseEnding = if deps.skills then event("ChooseEnding") else nil,
+        -- For the closing scene and the Keeper. The count tells two equal answers apart. Not saved.
+        onEnding = if deps.skills then function(player: Player, choice: string)
+            player:SetAttribute("Ending", choice)
+            player:SetAttribute("Endings", (tonumber(player:GetAttribute("Endings")) or 0) + 1)
+        end else nil,
     })
     local requests = {
         ChoosePower = event("ChoosePower"), StartRun = event("StartRun"),

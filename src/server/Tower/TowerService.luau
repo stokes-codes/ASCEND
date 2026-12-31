@@ -2,6 +2,7 @@
 -- Owns solo runs: start, floor clear, rewards, the way up, defeat and the return to Sanctuary.
 -- Arenas, clock and the other services are passed in, so this file has no Roblox instances.
 -- Step runs once per server frame. Only the reward grant may yield.
+local Climb = require("./Climb")
 local Tuning = require("./Tuning")
 
 -- Player instances are only used as keys and handed back to the world.
@@ -57,6 +58,8 @@ export type Dependencies = {
     onReturned: (player: Player) -> (),
     -- For the log, once per reason. The reward is still owed and will be tried again.
     onGrantFailed: (player: Player, transactionId: string, reason: string) -> (),
+    -- The answer after the last floor of the whole tower. Without it that floor ends like the last of any shorter run.
+    onEnding: ((player: Player, choice: string) -> ())?,
 }
 -- Outlives the run, so neither Skip, a new run nor leaving can lose it. Only a server shutdown can.
 type Reward = {
@@ -75,7 +78,7 @@ type Run = {
     floor: number,
     -- Also the reward transaction ID.
     encounterId: string,
-    phase: "Combat" | "Cleared" | "Defeat",
+    phase: "Combat" | "Cleared" | "Defeat" | "Conquest",
     -- When the player leaves this floor. Set by a win or a defeat.
     leavesAt: number,
     -- The next stop is the Sanctuary, not another floor.
@@ -116,6 +119,11 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
     -- Rewards that are not granted yet, oldest first.
     local owed: { Reward } = {}
 
+    -- Won, this floor asks whether to go home or to stay. There is nothing above it.
+    local function asksForEnding(run: Run): boolean
+        return deps.onEnding ~= nil and run.floor >= Climb.TOP
+    end
+
     local function publish(player: Player, run: Run)
         local revision = (revisions[player] or 0) + 1
         revisions[player] = revision
@@ -150,7 +158,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         run.phase = phase
         run.gateOpen = false
         run.crossesAt = nil
-        run.goesHome = phase == "Defeat" or run.floor >= top
+        run.goesHome = phase == "Defeat" or (run.floor >= top and not asksForEnding(run))
         run.leavesAt = now
             + (if phase == "Defeat" then Tuning.defeatDelay
                 elseif run.goesHome then Tuning.victoryDelay
@@ -347,6 +355,19 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
         return { ok = true }
     end
 
+    -- After Floor 100, once. Both answers are a win and lead back to the Sanctuary. Everything comes from the client.
+    function service.ChooseEnding(player: Player, runId: any, choice: any): Result
+        local run, onEnding = runs[player], deps.onEnding
+        if not run or run.id ~= runId or (choice ~= "Home" and choice ~= "Stay") then
+            return fail("Invalid")
+        elseif run.phase ~= "Conquest" or not onEnding then
+            return fail("WrongPhase")
+        end
+        returnToSanctuary(player, run)
+        onEnding(player, choice)
+        return { ok = true }
+    end
+
     -- C18. This can arrive from inside a combat step, so the grant waits for Tower's own Step.
     function service.OnEncounterCleared(encounterId: string)
         for player, run in runs do
@@ -392,7 +413,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
 
     -- Between two floors: won, not on the way home and not in the gate.
     local function isBetween(run: Run): boolean
-        return run.phase == "Cleared" and not run.goesHome and not run.crossesAt
+        return run.phase == "Cleared" and not run.goesHome and not run.crossesAt and not asksForEnding(run)
     end
 
     function service.IsShopOpen(player: Player): boolean
@@ -421,11 +442,18 @@ local function new(world: World, deps: Dependencies, lastFloor: number?)
             -- Returning one player may change another player's run.
             if runs[player] ~= run then
                 continue
+            elseif run.phase == "Conquest" then
+                -- Waits for the answer, however long it takes.
+                continue
             elseif run.phase ~= "Combat" then
                 if world.now() < run.leavesAt then
                     continue
                 elseif run.goesHome then
                     returnToSanctuary(player, run)
+                elseif asksForEnding(run) then
+                    -- A reward that is still owed is paid later, as after any run.
+                    run.phase = "Conquest"
+                    publish(player, run)
                 else
                     leaveFloor(player, run)
                 end
