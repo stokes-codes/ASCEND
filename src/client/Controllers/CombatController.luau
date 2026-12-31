@@ -14,6 +14,7 @@ local ActionGate = require(script.Parent.Parent.Combat.ActionGate)
 local AimAssist = require(script.Parent.Parent.Combat.AimAssist)
 local DashCurve = require(script.Parent.Parent.Combat.DashCurve)
 local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
+local Team = require(script.Parent.Team)
 local PoseJoints = require(script.Parent.Parent.Combat.PoseJoints)
 local RemoteGate = require(script.Parent.Parent.Combat.RemoteGate)
 local Timing = require(script.Parent.Parent.Combat.Timing)
@@ -911,7 +912,7 @@ function CombatController.new(): Controller
         end
         local body = getBody()
         local attacked = os.clock() - lastAttackAt < 0.7
-        local hits = HitFeed.run(feed, update)
+        local hits = HitFeed.run(feed, update, Team.isGone)
         for _, hit in hits do
             StalkerAnimator.flinch(hit.enemyId)
             CombatEffects.hit(findEnemy(hit.enemyId), hit.damage, hit.killed, if body and attacked then body.humanoid else nil)

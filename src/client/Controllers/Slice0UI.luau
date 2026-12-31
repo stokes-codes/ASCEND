@@ -216,7 +216,7 @@ export type CombatInput = {
     setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
 }
 
-function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
+function Slice0UI.new(combat: CombatInput?, gear: GearShop?, offerTeam: ((visible: boolean) -> ())?): Controller
     local self: any = {}
     local player = Players.LocalPlayer
     local streamRevisions: { [string]: number } = {}
@@ -936,6 +936,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         if gear then
             gear.offer((inSanctuary or mayShopBetween()) and not shopOpen)
         end
+        if offerTeam then
+            offerTeam(inSanctuary and powerChosen and not shopOpen)
+        end
     end
 
     local function restResultChrome()
@@ -1629,7 +1632,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
                 vitals.Visible = false
                 progress.Visible = false
                 if enteringResult then
-                    defeatScreen.show()
+                    -- A fallen player may still get up while the server keeps the run.
+                    defeatScreen.show(player:GetAttribute("RunId") ~= run.runId)
                 end
             elseif run.phase == "Cleared" then
                 defeatScreen.hide()
@@ -1700,6 +1704,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
                 task.delay(2, function()
                     local currentRun = latestRun
                     if currentRun ~= nil and currentRun.runId == run.runId and currentRun.phase == run.phase then
+                        if player:GetAttribute("RunId") == run.runId then
+                            defeatScreen.hide()
+                            return
+                        end
                         latestRun = nil
                         hideVictoryCinematic()
                         Theme.playPanelClose(resultPanel)
@@ -1795,6 +1803,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?): Controller
         -- The answer after Floor 100 is in, and the player is back.
         player:GetAttributeChangedSignal("Endings"):Connect(function()
             if latestRun ~= nil and latestRun.phase == "Conquest" then
+                finishVictoryReturn()
+            end
+        end)
+        -- The server let go of a run that was lost.
+        player:GetAttributeChangedSignal("RunId"):Connect(function()
+            if player:GetAttribute("RunId") == nil and latestRun ~= nil and latestRun.phase == "Defeat" then
                 finishVictoryReturn()
             end
         end)

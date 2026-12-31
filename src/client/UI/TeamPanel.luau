@@ -1,0 +1,279 @@
+--!strict
+-- Everything a team sees: the three buttons in the Sanctuary, who still has to come, the health of the others, and the
+-- card after a fall. TeamController holds the state. The words are proposals.
+local Panel = {}
+
+export type Rect = { x: number, y: number, w: number, h: number }
+export type Card = { panel: Rect, title: Rect, line: Rect, up: Rect, leave: Rect }
+export type Offer = { credits: number, isFree: boolean, price: number? }
+export type Mate = { name: string, health: number, maxHealth: number, fallen: boolean }
+export type Handle = {
+    -- The row in the Sanctuary. `waiting` is nil while the player waits for nobody.
+    showLobby: (waiting: { mode: string, count: number, size: number }?) -> (),
+    hideLobby: () -> (),
+    showMates: (mates: { Mate }) -> (),
+    -- `offer` is nil when nothing can be bought here.
+    showCard: (offer: Offer?, line: string, isBusy: boolean) -> (),
+    hideCard: () -> (),
+}
+
+Panel.MODES = table.freeze({ "Duo", "Trio", "Squad" })
+Panel.copy = table.freeze({
+    fallen = "You fell",
+    rising = "Getting up...",
+    leave = "Leave the tower",
+    cancel = "Cancel",
+})
+
+local GAP, EDGE = 8, 8
+local ROW_HEIGHT = 48
+local MATE_HEIGHT, MATE_GAP = 22, 4
+local CARD_ORDER = 52
+
+local function isTall(width: number, height: number): boolean
+    return height > width or width < 560
+end
+
+-- Where the attack buttons are in a fight. In the Sanctuary that place is empty.
+function Panel.lobby(hud: { [string]: Rect }, width: number, height: number): Rect
+    if isTall(width, height) then
+        local top = math.max(hud.vitals.y + hud.vitals.h, hud.menu.y + hud.menu.h) + 2
+        return { x = EDGE, y = math.max(top, height - EDGE - ROW_HEIGHT), w = width - EDGE * 2, h = math.min(ROW_HEIGHT, height - top) }
+    end
+    local left, right = hud.vitals.x + hud.vitals.w + GAP, hud.menu.x - GAP
+    local w = math.min(right - left, 360)
+    return { x = math.clamp((width - w) / 2, left, right - w), y = height - EDGE - ROW_HEIGHT, w = w, h = ROW_HEIGHT }
+end
+
+-- One of three equal buttons, from the corner of the row.
+function Panel.third(row: Rect, index: number): Rect
+    local w = (row.w - GAP * 2) / 3
+    return { x = (w + GAP) * (index - 1), y = 0, w = w, h = row.h }
+end
+
+-- Over the own health bar, on narrow screens over the skills too.
+function Panel.list(rows: { vitals: Rect, skills: Rect }, width: number, height: number, count: number): Rect
+    local h = count * MATE_HEIGHT + (count - 1) * MATE_GAP
+    local bottom = rows.vitals.y
+    if isTall(width, height) or rows.skills.x < rows.vitals.x + rows.vitals.w then
+        bottom = math.min(bottom, rows.skills.y)
+    end
+    return { x = rows.vitals.x, y = bottom - GAP - h, w = math.min(rows.vitals.w, 190), h = h }
+end
+
+function Panel.card(width: number, height: number): Card
+    local w = math.min(width - EDGE * 2, 440)
+    local pad, inner = 14, w - 28
+    local lineH = if inner < 380 then 40 else 22
+    local half = (inner - GAP) / 2
+    local buttonY = 10 + 28 + 4 + lineH + 10
+    local h = buttonY + ROW_HEIGHT + 14
+    return {
+        panel = { x = (width - w) / 2, y = height - EDGE - h, w = w, h = h },
+        title = { x = pad, y = 10, w = inner, h = 28 },
+        line = { x = pad, y = 42, w = inner, h = lineH },
+        up = { x = pad, y = buttonY, w = half, h = ROW_HEIGHT },
+        leave = { x = pad + half + GAP, y = buttonY, w = half, h = ROW_HEIGHT },
+    }
+end
+
+function Panel.upText(offer: Offer): string
+    if offer.credits > 0 then
+        return "Get up (paid)"
+    elseif offer.isFree then
+        return "Get up (free test)"
+    end
+    return if offer.price then `Get up · {offer.price} Robux` else "Get up"
+end
+
+-- `left` is how long the offer lasts, when nobody of the team stands any more.
+function Panel.lineText(standing: number, left: number?): string
+    if left then
+        return `The run ends in {math.max(0, math.ceil(left))}.`
+    elseif standing == 1 then
+        return "A teammate is still fighting. If they win, you are back."
+    elseif standing > 1 then
+        return `{standing} teammates are still fighting. If they win, you are back.`
+    end
+    return ""
+end
+
+function Panel.waitText(mode: string, count: number, size: number): string
+    return `{mode}: {count} of {size} are here`
+end
+
+export type Actions = {
+    choose: (mode: string) -> (),
+    cancel: () -> (),
+    getUp: () -> (),
+    leave: () -> (),
+}
+
+function Panel.new(playerGui: Instance, actions: Actions): Handle
+    local GuiService = game:GetService("GuiService")
+    local UserInputService = game:GetService("UserInputService")
+    local Settings = require(script.Parent.Settings)
+    local Theme = require(script.Parent.Slice0UITheme)
+
+    local function screen(name: string, order: number): ScreenGui
+        local gui = Instance.new("ScreenGui")
+        gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = name, false, order
+        gui.Parent = playerGui
+        return gui
+    end
+    -- Under the HUD, so the shop and the settings cover it.
+    local hud = screen("ASCENDTeam", -1)
+    local over = screen("ASCENDFallen", CARD_ORDER)
+
+    local function put(item: GuiObject, rect: Rect)
+        item.Position, item.Size = UDim2.fromOffset(rect.x, rect.y), UDim2.fromOffset(rect.w, rect.h)
+    end
+    local function label(parent: Instance, name: string, size: number, color: string, title: boolean): TextLabel
+        local made = Instance.new("TextLabel")
+        made.Name, made.Text, made.TextWrapped = name, "", true
+        Theme.styleLabel(made, size, color, title)
+        made.Parent = parent
+        return made
+    end
+    local function button(parent: Instance, name: string, copy: string, accent: string?, onPress: () -> ()): TextButton
+        local made = Instance.new("TextButton")
+        made.Name, made.Text, made.Selectable = name, copy, true
+        Theme.styleButton(made, accent)
+        made.TextWrapped = true
+        made.Parent = parent
+        made.Activated:Connect(function()
+            onPress()
+        end)
+        return made
+    end
+
+    local row = Instance.new("Frame")
+    row.Name, row.BackgroundTransparency, row.Visible = "Lobby", 1, false
+    row.Parent = hud
+    local modes: { TextButton } = {}
+    for index, mode in Panel.MODES do
+        modes[index] = button(row, mode, "Play " .. mode, nil, function()
+            actions.choose(mode)
+        end)
+    end
+    local waitText = label(row, "Waiting", 15, "ivory", false)
+    waitText.BackgroundColor3, waitText.BackgroundTransparency = assert(Theme.color("void"), "void"), 0.35
+    Theme.applyCorner(waitText, 10)
+    local cancel = button(row, "Cancel", Panel.copy.cancel, nil, actions.cancel)
+
+    local list = Instance.new("Frame")
+    list.Name, list.BackgroundTransparency, list.Visible = "Mates", 1, false
+    list.Parent = hud
+    local bars: { { frame: Frame, fill: Frame, name: TextLabel } } = {}
+    for index = 1, 3 do
+        local frame = Instance.new("Frame")
+        frame.Name = "Mate" .. index
+        frame.BackgroundColor3, frame.BackgroundTransparency, frame.BorderSizePixel = assert(Theme.color("void"), "void"), 0.3, 0
+        frame.Position = UDim2.fromOffset(0, (index - 1) * (MATE_HEIGHT + MATE_GAP))
+        frame.Size = UDim2.new(1, 0, 0, MATE_HEIGHT)
+        frame.Parent = list
+        Theme.applyCorner(frame, 6)
+        local fill = Instance.new("Frame")
+        fill.Name, fill.BorderSizePixel = "Fill", 0
+        fill.BackgroundColor3 = assert(Theme.color("crimson"), "crimson")
+        fill.Parent = frame
+        Theme.applyCorner(fill, 6)
+        local name = label(frame, "Name", 13, "ivory", false)
+        name.TextXAlignment, name.TextTruncate, name.TextWrapped = Enum.TextXAlignment.Left, Enum.TextTruncate.AtEnd, false
+        name.Position, name.Size, name.ZIndex = UDim2.fromOffset(8, 0), UDim2.new(1, -16, 1, 0), 3
+        bars[index] = { frame = frame, fill = fill, name = name }
+    end
+
+    local card = Instance.new("Frame")
+    card.Name, card.Visible, card.SelectionGroup = "Card", false, true
+    for _, way in { "SelectionBehaviorUp", "SelectionBehaviorDown", "SelectionBehaviorLeft", "SelectionBehaviorRight" } do
+        (card :: any)[way] = Enum.SelectionBehavior.Stop
+    end
+    card.Parent = over
+    Theme.stylePanel(card)
+    local title = label(card, "Title", 22, "ivory", true)
+    title.Text = Panel.copy.fallen
+    local line = label(card, "Line", 15, "silver", false)
+    local up = button(card, "GetUp", "", "violet", actions.getUp)
+    local leave = button(card, "Leave", Panel.copy.leave, nil, actions.leave)
+
+    local shownMates = 0
+    local function place()
+        local width, height = hud.AbsoluteSize.X, hud.AbsoluteSize.Y
+        if width <= 1 or height <= 1 then
+            return
+        end
+        local rect = Panel.lobby(Theme.sanctuaryHud(width, height, Settings.scale()) :: any, width, height)
+        put(row, rect)
+        for index, one in modes do
+            put(one, Panel.third(rect, index))
+        end
+        put(waitText, { x = 0, y = 0, w = rect.w - 96 - GAP, h = rect.h })
+        put(cancel, { x = rect.w - 96, y = 0, w = 96, h = rect.h })
+        put(list, Panel.list(Theme.fightRows(width, height, Settings.scale()), width, height, math.max(1, shownMates)))
+        local layout = Panel.card(width, height)
+        put(card, layout.panel)
+        put(title, layout.title)
+        put(line, layout.line)
+        put(up, layout.up)
+        put(leave, layout.leave)
+    end
+    place()
+    hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+
+    return {
+        showLobby = function(waiting)
+            place()
+            for _, one in modes do
+                one.Visible = waiting == nil
+            end
+            waitText.Visible, cancel.Visible = waiting ~= nil, waiting ~= nil
+            if waiting then
+                waitText.Text = Panel.waitText(waiting.mode, waiting.count, waiting.size)
+            end
+            row.Visible = true
+        end,
+        hideLobby = function()
+            row.Visible = false
+        end,
+        showMates = function(mates)
+            if shownMates ~= #mates then
+                shownMates = #mates
+                place()
+            end
+            list.Visible = #mates > 0
+            for index, bar in bars do
+                local mate = mates[index]
+                bar.frame.Visible = mate ~= nil
+                if mate then
+                    bar.name.Text = if mate.fallen then mate.name .. " · down" else mate.name
+                    bar.fill.Size = UDim2.fromScale(if mate.fallen then 0 else Theme.fillRatio(mate.health, mate.maxHealth), 1)
+                end
+            end
+        end,
+        showCard = function(offer, text, isBusy)
+            line.Text = text
+            up.Visible = offer ~= nil
+            up.Active = not isBusy
+            if offer then
+                up.Text = if isBusy then Panel.copy.rising else Panel.upText(offer)
+            end
+            if not card.Visible then
+                place()
+                card.Visible = true
+                if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
+                    GuiService.SelectedObject = if offer then up else leave
+                end
+            end
+        end,
+        hideCard = function()
+            local selected = GuiService.SelectedObject
+            if selected and selected:IsDescendantOf(card) then
+                GuiService.SelectedObject = nil
+            end
+            card.Visible = false
+        end,
+    }
+end
+
+return table.freeze(Panel)

@@ -371,7 +371,7 @@ end}
 local function loadTowerRuntime()
     local function setAttribute(self, name, value) self[name] = value end
     local Instance = {new = function() return {SetAttribute = setAttribute} end}
-    local Vector3 = {new = vector.create, xAxis = vector.create(1,0,0)}
+    local Vector3 = {new = vector.create, xAxis = vector.create(1,0,0), yAxis = vector.create(0,1,0), zero = vector.zero}
     local Random = {new = function() return {NextInteger = function() return 4 end} end}
     local task = {delay = function(_, fn) fn() end}
     local greybox = {
@@ -405,11 +405,33 @@ local function loadEnding()
     local os = {clock = function() return now end}
     -- INSERT ENDING
 end
+local prompts = {}
+local function loadRevive()
+    local script = {Parent = {Tower = {
+        Revives = "../../Tower/Revives",
+        Tuning = {reviveProduct = 0},
+    }}}
+    local task = {wait = function() end, delay = function(_, fn, ...) fn(...) end}
+    local os = {clock = function() return now end}
+    local game = {GetService = function(_, name)
+        if name == "RunService" then return {IsStudio = function() return true end} end
+        if name == "MarketplaceService" then
+            return {PromptProductPurchase = function(_, p, id) table.insert(prompts, {p, id}) end}
+        end
+        return services[name]
+    end}
+    local import = require
+    local function require(module)
+        if type(module) == "table" then return module end
+        return import(module)
+    end
+    -- INSERT REVIVE
+end
 local skipRemote = remote("SkipReturn")
 local function loadTowerWiring()
     local script = {Parent = {
         Network = {SkipReturnAdapter = loadSkip(), EndingAdapter = loadEnding()},
-        PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
+        ReviveWiring = loadRevive(), PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
         Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
     }}
     local import = require

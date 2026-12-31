@@ -941,14 +941,6 @@ end)
 
 -- Teams. Joshua, 2026-12-30: twice, three and four times the enemies, and a dead player's part goes "as if they were never
 -- there". Every player brings one encounter of their own into the same room; a boss is one enemy with a part for everybody.
-local function ids(snapshots: { any }): string
-    local list = {}
-    for _, snapshot in snapshots do
-        table.insert(list, snapshot.enemyId)
-    end
-    table.sort(list)
-    return table.concat(list, " ")
-end
 test("encounters of one room are hit and shown together, and cleared one by one", function()
     local a = arena()
     equal(a.service.SpawnEncounter("room", 1, 7).ok, true)

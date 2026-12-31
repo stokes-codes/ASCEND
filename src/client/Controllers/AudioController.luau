@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Cues = require(script.Parent.Parent.Audio.Cues)
 local Router = require(script.Parent.Parent.Audio.Router)
+local Team = require(script.Parent.Team)
 
 local REMOTE_TIMEOUT = 60
 local GUI_NAME = "ASCENDSlice0"
@@ -408,7 +409,7 @@ function AudioController.new(): Controller
 		end)
 		withRemote("RunChanged", function(event)
 			track(event.OnClientEvent:Connect(function(snapshot: any)
-				dispatch({ kind = "Run", snapshot = snapshot })
+				dispatch({ kind = "Run", snapshot = snapshot, isGone = Team.isGone })
 			end))
 		end)
 		withRemote("CombatTell", function(event)

@@ -4,6 +4,7 @@
 -- No Roblox Instances. Combat authority stays on the server.
 
 local Cues = require("./Cues")
+local HitFeed = require("../Combat/HitFeed")
 local Pool = require("./Pool")
 
 local PARRY_USED = 0.15
@@ -53,6 +54,7 @@ export type State = {
 	phase: string?,
 	floor: number?,
 	enemies: { [string]: number },
+	most: { [string]: number },
 	health: number?,
 	mana: number,
 	parryingSince: number?,
@@ -96,6 +98,7 @@ local function new(): State
 		phase = nil,
 		floor = nil,
 		enemies = {},
+		most = {},
 		health = nil,
 		mana = 0,
 		parryingSince = nil,
@@ -367,7 +370,7 @@ local function onState(state: State, result: Result, snapshot: any, now: number)
 	end
 end
 
-local function onRun(state: State, result: Result, snapshot: any, now: number)
+local function onRun(state: State, result: Result, snapshot: any, now: number, isGone: ((enemyId: string) -> boolean)?)
 	if not currentRevision(state.runRevision, snapshot) then
 		return
 	end
@@ -386,16 +389,18 @@ local function onRun(state: State, result: Result, snapshot: any, now: number)
 	end
 
 	local known = state.enemies
-	local health: { [string]: number } = {}
+	local health: { [string]: number }, most: { [string]: number? } = {}, {}
 	for _, enemy in snapshot.enemies do
 		if type(enemy) == "table" and type(enemy.enemyId) == "string" and type(enemy.health) == "number" then
 			health[enemy.enemyId] = enemy.health
+			most[enemy.enemyId] = if type(enemy.maxHealth) == "number" then enemy.maxHealth else nil
 		end
 	end
 	if snapshot.phase ~= "Defeat" then
-		for enemyId, before in known do
+		for enemyId, had in known do
 			local after = health[enemyId] or 0
-			if after < before then
+			local before = HitFeed.carried(had, after, state.most[enemyId], most[enemyId])
+			if after < before and not (after <= 0 and isGone and isGone(enemyId)) then
 				tryPlay(state, result, "HitImpact", now)
 				if after <= 0 then
 					tryPlay(state, result, "HitKill", now)
@@ -405,6 +410,7 @@ local function onRun(state: State, result: Result, snapshot: any, now: number)
 		end
 	end
 	state.enemies = health
+	state.most = most :: any
 	state.phase = snapshot.phase
 	state.floor = if type(snapshot.floor) == "number" then snapshot.floor else state.floor
 	state.fighting = snapshot.phase == "Combat" or snapshot.phase == "Boss"
@@ -417,6 +423,9 @@ local function onRun(state: State, result: Result, snapshot: any, now: number)
 	elseif snapshot.phase == "Defeat" and state.defeatRunId ~= snapshot.runId then
 		state.defeatRunId = snapshot.runId
 		tryPlay(state, result, "DefeatStinger", now)
+	elseif state.fighting then
+		-- Up again: the next fall of this run is a new one.
+		state.defeatRunId = nil
 	elseif snapshot.phase == "Conquest" and state.victoryRunId ~= won then
 		state.victoryRunId = won
 		tryPlay(state, result, "VictoryStinger", now)
@@ -524,7 +533,7 @@ local function route(state: State, event: any, now: number): Result
 	elseif event.kind == "State" then
 		onState(state, result, event.snapshot, now)
 	elseif event.kind == "Run" then
-		onRun(state, result, event.snapshot, now)
+		onRun(state, result, event.snapshot, now, event.isGone)
 	elseif event.kind == "Tell" then
 		onTell(state, result, event.snapshot, now)
 	elseif event.kind == "Portal" then

@@ -70,6 +70,9 @@ luau tests/vault.luau
 luau-analyze src/client/Art/VaultLayout.luau tests/vault.luau
 luau tests/audio.luau
 luau tests/tower_service.luau
+luau tests/teams.luau
+luau tests/team_panel.luau
+luau tests/revives.luau
 python3 tests/check_solo.py
 python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
@@ -95,7 +98,7 @@ luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/floor_pressure.luau tests/enemy_bodies.luau
-luau-analyze src/server/Tower/*.luau tests/random_fights.luau tests/random_server.luau tests/random_screens.luau tests/model_queue.luau tests/tower_service.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
+luau-analyze src/server/Tower/*.luau tests/random_fights.luau tests/random_server.luau tests/random_screens.luau tests/model_queue.luau tests/tower_service.luau tests/teams.luau tests/revives.luau tests/team_panel.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau

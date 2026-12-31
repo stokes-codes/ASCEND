@@ -158,6 +158,8 @@ local function create(deps: Dependencies)
         getEncounterPlayer = runtime.getEncounterPlayer,
         hitPlayer = runtime.hitPlayer,
         hasActed = runtime.hasActed,
+        isFighting = runtime.isFighting,
+        join = runtime.join,
         holdVictoryCharacter = runtime.holdVictoryCharacter,
         publish = publish,
         disconnectNetwork = disconnectNetwork,

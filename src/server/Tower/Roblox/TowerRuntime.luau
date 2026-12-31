@@ -19,6 +19,10 @@ local Tuning = require("../Tuning")
 local SANCTUARY = Vector3.new(0, 100, 0)
 local FIRST_ARENA = Vector3.new(0, 100, -150)
 local ARENA_SPACING = 120
+-- Where the players of a team come in, so nobody stands inside another. North is -Z.
+local PLACES = { Vector3.zero, Vector3.new(-3.5, 0, 0), Vector3.new(3.5, 0, 0), Vector3.new(0, 0, -3.5) }
+-- The enemies of the second, third and fourth player come up this much nearer to the middle for each player.
+local PART_STEP = 4
 -- The old character still stands in the arena while its replacement loads.
 local ARENA_LINGER = 5
 
@@ -38,7 +42,10 @@ export type Hooks = {
     onReturned: (player: Player) -> (),
     -- The answer after Floor 100. Optional: only the play copy asks.
     onEnding: ((player: Player, choice: string) -> ())?,
+    -- Duo, trio and squad, and getting up again. Optional like the ending.
+    teams: TowerService.Teams?,
 }
+export type Teams = TowerService.Teams
 export type Runtime = {
     service: ServiceTypes.TowerService,
     -- Pass these three to CombatRuntime.create and EnemyRuntime.create.
@@ -57,13 +64,22 @@ export type Runtime = {
     skipReturn: (player: Player, runId: string) -> (),
     -- For EndingAdapter. The one answer after Floor 100.
     chooseEnding: (player: Player, runId: string, choice: string) -> (),
+    -- For teams: whom an encounter is after, everybody in its run, and the room it is a part of.
+    getPrey: (encounterId: string, isAlive: ((player: Player) -> boolean)?) -> Player?,
+    getMembers: (encounterId: string) -> { Player },
+    getRoom: (encounterId: string) -> string,
+    -- For ReviveWiring.
+    revive: (player: Player) -> TowerService.Result,
+    holdRevive: (player: Player) -> (),
+    stateOf: (player: Player) -> string?,
+    partOf: (player: Player) -> string?,
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
 type Slot = {
     index: number, origin: Vector3, arena: Greybox.Arena, gate: Vector3?, gateModel: Model?,
-    -- The body that was brought in. Another one of the same player stands in the Sanctuary.
-    visitor: Model?,
+    -- The bodies that were brought in. Another one of the same player stands in the Sanctuary.
+    visitors: { [Player]: Model },
 }
 
 local function getLiving(player: Player): (Model?, BasePart?)
@@ -75,6 +91,35 @@ local function getLiving(player: Player): (Model?, BasePart?)
         return character, root
     end
     return nil, nil
+end
+
+local function getRoom(encounterId: string): string
+    return (string.gsub(encounterId, "#%d+$", ""))
+end
+
+-- The same points for every part of a room, moved towards the middle so two enemies never come up in one place. A point
+-- without floor under it, or with a step, stays where it was.
+local function pointsFor(slot: Slot, part: number): { Vector3 }
+    local points = slot.arena.spawnPoints
+    if part <= 1 then
+        return points
+    end
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Include
+    params.FilterDescendantsInstances = { slot.arena.model }
+    local middle = Vector3.zero
+    for _, point in points do
+        middle += point / #points
+    end
+    local moved: { Vector3 } = {}
+    for index, point in points do
+        local way = (middle - point) * Vector3.new(1, 0, 1)
+        local to = if way.Magnitude > 1 then point + way.Unit * math.min(PART_STEP * (part - 1), way.Magnitude) else point
+        local old = Workspace:Raycast(point + Vector3.yAxis, -Vector3.yAxis * 12, params)
+        local new = Workspace:Raycast(to + Vector3.yAxis, -Vector3.yAxis * 12, params)
+        moved[index] = if old and new and math.abs(old.Position.Y - new.Position.Y) < 0.5 then to else point
+    end
+    return moved
 end
 
 local function create(hooks: Hooks): Runtime
@@ -113,17 +158,17 @@ local function create(hooks: Hooks): Runtime
             arena.model:SetAttribute("Room", floor)
             arena.model:SetAttribute("NextRoom", if floor < Tuning.lastFloor then floor + 1 else nil)
             arena.model:SetAttribute("Foes", Foes.ahead(floor, Tuning.lastFloor))
-            slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil }
+            slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil, visitors = {} }
         end,
-        enterArena = function(player: Player, encounterId: string): boolean
+        enterArena = function(player: Player, encounterId: string, place: number): boolean
             local character = getLiving(player)
             -- A dead character would never respawn: only the Sanctuary replaces it.
             if not character then
                 return false
             end
             local slot = slots[encounterId]
-            character:PivotTo(slot.arena.entrance)
-            slot.visitor = character
+            character:PivotTo(slot.arena.entrance + (PLACES[place] or Vector3.zero))
+            slot.visitors[player] = character
             return true
         end,
         openGate = function(encounterId: string, floor: number)
@@ -143,7 +188,7 @@ local function create(hooks: Hooks): Runtime
             local character, root = getLiving(player)
             local gate = slots[encounterId].gate
             -- Whoever resets their character after a win gets the next one in the Sanctuary, where no gate can be reached.
-            if not character or not root or character ~= slots[encounterId].visitor then
+            if not character or not root or character ~= slots[encounterId].visitors[player] then
                 return "Gone"
             end
             local offset = if gate then root.Position - gate else nil
@@ -167,6 +212,7 @@ local function create(hooks: Hooks): Runtime
         onRunChanged = hooks.onRunChanged,
         onReturned = hooks.onReturned,
         onEnding = hooks.onEnding,
+        teams = hooks.teams,
         onGrantFailed = function(player: Player, transactionId: string, reason: string)
             warn(`[ASCEND] Floor rewards for {player.UserId} are still owed ({reason}): {transactionId}`)
         end,
@@ -177,8 +223,8 @@ local function create(hooks: Hooks): Runtime
         onPlayerDefeated = tower.OnPlayerDefeated,
         onEncounterCleared = tower.OnEncounterCleared,
         getSpawnPoints = function(encounterId: string, _floor: number): { Vector3 }
-            local slot = slots[encounterId]
-            return if slot then slot.arena.spawnPoints else {}
+            local slot = slots[getRoom(encounterId)]
+            return if slot then pointsFor(slot, tonumber(string.match(encounterId, "#(%d+)$")) or 1) else {}
         end,
         publish = tower.Publish,
         isInRun = tower.IsInRun,
@@ -191,6 +237,13 @@ local function create(hooks: Hooks): Runtime
         chooseEnding = function(player: Player, runId: string, choice: string)
             tower.ChooseEnding(player, runId, choice)
         end,
+        getPrey = tower.GetPrey,
+        getMembers = tower.GetMembers,
+        getRoom = getRoom,
+        revive = tower.Revive,
+        holdRevive = tower.HoldRevive,
+        stateOf = tower.StateOf,
+        partOf = tower.PartOf,
         component = {
             name = "Tower",
             init = function()

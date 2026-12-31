@@ -16,7 +16,7 @@ local GLOW_LAYERS = 12
 -- If nothing calls hide, the screen still goes away.
 local LONGEST = 4
 
-export type DefeatScreen = { show: () -> (), hide: () -> () }
+export type DefeatScreen = { show: (isReturning: boolean?) -> (), hide: () -> () }
 
 type Edge = { frame: Frame, strength: number }
 type Mote = { frame: Frame, x: number, y: number, speed: number, sway: number, phase: number }
@@ -206,8 +206,10 @@ local function new(): DefeatScreen
         end
     end
 
-    local function show()
+    -- `isReturning` false leaves out the line that says where the player goes.
+    local function show(isReturning: boolean?)
         stop()
+        note.Visible = isReturning ~= false
         gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
         reduced = Theme.reducedMotionEnabled()
         shownAt = os.clock()

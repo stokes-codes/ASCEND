@@ -9,6 +9,9 @@ export type Dependencies = CombatWiring.CommonDependencies & {
     getSpawnPoints: (string, number) -> {Vector3},
     onTell: (string, EnemyService.Tell) -> (),
     onCleared: (string) -> (),
+    -- Whom the enemies of an encounter are after, and the room it belongs to. Without them everybody fights alone.
+    getPrey: ((string) -> Player?)?,
+    getRoom: ((string) -> string)?,
 }
 
 local function create(deps: Dependencies)
@@ -18,14 +21,15 @@ local function create(deps: Dependencies)
 
     -- Both constructors are passive. Hooks run only after both sides exist.
     local combat: typeof(CombatWiring.create({} :: CombatWiring.Dependencies))
+    local function preyOf(id: string): Player?
+        return if deps.getPrey then deps.getPrey(id) else combat.getEncounterPlayer(id)
+    end
     local enemies = EnemyRuntime.create({
         getSpawnPoints = deps.getSpawnPoints,
         onTell = deps.onTell,
-        getEncounterPlayer = function(id)
-            return combat.getEncounterPlayer(id)
-        end,
+        getEncounterPlayer = preyOf,
         hasPlayerActed = function(id)
-            return combat.hasActed(id)
+            return combat.hasActed(if deps.getRoom then deps.getRoom(id) else id)
         end,
         isLearning = function(player, floor)
             return FirstRun.isLearning(deps.data.GetProfile(player), floor)
@@ -35,7 +39,7 @@ local function create(deps: Dependencies)
         end,
         onCleared = function(id)
             -- Tower unbinds now to cancel queued hits. Only rewards wait.
-            if combat.getEncounterPlayer(id) then
+            if preyOf(id) then
                 deps.onCleared(id)
             else
                 warn("[ASCEND] Ignoring clear without a living owner: " .. id)
@@ -52,6 +56,7 @@ local function create(deps: Dependencies)
     return {
         components = { enemies.component, combat.component },
         enemies = enemies.service,
+        teams = enemies.teams,
         getSnapshots = enemies.getSnapshots,
         combat = combat,
     }

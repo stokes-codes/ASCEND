@@ -61,6 +61,8 @@ local function create(deps: Dependencies)
         StateChanged = event("StateChanged"), ActionRejected = event("ActionRejected"),
         RunChanged = event("RunChanged"), SkipReturn = event("SkipReturn"),
         ChooseEnding = if deps.skills then event("ChooseEnding") else nil,
+        Revive = if deps.skills then event("Revive") else nil,
+        network = network,
         -- For the closing scene and the Keeper. The count tells two equal answers apart. Not saved.
         onEnding = if deps.skills then function(player: Player, choice: string)
             player:SetAttribute("Ending", choice)

@@ -180,7 +180,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             end
         end
         -- Always in the same order, so a snapshot only changes when an enemy does.
-        table.sort(found, function(a, b)
+        table.sort(found, function(a: Encounter, b: Encounter)
             return a.id < b.id
         end)
         return found
@@ -191,7 +191,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local free: { number }, held: { number } = {}, {}
         local others: { vector } = {}
         for _, other in inRoom(encounter.room) do
-            for _, enemy in if other ~= encounter then other.enemies else {} do
+            local neighbors: { Enemy } = if other ~= encounter then other.enemies else {}
+            for _, enemy in neighbors do
                 local pose = world.getPose(enemy.id)
                 if pose then
                     table.insert(others, pose.position)
@@ -706,8 +707,10 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
     -- A boss is one enemy for a whole team. Everything else comes once for every player.
     function service.HasBoss(floor: number): boolean
         local encounter = Tuning.encounterAt(floor)
-        for _, wave in if encounter then encounter.waves else {} do
-            for _, slot in wave.slots or {} do
+        local waves: { Tuning.Wave } = if encounter then encounter.waves else {}
+        for _, wave in waves do
+            local slots: { Tuning.Slot } = wave.slots or {}
+            for _, slot in slots do
                 if Kinds[slot.kind].isBoss then
                     return true
                 end
@@ -725,7 +728,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local by = strength / encounter.strength
         encounter.strength = strength
         local away = encounter.away
-        for _, held in if away then away.enemies else {} do
+        local kept: { { archetypeId: string, health: number, maxHealth: number } } = if away then away.enemies else {}
+        for _, held in kept do
             if Kinds[held.archetypeId].isBoss then
                 held.maxHealth, held.health = math.round(held.maxHealth * by), math.max(1, math.round(held.health * by))
             end

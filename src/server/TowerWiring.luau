@@ -8,6 +8,7 @@ local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
 local SkipReturnAdapter = require(script.Parent.Network.SkipReturnAdapter)
 local EndingAdapter = require(script.Parent.Network.EndingAdapter)
 local PlayerSpawn = require(script.Parent.PlayerSpawn)
+local ReviveWiring = require(script.Parent.ReviveWiring)
 local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
@@ -19,7 +20,12 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     -- Both or neither. Without them Floor 100 ends like the last floor of a shorter run.
     ChooseEnding: RemoteEvent?,
     onEnding: ((Player, string) -> ())?,
+    -- Teams and revives, with the folder that holds the remotes. Without them everybody climbs alone.
+    Revive: RemoteEvent?,
+    network: Folder?,
 }
+-- How often teammates see each other's health.
+local VITALS_SECONDS = 0.2
 
 local function create(deps: Dependencies)
     assert(type(deps.grantEncounterRewards) == "function", "Missing C11 grant adapter")
@@ -37,7 +43,7 @@ local function create(deps: Dependencies)
 
     -- Runtime constructors never invoke their hooks before registration.
     local tower: TowerRuntime.Runtime
-    local lookup: (string) -> Player?
+    local isFighting: (Player) -> boolean
     local encounters = EncounterWiring.create({
         data = deps.data, progression = deps.progression, getPower = deps.getPower, getBoost = deps.getBoost,
         getSkills = deps.getSkills, onDeed = deps.onDeed,
@@ -47,18 +53,53 @@ local function create(deps: Dependencies)
         onPlayerDefeated = function(player, id) tower.onPlayerDefeated(player, id) end,
         onCleared = function(id) tower.onEncounterCleared(id) end,
         onTell = function(id, tell)
-            local owner = lookup(id)
-            if owner and owner.Parent == Players then
-                local message: Types.CombatTell = {
-                    sourceId = tell.sourceId, tellId = tell.tellId,
-                    duration = tell.duration, startedAt = tell.startedAt,
-                }
-                deps.CombatTell:FireClient(owner, message)
+            local message: Types.CombatTell = {
+                sourceId = tell.sourceId, tellId = tell.tellId,
+                duration = tell.duration, startedAt = tell.startedAt,
+            }
+            -- Teammates see every warning, also when they only watch.
+            for _, player in tower.getMembers(id) do
+                if player.Parent == Players then
+                    deps.CombatTell:FireClient(player, message)
+                end
             end
         end,
+        getPrey = function(id) return tower.getPrey(id, isFighting) end,
+        getRoom = function(id) return tower.getRoom(id) end,
     })
     local combat = encounters.combat
-    lookup = combat.getEncounterPlayer
+    isFighting = combat.isFighting
+    local revive: typeof(ReviveWiring.create({} :: ReviveWiring.Dependencies))? = nil
+    if deps.Revive and deps.network then
+        revive = ReviveWiring.create({
+            Revive = deps.Revive, network = deps.network,
+            stateOf = function(player) return tower.stateOf(player) end,
+            revive = function(player) return { ok = tower.revive(player).ok } end,
+            hold = function(player) tower.holdRevive(player) end,
+        })
+    end
+    -- For the HUD: who climbs together, who is down and who still waits. Attributes, so a late client sees them too.
+    local function forgetTeam(player: Player)
+        player:SetAttribute("RunId", nil)
+        player:SetAttribute("Fallen", nil)
+        player:SetAttribute("Part", nil)
+        player:SetAttribute("Health", nil)
+        player:SetAttribute("MaxHealth", nil)
+    end
+    local teams: TowerRuntime.Teams? = nil
+    if revive then
+        local offers = revive.offers
+        teams = {
+            spawn = encounters.teams.spawn, hasBoss = encounters.teams.hasBoss, withdraw = encounters.teams.withdraw,
+            giveBack = encounters.teams.giveBack, setStrength = encounters.teams.setStrength,
+            join = combat.join, offersRevive = offers,
+            onWaiting = function(player, waiting)
+                player:SetAttribute("WaitMode", if waiting then waiting.mode else nil)
+                player:SetAttribute("WaitCount", if waiting then waiting.count else nil)
+                player:SetAttribute("WaitSize", if waiting then waiting.size else nil)
+            end,
+        }
+    end
     tower = TowerRuntime.create({
         combat = combat.service, enemies = encounters.enemies,
         getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
@@ -76,11 +117,19 @@ local function create(deps: Dependencies)
                 if snapshot.phase == "Cleared" then
                     combat.holdVictoryCharacter(player)
                 end
+                if teams then
+                    player:SetAttribute("RunId", snapshot.runId)
+                    player:SetAttribute("Part", tower.partOf(player))
+                    player:SetAttribute("Fallen", tower.stateOf(player) ~= "Fighting")
+                end
                 deps.RunChanged:FireClient(player, snapshot)
             end
         end,
-        onReturned = function(player) combat.publish(player) end,
-        onEnding = deps.onEnding,
+        onReturned = function(player)
+            if teams then forgetTeam(player) end
+            combat.publish(player)
+        end,
+        onEnding = deps.onEnding, teams = teams,
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
@@ -106,6 +155,27 @@ local function create(deps: Dependencies)
             end,
         })
     end
+    if revive then
+        table.insert(components, revive.component)
+        table.insert(components, {
+            name = "TeamVitals",
+            init = function() end,
+            start = function()
+                task.spawn(function()
+                    while true do
+                        task.wait(VITALS_SECONDS)
+                        for _, player in Players:GetPlayers() do
+                            local state = if tower.isInRun(player) then combat.service.GetCombatState(player) else nil
+                            if state then
+                                player:SetAttribute("Health", math.ceil(state.health))
+                                player:SetAttribute("MaxHealth", state.maxHealth)
+                            end
+                        end
+                    end
+                end)
+            end,
+        })
+    end
     table.insert(components, PlayerSpawn.create(combat.service))
     return {
         components = components,
@@ -119,6 +189,7 @@ local function create(deps: Dependencies)
         disconnectNetwork = function()
             if disconnectSkip then disconnectSkip() end
             if disconnectEnding then disconnectEnding() end
+            if revive then revive.disconnectNetwork() end
             combat.disconnectNetwork()
         end,
     }

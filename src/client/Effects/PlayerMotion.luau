@@ -556,6 +556,8 @@ local function watchRun(state: State, update: any): boolean
             clearCue(state)
         end
         clearAttune(state)
+        -- Up again: the next fall of this run is a new one.
+        state.defeatedRun = nil
         return false
     end
     if update.phase == "Defeat" then

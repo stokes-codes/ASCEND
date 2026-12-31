@@ -24,6 +24,7 @@ with tempfile.TemporaryDirectory() as temp:
         "SESSION_WIRING": "SessionWiring.luau",
         "SKIP": "Network/SkipReturnAdapter.luau",
         "ENDING": "Network/EndingAdapter.luau",
+        "REVIVE": "ReviveWiring.luau",
         "WIRING": "CombatWiring.luau",
     }.items():
         marker = "-- INSERT " + key

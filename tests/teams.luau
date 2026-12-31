@@ -131,7 +131,7 @@ local function party(options: any?): any
         getPower = function() return "Flame" end,
         grantEncounterRewards = function(player: any, id: string)
             if g.unpaid[player] then
-                return { ok = false, reason = "Unavailable" }
+                return { ok = false, reason = "Unavailable" } :: any
             end
             local key = `{player.name} {id}`
             equal(g.grants[key], nil, "paid twice")
@@ -146,7 +146,7 @@ local function party(options: any?): any
         onGrantFailed = function() end,
         onEnding = function(player: any, choice: string) g.endings[player] = choice end,
         teams = {
-            hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return,
+            spawn = enemies.SpawnEncounter, hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return,
             setStrength = enemies.SetStrength, join = combat.JoinEncounter,
             offersRevive = function() return g.revives end,
             onWaiting = function(player: any, info: any) g.waiting[player] = info end,
@@ -430,6 +430,29 @@ test("an open purchase window holds the offer, for a minute at most", function()
     equal(g.returned[g.players[1]], nil)
     g.play(31)
     equal(g.returned[g.players[1]], 1)
+end)
+test("opening the purchase window again and again does not stop the countdown", function()
+    local g = party({ revives = true })
+    g.start(1)
+    g.fall(1)
+    for _ = 1, 12 do
+        g.play(10)
+        g.tower.HoldRevive(g.players[1])
+    end
+    equal(g.returned[g.players[1]], 1)
+end)
+test("a player keeps the defeat until they stand in the room again", function()
+    local g = party({ revives = true })
+    g.start(2)
+    g.fall(1)
+    equal(g.last[g.players[1]].phase, "Defeat")
+    equal(g.tower.Revive(g.players[1]).ok, true)
+    equal(g.tower.StateOf(g.players[1]), "Arriving")
+    equal(g.last[g.players[1]].phase, "Defeat", "on the way back")
+    equal(g.last[g.players[2]].phase, "Combat", "the teammate")
+    g.play(3)
+    equal(g.tower.StateOf(g.players[1]), "Fighting")
+    equal(g.last[g.players[1]].phase, "Combat", "standing")
 end)
 test("in a team a revive works for as long as somebody stands, and the enemies come back with the player", function()
     for _, floor in { 1, 5 } do

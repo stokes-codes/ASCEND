@@ -577,6 +577,27 @@ test("a missing combat remote warns once and then stays quiet", function()
     equal(RemoteGate.loadFailed(gate, "StateChanged"), true)
 end)
 
+-- Teams: what leaves with a fallen player was not hit by anybody.
+test("a boss that gets smaller with the team was not hit, and a real hit in the same update still counts", function()
+    local feed = HitFeed.new()
+    local function boss(health: number, most: number): any
+        return { runId = "run", phase = "Boss", enemies = { { enemyId = "b", health = health, maxHealth = most, isBoss = true } } }
+    end
+    HitFeed.run(feed, boss(3000, 4000))
+    equal(#HitFeed.run(feed, boss(2250, 3000)), 0, "one player less")
+    equal(#HitFeed.run(feed, boss(3000, 4000)), 0, "and back")
+    local hits = HitFeed.run(feed, boss(2200, 3000))
+    equal(#hits, 1)
+    equal(hits[1].damage, 50)
+end)
+test("the enemies of a fallen teammate were not killed", function()
+    local feed = HitFeed.new()
+    HitFeed.run(feed, runView("Combat", { ["r:1"] = 60, ["r#2:1"] = 60 }))
+    local hits = HitFeed.run(feed, runView("Combat", { ["r:1"] = 40 }), function(id: string) return id == "r#2:1" end)
+    equal(#hits, 1)
+    equal(hits[1].enemyId, "r:1")
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} combat input tests failed\n` .. table.concat(failures, "\n"))
 end

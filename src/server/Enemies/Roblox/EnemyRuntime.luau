@@ -51,6 +51,14 @@ export type Runtime = {
     enemies: CombatService.Enemies,
     -- Living enemies for RunChanged.enemies.
     getSnapshots: (encounterId: string) -> { EnemyService.Snapshot },
+    -- For runs with several players. The approved contract knows one player for one encounter.
+    teams: {
+        spawn: (encounterId: string, floor: number, seed: number, options: EnemyService.Options) -> CombatService.Result,
+        hasBoss: (floor: number) -> boolean,
+        withdraw: (encounterId: string) -> (),
+        giveBack: (encounterId: string) -> (),
+        setStrength: (encounterId: string, strength: number) -> (),
+    },
     -- Register with Lifecycle.boot, before Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
@@ -490,7 +498,9 @@ local function create(hooks: Hooks): Runtime
     })
 
     local service: ServiceTypes.EnemyService = {
-        SpawnEncounter = enemies.SpawnEncounter,
+        SpawnEncounter = function(encounterId: string, floor: number, seed: number)
+            return enemies.SpawnEncounter(encounterId, floor, seed)
+        end,
         ClearEncounter = enemies.ClearEncounter,
         GetAliveCount = enemies.GetAliveCount,
     }
@@ -499,6 +509,9 @@ local function create(hooks: Hooks): Runtime
         service = service,
         enemies = enemies.Enemies,
         getSnapshots = enemies.GetSnapshots,
+        teams = {
+            spawn = enemies.SpawnEncounter, hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return, setStrength = enemies.SetStrength,
+        },
         component = {
             name = "Enemies",
             init = function()

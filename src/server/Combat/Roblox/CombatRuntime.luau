@@ -24,6 +24,8 @@ export type Runtime = {
     hitPlayer: (player: Player, amount: number, sourceId: string, canParry: boolean) -> CombatService.Result,
     hasActed: (encounterId: string) -> boolean,
     isFighting: (player: Player) -> boolean,
+    -- BindEncounter for a room that teammates are in already.
+    join: (player: Player, encounterId: string) -> CombatService.Result,
     holdVictoryCharacter: (player: Player) -> (),
     -- Register with Lifecycle.boot.
     component: { name: string, init: () -> (), start: () -> () },
@@ -247,6 +249,7 @@ local function create(
         hitPlayer = combat.ApplyIncomingDamage,
         hasActed = combat.HasActed,
         isFighting = combat.IsFighting,
+        join = combat.JoinEncounter,
         component = {
             name = "Combat",
             init = function() end,

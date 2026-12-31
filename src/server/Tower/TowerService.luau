@@ -7,7 +7,7 @@ local Tuning = require("./Tuning")
 
 -- Player instances are only used as keys and handed back to the world.
 type Player = any
-type Result = { ok: true } | { ok: false, reason: any }
+export type Result = { ok: true } | { ok: false, reason: any }
 export type EnemySnapshot = { enemyId: string, archetypeId: string, health: number, maxHealth: number, isBoss: boolean }
 export type RunSnapshot = {
     version: number,
@@ -36,10 +36,13 @@ export type World = {
     -- The player has stepped in and leaves this floor in `seconds`.
     crossGate: (encounterId: string, seconds: number) -> (),
 }
+type SpawnOptions = { room: string?, strength: number? }
 export type Waiting = { mode: string, count: number, size: number }
 -- Duo, trio and squad runs, and getting up again. Without it only solo runs start and a defeat is final.
 export type Teams = {
     hasBoss: (floor: number) -> boolean,
+    -- SpawnEncounter for one part of a room, or for a boss against several players.
+    spawn: (encounterId: string, floor: number, seed: number, options: SpawnOptions) -> Result,
     -- One encounter is gone together with its player, and back with them.
     withdraw: (encounterId: string) -> (),
     giveBack: (encounterId: string) -> (),
@@ -60,7 +63,7 @@ export type Dependencies = {
         SpawnPlayer: (player: Player) -> (),
     },
     enemies: {
-        SpawnEncounter: (encounterId: string, floor: number, seed: number, options: { room: string?, strength: number? }?) -> Result,
+        SpawnEncounter: (encounterId: string, floor: number, seed: number) -> Result,
         ClearEncounter: (encounterId: string) -> (),
     },
     getSnapshots: (encounterId: string) -> { EnemySnapshot },
@@ -126,6 +129,8 @@ type Run = {
     hasBoss: boolean,
     -- Lost, but its enemies are kept while somebody may still get up.
     isHeld: boolean,
+    -- The latest end of that countdown, however often the purchase window opens.
+    holdsUntil: number,
 }
 
 local SIZES: { [string]: number } = { Solo = 1, Duo = 2, Trio = 3, Squad = 4 }
@@ -178,7 +183,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
 
     local function memberOf(player: Player): (Run?, Member?)
         local run = runs[player]
-        for _, member in if run then run.members else {} do
+        for _, member in (if run then run.members else {}) :: { Member } do
             if member.player == player then
                 return run, member
             end
@@ -191,7 +196,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         local player = member.player
         local revision = (revisions[player] or 0) + 1
         revisions[player] = revision
-        local isDown = run.phase == "Combat" and member.state == "Down"
+        -- Until they really stand in the room again.
+        local isDown = run.phase == "Combat" and member.state ~= "Fighting"
         local boss: EnemySnapshot? = nil
         for _, enemy in run.enemies do
             if enemy.isBoss and run.phase == "Combat" then
@@ -243,9 +249,12 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     local function endCombat(run: Run, phase: "Cleared" | "Defeat")
         local now = world.now()
         local isHeld = false
-        for _, member in run.members do
-            isHeld = isHeld or (phase == "Defeat" and teams ~= nil and teams.offersRevive(member.player))
+        if phase == "Defeat" and teams then
+            for _, member in run.members do
+                isHeld = isHeld or teams.offersRevive(member.player)
+            end
         end
+        local getLevel = deps.getLevel
         run.phase = phase
         run.gateOpen = false
         run.calledAt = nil
@@ -267,7 +276,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                     player = member.player,
                     transactionId = run.encounterId,
                     -- Settled here once: a retry pays the same.
-                    xp = Tuning.xpFor(run.floor, if deps.getLevel then deps.getLevel(member.player) else nil),
+                    xp = Tuning.xpFor(run.floor, if getLevel then getLevel(member.player) else nil),
                     gold = floor.gold,
                     state = "Owed",
                     retryAt = now,
@@ -280,6 +289,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         end
         if isHeld then
             run.isHeld = true
+            run.holdsUntil = now + Tuning.holdSeconds
         else
             dropParts(run)
         end
@@ -373,7 +383,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         world.openArena(encounterId, floor)
         local moved: { [Member]: boolean } = {}
         local inside: { Member } = {}
-        local refusal = fail("Unavailable")
+        local refusal: Result = fail("Unavailable")
         for place, member in run.members do
             if world.enterArena(member.player, encounterId, place) then
                 moved[member] = true
@@ -400,8 +410,13 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 break
             end
             rooms[member.part] = run
-            local options = if run.hasBoss then { strength = #inside } elseif index > 1 then { room = encounterId } else nil
-            result = deps.enemies.SpawnEncounter(member.part, floor, world.newSeed(), options)
+            if teams and run.hasBoss then
+                result = teams.spawn(member.part, floor, world.newSeed(), { room = nil, strength = #inside })
+            elseif teams and index > 1 then
+                result = teams.spawn(member.part, floor, world.newSeed(), { room = encounterId, strength = nil })
+            else
+                result = deps.enemies.SpawnEncounter(member.part, floor, world.newSeed())
+            end
             if not result.ok then
                 rooms[member.part] = nil
             end
@@ -561,10 +576,19 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return deps.combat.GetCombatState(player) ~= nil and deps.getPower(player) ~= nil
     end
 
+    local function sayWaiting(player: Player, how: Waiting?)
+        if teams then
+            teams.onWaiting(player, how)
+        end
+    end
+
     -- Tells everybody who waits for the same team how many they are.
     local function tellWaiting(mode: string)
-        for _, player in if teams then waiting[mode] or {} else {} do
-            (teams :: Teams).onWaiting(player, { mode = mode, count = #waiting[mode], size = SIZES[mode] })
+        local queue = waiting[mode]
+        if queue then
+            for _, player in queue do
+                sayWaiting(player, { mode = mode, count = #queue, size = SIZES[mode] })
+            end
         end
     end
 
@@ -573,9 +597,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             local index = table.find(players, player)
             if index then
                 table.remove(players, index)
-                if teams then
-                    teams.onWaiting(player, nil)
-                end
+                sayWaiting(player, nil)
                 tellWaiting(mode)
                 return true
             end
@@ -601,6 +623,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             members = {},
             hasBoss = false,
             isHeld = false,
+            holdsUntil = 0,
         }
         for _, player in players do
             table.insert(run.members, newMember(player))
@@ -648,7 +671,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             stopWaiting(player)
             return start({ player })
         end
-        local queue = waiting[modeId] or {}
+        local queue: { Player } = waiting[modeId] or {}
         waiting[modeId] = queue
         if table.find(queue, player) then
             return fail("Duplicate")
@@ -667,7 +690,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         end
         waiting[modeId] = nil
         for _, one in queue do
-            (teams :: Teams).onWaiting(one, nil)
+            sayWaiting(one, nil)
         end
         return start(queue)
     end
@@ -731,7 +754,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     function service.HoldRevive(player: Player)
         local run, member = memberOf(player)
         if run and member and member.state == "Down" and run.isHeld then
-            run.leavesAt = math.max(run.leavesAt, world.now() + Tuning.holdSeconds)
+            run.leavesAt = math.max(run.leavesAt, run.holdsUntil)
             publishAll(run)
         end
     end
@@ -742,11 +765,17 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return if member then member.state else nil
     end
 
+    -- The encounter that came for this player alone. nil on a boss floor, where one enemy is there for all.
+    function service.PartOf(player: Player): string?
+        local run, member = memberOf(player)
+        return if run and member and not run.hasBoss then member.part else nil
+    end
+
     -- The player that the enemies of an encounter are after. A boss turns to somebody else now and then.
     function service.GetPrey(encounterId: string, isAlive: ((player: Player) -> boolean)?): Player?
         local run = rooms[encounterId]
         local found: { Player } = {}
-        for _, member in if run then run.members else {} do
+        for _, member in (if run then run.members else {}) :: { Member } do
             if member.part == encounterId and member.state == "Fighting" and (not isAlive or isAlive(member.player)) then
                 table.insert(found, member.player)
             end
@@ -758,7 +787,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     function service.GetMembers(encounterId: string): { Player }
         local run = rooms[encounterId]
         local players: { Player } = {}
-        for _, member in if run then run.members else {} do
+        for _, member in (if run then run.members else {}) :: { Member } do
             table.insert(players, member.player)
         end
         return players

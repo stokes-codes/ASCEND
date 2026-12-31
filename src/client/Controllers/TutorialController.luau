@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local FirstRun = require(ReplicatedStorage.ASCEND.FirstRun)
 local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
+local Team = require(script.Parent.Team)
 local LessonPlan = require(script.Parent.Parent.Combat.LessonPlan)
 local GuideTrail = require(script.Parent.Parent.Effects.GuideTrail)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
@@ -319,7 +320,7 @@ local function new()
                 alive[enemy.enemyId] = true
             end
         end
-        local hits = HitFeed.run(feed, update)
+        local hits = HitFeed.run(feed, update, Team.isGone)
         if update.phase == "Combat" and FirstRun.isLearning(profile, update.floor) then
             begin()
             LessonPlan.noteAlive(plan, alive)
