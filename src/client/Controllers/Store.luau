@@ -5,6 +5,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local LookPreview = require(script.Parent.Parent.Art.LookPreview)
 local Cosmetics = require(script.Parent.Parent.Effects.Cosmetics)
 local StorePanel = require(script.Parent.Parent.UI.StorePanel)
 local Goods = require(ReplicatedStorage.ASCEND.Store)
@@ -74,6 +75,13 @@ local function start(playerGui: Instance): Handle
                 render()
             end
         end
+    end, function(id, parent)
+        for _, pass in Goods.all do
+            if pass.id == id then
+                return LookPreview.show(Goods.looks[pass.gives[1]], parent)
+            end
+        end
+        return false
     end)
 
     local function onServer()

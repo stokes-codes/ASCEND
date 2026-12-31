@@ -347,4 +347,20 @@ for _, size in { { 1920, 1080 }, { 1280, 720 }, { 1198, 419 }, { 844, 390 }, { 7
         end
     end
 end
+-- A card gets its picture when it is in sight, or one row below. There are thirty with a model of their own.
+do
+    local layout = StorePanel.measure(1280, 720, 37)
+    local function near(index: number, scroll: number): boolean
+        return StorePanel.isNear(layout.cards[index].frame, scroll, layout.list.h)
+    end
+    check(near(1, 0) and near(4, 0) and not near(30, 0), "the first cards first")
+    local below = layout.cards[30].frame.y
+    check(near(30, below) and not near(1, below), "the others once they are scrolled to")
+    local all = 0
+    for index in layout.cards do
+        all += if near(index, 0) then 1 else 0
+    end
+    check(all <= 16, `{all} pictures at once`)
+end
+
 print(`Robux shop checks passed ({count})`)

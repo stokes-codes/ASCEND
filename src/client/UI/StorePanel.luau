@@ -1,6 +1,7 @@
 --!strict
 -- The Robux shop's screen: one card per item, with its colors, its price and one button. Controllers/Store holds the state.
--- The pictures are Gemini's. Without one, or while it loads, a card shows the item's two colors and what kind of thing it is.
+-- The pictures are Gemini's. Without one a card asks for the item's model (`preview`). Until something is there, it shows what
+-- kind of thing the item is, on a dark shade of its colors.
 local Panel = {}
 
 export type Rect = { x: number, y: number, w: number, h: number }
@@ -77,6 +78,11 @@ function Panel.measure(width: number, height: number, count: number): Layout
     }
 end
 
+-- In sight, or one card below it.
+function Panel.isNear(frame: Rect, scroll: number, height: number): boolean
+    return frame.y + frame.h >= scroll and frame.y <= scroll + height + frame.h
+end
+
 function Panel.buttonText(state: State): string
     if state.isBusy then
         return Panel.copy.busy
@@ -90,7 +96,10 @@ function Panel.buttonText(state: State): string
     return if state.price then `{state.price} Robux` else "Buy"
 end
 
-function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id: string) -> ()): Handle
+function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id: string) -> (),
+    -- Puts the item's model on its card. Yields, and says whether it is there.
+    preview: ((id: string, parent: GuiObject) -> boolean)?
+): Handle
     local GuiService = game:GetService("GuiService")
     local UserInputService = game:GetService("UserInputService")
     local Theme = require(script.Parent.Slice0UITheme)
@@ -165,9 +174,12 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
     list.ScrollingDirection = Enum.ScrollingDirection.Y
     list.Parent = panel
 
-    type Made = { frame: Frame, picture: Frame, name: TextLabel, line: TextLabel, button: TextButton }
+    local dark = assert(Theme.color("void"), "void")
+    type Made = { frame: Frame, picture: Frame, kinds: TextLabel, name: TextLabel, line: TextLabel, button: TextButton }
     local cards: { [string]: Made } = {}
     local shown: { string } = {}
+    -- Items that asked for their model, or need none.
+    local asked: { [string]: boolean } = {}
     for _, item in items do
         local frame = Instance.new("Frame")
         frame.Name, frame.BorderSizePixel, frame.Visible = item.id, 0, false
@@ -179,25 +191,45 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
         picture.Parent = frame
         Theme.applyCorner(picture, 4)
         local shades = Instance.new("UIGradient")
-        shades.Color, shades.Rotation = ColorSequence.new(item.core, item.main), 70
+        shades.Color, shades.Rotation = ColorSequence.new(dark:Lerp(item.main, 0.45), dark:Lerp(item.core, 0.12)), 90
         shades.Parent = picture
         local kinds = label(picture, "Kinds", item.kinds, 13, "ivory", true)
         kinds.TextXAlignment = Enum.TextXAlignment.Center
         kinds.Size = UDim2.fromScale(1, 1)
         Theme.liftLabel(kinds)
-        image(picture, "Preview", item.picture, 4)
+        asked[item.id] = image(picture, "Preview", item.picture, 4).Visible
         if item.id == "Vip" then
             local ribbon = image(picture, "Ribbon", art.vipRibbon, 0)
             ribbon.AnchorPoint, ribbon.Position, ribbon.Size = Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.fromScale(0.4, 0.4)
         end
         cards[item.id] = {
-            frame = frame, picture = picture,
+            frame = frame, picture = picture, kinds = kinds,
             name = label(frame, "Name", item.name, 18, if item.id == "Vip" then "gold" else "ivory", true), line = label(frame, "Line", item.line, 13, "silver", false),
             button = button(frame, "Act", "", if item.id == "Vip" then "ember" else "lilac", function()
                 onPress(item.id)
             end),
         }
     end
+
+    local function drawNear()
+        local draw = preview
+        if not gui.Enabled or not draw then
+            return
+        end
+        for _, id in shown do
+            local made = cards[id]
+            local frame = made.frame
+            if not asked[id] and Panel.isNear({ x = 0, y = frame.Position.Y.Offset, w = 0, h = frame.Size.Y.Offset }, list.CanvasPosition.Y, list.Size.Y.Offset) then
+                asked[id] = true
+                task.spawn(function()
+                    if draw(id, made.picture) then
+                        made.kinds.Visible = false
+                    end
+                end)
+            end
+        end
+    end
+    list:GetPropertyChangedSignal("CanvasPosition"):Connect(drawNear)
 
     local function place()
         local width, height = gui.AbsoluteSize.X, gui.AbsoluteSize.Y
@@ -220,6 +252,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
             put(made.line, at.line)
             put(made.button, at.button)
         end
+        drawNear()
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 
@@ -242,6 +275,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
             -- A controller starts on the first item, so the list has to show it.
             list.CanvasPosition = Vector2.zero
             gui.Enabled = true
+            drawNear()
             if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
                 GuiService.SelectedObject = if shown[1] then cards[shown[1]].button else close
             end
