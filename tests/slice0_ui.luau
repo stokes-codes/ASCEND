@@ -448,4 +448,107 @@ assert(Theme.copy.gateOpen == "The way up is open")
 assert(Theme.enemyDisplayName("HollowSentinel") == "Hollow Sentinel")
 assert(Theme.enemyDisplayName("Uncrowned") == "The Uncrowned", "Joshua's final name")
 
+-- A message with one broken part is never drawn: a screen that stops halfway shows nothing at all.
+local NAN, HUGE = 0 / 0, math.huge
+local BROKEN: { [string]: { any } } = {
+    number = { "missing", "12", true, {}, NAN, HUGE, -HUGE },
+    string = { "missing", 12, true, {} },
+    boolean = { "missing", 1, "true", {} },
+    table = { "missing", 12, "list", true },
+}
+local function breakEach(name: string, accepts: (any) -> boolean, whole: () -> any, optional: { [string]: boolean }?)
+    assert(accepts(whole()), `{name}: a whole message is refused`)
+    for _, nothing in { 12, "text", true, false } :: { any } do
+        assert(not accepts(nothing), `{name}: takes {nothing}`)
+    end
+    assert(not accepts(nil), `{name}: takes nothing`)
+    for field, value in whole() do
+        for _, bad in BROKEN[type(value)] do
+            local message = whole()
+            local isMissing = bad == "missing"
+            message[field] = if isMissing then nil else bad
+            local isFine = isMissing and optional ~= nil and optional[field] == true
+            assert(accepts(message) == isFine, `{name}: {field} = {tostring(bad)}`)
+        end
+    end
+end
+local function enemy(): any
+    return { enemyId = "run1:1", archetypeId = "HollowStalker", health = 30, maxHealth = 60, isBoss = false }
+end
+local function boss(): any
+    return { name = "HollowSentinel", health = 400, maxHealth = 900 }
+end
+local function stats(): any
+    return {
+        version = 1, level = 3, xp = 20, xpToNextLevel = 90, gold = 15, health = 80, maxHealth = 100, mana = 40, maxMana = 100,
+        cooldownEndsAt = { Dodge = 12.5 }, activeStatuses = {}, powerId = "Flame",
+        isDodging = false, isParrying = false, isBlocking = true, isStunned = false,
+    }
+end
+local function floorRun(): any
+    return { version = 1, runId = "run1", floor = 3, phase = "Cleared", enemies = { enemy(), enemy() }, returnsAt = 100, boss = boss() }
+end
+breakEach("tell", UIState.isTellSnapshot, function()
+    return { sourceId = "run1:1", tellId = "StalkerSwipe", duration = 0.55, startedAt = 100 }
+end)
+breakEach("enemy", UIState.isEnemySnapshot, enemy)
+breakEach("state", UIState.isStateSnapshot, stats, { powerId = true })
+breakEach("run", UIState.isRunSnapshot, floorRun, { returnsAt = true, boss = true })
+breakEach("boss", function(message)
+    local run = floorRun()
+    -- No boss at all is a floor without one.
+    run.boss = if message == nil then false else message
+    return UIState.isRunSnapshot(run)
+end, boss)
+breakEach("second enemy", function(message)
+    local run = floorRun()
+    run.enemies[2] = if message == nil then false else message
+    return UIState.isRunSnapshot(run)
+end, enemy)
+breakEach("refusal", UIState.isRejectSnapshot, function() return { reason = "Cooldown" } end)
+for _, powerId in { "Flame", "Lightning", "Frost" } do
+    local message = stats()
+    message.powerId = powerId
+    assert(UIState.isStateSnapshot(message), powerId)
+end
+for _, cooldowns in { { Dodge = "soon" }, { Dodge = NAN }, { 12 } } :: { any } do
+    local message = stats()
+    message.cooldownEndsAt = cooldowns
+    assert(not UIState.isStateSnapshot(message), "a broken cooldown")
+end
+for phase, mayReturn in { Combat = false, Boss = false, Conquest = false, Cleared = true, Defeat = true } do
+    local message = floorRun()
+    message.phase = phase
+    assert(UIState.isRunSnapshot(message) == mayReturn, `{phase} with a time of return`)
+    message.returnsAt = nil
+    assert(UIState.isRunSnapshot(message), phase)
+end
+-- An older message never replaces a newer one, and a broken one does not count as news.
+local seen: { [string]: number } = {}
+assert(UIState.isCurrent(seen, "state", { version = 1, revision = 4 }))
+for _, old in { { version = 1, revision = 3 }, { version = 2, revision = 9 }, { version = 1 }, { version = 1, revision = -1 },
+    { version = 1, revision = NAN }, { version = 1, revision = HUGE }, { version = 1, revision = "9" }, "text" } :: { any } do
+    assert(not UIState.isCurrent(seen, "state", old), "took an old or broken message")
+end
+assert(seen.state == 4 and UIState.isCurrent(seen, "run", { version = 1, revision = 0 }), "each kind counts for itself")
+
+-- A payment is told apart from everything else by what changed.
+for _, field in { "level", "xp", "gold", "health", "maxHealth", "mana", "maxMana" } do
+    local before = state(5, 90, 80, 10, 20)
+    local after: any = state(6, 90, 80, 10, 20)
+    assert(UIState.isIdenticalHudSnapshot(before, after) and not UIState.isRewardSettlementSnapshot(before, after))
+    after[field] += 1
+    local isReward = field == "level" or field == "xp" or field == "gold"
+    assert(not UIState.isIdenticalHudSnapshot(before, after), field)
+    assert(UIState.isRewardSettlementSnapshot(before, after) == isReward, field)
+    assert(UIState.clearedRewardBaseline(after, before) == (if isReward then before else after), field)
+    after.xp += 1
+    assert(UIState.isRewardSettlementSnapshot(before, after) == isReward, `{field} and XP`)
+end
+assert(not UIState.isIdenticalHudSnapshot(nil, combatFull) and not UIState.isRewardSettlementSnapshot(nil, combatFull))
+
+-- The shop: in the Sanctuary, and in a run only between two floors or waves.
+assert(not UIState.mayOpenShop("Lobby", false, false) and UIState.mayOpenShop("Sanctuary", false, false))
+assert(UIState.mayOpenShop("Lobby", true, true) and not UIState.mayOpenShop("Sanctuary", true, false))
+
 print("Slice 0 UI checks passed")
