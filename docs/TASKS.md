@@ -516,3 +516,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - Kept the first finger as the owner of HUD Block. Leaving combat clears the HUD hold so the next floor accepts a fresh press even if the previous release arrives late.
 - Reproduced both failures in check_block_input before fixing them. Passed the new test, tutorial input, gate shortcut, settings panel, roll body, U01, camera handover, test listing, combat input, settings, Slice 0 UI, first run, cutscene, overlay, both Luau solvers on Slice0UI and Rojo build.
 - Studio pending for two-finger Block, holding across a floor transition, the lobby Store/Return interaction and combat input during Cinder Landing.
+
+### C18 randomized request checks — Original Astra
+
+- Added seeded offline coverage of eight server modules and ten incoming events. The harness tracks handler dispatch, simulated state, reply caps, isolation, departures and retained player references. No production code changes.
+- Seeds 1–1000 passed (1,200,000 events). Six deliberate regressions in temporary copies failed on seed 1. Existing adapter, gear and test listing checks passed.
+- Service doubles model state changes. Studio still needs real replication, simultaneous clients, disconnects during callbacks and cooldown timing. No live services exercised.

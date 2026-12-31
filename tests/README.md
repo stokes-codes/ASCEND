@@ -14,6 +14,7 @@ python3 tests/check_place.py
 python3 tests/check_isolation.py
 python3 tests/check_boot.py
 python3 tests/check_adapter.py
+python3 tests/check_random_requests.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
@@ -564,3 +565,11 @@ In Studio, on a copy with `lastFloor = 5`, check that:
 - a death on a later floor is a defeat;
 - a Stalker takes the ramp to a player on the Floor 4 gallery;
 - the Sanctuary has its own light again after the run.
+
+### Request handler replay
+
+Run `python3 tests/check_random_requests.py 1 42` to replay seed 42. The default runs 40 seeds.
+The runner inserts eight server modules into a temporary Luau harness. It uses local signals,
+a simulated clock, real parsers and free revive logic. Game state is a test ledger at the service
+boundary. Bursts test per-player caps and cleanup, not exact cooldown durations, live transport,
+persistence or real purchases.
