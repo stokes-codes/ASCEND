@@ -78,6 +78,7 @@ python3 tests/check_settings_panel.py
 python3 tests/check_art_manifest.py
 python3 tests/check_wiring.py
 python3 tests/check_listed.py
+python3 tests/check_leftovers.py
 python3 tests/check_action_sound.py
 luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau

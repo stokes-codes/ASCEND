@@ -239,6 +239,10 @@ local function dodge(character: Model, seconds: number)
     local sets: { { Ghost } } = if current then current.sets else {}
     for index, set in sets do
         task.delay(seconds * (index - 1) / GHOST_SETS, function()
+            -- A new body has its own, and these are gone.
+            if ghosts ~= current then
+                return
+            end
             for _, ghost in set do
                 ghost.part.CFrame = ghost.source.CFrame
                 ghost.part.Transparency = 0.25

@@ -155,6 +155,11 @@ function CombatController.new(): Controller
     local playing: Playing? = nil
     -- Stops the last effect of each skill, when the server refuses it or a stun breaks it.
     local stopSkill: { [string]: (onlyWindup: boolean?) -> () } = {}
+    -- The stops go too: each holds the body it was cast with.
+    local function endSkills()
+        SkillEffects.stopAll()
+        table.clear(stopSkill)
+    end
     local lowerGuard: (() -> ())? = nil
     local blockHeld = false
     local serverBlocking = false
@@ -837,7 +842,7 @@ function CombatController.new(): Controller
             playing = nil
         end
         if snapshotDead then
-            SkillEffects.stopAll()
+            endSkills()
         elseif stunned then
             for _, stop in stopSkill do
                 stop(true)
@@ -922,7 +927,7 @@ function CombatController.new(): Controller
             CombatEffects.prepare(body.character)
         elseif not fighting then
             letGo()
-            SkillEffects.stopAll()
+            endSkills()
             gate.queued = nil
             -- A leftover attack pose would sit on top of the floor-cleared flourish.
             -- The blow that made the final kill is held with everything else, and runs out by itself.

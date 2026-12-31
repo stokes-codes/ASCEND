@@ -47,7 +47,8 @@ function AudioController.new(): Controller
 	local idle: { [string]: { Sound } } = {}
 	local ambientSounds: { [string]: Sound } = {}
 	local connections: { RBXScriptConnection } = {}
-	local boundButtons: { [GuiButton]: boolean } = {}
+	-- With their listeners. A button that is destroyed takes them along.
+	local boundButtons: { [GuiButton]: { RBXScriptConnection } } = {}
 	local boundPanels: { [GuiObject]: boolean } = {}
 	local fade: { fromId: string?, toId: string?, startedAt: number }? = nil
 	local started = false
@@ -324,16 +325,20 @@ function AudioController.new(): Controller
 		if boundButtons[button] then
 			return
 		end
-		boundButtons[button] = true
-		track(button.MouseEnter:Connect(function()
-			dispatch({ kind = "Ui", action = "hover" })
-		end))
-		track(button.SelectionGained:Connect(function()
-			dispatch({ kind = "Ui", action = "hover" })
-		end))
-		track(button.Activated:Connect(function()
-			dispatch({ kind = "Ui", action = "click" })
-		end))
+		boundButtons[button] = {
+			button.MouseEnter:Connect(function()
+				dispatch({ kind = "Ui", action = "hover" })
+			end),
+			button.SelectionGained:Connect(function()
+				dispatch({ kind = "Ui", action = "hover" })
+			end),
+			button.Activated:Connect(function()
+				dispatch({ kind = "Ui", action = "click" })
+			end),
+			button.Destroying:Connect(function()
+				boundButtons[button] = nil
+			end),
+		}
 	end
 
 	local function bindPanel(panel: GuiObject)
@@ -502,6 +507,12 @@ function AudioController.new(): Controller
 				connection:Disconnect()
 			end
 			table.clear(connections)
+			for _, listeners in boundButtons do
+				for _, listener in listeners do
+					listener:Disconnect()
+				end
+			end
+			table.clear(boundButtons)
 			cleanupInstances()
 			closed = true
 		end,
