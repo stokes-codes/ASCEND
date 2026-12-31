@@ -1421,7 +1421,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
 
     local function openShop()
         local between = mayShopBetween()
-        if shopOpen or (latestRun ~= nil and not between and not isWaveBreak()) or isInRoom("Lobby") then
+        if shopOpen or not UIState.mayOpenShop(player:GetAttribute("Room"), latestRun ~= nil, between or isWaveBreak()) then
             return
         end
         shopOpen = true

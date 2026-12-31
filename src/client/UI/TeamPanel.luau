@@ -66,7 +66,7 @@ function Panel.card(width: number, height: number): Card
     local h = buttonY + ROW_HEIGHT + 14
     return {
         panel = { x = (width - w) / 2, y = height - EDGE - h, w = w, h = h },
-        title = { x = pad, y = 10, w = inner, h = 28 },
+        title = { x = pad, y = 6, w = inner, h = 34 },
         line = { x = pad, y = 42, w = inner, h = lineH },
         up = { x = pad, y = buttonY, w = half, h = ROW_HEIGHT },
         leave = { x = pad + half + GAP, y = buttonY, w = half, h = ROW_HEIGHT },

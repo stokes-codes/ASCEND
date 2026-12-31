@@ -24,6 +24,8 @@ export type Runtime = {
     hitPlayer: (player: Player, amount: number, sourceId: string, canParry: boolean) -> CombatService.Result,
     hasActed: (encounterId: string) -> boolean,
     isFighting: (player: Player) -> boolean,
+    -- A new body is on its way. Roblox still moves it to the pad after it is in the world.
+    isLoading: (player: Player) -> boolean,
     -- BindEncounter for a room that teammates are in already.
     join: (player: Player, encounterId: string) -> CombatService.Result,
     mend: (player: Player, share: number) -> (),
@@ -250,6 +252,9 @@ local function create(
         hitPlayer = combat.ApplyIncomingDamage,
         hasActed = combat.HasActed,
         isFighting = combat.IsFighting,
+        isLoading = function(player: Player): boolean
+            return loading[player] ~= nil
+        end,
         join = combat.JoinEncounter,
         mend = combat.Mend,
         component = {

@@ -130,7 +130,7 @@ local function create(deps: Dependencies)
         return result
     end
     tower = TowerRuntime.create({
-        combat = combat.service, enemies = encounters.enemies,
+        combat = combat.service, isLoading = combat.isLoading, enemies = encounters.enemies,
         getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
         grantEncounterRewards = grant,
         onRunChanged = function(player, snapshot: Types.RunChanged)
@@ -158,7 +158,7 @@ local function create(deps: Dependencies)
     if teams then
         local limitless = LimitlessRuntime.create({
             join = teams.join, setStrength = teams.setStrength, onWaiting = teams.onWaiting,
-            combat = combat.service, mend = combat.mend, enemies = encounters.enemies, spawn = encounters.teams.spawn,
+            combat = combat.service, isLoading = combat.isLoading, mend = combat.mend, enemies = encounters.enemies, spawn = encounters.teams.spawn,
             getSnapshots = encounters.getSnapshots, getLevel = deps.getLevel,
             withdraw = teams.withdraw, giveBack = teams.giveBack, offersRevive = teams.offersRevive, onChanged = teams.onChanged,
             pay = function(player, id, gold)

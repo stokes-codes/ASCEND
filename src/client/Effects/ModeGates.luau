@@ -46,7 +46,7 @@ local function makeVeil(mode: Mode, gate: number, origin: CFrame, parent: Instan
     -- Turned round, so that the front looks into the hall.
     part.CFrame = origin * CFrame.new(gate, VEIL.Y / 2, Z) * CFrame.Angles(0, math.pi, 0)
     part.Material = Enum.Material.Neon
-    part.Color = assert(Theme.color(if mode.isOpen then "violet" else "locked"), "veil")
+    part.Color = assert(Theme.color(if not mode.isOpen then "locked" elseif mode.world == "Limitless" then "crimson" else "violet"), "veil")
     part.Transparency = if mode.isOpen then 0.72 else 0.85
     part.Parent = parent
 

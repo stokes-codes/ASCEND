@@ -24,9 +24,9 @@ end
 -- A warm light at the campaign's gate, a violet one at the other, and one over the middle.
 local function addLights(model: Model, origin: Vector3)
 	local spots = {
-		{ at = Vector3.new(-14, 12, -10), color = Theme.palette.emberLight, range = 40 },
-		{ at = Vector3.new(14, 12, -10), color = Theme.palette.violetAccent, range = 40 },
-		{ at = Vector3.new(0, 16, 6), color = Theme.palette.sanctuaryGold, range = 46 },
+		{ at = Vector3.new(-14, 12, -8), color = Theme.palette.emberLight, range = 50 },
+		{ at = Vector3.new(14, 12, -8), color = Theme.palette.violetAccent, range = 50 },
+		{ at = Vector3.new(0, 15, 6), color = Theme.palette.emberLight, range = 60 },
 	}
 	for _, spot in spots do
 		local host = GothicKit.decor("LobbyLight", Vector3.new(0.4, 0.4, 0.4), CFrame.new(origin + spot.at), GothicKit.colorOf(spot.color), Enum.Material.SmoothPlastic, model)
@@ -35,7 +35,7 @@ local function addLights(model: Model, origin: Vector3)
 		light.Name = "LobbyPointLight"
 		light.Color = GothicKit.colorOf(spot.color)
 		light.Range = spot.range
-		light.Brightness = 1.1
+		light.Brightness = 2.4
 		light.Shadows = false
 		light.Parent = host
 	end

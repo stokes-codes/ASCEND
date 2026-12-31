@@ -50,12 +50,19 @@ step(1)
 latestState = { powerId = "Frost" }
 step(1)
 assert(opened == 0)
+-- The shop for Gold: in the hall, between floors and between waves, but not in the lobby.
+local UIState = require("STATE")
+assert(not UIState.mayOpenShop("Lobby", false, false), "the lobby sells for Gold")
+assert(UIState.mayOpenShop("Sanctuary", false, false) and UIState.mayOpenShop(nil, false, false))
+assert(not UIState.mayOpenShop("Sanctuary", true, false), "a shop in a fight")
+assert(UIState.mayOpenShop("Lobby", true, true), "Limitless began in the lobby, and its break has no shop")
 print("The power panel shows once")
 """
 with tempfile.TemporaryDirectory(dir=root / "tests") as temp:
     script = Path(temp) / "entry.luau"
-    script.write_text(case.replace("LAYOUT", "../../src/client/UI/SanctuaryLayout").replace(
+    script.write_text(case.replace("LAYOUT", "../../src/client/UI/SanctuaryLayout").replace("STATE", "../../src/client/UI/Slice0UIState").replace(
         "ENTRY", cut("    -- When the player got their power.", "    local function refreshSanctuaryChrome()")))
     subprocess.run(["luau", str(script)], check=True, timeout=30)
+assert "if shopOpen or not UIState.mayOpenShop(player:GetAttribute(\"Room\"), latestRun ~= nil, between or isWaveBreak()) then" in ui
 # Nothing else may open it.
 assert ui.count("Theme.playPanelOpen(sanctuary)") == 1, "something else opens the power panel"

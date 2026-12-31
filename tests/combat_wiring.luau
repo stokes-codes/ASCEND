@@ -919,7 +919,15 @@ do
     -- Getting up again goes on with the same run.
     local lost = lastRun().runId
     now += 3
+    -- Roblox moves a new body to the pad at the end of its loading. Whoever comes in before that is thrown out again.
+    local load, body = hero.LoadCharacterAsync, nil
+    hero.LoadCharacterAsync = function() body = coroutine.running() load() coroutine.yield() end
     full.Revive.OnServerEvent.fire(hero)
+    stoodAt = nil
+    heartbeat.fire()
+    assert(hero.Fallen and not stoodAt, "moved a body that was still loading")
+    hero.LoadCharacterAsync = load
+    assert(coroutine.resume(body))
     heartbeat.fire()
     assert(not hero.Fallen and hero.RunId == lost and hero.Wave == 2 and lastRun().phase == "Combat", "the revive did nothing")
     now += 5
@@ -942,6 +950,7 @@ do
         friend.UserId = 78
         friend.SetAttribute = function(self, name, value) self[name] = value end
         track(friend)
+        friend.RespawnLocation = lobbyPad
         profiles[friend] = {level = 21, xp = 0, gold = 0}
         both.combat.service.SpawnPlayer(friend)
         for _, one in {hero, friend} do

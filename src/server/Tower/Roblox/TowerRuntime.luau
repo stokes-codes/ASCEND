@@ -34,6 +34,8 @@ local ARENA_LINGER = 5
 
 export type Hooks = {
     combat: ServiceTypes.CombatService,
+    -- Whoever is moved before their body has loaded is thrown back to the pad.
+    isLoading: (player: Player) -> boolean,
     enemies: ServiceTypes.EnemyService,
     getSnapshots: (encounterId: string) -> { TowerService.EnemySnapshot },
     -- The session's chosen power. A run cannot start without one.
@@ -173,12 +175,12 @@ local function create(hooks: Hooks): Runtime
             slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil, visitors = {} }
         end,
         hasBody = function(player: Player): boolean
-            return getLiving(player) ~= nil
+            return getLiving(player) ~= nil and not hooks.isLoading(player)
         end,
         enterArena = function(player: Player, encounterId: string, place: number): boolean
             local character = getLiving(player)
             -- A dead character would never respawn: only the Sanctuary replaces it.
-            if not character then
+            if not character or hooks.isLoading(player) then
                 return false
             end
             local slot = slots[encounterId]
@@ -257,7 +259,7 @@ local function create(hooks: Hooks): Runtime
                 return hooks.getPower(player) ~= nil
             end,
             enter = function(player: Player, place: number): boolean
-                local character = getLiving(player)
+                local character = if hooks.isLoading(player) then nil else getLiving(player)
                 if character then
                     character:PivotTo(pads.Sanctuary.CFrame + STAND + (PLACES[place] or Vector3.zero))
                 end

@@ -486,6 +486,11 @@ function UIState.clearedRewardBaseline(
     return latest
 end
 
+-- `room` is the player's attribute, which stays "Lobby" during Limitless. `isPause`: between two floors or two waves.
+function UIState.mayOpenShop(room: any, hasRun: boolean, isPause: boolean): boolean
+    return if hasRun then isPause else room ~= "Lobby"
+end
+
 function UIState.levelUpBannerVisible(
     isNewClearedRun: boolean,
     previousLevel: number?,

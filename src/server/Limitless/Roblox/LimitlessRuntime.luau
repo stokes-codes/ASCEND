@@ -26,6 +26,7 @@ local STATUS = { "Wave", "WaveKind", "WaveAt", "WaveCleared", "WaveKills", "Wave
 
 export type Hooks = {
     combat: ServiceTypes.CombatService,
+    isLoading: (player: Player) -> boolean,
     mend: (player: Player, share: number) -> (),
     enemies: ServiceTypes.EnemyService,
     spawn: (encounterId: string, floor: number, seed: number, options: EnemyService.Options) -> TowerService.Result,
@@ -53,7 +54,7 @@ local function create(hooks: Hooks)
         local character = player.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         local isThere = character and character:FindFirstChild("HumanoidRootPart") and character:IsDescendantOf(Workspace)
-        return if isThere and humanoid and humanoid.Health > 0 then character else nil
+        return if isThere and humanoid and humanoid.Health > 0 and not hooks.isLoading(player) then character else nil
     end
     local function setFoes(encounterId: string, foes: { string })
         local slot = slots[encounterId]

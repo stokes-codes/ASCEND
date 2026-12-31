@@ -143,7 +143,7 @@ assert "selectShopOffer" in ui
 assert "restyleShopCards" in ui
 assert "shopOfferCards[offer.id] = card" in ui
 # Joshua, 2026-12-30: the shop is open between floors too, and nowhere else in a run.
-assert "if shopOpen or (latestRun ~= nil and not between and not isWaveBreak()) or isInRoom(\"Lobby\") then" in ui
+assert 'if shopOpen or not UIState.mayOpenShop(player:GetAttribute("Room"), latestRun ~= nil, between or isWaveBreak()) then' in ui
 assert "UIState.betweenFloors(run.phase, run.returnsAt)" in ui
 assert "function Shop.canOpenDuringCombat" in shop
 assert "shopPlus.Visible = inSanctuary" in ui
