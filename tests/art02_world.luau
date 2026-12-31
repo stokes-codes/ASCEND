@@ -134,6 +134,61 @@ test("Sanctuary keeps the greybox floor, pad, keeper and gate", function()
 	equal(lintel, true)
 end)
 
+test("the lobby opens the hall to both sides and keeps the pad, the Keeper and the tower's gate", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local origin = Vector3.new(0, 100, 0)
+	local pad = Greybox.createSanctuary(origin, folder, true)
+	local lobby = folder:FindFirstChild("Sanctuary")
+	equal(lobby:GetAttribute("Lobby"), true)
+	near(pad.Position.Z, 10, "pad z")
+	equal(#partsNamed(lobby, "Keeper"), 1)
+	equal(#partsNamed(lobby, "TowerGate"), 3)
+	equal(#partsNamed(lobby, "ModeGate"), 12)
+	equal(partsNamed(lobby, "Floor")[1].Size.X, 40, "the roof follows this floor")
+	-- Nobody can fall out: floor and wall all the way round.
+	local floorArea, sides = 0, 0
+	for _, name in { "Floor", "WingFloor" } do
+		for _, floor in partsNamed(lobby, name) do
+			floorArea += floor.Size.X * floor.Size.Z
+			near(floor.Position.Y + floor.Size.Y / 2, 100, "floor top")
+		end
+	end
+	equal(floorArea, Layout.lobby.width * 40, "floor area")
+	local reach = { [-21] = 0, [21] = 0 }
+	for _, wall in partsNamed(lobby, "Wall") do
+		if wall.Size.X == 2 then
+			sides += 1
+			equal(math.abs(wall.Position.X), 41, "side wall")
+			equal(wall.Size.Z, 44)
+		else
+			reach[wall.Position.Z] += wall.Size.X
+		end
+	end
+	equal(sides, 2)
+	equal(reach[-21], 80, "north wall")
+	equal(reach[21], 80, "south wall")
+	-- No solid part stands on the way from the pad to a gate or to the shop's side.
+	for _, part in lobby:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide and part.Position.Y > 100.5 and part.Position.Y < 106 then
+			for _, x in { -28, -14, 0, 14, 28 } do
+				if math.abs(part.Position.X - x) < 3 + part.Size.X / 2 and part.Position.Z < -12 and part.Position.Z > -20 then
+					error(`{part.Name} stands in the gate at {x}`)
+				end
+			end
+		end
+	end
+	local parts = countClass(lobby, "BasePart")
+	if parts > 220 then
+		error(`the lobby has {parts} parts`)
+	end
+	local shadowed, unshadowed = countLights(lobby)
+	if shadowed > 1 or unshadowed > 5 then
+		error(`lobby lights shadowed={shadowed} unshadowed={unshadowed}`)
+	end
+	print(`Lobby: {parts} parts, {shadowed} + {unshadowed} lights`)
+end)
+
 test("Floor 1 keeps pillars, south gate, entrance and five spawns", function()
 	Theme.resetOptions()
 	local folder = Instance.new("Folder")

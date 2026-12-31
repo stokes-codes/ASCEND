@@ -4,7 +4,7 @@
 local Screen = {}
 
 export type Rect = { x: number, y: number, w: number, h: number }
-export type Mode = { id: string, name: string, line: string, size: number, isOpen: boolean }
+export type Mode = { id: string, name: string, line: string, size: number, isOpen: boolean, gate: number }
 export type Card = { frame: Rect, picture: Rect, name: Rect, line: Rect?, action: Rect }
 export type Layout = { panel: Rect, title: Rect, close: Rect, cards: { Card }, store: Rect, wait: Rect }
 export type Waiting = { mode: string, count: number, size: number }

@@ -250,7 +250,7 @@ local function create(hooks: Hooks): Runtime
             name = "Tower",
             init = function()
                 folder.Parent = Workspace
-                local pad = Greybox.createSanctuary(SANCTUARY, folder)
+                local pad = Greybox.createSanctuary(SANCTUARY, folder, hooks.teams ~= nil)
                 local function useSanctuary(player: Player)
                     player.RespawnLocation = pad
                 end

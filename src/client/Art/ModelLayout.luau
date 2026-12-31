@@ -155,6 +155,26 @@ local world: { [string]: Room } = {
             TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
         },
     },
+    -- The Sanctuary when it has its wings (server/Art/LobbyBuilder).
+    Lobby = {
+        pieces = {
+            { kind = "Gate", at = { 0, 0, -19 } },
+            { kind = "Gate", at = { -14, 0, -19 } },
+            { kind = "Gate", at = { 14, 0, -19 } },
+            { kind = "Gate", at = { -28, 0, -19 } },
+            { kind = "Gate", at = { 28, 0, -19 } },
+            { kind = "Keeper", at = { -9, 0, -8 } },
+            { kind = "Brazier", at = { -7, 0, -13.5 } },
+            { kind = "Brazier", at = { 7, 0, -13.5 } },
+            { kind = "Brazier", at = { -36, 0, -10 } },
+            { kind = "Brazier", at = { 36, 0, -10 } },
+            { kind = "Brazier", at = { -36, 0, 16 } },
+            { kind = "Brazier", at = { 36, 0, 16 } },
+        },
+        replaces = {
+            TowerGate = true, ModeGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
+        },
+    },
     CinderLanding = {
         pieces = {
             { kind = "Pillar", at = { -13, 0, 0 } },

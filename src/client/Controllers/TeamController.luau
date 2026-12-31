@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Team = require(script.Parent.Team)
+local ModeGates = require(script.Parent.Parent.Effects.ModeGates)
 local ModeScreen = require(script.Parent.Parent.UI.ModeScreen)
 local TeamPanel = require(script.Parent.Parent.UI.TeamPanel)
 local Modes = require(ReplicatedStorage.ASCEND.Modes)
@@ -22,6 +23,9 @@ local function new()
     local player = Players.LocalPlayer
     local panel: TeamPanel.Handle? = nil
     local modes: ModeScreen.Handle? = nil
+    local gates = ModeGates.new(Modes.list, Modes.gateAt)
+    -- The gate the player walked into. They have to step out before it opens the screen again.
+    local atGate: string? = nil
     local mayGather = false
     local run: { runId: string, phase: string, returnsAt: number? }? = nil
     local fellAt: number?, busyUntil = nil :: number?, 0
@@ -104,6 +108,14 @@ local function new()
                 picker.close()
             end
             picker.setWaiting(waiting)
+            gates.show(mayPick())
+            local gate = gates.at(player.Character)
+            if gate ~= atGate then
+                atGate = gate
+                if gate and not waiting and not picker.isOpen() then
+                    picker.open(gate)
+                end
+            end
         end
         if waiting and mayPick() and not (picker and picker.isOpen()) then
             shown.showLobby(waiting)

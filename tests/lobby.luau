@@ -1,0 +1,66 @@
+--!strict
+-- The gates of the lobby: the server's room, the models on the screen and the walk-in zones agree.
+local Layout = require("../src/server/Art/Layout") :: any
+local ModelLayout = require("../src/client/Art/ModelLayout") :: any
+local Modes = require("../src/shared/Modes") :: any
+
+local count = 0
+local function check(passed: boolean, label: string)
+    count += 1
+    if not passed then
+        error(label, 2)
+    end
+end
+local lobby = Layout.lobby
+-- Half of the gate model, and half of the way through it.
+local HALF, OPEN = 5.97, 4
+
+-- Every way to play has its own gate, and they do not touch.
+local places: { number } = {}
+for _, mode in Modes.list do
+    check(type(mode.gate) == "number", `{mode.id} has no gate`)
+    for _, other in places do
+        check(math.abs(other - mode.gate) >= HALF * 2, `{mode.id}: its gate stands in another`)
+    end
+    table.insert(places, mode.gate)
+    check(math.abs(mode.gate) + HALF <= lobby.width / 2, `{mode.id}: its gate leaves the room`)
+end
+check(Modes.get("Solo").gate == 0, "the tower's own gate is for one player")
+
+-- The server's posts and the models on the screen are where the list says.
+local built: { [number]: boolean } = { [0] = true }
+for _, x in lobby.gateX do
+    built[x] = true
+end
+local drawn: { [number]: boolean } = {}
+for _, piece in ModelLayout.world.Lobby.pieces do
+    local x, z = piece.at[1], piece.at[3]
+    if piece.kind == "Gate" then
+        check(z == lobby.gateZ, "a gate stands in front of the others")
+        drawn[x] = true
+    elseif piece.kind == "Brazier" then
+        for _, place in places do
+            check(math.abs(x - place) > OPEN + 1.6, `a brazier at {x} stands in the way to the gate at {place}`)
+        end
+        check(math.abs(x) < lobby.width / 2 - 1.6, "a brazier in the wall")
+    end
+end
+for _, mode in Modes.list do
+    check(built[mode.gate] and drawn[mode.gate], `{mode.id}: the gate is not in the room`)
+end
+-- The pillars between the hall and its wings stand clear of every way through.
+for _, z in lobby.columnZ do
+    check(math.abs(z - lobby.gateZ) > 4, "a pillar in front of a gate")
+end
+check(ModelLayout.isReplaced("Lobby", "ModeGate") and ModelLayout.isReplaced("Lobby", "TowerGate"), "posts show through the models")
+check(not ModelLayout.isReplaced("Lobby", "WingFloor") and not ModelLayout.isReplaced("Lobby", "Wall"), "a floor is hidden")
+
+-- Walking in: only right at the gate, and one gate at a time.
+for _, mode in Modes.list do
+    check(Modes.gateAt(mode.gate, -18.5) == mode.id, `{mode.id}: walking in`)
+    check(Modes.gateAt(mode.gate + OPEN - 0.5, -18) == mode.id, `{mode.id}: at its side`)
+    check(Modes.gateAt(mode.gate, -12) == nil, `{mode.id}: from far`)
+    check(Modes.gateAt(mode.gate + 6.5, -18.5) == nil, `{mode.id}: between two gates`)
+end
+check(Modes.gateAt(0, 10) == nil, "on the pad")
+print(`Lobby checks passed ({count})`)

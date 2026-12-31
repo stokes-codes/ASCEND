@@ -3,6 +3,7 @@
 
 local GothicKit = require("./GothicKit")
 local Layout = require("./Layout")
+local LobbyBuilder = require("./LobbyBuilder")
 local LightingPresets = require("./LightingPresets")
 local Theme = require("./Theme")
 local VfxPool = require("./VfxPool")
@@ -153,7 +154,7 @@ local function dressSanctuary(model: Model, origin: Vector3)
 	)
 end
 
-local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
+local function createSanctuary(origin: Vector3, parent: Instance, isLobby: boolean?): SpawnLocation
 	local model = Instance.new("Model")
 	model.Name = "Sanctuary"
 	GothicKit.addRoomShell(
@@ -198,6 +199,9 @@ local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 	dressSanctuary(model, origin)
 	dressKeeper(model, origin, keeper)
 	addSanctuaryLights(model, origin, keeper)
+	if isLobby then
+		LobbyBuilder.open(model, origin)
+	end
 	model.Parent = parent
 
 	sanctuaryPool = VfxPool.create(model, Theme.budgets.sanctuary.vfxPool)
