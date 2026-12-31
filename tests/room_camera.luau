@@ -146,4 +146,14 @@ do
     assert(RoomCamera.HEIGHTS.Lobby == Layout.lobby.wallHeight, "as high as its walls")
 end
 
+-- With a wall right behind them the camera ends up in the player's own body, which must not cover the screen then.
+assert(RoomCamera.fade(0.23) == 1, "inside the head nothing of the body is left")
+assert(RoomCamera.fade(3) == 0 and RoomCamera.fade(12) == 0, "from a step away it is whole")
+local last = 1
+for step = 0, 40 do
+    local now = RoomCamera.fade(step / 10)
+    assert(now >= 0 and now <= 1 and now <= last, `it only gets clearer: {now} at {step / 10}`)
+    last = now
+end
+
 print("Room camera checks passed")

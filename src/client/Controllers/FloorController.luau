@@ -186,6 +186,25 @@ local function new()
         end
     end
 
+    -- The player's own body, while the camera is pressed against it.
+    local faded: { BasePart | Decal } = {}
+    local function fadeBody(much: number)
+        if much > 0 and #faded == 0 then
+            local character = Players.LocalPlayer.Character
+            for _, part in if character then character:GetDescendants() else {} do
+                if part:IsA("BasePart") or part:IsA("Decal") then
+                    table.insert(faded, part)
+                end
+            end
+        end
+        for _, part in faded do
+            (part :: any).LocalTransparencyModifier = much
+        end
+        if much == 0 then
+            table.clear(faded)
+        end
+    end
+
     -- The lobby, while the player is in it.
     local function restingIn(): RoomCamera.Box?
         local name = Players.LocalPlayer:GetAttribute("Room")
@@ -209,6 +228,7 @@ local function new()
         local limits, walls = resting or limits, if resting then nil else walls
         if not limits or not camera or camera.CameraType ~= Enum.CameraType.Custom then
             stepScreens(vector.zero, nil, seconds)
+            fadeBody(0)
             return
         end
         local eye = camera.CFrame.Position
@@ -223,6 +243,7 @@ local function new()
         if kept ~= eye then
             camera.CFrame = camera.CFrame.Rotation + kept
         end
+        fadeBody(if kept ~= eye then RoomCamera.fade((kept - camera.Focus.Position).Magnitude) else 0)
         stepScreens(camera.Focus.Position :: any, kept, seconds)
     end
 

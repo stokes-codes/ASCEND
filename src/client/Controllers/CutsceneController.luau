@@ -36,7 +36,7 @@ local LATEST = 1
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
 -- How long the name of the game covers the lobby while its lights and models load.
-local CURTAIN_SECONDS, CURTAIN_LIFT, CURTAIN_LATEST = 6.5, 0.6, 12
+local CURTAIN_SECONDS, CURTAIN_LIFT, CURTAIN_LATEST = 8.5, 0.6, 14
 local CURTAIN_ORDER = 120
 local ASK_SECONDS, ASK_TIMES = 2.2, 6
 -- Joshua, 2026-12-29: "make rolls always give you flame (for now)". The server decides whether it accepts it.

@@ -83,4 +83,11 @@ local function keepInside(limits: Box, head: vector, eye: vector): vector
     return if part < 1 then head + (eye - head) * part else eye
 end
 
-return table.freeze({ FARTHEST = FARTHEST, HEIGHTS = HEIGHTS, box = box, inside = inside, keepInside = keepInside })
+-- How much of the player's own body is gone with the camera this far from their head. Roblox does the same, but it does not
+-- know that a wall pushed the camera closer.
+local GONE, WHOLE = 1.6, 3
+local function fade(distance: number): number
+    return math.clamp((WHOLE - distance) / (WHOLE - GONE), 0, 1)
+end
+
+return table.freeze({ fade = fade, FARTHEST = FARTHEST, HEIGHTS = HEIGHTS, box = box, inside = inside, keepInside = keepInside })
