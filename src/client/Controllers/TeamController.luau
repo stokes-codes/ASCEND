@@ -11,6 +11,7 @@ local Store = require(script.Parent.Store)
 local Team = require(script.Parent.Team)
 local ModeGates = require(script.Parent.Parent.Effects.ModeGates)
 local ModeScreen = require(script.Parent.Parent.UI.ModeScreen)
+local TravelScreen = require(script.Parent.Parent.UI.TravelScreen)
 local TeamPanel = require(script.Parent.Parent.UI.TeamPanel)
 local Modes = require(ReplicatedStorage.ASCEND.Modes)
 
@@ -20,6 +21,8 @@ local REFRESH = 0.2
 local HUD = "ASCENDSlice0"
 -- The defeat screen has the first moments for itself.
 local CARD_AFTER = 2.2
+-- How long it says that Roblox could not take them anywhere.
+local FAILED_SECONDS = 3
 -- Without an answer from the server the button comes back.
 local BUSY_SECONDS = 3
 
@@ -38,8 +41,10 @@ local function new()
     local fellAt: number?, busyUntil = nil :: number?, 0
     local price: number? = nil
     local askedPrice = false
-    -- "Again" takes the same number of players.
-    local lastLimitless = "Limitless"
+    local travel: TravelScreen.Handle? = nil
+    local failures, failedUntil = 0, 0
+    -- "Again" takes the same number of players. After a trip the server knows how many that was.
+    local lastLimitless: string? = nil
     -- Slice0UI has the shop.
     local openShop: (() -> ())? = nil
     local isShopping = false
@@ -117,7 +122,25 @@ local function new()
         end
     end
 
+    -- What Roblox does between the places of the game, see PlacesWiring.
+    local function showTravel()
+        local folder, screen = network(), travel
+        if not folder or not screen then
+            return
+        end
+        local failed = tonumber(player:GetAttribute("CrossingFailed")) or 0
+        if failed ~= failures then
+            failures, failedUntil = failed, os.clock() + FAILED_SECONDS
+        end
+        screen.show(TravelScreen.words({
+            place = folder:GetAttribute("Place") :: any, room = player:GetAttribute("Room") :: any, crossing = player:GetAttribute("Crossing") :: any,
+            isPlaying = player:GetAttribute("Wave") ~= nil, isOver = player:GetAttribute("WaveResult") ~= nil, hasFailed = os.clock() < failedUntil,
+            count = tonumber(player:GetAttribute("WaitCount")), size = tonumber(player:GetAttribute("WaitSize")),
+        }))
+    end
+
     local function refresh()
+        showTravel()
         local shown = panel
         if not shown then
             return
@@ -237,9 +260,11 @@ local function new()
         start = function()
             local playerGui = player:WaitForChild("PlayerGui")
             store = Store.start(playerGui)
+            travel = TravelScreen.new(playerGui)
             limitless = Limitless.start(playerGui, {
                 again = function()
-                    choose(lastLimitless)
+                    local last = Modes.get(lastLimitless or player:GetAttribute("WaveMode"))
+                    choose(if last and last.world == "Limitless" then last.id else "Limitless")
                 end,
                 shop = function()
                     if openShop then
