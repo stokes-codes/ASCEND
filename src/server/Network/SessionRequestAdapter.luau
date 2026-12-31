@@ -6,7 +6,8 @@ local Contracts = require(script.Parent.Parent.ServiceTypes)
 local StarterPower = require(script.Parent.Parent.Powers.StarterPower)
 
 type RequestName = "ChoosePower" | "StartRun"
-type Budget = { ChoosePower: { number }, StartRun: { number }, replies: { number } }
+-- Cancel is a StartRun that must still work after a double tap on a mode, so it is counted alone.
+type Budget = { ChoosePower: { number }, StartRun: { number }, Cancel: { number }, replies: { number } }
 export type Dependencies = {
     ChoosePower: RemoteEvent,
     StartRun: RemoteEvent,
@@ -73,7 +74,7 @@ local function bind(deps: Dependencies, clock: (() -> number)?): () -> ()
             end
             local budget = budgets[player]
             if not budget then
-                budget = { ChoosePower = {}, StartRun = {}, replies = {} }
+                budget = { ChoosePower = {}, StartRun = {}, Cancel = {}, replies = {} }
                 budgets[player] = budget
             end
             local function reject(reason: string)
@@ -86,10 +87,11 @@ local function bind(deps: Dependencies, clock: (() -> number)?): () -> ()
             end
 
             -- Malformed requests use up the limit too.
-            if not take(if request == "ChoosePower" then budget.ChoosePower else budget.StartRun, REQUESTS, now()) then
+            local id = if select("#", ...) == 0 then readId(payload, field) else nil
+            local times = if request == "ChoosePower" then budget.ChoosePower elseif id == "Cancel" then budget.Cancel else budget.StartRun
+            if not take(times, REQUESTS, now()) then
                 return reject("RateLimited")
             end
-            local id = if select("#", ...) == 0 then readId(payload, field) else nil
             if not id then
                 return reject("Invalid")
             end

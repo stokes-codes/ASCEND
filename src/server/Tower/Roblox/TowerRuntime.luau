@@ -161,6 +161,9 @@ local function create(hooks: Hooks): Runtime
             arena.model:SetAttribute("Foes", Foes.ahead(floor, Tuning.lastFloor))
             slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil, visitors = {} }
         end,
+        hasBody = function(player: Player): boolean
+            return getLiving(player) ~= nil
+        end,
         enterArena = function(player: Player, encounterId: string, place: number): boolean
             local character = getLiving(player)
             -- A dead character would never respawn: only the Sanctuary replaces it.

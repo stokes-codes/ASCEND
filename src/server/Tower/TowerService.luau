@@ -27,6 +27,8 @@ export type World = {
     newRunId: () -> string,
     newSeed: () -> number,
     openArena: (encounterId: string, floor: number) -> (),
+    -- Whether `enterArena` would work now.
+    hasBody: (player: Player) -> boolean,
     -- False while the character is missing or still loading.
     -- `place` is the player's number in the team, so nobody stands inside another.
     enterArena: (player: Player, encounterId: string, place: number) -> boolean,
@@ -596,7 +598,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         local queue = waiting[mode]
         if queue then
             for _, player in queue do
-                sayWaiting(player, { mode = mode, count = #queue, size = SIZES[mode] })
+                sayWaiting(player, { mode = mode, count = math.min(#queue, SIZES[mode]), size = SIZES[mode] })
             end
         end
     end
@@ -663,6 +665,27 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return { ok = true }
     end
 
+    -- Starts the first players who can come in, once they are enough. A new body takes a moment to load, and until then
+    -- the whole team waits. Whoever is left over waits for the next team.
+    local function gather(mode: string): Result
+        local queue, size = waiting[mode], SIZES[mode]
+        local team: { Player } = {}
+        for _, player in queue do
+            if #team < size and world.hasBody(player) then
+                table.insert(team, player)
+            end
+        end
+        if #team < size then
+            return { ok = true }
+        end
+        for _, player in team do
+            table.remove(queue, table.find(queue, player))
+            sayWaiting(player, nil)
+        end
+        tellWaiting(mode)
+        return start(team)
+    end
+
     -- "Solo" starts at once. "Duo", "Trio" and "Squad" wait in the Sanctuary until enough players chose the same, and
     -- "Cancel" stops waiting.
     function service.BeginRun(player: Player, modeId: any): Result
@@ -693,15 +716,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 stopWaiting(queue[index])
             end
         end
-        if #queue < size then
-            tellWaiting(modeId)
-            return { ok = true }
-        end
-        waiting[modeId] = nil
-        for _, one in queue do
-            sayWaiting(one, nil)
-        end
-        return start(queue)
+        tellWaiting(modeId)
+        return gather(modeId)
     end
 
     -- Pays a won floor now instead of waiting for Step. Works after the return too, while the reward is owed.
@@ -943,6 +959,11 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             if runs[player] == run and not stepped[run] then
                 stepped[run] = true
                 stepRun(run)
+            end
+        end
+        for mode, queue in waiting do
+            if #queue >= SIZES[mode] then
+                gather(mode)
             end
         end
         -- After the runs, so a slow grant never holds one up.

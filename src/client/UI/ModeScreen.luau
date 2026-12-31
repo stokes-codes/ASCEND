@@ -29,6 +29,8 @@ local GLYPHS: { [string]: string } = { Solo = "I", Duo = "II", Trio = "III", Squ
 local EDGE, PAD, GAP = 8, 14, 8
 local HEAD, FOOT = 44, 48
 local ORDER = 40
+-- As long as the server counts its requests.
+local CHOICE_SECONDS = 1
 -- What the button to stop waiting takes from its line, and the least that is left for the words.
 Screen.CANCEL = 124
 local WORDS = 150
@@ -101,6 +103,16 @@ function Screen.waitText(waiting: Waiting): string
     return `{waiting.mode}: {waiting.count} of {waiting.size} are here`
 end
 
+-- Whether the cards have to be drawn again: waiting began, ended, or is for another mode now.
+function Screen.isOther(before: Waiting?, after: Waiting?): boolean
+    return (if before then before.mode else nil) ~= (if after then after.mode else nil)
+end
+
+-- The server needs a moment to answer, and a double tap is one choice.
+function Screen.mayChoose(chosenAt: number?, now: number): boolean
+    return chosenAt == nil or now - chosenAt >= CHOICE_SECONDS
+end
+
 function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Handle
     local GuiService = game:GetService("GuiService")
     local UserInputService = game:GetService("UserInputService")
@@ -153,12 +165,14 @@ function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Han
     end)
     close.TextSize = 26
     local waitingNow: Waiting? = nil
+    local chosenAt: number? = nil
 
     type Made = { frame: TextButton, picture: Frame, glyph: TextLabel, name: TextLabel, line: TextLabel, action: TextLabel, mode: Mode }
     local cards: { [string]: Made } = {}
     for _, mode in modes do
         local frame = button(panel, mode.id, "", if mode.isOpen then nil else "locked", function()
-            if mode.isOpen and not waitingNow then
+            if mode.isOpen and not waitingNow and Screen.mayChoose(chosenAt, os.clock()) then
+                chosenAt = os.clock()
                 actions.choose(mode.id)
             end
         end)
@@ -249,7 +263,7 @@ function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Han
             return gui.Enabled
         end,
         setWaiting = function(waiting)
-            local isNew = (waiting == nil) ~= (waitingNow == nil)
+            local isNew = Screen.isOther(waitingNow, waiting)
             waitingNow = waiting
             showStore()
             wait.Visible = waiting ~= nil
@@ -259,6 +273,7 @@ function Screen.new(playerGui: Instance, modes: { Mode }, actions: Actions): Han
             if not isNew then
                 return
             end
+            chosenAt = nil
             for _, made in cards do
                 local isDim = waiting ~= nil and waiting.mode ~= made.mode.id
                 made.frame.BackgroundTransparency = if isDim then 0.6 else 0

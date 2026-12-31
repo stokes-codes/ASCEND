@@ -171,6 +171,7 @@ local function play(seed: number)
             end
             arenas[id] = true
         end,
+        hasBody = function(player: any): boolean return poses[player] ~= nil end,
         enterArena = function(player: any, id: string): boolean
             if not poses[player] or chance(0.02) then
                 note("not loaded")

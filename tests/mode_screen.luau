@@ -36,6 +36,14 @@ check(ModeScreen.actionText(Modes.get("Trio")) == "Find 2 players", "a trio need
 check(ModeScreen.actionText(Modes.get("Duo")) == "Find 1 player", "a duo needs one more")
 check(ModeScreen.actionText({ id = "X", size = 1, isOpen = false }) == "Coming soon", "a closed mode")
 
+-- When the cards are drawn again, and when a second press counts --
+local duo, trio = { mode = "Duo", count = 1, size = 2 }, { mode = "Trio", count = 1, size = 3 }
+check(ModeScreen.isOther(nil, duo) and ModeScreen.isOther(duo, nil), "waiting begins or ends")
+check(ModeScreen.isOther(duo, trio), "the Duo card stays bright while a trio is waited for")
+check(not ModeScreen.isOther(duo, { mode = "Duo", count = 2, size = 2 }) and not ModeScreen.isOther(nil, nil), "nothing to draw again")
+check(ModeScreen.mayChoose(nil, 5) and not ModeScreen.mayChoose(5, 5.15), "a double tap is one choice")
+check(ModeScreen.mayChoose(5, 6.1), "no answer came, so it can be pressed again")
+
 -- Where everything is --
 local SCREENS = {
     { 1920, 1080 }, { 1280, 720 }, { 1198, 419 }, { 1040, 520 }, { 844, 390 }, { 768, 1024 }, { 736, 356 }, { 667, 317 },

@@ -433,6 +433,25 @@ test("disconnecting stops the answers and leaves no listeners", function()
     equal(s.lost(s.ada), "")
     assert(s.ask.OnServerEvent.empty() and players.PlayerRemoving.empty(), "still listening")
 end)
+test("cancelling still works after a double tap, and has a limit of its own", function()
+    local s = setup()
+    local asked: { string } = {}
+    s.disconnect()
+    local stop = Adapter.bind({
+        ChoosePower = s.choose, StartRun = s.enter, RequestRejected = s.rejected, power = s.power,
+        startRun = function(_player: any, modeId: string)
+            table.insert(asked, modeId)
+            return { ok = true }
+        end,
+        publish = function() return true end,
+    }, function() return s.now end)
+    for _, mode in { "Duo", "Duo", "Cancel", "Cancel", "Cancel", "Duo" } do
+        s.enter.OnServerEvent.fire(s.ada, { modeId = mode })
+        s.now += 0.1
+    end
+    equal(table.concat(asked, " "), "Duo Duo Cancel Cancel")
+    stop()
+end)
 test("a wrong remote or a missing publisher is refused before anything is connected", function()
     local s = recovery()
     s.disconnect()

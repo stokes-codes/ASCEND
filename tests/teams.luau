@@ -115,6 +115,7 @@ local function party(options: any?): any
         end,
         newSeed = function() return 3 end,
         openArena = function(id: string) g.arenas[id] = true end,
+        hasBody = function(player: any) return g.now >= (g.loadsAt[player] or 0) end,
         enterArena = function(player: any, id: string)
             if g.now < (g.loadsAt[player] or 0) then
                 return false
@@ -235,6 +236,56 @@ test("a team waits in the Sanctuary until it is full, then starts in one room wi
             equal(g.combat.IsFighting(g.players[index]), true)
         end
         equal(#g.tower.GetMembers(room), size)
+    end
+end)
+test("a full team waits for a new body and never starts without somebody", function()
+    for size = 2, 4 do
+        for late = 1, size do
+            local g = party()
+            -- As after a fall in Limitless: the state is there at once, the body a second later.
+            g.combat.SpawnPlayer(g.players[late])
+            for index = 1, size do
+                accepted(g.tower.BeginRun(g.players[index], MODES[size]))
+            end
+            equal(g.tower.IsInRun(g.players[1]), false, "nobody is inside yet")
+            equal(g.waiting[g.players[1]].count, size)
+            g.play(1.2)
+            for index = 1, size do
+                equal(g.tower.IsInRun(g.players[index]), true, `player {index} of {size}, late {late}`)
+                equal(g.waiting[g.players[index]], nil)
+            end
+            equal(#g.tower.GetMembers(g.last[g.players[1]].encounterId), size)
+        end
+    end
+end)
+test("somebody else can take the place of a body that does not come, who then waits for the next team", function()
+    local g = party()
+    g.combat.SpawnPlayer(g.players[1])
+    g.loadsAt[g.players[1]] = 1e9
+    accepted(g.tower.BeginRun(g.players[1], "Duo"))
+    accepted(g.tower.BeginRun(g.players[2], "Duo"))
+    equal(g.tower.IsInRun(g.players[2]), false)
+    accepted(g.tower.BeginRun(g.players[3], "Duo"))
+    equal(g.tower.IsInRun(g.players[2]) and g.tower.IsInRun(g.players[3]), true)
+    equal(g.tower.IsInRun(g.players[1]), false)
+    equal(g.waiting[g.players[1]].count, 1)
+    accepted(g.tower.BeginRun(g.players[1], "Cancel"))
+    equal(g.waiting[g.players[1]], nil)
+end)
+test("somebody who leaves or cancels while the full team waits for a body is not taken along", function()
+    for _, how in { "leaves", "cancels" } do
+        local g = party()
+        g.combat.SpawnPlayer(g.players[1])
+        accepted(g.tower.BeginRun(g.players[1], "Duo"))
+        accepted(g.tower.BeginRun(g.players[2], "Duo"))
+        if how == "leaves" then
+            g.tower.HandlePlayerLeaving(g.players[2])
+        else
+            accepted(g.tower.BeginRun(g.players[2], "Cancel"))
+        end
+        g.play(1.5)
+        equal(g.tower.IsInRun(g.players[1]) or g.tower.IsInRun(g.players[2]), false, how)
+        equal(g.waiting[g.players[1]].count, 1, how)
     end
 end)
 test("waiting can be stopped, changed and left, and is not a run", function()
