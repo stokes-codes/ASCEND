@@ -1,6 +1,7 @@
 --!strict
 -- An attack hits everybody who stands in it, not only the player that the enemy is after. Every monster and boss with the
 -- shared fighter, and the five enemies of the first floors.
+local Bosses = require("../src/server/Enemies/BossTuning") :: any
 local Depths = require("../src/server/Enemies/DepthsTuning") :: any
 local Fallen = require("../src/server/Enemies/FallenTuning") :: any
 local Fighter = require("../src/server/Enemies/Fighter") :: any
@@ -33,7 +34,7 @@ local function fight(kind: any, players: { any }, seconds: number, seed: number,
             f.dash = { step = direction * (distance / duration), till = f.now + duration }
         end,
         warp = function(_: string, to: vector) f.at = to end,
-        pose = nothing, ring = nothing, moveRing = nothing, scar = nothing, burst = nothing, drop = nothing, shades = nothing, mark = nothing, bolt = nothing,
+        pose = nothing, ring = nothing, moveRing = nothing, scar = nothing, burst = nothing, drop = nothing, shades = nothing, order = nothing, mark = nothing, bolt = nothing,
         isSightClear = function() return true end,
         isPathClear = function() return true end, hasFloor = function() return true end, hasRoom = function() return true end,
     }
@@ -77,7 +78,7 @@ local function fight(kind: any, players: { any }, seconds: number, seed: number,
 end
 
 local infos: { [string]: any } = {}
-for _, realm in { Depths, Shattered, Fallen } do
+for _, realm in { Depths, Shattered, Fallen, Bosses } do
     for name, info in realm do
         infos[name] = info
     end
@@ -92,11 +93,17 @@ local reachesAll: { [string]: boolean } = {}
 local moves = 0
 for name, info in infos do
     kinds[name] = Fighter.from(info)
-    for _, move in info.moves do
+    local everything = {}
+    for index, move in info.moves do
+        -- Whatever the phase that brings it.
+        everything[index] = table.clone(move)
+        everything[index].from = nil
+    end
+    for _, move in everything do
         -- One attack at a time, with what follows it, so none is left to luck.
         local alone = table.clone(info)
         alone.moves = { move }
-        for _, other in info.moves do
+        for _, other in everything do
             if other.id == move.follow then
                 table.insert(alone.moves, other)
             end
@@ -106,7 +113,7 @@ for name, info in infos do
             local key = `{name} {move.id}`
             reachesAll[key] = reachesAll[key] or WHOLE_ROOM[one.shape]
         end
-        if not move.follows and (move.from or 1) == 1 then
+        if not move.follows then
             kinds[`{name} {move.id}`] = Fighter.from(alone)
             moves += 1
         end

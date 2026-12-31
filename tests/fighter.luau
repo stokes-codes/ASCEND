@@ -453,4 +453,68 @@ do
         check(ways >= 1 and (far > 12 or ways >= 2), `the Tribune has {ways} attacks at {far} studs`)
     end
 end
+-- A shield follows the player only so fast. Whoever runs around it gets a moment to strike, from either side.
+do
+    local carriers = 0
+    each(function(name, info)
+        if not info.shield then
+            return
+        end
+        carriers += 1
+        for _, side in { -1, 1 } do
+            local f = fight(name, 0, vector.create(0, 0, -3.5))
+            f.refuse = true
+            f.run(0.5)
+            local angle = math.rad(170) * side
+            f.target = f.at + vector.create(math.sin(angle), 0, -math.cos(angle)) * 3.5
+            local needs = (170 - info.shield.arcDegrees / 2) / info.shield.turn
+            f.run(needs - 0.1)
+            check(f.kind.damageTaken(f.brain, f.at, f.target) == 1, `{name} is open from behind for {needs} s`)
+            f.run(0.2)
+            check(f.kind.damageTaken(f.brain, f.at, f.target) == info.shield.share, `then {name} has turned its shield`)
+        end
+    end)
+    check(carriers == 3, `{carriers} carry a shield`)
+end
+
+-- Between two attacks some go around the player, and turn back where there is a wall or no floor.
+do
+    for _, closed in { "none", "isPathClear", "hasFloor" } do
+        local f = fight("CinderHound", 0, vector.create(0, 0, -12))
+        if closed ~= "none" then
+            f.senses.body[closed] = function() return false end
+        end
+        local walks, sides = 0, {}
+        f.run(40, function()
+            if f.brain.stage == "Waiting" and f.brain.stageEndsAt > f.now + FRAME and f.walk then
+                walks += 1
+            end
+            sides[f.brain.side] = true
+        end)
+        if closed == "none" then
+            check(walks > 60, `it goes around: {walks}`)
+        else
+            check(sides[1] and sides[-1], `it tries the other way without {closed}`)
+            check(walks <= 40, `it does not walk into it without {closed}: {walks}`)
+        end
+    end
+end
+
+-- The others keep their blows apart by when each lands. A dash lands on its way.
+do
+    local told: { [string]: number } = {}
+    local f = fight("CinderHound", 0, vector.create(0, 0, -12))
+    f.senses.canTell = function(id: string, _: string, landsIn: number)
+        told[id] = landsIn
+        return true
+    end
+    f.run(40)
+    local lines = 0
+    for id, landsIn in told do
+        local move = moveOf(Depths.CinderHound, id)
+        check(math.abs(landsIn - move.windup - (if move.shape == "Line" then move.duration / 2 else 0)) < 1e-6, `{id} lands after {landsIn}`)
+        lines += if move.shape == "Line" then 1 else 0
+    end
+    check(lines > 0, "a dash was among them")
+end
 print(`Fighter checks passed ({count})`)

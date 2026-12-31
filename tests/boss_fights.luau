@@ -492,4 +492,56 @@ do
     check(walled.run(6, function(): boolean? return walled.ring ~= nil end), "there is always a light")
     check(vector.magnitude(walled.ring.center - walled.senses.target) < 1, "at the worst right here")
 end
+-- A turning ray stays on somebody for several frames and still hits them once.
+do
+    local beam = moveOf(Bosses.Glasscrown, "MirrorBeam")
+    local f = fight(only("Glasscrown", { "MirrorBeam" }), vector.create(0, 0, -5))
+    f.run(60)
+    local rays = 0
+    for _, tell in f.tells do
+        if tell.at + beam.windup + beam.seconds < f.now then
+            rays += 1
+            local hits = 0
+            for _, hit in f.hits do
+                hits += if hit.at > tell.at and hit.at <= tell.at + beam.windup + beam.seconds + 0.1 then 1 else 0
+            end
+            check(hits == 1, `one ray hit {hits} times`)
+        end
+    end
+    check(rays >= 3, `{rays} rays`)
+end
+
+-- The broken floor burns every 0.6 s for 6 s, and then it is whole again.
+do
+    local crumble = moveOf(Bosses.Riftmason, "RiftCrumble")
+    local f = fight(only("Riftmason", { "RiftCrumble" }), NEAR)
+    check(f.run(10, function(): boolean? return f.scar ~= nil end), "the floor breaks")
+    f.senses.canTell = function() return false end
+    f.hits = {}
+    f.run(crumble.lingers.seconds + 0.7)
+    check(f.scar == nil, "whole again")
+    check(#f.hits >= 9 and #f.hits <= 10, `it burned {#f.hits} times`)
+    local burned = #f.hits
+    f.run(3)
+    check(#f.hits == burned, "and no more")
+end
+
+-- Where in the room a fight happens changes nothing about it.
+for name, info in Bosses do
+    local function hits(at: vector): string
+        local f = fight(info, at + NEAR)
+        f.at = at
+        f.health = f.full * 0.1
+        f.kind.damaged(f.brain, f.health)
+        f.run(90)
+        local list = {}
+        for _, hit in f.hits do
+            table.insert(list, `{math.round(hit.at * 30)}:{hit.amount}`)
+        end
+        return table.concat(list, " ")
+    end
+    local here = hits(vector.zero)
+    check(#here > 60, `{name} hits somebody who stands still`)
+    check(hits(vector.create(64, 0, -32)) == here, `{name} fights the same at the other end`)
+end
 print(`Boss fight checks passed ({count})`)
