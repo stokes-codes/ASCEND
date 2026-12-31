@@ -21,6 +21,7 @@ with tempfile.TemporaryDirectory() as temp:
     # ChoosePower, StartRun and RequestSnapshot, with the real StarterPower and TowerService.
     shutil.copytree(server / "Powers", folder / "Powers")
     shutil.copytree(server / "Tower", folder / "Tower")
+    shutil.copytree(server / "Enemies", folder / "Enemies")
     harness = (root / "tests/session_requests.luau").read_text()
     for marker, name in {"SESSION": "SessionRequestAdapter", "SNAPSHOT": "SnapshotRequestAdapter"}.items():
         assert harness.count("-- INSERT " + marker) == 1

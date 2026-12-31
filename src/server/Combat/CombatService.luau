@@ -631,6 +631,14 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         return join(player, encounterId, false)
     end
 
+    -- Internal. A cleared wave of Limitless gives health back in the middle of the fight.
+    function service.Mend(player: Player, share: number)
+        local record = records[player]
+        if record then
+            PlayerCombat.mend(record.state, share)
+        end
+    end
+
     function service.UnbindEncounter(player: Player, encounterId: string): Result
         local record = records[player]
         if not record or not record.encounterId then

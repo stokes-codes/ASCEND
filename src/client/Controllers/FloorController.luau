@@ -34,6 +34,8 @@ local function new()
     -- Where the camera may be, once the room's walls are here.
     local limits: RoomCamera.Box? = nil
     local measuring: RBXScriptConnection? = nil
+    -- Limitless says before every wave who comes next.
+    local foretelling: RBXScriptConnection? = nil
     -- The pillars and crates of a mixed room.
     local screens: { RoomDresser.Screen } = {}
     -- What the light was before, to put back in the Sanctuary.
@@ -94,6 +96,10 @@ local function new()
         if measuring then
             measuring:Disconnect()
             measuring = nil
+        end
+        if foretelling then
+            foretelling:Disconnect()
+            foretelling = nil
         end
         limits = nil
         screens = {}
@@ -188,6 +194,11 @@ local function new()
             return
         end
         StalkerSkin.expect(room:GetAttribute("Foes"))
+        if current == encounterId then
+            foretelling = room:GetAttributeChangedSignal("Foes"):Connect(function()
+                StalkerSkin.expect(room:GetAttribute("Foes"))
+            end)
+        end
         local function isWanted(): boolean
             return current == encounterId and room.Parent ~= nil
         end

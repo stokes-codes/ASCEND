@@ -3,6 +3,7 @@
 -- Arenas, clock and the other services are passed in, so this file has no Roblox instances.
 -- Step runs once per server frame. Only the reward grant may yield.
 local Climb = require("./Climb")
+local EnemyService = require("../Enemies/EnemyService")
 local Tuning = require("./Tuning")
 
 -- Player instances are only used as keys and handed back to the world.
@@ -36,13 +37,12 @@ export type World = {
     -- The player has stepped in and leaves this floor in `seconds`.
     crossGate: (encounterId: string, seconds: number) -> (),
 }
-type SpawnOptions = { room: string?, strength: number? }
 export type Waiting = { mode: string, count: number, size: number }
 -- Duo, trio and squad runs, and getting up again. Without it only solo runs start and a defeat is final.
 export type Teams = {
     hasBoss: (floor: number) -> boolean,
     -- SpawnEncounter for one part of a room, or for a boss against several players.
-    spawn: (encounterId: string, floor: number, seed: number, options: SpawnOptions) -> Result,
+    spawn: (encounterId: string, floor: number, seed: number, options: EnemyService.Options) -> Result,
     -- One encounter is gone together with its player, and back with them.
     withdraw: (encounterId: string) -> (),
     giveBack: (encounterId: string) -> (),
@@ -411,9 +411,9 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             end
             rooms[member.part] = run
             if teams and run.hasBoss then
-                result = teams.spawn(member.part, floor, world.newSeed(), { room = nil, strength = #inside })
+                result = teams.spawn(member.part, floor, world.newSeed(), { room = nil, strength = #inside, waves = nil })
             elseif teams and index > 1 then
-                result = teams.spawn(member.part, floor, world.newSeed(), { room = encounterId, strength = nil })
+                result = teams.spawn(member.part, floor, world.newSeed(), { room = encounterId, strength = nil, waves = nil })
             else
                 result = deps.enemies.SpawnEncounter(member.part, floor, world.newSeed())
             end
@@ -947,4 +947,5 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     return service
 end
 
-return table.freeze({ new = new, SIZES = table.freeze(SIZES) })
+-- `sameEnemies` is for Limitless, which reports its enemies the same way.
+return table.freeze({ new = new, SIZES = table.freeze(SIZES), sameEnemies = sameEnemies })

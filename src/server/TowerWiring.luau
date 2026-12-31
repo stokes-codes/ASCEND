@@ -5,6 +5,7 @@ local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
 local CombatWiring = require(script.Parent.CombatWiring)
 local EncounterWiring = require(script.Parent.EncounterWiring)
 local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
+local LimitlessRuntime = require(script.Parent.Limitless.Roblox.LimitlessRuntime)
 local SkipReturnAdapter = require(script.Parent.Network.SkipReturnAdapter)
 local EndingAdapter = require(script.Parent.Network.EndingAdapter)
 local PlayerSpawn = require(script.Parent.PlayerSpawn)
@@ -109,6 +110,14 @@ local function create(deps: Dependencies)
             end,
         }
     end
+    -- Tower and Limitless count their snapshots on their own, and the HUD drops a number that it has passed.
+    local revisions: { [Player]: number } = {}
+    local function sendRun(player: Player, snapshot: Types.RunChanged)
+        local message = table.clone(snapshot)
+        message.revision = (revisions[player] or 0) + 1
+        revisions[player] = message.revision
+        deps.RunChanged:FireClient(player, message)
+    end
     tower = TowerRuntime.create({
         combat = combat.service, enemies = encounters.enemies,
         getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
@@ -131,7 +140,7 @@ local function create(deps: Dependencies)
                     player:SetAttribute("Part", tower.partOf(player))
                     player:SetAttribute("Fallen", tower.stateOf(player) ~= "Fighting")
                 end
-                deps.RunChanged:FireClient(player, snapshot)
+                sendRun(player, snapshot)
             end
         end,
         onReturned = function(player)
@@ -142,6 +151,19 @@ local function create(deps: Dependencies)
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
+    if revive then
+        local limitless = LimitlessRuntime.create({
+            combat = combat.service, mend = combat.mend, enemies = encounters.enemies, spawn = encounters.teams.spawn,
+            getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
+            onRunChanged = sendRun,
+            onReturned = function(player)
+                forgetTeam(player)
+                combat.publish(player)
+            end,
+        })
+        tower = limitless.over(tower)
+        table.insert(components, limitless.component)
+    end
     local disconnectSkip: (() -> ())? = nil
     table.insert(components, {
         name = "SkipReturn",
@@ -151,6 +173,7 @@ local function create(deps: Dependencies)
         start = function()
             assert(not disconnectSkip, "SkipReturn already bound")
             disconnectSkip = SkipReturnAdapter.bind(deps.SkipReturn, tower.skipReturn)
+            Players.PlayerRemoving:Connect(function(player) revisions[player] = nil end)
         end,
     })
     local disconnectEnding: (() -> ())? = nil

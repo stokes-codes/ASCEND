@@ -160,6 +160,7 @@ local function create(deps: Dependencies)
         hasActed = runtime.hasActed,
         isFighting = runtime.isFighting,
         join = runtime.join,
+        mend = runtime.mend,
         holdVictoryCharacter = runtime.holdVictoryCharacter,
         publish = publish,
         disconnectNetwork = disconnectNetwork,

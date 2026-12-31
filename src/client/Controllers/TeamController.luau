@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Limitless = require(script.Parent.Limitless)
 local Store = require(script.Parent.Store)
 local Team = require(script.Parent.Team)
 local ModeGates = require(script.Parent.Parent.Effects.ModeGates)
@@ -29,6 +30,7 @@ local function new()
     local atGate: string? = nil
     local atShop = false
     local store: Store.Handle? = nil
+    local limitless: Limitless.Handle? = nil
     local mayGather = false
     local run: { runId: string, phase: string, returnsAt: number? }? = nil
     local fellAt: number?, busyUntil = nil :: number?, 0
@@ -142,6 +144,11 @@ local function new()
             shown.hideLobby()
         end
 
+        local waves = limitless
+        if waves then
+            waves.refresh(mayPick() and not waiting and not (picker and picker.isOpen()) and not (store and store.isOpen()))
+        end
+
         local current = run
         local mates = Team.mates()
         local rows: { TeamPanel.Mate } = {}
@@ -198,6 +205,9 @@ local function new()
         start = function()
             local playerGui = player:WaitForChild("PlayerGui")
             store = Store.start(playerGui)
+            limitless = Limitless.start(playerGui, function()
+                choose("Limitless")
+            end)
             modes = ModeScreen.new(playerGui, Modes.list, {
                 choose = choose,
                 cancel = function()

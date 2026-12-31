@@ -19,7 +19,8 @@ for _, mode in Modes.list do
     check(not seen[mode.id], `{mode.id} is there twice`)
     seen[mode.id] = true
     check(#mode.name > 0 and #mode.line > 0 and #mode.line <= 46, `{mode.id}: words`)
-    if mode.isOpen then
+    -- Limitless is not in the tower.
+    if mode.isOpen and mode.id ~= "Limitless" then
         check(TowerService.SIZES[mode.id] == mode.size, `{mode.id}: the server starts it with {tostring(TowerService.SIZES[mode.id])} players`)
     end
 end
@@ -30,6 +31,7 @@ check(Modes.get("Duo").size == 2 and Modes.get("Nothing") == nil and Modes.get(n
 
 -- What a card and the line below say --
 check(ModeScreen.actionText(Modes.get("Solo")) == "Climb", "alone it starts at once")
+check(ModeScreen.actionText(Modes.get("Limitless")) == "Fight", "limitless is open")
 check(ModeScreen.actionText(Modes.get("Trio")) == "Find 2 players", "a trio needs two more")
 check(ModeScreen.actionText(Modes.get("Duo")) == "Find 1 player", "a duo needs one more")
 check(ModeScreen.actionText({ id = "X", size = 1, isOpen = false }) == "Coming soon", "a closed mode")

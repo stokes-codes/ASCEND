@@ -1,7 +1,8 @@
 --!strict
 -- The ways to play, in the order in which the lobby shows them. The words are proposals.
 -- `gate` is where the mode's gate stands in the lobby, sideways from the middle of the north wall.
--- TowerService decides how many players a mode takes; tests/mode_screen.luau holds the two together.
+-- TowerService decides how many players a mode of the tower takes; tests/mode_screen.luau holds the two together.
+-- Limitless has a service of its own (Server/Limitless).
 export type Mode = { id: string, name: string, line: string, size: number, isOpen: boolean, gate: number }
 
 local list: { Mode } = {
@@ -9,7 +10,7 @@ local list: { Mode } = {
     { id = "Duo", name = "Duo", line = "Two players, twice the enemies.", size = 2, isOpen = true, gate = -14 },
     { id = "Trio", name = "Trio", line = "Three players, three times the enemies.", size = 3, isOpen = true, gate = -28 },
     { id = "Squad", name = "Squad", line = "Four players, four times the enemies.", size = 4, isOpen = true, gate = 14 },
-    { id = "Limitless", name = "Limitless", line = "One arena. The waves never end.", size = 1, isOpen = false, gate = 28 },
+    { id = "Limitless", name = "Limitless", line = "One arena. The waves never end.", size = 1, isOpen = true, gate = 28 },
 }
 
 local function get(id: any): Mode?

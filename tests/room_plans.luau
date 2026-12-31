@@ -164,4 +164,32 @@ for name, mood in Moods do
     local light = 0.3 * r + 0.59 * g + 0.11 * b
     check(light >= 87, `{name} is too dark without its lamps: {light}`)
 end
+-- The arena of Limitless: eight ways in on one ring, nothing in the way of a fight, and as much room as a boss has.
+do
+    local arena = RoomPlans.arena()
+    check(#arena.spawns == 8, `{#arena.spawns} ways in`)
+    for index, at in arena.spawns do
+        check(math.abs(math.sqrt(at[1] ^ 2 + at[3] ^ 2) - 38) < 1e-6 and at[2] == 0, `way {index} is off the ring`)
+        local after = arena.spawns[index % 8 + 1]
+        check(math.sqrt((at[1] - after[1]) ^ 2 + (at[3] - after[3]) ^ 2) > 20, `way {index} is too near to the next`)
+    end
+    check(arena.entry[1] == 0 and arena.entry[3] == 0, "the player starts in the middle")
+    for _, solid in arena.solids do
+        if not solid.ground then
+            local turn, nearest = math.rad(solid.turn), math.huge
+            for step = 0, 400 do
+                -- Around the edge of the piece.
+                local part, side = step % 100 / 100 - 0.5, step // 100
+                local lx = if side < 2 then part else side - 2.5
+                local lz = if side < 2 then side - 0.5 else part
+                if math.abs(lx) <= 0.5 and math.abs(lz) <= 0.5 then
+                    local x = solid.at[1] + math.cos(turn) * lx * solid.size[1] + math.sin(turn) * lz * solid.size[3]
+                    local z = solid.at[3] - math.sin(turn) * lx * solid.size[1] + math.cos(turn) * lz * solid.size[3]
+                    nearest = math.min(nearest, math.sqrt(x * x + z * z))
+                end
+            end
+            check(nearest >= 42, `{solid.name} stands {nearest} studs from the middle`)
+        end
+    end
+end
 print(`Room plan checks passed ({count})`)

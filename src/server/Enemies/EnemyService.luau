@@ -106,7 +106,8 @@ type Senses = {
 -- Helpers that are marked on the floor and not there yet.
 type Coming = { archetypeId: string, points: { vector }, at: number }
 -- `room` is shared by the encounters of a team, one for every player. `strength` is how many players a boss stands against.
-export type Options = { room: string?, strength: number? }
+-- `waves` come instead of the floor's own (Limitless).
+export type Options = { room: string?, strength: number?, waves: { Tuning.Wave }? }
 -- What is left of an encounter whose player is gone, until they are back.
 type Away = { since: number, enemies: { { archetypeId: string, health: number, maxHealth: number } } }
 type Encounter = {
@@ -691,8 +692,9 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         elseif encounters[encounterId] then
             return { ok = false, reason = "Duplicate" }
         end
-        local isLearning = hooks.isLearning ~= nil and hooks.isLearning(encounterId, floor)
-        local authored = if waves then { waves = waves } elseif isLearning then Tuning.firstRun else Tuning.encounterAt(floor)
+        local given = if options and options.waves then options.waves else waves
+        local isLearning = not given and hooks.isLearning ~= nil and hooks.isLearning(encounterId, floor)
+        local authored = if given then { waves = given } elseif isLearning then Tuning.firstRun else Tuning.encounterAt(floor)
         if not authored then
             return { ok = false, reason = "Unavailable" }
         end
@@ -862,4 +864,4 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
     return service
 end
 
-return table.freeze({ new = new })
+return table.freeze({ new = new, seededRandom = seededRandom })

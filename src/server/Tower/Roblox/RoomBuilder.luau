@@ -45,11 +45,12 @@ local function arenaOf(model: Model, origin: Vector3, entry: { number }, spawns:
     return { model = model, entrance = CFrame.lookAt(entrance, entrance - Vector3.zAxis), spawnPoints = spawnPoints }
 end
 
-local function createMixed(floor: number, plan: RoomPlans.Plan, origin: Vector3, parent: Instance): Greybox.Arena
-    local mix = RoomMix.of(floor) :: RoomMix.Mix
-    local mood, materials = RoomMoods[mix.mood], MATERIALS[mix.realm]
+type Look = { name: string, realm: number, mood: string }
+
+local function createPlanned(kind: Look, plan: RoomPlans.Plan, origin: Vector3, parent: Instance): Greybox.Arena
+    local mood, materials = RoomMoods[kind.mood], MATERIALS[kind.realm]
     local model = Instance.new("Model")
-    model.Name = "Room" .. floor
+    model.Name = kind.name
     model.WorldPivot = CFrame.new(origin)
     -- The player's screen sets its light by these.
     model:SetAttribute("Ambient", rgb(mood.ambient))
@@ -94,7 +95,7 @@ local function createMixed(floor: number, plan: RoomPlans.Plan, origin: Vector3,
         addLight(at, rgb(mood.glow):Lerp(Color3.new(1, 1, 1), LAMP_PALE), LAMP_RANGE, LAMP_BRIGHTNESS)
     end
     for _, at in plan.beams do
-        addLight(at, BEAMS[mix.realm], BEAM_RANGE, BEAM_BRIGHTNESS)
+        addLight(at, BEAMS[kind.realm], BEAM_RANGE, BEAM_BRIGHTNESS)
     end
     -- The player's screen waits for this many before it lights and covers the room.
     model:SetAttribute("Parts", #model:GetChildren())
@@ -104,9 +105,9 @@ end
 
 -- `origin` is the top of the floor in the middle of the room.
 local function create(floor: number, origin: Vector3, parent: Instance): Greybox.Arena
-    local mixed = RoomPlans.of(floor)
-    if mixed then
-        return createMixed(floor, mixed, origin, parent)
+    local mixed, mix = RoomPlans.of(floor), RoomMix.of(floor)
+    if mixed and mix then
+        return createPlanned({ name = "Room" .. floor, realm = mix.realm, mood = mix.mood }, mixed, origin, parent)
     end
     local plan = FloorPlans[floor]
     local model = Instance.new("Model")
@@ -130,4 +131,9 @@ local function create(floor: number, origin: Vector3, parent: Instance): Greybox
     return arenaOf(model, origin, plan.entry, plan.spawns)
 end
 
-return table.freeze({ create = create })
+-- The arena of Limitless.
+local function createArena(origin: Vector3, parent: Instance): Greybox.Arena
+    return createPlanned({ name = "Limitless", realm = 3, mood = "Void" }, RoomPlans.arena(), origin, parent)
+end
+
+return table.freeze({ create = create, createArena = createArena })

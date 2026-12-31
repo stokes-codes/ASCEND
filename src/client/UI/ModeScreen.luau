@@ -85,7 +85,7 @@ function Screen.actionText(mode: Mode): string
     if not mode.isOpen then
         return Screen.copy.soon
     elseif mode.size == 1 then
-        return "Climb"
+        return if mode.id == "Solo" then "Climb" else "Fight"
     end
     return if mode.size == 2 then "Find 1 player" else `Find {mode.size - 1} players`
 end

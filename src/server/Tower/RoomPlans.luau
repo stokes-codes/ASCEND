@@ -385,4 +385,46 @@ local function of(floor: number): Plan?
     return room
 end
 
-return table.freeze({ of = of })
+-- The arena of Limitless: a flat square with eight ways in for the enemies and the player in the middle. Nothing solid stands
+-- within 42 studs of the middle, so any fight and any boss has room. Gemini's model will cover it.
+local ARENA_SIZE, WAYS, WAY_AT, ARCH_AT = 100, 8, 38, 45.5
+local function arena(): Plan
+    local room = shell(ARENA_SIZE, ARENA_SIZE)
+    room.entry, room.gate = { 0, 0, 0 }, { 0, 0, 0 }
+    for index = 0, WAYS - 1 do
+        local angle = index * 2 * math.pi / WAYS
+        local x, z = math.sin(angle), -math.cos(angle)
+        -- A piece `side` studs along the arch, turned like it.
+        local turn = -math.deg(angle)
+        local function at(out: number, side: number): (number, number)
+            return x * out + math.cos(angle) * side, z * out + math.sin(angle) * side
+        end
+        table.insert(room.spawns, { x * WAY_AT, 0, z * WAY_AT })
+        for _, side in { -1, 1 } do
+            local px, pz = at(ARCH_AT, side * 4.6)
+            add(room, `Arch{index}{if side < 0 then "L" else "R"}`, px, 6.5, pz, 2, 13, 2, "trim", turn)
+            local gx, gz = at(ARCH_AT - 1.05, side * 3.5)
+            adorn(room, gx, 6, gz, 0.3, 11, 0.3, "glow", turn)
+        end
+        local lx, lz = at(ARCH_AT, 0)
+        adorn(room, lx, 13.6, lz, 12.4, 1.8, 2.4, "trim", turn)
+        adorn(room, lx, 15, lz, 5, 1.4, 1.6, "metal", turn)
+        local sx, sz = at(ARCH_AT - 1.05, 0)
+        adorn(room, sx, 11.7, sz, 7.3, 0.3, 0.3, "glow", turn)
+        -- The way in on the floor, up to the ring.
+        local wx, wz = at(31, 0)
+        adorn(room, wx, 0.03, wz, 5, 0.06, 22, "trim", turn)
+    end
+    -- Two rings in the floor, so a player always sees how far the middle is.
+    for _, ring in { { 20, 24, "glow", 0.25 }, { 12, 16, "trim", 1.4 } } :: { { any } } do
+        local radius: number, pieces: number, look: string, width: number = ring[1], ring[2], ring[3], ring[4]
+        for index = 0, pieces - 1 do
+            local angle = index * 2 * math.pi / pieces
+            adorn(room, math.sin(angle) * radius, 0.05, -math.cos(angle) * radius, 2 * math.pi * radius / pieces + 0.1, 0.06, width, look, -math.deg(angle))
+        end
+    end
+    room.beams = { { 0, 19, 0 }, { 26, 17, 26 }, { -26, 17, -26 } }
+    return room
+end
+
+return table.freeze({ of = of, arena = arena })

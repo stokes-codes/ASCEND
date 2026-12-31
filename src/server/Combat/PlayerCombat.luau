@@ -225,6 +225,13 @@ local function refill(state: State)
     state.mana = state.maxMana
 end
 
+-- `share` of the whole health, 0 to 1. Nobody comes back from a defeat by it.
+local function mend(state: State, share: number)
+    if not state.dead then
+        state.health = math.min(state.maxHealth, state.health + math.round(state.maxHealth * share))
+    end
+end
+
 -- A new level gives its extra mana at once. The rest of the bar stays as it is.
 local function setMaxMana(state: State, maxMana: number)
     if not state.dead then
@@ -394,6 +401,7 @@ return table.freeze({
     setMaxHealth = setMaxHealth,
     setMaxMana = setMaxMana,
     refill = refill,
+    mend = mend,
     advance = advance,
     tryAction = tryAction,
     stop = stop,

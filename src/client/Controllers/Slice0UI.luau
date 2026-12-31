@@ -1606,7 +1606,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end
         latestRun = run
         floorLabel.Text = Theme.floorChipText(run.floor)
-        floorChip.Visible = run.phase == "Combat" or run.phase == "Boss"
+        -- Limitless has no floor and shows its wave there (UI/WavePanel).
+        floorChip.Visible = (run.phase == "Combat" or run.phase == "Boss") and run.floor >= 1
         if run.phase == "Boss" then
             runLabel.Text = "Floor " .. tostring(run.floor) .. "  ·  Boss"
         elseif run.phase == "Combat" then

@@ -427,12 +427,34 @@ local function loadRevive()
     end
     -- INSERT REVIVE
 end
+-- What the arena of Limitless is told, by the ID of its run.
+local arenas = {}
+local function loadLimitless()
+    local Vector3 = {new = vector.create, xAxis = vector.create(1,0,0)}
+    local Random = {new = function() return {NextInteger = function() return 4 end} end}
+    local task = {delay = function(_, fn) fn() end}
+    local import = require
+    local function require(path)
+        if path == "../../Tower/Roblox/RoomBuilder" then
+            return {createArena = function(origin)
+                local model = {isOpen = true, Destroy = function(self) self.isOpen = false end,
+                    SetAttribute = function(self, name, value) self[name] = value end}
+                table.insert(arenas, model)
+                return {spawnPoints = {origin, origin, origin, origin, origin, origin, origin, origin}, entrance = origin, model = model}
+            end}
+        end
+        if string.find(path, "Roblox") then return {} end
+        return import((string.gsub(path, "^%.%./Limit", "../../Limitless/Limit")))
+    end
+    -- INSERT LIMITLESS
+end
 local skipRemote = remote("SkipReturn")
 local function loadTowerWiring()
     local script = {Parent = {
         Network = {SkipReturnAdapter = loadSkip(), EndingAdapter = loadEnding()},
         ReviveWiring = loadRevive(), PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
         Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
+        Limitless = {Roblox = {LimitlessRuntime = loadLimitless()}},
     }}
     local import = require
     local function require(module)
@@ -810,6 +832,102 @@ now += 1
 answer(alice, {runId = id, choice = "Stay"})
 assert(#answers == 2)
 print("ChooseEnding boundary passed")
+
+-- Limitless in front of the tower: every question about a run goes to the mode it belongs to.
+do
+    players.PlayerAdded, players.PlayerRemoving = signal(), signal()
+    heartbeat = signal()
+    services.RunService.Heartbeat = heartbeat
+    services.Workspace.FindFirstChild = function(_, name) return if name == "Tower" then {} else nil end
+    local hero = player()
+    hero.UserId = 77
+    hero.SetAttribute = function(self, name, value) self[name] = value end
+    hero.Character.IsDescendantOf = function() return true end
+    local stoodAt = nil
+    hero.Character.PivotTo = function(_, place) stoodAt = place end
+    players.GetPlayers = function() return {hero} end
+    track(hero)
+    profiles[hero] = {level = 21, xp = 0, gold = 0}
+    local spawned, cleared, alive = {}, {}, {}
+    local plain = enemyWorld.create
+    enemyWorld.create = function(callbacks)
+        local world = plain(callbacks)
+        world.getSnapshots = function(room) return alive[room] or {} end
+        world.service.GetAliveCount = function() return 0 end
+        world.service.ClearEncounter = function(encounterId) cleared[encounterId] = true end
+        world.teams = {spawn = function(encounterId, floor, _seed, how)
+            table.insert(spawned, {id = encounterId, floor = floor, how = how})
+            return {ok = true}
+        end}
+        return world
+    end
+    -- The loop for teammates' health sleeps for good here.
+    local spawn, wait = task.spawn, task.wait
+    task.spawn = function(fn) assert(coroutine.resume(coroutine.create(fn))) end
+    task.wait = function() coroutine.yield() end
+    local paidBefore = #grants
+    local full = table.clone(config) :: any
+    full.RunChanged, full.StateChanged, full.CombatTell, full.SkipReturn = remote("RunChanged"), remote("StateChanged"), remote("CombatTell"), remote("SkipReturn")
+    full.CombatAction, full.ActionRejected, full.Revive = remote("CombatAction"), remote("ActionRejected"), remote("Revive")
+    full.network = {SetAttribute = function() end}
+    full.getLevel = function(p) return profiles[p].level end
+    local both = TowerWiring.create(full)
+    Lifecycle.boot(both.components)
+    local sent = full.RunChanged.messages
+    local function lastRun() return sent[#sent].value end
+    assert(both.tower.BeginRun(hero, "Duo").ok and hero.WaitMode == "Duo")
+    assert(both.tower.BeginRun(hero, "Limitless").ok and not hero.WaitMode, "still waits for a team")
+    local run = lastRun()
+    assert(run.floor == 0 and run.phase == "Combat" and #run.runId == 36 and run.encounterId == "Limitless:" .. run.runId)
+    assert(#arenas == 1 and arenas[1].EncounterId == run.encounterId and arenas[1].Room == 0 and #arenas[1].Foes > 0 and stoodAt)
+    assert(hero.Wave == 1 and hero.WaveAt == now + 4 and not hero.RunId, "a paid revive could be offered")
+    assert(both.isInRun(hero) and not both.isShopOpen(hero) and both.floorOf(hero) == 1)
+    for _, mode in {"Solo", "Duo", "Limitless"} do
+        assert(both.tower.BeginRun(hero, mode).reason == "Conflict", mode)
+    end
+    assert(#spawned == 0)
+    now += 4.1
+    heartbeat.fire()
+    local wave = spawned[1]
+    assert(#spawned == 1 and wave.id == run.encounterId .. "#1" and wave.floor == 11 and wave.how.room == run.encounterId)
+    assert(#hooks.getSpawnPoints(wave.id, wave.floor) == 8 and #hooks.getSpawnPoints("Limitless:nobody#1", 1) == 0)
+    assert(hooks.getEncounterPlayer(wave.id) == hero and both.floorOf(hero) == 11 and hero.WaveFloor == 11 and not hero.WaveAt)
+    hooks.onTell(wave.id, tell)
+    assert(#full.CombatTell.messages == 1, "no warning reaches the player")
+    hooks.hitPlayer(hero, 40, "enemy1")
+    now += 0.5
+    heartbeat.fire()
+    local hurt = both.combat.service.GetCombatState(hero).health
+    hooks.onCleared(wave.id)
+    assert(cleared[wave.id] and hero.WaveCleared == 1 and hero.Wave == 2 and hero.WaveAt == now + 5)
+    assert(both.combat.service.GetCombatState(hero).health > hurt, "no health back")
+    assert(both.publishRun(hero))
+    local before = loads[hero]
+    full.SkipReturn.OnServerEvent.fire(hero, {runId = run.runId})
+    assert(both.isInRun(hero) and loads[hero] == before, "skipped out of a fight")
+    hooks.hitPlayer(hero, 1e6, "enemy1")
+    now += 0.5
+    heartbeat.fire()
+    assert(lastRun().phase == "Defeat" and not lastRun().returnsAt and not hero.Wave and not hero.WaveResult)
+    now += 2.1
+    heartbeat.fire()
+    assert(loads[hero] == before + 1 and not both.isInRun(hero) and both.isShopOpen(hero) and not arenas[1].isOpen)
+    assert(string.find(hero.WaveResult, "^" .. run.runId .. "|1|%d+|%d+$"), hero.WaveResult)
+    assert(#grants == paidBefore and not both.publishRun(hero))
+    -- The tower after it. The HUD must not take its messages for old ones.
+    hero.Character.IsDescendantOf = function() return true end
+    hero.Character.PivotTo = function() end
+    assert(both.tower.BeginRun(hero, "Solo").ok and lastRun().floor == 1 and hero.RunId == lastRun().runId)
+    for index = 2, #sent do
+        assert(sent[index].value.revision == sent[index - 1].value.revision + 1, "a message out of order")
+    end
+    assert(both.tower.BeginRun(hero, "Limitless").reason == "Conflict" and #arenas == 1)
+    players.PlayerRemoving.fire(hero)
+    both.disconnectNetwork()
+    enemyWorld.create = plain
+    task.spawn, task.wait = spawn, wait
+    print("Limitless in front of the tower passed")
+end
 
 -- A new server with two clients, real B01 services and fake Roblox instances.
 do
