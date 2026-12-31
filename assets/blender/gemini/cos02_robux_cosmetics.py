@@ -259,7 +259,7 @@ def _vip_sword() -> MeshBuilder:
 
 def _seraph_cape() -> MeshBuilder:
     m = MeshBuilder()
-    # Sculpted crescent shoulder mantle + 2 layered sweeping pleated wing drapes + rippled split twilight sash
+    # Sculpted crescent shoulder mantle + 2 layered sweeping pleated wing drapes + dark-blue center panel w/ thin pale edge
     m.box_z((0.0, 0.58, 0.72), (1.36, 0.26, 0.26), mat_idx=1)
     for sgn in (-1.0, 1.0):
         # Sweeping layered outer flight drape (strictly inner cloth tier, shared y_slope=0.22)
@@ -274,22 +274,53 @@ def _seraph_cape() -> MeshBuilder:
             drop_fn=lambda un, sg=sgn: 0.92 + 0.44 * max(0.0, sg * un),
             fold_amp=0.040, fold_freq=2.0, cols=5, rows=3, thickness=0.04, mat_idx=2, x_shift=sgn * 0.72,
         )
-    # Slender pleated center twilight stole (parallel +0.20 st outside capelets, ZERO cut-through!)
+    # V5 (Claude #8246084790): thin pale silver edge backing behind dark cape-blue center panel (eliminates white-necktie look)
     _add_folded_cloth(
-        m, width_top=0.42, width_bot=0.64, z_top=0.70, y_top=1.05, y_sweep=0.0, y_slope=0.22,
-        drop_fn=lambda un: 2.74 - 0.34 * abs(un),
-        fold_amp=0.035, fold_freq=2.0, cols=5, rows=5, thickness=0.04, mat_idx=1,
+        m, width_top=0.50, width_bot=0.72, z_top=0.70, y_top=1.00, y_sweep=0.0, y_slope=0.22,
+        drop_fn=lambda un: 2.79 - 0.34 * abs(un),
+        fold_amp=0.020, fold_freq=2.0, cols=5, rows=5, thickness=0.032, mat_idx=1,
+    )
+    _add_folded_cloth(
+        m, width_top=0.40, width_bot=0.60, z_top=0.70, y_top=1.085, y_sweep=0.0, y_slope=0.22,
+        drop_fn=lambda un: 2.72 - 0.34 * abs(un),
+        fold_amp=0.020, fold_freq=2.0, cols=5, rows=5, thickness=0.032, mat_idx=0,
     )
     return m
 
 def _seraph_sword() -> MeshBuilder:
     m = MeshBuilder()
-    # Crescent eclipse sabre with star-ring guard
+    # V5 (Claude #8246084790): exact same pommel/grip/guard/curve/size, flattened diamond blade + silver cutting edge + one proud ice line
     m.torus((0.0, 0.0, -0.58), 0.17, 0.05, ms=8, ss=4, rot=(math.pi*0.5, 0.0, 0.0), mat_idx=2)
     m.tube([(0.0, 0.0, -0.42), (0.0, 0.0, 0.42)], [0.072, 0.082], segs=6, mat_idx=1)
     m.torus((0.0, 0.0, 0.46), 0.40, 0.055, ms=12, ss=4, rot=(math.pi*0.5, 0.0, 0.0), mat_idx=1)
-    m.tube([(0.0, 0.0, 0.50), (0.14, 0.0, 1.48), (0.28, 0.0, 2.52), (0.06, 0.0, 3.42)], [0.18, 0.17, 0.13, 0.03], segs=4, mat_idx=0)
-    m.tube([(0.02, 0.0, 0.62), (0.15, 0.0, 1.50), (0.22, 0.0, 2.38)], [0.07, 0.07, 0.03], segs=4, mat_idx=2)
+
+    curve = [(0.00, 0.50), (0.14, 1.48), (0.28, 2.52), (0.06, 3.42)]
+    # 1. Flattened dark-blue diamond blade
+    b_wx = [0.18, 0.17, 0.13, 0.028]
+    b_hy = [0.048, 0.044, 0.036, 0.014]
+    blade_rings = [
+        [(cx - wx, 0.0, cz), (cx, -hy, cz), (cx + wx, 0.0, cz), (cx, hy, cz)]
+        for (cx, cz), wx, hy in zip(curve, b_wx, b_hy)
+    ]
+    m.loft(blade_rings, mat_idx=0)
+
+    # 2. Crisp pale-silver cutting edge along outer +X crescent edge
+    e_hy = [0.028, 0.025, 0.019, 0.010]
+    edge_rings = [
+        [(cx + wx * 0.78, 0.0, cz), (cx + wx * 0.97, -hy, cz), (cx + wx * 1.16, 0.0, cz), (cx + wx * 0.97, hy, cz)]
+        for (cx, cz), wx, hy in zip(curve, b_wx, e_hy)
+    ]
+    m.loft(edge_rings, mat_idx=1)
+
+    # 3. One bright glowing ice line proud on BOTH ±Y faces (never buried inside the blade)
+    ice_curve = [(0.017, 0.62), (0.14, 1.48), (0.28, 2.52), (0.11, 3.18)]
+    i_wx = [0.028, 0.026, 0.020, 0.009]
+    i_hy = [0.064, 0.060, 0.048, 0.022]
+    ice_rings = [
+        [(cx - wx, 0.0, cz), (cx, -hy, cz), (cx + wx, 0.0, cz), (cx, hy, cz)]
+        for (cx, cz), wx, hy in zip(ice_curve, i_wx, i_hy)
+    ]
+    m.loft(ice_rings, mat_idx=2)
     return m
 
 def _pyre_cape() -> MeshBuilder:

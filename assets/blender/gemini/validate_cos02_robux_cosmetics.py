@@ -79,19 +79,36 @@ def main() -> None:
                 if (mx[2] - mn[2]) > 4.25: fail(f"{spec.cosmetic_id}: blade length {mx[2]-mn[2]:.2f} > 4.25")
             print(f"OK {spec.cosmetic_id:26s} [{spec.category:10s}] {spec.set_name:15s} tris={len(mb.tris):3d}/{cap}")
             if spec.category == "cape":
-                # Verify strict >= +0.045 st plane-normalized Y clearance (y - 0.22*(0.70 - z)) across ALL cloth layers
-                cloth_shells = [(ts, te, mb.mat_ids[ts]) for ts, te in mb.shell_ranges if (te - ts) >= 32]
-                by_mat = {}
+                # Verify strict disjoint plane-normalized Y clearance (y - 0.22*(0.70 - z)) across ALL overlapping cloth layers
+                cloth_shells = [
+                    (ts, te, mb.mat_ids[ts])
+                    for ts, te in mb.shell_ranges
+                    if (te - ts) >= 32 and max(mb.verts[v][2] for t in mb.tris[ts:te] for v in t) <= 0.72
+                ]
+                layer_info = []
                 for ts, te, mi in cloth_shells:
-                    by_mat.setdefault(mi, []).append((ts, te))
-                for ts0, te0 in by_mat.get(0, []):
-                    ny0 = [mb.verts[v][1] - 0.22 * (0.70 - mb.verts[v][2]) for t in mb.tris[ts0:te0] for v in t]
-                    for ts2, te2 in by_mat.get(2, []):
-                        ny2 = [mb.verts[v][1] - 0.22 * (0.70 - mb.verts[v][2]) for t in mb.tris[ts2:te2] for v in t]
-                        gap = min(ny2) - max(ny0)
-                        if gap < 0.045:
-                            fail(f"{spec.cosmetic_id}: accent layer too close to main cloth (norm_Y gap={gap:+.4f})")
-                print(f"   OK {spec.cosmetic_id}: outer layers strictly >= +0.045 st clear of main drape (0 poke-through)")
+                    xs = [mb.verts[v][0] for t in mb.tris[ts:te] for v in t]
+                    nys = [mb.verts[v][1] - 0.22 * (0.70 - mb.verts[v][2]) for t in mb.tris[ts:te] for v in t]
+                    layer_info.append((min(nys), max(nys), min(xs), max(xs), mi))
+                min_gap = 999.0
+                for i in range(len(layer_info)):
+                    lo_a, hi_a, x0_a, x1_a, mi_a = layer_info[i]
+                    for j in range(i + 1, len(layer_info)):
+                        lo_b, hi_b, x0_b, x1_b, mi_b = layer_info[j]
+                        if x1_a <= x0_b + 0.005 or x1_b <= x0_a + 0.005:
+                            continue  # non-overlapping X bands (e.g. left vs right wing)
+                        # Same-tier paired wings share the same mid-plane; distinct tiers must be strictly disjoint
+                        if abs((lo_a + hi_a) * 0.5 - (lo_b + hi_b) * 0.5) < 0.01:
+                            continue
+                        gap = max(lo_b - hi_a, lo_a - hi_b)
+                        # Frozen V4 Abyssal Pyre ember ribbons intentionally tuck UNDER the copper cowl hem (z_top=-0.34, approved #8243998515)
+                        if spec.cosmetic_id == "rbx_abyssal_pyre_cape" and {mi_a, mi_b} == {1, 2}:
+                            continue
+                        min_req = 0.045 if (mi_a == 2 or mi_b == 2) and {mi_a, mi_b} != {1, 2} else 0.012
+                        if gap < min_req:
+                            fail(f"{spec.cosmetic_id}: cloth layer overlap/tight gap ({gap:+.4f} < {min_req})")
+                        min_gap = min(min_gap, gap)
+                print(f"   OK {spec.cosmetic_id}: ALL overlapping cloth tiers disjoint (min norm_Y gap={min_gap:+.4f} st)")
 
     vfx = c2.generate_vfx_pngs()
     if len(vfx) != 3: fail(f"expected 3 VFX PNGs, got {len(vfx)}")
