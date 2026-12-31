@@ -58,10 +58,10 @@ local function start(playerGui: Instance): Handle
         local first = Goods.looks[pass.gives[1]]
         table.insert(items, {
             id = pass.id, name = pass.name, line = pass.line, main = rgb(first.main), core = rgb(first.core),
-            kinds = if #pass.gives > 1 then "VIP" else first.slot,
+            kinds = if #pass.gives > 1 then "VIP" else first.slot, picture = pass.picture,
         })
     end
-    panel = StorePanel.new(playerGui, items, function(id)
+    panel = StorePanel.new(playerGui, items, Goods.art, function(id)
         local remote = request
         if not remote or os.clock() < (busy[id] or 0) then
             return

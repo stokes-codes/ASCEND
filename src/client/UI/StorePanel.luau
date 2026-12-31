@@ -1,12 +1,14 @@
 --!strict
 -- The Robux shop's screen: one card per item, with its colors, its price and one button. Controllers/Store holds the state.
--- The pictures are Gemini's to make. Until then a card shows the two colors of the item and what kind of thing it is.
+-- The pictures are Gemini's. Without one, or while it loads, a card shows the item's two colors and what kind of thing it is.
 local Panel = {}
 
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Card = { frame: Rect, picture: Rect, name: Rect, line: Rect, button: Rect }
-export type Layout = { panel: Rect, title: Rect, close: Rect, note: Rect, list: Rect, cards: { Card }, canvas: number }
-export type Item = { id: string, name: string, line: string, kinds: string, main: Color3, core: Color3 }
+export type Layout = { panel: Rect, header: Rect, title: Rect, close: Rect, note: Rect, list: Rect, cards: { Card }, canvas: number }
+export type Item = { id: string, name: string, line: string, kinds: string, main: Color3, core: Color3, picture: number }
+-- Image IDs, 0 for none yet.
+export type Art = { header: number, cardBack: number, vipRibbon: number }
 export type State = { isOwned: boolean, isWorn: boolean, isFree: boolean, price: number?, isBusy: boolean }
 export type Handle = {
     open: () -> (),
@@ -20,40 +22,55 @@ Panel.copy = table.freeze({ title = "Shop & VIP", note = "Looks only. Nothing he
 
 local EDGE, PAD, GAP = 8, 14, 10
 local HEAD, NOTE = 44, 20
-local CARD_HEIGHT, CARD_WIDTH = 118, 272
+-- Lying: the picture on the left. Standing: a large picture on top, where there is room for three in a row.
+local LYING_HEIGHT, LYING_WIDTH = 118, 300
+local STANDING_WIDTH, STANDING_TEXT, STANDING_ROOM = 200, 130, 440
+-- More of the painted strip shows above the title of a large shop.
+local STRIP = 36
 local BAR = 10
 local ORDER = 41
 local RIM = 2
 
+function Panel.imageOf(id: number): string
+    return if id > 0 then `rbxassetid://{id}` else ""
+end
+
 function Panel.measure(width: number, height: number, count: number): Layout
-    local w, h = math.min(width - EDGE * 2, 940), math.min(height - EDGE * 2, 620)
+    local w, h = math.min(width - EDGE * 2, 940), math.min(height - EDGE * 2, 780)
     local pad = if h < 340 then 8 else PAD
-    local listY = pad + HEAD + NOTE + 6
     local listW = w - pad * 2
     -- The list cuts off what lies outside, and a card's border does.
     local inner = listW - BAR - RIM * 2
-    local columns = math.clamp(math.floor((inner + GAP) / (CARD_WIDTH + GAP)), 1, 3)
-    local cardW = (inner - GAP * (columns - 1)) / columns
+    local standing = math.floor((inner + GAP) / (STANDING_WIDTH + GAP))
+    local stands = standing >= 3 and h >= STANDING_ROOM
+    local top = if stands then pad + STRIP else pad
+    local listY = top + HEAD + NOTE + 6
+    local columns = if stands then math.min(standing, 4) else math.clamp(math.floor((inner + GAP) / (LYING_WIDTH + GAP)), 1, 3)
+    local cardW = math.floor((inner - GAP * (columns - 1)) / columns)
+    local side = if stands then cardW - 16 else LYING_HEIGHT - 16
+    local cardH = if stands then side + STANDING_TEXT else LYING_HEIGHT
     local cards: { Card } = {}
     for index = 1, count do
         local column, row = (index - 1) % columns, (index - 1) // columns
-        local x, textW = 76, cardW - 76 - 8
+        local x, y = if stands then 8 else side + 16, if stands then side + 12 else 6
+        local textW = cardW - x - 8
         cards[index] = {
-            frame = { x = RIM + (cardW + GAP) * column, y = RIM + (CARD_HEIGHT + GAP) * row, w = cardW, h = CARD_HEIGHT },
-            picture = { x = 8, y = 8, w = 60, h = CARD_HEIGHT - 16 },
-            name = { x = x, y = 6, w = textW, h = 22 },
-            line = { x = x, y = 28, w = textW, h = 36 },
-            button = { x = x, y = CARD_HEIGHT - 44 - 7, w = textW, h = 44 },
+            frame = { x = RIM + (cardW + GAP) * column, y = RIM + (cardH + GAP) * row, w = cardW, h = cardH },
+            picture = { x = 8, y = 8, w = side, h = side },
+            name = { x = x, y = y, w = textW, h = 22 },
+            line = { x = x, y = y + 22, w = textW, h = 36 },
+            button = { x = x, y = cardH - 44 - 7, w = textW, h = 44 },
         }
     end
     return {
         panel = { x = (width - w) / 2, y = (height - h) / 2, w = w, h = h },
-        title = { x = pad, y = pad, w = w - pad * 2 - HEAD - GAP, h = HEAD },
+        header = { x = 0, y = 0, w = w, h = listY - 6 },
+        title = { x = pad, y = top, w = w - pad * 2 - HEAD - GAP, h = HEAD },
         close = { x = w - pad - HEAD, y = pad, w = HEAD, h = HEAD },
-        note = { x = pad, y = pad + HEAD, w = w - pad * 2, h = NOTE },
+        note = { x = pad, y = top + HEAD, w = w - pad * 2, h = NOTE },
         list = { x = pad, y = listY, w = listW, h = h - pad - listY },
         cards = cards,
-        canvas = math.ceil(count / columns) * (CARD_HEIGHT + GAP) - GAP + RIM * 2,
+        canvas = math.ceil(count / columns) * (cardH + GAP) - GAP + RIM * 2,
     }
 end
 
@@ -68,7 +85,7 @@ function Panel.buttonText(state: State): string
     return if state.price then `{state.price} Robux` else "Buy"
 end
 
-function Panel.new(playerGui: Instance, items: { Item }, onPress: (id: string) -> ()): Handle
+function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id: string) -> ()): Handle
     local GuiService = game:GetService("GuiService")
     local UserInputService = game:GetService("UserInputService")
     local Theme = require(script.Parent.Slice0UITheme)
@@ -92,6 +109,17 @@ function Panel.new(playerGui: Instance, items: { Item }, onPress: (id: string) -
     local function put(item: GuiObject, rect: Rect)
         item.Position, item.Size = UDim2.fromOffset(rect.x, rect.y), UDim2.fromOffset(rect.w, rect.h)
     end
+    local function image(parent: Instance, name: string, id: number, corner: number): ImageLabel
+        local made = Instance.new("ImageLabel")
+        made.Name, made.Image, made.Visible = name, Panel.imageOf(id), id > 0
+        made.BackgroundTransparency, made.BorderSizePixel, made.ScaleType = 1, 0, Enum.ScaleType.Crop
+        made.Size = UDim2.fromScale(1, 1)
+        if corner > 0 then
+            Theme.applyCorner(made, corner)
+        end
+        made.Parent = parent
+        return made
+    end
     local function label(parent: Instance, name: string, text: string, size: number, color: string, title: boolean): TextLabel
         local made = Instance.new("TextLabel")
         made.Name, made.Text, made.TextWrapped = name, text, true
@@ -112,6 +140,13 @@ function Panel.new(playerGui: Instance, items: { Item }, onPress: (id: string) -
     end
 
     local hide: () -> ()
+    -- First, so everything else is drawn over it.
+    local header = image(panel, "Header", art.header, Theme.panelCornerRadius())
+    local fade = Instance.new("UIGradient")
+    fade.Rotation, fade.Transparency = 90, NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.15), NumberSequenceKeypoint.new(1, 1),
+    })
+    fade.Parent = header
     local title = label(panel, "Title", Panel.copy.title, 24, "ivory", true)
     local note = label(panel, "Note", Panel.copy.note, 13, "silver", false)
     local close = button(panel, "Close", "×", nil, function()
@@ -134,6 +169,7 @@ function Panel.new(playerGui: Instance, items: { Item }, onPress: (id: string) -
         frame.Parent = list
         Theme.applyCorner(frame, 10)
         Theme.applyStroke(frame, if item.id == "Vip" then "gold" else "violet", if item.id == "Vip" then 2 else 1)
+        image(frame, "Back", art.cardBack, 10)
         local picture = Instance.new("Frame")
         picture.Name, picture.BorderSizePixel, picture.BackgroundColor3 = "Picture", 0, Color3.new(1, 1, 1)
         picture.Parent = frame
@@ -145,6 +181,11 @@ function Panel.new(playerGui: Instance, items: { Item }, onPress: (id: string) -
         kinds.TextXAlignment = Enum.TextXAlignment.Center
         kinds.Size = UDim2.fromScale(1, 1)
         kinds.TextStrokeTransparency = 0.4
+        image(picture, "Preview", item.picture, 8)
+        if item.id == "Vip" then
+            local ribbon = image(picture, "Ribbon", art.vipRibbon, 0)
+            ribbon.AnchorPoint, ribbon.Position, ribbon.Size = Vector2.new(1, 0), UDim2.fromScale(1, 0), UDim2.fromScale(0.4, 0.4)
+        end
         cards[item.id] = {
             frame = frame, picture = picture,
             name = label(frame, "Name", item.name, 16, "ivory", true), line = label(frame, "Line", item.line, 13, "silver", false),
@@ -161,6 +202,7 @@ function Panel.new(playerGui: Instance, items: { Item }, onPress: (id: string) -
         end
         local layout = Panel.measure(width, height, #shown)
         put(panel, layout.panel)
+        put(header, layout.header)
         put(title, layout.title)
         put(close, layout.close)
         put(note, layout.note)

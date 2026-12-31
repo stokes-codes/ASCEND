@@ -40,7 +40,7 @@ for _, pass in Store.passes do
     end
     -- Looks only. Nothing here may name a number of the fight.
     for key in pass do
-        check(table.find({ "id", "name", "line", "passId", "gives" }, key) ~= nil, `{pass.id}: what is {key}?`)
+        check(table.find({ "id", "name", "line", "passId", "picture", "gives" }, key) ~= nil, `{pass.id}: what is {key}?`)
     end
 end
 for id in Store.looks do
@@ -255,6 +255,16 @@ s.service.Forget("ann")
 s.waits[1]()
 check(#s.asked == 1, "went on asking after the purchase")
 
+-- Pictures: 0 until they are uploaded.
+for _, pass in Store.passes do
+    check(type(pass.picture) == "number" and pass.picture >= 0 and pass.picture % 1 == 0, pass.id .. ": picture")
+end
+for _, name in { "header", "cardBack", "vipRibbon" } do
+    local id = Store.art[name]
+    check(type(id) == "number" and id >= 0 and id % 1 == 0, "art " .. name)
+end
+check(StorePanel.imageOf(0) == "" and StorePanel.imageOf(123) == "rbxassetid://123", "image address")
+
 -- The screen --
 check(StorePanel.buttonText({ isOwned = false, isWorn = false, isFree = true, isBusy = false }) == "Try it free", "free")
 check(StorePanel.buttonText({ isOwned = false, isWorn = false, isFree = false, price = 199, isBusy = false }) == "199 Robux", "a price")
@@ -276,8 +286,14 @@ for _, size in { { 1920, 1080 }, { 1280, 720 }, { 1198, 419 }, { 844, 390 }, { 7
     end
     check(layout.close.w >= 44 and layout.list.h >= 100, `{at}: the list has room`)
     check(#layout.cards == #Store.passes, `{at}: cards`)
+    local header = layout.header
+    check(header.x == 0 and header.y == 0 and header.w == panel.w and header.h >= layout.note.y + layout.note.h, `{at}: the strip is behind the title`)
+    check(not Theme.rectsOverlap(header, layout.list), `{at}: the strip covers the list`)
+    local isRoomy = width >= 768 and height >= 700
     for index, card in layout.cards do
         local frame = card.frame
+        -- The previews are square, and a stretched or tiny one sells nothing.
+        check(card.picture.w == card.picture.h and card.picture.w >= (if isRoomy then 180 else 100), `{at}: picture {index} is {card.picture.w}x{card.picture.h}`)
         check(frame.x >= 2 and frame.y >= 2 and frame.x + frame.w <= layout.list.w - 6 and frame.y + frame.h <= layout.canvas - 2, `{at}: card {index} leaves the list`)
         check(card.button.h >= 44 and card.button.w >= 100 and card.name.w >= 110, `{at}: card {index} is too small`)
         local parts = { card.picture, card.name, card.line, card.button }

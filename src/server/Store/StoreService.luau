@@ -4,7 +4,7 @@
 type Player = any
 -- The same two as in shared/Store, which this folder cannot reach.
 export type Look = { slot: string, main: { number }, core: { number } }
-export type Pass = { id: string, name: string, line: string, passId: number, gives: { string } }
+export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string } }
 export type World = {
     passes: { Pass },
     looks: { [string]: Look },

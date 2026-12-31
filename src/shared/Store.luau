@@ -3,7 +3,8 @@
 -- Everything is a Roblox game pass, so Roblox remembers who owns it. Joshua makes the passes and sets the prices.
 -- `passId` is 0 until then: a live game does not show the item, a test place gives it away. Names and colors are proposals.
 export type Look = { slot: string, main: { number }, core: { number } }
-export type Pass = { id: string, name: string, line: string, passId: number, gives: { string } }
+export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string } }
+export type Art = { header: number, cardBack: number, vipRibbon: number }
 
 local slots = table.freeze({ "Cape", "Halo", "Aura", "Trail", "Sword" })
 
@@ -21,13 +22,16 @@ local looks: { [string]: Look } = {
 }
 
 local passes: { Pass } = {
-    { id = "Vip", name = "VIP", line = "Violet cape, halo, aura and sword look.", passId = 0, gives = { "VipCape", "VipHalo", "VipAura", "VipSword" } },
-    { id = "FrostCape", name = "Winterglass Cape", line = "A cape of pale blue ice.", passId = 0, gives = { "FrostCape" } },
-    { id = "FrostTrail", name = "Winterglass Trail", line = "Cold light follows your steps.", passId = 0, gives = { "FrostTrail" } },
-    { id = "FrostSword", name = "Winterglass Blade", line = "Any sword you hold turns to ice.", passId = 0, gives = { "FrostSword" } },
-    { id = "RoseCape", name = "Thornrose Cape", line = "A deep red cape with a bright hem.", passId = 0, gives = { "RoseCape" } },
-    { id = "RoseTrail", name = "Thornrose Trail", line = "Rose light follows your steps.", passId = 0, gives = { "RoseTrail" } },
-    { id = "RoseSword", name = "Thornrose Blade", line = "Any sword you hold turns to rose.", passId = 0, gives = { "RoseSword" } },
+    { id = "Vip", name = "VIP", line = "Cape, halo, aura and sword look.", passId = 0, picture = 0, gives = { "VipCape", "VipHalo", "VipAura", "VipSword" } },
+    { id = "FrostCape", name = "Winterglass Cape", line = "A cape of pale blue ice.", passId = 0, picture = 0, gives = { "FrostCape" } },
+    { id = "FrostTrail", name = "Winterglass Trail", line = "Cold light follows your steps.", passId = 0, picture = 0, gives = { "FrostTrail" } },
+    { id = "FrostSword", name = "Winterglass Blade", line = "Any sword you hold turns to ice.", passId = 0, picture = 0, gives = { "FrostSword" } },
+    { id = "RoseCape", name = "Thornrose Cape", line = "A deep red cape with a bright hem.", passId = 0, picture = 0, gives = { "RoseCape" } },
+    { id = "RoseTrail", name = "Thornrose Trail", line = "Rose light follows your steps.", passId = 0, picture = 0, gives = { "RoseTrail" } },
+    { id = "RoseSword", name = "Thornrose Blade", line = "Any sword you hold turns to rose.", passId = 0, picture = 0, gives = { "RoseSword" } },
 }
 
-return table.freeze({ slots = slots, looks = table.freeze(looks), passes = table.freeze(passes) })
+-- The shop's own pictures. Like `picture` above: Gemini paints them, and 0 means not uploaded yet, so a plain look stays.
+local art: Art = { header = 0, cardBack = 0, vipRibbon = 0 }
+
+return table.freeze({ art = art, slots = slots, looks = table.freeze(looks), passes = table.freeze(passes) })
