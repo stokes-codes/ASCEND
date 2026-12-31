@@ -1,5 +1,7 @@
 --!strict
 -- The lobby as a place of its own: who travels where, who waits for whom there, and who comes home.
+local BayStep = require("../src/client/Effects/BayStep")
+local Bastion = require("../src/shared/Bastion")
 local Arrival = require("../src/server/Places/Arrival") :: any
 local Departure = require("../src/server/Places/Departure") :: any
 local Modes = require("../src/shared/Modes") :: any
@@ -266,6 +268,151 @@ test("the lobby shows a result only when it looks like one", function()
     equal(Arrival.result({ version = 1, mode = "Limitless", result = "a-b|3|40|90" }, Modes), "a-b|3|40|90")
     for _, bad in { nil, {}, { version = 1, result = 5 }, { version = 1, mode = "Limitless", result = string.rep("9", 500) }, { version = 1, mode = "Limitless", result = "<b>|1|2|3" }, { version = 1, mode = "Solo", result = "a|1|2|3" } } :: { any } do
         equal(Arrival.result(bad, Modes), nil)
+    end
+end)
+
+-- Walk-on bays feed the same BeginRun handler as menu choices. The clock stays
+-- still between competing requests so both possible server orders are covered.
+local function stand(g: any, player: any, mode: string): any
+    local step = BayStep.new()
+    local at: BayStep.Now = { isHere = true, bay = mode }
+    equal(step.step(0, at), nil)
+    local choice = step.step(BayStep.HOLD, at)
+    equal(choice, mode)
+    equal(g.service.BeginRun(player, choice).ok, true)
+    return step
+end
+
+for _, bay in Bastion.bays do
+    local mode = assert(Bastion.bayAt(bay.at[1], bay.at[2]))
+    local size = assert(Modes.get(mode)).size
+    if size == 1 then
+        test(`{mode} starts once for each player and stepping off cannot recall them`, function()
+            local g = lobby()
+            for index, player in { ada, bo } do
+                local step = stand(g, player, mode)
+                equal(step.step(2, { isHere = false }), nil)
+                equal(g.sent[index].team[1], player)
+                equal(#g.sent[index].team, 1)
+                equal(g.waiting[player], nil)
+            end
+            equal(#g.sent, 2)
+        end)
+        continue
+    end
+
+    local function fillExceptOne(g: any)
+        for index = 1, size - 1 do
+            stand(g, { name = `Waiting{index}` }, mode)
+        end
+        equal(#g.sent, 0)
+    end
+
+    test(`{mode} gives the last slot to the first arrival and keeps the other queued`, function()
+        for _, first in { ada, bo } do
+            local second = if first == ada then bo else ada
+            local g = lobby()
+            fillExceptOne(g)
+            stand(g, first, mode)
+            stand(g, second, mode)
+            g.service.Step()
+            equal(#g.sent, 1)
+            equal(g.sent[1].data.mode, mode)
+            equal(#g.sent[1].team, size)
+            equal(g.sent[1].team[size], first)
+            equal(table.find(g.sent[1].team, second), nil)
+            equal(g.waiting[first], nil)
+            equal(g.waiting[second].mode, mode)
+            equal(g.waiting[second].count, 1)
+        end
+    end)
+
+    test(`{mode} resolves a step off against the final join in server order`, function()
+        for _, cancelFirst in { true, false } do
+            local g = lobby()
+            local step = stand(g, ada, mode)
+            for index = 2, size - 1 do
+                stand(g, { name = `Waiting{index}` }, mode)
+            end
+            local cancel = step.step(2, { isHere = true, waiting = g.waiting[ada].mode })
+            equal(cancel, "Cancel")
+            if cancelFirst then
+                equal(g.service.BeginRun(ada, cancel).ok, true)
+                stand(g, bo, mode)
+                equal(#g.sent, 0)
+                equal(g.waiting[bo].count, size - 1)
+            else
+                stand(g, bo, mode)
+                refused(g.service.BeginRun(ada, cancel), "Conflict")
+                equal(#g.sent, 1)
+                equal(g.sent[1].team[1], ada)
+                equal(g.sent[1].team[size], bo)
+            end
+            equal(g.waiting[ada], nil)
+        end
+    end)
+
+    test(`{mode} excludes a disconnected or missing player and fills from ready players`, function()
+        for _, disconnect in { true, false } do
+            local g = lobby()
+            stand(g, ada, mode)
+            if disconnect then
+                g.service.HandlePlayerLeaving(ada)
+                equal(g.waiting[ada], nil)
+            else
+                g.noBody[ada] = true
+            end
+            fillExceptOne(g)
+            g.service.Step()
+            equal(#g.sent, 0)
+            stand(g, bo, mode)
+            equal(#g.sent, 1)
+            equal(table.find(g.sent[1].team, ada), nil)
+            if not disconnect then
+                equal(g.waiting[ada].count, 1)
+                g.noBody[ada] = nil
+                g.service.Step()
+                equal(#g.sent, 1)
+                g.service.HandlePlayerLeaving(ada)
+                equal(g.waiting[ada], nil)
+            end
+        end
+    end)
+end
+
+test("moving before the first reply cancels that line and starts the next hold", function()
+    for _, old in { "Duo", "LimitlessDuo" } do
+        local new = if old == "Duo" then "LimitlessTrio" else "Trio"
+        local g = lobby()
+        local step = stand(g, ada, old)
+        equal(step.step(1.4, { isHere = true, bay = new }), nil)
+        local cancel = step.step(1.6, { isHere = true, bay = new, waiting = old })
+        equal(cancel, "Cancel")
+        equal(g.service.BeginRun(ada, cancel).ok, true)
+        equal(step.step(1.8, { isHere = true, bay = new }), nil)
+        equal(step.step(3.2, { isHere = true, bay = new }), new)
+    end
+end)
+
+test("after the first reply times out both reply orders leave only the new line", function()
+    for _, old in { "Duo", "LimitlessDuo" } do
+        local new = if old == "Duo" then "LimitlessTrio" else "Trio"
+        for _, oldFirst in { true, false } do
+            local g = lobby()
+            local step = stand(g, ada, old)
+            equal(step.step(1.4, { isHere = true, bay = new }), nil)
+            equal(step.step(4.4, { isHere = true, bay = new }), nil)
+            local pick = step.step(4.6, { isHere = true, bay = new })
+            equal(pick, new)
+            equal(g.service.BeginRun(ada, pick).ok, true)
+            local first, second = if oldFirst then old else new, if oldFirst then new else old
+            equal(step.step(4.8, { isHere = true, bay = new, waiting = first }), nil)
+            equal(step.step(5, { isHere = true, bay = new, waiting = second }), nil)
+            equal(g.waiting[ada].mode, new)
+            stand(g, bo, old)
+            equal(g.waiting[bo].count, 1)
+            equal(#g.sent, 0)
+        end
     end
 end)
 
