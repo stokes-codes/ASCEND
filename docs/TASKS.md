@@ -15,6 +15,7 @@
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
 | C18 shop timer | Original Astra | In review | Show the server deadline in the gear panel on repeat team floors. Rojo build, both Luau solvers and 16 clock cases passed. Studio still needs two clients, narrow screens, reopening and teammate departure. |
+| U01 power icons | Original Astra | In review | PR #197 art on action buttons, starter and gear power cards. Rojo, both Luau solvers, icon and simulated input checks passed. Studio still needs cold loads, altar swaps and phone/controller readability. |
 
 Owner approves each milestone.
 

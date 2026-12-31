@@ -6,6 +6,8 @@ local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local PowerIcons = require(script.Parent.Parent.Art.PowerIcons)
+local PowerPicture = require(script.Parent.Parent.UI.PowerPicture)
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 local DefeatScreen = require(script.Parent.Parent.UI.DefeatScreen)
@@ -232,6 +234,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local latestState: StateChanged? = nil
     local latestRun: RunChanged? = nil
     local enemyBars: { [string]: BillboardGui? } = {}
+    local pictures: { [string]: PowerPicture.Picture } = {}
     local actionButtons: { [string]: TextButton } = {}
     local actionKeyLabels: { [string]: TextLabel } = {}
     local actionSweeps: { [string]: Frame? } = {}
@@ -466,6 +469,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         aspect.AspectRatio = 1
         aspect.Parent = button
         Theme.paintActionIcon(button, actionId)
+        local picture = PowerPicture.new(button, button:FindFirstChild("Icon") :: GuiObject?)
+        picture.image.ZIndex = 3
+        picture.image.Position = UDim2.fromOffset(2, 2)
+        pictures[actionId] = picture
         local nameLabel = createText(button, "ActionName", Theme.actionNames[actionId], 10, UDim2.fromScale(0, 0.54))
         nameLabel.Size = UDim2.fromScale(1, 0.22)
         nameLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -485,22 +492,25 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         keyBadge.TextXAlignment = Enum.TextXAlignment.Center
         keyBadge.ZIndex = 6
         Theme.styleLabel(keyBadge, 10, "pearl", false)
-        local cooldownLabel = createText(button, "Cooldown", "", 12, UDim2.fromScale(0, 0.32))
-        cooldownLabel.Size = UDim2.fromScale(1, 0.28)
+        local cooldownLabel = createText(button, "Cooldown", "", 14)
         cooldownLabel.TextXAlignment = Enum.TextXAlignment.Center
-        cooldownLabel.ZIndex = 4
-        Theme.styleLabel(cooldownLabel, 12, "ivory", false)
+        cooldownLabel.ZIndex = 5
+        Theme.styleLabel(cooldownLabel, 14, "ivory", false)
+        cooldownLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+        cooldownLabel.TextStrokeTransparency = 0
+        cooldownLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+        cooldownLabel.Size = UDim2.new(1, 0, 0, 18)
         local sweep = Instance.new("Frame")
         sweep.Name = "CooldownSweep"
         sweep.BackgroundColor3 = Theme.color("recess") or Color3.fromRGB(6, 5, 8)
-        sweep.BackgroundTransparency = 0.22
+        sweep.BackgroundTransparency = 0.55
         sweep.BorderSizePixel = 0
         sweep.Size = UDim2.fromScale(1, 0)
         sweep.Position = UDim2.fromScale(0, 1)
         sweep.AnchorPoint = Vector2.new(0, 1)
         sweep.Visible = false
         sweep.Active = false
-        sweep.ZIndex = 3
+        sweep.ZIndex = 4
         sweep.Parent = button
         Theme.applyCorner(sweep, 12)
         local radial = Instance.new("Frame")
@@ -775,13 +785,26 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         return Theme.inputKind(last.Name)
     end
 
+    local function showAction(actionId: string, powerId: string?, cooling: boolean, stunned: boolean)
+        local icons = PowerIcons.of(powerId, actionId)
+        local asset = if not icons then nil
+            elseif cooling then icons.cooldown
+            elseif stunned then icons.locked
+            else icons.ready
+        pictures[actionId].show(asset)
+    end
+
     -- Which buttons are on the bar: the skills the player opened, and only if they want a bar at all.
     local function paintActions()
         local state = latestState
         local opened = if skillsOn() and state ~= nil then Skills.open(state.powerId, state.level) else {}
+        local now = Workspace:GetServerTimeNow()
         for actionId, button in pairs(actionButtons) do
             local wanted = Settings.hud().skillBar or currentInputKind() == "touch"
             button.Visible = wanted and (LATER[actionId] ~= true or opened[actionId] ~= nil)
+            if button.Visible and state then
+                showAction(actionId, state.powerId, UIState.cooldownRemaining(now, state.cooldownEndsAt, actionId) > 0, state.isStunned)
+            end
         end
     end
 
@@ -791,8 +814,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             local text = Theme.keybindLabel(actionId, kind)
             label.Text = text
             local cooldownLabel = actionCooldownLabels[actionId]
-            local cooling = cooldownLabel ~= nil and cooldownLabel.Text ~= ""
-            local shown = text ~= "" and not cooling
+            local shown = text ~= ""
+            local bottom = if shown then 18 else 2
+            pictures[actionId].image.Size = UDim2.new(1, -4, 1, -2 - bottom)
+            if cooldownLabel then
+                cooldownLabel.Position = UDim2.new(0.5, 0, 0.5, (2 - bottom) / 2)
+            end
             label.Visible = shown
             local pill = label.Parent
             if pill ~= nil and pill:IsA("GuiObject") and pill.Name == "KeybindPill" then
@@ -812,7 +839,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
             for _, child in ipairs(button:GetDescendants()) do
                 if child:IsA("TextLabel") then
-                    child.TextTransparency = fade
+                    child.TextTransparency = if child.Name == "Cooldown" or child.Name == "Keybind" then 0 else fade
                 elseif child:IsA("UIStroke") then
                     child.Transparency = fade
                 end
@@ -2111,6 +2138,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                     local cooldownEndsAt = state.cooldownEndsAt
                     for actionId, button in pairs(actionButtons) do
                         local remaining = UIState.cooldownRemaining(serverTime, cooldownEndsAt, actionId)
+                        if button.Visible then
+                            showAction(actionId, state.powerId, remaining > 0, state.isStunned)
+                        end
                         local sweep = actionSweeps[actionId]
                         local cooldownLabel = actionCooldownLabels[actionId]
                         local glyph = button:FindFirstChild("Icon")
@@ -2121,14 +2151,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                             if cooldownLabel ~= nil then
                                 cooldownLabel.Text = string.format("%.1f", remaining)
                             end
-                            local keyBadge = actionKeyLabels[actionId]
-                            keyBadge.Visible = false
-                            local pill = keyBadge.Parent
-                            if pill ~= nil and pill:IsA("GuiObject") and pill.Name == "KeybindPill" then
-                                pill.Visible = false
-                            end
                             if glyph ~= nil and glyph:IsA("GuiObject") then
-                                glyph.Visible = true
                                 Theme.setActionIconFade(glyph, if state.isStunned then 0.5 else 0.42)
                             end
                             if sweep ~= nil then
@@ -2147,14 +2170,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                             if cooldownLabel ~= nil then
                                 cooldownLabel.Text = ""
                             end
-                            local keyBadge = actionKeyLabels[actionId]
-                            keyBadge.Visible = keyBadge.Text ~= ""
-                            local pill = keyBadge.Parent
-                            if pill ~= nil and pill:IsA("GuiObject") and pill.Name == "KeybindPill" then
-                                pill.Visible = keyBadge.Visible
-                            end
                             if glyph ~= nil and glyph:IsA("GuiObject") then
-                                glyph.Visible = true
                                 Theme.setActionIconFade(glyph, if state.isStunned then 0.5 else 0)
                             end
                             if sweep ~= nil then

@@ -125,6 +125,7 @@ luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
 luau tests/art02.luau
 luau tests/gear.luau
 luau tests/gear_ui.luau
+luau tests/power_pictures.luau
 luau tests/skills.luau
 luau tests/settings.luau
 luau tests/max_level.luau

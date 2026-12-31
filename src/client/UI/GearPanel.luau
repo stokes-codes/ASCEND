@@ -8,6 +8,8 @@ local Gear = require(ReplicatedStorage.ASCEND.Gear)
 local CollectionView = require(script.Parent.CollectionView)
 local CollectionState = require(script.Parent.CollectionState)
 local GearLayout = require(script.Parent.GearLayout)
+local PowerIcons = require(script.Parent.Parent.Art.PowerIcons)
+local PowerPicture = require(script.Parent.PowerPicture)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
 local GearState = require(script.Parent.GearState)
 local SwordModels = require(script.Parent.Parent.Art.SwordModels)
@@ -26,6 +28,7 @@ export type Shown = GearState.View & {
 }
 export type Page = "Armor" | "Swords" | "Powers"
 type CardParts = {
+    emblem: PowerPicture.Picture?,
     page: Page,
     frame: Frame, picture: ViewportFrame, camera: Camera, name: TextLabel, effects: TextLabel, button: TextButton,
     -- What the card is about: one of these three.
@@ -127,6 +130,13 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
 
     local name = text(frame, "Name", 18, "ivory", true)
     name.Text = thing.name
+    if power then
+        name.TextScaled = true
+        name.TextWrapped = false
+        local bounds = Instance.new("UITextSizeConstraint")
+        bounds.MaxTextSize = 25
+        bounds.Parent = name
+    end
     local effects = text(frame, "Effects", 14, "silver", false)
     effects.TextYAlignment = Enum.TextYAlignment.Top
     effects.Text = if power then POWER_LINES[power] else table.concat(if chest then GearState.effects(thing)
@@ -142,6 +152,7 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     button.Parent = frame
     Theme.applyCorner(button, 3)
     return {
+        emblem = if power then PowerPicture.new(frame, nil) else nil,
         frame = frame, picture = picture, camera = camera, name = name, effects = effects, button = button,
         page = if chest then "Armor" elseif sword then "Swords" else "Powers", chest = chest, sword = sword, power = power, skills = skills, fill = fill, box = box, action = nil, id = nil, look = "",
     }
@@ -391,7 +402,15 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
                 put(card.skills, layout.inside.picture)
                 Theme.resizeLabel(card.skills, if small then 12 else 15, false)
             end
-            put(card.name, layout.inside.name)
+            local title = layout.inside.name
+            put(card.name, title)
+            if card.emblem then
+                local side = title.h
+                card.emblem.image.Position = UDim2.fromOffset(title.x, title.y)
+                card.emblem.image.Size = UDim2.fromOffset(side, side)
+                card.name.Position = UDim2.fromOffset(title.x + side + 4, title.y)
+                card.name.Size = UDim2.fromOffset(title.w - side - 4, title.h)
+            end
             put(card.effects, layout.inside.effects)
             put(card.button, layout.inside.button)
             Theme.resizeLabel(card.name, if small then 15 else 20, true)
@@ -434,6 +453,10 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
                 else GearState.powerCard(card.power :: string, shown, Skills.changeLevel, Trials[card.power :: string],
                     shown.trials[card.power :: string])
             local list, power = card.skills, card.power
+            if card.emblem and power then
+                local icons = PowerIcons.icons[power]
+                card.emblem.show(if state.look == "Short" then icons.locked else icons.ready)
+            end
             if list and power then
                 local lines = {}
                 for _, actionId in Skills.order do

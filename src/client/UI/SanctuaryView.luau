@@ -1,5 +1,7 @@
 --!strict
 -- The first power: choose it, and see it come. It never opens again after that.
+local PowerIcons = require(script.Parent.Parent.Art.PowerIcons)
+local PowerPicture = require(script.Parent.PowerPicture)
 local Theme = require(script.Parent.Slice0UITheme)
 local Layout = require(script.Parent.SanctuaryLayout)
 
@@ -74,6 +76,8 @@ local function new(gui: ScreenGui)
     local scale = Instance.new("UIScale")
     scale.Parent = panel
     local crest = emblem(panel)
+    local starter = PowerPicture.new(panel, crest)
+    starter.show(PowerIcons.icons.Flame.ready)
     local function label(name: string, text: string, token: string, size: number, isTitle: boolean): TextLabel
         local item = Instance.new("TextLabel")
         item.Name = name
@@ -101,6 +105,7 @@ local function new(gui: ScreenGui)
     local function resize(w: number, h: number)
         local rect = Layout.measure(w, h)
         place(crest, rect.crest)
+        place(starter.image, rect.crest)
         place(title, rect.title)
         title.TextSize = math.clamp(math.floor(rect.title.w / 5.6), 22, if h >= 240 then 46 else 32)
         place(flame, rect.primary)
