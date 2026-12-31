@@ -19,7 +19,16 @@ export type World = {
     onChanged: (player: Player, owned: { string }, worn: { [string]: string }) -> (),
 }
 export type Result = { ok: boolean, reason: string? }
-type State = { owned: { [string]: boolean }, worn: { [string]: string } }
+-- Answers can come late and out of order, so questions and choices have numbers.
+type State = {
+    owned: { [string]: boolean },
+    worn: { [string]: string },
+    count: number,
+    -- By pass: the newest question that has an answer.
+    answered: { [string]: number },
+    -- By slot: the newest look somebody asked for, and the number of that choice.
+    wanted: { [string]: { look: string, number: number } },
+}
 
 local ACTIONS = { Buy = true, Wear = true, TakeOff = true }
 local LONGEST_ID = 40
@@ -68,26 +77,50 @@ local function new(world: World)
         end
     end
 
-    local function putOn(state: State, pass: Pass)
+    local function nextNumber(state: State): number
+        state.count += 1
+        return state.count
+    end
+
+    -- What the player wants now. `putOn` follows once Roblox has answered.
+    local function choose(state: State, pass: Pass): number
+        local number = nextNumber(state)
         for _, look in pass.gives do
-            state.worn[world.looks[look].slot] = look
+            state.wanted[world.looks[look].slot] = { look = look, number = number }
+        end
+        return number
+    end
+
+    -- Leaves out every slot for which the player chose something else since.
+    local function putOn(state: State, pass: Pass, choice: number)
+        for _, look in pass.gives do
+            local slot = world.looks[look].slot
+            local wanted = state.wanted[slot]
+            if wanted and wanted.number == choice then
+                state.worn[slot] = look
+            end
         end
     end
 
-    -- Asks Roblox. When it does not answer, everything stays as it was.
-    local function ask(player: Player, state: State, pass: Pass)
+    -- Asks Roblox. When it does not answer, everything stays as it was. True when the player lost the pass.
+    local function ask(player: Player, state: State, pass: Pass): boolean
         if pass.passId == 0 then
-            return
+            return false
         end
+        local number = nextNumber(state)
         local ran, owns = pcall(world.ownsPass, player, pass.passId)
-        if ran then
-            if owns == true then
-                state.owned[pass.id] = true
-            else
-                state.owned[pass.id] = nil
-                takeOff(state, pass)
-            end
+        if not ran or number < (state.answered[pass.id] or 0) then
+            return false
         end
+        state.answered[pass.id] = number
+        local owned = state.owned[pass.id] == true
+        if owns == true then
+            state.owned[pass.id] = true
+            return false
+        end
+        state.owned[pass.id] = nil
+        takeOff(state, pass)
+        return owned
     end
 
     -- Asking takes time. A player who left meanwhile must not come back into the list.
@@ -101,14 +134,15 @@ local function new(world: World)
         if not world.isHere(player) then
             return
         end
-        local state: State = states[player] or { owned = {}, worn = {} }
+        local state: State = states[player] or { owned = {}, worn = {}, count = 0, answered = {}, wanted = {} }
         states[player] = state
         for _, pass in world.passes do
             ask(player, state, pass)
+            if not isCurrent(player, state) then
+                return
+            end
         end
-        if isCurrent(player, state) then
-            tell(player, state)
-        end
+        tell(player, state)
     end
 
     function service.Buy(player: Player, id: string): Result
@@ -124,7 +158,7 @@ local function new(world: World)
             return { ok = false, reason = "NotForSale" }
         end
         state.owned[id] = true
-        putOn(state, pass)
+        putOn(state, pass, choose(state, pass))
         tell(player, state)
         return { ok = true }
     end
@@ -137,17 +171,23 @@ local function new(world: World)
         end
         for _, pass in world.passes do
             if pass.passId == passId and passId ~= 0 then
+                local choice = choose(state, pass)
                 for _, seconds in CONFIRM_WAITS do
                     if seconds > 0 then
                         world.wait(seconds)
+                        if not isCurrent(player, state) then
+                            return
+                        end
                     end
-                    ask(player, state, pass)
+                    local isLost = ask(player, state, pass)
                     if not isCurrent(player, state) then
                         return
                     elseif state.owned[pass.id] then
-                        putOn(state, pass)
+                        putOn(state, pass, choice)
                         tell(player, state)
                         return
+                    elseif isLost then
+                        tell(player, state)
                     end
                 end
             end
@@ -161,13 +201,14 @@ local function new(world: World)
         elseif not state.owned[id] then
             return { ok = false, reason = "NotOwned" }
         end
+        local choice = choose(state, pass)
         ask(player, state, pass)
         if not isCurrent(player, state) then
             return { ok = false, reason = "Invalid" }
         end
         local owns = state.owned[id] == true
         if owns then
-            putOn(state, pass)
+            putOn(state, pass, choice)
         end
         tell(player, state)
         return if owns then { ok = true } else { ok = false, reason = "NotOwned" }
@@ -179,6 +220,13 @@ local function new(world: World)
             return { ok = false, reason = "Invalid" }
         end
         takeOff(state, pass)
+        for _, look in pass.gives do
+            local slot = world.looks[look].slot
+            local wanted = state.wanted[slot]
+            if wanted and wanted.look == look then
+                state.wanted[slot] = nil
+            end
+        end
         tell(player, state)
         return { ok = true }
     end

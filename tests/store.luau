@@ -142,6 +142,119 @@ check(g.service.Buy("ann", "Vip").ok and #g.prompts == 1 and g.state.ann.owned =
 g.service.Load("ann")
 check(g.state.ann.owned == "Later", "looking again took the free one away")
 
+-- Roblox answers late, and not in the order it was asked. Every question waits here until the test answers it.
+type Slow = { service: any, asked: { { passId: number, answer: (any) -> () } }, waits: { () -> () }, state: any, told: number, isHere: boolean }
+local function slowSetup(): Slow
+    local slow: Slow = { service = nil, asked = {}, waits = {}, state = nil, told = 0, isHere = true }
+    local function hold(list: { any }, make: (thread: thread) -> any): any
+        table.insert(list, make(coroutine.running()))
+        return coroutine.yield()
+    end
+    slow.service = Service.new({
+        passes = PASSES, looks = LOOKS, isFree = false,
+        ownsPass = function(_player: any, passId: number): boolean
+            local answer = hold(slow.asked, function(thread)
+                return { passId = passId, answer = function(value: any) assert(coroutine.resume(thread, value)) end }
+            end)
+            if answer == "down" then
+                error("HTTP 500")
+            end
+            return answer
+        end,
+        prompt = function() end,
+        isHere = function(): boolean return slow.isHere end,
+        wait = function()
+            hold(slow.waits, function(thread)
+                return function() assert(coroutine.resume(thread)) end
+            end)
+        end,
+        onChanged = function(_player: any, owned: { string }, worn: { [string]: string })
+            slow.told += 1
+            slow.state = { owned = table.concat(owned, ","), worn = worn }
+        end,
+    })
+    return slow
+end
+local function run(act: any, ...: any)
+    assert(coroutine.resume(coroutine.create(act), ...))
+end
+-- Ann arrives and owns both.
+local function arrived(): Slow
+    local slow = slowSetup()
+    run(slow.service.Load, "ann")
+    slow.asked[1].answer(true)
+    slow.asked[2].answer(true)
+    assert(slow.state.owned == "Vip,CapeB")
+    table.clear(slow.asked)
+    return slow
+end
+
+local s = arrived()
+run(s.service.Wear, "ann", "Vip")
+run(s.service.Wear, "ann", "Vip")
+s.asked[2].answer(false)
+s.asked[1].answer(true)
+check(s.state.owned == "CapeB" and next(s.state.worn) == nil, "an old yes beat a newer no")
+s = arrived()
+run(s.service.Wear, "ann", "Vip")
+run(s.service.Wear, "ann", "Vip")
+s.asked[2].answer("down")
+s.asked[1].answer(true)
+check(s.state.owned == "Vip,CapeB" and s.state.worn.Cape == "CapeA", "no answer is not a newer answer")
+
+s = arrived()
+run(s.service.Wear, "ann", "Vip")
+run(s.service.Wear, "ann", "CapeB")
+s.asked[2].answer(true)
+s.asked[1].answer(true)
+check(s.state.worn.Cape == "CapeB", "the cape that was chosen first came back")
+check(s.state.worn.Halo == "HaloA", "the halo was not replaced by anything")
+s = arrived()
+run(s.service.Wear, "ann", "Vip")
+s.service.TakeOff("ann", "Vip")
+s.asked[1].answer(true)
+check(next(s.state.worn) == nil, "taken off, and it came back")
+s = arrived()
+run(s.service.Wear, "ann", "Vip")
+s.asked[1].answer(true)
+run(s.service.Wear, "ann", "CapeB")
+s.service.TakeOff("ann", "Vip")
+s.asked[2].answer(true)
+check(s.state.worn.Cape == "CapeB" and s.state.worn.Halo == nil, "taking one off stopped the other")
+-- Somebody buys, waits for Roblox and puts something else on meanwhile.
+s = arrived()
+run(s.service.Purchased, "ann", 11, true)
+run(s.service.Wear, "ann", "CapeB")
+s.asked[2].answer(true)
+s.asked[1].answer(true)
+check(s.state.worn.Cape == "CapeB" and s.state.worn.Halo == "HaloA", "a purchase changed a newer choice")
+
+-- A purchase check that takes something away shows that, once.
+s = arrived()
+run(s.service.Wear, "ann", "Vip")
+s.asked[1].answer(true)
+s.told = 0
+run(s.service.Purchased, "ann", 11, true)
+s.asked[2].answer(false)
+check(s.state.owned == "CapeB" and next(s.state.worn) == nil and s.told == 1, "lost, but still shown")
+s.waits[1]()
+s.asked[3].answer(false)
+check(s.told == 1, "nothing changed, nothing to tell")
+
+-- Nobody asks about somebody who left.
+s = slowSetup()
+run(s.service.Load, "ann")
+s.isHere = false
+s.asked[1].answer(true)
+check(#s.asked == 1 and s.told == 0, "went on asking on arrival")
+s = arrived()
+run(s.service.Purchased, "ann", 11, true)
+s.asked[1].answer(false)
+s.isHere = false
+s.service.Forget("ann")
+s.waits[1]()
+check(#s.asked == 1, "went on asking after the purchase")
+
 -- The screen --
 check(StorePanel.buttonText({ isOwned = false, isWorn = false, isFree = true, isBusy = false }) == "Try it free", "free")
 check(StorePanel.buttonText({ isOwned = false, isWorn = false, isFree = false, price = 199, isBusy = false }) == "199 Robux", "a price")
