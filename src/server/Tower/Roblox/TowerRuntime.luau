@@ -346,7 +346,15 @@ local function create(hooks: Hooks): Runtime
             end,
             start = function()
                 Players.PlayerRemoving:Connect(tower.HandlePlayerLeaving)
-                RunService.Heartbeat:Connect(tower.Step)
+                RunService.Heartbeat:Connect(function()
+                    tower.Step()
+                    if hooks.teams then
+                        -- For the countdown on the screen. Setting the same value again sends nothing.
+                        for _, player in Players:GetPlayers() do
+                            player:SetAttribute("TeamShopEndsAt", tower.ShopEndsAt(player))
+                        end
+                    end
+                end)
                 if hall then
                     Players.PlayerRemoving:Connect(hall.HandlePlayerLeaving)
                     RunService.Heartbeat:Connect(hall.Step)

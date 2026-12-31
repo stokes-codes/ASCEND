@@ -650,6 +650,40 @@ test("a team goes on as soon as the shop is closed, and whoever is left alone sh
     g.play(TowerTuning.teamShopSeconds * 3)
     equal(g.last[g.players[1]].floor, 1)
 end)
+test("a team sees when the shops close: once, on a known floor, and only while it is a team", function()
+    for size = 2, 4 do
+        local g = backOnKnownFloor(size)
+        local cleared = g.now - 1
+        local ends = assert(g.tower.ShopEndsAt(g.players[1]), `{size} players: no end`)
+        equal(math.abs(ends - cleared - TowerTuning.teamShopSeconds) < 0.3, true, `ends {ends - cleared} s after the floor`)
+        for index = 1, size do
+            equal(g.tower.ShopEndsAt(g.players[index]), ends, "the same for everybody")
+        end
+        g.tower.Browse(g.players[1], true)
+        g.play(5)
+        g.tower.Browse(g.players[1], false)
+        g.tower.Browse(g.players[1], true)
+        equal(g.tower.ShopEndsAt(g.players[1]), ends, "opening it again changes nothing")
+        for index = 2, size do
+            g.tower.HandlePlayerLeaving(g.players[index])
+            equal(g.tower.ShopEndsAt(g.players[index]), nil, "gone")
+        end
+        equal(g.tower.ShopEndsAt(g.players[1]), nil, "alone there is no end")
+    end
+    local g = backOnKnownFloor(2)
+    g.play(TowerTuning.teamShopSeconds)
+    equal(g.last[g.players[1]].floor, 2)
+    equal(g.tower.ShopEndsAt(g.players[1]), nil, "not in the next fight")
+end)
+test("the shops have no end at a gate, at home or when the run is over", function()
+    local g = party()
+    equal(g.tower.ShopEndsAt(g.players[1]), nil, "at home")
+    local room = g.start(2)
+    equal(g.tower.ShopEndsAt(g.players[1]), nil, "in a fight")
+    g.win(room)
+    g.play(1)
+    equal(g.tower.ShopEndsAt(g.players[1]), nil, "the first time up a gate waits")
+end)
 test("a player who cannot be paid goes home alone", function()
     local g = party()
     g.unpaid[g.players[2]] = true

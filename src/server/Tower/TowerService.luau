@@ -871,6 +871,22 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return not run or isBetween(run)
     end
 
+    -- When a team goes on although somebody still shops, for a countdown. Nil when nobody has to hurry:
+    -- alone, at a gate, in a fight and at home.
+    function service.ShopEndsAt(player: Player): number?
+        local run = runs[player]
+        if not run or run.gateOpen or #run.members < 2 or not isBetween(run) then
+            return nil
+        end
+        for _, member in run.members do
+            local known = climbed[member.player]
+            if not known or not known[run.floor] then
+                return nil
+            end
+        end
+        return run.shopsUntil
+    end
+
     function service.FloorOf(player: Player): number?
         local run = runs[player]
         return if run then run.floor else nil
