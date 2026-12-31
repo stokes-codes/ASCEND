@@ -217,8 +217,7 @@ export type CombatInput = {
 }
 
 -- TeamController's part. `pick` opens the screen with the ways to play, and is false where there is only one.
--- `wantsRoom`: the lobby has gates, and the player walks somewhere or came back from a run. The entry panel makes way then.
-export type Lobby = { offer: (visible: boolean) -> (), pick: (modeId: string?) -> boolean, wantsRoom: () -> boolean }
+export type Lobby = { offer: (visible: boolean) -> (), pick: (modeId: string?) -> boolean }
 
 function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Controller
     local self: any = {}
@@ -397,23 +396,22 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     bossLabel.Visible = false
 
     local entry = SanctuaryView.new(gui)
-    local sanctuary, sanctuaryClose = entry.panel, entry.close
-    local flame, gate = entry.flame, entry.gate
-    local setFlameCardSelected = entry.selectFlame
+    local sanctuary, flame = entry.panel, entry.flame
 
-    local sanctuaryReopen = Instance.new("TextButton")
-    sanctuaryReopen.Name = "SanctuaryReopen"
-    sanctuaryReopen.AnchorPoint = Vector2.new(1, 1)
-    sanctuaryReopen.Size = UDim2.fromOffset(120, 48)
-    sanctuaryReopen.Text = Theme.copy.menu
-    sanctuaryReopen.Visible = false
-    sanctuaryReopen.Selectable = true
-    Theme.styleButton(sanctuaryReopen, "lilac")
-    Theme.bindHoverPress(sanctuaryReopen, "slate", "charcoal")
-    sanctuaryReopen.Parent = gui
-    local sanctuaryReopenConstraint = Instance.new("UISizeConstraint")
-    sanctuaryReopenConstraint.MinSize = Vector2.new(48, 48)
-    sanctuaryReopenConstraint.Parent = sanctuaryReopen
+    -- The way in for somebody who does not walk to a gate.
+    local playButton = Instance.new("TextButton")
+    playButton.Name = "Play"
+    playButton.AnchorPoint = Vector2.new(1, 1)
+    playButton.Size = UDim2.fromOffset(120, 48)
+    playButton.Text = Theme.copy.play
+    playButton.Visible = false
+    playButton.Selectable = true
+    Theme.styleButton(playButton, "lilac")
+    Theme.bindHoverPress(playButton, "slate", "charcoal")
+    playButton.Parent = gui
+    local playButtonConstraint = Instance.new("UISizeConstraint")
+    playButtonConstraint.MinSize = Vector2.new(48, 48)
+    playButtonConstraint.Parent = playButton
 
 
     local actions =
@@ -737,7 +735,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local victoryRecoveryGotRun = false
     local victoryRecoveryStateAt = 0
     local victoryRecoveryRevisionAtAsk: number? = nil
-    local sanctuaryCollapsed = false
     local closeShop: () -> ()
     local shopOpen = false
     local shopTab = "PowerChests"
@@ -916,6 +913,28 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         return run ~= nil and UIState.betweenFloors(run.phase, run.returnsAt) and run.floor < UIState.LAST_FLOOR and gear ~= nil and gear.ready() and spoilsMayShow()
     end
 
+    -- When the player got their power. The panel shows that for a moment and never comes back.
+    local boundAt: number? = nil
+    local entryShown: string? = nil
+    local function refreshEntry()
+        local hasPower = latestState ~= nil and latestState.powerId ~= nil
+        local since = if boundAt then os.clock() - boundAt else nil
+        local shown = SanctuaryLayout.entry(latestState ~= nil, hasPower, since, shopOpen or latestRun ~= nil)
+        if shown == entryShown then
+            return
+        end
+        local wasOpen = entryShown ~= nil
+        entryShown = shown
+        if shown then
+            entry.selectFlame(shown == "Bound")
+        end
+        if shown and not wasOpen then
+            Theme.playPanelOpen(sanctuary)
+        elseif not shown then
+            Theme.playPanelClose(sanctuary)
+        end
+    end
+
     local function refreshSanctuaryChrome()
         local inSanctuary = latestRun == nil
             or (
@@ -926,15 +945,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                 and latestRun.phase ~= "Conquest"
             )
         local powerChosen = latestState ~= nil and latestState.powerId ~= nil
-        sanctuaryClose.Visible = powerChosen and not sanctuaryCollapsed and inSanctuary
-        if shopOpen or not inSanctuary then
-            sanctuaryReopen.Visible = false
-        elseif sanctuaryCollapsed then
-            sanctuaryReopen.Visible = true
-            sanctuaryReopen.Text = if powerChosen then Theme.copy.sanctuary else Theme.copy.chooseFlame
-        else
-            sanctuaryReopen.Visible = false
-        end
+        refreshEntry()
+        playButton.Visible = powerChosen and inSanctuary and not shopOpen and entryShown == nil
         shopPlus.Visible = inSanctuary and not shopOpen
         shopPlus.Active = shopPlus.Visible
         if gear then
@@ -1044,7 +1056,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local function setSanctuary()
         defeatScreen.hide()
         hideVictoryCinematic()
-        sanctuaryCollapsed = false
         actions.Visible = false
         enemyPanel.Visible = false
         flags.Visible = false
@@ -1054,12 +1065,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         floorLabel.Text = Theme.floorChipText(nil)
         progress.Visible = true
         vitals.Visible = true
-        sanctuaryReopen.Visible = false
         clearEnemyBars()
-        Theme.playPanelOpen(sanctuary)
         refreshSanctuaryChrome()
         if currentInputKind() == "gamepad" then
-            GuiService.SelectedObject = if gate.Visible then gate else flame
+            GuiService.SelectedObject = if entryShown == "Choose" then flame elseif playButton.Visible then playButton else nil
         end
     end
 
@@ -1086,11 +1095,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local function setCombat()
         defeatScreen.hide()
         hideVictoryCinematic()
-        sanctuaryCollapsed = false
-        sanctuaryReopen.Visible = false
-        sanctuaryClose.Visible = false
         closeShop()
-        Theme.playPanelClose(sanctuary)
         actions.Visible = true
         enemyPanel.Visible = false
         flags.Visible = false
@@ -1214,8 +1219,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         shopTabs.Position = UDim2.fromOffset(12, tabsTop)
         shopBody.Position = UDim2.fromOffset(12, bodyTop)
         shopBody.Size = UDim2.new(1, -24, 1, -(bodyTop + 12))
-        place(sanctuaryReopen, layout.menu)
-        sanctuaryReopen.AnchorPoint = Vector2.new(0, 0)
+        place(playButton, layout.menu)
+        playButton.AnchorPoint = Vector2.new(0, 0)
         dock(progress, Vector2.new(1, 0))
         -- The bars and the two rows keep clear of each other. In the Sanctuary there are no rows, only the bars.
         local rows = Theme.fightRows(width, height, Settings.scale())
@@ -1422,16 +1427,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             gear.close()
         end
         Theme.playPanelClose(shopPanel)
-        if latestRun == nil and sanctuaryCollapsed and currentInputKind() == "gamepad" then
-            sanctuaryReopen.Visible = true
-            GuiService.SelectedObject = sanctuaryReopen
-        elseif latestRun == nil and not sanctuaryCollapsed then
-            Theme.playPanelOpen(sanctuary)
-            if currentInputKind() == "gamepad" then
-                GuiService.SelectedObject = if gate.Visible then gate else flame
-            end
-        end
         refreshSanctuaryChrome()
+        if latestRun == nil and currentInputKind() == "gamepad" then
+            GuiService.SelectedObject = if entryShown == "Choose" then flame else playButton
+        end
     end
 
     local function openShop()
@@ -1443,7 +1442,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         if between and not victoryLapsed then
             endVictory()
         end
-        Theme.hidePanelNow(sanctuary)
         if gear and gear.ready() then
             gear.open(latestState, closeShop)
             refreshSanctuaryChrome()
@@ -1488,11 +1486,11 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         paintVitals(state, previousState ~= nil)
         paintStun(state.isStunned)
         local powerChosen = state.powerId ~= nil
-        local focusedFlame = GuiService.SelectedObject == flame
-        gate.Visible = powerChosen
-        setFlameCardSelected(powerChosen)
-        if powerChosen and focusedFlame and sanctuary.Visible and not shopOpen and not (gear and gear.inSettings()) then
-            GuiService.SelectedObject = gate
+        if powerChosen and previousState ~= nil and previousState.powerId == nil then
+            boundAt = os.clock()
+        end
+        if powerChosen and GuiService.SelectedObject == flame then
+            GuiService.SelectedObject = nil
         end
         refreshSanctuaryChrome()
         vitals.Visible = latestRun == nil or latestRun.phase ~= "Defeat"
@@ -1692,14 +1690,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             elseif not isVictory then
                 countdownText.Text = ""
             end
-            sanctuaryCollapsed = false
-            sanctuaryReopen.Visible = false
-            sanctuaryClose.Visible = false
             -- The same win can arrive again while the player is in the shop between floors.
             if enteringResult or not mayShopBetween() then
                 closeShop()
             end
-            Theme.playPanelClose(sanctuary)
             refreshSanctuaryChrome()
             actions.Visible = false
             enemyPanel.Visible = false
@@ -1926,30 +1920,41 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end
 
         local lastEntry = -math.huge
-        local function activateEntry(expected: string)
-            local action = SanctuaryLayout.action(
-                latestState ~= nil and latestState.powerId ~= nil,
-                gui.Enabled and sanctuary.Visible,
-                shopOpen or sanctuaryCollapsed or latestRun ~= nil or (gear ~= nil and gear.inSettings())
-            )
-            if action ~= expected or os.clock() - lastEntry < 0.25 then return end
+        local function mayPress(): boolean
+            if not gui.Enabled or shopOpen or latestRun ~= nil or (gear ~= nil and gear.inSettings()) or os.clock() - lastEntry < 0.25 then
+                return false
+            end
             lastEntry = os.clock()
-            if action == "ChoosePower" and choosePowerRemote then
+            return true
+        end
+        local function choosePower()
+            if entryShown ~= "Choose" or not mayPress() then
+                return
+            elseif choosePowerRemote then
                 choosePowerRemote:FireServer({ powerId = "Flame" })
-            elseif action == "StartRun" and startRunRemote then
-                if not (team and team.pick()) then
-                    startRunRemote:FireServer({ modeId = "Solo" })
-                end
             else
                 showReject("Waiting.")
             end
         end
-        flame.Activated:Connect(function() activateEntry("ChoosePower") end)
-        gate.Activated:Connect(function() activateEntry("StartRun") end)
+        local function play()
+            if latestState == nil or latestState.powerId == nil or not mayPress() or (team and team.pick()) then
+                return
+            elseif startRunRemote then
+                startRunRemote:FireServer({ modeId = "Solo" })
+            else
+                showReject("Waiting.")
+            end
+        end
+        flame.Activated:Connect(choosePower)
+        playButton.Activated:Connect(play)
         UserInputService.InputBegan:Connect(function(input, processed)
             if processed or UserInputService:GetFocusedTextBox() then return end
             if input.KeyCode == Enum.KeyCode.Return or input.KeyCode == Enum.KeyCode.KeypadEnter then
-                activateEntry(if gate.Visible then "StartRun" else "ChoosePower")
+                if entryShown == "Choose" then
+                    choosePower()
+                else
+                    play()
+                end
             elseif input.KeyCode.Name == GearLayout.KEY and Settings.actionOf(GearLayout.KEY) == nil
                 and gui.Enabled and gear and gear.ready() and not gear.inSettings() then
                 if shopOpen then
@@ -1959,41 +1964,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                 end
             end
         end)
-        local function collapseSanctuary(isWalking: boolean)
-            local powerChosen = latestState ~= nil and latestState.powerId ~= nil
-            if not powerChosen or latestRun ~= nil then
-                return
-            end
-            sanctuaryCollapsed = true
-            sanctuaryClose.Visible = false
-            Theme.playPanelClose(sanctuary, function()
-                if sanctuaryCollapsed and latestRun == nil then
-                    refreshSanctuaryChrome()
-                    if currentInputKind() == "gamepad" and not isWalking then
-                        GuiService.SelectedObject = sanctuaryReopen
-                    end
-                end
-            end)
-            local selected = GuiService.SelectedObject
-            if isWalking and selected and selected:IsDescendantOf(sanctuary) then
-                -- A selected button would keep the stick.
-                GuiService.SelectedObject = nil
-            end
-        end
-        sanctuaryClose.Activated:Connect(function()
-            collapseSanctuary(false)
-        end)
-        if team then
-            local lobby = team
-            task.spawn(function()
-                while true do
-                    task.wait(0.2)
-                    if lobby.wantsRoom() and sanctuary.Visible and not sanctuaryCollapsed and not shopOpen then
-                        collapseSanctuary(true)
-                    end
-                end
-            end)
-        end
         shopPlus.Activated:Connect(function()
             openShop()
         end)
@@ -2024,20 +1994,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                 end
             end)
         end
-        sanctuaryReopen.Activated:Connect(function()
-            if sanctuaryCollapsed and latestRun == nil then
-                sanctuaryCollapsed = false
-                sanctuaryReopen.Visible = false
-                Theme.playPanelOpen(sanctuary)
-                refreshSanctuaryChrome()
-                if currentInputKind() == "gamepad" then
-                    local powerChosen = latestState ~= nil and latestState.powerId ~= nil
-                    GuiService.SelectedObject = if powerChosen then gate else flame
-                end
-                return
-            end
-            openShop()
-        end)
         skipButton.Activated:Connect(function()
             local run = latestRun
             if run == nil or run.phase ~= "Cleared" or run.returnsAt == nil then
@@ -2144,14 +2100,16 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             elseif latestRun == nil and currentInputKind() == "gamepad" then
                 GuiService.SelectedObject = if shopOpen
                     then shopClose
-                    elseif sanctuaryCollapsed then sanctuaryReopen
-                    elseif gate.Visible then gate
-                    else flame
+                    elseif entryShown == "Choose" then flame
+                    else playButton
             end
         end)
 
         task.spawn(function()
             while gui.Parent ~= nil do
+                if entryShown == "Bound" then
+                    refreshSanctuaryChrome()
+                end
                 local serverTime = workspace:GetServerTimeNow()
                 local state = latestState
                 if state ~= nil then

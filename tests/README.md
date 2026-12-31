@@ -84,6 +84,7 @@ luau tests/revives.luau
 python3 tests/check_solo.py
 python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
+python3 tests/check_entry_panel.py
 python3 tests/check_gate_input.py
 python3 tests/collection_view.py
 python3 tests/check_settings_panel.py

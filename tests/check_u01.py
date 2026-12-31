@@ -31,7 +31,7 @@ assert "UIState.victoryRecoveryReturned" in ui
 assert "UIState.isVictoryRecoveryState" in ui
 assert "finishVictoryReturn" in ui
 assert "Choose a starter power first" in state
-assert "SanctuaryLayout.action" in ui
+assert "SanctuaryLayout.entry" in ui
 
 # G01 owns combat keys in CombatController. Polish must keep the button bridge.
 assert "function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?)" in ui
@@ -46,8 +46,8 @@ assert ui.count("UserInputService.InputBegan:Connect") == 1
 keyboard = ui.split("UserInputService.InputBegan:Connect", 1)[1].split("end)", 1)[0]
 assert "processed or UserInputService:GetFocusedTextBox()" in keyboard
 assert re.findall(r"Enum.KeyCode\.(\w+)", keyboard) == ["Return", "KeypadEnter"]
-assert "gui.Enabled and sanctuary.Visible" in ui
-assert "activateEntry(" in keyboard and "sendAction(" not in keyboard
+assert "if not gui.Enabled or shopOpen or latestRun ~= nil" in ui
+assert "choosePower()" in keyboard and "play()" in keyboard and "sendAction(" not in keyboard
 assert "beginBlock()" in ui
 assert "endBlock()" in ui
 assert "levelUpLabel.Visible = false" in ui
@@ -75,8 +75,6 @@ assert "Emblem" in entry
 assert "StarterBadge" in entry
 assert 'button.BackgroundColor3 = ink("ember")' in entry
 assert 'flame.Visible = not bound' in entry
-assert 'gate.NextSelectionUp = close' in entry
-assert 'close.NextSelectionDown = gate' in entry
 assert 'label("LockedBadge"' in entry
 assert "void" in theme and "violetDeep" in theme and "lilac" in theme
 assert "pearl" in theme and "edge" in theme and "mist" in theme
@@ -154,7 +152,6 @@ assert "Nothing is random." in shop
 assert "The shop is not open yet." in shop
 assert "MouseButton1Down:Connect" not in theme
 assert "MouseButton1Up:Connect" not in theme
-assert "GuiService.SelectedObject = if powerChosen then gate else flame" in ui
 assert "layout.menu" in ui
 assert "entry.resize(layout.sanctuary.w, layout.sanctuary.h)" in ui
 assert "FLOOR" in theme
@@ -162,10 +159,9 @@ assert "LastInputTypeChanged" in ui
 assert "Theme.keybindLabel" in ui
 assert "CooldownSweep" in ui
 assert "Keybind" in ui
-assert 'Theme.copy.enterTower' in entry
-assert 'Theme.copy.chooseFlame' in ui
+assert 'Theme.copy.chooseFlame' in entry
 assert "SanctuaryView.new(gui)" in ui
-assert "gate.Visible = powerChosen" in ui
+assert "playButton.Visible = powerChosen and inSanctuary" in ui
 assert "clearedRewardBaseline" in ui
 assert "clearedRewardBaseline" in state
 assert "enteringResult" in ui
@@ -206,10 +202,8 @@ assert "Theme.bindClickMotion(button)" in ui
 assert "Theme.playPanelOpen(sanctuary)" in ui
 assert "Theme.playPanelClose(sanctuary)" in ui
 assert "Theme.playPanelClose(resultPanel)" in ui
-assert 'close.Name = "Close"' in entry
-assert 'close.Text = "×"' in entry
 assert "Enum.KeyCode.KeypadEnter" in ui
-assert 'sanctuaryReopen.Name = "SanctuaryReopen"' in ui
+assert 'playButton.Name = "Play"' in ui
 assert "skipButton.Visible = hasReturnDeadline" in ui
 
 # Passive cutscene overlay: bottom-right red Skip, no boot auto-play.

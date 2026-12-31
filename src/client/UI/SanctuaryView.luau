@@ -1,5 +1,5 @@
 --!strict
--- The two actions occupy the same slot. Only a server snapshot can switch them.
+-- The first power: choose it, and see it come. It never opens again after that.
 local Theme = require(script.Parent.Slice0UITheme)
 local Layout = require(script.Parent.SanctuaryLayout)
 
@@ -125,19 +125,6 @@ local function new(gui: ScreenGui)
         return button
     end
     local flame = primary("Flame", Theme.copy.chooseFlame)
-    local gate = primary("EnterTower", Theme.copy.enterTower)
-    gate.Visible = false
-    local close = Instance.new("TextButton")
-    close.Name = "Close"
-    close.Text = "×"
-    close.TextColor3 = ink("parchment")
-    close.TextSize = 28
-    close.BackgroundTransparency = 1
-    close.Visible = false
-    close.Parent = panel
-    gate.NextSelectionUp = close
-    close.NextSelectionDown = gate
-
     local function place(widget: GuiObject, rect: Theme.LayoutRect)
         widget.Position = UDim2.fromOffset(rect.x, rect.y)
         widget.Size = UDim2.fromOffset(rect.w, rect.h)
@@ -147,9 +134,7 @@ local function new(gui: ScreenGui)
         place(crest, rect.crest)
         place(title, rect.title)
         title.TextSize = math.clamp(math.floor(rect.title.w / 6.8), 18, if h >= 240 then 36 else 26)
-        place(close, rect.close)
         place(flame, rect.primary)
-        place(gate, rect.primary)
         place(locked, rect.locked)
         locked.TextSize = if rect.locked.w < 210 then 11 else 13
         detail.Visible = rect.detail ~= nil
@@ -162,7 +147,7 @@ local function new(gui: ScreenGui)
         kicker.Text = if bound then "S A N C T U A R Y" else "S T A R T E R   P O W E R"
         flame.Visible = not bound
     end
-    return { panel = panel, flame = flame, gate = gate, close = close, resize = resize, selectFlame = selectFlame }
+    return { panel = panel, flame = flame, resize = resize, selectFlame = selectFlame }
 end
 
 return table.freeze({new = new})

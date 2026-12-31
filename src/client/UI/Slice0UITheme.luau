@@ -76,6 +76,7 @@ Theme.copy = table.freeze({
 	skip = "SKIP",
 	shop = "Shop",
 	menu = "Menu",
+	play = "Play",
 	floorPrefix = "FLOOR",
 	coins = "Coins",
 	level = "LEVEL",

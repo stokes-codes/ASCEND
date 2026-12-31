@@ -33,9 +33,8 @@ local inSettings = false
 local settings: any = { isOpen = function() return inSettings end, focus = function() GuiService.SelectedObject = { Name = "settings" } end }
 SELECTING
 local gear: any = { ready = function() return true end, focus = (focus :: any), inSettings = function() return inSettings end }
-local latestRun, shopOpen, sanctuaryCollapsed = nil :: any, false, false
-local shopClose, sanctuaryReopen, gate, flame = button("shopClose"), button("reopen"), button("gate"), button("flame")
-gate.Visible = false
+local latestRun, shopOpen, entryShown = nil :: any, false, "Choose" :: string?
+local shopClose, playButton, flame = button("shopClose"), button("play"), button("flame")
 local function currentInputKind() return if string.find(input, "Gamepad") then "gamepad" else "mouse" end
 local function refreshKeybinds() end
 local painted = 0
@@ -48,6 +47,9 @@ local function selected(): string? return GuiService.SelectedObject and GuiServi
 switch()
 assert(selected() == "flame")
 assert(painted == 1, "the skill buttons follow the input: a finger needs them")
+entryShown = nil
+switch()
+assert(selected() == "play", "with a power it starts on Play")
 inSettings = true
 switch()
 assert(selected() == "settings", "the settings are open, but the controller is on " .. tostring(selected()))

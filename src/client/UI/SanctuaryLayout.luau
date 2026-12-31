@@ -48,10 +48,18 @@ function Layout.progress(w: number, h: number)
     }
 end
 
--- The visible button follows the last accepted server snapshot.
-function Layout.action(bound: boolean, visible: boolean, blocked: boolean): string?
-    if not visible or blocked then return nil end
-    return if bound then "StartRun" else "ChoosePower"
+-- How long the panel shows a power that has just come.
+Layout.BOUND_SECONDS = 2.6
+
+-- What the entry panel is there for: the first power, then a moment to show it. `sinceBound` is nil for a power that was
+-- there before. `isKnown`: the server has said which power it is, if any.
+function Layout.entry(isKnown: boolean, hasPower: boolean, sinceBound: number?, isBehind: boolean): "Choose" | "Bound" | nil
+    if not isKnown or isBehind then
+        return nil
+    elseif not hasPower then
+        return "Choose"
+    end
+    return if sinceBound and sinceBound < Layout.BOUND_SECONDS then "Bound" else nil
 end
 
 return table.freeze(Layout)

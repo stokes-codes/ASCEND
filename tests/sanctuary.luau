@@ -22,11 +22,16 @@ for _, w in { 320, 360, 390, 568, 640, 768, 844, 960, 1280, 1920 } do
         count += 1
     end
 end
-assert(Layout.action(false, true, false) == "ChoosePower")
-assert(Layout.action(true, true, false) == "StartRun")
-assert(Layout.action(true, false, false) == nil)
-assert(Layout.action(false, true, true) == nil)
-assert(Layout.action(true, true, true) == nil)
+-- The entry panel: to choose the first power, then for a moment to show it, and never again.
+local MOMENT = Layout.BOUND_SECONDS
+assert(Layout.entry(false, false, nil, false) == nil, "nothing is known yet, so nothing is asked")
+assert(Layout.entry(true, false, nil, false) == "Choose")
+assert(Layout.entry(true, true, 0, false) == "Bound", "the power has just come")
+assert(Layout.entry(true, true, MOMENT - 0.01, false) == "Bound")
+assert(Layout.entry(true, true, MOMENT, false) == nil, "the moment is over")
+assert(Layout.entry(true, true, nil, false) == nil, "back from a run, out of the shop or on joining with a power")
+assert(Layout.entry(true, false, nil, true) == nil and Layout.entry(true, true, 0, true) == nil, "a run or the shop is in front")
+assert(MOMENT >= 2 and MOMENT <= 4)
 print("Sanctuary layout and action checks passed", count)
 
 local LevelPulse = require("../src/client/UI/LevelPulse")

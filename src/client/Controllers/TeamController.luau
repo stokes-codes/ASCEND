@@ -20,8 +20,6 @@ local REFRESH = 0.2
 local CARD_AFTER = 2.2
 -- Without an answer from the server the button comes back.
 local BUSY_SECONDS = 3
--- So many studs, and the player is on the way somewhere.
-local WALK_OFF = 4
 
 local function new()
     local player = Players.LocalPlayer
@@ -34,8 +32,6 @@ local function new()
     local store: Store.Handle? = nil
     local limitless: Limitless.Handle? = nil
     local mayGather = false
-    -- Where the player began to walk, and the run after which the way was cleared last.
-    local stoodAt: Vector3?, lastRun: string? = nil, nil
     local run: { runId: string, phase: string, returnsAt: number? }? = nil
     local fellAt: number?, busyUntil = nil :: number?, 0
     local price: number? = nil
@@ -189,31 +185,9 @@ local function new()
         -- Slice0UI says when the Sanctuary has room for the buttons.
         offer = function(visible: boolean)
             if mayGather ~= visible then
-                mayGather, stoodAt = visible, nil
+                mayGather = visible
                 refresh()
             end
-        end,
-        -- True once when the player walks away from where they stood, and once after every run.
-        wantsRoom = function(): boolean
-            local character = player.Character
-            local root, humanoid = character and character:FindFirstChild("HumanoidRootPart"), character and character:FindFirstChildOfClass("Humanoid")
-            if not mayPick() or not root or not root:IsA("BasePart") or not humanoid then
-                stoodAt = nil
-                return false
-            end
-            if run and run.runId ~= lastRun then
-                lastRun = run.runId
-                return true
-            end
-            -- The way home and a new character move somebody too, but not on their feet.
-            if humanoid.MoveDirection.Magnitude == 0 then
-                stoodAt = nil
-                return false
-            end
-            local from = stoodAt or root.Position
-            local hasLeft = ((root.Position - from) * Vector3.new(1, 0, 1)).Magnitude > WALK_OFF
-            stoodAt = if hasLeft then nil else from
-            return hasLeft
         end,
         -- Opens the mode screen. False when this server has only the plain way in.
         pick = function(modeId: string?): boolean
