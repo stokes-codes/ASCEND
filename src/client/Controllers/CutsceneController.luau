@@ -406,7 +406,9 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     local function enterRoll(middle: CFrame, onDone: () -> ())
         local character, root = getBody()
         local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-        if fighting or not character or not root or not playerGui then
+        -- A new body can stand somewhere else. Then the menu offers the power.
+        local isHere = root ~= nil and (root.Position - middle.Position).Magnitude < ARRIVE_DISTANCE
+        if fighting or not character or not root or not isHere or not playerGui then
             onDone()
             showHud()
             return
