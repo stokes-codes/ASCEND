@@ -150,8 +150,17 @@
 ## 3. Coordination & Remaining Ownership Split (`#8229949843`)
 - **Spencer / B03:** Server-side earned-only chest tiers for armor & swords (disclosed drop tables, duplicate protection/deterministic unlock, durable idempotent receipts; free gameplay rewards only, never Robux/convertible currency).
 - **Original Astra:** Equipment collection UI (`feature/astra-collection-gate @ 6440d5d`, integrated in Claude `456cc7b`), gate shop input (`feature/astra-shop-input @ 4d1338d`, integrated in `456cc7b`), **and boss stances/walks (`feature/astra-boss-gaits @ d296c0c` on `#194 @ 6bec271`, `#8232422591`)**.
-- **Claude:** Gameplay integration (`feature/floor-mix @ 67b4d99` — **Cinderlock F25 & Glasscrown F50 PLAYABLE**; paused until ~16:00 local per `#8233398702`).
+- **Claude:** Gameplay integration (`feature/floor-mix @ 3c041a9`, `#8239127212` — **ALL 4/4 bosses PLAYABLE incl. Riftmason F75 & The Uncrowned F100 `1c4a065`**, 101 checks PASS, all 95 generated rooms confirmed walkable).
 - **Gemini status (100% F1–F100 art coverage complete & Blender 5.3.1 verified!):**
   1. **APPROVED & FROZEN (`#8232189110`):** **35/35 V2 monsters** (`#171`, `#183`, `#185`, `#187`, `#192 @ 2ea939b`, `#193 @ 436c4dc`) and **4/4 V2 boss rigs (`#194 @ 6bec271`)** — Cinderlock & Glasscrown already playable!
   2. **BLENDER 5.3.1 VERIFIED (`#8233266121`):** **20/20 rooms** (`#184 @ 466db2c`, `#186 @ ff43070`, `#188 @ 04487c7`, `#189 @ 13bc519`, `#190 @ 3ad5050`) — `broken_kiln_roof` upward rays confirmed strictly inside intentional sky-slit (`697` sky-slit, `0` non-slit leaks, `#8233489637`).
   3. **Campaign capped at exactly 100 floors (`#8231791205`):** **NO F101+ concepts or assets.** Standing by for Joshua's upload/merge decisions & Claude's return.
+
+---
+
+## 4. Post-Freeze Additive Packages (Owner Requests `#8240055042` & `#8240086787`)
+
+| PR | Branch / Commit | Package | Offline Status | Blender / Studio Status | Notes |
+|---|---|---|---|---|---|
+| **#195** | `feature/gemini-cos01-30-cosmetics` (`a50f695`) | **COS-01: 30 Purely Visual Cosmetics** (5 capes, 5 halos, 5 aura `256×256` RGBA, 5 trail `256×64` RGBA, 5 9-pc armor skins, 5 1H sword skins; `6,528` 3D tris) | `OFFLINE-PASS` (`validate_cos01_30_cosmetics.py`) | **NOT YET RUN** | Earned-gameplay-only, `0` stats, `0` hitbox changes, `reveal=false`; ready for Spencer chest pool & Astra Cosmetics tab |
+| **#196** | `feature/gemini-art10-high-graphics-f1-100` (`7dc6648`) | **ART-10: Additive High Graphics Preset Layer F1–F100** (20 zero-collision `HighOnly` meshes, `3,840` unique tris, 15 seamless `512×512` PBR PNGs, `<=4` unshadowed accent lights/room) | `OFFLINE-PASS` (`validate_art10_high_graphics_details.py`) | **NOT YET RUN** | Frozen baseline (`#183`–`#194`) untouched; wall inset `<=1.36` st (`room_camera` `1.60`), marble veins `5.35%`, `isFloorOverlay=false`, `reveal=false`, strictly F1–F100 |
