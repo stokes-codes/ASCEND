@@ -1,5 +1,5 @@
 --!strict
--- Every second game has teams and free revives. Three players on one server who do random things: start runs, press every key, walk, die, fall out of the world, shop, skip,
+-- Every second game has teams and free revives, and every fourth has nothing but boss floors. Three players on one server who do random things: start runs, press every key, walk, die, fall out of the world, shop, skip,
 -- leave and come back. Payments fail now and then. Everything here is the real server code but the enemies' heads and the world:
 -- combat, tower, Gold, XP, shop and powers. No Roblox instances.
 -- After every step the books are checked: health and mana in range, every won floor paid once, no Gold from nowhere, no arena
@@ -22,6 +22,7 @@ local Trials = require("../src/shared/Trials") :: any
 
 local STEP, SECONDS, TOP = 1 / 20, 240, 100
 local GAMES = tonumber((...)) or 12
+local BOSS_FLOORS = { 5, 25, 50, 75, 100 }
 local HOLDERS = { "ada", "bo", "cy" }
 
 local function dice(seed: number): (number, number) -> number
@@ -64,12 +65,58 @@ local function play(seed: number)
 
     local combat, tower, gear, power, enemies
     local withTeams = seed % 2 == 0
+    -- Every second game with teams has nothing but boss floors.
+    local withBosses = seed % 4 == 0
+    local function floorOf(floor: number): number
+        return if withBosses then BOSS_FLOORS[(floor - 1 + seed // 4) % #BOSS_FLOORS + 1] else floor
+    end
     -- Who an encounter is after, and the room that it is a part of.
     local function preyOf(id: string): any
         return if withTeams then tower.GetPrey(id, combat.IsFighting) else combat.GetEncounterPlayer(id)
     end
     local function roomOf(id: string): string
         return (string.gsub(id, "#%d+$", ""))
+    end
+    -- What a boss has left for each player who stands, as this test counts it: only hits may change it.
+    local books: { [string]: { each: number, left: number, slack: number, standing: number } } = {}
+    local function bossesIn(room: string): { any }
+        local list = {}
+        for _, enemy in enemies.GetSnapshots(room) do
+            if enemy.isBoss then
+                table.insert(list, enemy)
+            end
+        end
+        return list
+    end
+    local function bookBosses()
+        for id in fights do
+            local standing = #tower.GetStanding(id)
+            if withBosses and roomOf(id) == id and standing > 0 then
+                for _, boss in bossesIn(id) do
+                    local book = books[boss.enemyId]
+                    -- A boss gets a new id when everybody was down and somebody gets up.
+                    for other, old in books do
+                        if not book and string.find(other, id, 1, true) == 1 then
+                            book = old
+                            books[other] = nil
+                            note("boss came back")
+                        end
+                    end
+                    book = book or { each = boss.maxHealth / standing, left = boss.maxHealth / standing, slack = 0.5, standing = standing }
+                    books[boss.enemyId] = book
+                    if standing ~= book.standing then
+                        note(if standing > book.standing then "boss grew" else "boss shrank")
+                        -- One rounding each time.
+                        book.standing, book.slack = standing, book.slack + 0.5
+                    end
+                    if math.abs(boss.maxHealth - book.each * standing) > 0.5 * standing + 0.5 then
+                        wrong(`the boss of {id} has {boss.maxHealth} for {standing}, not {book.each} for each`)
+                    elseif math.abs(boss.health / standing - book.left) > book.slack and boss.health > 1 then
+                        wrong(`the boss of {id} has {boss.health} for {standing}, not {book.left} for each`)
+                    end
+                end
+            end
+        end
     end
     local bodies: { [string]: vector } = {}
     enemies = EnemyService.new({
@@ -154,7 +201,34 @@ local function play(seed: number)
     }, {
         getTargets = enemies.Enemies.getTargets, stagger = enemies.Enemies.stagger, slow = enemies.Enemies.slow,
         -- Strong enough to get somewhere.
-        damage = function(id: string, amount: number, from: vector?) return enemies.Enemies.damage(id, amount * 4, from) end,
+        damage = function(id: string, amount: number, from: vector?)
+            local book = books[id]
+            if not book then
+                return enemies.Enemies.damage(id, amount * (if withBosses then 40 else 4), from)
+            end
+            -- By its own room: the id of an enemy starts with it.
+            local standing = 1
+            local function health(): number
+                for room in fights do
+                    for _, boss in bossesIn(roomOf(room)) do
+                        if boss.enemyId == id then
+                            standing = #tower.GetStanding(room)
+                            return boss.health
+                        end
+                    end
+                end
+                return 0
+            end
+            local before = health()
+            local answer = enemies.Enemies.damage(id, amount * 4, from)
+            book.left -= (before - health()) / standing
+            note("boss hit")
+            if answer == "Killed" then
+                books[id] = nil
+                note("boss killed")
+            end
+            return answer
+        end,
     }, function(player: any, id: string) tower.OnPlayerDefeated(player, id) end)
 
     local runIds = 0
@@ -254,11 +328,11 @@ local function play(seed: number)
         onGrantFailed = function() note("payment failed") end,
         teams = if withTeams then {
             spawn = function(id: string, floor: number, number: number, options: any)
-                local result = enemies.SpawnEncounter(id, floor, number, options)
+                local result = enemies.SpawnEncounter(id, floorOf(floor), number, options)
                 fights[id] = result.ok or nil
                 return result
             end,
-            hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return, setStrength = enemies.SetStrength,
+            hasBoss = function(floor: number) return enemies.HasBoss(floorOf(floor)) end, withdraw = enemies.Withdraw, giveBack = enemies.Return, setStrength = enemies.SetStrength,
             join = combat.JoinEncounter,
             offersRevive = function() return true end,
             onChanged = function() end,
@@ -494,6 +568,7 @@ local function play(seed: number)
             combat.Step()
             tower.Step()
             check()
+            bookBosses()
             return nil
         end, function(message: any) return tostring(message) .. "\n" .. debug.traceback() end)
         if not ran then
@@ -529,7 +604,8 @@ end
 if #failures > 0 then
     error(`{#failures} of {GAMES} random games went wrong:\n{table.concat(failures, "\n")}`, 0)
 end
-for _, what in { "action", "bought", "cleared", "defeat", "fell", "gate", "joined again", "left", "not loaded", "payment failed", "waits", "revived" } do
+for _, what in { "action", "bought", "cleared", "defeat", "fell", "gate", "joined again", "left", "not loaded", "payment failed", "waits", "revived",
+    "boss hit", "boss shrank", "boss grew", "boss came back" } do
     assert(seen[what], `nobody ever: {what}`)
 end
 if (...) then
