@@ -174,6 +174,11 @@ local wide, long = table.create(4096, 1), string.rep("z", 65536)
 local nested = {}
 for _ = 1, 48 do nested = { nested } end
 local bad = { 0/0, math.huge, -math.huge, -1, 1.5, nested, wide, long }
+-- The last ones are not a direction at all.
+local badAims: { any } = {
+    vector.create(0/0, 1, 0), vector.create(math.huge, 0, 0), vector.create(0, 0, -math.huge), vector.zero,
+    vector.create(3e38, 3e38, 0), { X = 1, Y = 0, Z = 0 }, "1, 0, 0", 1, false,
+}
 local departed = setmetatable({}, { __mode = "k" })
 local function player(id)
     local p = { UserId = id, Parent = players, SetAttribute = function() end, calls = {}, replies = {},
@@ -234,7 +239,7 @@ local function play(seed)
                     elseif name == "GearRequest" then
                         copy.token = wrong
                     elseif name == "CombatAction" then
-                        copy.aim = vector.create(0/0, 1, 0)
+                        copy.aim = badAims[pick(#badAims)]
                     elseif key then
                         copy[key] = wrong
                     end
