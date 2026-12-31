@@ -1622,6 +1622,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             skipPendingRunId = nil
         end
         latestRun = run
+        if not isActiveCombat() then
+            endBlock()
+        end
         floorLabel.Text = Theme.floorChipText(run.floor)
         -- Limitless has no floor and shows its wave there (UI/WavePanel).
         floorChip.Visible = (run.phase == "Combat" or run.phase == "Boss") and run.floor >= 1
@@ -2056,6 +2059,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                         or input.UserInputType == Enum.UserInputType.Touch
                         or input.KeyCode == Enum.KeyCode.ButtonL1
                     then
+                        -- A second finger must not take ownership of a held block.
+                        if isBlockHeld or not isActiveCombat() then
+                            return
+                        end
                         if input.UserInputType == Enum.UserInputType.Touch then
                             blockTouchInput = input
                         end

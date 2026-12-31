@@ -510,3 +510,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - D-pad Down now skips lessons only when the tutorial card is enabled. The new input regression failed during the hidden frame before the fix and passed afterward, including processed input and normal Skip.
 - Passed camera handover, first run, cutscene, cutscene overlay, test listing, both Luau solver checks on TutorialController and Rojo build.
 - Studio pending with a controller. Press D-pad Down during Cinder Landing, confirm hints appear afterward, then press again to skip. Also check replacing the character during the opening before the altar roll.
+
+### C18 input review — Original Astra
+
+- Kept the first finger as the owner of HUD Block. Leaving combat clears the HUD hold so the next floor accepts a fresh press even if the previous release arrives late.
+- Reproduced both failures in check_block_input before fixing them. Passed the new test, tutorial input, gate shortcut, settings panel, roll body, U01, camera handover, test listing, combat input, settings, Slice 0 UI, first run, cutscene, overlay, both Luau solvers on Slice0UI and Rojo build.
+- Studio pending for two-finger Block, holding across a floor transition, the lobby Store/Return interaction and combat input during Cinder Landing.

@@ -95,6 +95,7 @@ python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
 python3 tests/check_camera_handover.py
 python3 tests/check_tutorial_input.py
+python3 tests/check_block_input.py
 python3 tests/check_roll_body.py
 python3 tests/check_entry_panel.py
 python3 tests/check_places.py
