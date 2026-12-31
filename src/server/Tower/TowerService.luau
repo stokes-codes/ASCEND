@@ -947,4 +947,4 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     return service
 end
 
-return table.freeze({ new = new })
+return table.freeze({ new = new, SIZES = table.freeze(SIZES) })

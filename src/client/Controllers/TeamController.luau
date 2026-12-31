@@ -1,5 +1,5 @@
 --!strict
--- Climbing together: choosing a duo, trio or squad, waiting for the others, their health in the fight, and getting up
+-- The lobby and climbing together: choosing how to play, waiting for the others, their health in the fight, and getting up
 -- after a fall. The server decides all of it and writes it on the players; this only shows it and sends four requests.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Team = require(script.Parent.Team)
+local ModeScreen = require(script.Parent.Parent.UI.ModeScreen)
 local TeamPanel = require(script.Parent.Parent.UI.TeamPanel)
+local Modes = require(ReplicatedStorage.ASCEND.Modes)
 
 local REMOTE_TIMEOUT = 10
 local REFRESH = 0.2
@@ -19,6 +21,7 @@ local BUSY_SECONDS = 3
 local function new()
     local player = Players.LocalPlayer
     local panel: TeamPanel.Handle? = nil
+    local modes: ModeScreen.Handle? = nil
     local mayGather = false
     local run: { runId: string, phase: string, returnsAt: number? }? = nil
     local fellAt: number?, busyUntil = nil :: number?, 0
@@ -38,6 +41,12 @@ local function new()
     end
     local function choose(mode: string)
         send("StartRun", { modeId = mode })
+    end
+
+    -- The server has teams and the player stands in the Sanctuary with nothing else open.
+    local function mayPick(): boolean
+        local folder = network()
+        return mayGather and folder ~= nil and folder:GetAttribute("Skills") == true and player:GetAttribute("RunId") == nil
     end
 
     local function offerNow(): TeamPanel.Offer?
@@ -86,10 +95,18 @@ local function new()
             return
         end
         local mode = player:GetAttribute("WaitMode")
-        if mayGather and network() and (network() :: Instance):GetAttribute("Skills") == true and player:GetAttribute("RunId") == nil then
-            shown.showLobby(if type(mode) == "string" then {
-                mode = mode, count = tonumber(player:GetAttribute("WaitCount")) or 1, size = tonumber(player:GetAttribute("WaitSize")) or 2,
-            } else nil)
+        local waiting = if type(mode) == "string" then {
+            mode = mode, count = tonumber(player:GetAttribute("WaitCount")) or 1, size = tonumber(player:GetAttribute("WaitSize")) or 2,
+        } else nil
+        local picker = modes
+        if picker then
+            if picker.isOpen() and not mayPick() then
+                picker.close()
+            end
+            picker.setWaiting(waiting)
+        end
+        if waiting and mayPick() and not (picker and picker.isOpen()) then
+            shown.showLobby(waiting)
         else
             shown.hideLobby()
         end
@@ -134,10 +151,29 @@ local function new()
                 refresh()
             end
         end,
+        -- Opens the mode screen. False when this server has only the plain way in.
+        pick = function(modeId: string?): boolean
+            local picker = modes
+            if not picker or not mayPick() then
+                return false
+            end
+            if not picker.isOpen() then
+                picker.open(modeId)
+                refresh()
+            end
+            return true
+        end,
         init = function() end,
         start = function()
-            panel = TeamPanel.new(player:WaitForChild("PlayerGui"), {
+            local playerGui = player:WaitForChild("PlayerGui")
+            modes = ModeScreen.new(playerGui, Modes.list, {
                 choose = choose,
+                cancel = function()
+                    choose("Cancel")
+                end,
+                store = function() end,
+            })
+            panel = TeamPanel.new(playerGui, {
                 cancel = function()
                     choose("Cancel")
                 end,

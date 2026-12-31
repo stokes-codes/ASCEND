@@ -36,7 +36,7 @@ local function inside(rect: any, width: number, height: number, label: string)
     end
 end
 
-test("the three team buttons keep clear of the Sanctuary, the bars and the menu, and can be hit with a thumb", function()
+test("the waiting row keeps clear of the Sanctuary, the bars and the menu, and can be hit with a thumb", function()
     eachScreen(function(width, height, name)
         for _, scale in { 0.85, 1, 1.15 } do
             local hud = Theme.sanctuaryHud(width, height, scale)
@@ -45,11 +45,7 @@ test("the three team buttons keep clear of the Sanctuary, the bars and the menu,
             for _, other in { "sanctuary", "vitals", "menu", "progress" } do
                 apart(row, hud[other], `{name} at {scale}, {other}`)
             end
-            for index = 1, 3 do
-                local button = TeamPanel.third(row, index)
-                equal(button.w >= 64 and button.h >= (if width < 360 then 36 else 44), true, `{name} button {button.w}x{button.h}`)
-                equal(button.x + button.w <= row.w + 0.01, true, name)
-            end
+            equal(row.w >= 200 and row.h >= (if width < 360 then 36 else 44), true, `{name} row {row.w}x{row.h}`)
         end
     end)
 end)

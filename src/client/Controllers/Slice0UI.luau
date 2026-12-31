@@ -216,7 +216,10 @@ export type CombatInput = {
     setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
 }
 
-function Slice0UI.new(combat: CombatInput?, gear: GearShop?, offerTeam: ((visible: boolean) -> ())?): Controller
+-- TeamController's part. `pick` opens the screen with the ways to play, and is false where there is only one.
+export type Lobby = { offer: (visible: boolean) -> (), pick: (modeId: string?) -> boolean }
+
+function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Controller
     local self: any = {}
     local player = Players.LocalPlayer
     local streamRevisions: { [string]: number } = {}
@@ -936,8 +939,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, offerTeam: ((visibl
         if gear then
             gear.offer((inSanctuary or mayShopBetween()) and not shopOpen)
         end
-        if offerTeam then
-            offerTeam(inSanctuary and powerChosen and not shopOpen)
+        if team then
+            team.offer(inSanctuary and powerChosen and not shopOpen)
         end
     end
 
@@ -1932,7 +1935,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, offerTeam: ((visibl
             if action == "ChoosePower" and choosePowerRemote then
                 choosePowerRemote:FireServer({ powerId = "Flame" })
             elseif action == "StartRun" and startRunRemote then
-                startRunRemote:FireServer({ modeId = "Solo" })
+                if not (team and team.pick()) then
+                    startRunRemote:FireServer({ modeId = "Solo" })
+                end
             else
                 showReject("Waiting.")
             end

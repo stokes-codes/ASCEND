@@ -1,5 +1,5 @@
 --!strict
--- Everything a team sees: the three buttons in the Sanctuary, who still has to come, the health of the others, and the
+-- Everything a team sees outside the mode screen: who still has to come while that is closed, the health of the others, and the
 -- card after a fall. TeamController holds the state. The words are proposals.
 local Panel = {}
 
@@ -8,8 +8,8 @@ export type Card = { panel: Rect, title: Rect, line: Rect, up: Rect, leave: Rect
 export type Offer = { credits: number, isFree: boolean, price: number? }
 export type Mate = { name: string, health: number, maxHealth: number, fallen: boolean }
 export type Handle = {
-    -- The row in the Sanctuary. `waiting` is nil while the player waits for nobody.
-    showLobby: (waiting: { mode: string, count: number, size: number }?) -> (),
+    -- The row in the Sanctuary while the player waits and has the mode screen closed.
+    showLobby: (waiting: { mode: string, count: number, size: number }) -> (),
     hideLobby: () -> (),
     showMates: (mates: { Mate }) -> (),
     -- `offer` is nil when nothing can be bought here.
@@ -17,7 +17,6 @@ export type Handle = {
     hideCard: () -> (),
 }
 
-Panel.MODES = table.freeze({ "Duo", "Trio", "Squad" })
 Panel.copy = table.freeze({
     fallen = "You fell",
     rising = "Getting up...",
@@ -43,12 +42,6 @@ function Panel.lobby(hud: { [string]: Rect }, width: number, height: number): Re
     local left, right = hud.vitals.x + hud.vitals.w + GAP, hud.menu.x - GAP
     local w = math.min(right - left, 360)
     return { x = math.clamp((width - w) / 2, left, right - w), y = height - EDGE - ROW_HEIGHT, w = w, h = ROW_HEIGHT }
-end
-
--- One of three equal buttons, from the corner of the row.
-function Panel.third(row: Rect, index: number): Rect
-    local w = (row.w - GAP * 2) / 3
-    return { x = (w + GAP) * (index - 1), y = 0, w = w, h = row.h }
 end
 
 -- Over the own health bar, on narrow screens over the skills too.
@@ -108,7 +101,6 @@ function Panel.waitText(mode: string, count: number, size: number): string
 end
 
 export type Actions = {
-    choose: (mode: string) -> (),
     cancel: () -> (),
     getUp: () -> (),
     leave: () -> (),
@@ -155,12 +147,6 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
     local row = Instance.new("Frame")
     row.Name, row.BackgroundTransparency, row.Visible = "Lobby", 1, false
     row.Parent = hud
-    local modes: { TextButton } = {}
-    for index, mode in Panel.MODES do
-        modes[index] = button(row, mode, "Play " .. mode, nil, function()
-            actions.choose(mode)
-        end)
-    end
     local waitText = label(row, "Waiting", 15, "ivory", false)
     waitText.BackgroundColor3, waitText.BackgroundTransparency = assert(Theme.color("void"), "void"), 0.35
     Theme.applyCorner(waitText, 10)
@@ -210,9 +196,6 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
         end
         local rect = Panel.lobby(Theme.sanctuaryHud(width, height, Settings.scale()) :: any, width, height)
         put(row, rect)
-        for index, one in modes do
-            put(one, Panel.third(rect, index))
-        end
         put(waitText, { x = 0, y = 0, w = rect.w - 96 - GAP, h = rect.h })
         put(cancel, { x = rect.w - 96, y = 0, w = 96, h = rect.h })
         put(list, Panel.list(Theme.fightRows(width, height, Settings.scale()), width, height, math.max(1, shownMates)))
@@ -229,13 +212,7 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
     return {
         showLobby = function(waiting)
             place()
-            for _, one in modes do
-                one.Visible = waiting == nil
-            end
-            waitText.Visible, cancel.Visible = waiting ~= nil, waiting ~= nil
-            if waiting then
-                waitText.Text = Panel.waitText(waiting.mode, waiting.count, waiting.size)
-            end
+            waitText.Text = Panel.waitText(waiting.mode, waiting.count, waiting.size)
             row.Visible = true
         end,
         hideLobby = function()
