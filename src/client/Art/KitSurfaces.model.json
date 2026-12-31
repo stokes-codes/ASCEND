@@ -77,40 +77,40 @@
       "name": "cape_cinder_tatter_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://95352304163135",
-        "RoughnessMap": "rbxassetid://117868432099299"
+        "ColorMap": "rbxassetid://119801157973449",
+        "RoughnessMap": "rbxassetid://124834653015133"
       }
     },
     {
       "name": "cape_lantern_veil_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://83817521896486",
-        "RoughnessMap": "rbxassetid://139511559316343"
+        "ColorMap": "rbxassetid://119663317768032",
+        "RoughnessMap": "rbxassetid://125622943411833"
       }
     },
     {
       "name": "cape_mirror_shroud_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://139679557676130",
-        "RoughnessMap": "rbxassetid://85868002475538"
+        "ColorMap": "rbxassetid://131282819037452",
+        "RoughnessMap": "rbxassetid://130861925657946"
       }
     },
     {
       "name": "cape_oath_pennant_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://104489890590783",
-        "RoughnessMap": "rbxassetid://122134326445835"
+        "ColorMap": "rbxassetid://89375191883236",
+        "RoughnessMap": "rbxassetid://101224332976071"
       }
     },
     {
       "name": "cape_rift_surveyor_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://82059034946578",
-        "RoughnessMap": "rbxassetid://111804624710617"
+        "ColorMap": "rbxassetid://131017505042052",
+        "RoughnessMap": "rbxassetid://135002510610380"
       }
     },
     {
@@ -1121,40 +1121,40 @@
       "name": "skin_armor_astrolabe_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://70854764142590",
-        "RoughnessMap": "rbxassetid://95604868796604"
+        "ColorMap": "rbxassetid://70533702196714",
+        "RoughnessMap": "rbxassetid://106822037631507"
       }
     },
     {
       "name": "skin_armor_emberforged_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://79890932977816",
-        "RoughnessMap": "rbxassetid://110304312287804"
+        "ColorMap": "rbxassetid://108751870551966",
+        "RoughnessMap": "rbxassetid://74100530626070"
       }
     },
     {
       "name": "skin_armor_keeper_ward_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://120123469382288",
-        "RoughnessMap": "rbxassetid://124450145131157"
+        "ColorMap": "rbxassetid://124842237265506",
+        "RoughnessMap": "rbxassetid://100538591362703"
       }
     },
     {
       "name": "skin_armor_regent_marble_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://80380500540022",
-        "RoughnessMap": "rbxassetid://138726637321770"
+        "ColorMap": "rbxassetid://90080260405037",
+        "RoughnessMap": "rbxassetid://100947444306587"
       }
     },
     {
       "name": "skin_armor_roseglass_body",
       "className": "SurfaceAppearance",
       "properties": {
-        "ColorMap": "rbxassetid://130725410632186",
-        "RoughnessMap": "rbxassetid://114800336950812"
+        "ColorMap": "rbxassetid://80984130636420",
+        "RoughnessMap": "rbxassetid://77201644204618"
       }
     },
     {
