@@ -28,7 +28,7 @@ local AHEAD = vector.create(0, 0, -1)
 local function arena(powerId: string, level: number): any
     local a: any = {
         now = 100, player = { name = "Ada" }, pose = { position = vector.zero, facing = AHEAD },
-        enemies = {}, staggers = {}, slows = {}, deeds = {}, dashes = {}, speed = 1, level = level, powerId = powerId,
+        enemies = {}, staggers = {}, slows = {}, slowedBy = {}, deeds = {}, dashes = {}, speed = 1, level = level, powerId = powerId,
     }
     a.service = CombatService.new({
         now = function() return a.now end,
@@ -68,7 +68,8 @@ local function arena(powerId: string, level: number): any
             table.insert(a.staggers, `{id} {seconds}`)
             return true
         end,
-        slow = function(id: string, multiplier: number, seconds: number)
+        slow = function(id: string, multiplier: number, seconds: number, by: any)
+            table.insert(a.slowedBy, by)
             table.insert(a.slows, string.format("%s %.2f %.1f", id, multiplier, seconds))
         end,
     }, function() end)
@@ -372,6 +373,35 @@ test("each sword hit of Frost adds one Chill, and every Chill slows by 6 percent
     equal(#a.staggers, 1, "four more are not enough")
     strike(1)
     equal(#a.staggers, 2)
+end)
+test("every slow says whose it is, so that teammates keep their own", function()
+    local a = arena("Frost", 1)
+    a.enemy("one", 0, -5)
+    local ben = { name = "Ben" }
+    a.service.SpawnPlayer(ben)
+    a.service.BindEncounter(ben, "two")
+    local whose: { [any]: any } = {}
+    for _, player in { a.player, ben, a.player, ben, a.player, a.player, a.player } do
+        local before = #a.slowedBy
+        a.service.HandleAction(player, { actionId = "Basic", aim = AHEAD, released = false })
+        a.wait(0.45)
+        equal(#a.slowedBy, before + 1)
+        local by = a.slowedBy[#a.slowedBy]
+        whose[player] = whose[player] or by
+        equal(by ~= nil and by == whose[player], true, `always the same for {player.name}`)
+    end
+    equal(whose[a.player] ~= whose[ben], true, "not the same for both")
+    equal(a.slows[#a.slows], "one 1.00 0.0", "also the end of it")
+end)
+test("a boss's deep slow is somebody's too", function()
+    local a = arena("Frost", 1)
+    a.enemy("one", 0, -5).isBoss = true
+    for _ = 1, 5 do
+        a.use("Basic")
+        a.wait(0.45)
+    end
+    equal(a.slows[6], "one 0.60 1.0")
+    equal(a.slowedBy[6] ~= nil and a.slowedBy[6] == a.slowedBy[5], true)
 end)
 test("the swords of Flame and Lightning do not chill", function()
     for _, powerId in { "Flame", "Lightning" } do

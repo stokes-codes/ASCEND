@@ -68,13 +68,15 @@ export type Hooks = {
 }
 export type Snapshot = { enemyId: string, archetypeId: string, health: number, maxHealth: number, isBoss: boolean }
 type Slow = { multiplier: number, endsAt: number }
+type Slows = { [any]: { long: Slow, short: Slow? } }
 -- `from` is the enemy it comes from. It ends with that one.
 type Bond = { from: string, share: number, endsAt: number }
 type Rally = { from: string, speed: number, force: number, endsAt: number }
 type Enemy = {
     id: string, archetypeId: string, kind: Kinds.Kind, health: number, maxHealth: number, brain: Kinds.Brain,
-    -- A short slow lies on top of the long one.
-    slow: Slow?, deepSlow: Slow?,
+    -- The slows of every player who has some on it. A short one lies on top of a longer one.
+    slows: Slows?,
+    staggeredUntil: number?,
     bond: Bond?, rally: Rally?,
     origin: Origin?,
 }
@@ -179,11 +181,11 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local encounter, now = encounterOf[enemyId], world.now()
         local enemy = if encounter then findEnemy(encounter, enemyId) else nil
         local share = 1
-        if enemy and enemy.slow and now < enemy.slow.endsAt then
-            share = enemy.slow.multiplier
-        end
-        if enemy and enemy.deepSlow and now < enemy.deepSlow.endsAt then
-            share = math.min(share, enemy.deepSlow.multiplier)
+        local all: Slows = if enemy and enemy.slows then enemy.slows else {}
+        for _, slows in all do
+            local long, short = slows.long, slows.short
+            share = if now < long.endsAt then math.min(share, long.multiplier) else share
+            share = if short and now < short.endsAt then math.min(share, short.multiplier) else share
         end
         local rally = if enemy then enemy.rally else nil
         world.chase(enemyId, position, speed * share * (if rally then rally.speed else 1))
@@ -676,24 +678,36 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
     end
 
     local function stagger(enemyId: string, seconds: number): boolean
-        local encounter = encounterOf[enemyId]
+        local encounter, now = encounterOf[enemyId], world.now()
         local enemy = if encounter then findEnemy(encounter, enemyId) else nil
-        return enemy ~= nil and enemy.kind.stagger(enemy.brain, world, seconds, world.now())
+        if not enemy then
+            return false
+        elseif enemy.staggeredUntil and now + seconds <= enemy.staggeredUntil then
+            -- It is staggered for longer already.
+            return true
+        elseif enemy.kind.stagger(enemy.brain, world, seconds, now) then
+            enemy.staggeredUntil = now + seconds
+            return true
+        end
+        return false
     end
 
-    local function slow(enemyId: string, multiplier: number, seconds: number)
+    local function slow(enemyId: string, multiplier: number, seconds: number, by: any?)
         local encounter = encounterOf[enemyId]
         local enemy = if encounter then findEnemy(encounter, enemyId) else nil
         if not enemy then
             return
         end
-        local endsAt = world.now() + seconds
+        local slows: Slows, who = enemy.slows or {}, by or "nobody"
+        enemy.slows = slows
+        local new: Slow = { multiplier = multiplier, endsAt = world.now() + seconds }
+        local known = slows[who]
         if seconds <= 0 then
-            enemy.slow, enemy.deepSlow = nil, nil
-        elseif enemy.slow and endsAt < enemy.slow.endsAt then
-            enemy.deepSlow = { multiplier = multiplier, endsAt = endsAt }
+            slows[who] = nil :: any
+        elseif known and new.endsAt < known.long.endsAt then
+            known.short = new
         else
-            enemy.slow = { multiplier = multiplier, endsAt = endsAt }
+            slows[who] = { long = new, short = if known then known.short else nil }
         end
     end
 

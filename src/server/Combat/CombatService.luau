@@ -43,8 +43,9 @@ export type Enemies = {
     damage: (enemyId: string, amount: number, from: vector?) -> "Hit" | "Killed" | "Gone",
     -- Decides itself whether this enemy can be staggered, and says so.
     stagger: (enemyId: string, seconds: number) -> boolean,
-    -- Multiplies its walking speed. A shorter one lies on top of a longer one, and zero seconds end both.
-    slow: (enemyId: string, multiplier: number, seconds: number) -> (),
+    -- Multiplies its walking speed. A shorter one lies on top of a longer one, and zero seconds end both. `by` is only compared:
+    -- everybody has their own on an enemy, and the strongest counts.
+    slow: (enemyId: string, multiplier: number, seconds: number, by: any?) -> (),
 }
 type Attack = {
     id: string,
@@ -186,14 +187,14 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         local full = total >= CHILL_FULL
         if full and enemies.stagger(enemyId, freeze or FREEZE_SECONDS) then
             record.chills[enemyId] = nil
-            enemies.slow(enemyId, 1, 0)
+            enemies.slow(enemyId, 1, 0, record)
             return
         end
         local kept = if full then CHILL_KEPT else total
         record.chills[enemyId] = { stacks = kept, endsAt = now + CHILL_SECONDS }
-        enemies.slow(enemyId, 1 - CHILL_SLOW * kept, CHILL_SECONDS)
+        enemies.slow(enemyId, 1 - CHILL_SLOW * kept, CHILL_SECONDS, record)
         if full then
-            enemies.slow(enemyId, DEEP_SLOW, DEEP_SLOW_SECONDS)
+            enemies.slow(enemyId, DEEP_SLOW, DEEP_SLOW_SECONDS, record)
         end
     end
 
