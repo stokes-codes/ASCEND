@@ -266,7 +266,8 @@ local function new()
             if not picker or not mayPick() then
                 return false
             end
-            if not picker.isOpen() then
+            -- Behind the open store the press is used up and does nothing.
+            if not picker.isOpen() and not (store and store.isOpen()) then
                 picker.open(modeId)
                 refresh()
             end
