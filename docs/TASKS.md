@@ -522,3 +522,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - Added seeded offline coverage of eight server modules and ten incoming events. The harness tracks handler dispatch, simulated state, reply caps, isolation, departures and retained player references. No production code changes.
 - Seeds 1–1000 passed (1,200,000 events). Six deliberate regressions in temporary copies failed on seed 1. Existing adapter, gear and test listing checks passed.
 - Service doubles model state changes. Studio still needs real replication, simultaneous clients, disconnects during callbacks and cooldown timing. No live services exercised.
+
+### C18 player text review — Original Astra
+
+- Updated team cards to account for shared bosses, clarified that level 5 starts power trials and added Iceguard's four-second window. Power cards follow the input device and current key labels. No tuning, victory or defeat changes.
+- Added player_text comparisons for mode sizes, chest and weapon prices, armor effects, weapon sharpness, earned looks, trial progress, skill descriptions and key labels. All 132 documented Luau/Python test, analysis and compile commands passed, plus Rojo build, sourcemap and both Luau solver checks on the changed modules and test.
+- Static review cannot verify every runtime string. Studio pending for mixed-input switching on the open Powers tab, rebinding, small-screen wrapping, live shop prices, revive offers and team countdowns.

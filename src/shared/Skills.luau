@@ -96,7 +96,7 @@ local frost: Kit = {
         field = { damage = 6, interval = 1, ticks = 4, chill = 1 },
     },
     Skill3 = {
-        name = "Iceguard", line = "Halves the next hit and chills the attacker.", level = 6, mana = 20, cooldown = 12,
+        name = "Iceguard", line = "Halves one hit within 4s and chills the attacker.", level = 6, mana = 20, cooldown = 12,
         windup = 0.31, shape = "self", reach = 0, width = 0, damage = 0, ward = { seconds = 4, share = 0.5 },
     },
     Ultimate = {

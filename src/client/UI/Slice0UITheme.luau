@@ -73,9 +73,9 @@ Theme.copy = table.freeze({
 	flameTitle = "Flame",
 	flameBody = "Area damage. Sweep and burn.",
 	lightningTitle = "Lightning",
-	lightningBody = "A later climb unlocks this path.",
+	lightningBody = "Dodge through attacks in the Lightning trial.",
 	frostTitle = "Frost",
-	frostBody = "A later climb unlocks this path.",
+	frostBody = "Parry attacks in the Frost trial.",
 	enemies = "Foes",
 	skip = "Skip",
 	shop = "Shop",
@@ -835,6 +835,11 @@ function Theme.keybindLabel(actionId: string, kind: string): string
 		return Theme.controllerKeybinds[actionId] or ""
 	end
 	return Theme.keybinds[actionId] or ""
+end
+
+function Theme.skillLine(actionId: string, name: string, inputName: string): string
+	local key = Theme.keybindLabel(actionId, Theme.inputKind(inputName))
+	return if key == "" then `<b>{name}</b>` else `<b>{name}</b>  [{key}]`
 end
 
 -- Names that are more than their id.

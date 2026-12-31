@@ -449,6 +449,7 @@ local function new()
         player.CharacterAppearanceLoaded:Connect(onCharacter)
         UserInputService.LastInputTypeChanged:Connect(function()
             if view.nextFloor then placeEntry() end
+            if opened and view.skills then render() end
         end)
         UserInputService.InputBegan:Connect(function(input, processed)
             -- Use the touch button's path only during the between-floor offer.

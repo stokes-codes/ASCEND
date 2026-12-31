@@ -79,6 +79,7 @@ luau tests/hall.luau
 luau tests/bystanders.luau
 luau tests/team_panel.luau
 luau tests/mode_screen.luau
+luau tests/player_text.luau
 luau tests/travel_screen.luau
 luau tests/lobby.luau
 luau tests/bastion.luau

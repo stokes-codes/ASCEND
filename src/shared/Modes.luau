@@ -8,13 +8,13 @@ export type Mode = { id: string, world: World, name: string, line: string, size:
 
 local list: { Mode } = {
     { id = "Solo", world = "Tower", name = "Solo", line = "Climb the tower alone.", size = 1, isOpen = true, gate = -14 },
-    { id = "Duo", world = "Tower", name = "Duo", line = "Two players, twice the enemies.", size = 2, isOpen = true, gate = nil },
-    { id = "Trio", world = "Tower", name = "Trio", line = "Three players, three times the enemies.", size = 3, isOpen = true, gate = nil },
-    { id = "Squad", world = "Tower", name = "Squad", line = "Four players, four times the enemies.", size = 4, isOpen = true, gate = nil },
+    { id = "Duo", world = "Tower", name = "Duo", line = "2 players. Face more foes and share bosses.", size = 2, isOpen = true, gate = nil },
+    { id = "Trio", world = "Tower", name = "Trio", line = "3 players. Face more foes and share bosses.", size = 3, isOpen = true, gate = nil },
+    { id = "Squad", world = "Tower", name = "Squad", line = "4 players. Face more foes and share bosses.", size = 4, isOpen = true, gate = nil },
     { id = "Limitless", world = "Limitless", name = "Limitless", line = "One arena. The waves never end.", size = 1, isOpen = true, gate = 14 },
-    { id = "LimitlessDuo", world = "Limitless", name = "Limitless Duo", line = "Two players, two waves at once.", size = 2, isOpen = true, gate = nil },
-    { id = "LimitlessTrio", world = "Limitless", name = "Limitless Trio", line = "Three players, three waves at once.", size = 3, isOpen = true, gate = nil },
-    { id = "LimitlessSquad", world = "Limitless", name = "Limitless Squad", line = "Four players, four waves at once.", size = 4, isOpen = true, gate = nil },
+    { id = "LimitlessDuo", world = "Limitless", name = "Limitless Duo", line = "2 players. Fight waves and share bosses.", size = 2, isOpen = true, gate = nil },
+    { id = "LimitlessTrio", world = "Limitless", name = "Limitless Trio", line = "3 players. Fight waves and share bosses.", size = 3, isOpen = true, gate = nil },
+    { id = "LimitlessSquad", world = "Limitless", name = "Limitless Squad", line = "4 players. Fight waves and share bosses.", size = 4, isOpen = true, gate = nil },
 }
 
 -- Image IDs, 0 for none yet. Every size of Limitless shares one. Gemini's paintings (PR 201).

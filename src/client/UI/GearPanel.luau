@@ -3,6 +3,7 @@
 -- time, and arrows move along the shelf. A card has a picture, what it does and one button.
 -- It only draws and reports presses. GearState decides what a card says and GearLayout where everything goes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local Gear = require(ReplicatedStorage.ASCEND.Gear)
 local CollectionView = require(script.Parent.CollectionView)
@@ -13,7 +14,6 @@ local PowerPicture = require(script.Parent.PowerPicture)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
 local GearState = require(script.Parent.GearState)
 local SwordModels = require(script.Parent.Parent.Art.SwordModels)
-local Settings = require(script.Parent.Settings)
 local Skills = require(ReplicatedStorage.ASCEND.Skills)
 local Trials = require(ReplicatedStorage.ASCEND.Trials)
 local UIState = require(script.Parent.Slice0UIState)
@@ -459,10 +459,10 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
             end
             if list and power then
                 local lines = {}
+                local input = UserInputService:GetLastInputType().Name
                 for _, actionId in Skills.order do
                     local skill = Skills.get(power, actionId) :: Skills.Skill
-                    local key = Settings.label(Settings.keyOf(actionId) or "")
-                    table.insert(lines, if shown.level >= skill.level then `<b>{skill.name}</b>  [{key}]`
+                    table.insert(lines, if shown.level >= skill.level then Theme.skillLine(actionId, skill.name, input)
                         else `<font color="#8c859b">{skill.name}  ·  level {skill.level}</font>`)
                 end
                 list.Text = table.concat(lines, "\n")

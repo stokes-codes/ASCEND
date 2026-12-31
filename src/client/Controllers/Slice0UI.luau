@@ -1498,8 +1498,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end
         local badge = sanctuary:FindFirstChild("LockedBadge", true)
         if skillsOn() and badge and badge:IsA("TextLabel") then
-            badge.Text = if state.level >= Skills.changeLevel then "Earn and change powers in the shop"
-                else `Other powers open at level {Skills.changeLevel}`
+            badge.Text = if state.level >= Skills.changeLevel then "Check power trials in the shop"
+                else `Power trials start at level {Skills.changeLevel}`
         end
         paintVitals(state, previousState ~= nil)
         paintStun(state.isStunned)
