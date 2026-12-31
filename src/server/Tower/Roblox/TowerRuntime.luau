@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Bastion = require(game:GetService("ReplicatedStorage").ASCEND.Bastion)
 local Foes = require("../Foes")
 local GateBuilder = require("./GateBuilder")
 local Gates = require("../Gates")
@@ -20,6 +21,8 @@ local Tuning = require("../Tuning")
 local SANCTUARY = Vector3.new(0, 100, 0)
 -- Away from the tower, whose rooms go east.
 local LOBBY = Vector3.new(-160, 100, 0)
+-- Under an open sky, so nothing of the tower's rooms may be in sight.
+local BASTION = Vector3.new(-3000, 100, 0)
 -- How high a root part is over the floor, and the opening of the Sanctuary's gate, from the middle of its floor.
 local STAND = Vector3.new(0, 3.5, 0)
 local GATE_HALF, GATE_NEAR, GATE_FAR = 4, -16.5, -22
@@ -330,7 +333,7 @@ local function create(hooks: Hooks): Runtime
                 folder.Parent = Workspace
                 pads.Sanctuary = Greybox.createSanctuary(SANCTUARY, folder)
                 if hall then
-                    pads.Lobby = Greybox.createLobby(LOBBY, folder)
+                    pads.Lobby = if Bastion.isOpen then Greybox.createBastion(BASTION, folder) else Greybox.createLobby(LOBBY, folder)
                 end
                 local function comeIn(player: Player)
                     if hall then

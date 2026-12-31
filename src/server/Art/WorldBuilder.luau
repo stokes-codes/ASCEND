@@ -375,6 +375,7 @@ end
 return table.freeze({
 	createSanctuary = createSanctuary,
 	createLobby = LobbyBuilder.build,
+	createBastion = LobbyBuilder.buildBastion,
 	createArena = createArena,
 	getSanctuaryPool = getSanctuaryPool,
 	getArenaPool = getArenaPool,

@@ -40,7 +40,7 @@ local services = {
         FindFirstChild = function() return nil end,
         Raycast = function() return rayHit end,
     },
-    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills"}},
+    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills", Bastion = "../../../shared/Bastion"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
 local delayed = {}

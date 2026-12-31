@@ -2,6 +2,7 @@
 local Greybox = Modules.Greybox
 local Theme = Modules.Theme
 local Layout = Modules.Layout
+local Bastion = Modules.Bastion
 
 local failures: { string } = {}
 local count = 0
@@ -183,6 +184,67 @@ test("the lobby is a closed room of its own with two gates, the shop and a pad, 
 		error(`lobby lights shadowed={shadowed} unshadowed={unshadowed}`)
 	end
 	print(`Lobby: {parts} parts, {shadowed} + {unshadowed} lights`)
+end)
+
+test("the bastion is an open terrace nobody can fall off, with every place where the numbers say", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local pad = Greybox.createBastion(Vector3.new(0, 100, 0), folder)
+	-- The client reads from the name which of the two lobbies this is.
+	local room = folder:FindFirstChild("Bastion")
+	local size = Bastion
+	near(pad.Position.X, size.spawn[1], "pad x")
+	near(pad.Position.Z, size.spawn[2], "pad z")
+	local floor = partsNamed(room, "Floor")[1]
+	equal(floor.Size.X, size.width)
+	equal(floor.Size.Z, size.depth)
+	near(floor.Position.Y + floor.Size.Y / 2, 100, "floor top")
+	equal(#partsNamed(room, "Roof"), 0, "the sky is open")
+	local sides = {}
+	for _, guard in partsNamed(room, "Guard") do
+		equal(guard.CanCollide, true)
+		-- Seen through, so the camera may look back in from outside.
+		equal(guard.Transparency, 1)
+		equal(guard.Size.Y >= 40, true, "a jump goes over it")
+		near(guard.Position.Y - guard.Size.Y / 2, 100, "a gap under the guard")
+		if guard.Size.X == 2 then
+			sides[`x{math.sign(guard.Position.X)}`] = guard.Size.Z >= size.depth and math.abs(math.abs(guard.Position.X) - 1 - size.width / 2) < 0.01
+		else
+			sides[`z{math.sign(guard.Position.Z)}`] = guard.Size.X >= size.width and math.abs(math.abs(guard.Position.Z) - 1 - size.depth / 2) < 0.01
+		end
+	end
+	for _, side in { "x-1", "x1", "z-1", "z1" } do
+		equal(sides[side], true, `guard {side}`)
+	end
+	equal(#partsNamed(room, "ModeGate"), 3 * #size.gates)
+	equal(#partsNamed(room, "Bay"), #size.bays)
+	-- As many posts at a spot as go together.
+	equal(#partsNamed(room, "BayPost"), 2 * (1 + 2 + 3 + 4))
+	-- Nothing solid stands on a spot, in a gate or on the pad.
+	for _, part in room:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide and part.Position.Y + part.Size.Y / 2 > 100.5 and part.Name ~= "Guard" then
+			local function isFree(at, reach, label)
+				local x = math.max(0, math.abs(part.Position.X - at[1]) - part.Size.X / 2)
+				local z = math.max(0, math.abs(part.Position.Z - at[2]) - part.Size.Z / 2)
+				if part.Position.Y - part.Size.Y / 2 < 106 and math.sqrt(x * x + z * z) < reach then
+					error(`{part.Name} stands on {label}`)
+				end
+			end
+			isFree(size.spawn, 6, "the pad")
+			for _, gate in size.gates do
+				isFree(gate.at, 3, "the way through a gate")
+			end
+			for _, bay in size.bays do
+				isFree(bay.at, size.bayReach, bay.mode)
+			end
+		end
+	end
+	local parts = countClass(room, "BasePart")
+	local shadowed, unshadowed = countLights(room)
+	if parts > 110 or shadowed > 0 or unshadowed > 8 then
+		error(`the bastion has {parts} parts, {shadowed} + {unshadowed} lights`)
+	end
+	print(`Bastion: {parts} parts, {shadowed} + {unshadowed} lights`)
 end)
 
 test("Floor 1 keeps pillars, south gate, entrance and five spawns", function()

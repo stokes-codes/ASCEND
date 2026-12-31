@@ -44,6 +44,7 @@ local function new()
     local screens: { RoomDresser.Screen } = {}
     -- The blocks of a room that came in one piece. Its walls are round or slanted, so the camera asks them, not a box.
     local walls: RaycastParams? = nil
+    local isNight = false
     -- What the light was before, to put back in the Sanctuary.
     local undo: { () -> () } = {}
 
@@ -93,7 +94,27 @@ local function new()
         end)
     end
 
+    -- The Bastion lies under the open sky. Provisional until its models are there.
+    local function setNight()
+        local blue = Color3.fromRGB(74, 80, 112)
+        set(Lighting, {
+            Ambient = blue, OutdoorAmbient = blue, Brightness = 1.4, ClockTime = 0, GeographicLatitude = 28,
+            EnvironmentDiffuseScale = 0.3, EnvironmentSpecularScale = 0.3,
+        })
+        set(Lighting:FindFirstChild("AscendAtmosphere"), {
+            Color = Color3.fromRGB(58, 62, 96), Decay = Color3.fromRGB(28, 26, 48), Density = 0.3, Haze = 1.4, Glare = 0, Offset = 0.1,
+        })
+        set(Lighting:FindFirstChild("AscendGrade"), { Contrast = 0.06, Saturation = 0, TintColor = Color3.new(1, 1, 1) })
+        local sky = Instance.new("Sky")
+        sky.StarCount, sky.MoonAngularSize = 3000, 16
+        sky.Parent = Lighting
+        table.insert(undo, function()
+            sky:Destroy()
+        end)
+    end
+
     local function leave()
+        isNight = false
         current = nil
         if covering then
             covering:Disconnect()
@@ -221,8 +242,22 @@ local function new()
         return nil
     end
 
+    -- The player keeps the lobby's name on them during Limitless, so a fight counts first.
+    local function stepNight()
+        local tower = if current == nil and Players.LocalPlayer:GetAttribute("Room") == "Lobby" then Workspace:FindFirstChild("Tower") else nil
+        local isWanted = tower ~= nil and tower:FindFirstChild("Bastion") ~= nil
+        if isWanted ~= isNight and current == nil then
+            leave()
+            isNight = isWanted
+            if isWanted then
+                setNight()
+            end
+        end
+    end
+
     -- Right after Roblox placed the camera. Cutscenes and the gate use a camera of their own.
     local function stepCamera(seconds: number)
+        stepNight()
         local camera = Workspace.CurrentCamera
         local resting = restingIn()
         local limits, walls = resting or limits, if resting then nil else walls

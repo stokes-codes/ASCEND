@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Limitless = require(script.Parent.Limitless)
 local Store = require(script.Parent.Store)
 local Team = require(script.Parent.Team)
+local BayStep = require(script.Parent.Parent.Effects.BayStep)
 local ModeGates = require(script.Parent.Parent.Effects.ModeGates)
 local SafeGlow = require(script.Parent.Parent.Effects.SafeGlow)
 local ModeScreen = require(script.Parent.Parent.UI.ModeScreen)
@@ -35,6 +36,8 @@ local function new()
     -- The gate the player walked into. They have to step out before it opens the screen again.
     local atGate: string? = nil
     local atShop = false
+    -- The spots of the Bastion. A server with the lobby of before has none.
+    local spots = BayStep.new()
     local store: Store.Handle? = nil
     local limitless: Limitless.Handle? = nil
     local mayGather = false
@@ -164,6 +167,17 @@ local function new()
             end
             picker.setWaiting(waiting)
             gates.show(mayPick())
+            local bay, isThere = gates.atBay(player.Character)
+            local isBusy = picker.isOpen() or (shop ~= nil and shop.isOpen())
+            local now = os.clock()
+            local wish = spots.step(now, {
+                isHere = isThere and mayPick(), isBusy = isBusy, bay = bay, waiting = if type(mode) == "string" then mode else nil,
+            })
+            if wish then
+                choose(wish)
+            end
+            -- It stays lit under whoever waits on it.
+            gates.fill(bay, if bay ~= nil and bay == mode then 1 else spots.share(now))
             local gate = gates.at(player.Character)
             if gate ~= atGate then
                 atGate = gate
