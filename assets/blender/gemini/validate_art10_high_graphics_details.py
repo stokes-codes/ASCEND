@@ -47,6 +47,9 @@ def main() -> None:
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr in ("use_auto_smooth", "recalc_face_normals"):
             fail(f"forbidden Blender attr {node.attr}")
+    for req_token in ("loops.layers.uv", "ShaderNodeTexImage", "ShaderNodeNormalMap", "Non-Color", "pack_all"):
+        if req_token not in src:
+            fail(f"missing required V1.1 UV/PBR wiring token: {req_token}")
     for bad in ("#EBC86E", "#F5C542"):
         if bad.lower() in src.lower():
             fail(f"deprecated hex {bad}")
@@ -128,7 +131,16 @@ def main() -> None:
             fail(f"{realm.realm_id}: roughness map too flat")
         print(f"OK pbr_{realm.realm_id:20s} 3x 512x512 PNGs (albedo={len(alb_raw)}B, nrm_rg={max(r_n)-min(r_n)}/{max(g_n)-min(g_n)}, nrm_z={sum(b_samples)/len(b_samples):.1f}, rgh_span={max(r_samples)-min(r_samples)})")
 
-    print("PASS: validate_art10_high_graphics_details.py (100/100 floors, 20/20 HighOnly meshes, 15/15 512x512 PBR PNGs, 0 collisions, wall inset <=1.40, 0 degens, 0 inside-out)")
+    # Validate shared brushed-metal trim roughness map (256x256 L)
+    trim_png = hg._generate_brushed_trim_roughness(256)
+    trim_raw = _decode_png("art10_brushed_trim_roughness.png", trim_png, 256, 256, 0)
+    t_stride = 1 + 256
+    t_samples = [trim_raw[y * t_stride + 1 + x] for y in range(0, 256, 8) for x in range(0, 256, 8)]
+    if max(t_samples) - min(t_samples) < 16:
+        fail(f"brushed trim roughness span too flat: {max(t_samples) - min(t_samples)}")
+    print(f"OK pbr_brushed_trim_roughness 256x256 L (span={max(t_samples)-min(t_samples)})")
+
+    print("PASS: validate_art10_high_graphics_details.py (100/100 floors, 20/20 HighOnly meshes, 15/15 512x512 PBR PNGs + trim map, UV+PBR wired, 0 collisions, wall inset <=1.40, 0 degens, 0 inside-out)")
 
 
 if __name__ == "__main__":

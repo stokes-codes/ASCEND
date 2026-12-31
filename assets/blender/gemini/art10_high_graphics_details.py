@@ -804,6 +804,49 @@ def _hex_rgba(h: str) -> tuple[float, float, float, float]:
     return (lin(s[0]), lin(s[1]), lin(s[2]), 1.0)
 
 
+def _generate_brushed_trim_roughness(size: int = 256, seed: int = 2026) -> bytes:
+    """Seamless brushed-metal trim roughness PNG (directional grain + bevel edge highlight)."""
+    rows: list[bytes] = []
+    for y in range(size):
+        v = y / float(size)
+        row = bytearray(size)
+        ed_v = min(v, 1.0 - v)
+        for x in range(size):
+            u = x / float(size)
+            ed_u = min(u, 1.0 - u)
+            ed_d = min(ed_u, ed_v)
+            edge_hl = max(0.0, 1.0 - ed_d / 0.16) ** 2
+            streak = (_tile_noise(u, v, 4, seed + 5) * 0.35 + _tile_noise(u, v * 8.0, 8, seed + 31) * 0.65) - 0.5
+            rough = 0.30 + streak * 0.14 - edge_hl * 0.11
+            row[x] = _clamp_u8(max(0.08, min(0.85, rough)) * 255.0)
+        rows.append(bytes(row))
+    return _encode_png(size, size, 0, rows)
+
+
+def _assign_box_uvs(bm: Any, scale: float = 0.25) -> None:
+    """Deterministic tri-planar box-projected UVs based on dominant face normal axis."""
+    uv_layer = bm.loops.layers.uv.verify()
+    for face in bm.faces:
+        nx, ny, nz = abs(face.normal.x), abs(face.normal.y), abs(face.normal.z)
+        for loop in face.loops:
+            co = loop.vert.co
+            if nx >= ny and nx >= nz:
+                u, v = co.y * scale, co.z * scale
+            elif ny >= nx and ny >= nz:
+                u, v = co.x * scale, co.z * scale
+            else:
+                u, v = co.x * scale, co.y * scale
+            loop[uv_layer].uv = (u, v)
+
+
+def _wire_image_node(nt: Any, img_path: Path, colorspace: str) -> Any:
+    img = bpy.data.images.load(str(img_path), check_existing=True)
+    img.colorspace_settings.name = colorspace
+    node = nt.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    return node
+
+
 def _generate_blender(out_dir: Path, seed: int) -> None:
     if not IN_BLENDER:
         raise RuntimeError("Blender required for .blend/.glb export")
@@ -811,10 +854,17 @@ def _generate_blender(out_dir: Path, seed: int) -> None:
     tex_dir.mkdir(parents=True, exist_ok=True)
     exp_dir.mkdir(parents=True, exist_ok=True)
 
+    trim_rgh_path = tex_dir / "art10_brushed_trim_roughness.png"
+    trim_rgh_path.write_bytes(_generate_brushed_trim_roughness(256, seed=seed))
+
     for ri, realm in enumerate(REALMS):
         maps = generate_realm_pbr_maps(realm, size=TEX_SIZE, seed=seed)
         for fn, data in maps.items():
             (tex_dir / fn).write_bytes(data)
+
+        alb_path = tex_dir / f"art10_{realm.realm_id}_albedo.png"
+        rgh_path = tex_dir / f"art10_{realm.realm_id}_roughness.png"
+        nrm_path = tex_dir / f"art10_{realm.realm_id}_normal.png"
 
         for role_name, _cap, builder, _zone in ROLE_SPECS:
             asset_id = f"high_{realm.realm_id}_{role_name}"
@@ -827,11 +877,25 @@ def _generate_blender(out_dir: Path, seed: int) -> None:
             )):
                 m = bpy.data.materials.new(f"{asset_id}_{lbl}")
                 m.use_nodes = True
-                bs = m.node_tree.nodes.get("Principled BSDF")
+                nt = m.node_tree
+                bs = nt.nodes.get("Principled BSDF")
                 col_hex = (realm.stone_hex, realm.trim_hex, realm.accent_hex)[idx]
                 bs.inputs["Base Color"].default_value = _hex_rgba(col_hex)
                 bs.inputs["Metallic"].default_value = met
                 bs.inputs["Roughness"].default_value = rough
+                if idx == 0:
+                    n_alb = _wire_image_node(nt, alb_path, "sRGB")
+                    nt.links.new(n_alb.outputs["Color"], bs.inputs["Base Color"])
+                    n_rgh = _wire_image_node(nt, rgh_path, "Non-Color")
+                    nt.links.new(n_rgh.outputs["Color"], bs.inputs["Roughness"])
+                    n_nrm = _wire_image_node(nt, nrm_path, "Non-Color")
+                    nmap = nt.nodes.new("ShaderNodeNormalMap")
+                    nmap.inputs["Strength"].default_value = 0.85
+                    nt.links.new(n_nrm.outputs["Color"], nmap.inputs["Color"])
+                    nt.links.new(nmap.outputs["Normal"], bs.inputs["Normal"])
+                elif idx == 1:
+                    n_tr = _wire_image_node(nt, trim_rgh_path, "Non-Color")
+                    nt.links.new(n_tr.outputs["Color"], bs.inputs["Roughness"])
                 if emit > 0.0:
                     bs.inputs["Emission Color"].default_value = _hex_rgba(col_hex)
                     bs.inputs["Emission Strength"].default_value = emit
@@ -847,6 +911,7 @@ def _generate_blender(out_dir: Path, seed: int) -> None:
                 except ValueError:
                     pass
             bm.normal_update()
+            _assign_box_uvs(bm, scale=0.25)
             mesh = bpy.data.meshes.new(asset_id)
             bm.to_mesh(mesh)
             bm.free()
@@ -854,6 +919,7 @@ def _generate_blender(out_dir: Path, seed: int) -> None:
                 mesh.materials.append(m)
             obj = bpy.data.objects.new(asset_id, mesh)
             bpy.context.scene.collection.objects.link(obj)
+            bpy.ops.file.pack_all()
             bpy.ops.wm.save_as_mainfile(filepath=str(exp_dir / f"{asset_id}.blend"))
             bpy.ops.object.select_all(action="DESELECT")
             obj.select_set(True)

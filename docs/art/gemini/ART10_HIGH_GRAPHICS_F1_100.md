@@ -2,7 +2,7 @@
 
 - **Author:** ASCEND Gemini (`VFX-01` / Lead ART Production)
 - **Owner Request:** Issue #7 `#8240086787`
-- **Status:** `OFFLINE_PASS_UNTESTED_IN_BLENDER` (pure-Python generator + validator verified; not yet executed in Blender 5.3.1 or Roblox Studio)
+- **Status:** `OFFLINE_PASS_UNTESTED_IN_BLENDER` (V1.1 — box-projected UVs + wired/packed procedural PBR nodes + shared brushed-trim roughness map added; pure-Python verified, not yet executed in Blender 5.3.1 or Roblox Studio)
 - **Tower Cap:** Strictly **F1–F100** (`#8231791205`; zero F101+ concepts or assets)
 - **Generator:** `assets/blender/gemini/art10_high_graphics_details.py`
 - **Validator:** `assets/blender/gemini/validate_art10_high_graphics_details.py`
@@ -96,8 +96,9 @@ Each realm provides `art10_<realmId>_albedo.png` (RGB, 8-bit), `art10_<realmId>_
 ```bash
 python3 assets/blender/gemini/validate_art10_high_graphics_details.py
 ```
-Result:
-- `PASS: validate_art10_high_graphics_details.py (100/100 floors, 20/20 HighOnly meshes, 15/15 512x512 PBR PNGs, 0 collisions, wall inset <=1.40, 0 degens, 0 inside-out)`
+Result (V1.1):
+- `PASS: validate_art10_high_graphics_details.py (100/100 floors, 20/20 HighOnly meshes, 15/15 512x512 PBR PNGs + trim map, UV+PBR wired, 0 collisions, wall inset <=1.40, 0 degens, 0 inside-out)`
+- Box-projected UVs (`scale = 0.25`), wired `ShaderNodeTexImage` nodes (`sRGB` albedo / `Non-Color` roughness & normal -> `ShaderNodeNormalMap` `Strength = 0.85`) for `stone` + shared `art10_brushed_trim_roughness.png` (`256×256` L, span `52`) for `trim` (`Metallic = 0.82`), and `bpy.ops.file.pack_all()` before `.blend`/`.glb` export.
 - Fallen Kingdom sparse marble vein coverage verified at `5.35%` (`< 12%` target).
 - AST check clean (`use_auto_smooth` / `recalc_face_normals` absent).
 - Deprecated hex check clean.
