@@ -165,7 +165,7 @@ for _, size in { { 1920, 1080 }, { 1280, 720 }, { 1198, 419 }, { 844, 390 }, { 7
     check(#layout.cards == #Store.passes, `{at}: cards`)
     for index, card in layout.cards do
         local frame = card.frame
-        check(frame.x >= 0 and frame.x + frame.w <= layout.list.w - 6 and frame.y + frame.h <= layout.canvas, `{at}: card {index} leaves the list`)
+        check(frame.x >= 2 and frame.y >= 2 and frame.x + frame.w <= layout.list.w - 6 and frame.y + frame.h <= layout.canvas - 2, `{at}: card {index} leaves the list`)
         check(card.button.h >= 44 and card.button.w >= 100 and card.name.w >= 110, `{at}: card {index} is too small`)
         local parts = { card.picture, card.name, card.line, card.button }
         for first, a in parts do

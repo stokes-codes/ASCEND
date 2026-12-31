@@ -217,7 +217,8 @@ export type CombatInput = {
 }
 
 -- TeamController's part. `pick` opens the screen with the ways to play, and is false where there is only one.
-export type Lobby = { offer: (visible: boolean) -> (), pick: (modeId: string?) -> boolean }
+-- `wantsRoom`: the lobby has gates, and the player walks somewhere or came back from a run. The entry panel makes way then.
+export type Lobby = { offer: (visible: boolean) -> (), pick: (modeId: string?) -> boolean, wantsRoom: () -> boolean }
 
 function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Controller
     local self: any = {}
@@ -1094,7 +1095,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         enemyPanel.Visible = false
         flags.Visible = false
         runPanel.Visible = false
-        floorChip.Visible = true
+        floorChip.Visible = latestRun == nil or latestRun.floor >= 1
         progress.Visible = true
         vitals.Visible = true
         Theme.playPanelClose(resultPanel)
@@ -1958,7 +1959,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                 end
             end
         end)
-        sanctuaryClose.Activated:Connect(function()
+        local function collapseSanctuary(isWalking: boolean)
             local powerChosen = latestState ~= nil and latestState.powerId ~= nil
             if not powerChosen or latestRun ~= nil then
                 return
@@ -1968,12 +1969,31 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             Theme.playPanelClose(sanctuary, function()
                 if sanctuaryCollapsed and latestRun == nil then
                     refreshSanctuaryChrome()
-                    if currentInputKind() == "gamepad" then
+                    if currentInputKind() == "gamepad" and not isWalking then
                         GuiService.SelectedObject = sanctuaryReopen
                     end
                 end
             end)
+            local selected = GuiService.SelectedObject
+            if isWalking and selected and selected:IsDescendantOf(sanctuary) then
+                -- A selected button would keep the stick.
+                GuiService.SelectedObject = nil
+            end
+        end
+        sanctuaryClose.Activated:Connect(function()
+            collapseSanctuary(false)
         end)
+        if team then
+            local lobby = team
+            task.spawn(function()
+                while true do
+                    task.wait(0.2)
+                    if lobby.wantsRoom() and sanctuary.Visible and not sanctuaryCollapsed and not shopOpen then
+                        collapseSanctuary(true)
+                    end
+                end
+            end)
+        end
         shopPlus.Activated:Connect(function()
             openShop()
         end)

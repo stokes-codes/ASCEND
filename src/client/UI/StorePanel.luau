@@ -23,20 +23,23 @@ local HEAD, NOTE = 44, 20
 local CARD_HEIGHT, CARD_WIDTH = 118, 272
 local BAR = 10
 local ORDER = 41
+local RIM = 2
 
 function Panel.measure(width: number, height: number, count: number): Layout
     local w, h = math.min(width - EDGE * 2, 940), math.min(height - EDGE * 2, 620)
     local pad = if h < 340 then 8 else PAD
     local listY = pad + HEAD + NOTE + 6
     local listW = w - pad * 2
-    local columns = math.clamp(math.floor((listW - BAR + GAP) / (CARD_WIDTH + GAP)), 1, 3)
-    local cardW = (listW - BAR - GAP * (columns - 1)) / columns
+    -- The list cuts off what lies outside, and a card's border does.
+    local inner = listW - BAR - RIM * 2
+    local columns = math.clamp(math.floor((inner + GAP) / (CARD_WIDTH + GAP)), 1, 3)
+    local cardW = (inner - GAP * (columns - 1)) / columns
     local cards: { Card } = {}
     for index = 1, count do
         local column, row = (index - 1) % columns, (index - 1) // columns
         local x, textW = 76, cardW - 76 - 8
         cards[index] = {
-            frame = { x = (cardW + GAP) * column, y = (CARD_HEIGHT + GAP) * row, w = cardW, h = CARD_HEIGHT },
+            frame = { x = RIM + (cardW + GAP) * column, y = RIM + (CARD_HEIGHT + GAP) * row, w = cardW, h = CARD_HEIGHT },
             picture = { x = 8, y = 8, w = 60, h = CARD_HEIGHT - 16 },
             name = { x = x, y = 6, w = textW, h = 22 },
             line = { x = x, y = 28, w = textW, h = 36 },
@@ -50,7 +53,7 @@ function Panel.measure(width: number, height: number, count: number): Layout
         note = { x = pad, y = pad + HEAD, w = w - pad * 2, h = NOTE },
         list = { x = pad, y = listY, w = listW, h = h - pad - listY },
         cards = cards,
-        canvas = math.ceil(count / columns) * (CARD_HEIGHT + GAP) - GAP,
+        canvas = math.ceil(count / columns) * (CARD_HEIGHT + GAP) - GAP + RIM * 2,
     }
 end
 
