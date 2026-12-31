@@ -13,7 +13,7 @@ Exact 30 items across 6 categories (5 each):
 
 Offline validation:
     python3 assets/blender/gemini/validate_cos01_30_cosmetics.py
-Headless Blender 5.3.1 export:
+Headless Blender export:
     blender --background --factory-startup --python-exit-code 1 \
       --python assets/blender/gemini/cos01_30_cosmetics.py -- \
       --out-dir /tmp/ascend-test/cos01_30_cosmetics --seed 2026
@@ -99,6 +99,26 @@ def _make_ring(center: Vec3, rx: float, ry: float, segs: int, rot: Vec3 = (0.0, 
         _vadd(center, _rot_xyz((rx * (mod(2.0 * math.pi * i / segs) if mod else 1.0) * math.cos(2.0 * math.pi * i / segs), ry * (mod(2.0 * math.pi * i / segs) if mod else 1.0) * math.sin(2.0 * math.pi * i / segs), 0.0), *rot))
         for i in range(segs)
     ]
+
+
+def _make_rounded_box_ring(center: Vec3, hx: float, hy: float, segs: int = 16, corner_r: float = 0.12, rot: Vec3 = (0.0, 0.0, 0.0)) -> list[Vec3]:
+    """Closed rounded-rectangle ring. Flat sides keep square torso corners covered."""
+    if segs % 4 != 0:
+        raise ValueError("rounded box rings need a multiple of 4 segments")
+    radius = min(corner_r, hx * 0.42, hy * 0.42)
+    n_corner = segs // 4
+    corners = (
+        (hx - radius, hy - radius, 0.0),
+        (-(hx - radius), hy - radius, math.pi * 0.5),
+        (-(hx - radius), -(hy - radius), math.pi),
+        (hx - radius, -(hy - radius), math.pi * 1.5),
+    )
+    pts: list[Vec3] = []
+    for cx, cy, a0 in corners:
+        for i in range(n_corner):
+            ang = a0 + (math.pi * 0.5) * (i / float(n_corner))
+            pts.append((cx + radius * math.cos(ang), cy + radius * math.sin(ang), 0.0))
+    return [_vadd(center, _rot_xyz(p, *rot)) for p in pts]
 
 
 class MeshBuilder:
@@ -368,43 +388,55 @@ def _armor_skin(variant: str) -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     # Helmet
     hd = MeshBuilder()
-    # Helmets are drawn for the 1.2 reference head in ArmorSlots. Shells wrap that head with an open face.
+    # Gemini lofted closed helmet shells. Faces stay closed; visor bars and plates sit on that closed face.
     if variant == "emberforged":
         # Vertex radius stays outside the 1.2 head corners (0.85) and the shell drops past the chin.
         hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.92, 8), _make_ring((0.0, 0.02, 0.42), 0.92, 0.94, 8), _make_ring((0.0, 0.02, 0.78), 0.58, 0.60, 8)], mat_idx=0)
+        hd.box((0.0, -0.98, 0.18), (0.78, 0.08, 0.12), mat_idx=1)
         for bx in (-0.30, 0.0, 0.30):
-            hd.box((bx, -0.94, 0.04), (0.09, 0.10, 0.58), mat_idx=1)
+            hd.box((bx, -1.02, 0.02), (0.09, 0.08, 0.52), mat_idx=1)
         hd.torus((0.0, 0.02, 0.50), 0.92, 0.07, major_segs=10, minor_segs=4, mat_idx=2)
     elif variant == "roseglass":
         hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.92, 8), _make_ring((0.0, 0.02, 0.46), 0.92, 0.94, 8), _make_ring((0.0, 0.02, 0.70), 0.52, 0.54, 8)], mat_idx=0)
+        hd.box((0.0, -0.98, 0.16), (0.70, 0.08, 0.10), mat_idx=1)
         for sx in (-0.38, 0.0, 0.38):
             hd.spike((sx, -0.22, 0.62), (sx * 1.35, -0.08, 1.20), 0.13, segs=4, mat_idx=2 if sx == 0.0 else 1)
     elif variant == "astrolabe":
         hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.90, 8), _make_ring((0.0, 0.02, 0.46), 0.92, 0.92, 8), _make_ring((0.0, 0.02, 0.72), 0.58, 0.58, 8)], mat_idx=0)
         hd.box((0.0, 0.02, 0.86), (0.84, 0.82, 0.40), taper_top=(0.40, 0.40), mat_idx=1)
-        hd.torus((0.0, -0.94, 0.10), 0.34, 0.055, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=2)
+        hd.box((0.0, -0.98, 0.18), (0.72, 0.08, 0.10), mat_idx=1)
+        hd.torus((0.0, -1.02, 0.10), 0.34, 0.055, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=2)
     elif variant == "regent_marble":
         hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.92, 10), _make_ring((0.0, 0.02, 0.44), 0.92, 0.94, 10), _make_ring((0.0, 0.02, 0.80), 0.50, 0.52, 10)], mat_idx=0)
-        hd.box((0.0, -0.94, 0.10), (0.82, 0.12, 0.16), mat_idx=2)
+        hd.box((0.0, -1.00, 0.22), (0.78, 0.08, 0.10), mat_idx=1)
+        hd.box((0.0, -1.02, 0.10), (0.82, 0.10, 0.16), mat_idx=2)
         hd.tube([(0.0, 0.02, 0.78), (0.0, 0.52, 1.12), (0.0, 0.92, 0.80)], [0.12, 0.16, 0.06], segs=4, mat_idx=1)
     else:  # keeper_ward
         hd.loft([_make_ring((0.0, 0.04, -0.64), 0.90, 0.92, 8), _make_ring((0.0, 0.06, 0.42), 0.94, 0.96, 8), _make_ring((0.0, 0.18, 0.82), 0.52, 0.56, 8)], mat_idx=0)
-        hd.box((0.0, -0.96, 0.04), (0.62, 0.12, 0.28), mat_idx=2)
+        hd.box((0.0, -1.00, 0.18), (0.68, 0.08, 0.10), mat_idx=1)
+        hd.box((0.0, -1.02, 0.04), (0.62, 0.10, 0.28), mat_idx=2)
     out["Helmet"] = hd
 
-    # Cuirass
+    # Cuirass: rounded box so the 2.0 x 1.0 torso corners stay covered.
     cu = MeshBuilder()
-    mod_fn = (lambda a: 1.0 + 0.06 * math.cos(a * 4.0)) if variant == "regent_marble" else None
-    segs = 8 if variant in ("emberforged", "regent_marble", "keeper_ward") else 6
-    cu.loft([_make_ring((0.0, 0.0, -0.86), 1.08, 0.64, segs, mod=mod_fn), _make_ring((0.0, 0.0, 0.06), 1.18, 0.70, segs, mod=mod_fn), _make_ring((0.0, 0.0, 0.88), 1.06, 0.64, segs)], mat_idx=0)
+    waist = 1.22 if variant == "regent_marble" else 1.20
+    cu.loft([
+        _make_rounded_box_ring((0.0, 0.0, -0.86), 1.16, 0.62, 16, 0.12),
+        _make_rounded_box_ring((0.0, 0.0, 0.06), waist, 0.66, 16, 0.12),
+        _make_rounded_box_ring((0.0, 0.0, 0.88), 1.14, 0.62, 16, 0.12),
+    ], mat_idx=0)
     cu.torus((0.0, 0.0, 0.84), 0.74, 0.12, major_segs=10, minor_segs=4, mat_idx=1)
-    cu.box((0.0, -0.74, 0.24), (0.34, 0.18, 0.62), mat_idx=2)
+    cu.box((0.0, -0.80, 0.24), (0.34, 0.12, 0.62), mat_idx=2)
+    for sx in (-1.0, 1.0):
+        # Proud of the rounded-box side so trim faces do not share the body plane.
+        cu.box((sx * 1.30, 0.0, 0.10), (0.10, 0.38, 0.82), mat_idx=1)
     out["Cuirass"] = cu
 
     # Pauldrons
     for pname, sgn in (("LeftPauldron", -1.0), ("RightPauldron", 1.0)):
         pd = MeshBuilder()
         pd.loft([_make_ring((0.0, 0.0, -0.34), 0.80, 0.82, 8), _make_ring((sgn * 0.10, 0.0, 0.22), 0.76, 0.78, 8), _make_ring((sgn * 0.14, 0.0, 0.50), 0.58, 0.60, 8)], mat_idx=0)
+        pd.torus((0.0, 0.0, -0.22), 0.80, 0.05, major_segs=8, minor_segs=4, mat_idx=1)
         if variant in ("roseglass", "emberforged"):
             pd.spike((sgn * 0.34, 0.0, 0.34), (sgn * 0.86, 0.0, 0.92), 0.16, segs=4, mat_idx=1)
         else:
@@ -416,11 +448,13 @@ def _armor_skin(variant: str) -> dict[str, MeshBuilder]:
         g = MeshBuilder()
         g.loft([_make_ring((0.0, 0.0, -0.58), 0.76, 0.78, 8), _make_ring((0.0, 0.0, 0.08), 0.80, 0.82, 8), _make_ring((0.0, 0.0, 0.56), 0.74, 0.76, 8)], mat_idx=0)
         g.torus((0.0, 0.0, 0.46), 0.78, 0.06, major_segs=8, minor_segs=4, mat_idx=1)
+        g.box((0.0, -0.84, 0.08), (0.28, 0.08, 0.36), mat_idx=1)
         out[pname] = g
     for pname, sgn in (("LeftGreave", -1.0), ("RightGreave", 1.0)):
         gr = MeshBuilder()
         gr.loft([_make_ring((0.0, 0.0, -0.64), 0.76, 0.78, 8), _make_ring((0.0, 0.0, 0.10), 0.80, 0.82, 8), _make_ring((0.0, 0.0, 0.62), 0.74, 0.76, 8)], mat_idx=0)
         gr.box((0.0, -0.84, 0.46), (0.40, 0.16, 0.28), mat_idx=1)
+        gr.box((0.0, -0.82, -0.18), (0.22, 0.08, 0.34), mat_idx=1)
         out[pname] = gr
 
     # Back ornament
@@ -711,29 +745,33 @@ def generate_mesh_pbr_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes
                 tx = (u * g_n) - int(u * g_n)
                 n = (macro[iy0][ix0] * (1.0 - tx) + macro[iy0][ix1] * tx) * (1.0 - ty) + (macro[iy1][ix0] * (1.0 - tx) + macro[iy1][ix1] * tx) * ty
                 if spec.category == "cape":
-                    # Fine woven dark-fantasy twill fabric
+                    # Worn cloth: twill weave, hem dirt, and rubbed folds.
                     twill = math.sin(2.0 * math.pi * (u * 24.0 + v * 24.0)) * 0.5 + 0.5
                     weave = math.sin(2.0 * math.pi * (u * 24.0 - v * 24.0)) * 0.5 + 0.5
-                    f_mod = 0.86 + 0.16 * n + 0.08 * (twill * 0.6 + weave * 0.4 - 0.5)
+                    hem = max(0.0, 1.0 - v / 0.18) ** 1.4
+                    f_mod = 0.84 + 0.16 * n + 0.08 * (twill * 0.6 + weave * 0.4 - 0.5) - hem * 0.16
                     r, g, b = br * f_mod, bg * f_mod, bb * f_mod
-                    rough = 0.78 + (n - 0.5) * 0.16 + (twill - 0.5) * 0.08
+                    rough = 0.80 + (n - 0.5) * 0.16 + (twill - 0.5) * 0.08 + hem * 0.08
                 elif spec.category in ("halo", "sword_skin"):
-                    # Hammered / brushed dark metal grain
+                    # Worn hammered metal with soot in the recesses and a dull edge highlight.
                     brush = math.sin(2.0 * math.pi * (u * 12.0 + n * 1.4)) * 0.5 + 0.5
                     edge_d = min(u, 1.0 - u, v, 1.0 - v)
                     hl = max(0.0, 1.0 - edge_d / 0.14) ** 2
-                    f_mod = 0.84 + 0.22 * n + 0.07 * (brush - 0.5)
-                    r, g, b = br * f_mod + hl * 16.0, bg * f_mod + hl * 16.0, bb * f_mod + hl * 16.0
-                    rough = 0.34 + (n - 0.5) * 0.18 + (brush - 0.5) * 0.08 - hl * 0.10
+                    soot = max(0.0, 0.42 - n) * 0.55
+                    f_mod = 0.82 + 0.20 * n + 0.07 * (brush - 0.5) - soot
+                    r, g, b = br * f_mod + hl * 12.0, bg * f_mod + hl * 12.0, bb * f_mod + hl * 12.0
+                    rough = 0.38 + (n - 0.5) * 0.18 + (brush - 0.5) * 0.08 - hl * 0.08 + soot * 0.12
                 else:
-                    # Forged armor plate with crisp seam bevels (+ sparse veins for Regent Marble)
+                    # Worn plate over leather: seam soot, rubbed bevels, marble veins where present.
                     bu, bv = (u * 2.0) % 1.0, (v * 2.0) % 1.0
                     edge_d = min(bu, 1.0 - bu, bv, 1.0 - bv)
                     hl = max(0.0, 1.0 - edge_d / 0.14) ** 2
-                    seam = 1.0 if edge_d < 0.025 else 0.0
-                    f_mod = 0.88 + 0.20 * n - seam * 0.18
-                    r, g, b = br * f_mod + hl * 14.0, bg * f_mod + hl * 14.0, bb * f_mod + hl * 14.0
-                    rough = 0.44 + (n - 0.5) * 0.18 + seam * 0.20 - hl * 0.10
+                    seam = 1.0 if edge_d < 0.03 else 0.0
+                    leather = 1.0 if spec.cosmetic_id in ("skin_armor_keeper_ward", "skin_armor_emberforged") and n < 0.38 else 0.0
+                    soot = seam * 0.22 + max(0.0, 0.40 - n) * 0.28
+                    f_mod = 0.86 + 0.18 * n - soot - leather * 0.06
+                    r, g, b = br * f_mod + hl * 10.0, bg * f_mod + hl * 10.0, bb * f_mod + hl * 10.0
+                    rough = 0.46 + (n - 0.5) * 0.18 + seam * 0.22 - hl * 0.08 + leather * 0.16
                     if is_marble and seam == 0.0:
                         warp = math.sin(2.0 * math.pi * (u * 2.0 + v * 1.0 + n * 0.85))
                         if abs(warp) < 0.085:
@@ -778,14 +816,22 @@ def _wire_image_node(nt: Any, img_path: Path, colorspace: str) -> Any:
     return node
 
 
-def _generate_blender(out_dir: Path) -> None:
+def _body_metal(category: str) -> float:
+    if category == "cape":
+        return 0.04
+    if category == "armor_skin":
+        return 0.58
+    return 0.70
+
+
+def _generate_blender(out_dir: Path, seed: int = 2026) -> None:
     if not IN_BLENDER:
         raise RuntimeError("Blender required for .blend/.glb export")
     tex_dir, exp_dir = out_dir / "textures", out_dir / "exports"
     tex_dir.mkdir(parents=True, exist_ok=True); exp_dir.mkdir(parents=True, exist_ok=True)
     for fn, data in generate_vfx_pngs().items():
         (tex_dir / fn).write_bytes(data)
-    for fn, data in generate_mesh_pbr_pngs(256).items():
+    for fn, data in generate_mesh_pbr_pngs(256, seed=seed).items():
         (tex_dir / fn).write_bytes(data)
     trim_rgh_path = tex_dir / "cos01_brushed_trim_roughness.png"
     for spec in COSMETICS:
@@ -795,7 +841,8 @@ def _generate_blender(out_dir: Path) -> None:
         mats = []
         body_alb = tex_dir / f"{spec.cosmetic_id}_body_albedo.png"
         body_rgh = tex_dir / f"{spec.cosmetic_id}_body_roughness.png"
-        for idx, (lbl, met, emit) in enumerate((("body", 0.22, 0.0), ("trim", 0.82, 0.0), ("accent", 0.0, 2.2))):
+        body_met = _body_metal(spec.category)
+        for idx, (lbl, met, emit) in enumerate((("body", body_met, 0.0), ("trim", 0.82, 0.0), ("accent", 0.0, 1.45))):
             m = bpy.data.materials.new(f"{spec.cosmetic_id}_{lbl}"); m.use_nodes = True
             nt = m.node_tree
             bs = nt.nodes.get("Principled BSDF")
@@ -844,11 +891,12 @@ def main() -> None:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:]
     p = argparse.ArgumentParser()
     p.add_argument("--out-dir", default="/tmp/ascend-test/cos01_30_cosmetics")
+    p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--print-catalog-json", action="store_true")
     a = p.parse_args(argv)
     if a.print_catalog_json:
         print(json.dumps(catalog_manifest(), indent=2)); return
-    _generate_blender(Path(a.out_dir))
+    _generate_blender(Path(a.out_dir), seed=a.seed)
 
 
 if __name__ == "__main__":
