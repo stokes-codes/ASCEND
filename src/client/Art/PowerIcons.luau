@@ -42,4 +42,24 @@ local function of(powerId: string?, actionId: string): Icon?
     return icons[actionId] or icons[`{powerId}{actionId}`]
 end
 
-return table.freeze({ icons = table.freeze(icons), of = of })
+-- Every picture somebody with this power can get to see.
+local function forPower(powerId: string?): { number }
+    local list: { number } = {}
+    local names = { "Basic", "Dodge", "Parry", "Block" }
+    if powerId then
+        for _, name in { "", "Skill1", "Skill2", "Skill3", "Ultimate" } do
+            table.insert(names, powerId .. name)
+        end
+    end
+    for _, name in names do
+        local icon = icons[name]
+        if icon then
+            table.insert(list, icon.ready)
+            table.insert(list, icon.cooldown)
+            table.insert(list, icon.locked)
+        end
+    end
+    return list
+end
+
+return table.freeze({ icons = table.freeze(icons), of = of, forPower = forPower })

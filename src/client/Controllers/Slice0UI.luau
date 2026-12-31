@@ -235,6 +235,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local latestRun: RunChanged? = nil
     local enemyBars: { [string]: BillboardGui? } = {}
     local pictures: { [string]: PowerPicture.Picture } = {}
+    local fetched: string? = nil
     local actionButtons: { [string]: TextButton } = {}
     local actionKeyLabels: { [string]: TextLabel } = {}
     local actionSweeps: { [string]: Frame? } = {}
@@ -798,6 +799,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local function paintActions()
         local state = latestState
         local opened = if skillsOn() and state ~= nil then Skills.open(state.powerId, state.level) else {}
+        if state and fetched ~= (state.powerId or "") then
+            fetched = state.powerId or ""
+            PowerPicture.want(PowerIcons.forPower(state.powerId))
+        end
         local now = Workspace:GetServerTimeNow()
         for actionId, button in pairs(actionButtons) do
             local wanted = Settings.hud().skillBar or currentInputKind() == "touch"
