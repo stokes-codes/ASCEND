@@ -112,7 +112,8 @@ local function new()
 
         local isHeld = current ~= nil and current.phase == "Defeat" and player:GetAttribute("RunId") == current.runId
         local left = if current and current.returnsAt then current.returnsAt - Workspace:GetServerTimeNow() else nil
-        if not isHeld or (standing == 0 and not left and busyUntil <= os.clock()) then
+        local isBusy = os.clock() < busyUntil
+        if not TeamPanel.showsCard(isHeld, #mates, left, isBusy) then
             fellAt = nil
             shown.hideCard()
             return
@@ -122,7 +123,7 @@ local function new()
             return
         end
         watchMate(mates)
-        shown.showCard(offerNow(), TeamPanel.lineText(standing, left), os.clock() < busyUntil)
+        shown.showCard(offerNow(), TeamPanel.lineText(standing, left), isBusy)
     end
 
     return {

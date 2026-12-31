@@ -38,7 +38,11 @@ export type Senses = {
     canTell: (tellId: TellId) -> boolean,
     -- `center` is the middle of the hymn ring.
     tell: (enemyId: string, tellId: TellId, duration: number, center: vector?) -> (),
-    hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    -- Teammates in the same room. An attack hits everybody who stands in it.
+    who: any?,
+    others: { Reach.Person }?,
+    -- `who` is nil for the player it is after.
+    hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
 }
 type Phase = "Idle" | "Hunting" | "Bolt" | "Hymn" | "Retreat" | "Backstep" | "Recover" | "Staggered"
 export type Cantor = {
@@ -242,37 +246,48 @@ local function advance(cantor: Cantor, senses: Senses, pose: Pose, now: number)
     body.pose(cantor.id, "CantorRecover")
 end
 
--- Moves the bolt and says whether it reached the player.
-local function boltHits(cantor: Cantor, senses: Senses, now: number): boolean
+-- Moves the bolt and says whom it reached. It stops there.
+local function boltHits(cantor: Cantor, senses: Senses, people: { Reach.Person }, now: number): { Reach.Person }
     local bolt = cantor.bolt
+    local reached: { Reach.Person } = {}
     if not bolt then
-        return false
+        return reached
     end
     local length = math.min(Tuning.Bolt.speed * (now - bolt.steppedAt), bolt.left)
-    local from, target = bolt.position, senses.target
+    local from = bolt.position
     local to = from + bolt.direction * length
     bolt.position, bolt.steppedAt, bolt.left = to, now, bolt.left - length
-    local reached = target ~= nil and Reach.passes(from, to, target, Tuning.Bolt.hitRadius)
     if not senses.body.isPathClear(from, to) then
-        reached = false
         bolt.left = 0
+    else
+        for _, one in people do
+            if Reach.passes(from, to, one.position, Tuning.Bolt.hitRadius) then
+                table.insert(reached, one)
+            end
+        end
     end
-    if reached or bolt.left <= 0 then
+    if #reached > 0 or bolt.left <= 0 then
         cantor.bolt = nil
         senses.body.bolt(cantor.id, nil)
     end
     return reached
 end
 
-local function hymnHits(cantor: Cantor, senses: Senses, now: number): boolean
-    local target, ring, burstsAt = senses.target, cantor.ring, cantor.burstsAt
+local function hymnHits(cantor: Cantor, senses: Senses, people: { Reach.Person }, now: number): { Reach.Person }
+    local ring, burstsAt = cantor.ring, cantor.burstsAt
+    local reached: { Reach.Person } = {}
     if not ring or not burstsAt or now < burstsAt then
-        return false
+        return reached
     end
     cantor.ring, cantor.burstsAt = nil, nil
     senses.body.ring(cantor.id, nil)
     senses.body.burst(cantor.id, ring, Tuning.Hymn.radius)
-    return target ~= nil and vector.magnitude(target - ring) <= Tuning.Hymn.radius
+    for _, one in people do
+        if vector.magnitude(one.position - ring) <= Tuning.Hymn.radius then
+            table.insert(reached, one)
+        end
+    end
+    return reached
 end
 
 -- Moves through at most one phase per step, so a stall can never skip a tell.
@@ -285,17 +300,18 @@ local function step(cantor: Cantor, senses: Senses, pose: Pose, now: number)
         cantor.aim = Reach.flatDirection(pose.position, target, cantor.aim)
         senses.body.face(cantor.id, cantor.aim)
     end
-    local hitByBolt = boltHits(cantor, senses, now)
-    local hitByHymn = hymnHits(cantor, senses, now)
+    local people = Reach.everybody(senses)
+    local hitByBolt = boltHits(cantor, senses, people, now)
+    local hitByHymn = hymnHits(cantor, senses, people, now)
     if now >= cantor.phaseEndsAt then
         advance(cantor, senses, pose, now)
     end
     -- Last, because a hit can end the encounter and remove this Cantor.
-    if hitByBolt then
-        senses.hit(cantor.id, cantor.boltDamage, true)
+    for _, one in hitByBolt do
+        senses.hit(cantor.id, cantor.boltDamage, true, one.who)
     end
-    if hitByHymn then
-        senses.hit(cantor.id, cantor.hymnDamage, false)
+    for _, one in hitByHymn do
+        senses.hit(cantor.id, cantor.hymnDamage, false, one.who)
     end
 end
 

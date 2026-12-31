@@ -28,7 +28,11 @@ export type Senses = {
     canTell: (tellId: TellId, enemyId: string, landsIn: number) -> boolean,
     -- `center` is the middle of the glyph.
     tell: (enemyId: string, tellId: TellId, duration: number, center: vector?, landsIn: number?) -> (),
-    hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    -- Teammates in the same room. An attack hits everybody who stands in it.
+    who: any?,
+    others: { Reach.Person }?,
+    -- `who` is nil for the player it is after.
+    hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
     -- Asks for helpers. They come up after their marks, and only as far as there is room for them.
     summon: (enemyId: string, archetypeId: string, count: number) -> (),
 }
@@ -47,8 +51,9 @@ export type Sentinel = {
     aim: vector,
     glyph: vector?,
     burstsAt: number?,
-    -- Where the rush was on the last step, until it hits.
+    -- Where the rush was on the last step, and whom it already hit.
     sweepFrom: vector?,
+    rushMet: { [any]: boolean },
 }
 
 local function new(id: string, senses: Senses, now: number): Sentinel
@@ -64,6 +69,7 @@ local function new(id: string, senses: Senses, now: number): Sentinel
         glyph = nil,
         burstsAt = nil,
         sweepFrom = nil,
+        rushMet = {},
     }
 end
 
@@ -196,7 +202,7 @@ local function advance(sentinel: Sentinel, senses: Senses, pose: Pose, now: numb
     elseif sentinel.stage == "Warning" and sentinel.attack == "SentinelRush" then
         sentinel.stage = "Rushing"
         sentinel.stageEndsAt = now + Tuning.Rush.duration
-        sentinel.sweepFrom = pose.position
+        sentinel.sweepFrom, sentinel.rushMet = pose.position, {}
         senses.body.lunge(sentinel.id, sentinel.aim, Tuning.Rush.distance, Tuning.Rush.duration)
     elseif sentinel.stage == "Warning" then
         if sentinel.attack == "SentinelGlyph" then
@@ -226,28 +232,30 @@ local function strikeDamage(sentinel: Sentinel, target: vector, position: vector
     return nil
 end
 
-local function rushHits(sentinel: Sentinel, target: vector?, position: vector): boolean
+-- Everybody that the rush went through since the last step. Each only once.
+local function rushHits(sentinel: Sentinel, people: { Reach.Person }, position: vector, hits: { [any]: number? })
     local from = sentinel.sweepFrom
     if not from then
-        return false
+        return
     end
     sentinel.sweepFrom = position
-    if not target or not Reach.passes(from, position, target, Tuning.Rush.hitRadius) then
-        return false
+    for _, one in people do
+        if not sentinel.rushMet[one.who] and Reach.passes(from, position, one.position, Tuning.Rush.hitRadius) then
+            sentinel.rushMet[one.who], hits[one.who] = true, Tuning.Rush.damage
+        end
     end
-    sentinel.sweepFrom = nil
-    return true
 end
 
-local function glyphHits(sentinel: Sentinel, senses: Senses, now: number): boolean
-    local target, glyph, burstsAt = senses.target, sentinel.glyph, sentinel.burstsAt
+-- The glyph, if it bursts now.
+local function burstOf(sentinel: Sentinel, senses: Senses, now: number): vector?
+    local glyph, burstsAt = sentinel.glyph, sentinel.burstsAt
     if not glyph or not burstsAt or now < burstsAt then
-        return false
+        return nil
     end
     sentinel.glyph, sentinel.burstsAt = nil, nil
     senses.body.ring(sentinel.id, nil)
     senses.body.burst(sentinel.id, glyph, Tuning.Glyph.radius)
-    return target ~= nil and vector.magnitude(target - glyph) <= Tuning.Glyph.radius
+    return glyph
 end
 
 local function lookUp(sentinel: Sentinel, senses: Senses, pose: Pose)
@@ -266,18 +274,20 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
         kneel(sentinel, senses, now)
         return
     end
-    local target = senses.target
+    local people = Reach.everybody(senses)
     local isDue = now >= sentinel.stageEndsAt
     local stage: Stage = sentinel.stage
-    local damage: number? = nil
+    local hits: { [any]: number? } = {}
     if stage == "Rising" then
         lookUp(sentinel, senses, pose)
-    elseif stage == "Rushing" and rushHits(sentinel, target, pose.position) then
-        damage = Tuning.Rush.damage
-    elseif stage == "Warning" and isDue and target then
-        damage = strikeDamage(sentinel, target, pose.position)
+    elseif stage == "Rushing" then
+        rushHits(sentinel, people, pose.position, hits)
+    elseif stage == "Warning" and isDue then
+        for _, one in people do
+            hits[one.who] = strikeDamage(sentinel, one.position, pose.position)
+        end
     end
-    local hitByGlyph = glyphHits(sentinel, senses, now)
+    local burst = burstOf(sentinel, senses, now)
     if stage == "Warning" and isDue and sentinel.attack == "SentinelPulse" then
         senses.body.burst(sentinel.id, pose.position, Tuning.Pulse.radius)
     end
@@ -289,11 +299,14 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
         end
     end
     -- Last, because a hit can end the encounter and remove it.
-    if damage then
-        senses.hit(sentinel.id, damage, true)
-    end
-    if hitByGlyph then
-        senses.hit(sentinel.id, Tuning.Glyph.damage, false)
+    for _, one in people do
+        local damage = hits[one.who]
+        if damage then
+            senses.hit(sentinel.id, damage, true, one.who)
+        end
+        if burst and vector.magnitude(one.position - burst) <= Tuning.Glyph.radius then
+            senses.hit(sentinel.id, Tuning.Glyph.damage, false, one.who)
+        end
     end
 end
 

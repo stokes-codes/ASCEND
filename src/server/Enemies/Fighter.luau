@@ -12,7 +12,7 @@ export type Fighter = {
     id: string, info: Depths.Info, floor: number, stage: Stage, stageEndsAt: number, aim: vector, hunting: boolean,
     move: Depths.Move?, readyAt: { [string]: number },
     -- Where the ring lies, where the dash was a step ago, and which way the shield points.
-    spot: vector?, dashFrom: vector?, shield: vector, steppedAt: number,
+    spot: vector?, dashFrom: vector?, dashMet: { [any]: boolean }, shield: vector, steppedAt: number,
     side: number, spacingUntil: number?,
     -- How often it has healed.
     mends: number,
@@ -25,7 +25,7 @@ export type Fighter = {
     -- The phase of a boss, and the one its health calls for. They are reached one at a time.
     phase: number, duePhase: number,
     -- What goes on by itself after its blow, each until it has hit: rings that grow, rays that turn, thirds that strike.
-    waves: { { center: vector, gap: vector, from: number, move: Depths.Move, color: number?, landsAt: number? } },
+    waves: { { met: { [any]: boolean }, center: vector, gap: vector, from: number, move: Depths.Move, color: number?, landsAt: number? } },
     -- The order of the thirds, and the Blink whose images stand around the player.
     order: { number }, masked: Depths.Move?, unmasked: boolean,
 }
@@ -300,12 +300,9 @@ local function turnShield(fighter: Fighter, senses: any, position: vector, secon
     fighter.shield = turned(now, math.clamp(gap, -most, most))
 end
 
--- Whether the attack that just went off hits. A dash is checked on its way instead.
-local function strikes(fighter: Fighter, move: Depths.Move, senses: any, position: vector): boolean
-    local target: vector? = senses.target
-    if not target then
-        return false
-    elseif move.shape == "Fan" then
+-- Whether the attack that just went off hits somebody. A dash is checked on its way instead.
+local function strikes(fighter: Fighter, move: Depths.Move, target: vector, velocity: vector, position: vector): boolean
+    if move.shape == "Fan" then
         return HitShape.inArc(position, fighter.aim, target, move.reach :: number, move.arcDegrees :: number)
     elseif move.shape == "Circle" then
         return vector.magnitude(target - position) <= move.radius :: number
@@ -319,7 +316,7 @@ local function strikes(fighter: Fighter, move: Depths.Move, senses: any, positio
     elseif move.shape == "Cross" then
         return Reach.inCross(position, fighter.aim, target, move.reach :: number, move.width :: number, move.turn :: number)
     elseif move.shape == "Decree" then
-        local speed = vector.magnitude(senses.velocity)
+        local speed = vector.magnitude(velocity)
         return if move.rule == "Still" then speed > STANDS else speed < WALKS
     end
     return false
@@ -347,19 +344,19 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
             fighter.masked, fighter.unmasked = move, false
         end
     elseif move.shape == "Beam" then
-        table.insert(fighter.waves, { center = position, gap = fighter.aim, from = now, move = move })
+        table.insert(fighter.waves, { met = {}, center = position, gap = fighter.aim, from = now, move = move })
     elseif move.shape == "Echo" then
         for index, third in fighter.order do
             local gap = turned(fighter.aim, math.rad((third - 1) * THIRD))
-            table.insert(fighter.waves, { center = position, gap = gap, from = now + (index - 1) * move.seconds :: number, move = move })
+            table.insert(fighter.waves, { met = {}, center = position, gap = gap, from = now + (index - 1) * move.seconds :: number, move = move })
         end
     elseif move.shape == "Grid" then
         for color = 0, 1 do
-            table.insert(fighter.waves, { center = position, gap = fighter.aim, from = now + color * move.seconds :: number, move = move, color = color })
+            table.insert(fighter.waves, { met = {}, center = position, gap = fighter.aim, from = now + color * move.seconds :: number, move = move, color = color })
         end
     elseif move.shape == "Rain" or move.shape == "Eclipse" then
         for beat = 0, move.beats :: number - 1 do
-            table.insert(fighter.waves, { center = position, gap = fighter.aim, from = now + beat * move.seconds :: number, move = move, color = beat % 2 })
+            table.insert(fighter.waves, { met = {}, center = position, gap = fighter.aim, from = now + beat * move.seconds :: number, move = move, color = beat % 2 })
         end
     elseif move.shape == "Blink" then
         if spot then
@@ -367,7 +364,7 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
         end
     elseif move.shape == "Wave" then
         local gap = turned(fighter.aim, math.rad(move.turn :: number))
-        table.insert(fighter.waves, { center = position, gap = gap, from = now, move = move })
+        table.insert(fighter.waves, { met = {}, center = position, gap = gap, from = now, move = move })
     elseif move.radius and move.shape ~= "Haven" then
         body.burst(fighter.id, spot or position, move.radius)
     end
@@ -381,7 +378,7 @@ local function goOff(fighter: Fighter, senses: any, move: Depths.Move, position:
     fighter.spot = nil
 end
 
--- Whether the floor it broke burns the player now. Goes on whatever the enemy itself does.
+-- Whether the floor it broke burns whoever stands on it now. Goes on whatever the enemy itself does.
 local function burns(fighter: Fighter, senses: any, now: number): boolean
     local crack = fighter.crack
     if not crack or now < crack.nextAt then
@@ -392,7 +389,7 @@ local function burns(fighter: Fighter, senses: any, now: number): boolean
         return false
     end
     crack.nextAt += crack.every
-    return senses.target ~= nil and vector.magnitude(senses.target - crack.center) <= crack.radius
+    return true
 end
 
 -- Whether a ray that turns passes the player between two steps, and whether it has gone all the way.
@@ -416,63 +413,59 @@ local function turns(wave: any, target: vector?, now: number, before: number): (
     return turn <= math.min(to, whole) + half and turn >= from - half, to >= whole
 end
 
--- The damage of what passes the player now. It all goes on whatever the boss does, and each hits once.
-local function sweeps(fighter: Fighter, senses: any, now: number, before: number): number
-    local damage, target = 0, senses.target
+-- Whether something that goes on by itself has come to `target` by now, and whether it does harm there.
+local function meets(wave: any, target: vector, now: number, before: number): (boolean, boolean)
+    local move = wave.move
+    if move.shape == "Beam" then
+        local passes = turns(wave, target, now, before)
+        return passes, passes
+    end
+    local far = vector.magnitude((target - wave.center) * vector.create(1, 0, 1))
+    if move.shape == "Echo" then
+        return now >= wave.from, HitShape.inArc(wave.center, wave.gap, target, move.radius, THIRD)
+    elseif move.shape == "Grid" then
+        return now >= wave.from, Reach.tileAt(wave.center, wave.gap, target, move.tile, move.radius) == wave.color
+    elseif move.shape == "Eclipse" then
+        return now >= wave.from, if wave.color == 0 then far >= move.inner and far <= move.radius else far < move.inner
+    elseif move.shape == "Rain" then
+        return true, far <= move.radius
+    end
+    local front = (now - wave.from) / move.seconds * move.radius
+    local passes = far <= math.min(front, move.radius) and far > (before - wave.from) / move.seconds * move.radius
+    return passes, not HitShape.inArc(wave.center, wave.gap, target, math.huge, move.gap)
+end
+
+-- The damage of what passes somebody now. It all goes on whatever the boss does, and each hits everybody once.
+local function sweeps(fighter: Fighter, senses: any, now: number, before: number): { [any]: number }
+    local damage: { [any]: number } = {}
+    local people = Reach.everybody(senses)
     for index = #fighter.waves, 1, -1 do
         local wave = fighter.waves[index]
         local move = wave.move
-        if move.shape == "Beam" then
-            local passes, over = turns(wave, target, now, before)
-            damage += if passes then move.damage else 0
-            if passes or over then
-                table.remove(fighter.waves, index)
+        if move.shape == "Rain" and not wave.landsAt then
+            local target = senses.target
+            if now >= wave.from and target then
+                wave.center, wave.landsAt = target, now + move.fall :: number
+                senses.body.drop(fighter.id, { center = target, radius = move.radius :: number, duration = move.fall :: number, move = move.id })
             end
             continue
-        elseif move.shape == "Echo" then
-            if now >= wave.from then
-                local stands = target and HitShape.inArc(wave.center, wave.gap, target, move.radius :: number, THIRD)
-                damage += if stands then move.damage else 0
-                table.remove(fighter.waves, index)
-            end
+        elseif move.shape == "Rain" and now < wave.landsAt :: number then
             continue
-        elseif move.shape == "Grid" then
-            if now >= wave.from then
-                local stands = target and Reach.tileAt(wave.center, wave.gap, target, move.tile :: number, move.radius :: number) == wave.color
-                damage += if stands then move.damage else 0
-                table.remove(fighter.waves, index)
-            end
-            continue
-        elseif move.shape == "Eclipse" then
-            if now >= wave.from then
-                local far = if target then vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) else math.huge
-                local inner = move.inner :: number
-                local stands = if wave.color == 0 then far >= inner and far <= move.radius :: number else far < inner
-                damage += if stands then move.damage else 0
-                table.remove(fighter.waves, index)
-            end
-            continue
-        elseif move.shape == "Rain" then
-            if not wave.landsAt then
-                if now >= wave.from and target then
-                    wave.center, wave.landsAt = target, now + move.fall :: number
-                    senses.body.drop(fighter.id, { center = target, radius = move.radius :: number, duration = move.fall :: number, move = move.id })
+        end
+        local isOver = if move.shape == "Beam" or move.shape == "Wave" then now - wave.from >= move.seconds :: number else now >= wave.from
+        local left = 0
+        for _, one in people do
+            if not wave.met[one.who] then
+                local passes, harms = meets(wave, one.position, now, before)
+                if passes then
+                    wave.met[one.who] = true
+                    damage[one.who] = (damage[one.who] or 0) + (if harms then move.damage else 0)
+                else
+                    left += 1
                 end
-            elseif now >= wave.landsAt then
-                local hit = target and vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) <= move.radius :: number
-                damage += if hit then move.damage else 0
-                table.remove(fighter.waves, index)
             end
-            continue
         end
-        local radius, seconds = move.radius :: number, move.seconds :: number
-        local far = if target then vector.magnitude((target - wave.center) * vector.create(1, 0, 1)) else math.huge
-        local front = (now - wave.from) / seconds * radius
-        local passes = far <= math.min(front, radius) and far > (before - wave.from) / seconds * radius
-        if passes and not HitShape.inArc(wave.center, wave.gap, target, math.huge, move.gap :: number) then
-            damage += move.damage
-        end
-        if passes or front >= radius then
+        if isOver or (left == 0 and #people > 0) then
             table.remove(fighter.waves, index)
         end
     end
@@ -515,17 +508,22 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
         breakLoose(fighter, senses, now)
         return
     end
-    local swept = if #fighter.waves > 0 then sweeps(fighter, senses, now, before) else 0
+    local swept = if #fighter.waves > 0 then sweeps(fighter, senses, now, before) else nil
     local crack = fighter.crack
     local burned = burns(fighter, senses, now)
+    local people = Reach.everybody(senses)
     if fighter.bondEndsAt and (fighter.wounded or now >= fighter.bondEndsAt) then
         fighter.bondEndsAt = nil
         senses.unbind(fighter.id)
     end
-    local hits = false
-    if fighter.stage == "Dashing" and move and fighter.dashFrom and target then
-        hits = Reach.passes(fighter.dashFrom, pose.position, target, move.hitRadius :: number)
-        fighter.dashFrom = if hits then nil else pose.position
+    local hits: { [any]: boolean } = {}
+    if fighter.stage == "Dashing" and move and fighter.dashFrom then
+        for _, one in people do
+            if not fighter.dashMet[one.who] and Reach.passes(fighter.dashFrom, pose.position, one.position, move.hitRadius :: number) then
+                hits[one.who], fighter.dashMet[one.who] = true, true
+            end
+        end
+        fighter.dashFrom = if target then pose.position else fighter.dashFrom
     end
     local answer = if fighter.struck and isGuarding(fighter) and target then followOf(fighter) else nil
     if fighter.masked and fighter.unmasked then
@@ -544,10 +542,12 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
             body.moveRing(fighter.id, target)
         end
     elseif fighter.stage == "Warning" and move then
-        hits = strikes(fighter, move, senses, pose.position)
+        for _, one in people do
+            hits[one.who] = strikes(fighter, move, one.position, one.velocity or vector.zero, pose.position)
+        end
         if move.shape == "Line" then
             enter(fighter, "Dashing", now + move.duration :: number)
-            fighter.dashFrom = pose.position
+            fighter.dashFrom, fighter.dashMet = pose.position, {}
             body.pose(fighter.id, fighter.info.prefix .. "Recover")
             body.lunge(fighter.id, fighter.aim, move.distance, move.duration)
         elseif move.shape == "Guard" then
@@ -576,14 +576,17 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
         hunt(fighter, senses, pose, now)
     end
     -- Last, because a hit can end the encounter and remove it.
-    if hits and move then
-        senses.hit(fighter.id, FloorScaling.damage(move.damage, fighter.floor), not NO_PARRY[move.shape])
-    end
-    if swept > 0 then
-        senses.hit(fighter.id, FloorScaling.damage(swept, fighter.floor), false)
-    end
-    if burned and crack then
-        senses.hit(fighter.id, FloorScaling.damage(crack.damage, fighter.floor), false)
+    for _, one in people do
+        local who = one.who
+        if hits[who] and move then
+            senses.hit(fighter.id, FloorScaling.damage(move.damage, fighter.floor), not NO_PARRY[move.shape], who)
+        end
+        if swept and (swept[who] or 0) > 0 then
+            senses.hit(fighter.id, FloorScaling.damage(swept[who], fighter.floor), false, who)
+        end
+        if burned and crack and vector.magnitude(one.position - crack.center) <= crack.radius then
+            senses.hit(fighter.id, FloorScaling.damage(crack.damage, fighter.floor), false, who)
+        end
     end
 end
 
@@ -646,7 +649,7 @@ local function from(info: Depths.Info)
             local ahead = vector.create(0, 0, -1)
             local fighter: Fighter = {
                 id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
-                readyAt = {}, spot = nil, dashFrom = nil, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
+                readyAt = {}, spot = nil, dashFrom = nil, dashMet = {}, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
                 mends = 0, struck = false, crack = nil, bondEndsAt = nil, wounded = false,
                 phase = 1, duePhase = 1, waves = {}, order = { 1, 2, 3 }, masked = nil, unmasked = false,
             }

@@ -95,7 +95,12 @@ function Panel.lineText(standing: number, left: number?): string
     elseif standing > 1 then
         return `{standing} teammates are still fighting. If they win, you are back.`
     end
-    return ""
+    return "A teammate is getting up."
+end
+
+-- Alone it is there only while there is something to decide. With a team it stays until the player stands or leaves.
+function Panel.showsCard(isHeld: boolean, mates: number, left: number?, isBusy: boolean): boolean
+    return isHeld and (mates > 0 or left ~= nil or isBusy)
 end
 
 function Panel.waitText(mode: string, count: number, size: number): string

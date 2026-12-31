@@ -77,8 +77,15 @@ local function party(options: any?): any
             return if prey then g.at[prey] else nil
         end,
         hasTargetActed = function(id: string) return combat.HasActed((string.gsub(id, "#%d+$", ""))) end,
-        hitTarget = function(id: string, amount: number, source: string)
-            local prey = preyOf(id)
+        getPeople = function(id: string)
+            local people = {}
+            for _, player in tower.GetStanding(id) do
+                table.insert(people, { who = player, position = g.at[player], isPrey = player == preyOf(id) })
+            end
+            return people
+        end,
+        hitTarget = function(id: string, amount: number, source: string, _canParry: boolean, who: any)
+            local prey = who or preyOf(id)
             -- Off unless a test asks for it, so nobody falls by accident.
             if prey and g.hurts then
                 combat.ApplyIncomingDamage(prey, amount, source)
@@ -563,6 +570,35 @@ test("two teams at once do not touch each other", function()
     g.win(second.encounterId)
     equal(g.last[g.players[3]].phase, "Cleared")
     equal(g.last[g.players[2]].phase, "Combat")
+end)
+
+test("a boss hits everybody who stands in its blow, but nobody far away, down or in another room", function()
+    local g = party({ hurts = true, floor = 5 })
+    g.start(3)
+    local boss = nil
+    for id in g.bodies do
+        boss = id
+    end
+    g.at[g.players[1]], g.at[g.players[2]] = g.bodies[boss] + vector.create(0, 0, 4), g.bodies[boss] + vector.create(0, 0, 4)
+    g.at[g.players[3]] = vector.create(400, 0, 0)
+    accepted(g.tower.BeginRun(g.players[4], "Solo"))
+    g.at[g.players[4]] = g.at[g.players[1]]
+    local function health(index: number): number
+        return g.combat.GetCombatState(g.players[index]).health
+    end
+    local full, both = health(1), 0
+    for _ = 1, 900 do
+        local one, two = health(1), health(2)
+        g.step()
+        if health(1) < one and health(2) < two then
+            both += 1
+        end
+        if g.tower.StateOf(g.players[1]) ~= "Fighting" or g.tower.StateOf(g.players[2]) ~= "Fighting" then
+            break
+        end
+    end
+    equal(both >= 2, true, `both hit at once {both} times`)
+    equal(health(3), full, "the one far away")
 end)
 
 if #failures > 0 then

@@ -37,6 +37,8 @@ export type Hooks = {
     getSpawnPoints: (encounterId: string, floor: number) -> { Vector3 },
     -- Both come from CombatRuntime. Pass functions that look it up when called: CombatRuntime is created after this.
     getEncounterPlayer: (encounterId: string) -> Player?,
+    -- Everybody alive in the room of an encounter. Without it there is only that player.
+    getStanding: ((encounterId: string) -> { Player })?,
     -- Optional. Without it, only walking wakes distant enemies.
     hasPlayerActed: ((encounterId: string) -> boolean)?,
     -- Optional. Without it everybody gets the normal floors.
@@ -481,8 +483,19 @@ local function create(hooks: Hooks): Runtime
             local player = hooks.getEncounterPlayer(encounterId)
             return player ~= nil and hooks.isLearning ~= nil and hooks.isLearning(player, floor)
         end,
-        hitTarget = function(encounterId: string, amount: number, sourceId: string, canParry: boolean)
-            local player = hooks.getEncounterPlayer(encounterId)
+        getPeople = if hooks.getStanding then function(encounterId: string): { { who: any, position: vector, isPrey: boolean } }
+            local people = {}
+            local prey = hooks.getEncounterPlayer(encounterId)
+            for _, player in hooks.getStanding(encounterId) do
+                local position = getRootPosition(player)
+                if position then
+                    table.insert(people, { who = player, position = position :: any, isPrey = player == prey })
+                end
+            end
+            return people
+        end else nil,
+        hitTarget = function(encounterId: string, amount: number, sourceId: string, canParry: boolean, who: any?)
+            local player = (who :: Player?) or hooks.getEncounterPlayer(encounterId)
             if player then
                 hooks.hitPlayer(player, amount, sourceId, canParry)
             end

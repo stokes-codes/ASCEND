@@ -11,6 +11,7 @@ export type Dependencies = CombatWiring.CommonDependencies & {
     onCleared: (string) -> (),
     -- Whom the enemies of an encounter are after, and the room it belongs to. Without them everybody fights alone.
     getPrey: ((string) -> Player?)?,
+    getStanding: ((string) -> { Player })?,
     getRoom: ((string) -> string)?,
 }
 
@@ -28,6 +29,7 @@ local function create(deps: Dependencies)
         getSpawnPoints = deps.getSpawnPoints,
         onTell = deps.onTell,
         getEncounterPlayer = preyOf,
+        getStanding = deps.getStanding,
         hasPlayerActed = function(id)
             return combat.hasActed(if deps.getRoom then deps.getRoom(id) else id)
         end,

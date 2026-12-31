@@ -20,7 +20,11 @@ export type Senses = {
     random: (min: number, max: number) -> number,
     canTell: (tellId: TellId, enemyId: string, landsIn: number) -> boolean,
     tell: (enemyId: string, tellId: TellId, duration: number, center: vector?, landsIn: number?) -> (),
-    hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    -- Teammates in the same room. An attack hits everybody who stands in it.
+    who: any?,
+    others: { Reach.Person }?,
+    -- `who` is nil for the player it is after.
+    hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
 }
 type Stage = "Waiting" | "Hunting" | "Warning" | "Recover" | "Staggered"
 export type Shardling = { id: string, stage: Stage, stageEndsAt: number, aim: vector }
@@ -80,13 +84,19 @@ local function step(shardling: Shardling, senses: Senses, pose: Pose, now: numbe
     if now < shardling.stageEndsAt then
         return
     end
-    local target, swipe = senses.target, Tuning.Swipe
-    local isHit = shardling.stage == "Warning" and target ~= nil
-        and HitShape.inArc(pose.position, shardling.aim, target, swipe.reach, swipe.arcDegrees)
+    local swipe = Tuning.Swipe
+    local hits: { Reach.Person } = {}
+    if shardling.stage == "Warning" then
+        for _, one in Reach.everybody(senses) do
+            if HitShape.inArc(pose.position, shardling.aim, one.position, swipe.reach, swipe.arcDegrees) then
+                table.insert(hits, one)
+            end
+        end
+    end
     advance(shardling, senses, pose, now)
     -- Last, because a hit can end the encounter and remove it.
-    if isHit then
-        senses.hit(shardling.id, swipe.damage, true)
+    for _, one in hits do
+        senses.hit(shardling.id, swipe.damage, true, one.who)
     end
 end
 

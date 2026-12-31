@@ -27,7 +27,11 @@ export type Senses = {
     random: (min: number, max: number) -> number,
     canTell: (tellId: TellId) -> boolean,
     tell: (enemyId: string, tellId: TellId, duration: number) -> (),
-    hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    -- Teammates in the same room. An attack hits everybody who stands in it.
+    who: any?,
+    others: { Reach.Person }?,
+    -- `who` is nil for the player it is after.
+    hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
 }
 type Phase = "Idle" | "Hunting" | "Slam" | "Sweep" | "Raise" | "Guarding" | "Between" | "Recover"
 export type Warden = {
@@ -188,15 +192,18 @@ end
 
 -- Moves through at most one phase per step, so a stall can never skip a tell.
 local function step(warden: Warden, senses: Senses, pose: Pose, now: number)
-    local isDue, target = now >= warden.phaseEndsAt, senses.target
-    local damage: number? = nil
-    if isDue and target then
-        if warden.phase == "Slam" and vector.magnitude(target - pose.position) <= Tuning.Slam.radius then
-            damage = warden.slamDamage
-        elseif warden.phase == "Sweep"
-            and HitShape.inArc(pose.position, warden.aim, target, Tuning.Sweep.reach, Tuning.Sweep.arcDegrees)
-        then
-            damage = warden.sweepDamage
+    local isDue = now >= warden.phaseEndsAt
+    local hits: { Reach.Person } = {}
+    local damage = if warden.phase == "Slam" then warden.slamDamage else warden.sweepDamage
+    if isDue and (warden.phase == "Slam" or warden.phase == "Sweep") then
+        for _, one in Reach.everybody(senses) do
+            if
+                if warden.phase == "Slam"
+                    then vector.magnitude(one.position - pose.position) <= Tuning.Slam.radius
+                    else HitShape.inArc(pose.position, warden.aim, one.position, Tuning.Sweep.reach, Tuning.Sweep.arcDegrees)
+            then
+                table.insert(hits, one)
+            end
         end
     end
     if isDue and warden.phase == "Slam" then
@@ -206,8 +213,8 @@ local function step(warden: Warden, senses: Senses, pose: Pose, now: number)
         advance(warden, senses, pose, now)
     end
     -- Last, because a hit can end the encounter and remove this Warden.
-    if damage then
-        senses.hit(warden.id, damage, true)
+    for _, one in hits do
+        senses.hit(warden.id, damage, true, one.who)
     end
 end
 

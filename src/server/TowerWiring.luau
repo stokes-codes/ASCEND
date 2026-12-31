@@ -65,6 +65,15 @@ local function create(deps: Dependencies)
             end
         end,
         getPrey = function(id) return tower.getPrey(id, isFighting) end,
+        getStanding = if deps.Revive then function(id: string): { Player }
+            local standing: { Player } = {}
+            for _, player in tower.getStanding(id) do
+                if isFighting(player) then
+                    table.insert(standing, player)
+                end
+            end
+            return standing
+        end else nil,
         getRoom = function(id) return tower.getRoom(id) end,
     })
     local combat = encounters.combat

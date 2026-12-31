@@ -44,8 +44,8 @@ local stalker: Kind = {
     end,
     new = function(id: string, senses: any, now: number, floor: number): Brain
         local scaled = setmetatable({
-            hit = function(enemyId: string, amount: number)
-                senses.hit(enemyId, FloorScaling.damage(amount, floor), true)
+            hit = function(enemyId: string, amount: number, canParry: boolean, who: any?)
+                senses.hit(enemyId, FloorScaling.damage(amount, floor), canParry, who)
             end,
         }, { __index = senses }) :: any
         return { stalker = HollowStalker.new(id, scaled, now), senses = scaled }

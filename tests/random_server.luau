@@ -1,5 +1,5 @@
 --!strict
--- Three players on one server who do random things: start runs, press every key, walk, die, fall out of the world, shop, skip,
+-- Every second game has teams and free revives. Three players on one server who do random things: start runs, press every key, walk, die, fall out of the world, shop, skip,
 -- leave and come back. Payments fail now and then. Everything here is the real server code but the enemies' heads and the world:
 -- combat, tower, Gold, XP, shop and powers. No Roblox instances.
 -- After every step the books are checked: health and mana in range, every won floor paid once, no Gold from nowhere, no arena
@@ -62,6 +62,14 @@ local function play(seed: number)
     end
 
     local combat, tower, gear, power, enemies
+    local withTeams = seed % 2 == 0
+    -- Who an encounter is after, and the room that it is a part of.
+    local function preyOf(id: string): any
+        return if withTeams then tower.GetPrey(id, combat.IsFighting) else combat.GetEncounterPlayer(id)
+    end
+    local function roomOf(id: string): string
+        return (string.gsub(id, "#%d+$", ""))
+    end
     local bodies: { [string]: vector } = {}
     enemies = EnemyService.new({
         now = function() return now end,
@@ -90,13 +98,22 @@ local function play(seed: number)
         removeBody = function(id: string) bodies[id] = nil end,
     }, {
         getTargetPosition = function(id: string)
-            local player = combat.GetEncounterPlayer(id)
+            local player = preyOf(id)
             local pose = if player then poses[player] else nil
             return if pose then pose.position else nil
         end,
-        hasTargetActed = function(id: string) return combat.HasActed(id) end,
-        hitTarget = function(id: string, amount: number, source: string, canParry: boolean)
-            local player = combat.GetEncounterPlayer(id)
+        hasTargetActed = function(id: string) return combat.HasActed(roomOf(id)) end,
+        getPeople = if withTeams then function(id: string)
+            local people = {}
+            for _, player in tower.GetStanding(id) do
+                if poses[player] and combat.IsFighting(player) then
+                    table.insert(people, { who = player, position = poses[player].position, isPrey = player == preyOf(id) })
+                end
+            end
+            return people
+        end else nil,
+        hitTarget = function(id: string, amount: number, source: string, canParry: boolean, who: any)
+            local player = who or preyOf(id)
             if player then
                 combat.ApplyIncomingDamage(player, amount, source, canParry)
             end
@@ -201,11 +218,12 @@ local function play(seed: number)
             end
             local second = economy.GrantGold(player, gold, id)
             local isNew = second.ok
+            local key = `{player.UserId} {id}`
             if isNew then
-                if paid[id] then
-                    wrong(`{id} is paid twice`)
+                if paid[key] then
+                    wrong(`{key} is paid twice`)
                 end
-                paid[id], owed[id] = true, nil
+                paid[key], owed[key] = true, nil
                 earned[player.UserId] = (earned[player.UserId] or 0) + gold
             end
             if what < 0.35 then
@@ -221,7 +239,7 @@ local function play(seed: number)
             local before = shown[player]
             if snapshot.phase == "Cleared" and (not before or before.phase ~= "Cleared") then
                 note("cleared")
-                owed[snapshot.encounterId] = { id = snapshot.encounterId, at = now }
+                owed[`{player.UserId} {snapshot.encounterId}`] = { id = snapshot.encounterId, at = now }
             elseif snapshot.phase == "Defeat" and (not before or before.phase ~= "Defeat") then
                 note("defeat")
             end
@@ -229,6 +247,22 @@ local function play(seed: number)
         end,
         onReturned = function(player: any) shown[player] = nil end,
         onGrantFailed = function() note("payment failed") end,
+        teams = if withTeams then {
+            spawn = function(id: string, floor: number, number: number, options: any)
+                local result = enemies.SpawnEncounter(id, floor, number, options)
+                fights[id] = result.ok or nil
+                return result
+            end,
+            hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return, setStrength = enemies.SetStrength,
+            join = combat.JoinEncounter,
+            offersRevive = function() return true end,
+            onWaiting = function(player: any, info: any)
+                player.waits = info
+                if info then
+                    note("waits")
+                end
+            end,
+        } else nil,
     }, TOP)
 
     -- Roblox tells each service on its own, so they must not depend on who hears it first.
@@ -325,7 +359,15 @@ local function play(seed: number)
             act(player)
         end
         if chance(0.06) then
-            tower.BeginRun(player, if chance(0.95) then "Solo" else pick({ "Duo", 5 }))
+            tower.BeginRun(player, if withTeams then pick({ "Solo", "Duo", "Duo", "Trio", "Trio", "Trio", "Squad", "Cancel" })
+                elseif chance(0.95) then "Solo"
+                else pick({ "Duo", 5 }))
+        end
+        if withTeams and chance(0.03) and tower.Revive(player).ok then
+            note("revived")
+        end
+        if withTeams and chance(0.02) then
+            tower.HoldRevive(player)
         end
         if chance(0.03) then
             power.ChoosePower(player, pick({ "Flame", "Lightning", "Frost", "Moon" }))
@@ -364,7 +406,7 @@ local function play(seed: number)
 
     local inPhase: { [any]: { key: string, since: number } } = {}
     local function check()
-        local running, fighting = 0, 0
+        local runs: { [string]: boolean }, rooms: { [string]: boolean } = {}, {}
         for name, player in online do
             local state = combat.GetCombatState(player)
             if not state then
@@ -376,17 +418,22 @@ local function play(seed: number)
                 wrong(`{name} has {state.mana} of {state.maxMana} mana`)
             end
             local inRun = tower.IsInRun(player)
-            running += if inRun then 1 else 0
             local snapshot = shown[player]
+            if inRun and snapshot then
+                runs[snapshot.encounterId] = true
+                if player.waits then
+                    wrong(`{name} waits for a team in a run`)
+                end
+            end
             if inRun ~= (snapshot ~= nil) then
                 wrong(`{name}: in a run {inRun}, but the screen says {snapshot and snapshot.phase}`)
             end
             if snapshot and (snapshot.phase == "Combat" or snapshot.phase == "Boss") then
-                fighting += 1
+                rooms[snapshot.encounterId] = true
                 if not fights[snapshot.encounterId] or not combat.IsFighting(player) then
                     wrong(`{name} is in {snapshot.encounterId} without a fight`)
                 end
-            elseif combat.IsFighting(player) then
+            elseif combat.IsFighting(player) and tower.StateOf(player) ~= "Arriving" then
                 wrong(`{name} still fights after {snapshot and snapshot.phase}`)
             end
             -- Nobody stays in one phase for ever.
@@ -398,17 +445,21 @@ local function play(seed: number)
                 wrong(`{name} is stuck in {key}`)
             end
         end
-        for id in arenas do
-            running -= 1
+        for id in runs do
+            if not arenas[id] then
+                wrong(`{id} has no arena`)
+            end
         end
-        if running ~= 0 then
-            wrong(`{-running} arenas too many`)
+        for id in arenas do
+            if not runs[id] then
+                wrong(`arena {id} is left over`)
+            end
         end
         for id in fights do
-            fighting -= 1
-        end
-        if fighting ~= 0 then
-            wrong(`{-fighting} fights too many`)
+            -- While everybody of a room is down it has no fight on any screen, but the enemies wait for a revive.
+            if not rooms[roomOf(id)] and not (withTeams and #tower.GetMembers(roomOf(id)) > 0) then
+                wrong(`fight {id} is left over`)
+            end
         end
         for _, userId in { 1, 2, 3 } do
             local profile = store.service.GetProfile({ UserId = userId })
@@ -472,7 +523,7 @@ end
 if #failures > 0 then
     error(`{#failures} of {GAMES} random games went wrong:\n{table.concat(failures, "\n")}`, 0)
 end
-for _, what in { "action", "bought", "cleared", "defeat", "fell", "gate", "joined again", "left", "not loaded", "payment failed" } do
+for _, what in { "action", "bought", "cleared", "defeat", "fell", "gate", "joined again", "left", "not loaded", "payment failed", "waits", "revived" } do
     assert(seen[what], `nobody ever: {what}`)
 end
 if (...) then

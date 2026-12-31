@@ -6,6 +6,21 @@
 export type Pull = { radius: number, speed: number }
 export type Ring = { center: vector, radius: number, duration: number, move: string?, pulls: Pull? }
 
+-- Somebody who can be hit. `who` is only compared.
+export type Person = { who: any, position: vector, velocity: vector? }
+
+-- The player an enemy is after, first, and the teammates in the same room.
+local function everybody(senses: any): { Person }
+    local people: { Person } = {}
+    if senses.target then
+        people[1] = { who = senses.who or "prey", position = senses.target, velocity = senses.velocity }
+    end
+    for _, other in senses.others or {} do
+        table.insert(people, other)
+    end
+    return people
+end
+
 -- The level direction from one point to another, or `fallback` when one is right above the other.
 local function flatDirection(from: vector, to: vector, fallback: vector): vector
     local flat = vector.create(to.x - from.x, 0, to.z - from.z)
@@ -45,4 +60,4 @@ local function tileAt(from: vector, aim: vector, target: vector, tile: number, r
     return (math.floor(along / tile) + math.floor(aside / tile)) % 2
 end
 
-return table.freeze({ tileAt = tileAt, inCross = inCross, ahead = ahead, flatDirection = flatDirection, passes = passes })
+return table.freeze({ everybody = everybody, tileAt = tileAt, inCross = inCross, ahead = ahead, flatDirection = flatDirection, passes = passes })

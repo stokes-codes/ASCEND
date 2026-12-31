@@ -57,7 +57,10 @@ export type Hooks = {
     hasTargetActed: ((encounterId: string) -> boolean)?,
     -- Whether that player still has to learn the game (shared/FirstRun).
     isLearning: ((encounterId: string, floor: number) -> boolean)?,
-    hitTarget: (encounterId: string, amount: number, sourceId: string, canParry: boolean) -> (),
+    -- Everybody who stands in the room and can be hit there. Without it there is only the target.
+    getPeople: ((encounterId: string) -> { { who: any, position: vector, isPrey: boolean } })?,
+    -- `who` is one of them, or nil for the target.
+    hitTarget: (encounterId: string, amount: number, sourceId: string, canParry: boolean, who: any?) -> (),
     onTell: (encounterId: string, tell: Tell) -> (),
     -- C18: fires once, after the last wave has spawned and every enemy is dead. It may clear the encounter.
     onCleared: (encounterId: string) -> (),
@@ -86,7 +89,10 @@ type Senses = {
     -- `landsIn` keeps the blow clear of those that others of this encounter have on their way.
     canTell: (tellId: string, enemyId: string?, landsIn: number?) -> boolean,
     tell: (enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?) -> (),
-    hit: (enemyId: string, amount: number, canParry: boolean) -> (),
+    -- Who the target is, and the others in the room.
+    who: any?,
+    others: { Reach.Person }?,
+    hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
     summon: (enemyId: string, archetypeId: string, count: number) -> (),
     -- Whether another enemy near this one misses at least half of that share, and giving every hurt one the share back.
     isHurt: (enemyId: string, radius: number, share: number) -> boolean,
@@ -116,6 +122,8 @@ type Encounter = {
     enemiesSpawned: number,
     coming: Coming?,
     senses: Senses,
+    -- How the teammates walk, by who they are.
+    others: { [any]: { position: vector, velocity: vector, at: number } },
     -- Where the player was first seen, and on the last step.
     stoodAt: vector?,
     seenAt: vector?,
@@ -407,6 +415,8 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         senses = {
             body = body,
             target = nil :: vector?,
+            who = nil :: any,
+            others = nil :: { Reach.Person }?,
             velocity = vector.zero,
             pressure = pressure,
             sideOf = function(enemyId: string): number
@@ -445,13 +455,13 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
                     sourceId = enemyId, tellId = tellId, duration = duration, startedAt = now, center = center,
                 })
             end,
-            hit = function(enemyId: string, amount: number, canParry: boolean)
+            hit = function(enemyId: string, amount: number, canParry: boolean, who: any?)
                 -- Two hits can land in one step, and the first may have ended the encounter.
                 local encounter = encounterOf[enemyId]
                 local enemy = if encounter then findEnemy(encounter, enemyId) else nil
                 if enemy then
                     local force = if enemy.rally then enemy.rally.force else 1
-                    hooks.hitTarget(encounterId, if force == 1 then amount else math.round(amount * force), enemyId, canParry)
+                    hooks.hitTarget(encounterId, if force == 1 then amount else math.round(amount * force), enemyId, canParry, who)
                 end
             end,
             summon = function(enemyId: string, archetypeId: string, count: number)
@@ -514,6 +524,44 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         return vector.magnitude(vector.create(to.x - from.x, 0, to.z - from.z))
     end
 
+    -- One step of the smoothed walk of somebody who moved by `moved`.
+    local function walked(velocity: vector, moved: vector, seconds: number): vector
+        local speed = vector.magnitude(moved) / seconds
+        if vector.magnitude(moved) > Tuning.placedDistance then
+            return vector.zero
+        elseif speed <= TOP_SPEED then
+            return velocity + (moved / seconds - velocity) * math.min(seconds / SMOOTH_SECONDS, 1)
+        end
+        return velocity
+    end
+
+    local function watchOthers(encounter: Encounter, now: number)
+        local getPeople = hooks.getPeople
+        if not getPeople then
+            return
+        end
+        local senses, before = encounter.senses, encounter.others
+        local others: { Reach.Person } = {}
+        local seen: { [any]: { position: vector, velocity: vector, at: number } } = {}
+        senses.who = nil
+        for _, one in getPeople(encounter.id) do
+            if one.isPrey then
+                senses.who = one.who
+                continue
+            end
+            local known = before[one.who]
+            local velocity = vector.zero
+            if known and now > known.at then
+                local moved = vector.create(one.position.x - known.position.x, 0, one.position.z - known.position.z)
+                velocity = walked(known.velocity, moved, now - known.at)
+            end
+            seen[one.who] = { position = one.position, velocity = velocity, at = now }
+            local person: Reach.Person = { who = one.who, position = one.position, velocity = velocity }
+            table.insert(others, person)
+        end
+        senses.others, encounter.others = others, seen
+    end
+
     -- Once the player walks or acts, every enemy of the encounter hunts, including later waves.
     local function watchTarget(encounter: Encounter, now: number)
         local senses = encounter.senses
@@ -529,12 +577,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         encounter.seenAt, encounter.seenTime = target, now
         if seenAt and seconds > 0 then
             local moved = vector.create(target.x - seenAt.x, 0, target.z - seenAt.z)
-            local speed = vector.magnitude(moved) / seconds
-            if vector.magnitude(moved) > Tuning.placedDistance then
-                senses.velocity = vector.zero
-            elseif speed <= TOP_SPEED then
-                senses.velocity += (moved / seconds - senses.velocity) * math.min(seconds / SMOOTH_SECONDS, 1)
-            end
+            senses.velocity = walked(senses.velocity, moved, seconds)
         end
         if not stoodAt or not seenAt or flatDistance(seenAt, target) > Tuning.placedDistance then
             encounter.stoodAt = target
@@ -559,6 +602,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             end
         end
         watchTarget(encounter, now)
+        watchOthers(encounter, now)
         release(encounter, "Bond")
         release(encounter, "Rally")
         for _, enemy in table.clone(encounter.enemies) do
@@ -682,6 +726,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             coming = nil,
             senses = newSenses(encounterId, random, if pressures then pressures[floor] or Tuning.calm else Tuning.pressureAt(floor)),
             seenTime = world.now(),
+            others = {},
             random = random,
         }
         encounters[encounterId] = encounter

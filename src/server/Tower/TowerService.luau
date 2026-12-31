@@ -783,6 +783,18 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return if #found > 0 then found[math.floor(world.now() / Tuning.preySeconds) % #found + 1] else nil
     end
 
+    -- Everybody who stands in the room of an encounter and can be hit there.
+    function service.GetStanding(encounterId: string): { Player }
+        local run = rooms[encounterId]
+        local players: { Player } = {}
+        for _, member in (if run then run.members else {}) :: { Member } do
+            if member.state == "Fighting" then
+                table.insert(players, member.player)
+            end
+        end
+        return players
+    end
+
     -- Everybody in the run that an encounter belongs to, also the fallen.
     function service.GetMembers(encounterId: string): { Player }
         local run = rooms[encounterId]

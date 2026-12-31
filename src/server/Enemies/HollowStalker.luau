@@ -38,7 +38,11 @@ export type Senses = {
     -- False while another enemy started the same tell too recently.
     canTell: (tellId: TellId) -> boolean,
     tell: (enemyId: string, tellId: TellId, duration: number) -> (),
-    hit: (enemyId: string, amount: number) -> (),
+    -- Teammates in the same room. An attack hits everybody who stands in it.
+    who: any?,
+    others: { Reach.Person }?,
+    -- `who` is nil for the player it is after.
+    hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
 }
 type Phase = "Idle" | "Hunting" | "Swipe" | "Lunge" | "Lunging" | "Between" | "Recover" | "Staggered"
 export type Stalker = {
@@ -55,6 +59,7 @@ export type Stalker = {
     routeUntil: number,
     -- Where the lunge was on the last step, until it hits.
     sweepFrom: vector?,
+    lungeMet: { [any]: boolean },
 }
 
 local ROUTE_SECONDS = 0.25
@@ -82,6 +87,7 @@ local function new(id: string, senses: Senses, now: number): Stalker
         route = nil,
         routeUntil = -math.huge,
         sweepFrom = nil,
+        lungeMet = {},
     }
     waitBeforeTell(stalker, senses, now)
     return stalker
@@ -169,30 +175,19 @@ local function hunt(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     end
 end
 
--- Whether the lunge reached the player since the last step. Checks the whole path, so a slow frame cannot
+-- Whether the lunge reached somebody since the last step. Checks the whole path, so a slow frame cannot
 -- skip past them, and counts once per lunge.
-local function lungeHits(stalker: Stalker, target: vector?, position: vector): boolean
-    local from = stalker.sweepFrom
-    if not from then
+local function lungeHits(stalker: Stalker, one: Reach.Person, from: vector, position: vector): boolean
+    if stalker.lungeMet[one.who] or not Reach.passes(from, position, one.position, Tuning.Lunge.hitRadius) then
         return false
     end
-    stalker.sweepFrom = position
-    if not target then
-        return false
-    end
-    local path = position - from
-    local lengthSquared = vector.dot(path, path)
-    local along = if lengthSquared > 0 then math.clamp(vector.dot(target - from, path) / lengthSquared, 0, 1) else 0
-    if vector.magnitude(target - (from + path * along)) > Tuning.Lunge.hitRadius then
-        return false
-    end
-    stalker.sweepFrom = nil
+    stalker.lungeMet[one.who] = true
     return true
 end
 
-local function swipeHits(stalker: Stalker, target: vector?, position: vector): boolean
+local function swipeHits(stalker: Stalker, one: Reach.Person, position: vector): boolean
     local swipe = Tuning.Swipe
-    return target ~= nil and HitShape.inArc(position, stalker.aim, target, swipe.reach, swipe.arcDegrees)
+    return HitShape.inArc(position, stalker.aim, one.position, swipe.reach, swipe.arcDegrees)
 end
 
 -- Only while the player is still near enough for a second swipe to make sense.
@@ -224,7 +219,7 @@ local function advance(stalker: Stalker, senses: Senses, pose: Pose, now: number
     elseif stalker.phase == "Lunge" then
         stalker.phase = "Lunging"
         stalker.phaseEndsAt = now + Tuning.Lunge.duration
-        stalker.sweepFrom = pose.position
+        stalker.sweepFrom, stalker.lungeMet = pose.position, {}
         senses.body.lunge(stalker.id, stalker.aim, Tuning.Lunge.distance, Tuning.Lunge.duration)
     elseif stalker.phase == "Lunging" then
         senses.body.halt(stalker.id)
@@ -241,18 +236,25 @@ end
 local function step(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     -- Hunting has no end time of its own, so it is due on every step.
     local isDue = now >= stalker.phaseEndsAt
-    local damage: number? = nil
-    if stalker.phase == "Lunging" and lungeHits(stalker, senses.target, pose.position) then
-        damage = Tuning.Lunge.damage
-    elseif stalker.phase == "Swipe" and isDue and swipeHits(stalker, senses.target, pose.position) then
-        damage = Tuning.Swipe.damage
+    local hits: { Reach.Person } = {}
+    local damage = if stalker.phase == "Lunging" then Tuning.Lunge.damage else Tuning.Swipe.damage
+    local from = stalker.sweepFrom
+    if (stalker.phase == "Lunging" and from) or (stalker.phase == "Swipe" and isDue) then
+        for _, one in Reach.everybody(senses) do
+            if if stalker.phase == "Swipe" then swipeHits(stalker, one, pose.position) else lungeHits(stalker, one, from :: vector, pose.position) then
+                table.insert(hits, one)
+            end
+        end
+    end
+    if stalker.phase == "Lunging" and from then
+        stalker.sweepFrom = pose.position
     end
     if isDue then
         advance(stalker, senses, pose, now)
     end
     -- Last, because a hit can end the encounter and remove this Stalker.
-    if damage then
-        senses.hit(stalker.id, damage)
+    for _, one in hits do
+        senses.hit(stalker.id, damage, true, one.who)
     end
 end
 

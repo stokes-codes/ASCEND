@@ -65,6 +65,7 @@ export type Runtime = {
     -- For EndingAdapter. The one answer after Floor 100.
     chooseEnding: (player: Player, runId: string, choice: string) -> (),
     -- For teams: whom an encounter is after, everybody in its run, and the room it is a part of.
+    getStanding: (encounterId: string) -> { Player },
     getPrey: (encounterId: string, isAlive: ((player: Player) -> boolean)?) -> Player?,
     getMembers: (encounterId: string) -> { Player },
     getRoom: (encounterId: string) -> string,
@@ -238,6 +239,7 @@ local function create(hooks: Hooks): Runtime
             tower.ChooseEnding(player, runId, choice)
         end,
         getPrey = tower.GetPrey,
+        getStanding = tower.GetStanding,
         getMembers = tower.GetMembers,
         getRoom = getRoom,
         revive = tower.Revive,
