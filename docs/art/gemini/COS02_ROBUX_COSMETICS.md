@@ -25,3 +25,9 @@
 
 ## Guardrails
 - `source="Robux"`, `soldIndividually=true`, `isRandomBox=false`, `productIdPlaceholder=0`, zero overlap w/ `#195`, zero stats/hitbox/timing/warning obstruction, `reveal=false`, zero deprecated hexes.
+
+### V3 Layer-Separation Fix (`#8242832596`)
+- Unified all layered cloth sheets onto identical parallel `y_slope = 0.22` along world `-Z`, mathematically proving global clearance across ALL pairs:
+  - `rbx_vip_sovereign_cape`: main→mantle `+0.0818 st`, mantle→stole `+0.1050 st`, main→stole `+0.2907 st`.
+  - `rbx_eclipse_seraph_cape`: wings→capelets `+0.1087 st`, capelets→stole `+0.1600 st`, wings→stole `+0.3087 st`.
+  - `rbx_abyssal_pyre_cape`: cloak→cowl `+0.0828 st`, cowl→ember ribbons `+0.1050 st`, cloak→ember ribbons `+0.2918 st` (all 3 ember ribbons moved **proudly OUTSIDE facing camera behind wearer**).

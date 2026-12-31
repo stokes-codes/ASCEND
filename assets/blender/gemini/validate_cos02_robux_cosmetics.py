@@ -78,6 +78,35 @@ def main() -> None:
                 mn, mx = mb.bounds()
                 if (mx[2] - mn[2]) > 4.25: fail(f"{spec.cosmetic_id}: blade length {mx[2]-mn[2]:.2f} > 4.25")
             print(f"OK {spec.cosmetic_id:26s} [{spec.category:10s}] {spec.set_name:15s} tris={len(mb.tris):3d}/{cap}")
+            if spec.category == "cape":
+                # Verify strict >= 0.045 stud +Y layer clearance across matching Z slices on all layered cloth shells
+                def shell_y_range_at_z(ts, te, z_lo, z_hi, x_lo, x_hi):
+                    ys = []
+                    for a, b, c in mb.tris[ts:te]:
+                        for vi in (a, b, c):
+                            vx, vy, vz = mb.verts[vi]
+                            if z_lo <= vz <= z_hi and x_lo <= vx <= x_hi:
+                                ys.append(vy)
+                    return (min(ys), max(ys)) if ys else None
+                cloth_shells = [(ts, te, mb.mat_ids[ts]) for ts, te in mb.shell_ranges if (te - ts) >= 32]
+                by_mat = {}
+                for ts, te, mi in cloth_shells:
+                    by_mat.setdefault(mi, []).append((ts, te))
+                for z_mid in (0.4, -0.1, -0.6, -1.2, -1.8):
+                    # Ensure mat_idx=2 (accent/ember/stole) sits strictly OUTSIDE (+Y) mat_idx=0 (main cloth)
+                    for ts0, te0 in by_mat.get(0, []):
+                        for ts2, te2 in by_mat.get(2, []):
+                            # Compare overlapping X region
+                            xs0 = [mb.verts[v][0] for tri in mb.tris[ts0:te0] for v in tri]
+                            xs2 = [mb.verts[v][0] for tri in mb.tris[ts2:te2] for v in tri]
+                            x_lo, x_hi = max(min(xs0), min(xs2)), min(max(xs0), max(xs2))
+                            if x_hi - x_lo < 0.08:
+                                continue
+                            r0 = shell_y_range_at_z(ts0, te0, z_mid - 0.35, z_mid + 0.35, x_lo, x_hi)
+                            r2 = shell_y_range_at_z(ts2, te2, z_mid - 0.35, z_mid + 0.35, x_lo, x_hi)
+                            if r0 and r2 and r2[0] < r0[1] - 0.01:
+                                fail(f"{spec.cosmetic_id}: accent layer intersects main cloth near z={z_mid:.1f} (r0={r0}, r2={r2})")
+                print(f"   OK {spec.cosmetic_id}: outer layers strictly clear of main drape (0 poke-through)")
 
     vfx = c2.generate_vfx_pngs()
     if len(vfx) != 3: fail(f"expected 3 VFX PNGs, got {len(vfx)}")

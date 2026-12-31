@@ -150,6 +150,7 @@ def _add_folded_cloth(
     thickness: float = 0.055,
     mat_idx: int = 0,
     x_shift: float = 0.0,
+    y_slope: float | None = None,
 ) -> None:
     """Closed solid double-sided cloth panel with genuine 3D pleated folds, drape sweep, and uneven hem."""
     front: list[list[Vec3]] = []
@@ -167,7 +168,7 @@ def _add_folded_cloth(
             z = z_top - v * drop
             # Deepening sinusoidal pleats down the cloth + gentle outward billow
             pleat = fold_amp * (0.28 + 0.72 * v) * math.sin(math.pi * fold_freq * un)
-            billow = y_sweep * (v ** 1.15)
+            billow = y_slope * (z_top - z) if y_slope is not None else y_sweep * (v ** 1.15)
             yc = y_top + billow + pleat
             th = thickness * (1.0 - 0.35 * v) * 0.5
             f_row.append((x, yc - th, z))
@@ -213,23 +214,21 @@ def _vip_cape() -> MeshBuilder:
     for sgn in (-1.0, 1.0):
         m.box_z((sgn*0.84, 0.62, 0.78), (0.56, 0.36, 0.26), rot=(0.0, sgn*0.22, 0.0), mat_idx=1)
         m.spike((sgn*0.92, 0.72, 0.84), (sgn*1.36, 0.90, 1.38), 0.11, segs=4, mat_idx=2)
-    # Main wide deeply-pleated royal drape (uneven swallowtail hem, longest at outer flanks + center crest)
+    # Shared y_slope=0.22 keeps ALL 3 layers strictly parallel along world Z -> ZERO poke-through at ANY height!
     _add_folded_cloth(
-        m, width_top=1.64, width_bot=2.36, z_top=0.70, y_top=0.70, y_sweep=0.68,
+        m, width_top=1.64, width_bot=2.36, z_top=0.70, y_top=0.64, y_sweep=0.0, y_slope=0.22,
         drop_fn=lambda un: 2.86 + 0.38 * math.cos(un * math.pi) + 0.24 * abs(un) + 0.12 * math.sin(un * 5.0),
-        fold_amp=0.14, fold_freq=3.5, cols=9, rows=6, thickness=0.06, mat_idx=0,
+        fold_amp=0.070, fold_freq=3.5, cols=9, rows=6, thickness=0.05, mat_idx=0,
     )
-    # Upper layered sovereign shoulder mantle (overlaps main drape for rich depth)
     _add_folded_cloth(
-        m, width_top=1.84, width_bot=2.14, z_top=0.76, y_top=0.77, y_sweep=0.34,
+        m, width_top=1.84, width_bot=2.14, z_top=0.70, y_top=0.86, y_sweep=0.0, y_slope=0.22,
         drop_fn=lambda un: 1.06 + 0.26 * math.cos(un * math.pi * 0.9) - 0.10 * abs(math.sin(un * 3.0)),
-        fold_amp=0.09, fold_freq=3.0, cols=8, rows=4, thickness=0.055, mat_idx=1,
+        fold_amp=0.040, fold_freq=3.0, cols=8, rows=4, thickness=0.04, mat_idx=1,
     )
-    # Center trailing heraldic stole with beveled crest accent
     _add_folded_cloth(
-        m, width_top=0.38, width_bot=0.52, z_top=0.72, y_top=0.86, y_sweep=0.66,
+        m, width_top=0.38, width_bot=0.52, z_top=0.70, y_top=1.06, y_sweep=0.0, y_slope=0.22,
         drop_fn=lambda un: 2.48 + 0.22 * (1.0 - abs(un)),
-        fold_amp=0.05, fold_freq=1.5, cols=4, rows=5, thickness=0.05, mat_idx=2,
+        fold_amp=0.030, fold_freq=1.5, cols=4, rows=5, thickness=0.04, mat_idx=2,
     )
     return m
 
@@ -263,23 +262,23 @@ def _seraph_cape() -> MeshBuilder:
     # Sculpted crescent shoulder mantle + 2 layered sweeping pleated wing drapes + rippled split twilight sash
     m.box_z((0.0, 0.58, 0.72), (1.36, 0.26, 0.26), mat_idx=1)
     for sgn in (-1.0, 1.0):
-        # Sweeping layered outer flight drape
+        # Sweeping layered outer flight drape (strictly inner cloth tier, shared y_slope=0.22)
         _add_folded_cloth(
-            m, width_top=0.82, width_bot=1.24, z_top=0.72, y_top=0.74, y_sweep=0.58,
+            m, width_top=0.82, width_bot=1.24, z_top=0.70, y_top=0.64, y_sweep=0.0, y_slope=0.22,
             drop_fn=lambda un, sg=sgn: 2.18 + 0.62 * max(0.0, sg * un) + 0.22 * math.sin(un * 4.5),
-            fold_amp=0.11, fold_freq=2.5, cols=6, rows=5, thickness=0.05, mat_idx=0, x_shift=sgn * 0.68,
+            fold_amp=0.065, fold_freq=2.5, cols=6, rows=5, thickness=0.05, mat_idx=0, x_shift=sgn * 0.72,
         )
-        # Upper silver-trimmed feather capelet layer
+        # Upper silver-trimmed feather capelet layer (parallel +0.21 st outside wings!)
         _add_folded_cloth(
-            m, width_top=0.88, width_bot=1.08, z_top=0.76, y_top=0.82, y_sweep=0.30,
+            m, width_top=0.88, width_bot=1.08, z_top=0.70, y_top=0.85, y_sweep=0.0, y_slope=0.22,
             drop_fn=lambda un, sg=sgn: 0.92 + 0.44 * max(0.0, sg * un),
-            fold_amp=0.07, fold_freq=2.0, cols=5, rows=3, thickness=0.045, mat_idx=2, x_shift=sgn * 0.72,
+            fold_amp=0.040, fold_freq=2.0, cols=5, rows=3, thickness=0.04, mat_idx=2, x_shift=sgn * 0.72,
         )
-    # Slender pleated center twilight stole
+    # Slender pleated center twilight stole (parallel +0.20 st outside capelets, ZERO cut-through!)
     _add_folded_cloth(
-        m, width_top=0.42, width_bot=0.64, z_top=0.70, y_top=0.78, y_sweep=0.62,
+        m, width_top=0.42, width_bot=0.64, z_top=0.70, y_top=1.05, y_sweep=0.0, y_slope=0.22,
         drop_fn=lambda un: 2.74 - 0.34 * abs(un),
-        fold_amp=0.07, fold_freq=2.0, cols=5, rows=5, thickness=0.045, mat_idx=1,
+        fold_amp=0.035, fold_freq=2.0, cols=5, rows=5, thickness=0.04, mat_idx=1,
     )
     return m
 
@@ -299,24 +298,23 @@ def _pyre_cape() -> MeshBuilder:
     m.box_z((0.0, 0.58, 0.72), (1.84, 0.28, 0.26), mat_idx=1)
     for sgn in (-1.0, 1.0):
         m.spike((sgn*0.78, 0.68, 0.80), (sgn*1.28, 0.88, 1.48), 0.15, segs=4, mat_idx=1)
-    # Main deeply-pleated ragged dark cloth cloak with strongly uneven torn bottom hem
+    # Shared y_slope=0.22 keeps ALL 3 layers strictly parallel along world Z -> ZERO poke-through!
     _add_folded_cloth(
-        m, width_top=1.74, width_bot=2.42, z_top=0.70, y_top=0.70, y_sweep=0.68,
+        m, width_top=1.74, width_bot=2.42, z_top=0.70, y_top=0.64, y_sweep=0.0, y_slope=0.22,
         drop_fn=lambda un: 2.38 + 0.52 * abs(math.sin(un * 3.8 + 0.4)) + 0.28 * math.cos(un * 2.2),
-        fold_amp=0.16, fold_freq=4.0, cols=10, rows=6, thickness=0.06, mat_idx=0,
+        fold_amp=0.070, fold_freq=4.0, cols=10, rows=6, thickness=0.05, mat_idx=0,
     )
-    # Overlapping upper burned cowl/shawl layer
     _add_folded_cloth(
-        m, width_top=1.90, width_bot=2.12, z_top=0.76, y_top=0.78, y_sweep=0.36,
+        m, width_top=1.90, width_bot=2.12, z_top=0.70, y_top=0.86, y_sweep=0.0, y_slope=0.22,
         drop_fn=lambda un: 0.94 + 0.38 * abs(math.cos(un * 3.1 - 0.3)),
-        fold_amp=0.10, fold_freq=3.0, cols=8, rows=4, thickness=0.055, mat_idx=1,
+        fold_amp=0.040, fold_freq=3.0, cols=8, rows=4, thickness=0.04, mat_idx=1,
     )
-    # Glowing jagged ember-lined under-strips peeking out below the tattered cloak
+    # 3 glowing jagged ember magma ribbons proudly OUTSIDE both cloak & cowl (+0.20 st past cowl!)
     for ox, ln in ((-0.56, 2.72), (0.04, 3.04), (0.60, 2.66)):
         _add_folded_cloth(
-            m, width_top=0.30, width_bot=0.18, z_top=0.62, y_top=0.62, y_sweep=0.62,
+            m, width_top=0.28, width_bot=0.16, z_top=0.70, y_top=1.06, y_sweep=0.0, y_slope=0.22,
             drop_fn=lambda un, l=ln: l - 0.16 * abs(un),
-            fold_amp=0.05, fold_freq=1.5, cols=3, rows=4, thickness=0.04, mat_idx=2, x_shift=ox,
+            fold_amp=0.030, fold_freq=1.5, cols=3, rows=4, thickness=0.04, mat_idx=2, x_shift=ox,
         )
     return m
 
