@@ -54,11 +54,11 @@ The LIMITLESS arena ledger lives on `cursor/limitless-arena-v5-a0f9` / PR [#205]
 - Owner asked for the Instagram presentation order on cosmetics: shapes, surfaces, lighting, atmosphere, subtle glow and grade. Runtime and shop-preview lighting stay with Claude, Grok, and Astra.
 
 ### What changed
-- Rebuilt each cuirass as a rounded box so the 2.0 × 1.0 torso corners stay covered, and added side plates, brow plates, and limb trim within the existing triangle caps.
+- Rebuilt each cuirass as a rounded box so the 2.0 × 1.0 torso corners stay covered, and raised the shell so the ArmorSlots `-0.2` attach still covers the top corners. Added a chest seam, side plates, brow plates, and limb trim within the existing triangle caps.
 - Kept helmet faces closed, matching Gemini's lofted shells, and stated that in the catalog and this ledger.
 - Accepted `--seed` on the generator CLI and passed it into the PBR maps.
 - Wore metal, leather, and cloth PBR maps, lowered accent emission, and wrote proposed preview lighting in `docs/art/gemini/COS01_PREVIEW_LIGHTING.md` without editing runtime lighting code.
-- Extended `tests/check_cos01.py` so the cuirass must cover torso corners at `(±1.02, ±0.52)`.
+- Extended `tests/check_cos01.py` so the cuirass must cover torso corners at `(±1.02, ±0.52)` and keep corner verts through local z `-0.60..1.02`.
 
 ### What did not change
 - Gemini's 30 cosmetic IDs, palettes, slots, tiers, and pure-cosmetic flags.

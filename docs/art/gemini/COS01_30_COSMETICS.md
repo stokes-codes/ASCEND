@@ -2,7 +2,7 @@
 
 - **Author:** ASCEND Gemini (`VFX-01` / Lead ART Production)
 - **Owner Request:** Issue #7 `#8240055042`
-- **Status:** `BLENDER_5_2_FIT_CHECKED` (cuirass-corner and presentation pass stacked on `20c8044`. Offline validator passed. Blender 5.2.6 export and R15 fit renders were run. Blender 5.3.1 and Roblox Studio were not run.)
+- **Status:** `BLENDER_5_2_FIT_CHECKED` (cuirass-corner and presentation pass stacked on `20c8044`. Offline validator passed. Blender 5.2.6 export with `--seed 2026` and R15 fit renders were run. Blender 5.3.1 and Roblox Studio were not run.)
 - **Tower Cap:** Strictly F1–F100 (`#8231791205`; zero F101+ concepts or assets)
 - **Generator:** `assets/blender/gemini/cos01_30_cosmetics.py`
 - **Validator:** `assets/blender/gemini/validate_cos01_30_cosmetics.py`
@@ -28,7 +28,7 @@
 | --- | --- |
 | Total Distinct Cosmetics | **30** (6 categories × 5 items each) |
 | Earned Tier Distribution | Common: **5**, Uncommon: **8**, Rare: **9**, Epic: **8** |
-| 3D Mesh Cosmetics | **20** (`9,324` total built triangles across all 20 items) |
+| 3D Mesh Cosmetics | **20** (`9,564` total built triangles across all 20 items) |
 | 2D RGBA VFX Textures | **10** (5 × `256×256` aura sprites + 5 × `256×64` seamless trail ribbons) |
 | Blender Materials per 3D Item | 3 (`body` Metallic `0.04` cloth / `0.58` armor / `0.70` halo and sword, `trim` Metallic `0.82`, `accent` Emission `1.45`) |
 | Helmet faces | **Closed.** Gemini lofted closed shells. Visor bars and brow plates sit on that closed face. |
@@ -79,11 +79,11 @@
 
 | `cosmeticId` | Display Name | Tier | Tris | Palette (`body`, `trim`, `accent`) |
 | --- | --- | --- | ---: | --- |
-| `skin_armor_emberforged` | Emberforged Regalia | Rare | 1152 | `#625652`, `#A8836B`, `#E85A3A` |
-| `skin_armor_roseglass` | Roseglass Vestments | Rare | 1120 | `#885D70`, `#DCE6F5`, `#E04A7A` |
-| `skin_armor_astrolabe` | Astrolabe Plate | Epic | 1256 | `#5A5F78`, `#C8B388`, `#A45BFF` |
-| `skin_armor_regent_marble` | Regent Marble Plate | Epic | 1168 | `#A6ACBA`, `#CEB882`, `#B8D4FF` |
-| `skin_armor_keeper_ward` | Keeper's Ward | Uncommon | 1132 | `#4E4A58`, `#9B8A72`, `#9C78FF` |
+| `skin_armor_emberforged` | Emberforged Regalia | Rare | 1200 | `#625652`, `#A8836B`, `#E85A3A` |
+| `skin_armor_roseglass` | Roseglass Vestments | Rare | 1168 | `#885D70`, `#DCE6F5`, `#E04A7A` |
+| `skin_armor_astrolabe` | Astrolabe Plate | Epic | 1304 | `#5A5F78`, `#C8B388`, `#A45BFF` |
+| `skin_armor_regent_marble` | Regent Marble Plate | Epic | 1216 | `#A6ACBA`, `#CEB882`, `#B8D4FF` |
+| `skin_armor_keeper_ward` | Keeper's Ward | Uncommon | 1180 | `#4E4A58`, `#9B8A72`, `#9C78FF` |
 
 ### Sword Skins (`SwordSkin`, 1H blade, grip `(0,0,0)`, cap `<= 420` tris, Z span `<= 4.25`)
 
@@ -103,7 +103,7 @@ python3 tests/check_cos01.py
 ```
 Result (review-fix pass):
 - `PASS: validate_cos01_30_cosmetics.py (30/30 distinct cosmetics, 0 stats, 0 hitbox changes, 0 degens, 0 inside-out, 10 VFX RGBA PNGs, 41 PBR PNGs, UV+PBR wired)`
-- Added checks: cape cloth stays behind the torso back, helmets clear the 1.2 head corners and chin, limb shells clear the 1.0 limb corners, cuirass covers the torso corners at `(±1.02, ±0.52)`, and mixed-material faces are not coplanar.
+- Added checks: cape cloth stays behind the torso back, helmets clear the 1.2 head corners and chin, limb shells clear the 1.0 limb corners, cuirass covers the torso corners at `(±1.02, ±0.52)`, cuirass corner verts span local z `-0.60..1.02` so the ArmorSlots `-0.2` attach still covers the torso top and bottom, and mixed-material faces are not coplanar.
 - Helmet faces are closed, matching Gemini's lofted shells.
 - Box-projected UVs (`scale = 0.6`), wired `ShaderNodeTexImage` nodes (`sRGB` albedo / `Non-Color` roughness) for `body` + shared `cos01_brushed_trim_roughness.png` for `trim` (`Metallic = 0.82`), and `bpy.ops.file.pack_all()` before `.blend`/`.glb` export.
 - AST check: no `use_auto_smooth` or `recalc_face_normals`.

@@ -418,15 +418,19 @@ def _armor_skin(variant: str) -> dict[str, MeshBuilder]:
     out["Helmet"] = hd
 
     # Cuirass: rounded box so the 2.0 x 1.0 torso corners stay covered.
+    # ArmorSlots places this piece at UpperTorso (0, -0.2, 0), so the shell
+    # is tall enough that the top corners stay covered after that shift.
     cu = MeshBuilder()
     waist = 1.22 if variant == "regent_marble" else 1.20
     cu.loft([
-        _make_rounded_box_ring((0.0, 0.0, -0.86), 1.16, 0.62, 16, 0.12),
+        _make_rounded_box_ring((0.0, 0.0, -0.90), 1.16, 0.62, 16, 0.12),
         _make_rounded_box_ring((0.0, 0.0, 0.06), waist, 0.66, 16, 0.12),
-        _make_rounded_box_ring((0.0, 0.0, 0.88), 1.14, 0.62, 16, 0.12),
+        _make_rounded_box_ring((0.0, 0.0, 0.72), 1.16, 0.64, 16, 0.12),
+        _make_rounded_box_ring((0.0, 0.0, 1.06), 1.14, 0.62, 16, 0.12),
     ], mat_idx=0)
-    cu.torus((0.0, 0.0, 0.84), 0.74, 0.12, major_segs=10, minor_segs=4, mat_idx=1)
+    cu.torus((0.0, 0.0, 1.00), 0.74, 0.12, major_segs=10, minor_segs=4, mat_idx=1)
     cu.box((0.0, -0.80, 0.24), (0.34, 0.12, 0.62), mat_idx=2)
+    cu.box((0.0, -0.74, 0.52), (1.28, 0.06, 0.08), mat_idx=1)
     for sx in (-1.0, 1.0):
         # Proud of the rounded-box side so trim faces do not share the body plane.
         cu.box((sx * 1.30, 0.0, 0.10), (0.10, 0.38, 0.82), mat_idx=1)
@@ -749,18 +753,18 @@ def generate_mesh_pbr_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes
                     twill = math.sin(2.0 * math.pi * (u * 24.0 + v * 24.0)) * 0.5 + 0.5
                     weave = math.sin(2.0 * math.pi * (u * 24.0 - v * 24.0)) * 0.5 + 0.5
                     hem = max(0.0, 1.0 - v / 0.18) ** 1.4
-                    f_mod = 0.84 + 0.16 * n + 0.08 * (twill * 0.6 + weave * 0.4 - 0.5) - hem * 0.16
+                    f_mod = 0.78 + 0.22 * n + 0.12 * (twill * 0.6 + weave * 0.4 - 0.5) - hem * 0.22
                     r, g, b = br * f_mod, bg * f_mod, bb * f_mod
-                    rough = 0.80 + (n - 0.5) * 0.16 + (twill - 0.5) * 0.08 + hem * 0.08
+                    rough = 0.82 + (n - 0.5) * 0.18 + (twill - 0.5) * 0.10 + hem * 0.10
                 elif spec.category in ("halo", "sword_skin"):
                     # Worn hammered metal with soot in the recesses and a dull edge highlight.
                     brush = math.sin(2.0 * math.pi * (u * 12.0 + n * 1.4)) * 0.5 + 0.5
                     edge_d = min(u, 1.0 - u, v, 1.0 - v)
                     hl = max(0.0, 1.0 - edge_d / 0.14) ** 2
                     soot = max(0.0, 0.42 - n) * 0.55
-                    f_mod = 0.82 + 0.20 * n + 0.07 * (brush - 0.5) - soot
-                    r, g, b = br * f_mod + hl * 12.0, bg * f_mod + hl * 12.0, bb * f_mod + hl * 12.0
-                    rough = 0.38 + (n - 0.5) * 0.18 + (brush - 0.5) * 0.08 - hl * 0.08 + soot * 0.12
+                    f_mod = 0.76 + 0.26 * n + 0.10 * (brush - 0.5) - soot * 1.15
+                    r, g, b = br * f_mod + hl * 14.0, bg * f_mod + hl * 14.0, bb * f_mod + hl * 14.0
+                    rough = 0.40 + (n - 0.5) * 0.22 + (brush - 0.5) * 0.10 - hl * 0.10 + soot * 0.16
                 else:
                     # Worn plate over leather: seam soot, rubbed bevels, marble veins where present.
                     bu, bv = (u * 2.0) % 1.0, (v * 2.0) % 1.0
@@ -769,9 +773,9 @@ def generate_mesh_pbr_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes
                     seam = 1.0 if edge_d < 0.03 else 0.0
                     leather = 1.0 if spec.cosmetic_id in ("skin_armor_keeper_ward", "skin_armor_emberforged") and n < 0.38 else 0.0
                     soot = seam * 0.22 + max(0.0, 0.40 - n) * 0.28
-                    f_mod = 0.86 + 0.18 * n - soot - leather * 0.06
-                    r, g, b = br * f_mod + hl * 10.0, bg * f_mod + hl * 10.0, bb * f_mod + hl * 10.0
-                    rough = 0.46 + (n - 0.5) * 0.18 + seam * 0.22 - hl * 0.08 + leather * 0.16
+                    f_mod = 0.80 + 0.24 * n - soot * 1.2 - leather * 0.10
+                    r, g, b = br * f_mod + hl * 12.0, bg * f_mod + hl * 12.0, bb * f_mod + hl * 12.0
+                    rough = 0.48 + (n - 0.5) * 0.22 + seam * 0.24 - hl * 0.10 + leather * 0.18
                     if is_marble and seam == 0.0:
                         warp = math.sin(2.0 * math.pi * (u * 2.0 + v * 1.0 + n * 0.85))
                         if abs(warp) < 0.085:

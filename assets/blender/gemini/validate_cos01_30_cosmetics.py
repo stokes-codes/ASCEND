@@ -206,6 +206,17 @@ def main() -> None:
                 for sx, sy in ((1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)):
                     if not _cuirass_covers_xy(cuirass, sx * 1.02, sy * 0.52):
                         fail(f"{spec.cosmetic_id}: cuirass leaves the torso corner bare at ({sx * 1.02:.2f}, {sy * 0.52:.2f})")
+                # ArmorSlots seats the cuirass at UpperTorso (0, -0.2, 0). After that
+                # shift the 1.6-tall torso spans local z -0.60..1.00, including the top corners.
+                corner_verts = [v for v in cuirass.verts if abs(v[0]) >= 1.00 and abs(v[1]) >= 0.48]
+                if not corner_verts:
+                    fail(f"{spec.cosmetic_id}: cuirass has no verts at the torso corners")
+                z_hi = max(v[2] for v in corner_verts)
+                z_lo = min(v[2] for v in corner_verts)
+                if z_hi < 1.02:
+                    fail(f"{spec.cosmetic_id}: cuirass leaves the top torso corners bare after the -0.2 attach (max corner z {z_hi:.2f})")
+                if z_lo > -0.60:
+                    fail(f"{spec.cosmetic_id}: cuirass leaves the bottom torso corners bare after the -0.2 attach (min corner z {z_lo:.2f})")
             if spec.category == "cape":
                 mn, _mx = built.bounds()
                 if mn[1] < 0.52:
