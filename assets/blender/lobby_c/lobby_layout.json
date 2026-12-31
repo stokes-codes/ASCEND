@@ -1,0 +1,220 @@
+{
+  "concept": "C",
+  "name": "Cliffside Bastion",
+  "width": 144,
+  "depth": 100,
+  "grid": 4,
+  "north": "-Z",
+  "anchors": {
+    "spawn": [
+      0.0,
+      0.0,
+      36.0
+    ],
+    "tower.gate": [
+      -40.0,
+      0.0,
+      -28.0
+    ],
+    "limitless.gate": [
+      40.0,
+      0.0,
+      -28.0
+    ],
+    "tower.party1": [
+      -52.0,
+      0.0,
+      -8.0
+    ],
+    "tower.party2": [
+      -44.0,
+      0.0,
+      -12.0
+    ],
+    "tower.party3": [
+      -36.0,
+      0.0,
+      -12.0
+    ],
+    "tower.party4": [
+      -28.0,
+      0.0,
+      -8.0
+    ],
+    "limitless.party1": [
+      28.0,
+      0.0,
+      -8.0
+    ],
+    "limitless.party2": [
+      36.0,
+      0.0,
+      -12.0
+    ],
+    "limitless.party3": [
+      44.0,
+      0.0,
+      -12.0
+    ],
+    "limitless.party4": [
+      52.0,
+      0.0,
+      -8.0
+    ],
+    "portal_info_tower": [
+      -24.0,
+      0.0,
+      -4.0
+    ],
+    "portal_info_limitless": [
+      24.0,
+      0.0,
+      -4.0
+    ],
+    "shop": [
+      -52.0,
+      0.0,
+      24.0
+    ],
+    "training_dummies": [
+      48.0,
+      0.0,
+      24.0
+    ],
+    "leaderboard_plaza": [
+      -12.0,
+      0.0,
+      8.0
+    ],
+    "keeper_overlook": [
+      12.0,
+      0.0,
+      8.0
+    ]
+  },
+  "placements": {
+    "terrace_floor": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "terrace_parapet": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "tower_gatehouse": [
+      -40.0,
+      0.0,
+      -28.0
+    ],
+    "limitless_observatory": [
+      40.0,
+      0.0,
+      -28.0
+    ],
+    "tower_bay_1": [
+      -52.0,
+      0.0,
+      -8.0
+    ],
+    "tower_bay_2": [
+      -44.0,
+      0.0,
+      -12.0
+    ],
+    "tower_bay_3": [
+      -36.0,
+      0.0,
+      -12.0
+    ],
+    "tower_bay_4": [
+      -28.0,
+      0.0,
+      -8.0
+    ],
+    "limitless_bay_1": [
+      28.0,
+      0.0,
+      -8.0
+    ],
+    "limitless_bay_2": [
+      36.0,
+      0.0,
+      -12.0
+    ],
+    "limitless_bay_3": [
+      44.0,
+      0.0,
+      -12.0
+    ],
+    "limitless_bay_4": [
+      52.0,
+      0.0,
+      -8.0
+    ],
+    "info_lectern": [
+      -24.0,
+      0.0,
+      -4.0
+    ],
+    "info_stele": [
+      24.0,
+      0.0,
+      -4.0
+    ],
+    "shop_stall": [
+      -52.0,
+      0.0,
+      24.0
+    ],
+    "dummy_ring": [
+      48.0,
+      0.0,
+      24.0
+    ],
+    "training_dummy_a": [
+      44.0,
+      0.0,
+      24.0
+    ],
+    "training_dummy_b": [
+      52.0,
+      0.0,
+      24.0
+    ],
+    "knight_statue_a": [
+      -20.0,
+      0.0,
+      8.0
+    ],
+    "knight_statue_b": [
+      -12.0,
+      0.0,
+      8.0
+    ],
+    "knight_statue_c": [
+      -4.0,
+      0.0,
+      8.0
+    ],
+    "bell_arch": [
+      12.0,
+      0.0,
+      8.0
+    ],
+    "vista_tower": [
+      0.0,
+      0.0,
+      -92.0
+    ]
+  },
+  "training_dummy_asset": "training_dummy",
+  "vista_tower_collision": false,
+  "doorway": {
+    "width": 10.0,
+    "height": 14.0
+  },
+  "bayReach": 3.5,
+  "bayHeight": 0.12
+}

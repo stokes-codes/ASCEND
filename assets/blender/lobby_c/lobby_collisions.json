@@ -1,0 +1,498 @@
+{
+  "units": "studs",
+  "up": "+Y",
+  "north": "-Z",
+  "note": "Plain boxes. vista_tower has no collision. Bay pads and dummy ring floor are walkable overlays at most 0.15 high and are omitted.",
+  "boxes": [
+    {
+      "name": "terrace_floor",
+      "center": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "size": [
+        144.0,
+        2.0,
+        100.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "parapet_north",
+      "center": [
+        0.0,
+        8.0,
+        -51.0
+      ],
+      "size": [
+        148.0,
+        16.0,
+        2.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "parapet_south",
+      "center": [
+        0.0,
+        8.0,
+        51.0
+      ],
+      "size": [
+        148.0,
+        16.0,
+        2.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "parapet_west",
+      "center": [
+        -73.0,
+        8.0,
+        0.0
+      ],
+      "size": [
+        2.0,
+        16.0,
+        100.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "parapet_east",
+      "center": [
+        73.0,
+        8.0,
+        0.0
+      ],
+      "size": [
+        2.0,
+        16.0,
+        100.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "tower_gate_left",
+      "center": [
+        -46.5,
+        11.0,
+        -28.0
+      ],
+      "size": [
+        3.0,
+        22.0,
+        12.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "tower_gate_right",
+      "center": [
+        -33.5,
+        11.0,
+        -28.0
+      ],
+      "size": [
+        3.0,
+        22.0,
+        12.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "tower_gate_back",
+      "center": [
+        -40.0,
+        11.0,
+        -33.0
+      ],
+      "size": [
+        16.0,
+        22.0,
+        2.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "tower_gate_lintel",
+      "center": [
+        -40.0,
+        18.0,
+        -23.0
+      ],
+      "size": [
+        10.0,
+        8.0,
+        2.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "limitless_gate_left",
+      "center": [
+        33.5,
+        11.0,
+        -28.0
+      ],
+      "size": [
+        3.0,
+        22.0,
+        12.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "limitless_gate_right",
+      "center": [
+        46.5,
+        11.0,
+        -28.0
+      ],
+      "size": [
+        3.0,
+        22.0,
+        12.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "limitless_gate_back",
+      "center": [
+        40.0,
+        11.0,
+        -33.0
+      ],
+      "size": [
+        16.0,
+        22.0,
+        2.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "limitless_gate_lintel",
+      "center": [
+        40.0,
+        18.0,
+        -23.0
+      ],
+      "size": [
+        10.0,
+        8.0,
+        2.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "tower_gate_tower_l",
+      "center": [
+        -48.4,
+        13.0,
+        -28.0
+      ],
+      "size": [
+        4.4,
+        26.0,
+        8.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "tower_gate_tower_r",
+      "center": [
+        -31.6,
+        13.0,
+        -28.0
+      ],
+      "size": [
+        4.4,
+        26.0,
+        8.0
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "shop_back",
+      "center": [
+        -52.0,
+        4.2,
+        20.5
+      ],
+      "size": [
+        11.2,
+        8.0,
+        0.5
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "shop_west",
+      "center": [
+        -57.4,
+        4.2,
+        24.0
+      ],
+      "size": [
+        0.5,
+        8.0,
+        7.2
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "shop_counter",
+      "center": [
+        -52.0,
+        1.3,
+        26.4
+      ],
+      "size": [
+        10.0,
+        1.8,
+        1.6
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "lectern",
+      "center": [
+        -24.0,
+        1.8,
+        -4.0
+      ],
+      "size": [
+        2.6,
+        3.6,
+        1.6
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "stele",
+      "center": [
+        24.0,
+        2.4,
+        -4.0
+      ],
+      "size": [
+        2.6,
+        4.8,
+        1.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "statue_a",
+      "center": [
+        -20.0,
+        3.6,
+        8.0
+      ],
+      "size": [
+        2.6,
+        7.2,
+        2.6
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "statue_b",
+      "center": [
+        -12.0,
+        3.6,
+        8.0
+      ],
+      "size": [
+        2.6,
+        7.2,
+        2.6
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "statue_c",
+      "center": [
+        -4.0,
+        3.6,
+        8.0
+      ],
+      "size": [
+        2.6,
+        7.2,
+        2.6
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "bell_post_l",
+      "center": [
+        8.8,
+        4.8,
+        8.0
+      ],
+      "size": [
+        1.6,
+        9.6,
+        1.6
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "bell_post_r",
+      "center": [
+        15.2,
+        4.8,
+        8.0
+      ],
+      "size": [
+        1.6,
+        9.6,
+        1.6
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_a",
+      "center": [
+        44.0,
+        2.6,
+        24.0
+      ],
+      "size": [
+        1.8,
+        5.2,
+        1.2
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_b",
+      "center": [
+        52.0,
+        2.6,
+        24.0
+      ],
+      "size": [
+        1.8,
+        5.2,
+        1.2
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_1",
+      "center": [
+        55.4,
+        1.5,
+        24.0
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_2",
+      "center": [
+        53.233,
+        1.5,
+        29.233
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_3",
+      "center": [
+        48.0,
+        1.5,
+        31.4
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_4",
+      "center": [
+        42.767,
+        1.5,
+        29.233
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_5",
+      "center": [
+        40.6,
+        1.5,
+        24.0
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_6",
+      "center": [
+        42.767,
+        1.5,
+        18.767
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_7",
+      "center": [
+        48.0,
+        1.5,
+        16.6
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    },
+    {
+      "name": "dummy_ring_post_8",
+      "center": [
+        53.233,
+        1.5,
+        18.767
+      ],
+      "size": [
+        0.4,
+        3.0,
+        0.4
+      ],
+      "turn": 0.0
+    }
+  ]
+}
