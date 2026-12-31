@@ -182,49 +182,139 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
     h = h.lstrip("#"); return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
 
 
+def _add_folded_cloth(
+    m: MeshBuilder,
+    width_top: float,
+    width_bot: float,
+    z_top: float,
+    y_top: float,
+    drop_fn: Callable[[float], float],
+    fold_amp: float,
+    fold_freq: float,
+    cols: int = 7,
+    rows: int = 5,
+    thickness: float = 0.05,
+    mat_idx: int = 0,
+    x_shift: float = 0.0,
+    y_slope: float = 0.22,
+) -> None:
+    """Closed cloth panel with folds and a shared back-slope so layers stay apart."""
+    front: list[list[Vec3]] = []
+    back: list[list[Vec3]] = []
+    for r in range(rows):
+        v = r / float(rows - 1)
+        f_row: list[Vec3] = []
+        b_row: list[Vec3] = []
+        w_cur = width_top + (width_bot - width_top) * (v ** 0.85)
+        for c in range(cols):
+            u = c / float(cols - 1)
+            un = u * 2.0 - 1.0
+            x = x_shift + un * w_cur * 0.5
+            z = z_top - v * drop_fn(un)
+            pleat = fold_amp * (0.28 + 0.72 * v) * math.sin(math.pi * fold_freq * un)
+            yc = y_top + y_slope * (z_top - z) + pleat
+            th = thickness * (1.0 - 0.35 * v) * 0.5
+            f_row.append((x, yc - th, z))
+            b_row.append((x, yc + th, z))
+        front.append(f_row)
+        back.append(b_row)
+    sv: list[Vec3] = []
+    st: list[Tri] = []
+    for r in range(rows):
+        sv.extend(front[r])
+    b_off = rows * cols
+    for r in range(rows):
+        sv.extend(back[r])
+    idx_f = lambda r, c: r * cols + c
+    idx_b = lambda r, c: b_off + r * cols + c
+    for r in range(rows - 1):
+        for c in range(cols - 1):
+            st.append((idx_f(r, c), idx_f(r, c + 1), idx_f(r + 1, c + 1)))
+            st.append((idx_f(r, c), idx_f(r + 1, c + 1), idx_f(r + 1, c)))
+            st.append((idx_b(r, c), idx_b(r + 1, c + 1), idx_b(r, c + 1)))
+            st.append((idx_b(r, c), idx_b(r + 1, c), idx_b(r + 1, c + 1)))
+    for r in range(rows - 1):
+        st.append((idx_f(r, 0), idx_f(r + 1, 0), idx_b(r + 1, 0)))
+        st.append((idx_f(r, 0), idx_b(r + 1, 0), idx_b(r, 0)))
+        st.append((idx_f(r, cols - 1), idx_b(r + 1, cols - 1), idx_f(r + 1, cols - 1)))
+        st.append((idx_f(r, cols - 1), idx_b(r, cols - 1), idx_b(r + 1, cols - 1)))
+    for c in range(cols - 1):
+        st.append((idx_f(0, c), idx_b(0, c + 1), idx_f(0, c + 1)))
+        st.append((idx_f(0, c), idx_b(0, c), idx_b(0, c + 1)))
+        st.append((idx_f(rows - 1, c), idx_f(rows - 1, c + 1), idx_b(rows - 1, c + 1)))
+        st.append((idx_f(rows - 1, c), idx_b(rows - 1, c + 1), idx_b(rows - 1, c)))
+    m.add_shell(sv, st, mat_idx)
+
+
 # --------------------------- 1. Five Sculpted Capes (BackAttachment, <=450 tris) ---------------------------
 
 def _cape_cinder_tatter() -> MeshBuilder:
     m = MeshBuilder()
-    m.box((0.0, 0.58, 0.72), (1.72, 0.24, 0.24), mat_idx=1)
-    for ox, ln in ((-0.62, 2.35), (-0.18, 2.85), (0.24, 2.55), (0.64, 2.15)):
-        m.loft([_make_ring((ox, 0.68, 0.66), 0.22, 0.05, 5), _make_ring((ox * 1.12, 1.06, 0.66 - ln * 0.52), 0.26, 0.045, 5), _make_ring((ox * 1.24, 1.28, 0.66 - ln), 0.11, 0.035, 5)], mat_idx=0)
+    m.box((0.0, 0.68, 0.72), (1.72, 0.24, 0.24), mat_idx=1)
+    _add_folded_cloth(
+        m, width_top=1.58, width_bot=2.05, z_top=0.68, y_top=0.78,
+        drop_fn=lambda un: 2.42 + 0.38 * abs(un) + 0.22 * math.sin(un * 5.0 + 0.4),
+        fold_amp=0.055, fold_freq=3.5, cols=8, rows=5, thickness=0.05, mat_idx=0,
+    )
     m.torus((-0.68, 0.64, 0.72), 0.16, 0.04, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=2)
     m.torus((0.68, 0.64, 0.72), 0.16, 0.04, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=2)
     return m
 
 def _cape_mirror_shroud() -> MeshBuilder:
     m = MeshBuilder()
-    m.box((0.0, 0.58, 0.74), (1.92, 0.22, 0.28), taper_top=(0.82, 0.85), mat_idx=1)
+    m.box((0.0, 0.68, 0.74), (1.92, 0.22, 0.28), taper_top=(0.82, 0.85), mat_idx=1)
     for sgn in (-1.0, 1.0):
-        m.spike((sgn * 0.86, 0.64, 0.76), (sgn * 1.32, 0.82, 1.48), 0.16, segs=4, mat_idx=2)
-        m.loft([_make_ring((sgn * 0.52, 0.68, 0.66), 0.36, 0.05, 4), _make_ring((sgn * 0.78, 1.04, -0.45), 0.44, 0.045, 4), _make_ring((sgn * 0.96, 1.26, -1.78), 0.14, 0.035, 4)], mat_idx=0)
-    m.loft([_make_ring((0.0, 0.72, 0.62), 0.30, 0.05, 4), _make_ring((0.0, 1.12, -0.82), 0.24, 0.04, 4), _make_ring((0.0, 1.28, -2.05), 0.08, 0.03, 4)], mat_idx=1)
+        m.spike((sgn * 0.86, 0.88, 0.84), (sgn * 1.32, 1.02, 1.52), 0.16, segs=4, mat_idx=2)
+        _add_folded_cloth(
+            m, width_top=0.78, width_bot=1.05, z_top=0.68, y_top=0.70,
+            drop_fn=lambda un, sg=sgn: 2.05 + 0.42 * max(0.0, sg * un),
+            fold_amp=0.045, fold_freq=2.5, cols=5, rows=4, thickness=0.045, mat_idx=0, x_shift=sgn * 0.62,
+        )
+    _add_folded_cloth(
+        m, width_top=1.42, width_bot=1.78, z_top=0.66, y_top=0.86,
+        drop_fn=lambda un: 2.28 + 0.18 * math.cos(un * math.pi),
+        fold_amp=0.035, fold_freq=2.0, cols=6, rows=5, thickness=0.04, mat_idx=1,
+    )
     return m
 
 def _cape_rift_surveyor() -> MeshBuilder:
     m = MeshBuilder()
-    m.box((-0.12, 0.58, 0.72), (1.80, 0.24, 0.26), rot=(0.0, 0.10, 0.0), mat_idx=1)
-    m.loft([_make_ring((-0.34, 0.68, 0.64), 0.48, 0.055, 5), _make_ring((-0.52, 1.06, -0.62), 0.58, 0.05, 5), _make_ring((-0.68, 1.28, -1.96), 0.24, 0.04, 5)], mat_idx=0)
-    m.loft([_make_ring((0.52, 0.68, 0.64), 0.26, 0.05, 5), _make_ring((0.68, 0.98, -0.25), 0.32, 0.045, 5), _make_ring((0.76, 1.12, -1.10), 0.14, 0.035, 5)], mat_idx=0)
-    m.tube([(0.72, 0.76, 0.60), (0.82, 1.08, -0.85)], [0.04, 0.04], segs=4, mat_idx=1)
-    m.spike((0.82, 1.08, -0.82), (0.82, 1.08, -1.42), 0.14, segs=4, mat_idx=2)
+    m.box((-0.08, 0.68, 0.72), (1.80, 0.24, 0.26), rot=(0.0, 0.10, 0.0), mat_idx=1)
+    _add_folded_cloth(
+        m, width_top=1.62, width_bot=2.10, z_top=0.66, y_top=0.78,
+        drop_fn=lambda un: 2.20 + 0.46 * max(0.0, -un) + 0.16 * abs(math.sin(un * 3.0)),
+        fold_amp=0.05, fold_freq=3.0, cols=7, rows=5, thickness=0.05, mat_idx=0, x_shift=-0.06,
+    )
+    m.tube([(0.72, 0.86, 0.42), (0.82, 1.12, -0.55)], [0.04, 0.04], segs=4, mat_idx=1)
+    m.spike((0.82, 1.12, -0.52), (0.82, 1.12, -1.18), 0.14, segs=4, mat_idx=2)
     return m
 
 def _cape_oath_pennant() -> MeshBuilder:
     m = MeshBuilder()
-    m.torus((0.0, 0.44, 0.80), 0.64, 0.10, major_segs=10, minor_segs=4, mat_idx=1)
+    # Collar stays on the back. A flat ring at this height cut through the chest.
+    m.box((0.0, 0.70, 0.78), (1.46, 0.18, 0.16), mat_idx=1)
     for sgn in (-1.0, 1.0):
-        m.loft([_make_ring((sgn * 0.44, 0.68, 0.68), 0.34, 0.05, 5), _make_ring((sgn * 0.64, 1.06, -0.70), 0.42, 0.045, 5), _make_ring((sgn * 0.78, 1.28, -2.18), 0.12, 0.035, 5)], mat_idx=0)
-        m.box((sgn * 0.48, 0.84, 0.05), (0.14, 0.08, 1.10), rot=(-0.18, sgn * 0.08, 0.0), mat_idx=2)
+        m.torus((sgn * 0.62, 0.68, 0.78), 0.16, 0.045, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
+    _add_folded_cloth(
+        m, width_top=1.55, width_bot=1.95, z_top=0.66, y_top=0.78,
+        drop_fn=lambda un: 2.35 + 0.28 * abs(un),
+        fold_amp=0.04, fold_freq=2.5, cols=7, rows=5, thickness=0.05, mat_idx=0,
+    )
+    for sgn in (-1.0, 1.0):
+        m.box((sgn * 0.42, 0.92, -0.15), (0.12, 0.06, 1.20), rot=(-0.18, sgn * 0.08, 0.0), mat_idx=2)
     return m
 
 def _cape_lantern_veil() -> MeshBuilder:
     m = MeshBuilder()
-    m.loft([_make_ring((0.0, 0.50, 0.84), 0.78, 0.36, 8), _make_ring((0.0, 0.58, 1.24), 0.62, 0.34, 8)], mat_idx=0)
-    m.loft([_make_ring((0.0, 0.70, 0.66), 0.76, 0.07, 6), _make_ring((0.0, 1.06, -0.42), 0.94, 0.06, 6), _make_ring((0.0, 1.24, -1.62), 0.68, 0.05, 6)], mat_idx=0)
-    m.box((0.0, 0.74, 0.62), (0.34, 0.18, 0.34), mat_idx=1)
-    m.box((0.0, 0.84, 0.62), (0.18, 0.12, 0.22), mat_idx=2)
+    # Shoulder cowl sits behind the neck. It stays below the head volume.
+    m.loft([_make_ring((0.0, 0.74, 0.70), 0.72, 0.22, 8), _make_ring((0.0, 0.82, 0.92), 0.58, 0.18, 8)], mat_idx=0)
+    _add_folded_cloth(
+        m, width_top=1.50, width_bot=1.88, z_top=0.64, y_top=0.78,
+        drop_fn=lambda un: 2.05 + 0.12 * math.cos(un * math.pi),
+        fold_amp=0.04, fold_freq=2.5, cols=7, rows=5, thickness=0.05, mat_idx=0,
+    )
+    m.box((0.0, 0.86, 0.58), (0.28, 0.14, 0.22), mat_idx=1)
+    m.box((0.0, 0.94, 0.58), (0.14, 0.10, 0.14), mat_idx=2)
     return m
 
 
@@ -251,10 +341,11 @@ def _halo_prism_crown() -> MeshBuilder:
 
 def _halo_plumb_orrery() -> MeshBuilder:
     m = MeshBuilder()
-    m.torus((0.0, 0.36, 0.56), 0.98, 0.065, major_segs=14, minor_segs=4, rot=(math.pi * 0.5 + 0.28, 0.22, 0.0), mat_idx=1)
-    m.torus((0.0, 0.36, 0.56), 0.68, 0.055, major_segs=12, minor_segs=4, rot=(math.pi * 0.5 - 0.32, -0.34, 0.0), mat_idx=0)
+    # Raised and flattened so the tilted rings clear a 1.2 reference head when the halo sits behind it.
+    m.torus((0.0, 0.42, 1.08), 0.98, 0.065, major_segs=14, minor_segs=4, rot=(math.pi * 0.5 + 0.10, 0.08, 0.0), mat_idx=1)
+    m.torus((0.0, 0.42, 1.08), 0.68, 0.055, major_segs=12, minor_segs=4, rot=(math.pi * 0.5 - 0.12, -0.10, 0.0), mat_idx=0)
     for sgn in (-1.0, 1.0):
-        m.spike((sgn * 0.96, 0.36, 0.56), (sgn * 0.96, 0.36, 0.12), 0.11, segs=4, mat_idx=2)
+        m.spike((sgn * 1.04, 0.42, 0.98), (sgn * 1.04, 0.42, 0.58), 0.09, segs=4, mat_idx=2)
     return m
 
 def _halo_broken_diadem() -> MeshBuilder:
@@ -277,57 +368,59 @@ def _armor_skin(variant: str) -> dict[str, MeshBuilder]:
     out: dict[str, MeshBuilder] = {}
     # Helmet
     hd = MeshBuilder()
+    # Helmets are drawn for the 1.2 reference head in ArmorSlots. Shells wrap that head with an open face.
     if variant == "emberforged":
-        hd.loft([_make_ring((0.0, 0.0, -0.35), 0.58, 0.62, 8), _make_ring((0.0, 0.0, 0.45), 0.64, 0.66, 8), _make_ring((0.0, 0.0, 0.76), 0.42, 0.44, 8)], mat_idx=0)
-        for bx in (-0.28, 0.0, 0.28):
-            hd.box((bx, -0.64, 0.06), (0.09, 0.12, 0.56), mat_idx=1)
-        hd.torus((0.0, 0.0, 0.52), 0.62, 0.08, major_segs=10, minor_segs=4, mat_idx=2)
+        # Vertex radius stays outside the 1.2 head corners (0.85) and the shell drops past the chin.
+        hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.92, 8), _make_ring((0.0, 0.02, 0.42), 0.92, 0.94, 8), _make_ring((0.0, 0.02, 0.78), 0.58, 0.60, 8)], mat_idx=0)
+        for bx in (-0.30, 0.0, 0.30):
+            hd.box((bx, -0.94, 0.04), (0.09, 0.10, 0.58), mat_idx=1)
+        hd.torus((0.0, 0.02, 0.50), 0.92, 0.07, major_segs=10, minor_segs=4, mat_idx=2)
     elif variant == "roseglass":
-        hd.loft([_make_ring((0.0, 0.0, -0.34), 0.56, 0.58, 6), _make_ring((0.0, 0.0, 0.44), 0.62, 0.62, 6)], mat_idx=0)
-        for sx in (-0.36, 0.0, 0.36):
-            hd.spike((sx, -0.22, 0.44), (sx * 1.4, -0.10, 1.08), 0.14, segs=4, mat_idx=2 if sx == 0.0 else 1)
+        hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.92, 8), _make_ring((0.0, 0.02, 0.46), 0.92, 0.94, 8), _make_ring((0.0, 0.02, 0.70), 0.52, 0.54, 8)], mat_idx=0)
+        for sx in (-0.38, 0.0, 0.38):
+            hd.spike((sx, -0.22, 0.62), (sx * 1.35, -0.08, 1.20), 0.13, segs=4, mat_idx=2 if sx == 0.0 else 1)
     elif variant == "astrolabe":
-        hd.box((0.0, 0.0, 0.08), (1.08, 1.04, 0.92), taper_top=(0.76, 0.80), mat_idx=0)
-        hd.box((0.0, 0.0, 0.76), (0.68, 0.68, 0.52), taper_top=(0.35, 0.35), mat_idx=1)
-        hd.torus((0.0, -0.52, 0.14), 0.34, 0.06, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=2)
+        hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.90, 8), _make_ring((0.0, 0.02, 0.46), 0.92, 0.92, 8), _make_ring((0.0, 0.02, 0.72), 0.58, 0.58, 8)], mat_idx=0)
+        hd.box((0.0, 0.02, 0.86), (0.84, 0.82, 0.40), taper_top=(0.40, 0.40), mat_idx=1)
+        hd.torus((0.0, -0.94, 0.10), 0.34, 0.055, major_segs=8, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=2)
     elif variant == "regent_marble":
-        hd.loft([_make_ring((0.0, 0.0, -0.34), 0.58, 0.60, 10), _make_ring((0.0, 0.0, 0.46), 0.64, 0.66, 10), _make_ring((0.0, 0.0, 0.78), 0.34, 0.36, 10)], mat_idx=0)
-        hd.box((0.0, -0.60, 0.12), (0.76, 0.14, 0.16), mat_idx=2)
-        hd.tube([(0.0, 0.0, 0.72), (0.0, 0.52, 1.06), (0.0, 0.92, 0.74)], [0.12, 0.16, 0.06], segs=4, mat_idx=1)
+        hd.loft([_make_ring((0.0, 0.02, -0.64), 0.90, 0.92, 10), _make_ring((0.0, 0.02, 0.44), 0.92, 0.94, 10), _make_ring((0.0, 0.02, 0.80), 0.50, 0.52, 10)], mat_idx=0)
+        hd.box((0.0, -0.94, 0.10), (0.82, 0.12, 0.16), mat_idx=2)
+        hd.tube([(0.0, 0.02, 0.78), (0.0, 0.52, 1.12), (0.0, 0.92, 0.80)], [0.12, 0.16, 0.06], segs=4, mat_idx=1)
     else:  # keeper_ward
-        hd.loft([_make_ring((0.0, 0.02, -0.32), 0.62, 0.66, 8), _make_ring((0.0, 0.04, 0.44), 0.68, 0.74, 8), _make_ring((0.0, 0.22, 0.84), 0.38, 0.46, 8)], mat_idx=0)
-        hd.box((0.0, -0.60, 0.06), (0.58, 0.14, 0.28), mat_idx=2)
+        hd.loft([_make_ring((0.0, 0.04, -0.64), 0.90, 0.92, 8), _make_ring((0.0, 0.06, 0.42), 0.94, 0.96, 8), _make_ring((0.0, 0.18, 0.82), 0.52, 0.56, 8)], mat_idx=0)
+        hd.box((0.0, -0.96, 0.04), (0.62, 0.12, 0.28), mat_idx=2)
     out["Helmet"] = hd
 
     # Cuirass
     cu = MeshBuilder()
     mod_fn = (lambda a: 1.0 + 0.06 * math.cos(a * 4.0)) if variant == "regent_marble" else None
     segs = 8 if variant in ("emberforged", "regent_marble", "keeper_ward") else 6
-    cu.loft([_make_ring((0.0, 0.0, -0.82), 0.94, 0.56, segs, mod=mod_fn), _make_ring((0.0, 0.0, 0.06), 1.06, 0.62, segs, mod=mod_fn), _make_ring((0.0, 0.0, 0.86), 0.92, 0.56, segs)], mat_idx=0)
-    cu.torus((0.0, 0.0, 0.82), 0.68, 0.12, major_segs=10, minor_segs=4, mat_idx=1)
-    cu.box((0.0, -0.64, 0.24), (0.34, 0.18, 0.62), mat_idx=2)
+    cu.loft([_make_ring((0.0, 0.0, -0.86), 1.08, 0.64, segs, mod=mod_fn), _make_ring((0.0, 0.0, 0.06), 1.18, 0.70, segs, mod=mod_fn), _make_ring((0.0, 0.0, 0.88), 1.06, 0.64, segs)], mat_idx=0)
+    cu.torus((0.0, 0.0, 0.84), 0.74, 0.12, major_segs=10, minor_segs=4, mat_idx=1)
+    cu.box((0.0, -0.74, 0.24), (0.34, 0.18, 0.62), mat_idx=2)
     out["Cuirass"] = cu
 
     # Pauldrons
     for pname, sgn in (("LeftPauldron", -1.0), ("RightPauldron", 1.0)):
         pd = MeshBuilder()
-        pd.loft([_make_ring((0.0, 0.0, -0.22), 0.58, 0.60, 6), _make_ring((sgn * 0.12, 0.0, 0.36), 0.48, 0.52, 6)], mat_idx=0)
+        pd.loft([_make_ring((0.0, 0.0, -0.34), 0.80, 0.82, 8), _make_ring((sgn * 0.10, 0.0, 0.22), 0.76, 0.78, 8), _make_ring((sgn * 0.14, 0.0, 0.50), 0.58, 0.60, 8)], mat_idx=0)
         if variant in ("roseglass", "emberforged"):
-            pd.spike((sgn * 0.22, 0.0, 0.28), (sgn * 0.66, 0.0, 0.82), 0.18, segs=4, mat_idx=1)
+            pd.spike((sgn * 0.34, 0.0, 0.34), (sgn * 0.86, 0.0, 0.92), 0.16, segs=4, mat_idx=1)
         else:
-            pd.torus((0.0, 0.0, 0.04), 0.56, 0.09, major_segs=8, minor_segs=4, mat_idx=1)
+            pd.torus((0.0, 0.0, 0.06), 0.78, 0.08, major_segs=8, minor_segs=4, mat_idx=1)
         out[pname] = pd
 
     # Gauntlets & Greaves
     for pname, sgn in (("LeftGauntlet", -1.0), ("RightGauntlet", 1.0)):
         g = MeshBuilder()
-        g.loft([_make_ring((0.0, 0.0, -0.34), 0.48, 0.50, 6), _make_ring((0.0, 0.0, 0.32), 0.54, 0.56, 6)], mat_idx=0)
-        g.torus((0.0, 0.0, 0.28), 0.55, 0.07, major_segs=8, minor_segs=4, mat_idx=1)
+        g.loft([_make_ring((0.0, 0.0, -0.58), 0.76, 0.78, 8), _make_ring((0.0, 0.0, 0.08), 0.80, 0.82, 8), _make_ring((0.0, 0.0, 0.56), 0.74, 0.76, 8)], mat_idx=0)
+        g.torus((0.0, 0.0, 0.46), 0.78, 0.06, major_segs=8, minor_segs=4, mat_idx=1)
         out[pname] = g
     for pname, sgn in (("LeftGreave", -1.0), ("RightGreave", 1.0)):
         gr = MeshBuilder()
-        gr.loft([_make_ring((0.0, 0.0, -0.48), 0.50, 0.52, 6), _make_ring((0.0, 0.0, 0.48), 0.56, 0.58, 6)], mat_idx=0)
-        gr.box((0.0, -0.52, 0.40), (0.36, 0.18, 0.28), mat_idx=1)
+        gr.loft([_make_ring((0.0, 0.0, -0.64), 0.76, 0.78, 8), _make_ring((0.0, 0.0, 0.10), 0.80, 0.82, 8), _make_ring((0.0, 0.0, 0.62), 0.74, 0.76, 8)], mat_idx=0)
+        gr.box((0.0, -0.84, 0.46), (0.40, 0.16, 0.28), mat_idx=1)
         out[pname] = gr
 
     # Back ornament
@@ -357,33 +450,34 @@ def _sword_skin(variant: str) -> MeshBuilder:
     m.tube([(0.0, 0.0, -0.44), (0.0, 0.0, 0.40)], [0.075, 0.085], segs=6, mat_idx=1)
     if variant == "bellows_falchion":
         m.box((0.0, 0.0, 0.44), (0.96, 0.22, 0.18), mat_idx=1)
-        m.box((0.06, 0.0, 1.72), (0.44, 0.10, 2.38), taper_top=(0.82, 0.72), mat_idx=0)
+        m.box((0.06, 0.0, 1.70), (0.44, 0.10, 2.42), taper_top=(0.82, 0.72), mat_idx=0)
         for rz in (1.10, 1.75, 2.40):
             m.spike((0.28, 0.0, rz), (0.48, 0.0, rz + 0.18), 0.07, segs=4, mat_idx=1)
         m.spike((0.02, 0.0, 2.86), (-0.08, 0.0, 3.38), 0.18, segs=4, mat_idx=2)
     elif variant == "facet_rapier":
         m.torus((0.0, 0.0, 0.44), 0.34, 0.05, major_segs=10, minor_segs=4, rot=(math.pi * 0.5, 0.0, 0.0), mat_idx=1)
         m.box((0.0, 0.0, 0.44), (1.06, 0.14, 0.12), mat_idx=1)
-        m.loft([_make_ring((0.0, 0.0, 0.50), 0.14, 0.06, 4), _make_ring((0.0, 0.0, 2.15), 0.10, 0.05, 4), _make_ring((0.0, 0.0, 3.42), 0.03, 0.02, 4)], mat_idx=0)
-        m.spike((0.0, 0.0, 0.54), (0.0, 0.0, 1.98), 0.07, segs=4, mat_idx=2)
+        m.loft([_make_ring((0.0, 0.0, 0.42), 0.14, 0.06, 4), _make_ring((0.0, 0.0, 2.15), 0.10, 0.05, 4), _make_ring((0.0, 0.0, 3.42), 0.03, 0.02, 4)], mat_idx=0)
+        m.box((0.0, 0.055, 1.26), (0.045, 0.03, 1.40), mat_idx=2)
+        m.box((0.0, -0.055, 1.26), (0.045, 0.03, 1.40), mat_idx=2)
     elif variant == "keystone_edge":
         m.box((0.0, 0.0, 0.44), (1.04, 0.22, 0.20), mat_idx=1)
         for sgn in (-1.0, 1.0):
-            m.box((sgn * 0.14, 0.0, 1.78), (0.14, 0.10, 2.48), taper_top=(0.68, 0.68), mat_idx=0)
-        m.box((0.0, 0.0, 1.88), (0.10, 0.12, 2.08), mat_idx=2)
+            m.box((sgn * 0.14, 0.0, 1.76), (0.14, 0.10, 2.52), taper_top=(0.68, 0.68), mat_idx=0)
+        m.box((0.0, 0.0, 1.88), (0.08, 0.16, 2.08), mat_idx=2)
         m.spike((0.0, 0.0, 2.96), (0.0, 0.0, 3.40), 0.18, segs=4, mat_idx=1)
     elif variant == "oath_claymore":
         m.box((0.0, 0.0, 0.44), (1.22, 0.20, 0.18), mat_idx=1)
         for sgn in (-1.0, 1.0):
             m.spike((sgn * 0.56, 0.0, 0.44), (sgn * 0.78, 0.0, 0.74), 0.08, segs=4, mat_idx=1)
-        m.box((0.0, 0.0, 1.84), (0.36, 0.09, 2.62), taper_top=(0.74, 0.52), mat_idx=0)
-        m.box((0.0, 0.0, 1.84), (0.10, 0.11, 2.12), mat_idx=2)
+        m.box((0.0, 0.0, 1.82), (0.36, 0.09, 2.66), taper_top=(0.74, 0.52), mat_idx=0)
+        m.box((0.0, 0.0, 1.84), (0.08, 0.15, 2.12), mat_idx=2)
         m.spike((0.0, 0.0, 3.08), (0.0, 0.0, 3.44), 0.14, segs=4, mat_idx=0)
     else:  # lantern_sabre
         m.torus((0.0, -0.24, 0.04), 0.28, 0.045, major_segs=10, minor_segs=4, rot=(0.0, math.pi * 0.5, 0.0), mat_idx=1)
         m.box((0.0, 0.0, 0.44), (0.86, 0.20, 0.16), mat_idx=1)
         m.tube([(0.0, 0.0, 0.50), (0.08, 0.0, 1.55), (0.20, 0.0, 2.55), (0.08, 0.0, 3.36)], [0.16, 0.15, 0.12, 0.03], segs=4, mat_idx=0)
-        m.box((0.04, 0.0, 1.38), (0.10, 0.12, 1.34), mat_idx=2)
+        m.box((0.04, 0.0, 1.38), (0.08, 0.20, 1.34), mat_idx=2)
     return m
 
 
