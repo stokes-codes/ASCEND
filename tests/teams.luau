@@ -579,6 +579,30 @@ test("the room waits for a player who paid and is on the way", function()
     equal(g.tower.StateOf(g.players[1]), "Fighting")
     equal(#g.enemies.GetSnapshots(room) > 0, true)
 end)
+test("whoever paid and leaves on the way back, or never gets a body, leaves nobody lying there for good", function()
+    for _, isGone in { true, false } do
+        for _, offers in { true, false } do
+            local g = party({ revives = true })
+            g.start(2)
+            g.fall(1)
+            g.fall(2)
+            accepted(g.tower.Revive(g.players[1]))
+            g.revives = offers
+            g.play(0.5)
+            if isGone then
+                g.tower.HandlePlayerLeaving(g.players[1])
+            else
+                g.loadsAt[g.players[1]] = math.huge
+                g.play(20)
+            end
+            equal(g.last[g.players[2]].phase, "Defeat")
+            equal(g.last[g.players[2]].returnsAt ~= nil, offers, "a new countdown while a revive is on offer")
+            g.play(40)
+            equal(g.returned[g.players[2]], 1, "the other one is home")
+            equal(next(g.arenas), nil)
+        end
+    end
+end)
 test("the first one in the gate calls the others, who are taken along", function()
     local g = party()
     local room = g.start(2)

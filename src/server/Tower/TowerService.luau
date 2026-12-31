@@ -839,9 +839,12 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         remove(run, member)
         if #run.members == 0 then
             world.closeArena(run.encounterId)
-        elseif wasFighting then
-            takeAway(run, member)
-            if not settle(run) then
+        else
+            if wasFighting then
+                takeAway(run, member)
+            end
+            -- Also after somebody who was on the way back: the others may all be down.
+            if not settle(run) and wasFighting then
                 publishAll(run)
             end
         end
