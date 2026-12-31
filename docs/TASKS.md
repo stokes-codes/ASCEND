@@ -473,3 +473,13 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+## ART-12C — Cliffside Bastion lobby models
+
+Interim Art Director, covering Gemini. Joshua confirmed lobby C on 2026-12-31.
+Base is PR #204 `f3f8f9d`. Concept C anchors and `Bastion.luau` positions were
+kept. Gray blockout GLBs and `lobby_collisions.json` landed first, then the
+finished models. `python3 tests/check_art12c.py` passed. Blender 5.2.6
+eye-height renders exist for spawn north, both gates, the shop, and back to
+spawn. Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload. No merge,
+upload, or spend. See [ART12C_LOBBY_BASTION.md](art/ART12C_LOBBY_BASTION.md).

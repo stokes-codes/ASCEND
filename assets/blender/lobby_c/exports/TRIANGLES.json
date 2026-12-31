@@ -1,0 +1,274 @@
+{
+  "mode": "finished",
+  "assets": {
+    "terrace_floor": {
+      "triangles": 12,
+      "meshes": [
+        "terrace_floor_FloorStone"
+      ],
+      "materials": [
+        "FloorStone"
+      ]
+    },
+    "terrace_parapet": {
+      "triangles": 816,
+      "meshes": [
+        "terrace_parapet_WallStone",
+        "terrace_parapet_TrimStone"
+      ],
+      "materials": [
+        "WallStone",
+        "TrimStone"
+      ]
+    },
+    "tower_gatehouse": {
+      "triangles": 144,
+      "meshes": [
+        "tower_gatehouse_WallStone",
+        "tower_gatehouse_TrimStone",
+        "tower_gatehouse_Iron",
+        "tower_gatehouse_GlowWarm"
+      ],
+      "materials": [
+        "WallStone",
+        "TrimStone",
+        "Iron",
+        "GlowWarm"
+      ]
+    },
+    "limitless_observatory": {
+      "triangles": 160,
+      "meshes": [
+        "limitless_observatory_Obsidian",
+        "limitless_observatory_Iron",
+        "limitless_observatory_GlowCold"
+      ],
+      "materials": [
+        "Obsidian",
+        "Iron",
+        "GlowCold"
+      ]
+    },
+    "tower_bay_1": {
+      "triangles": 160,
+      "meshes": [
+        "tower_bay_1_FloorStone",
+        "tower_bay_1_TrimStone",
+        "tower_bay_1_GlowWarm"
+      ],
+      "materials": [
+        "FloorStone",
+        "TrimStone",
+        "GlowWarm"
+      ]
+    },
+    "tower_bay_2": {
+      "triangles": 256,
+      "meshes": [
+        "tower_bay_2_FloorStone",
+        "tower_bay_2_TrimStone",
+        "tower_bay_2_GlowWarm"
+      ],
+      "materials": [
+        "FloorStone",
+        "TrimStone",
+        "GlowWarm"
+      ]
+    },
+    "tower_bay_3": {
+      "triangles": 352,
+      "meshes": [
+        "tower_bay_3_FloorStone",
+        "tower_bay_3_TrimStone",
+        "tower_bay_3_GlowWarm"
+      ],
+      "materials": [
+        "FloorStone",
+        "TrimStone",
+        "GlowWarm"
+      ]
+    },
+    "tower_bay_4": {
+      "triangles": 448,
+      "meshes": [
+        "tower_bay_4_FloorStone",
+        "tower_bay_4_TrimStone",
+        "tower_bay_4_GlowWarm"
+      ],
+      "materials": [
+        "FloorStone",
+        "TrimStone",
+        "GlowWarm"
+      ]
+    },
+    "limitless_bay_1": {
+      "triangles": 120,
+      "meshes": [
+        "limitless_bay_1_Obsidian",
+        "limitless_bay_1_Iron",
+        "limitless_bay_1_GlowCold"
+      ],
+      "materials": [
+        "Obsidian",
+        "Iron",
+        "GlowCold"
+      ]
+    },
+    "limitless_bay_2": {
+      "triangles": 176,
+      "meshes": [
+        "limitless_bay_2_Obsidian",
+        "limitless_bay_2_Iron",
+        "limitless_bay_2_GlowCold"
+      ],
+      "materials": [
+        "Obsidian",
+        "Iron",
+        "GlowCold"
+      ]
+    },
+    "limitless_bay_3": {
+      "triangles": 232,
+      "meshes": [
+        "limitless_bay_3_Obsidian",
+        "limitless_bay_3_Iron",
+        "limitless_bay_3_GlowCold"
+      ],
+      "materials": [
+        "Obsidian",
+        "Iron",
+        "GlowCold"
+      ]
+    },
+    "limitless_bay_4": {
+      "triangles": 288,
+      "meshes": [
+        "limitless_bay_4_Obsidian",
+        "limitless_bay_4_Iron",
+        "limitless_bay_4_GlowCold"
+      ],
+      "materials": [
+        "Obsidian",
+        "Iron",
+        "GlowCold"
+      ]
+    },
+    "info_lectern": {
+      "triangles": 48,
+      "meshes": [
+        "info_lectern_Wood",
+        "info_lectern_TrimStone"
+      ],
+      "materials": [
+        "Wood",
+        "TrimStone"
+      ]
+    },
+    "info_stele": {
+      "triangles": 36,
+      "meshes": [
+        "info_stele_Obsidian",
+        "info_stele_Iron"
+      ],
+      "materials": [
+        "Obsidian",
+        "Iron"
+      ]
+    },
+    "shop_stall": {
+      "triangles": 96,
+      "meshes": [
+        "shop_stall_Wood",
+        "shop_stall_Cloth",
+        "shop_stall_WallStone",
+        "shop_stall_GlowWarm"
+      ],
+      "materials": [
+        "Wood",
+        "Cloth",
+        "WallStone",
+        "GlowWarm"
+      ]
+    },
+    "dummy_ring": {
+      "triangles": 272,
+      "meshes": [
+        "dummy_ring_Wood",
+        "dummy_ring_Iron"
+      ],
+      "materials": [
+        "Wood",
+        "Iron"
+      ]
+    },
+    "training_dummy": {
+      "triangles": 120,
+      "meshes": [
+        "training_dummy_Wood",
+        "training_dummy_Cloth"
+      ],
+      "materials": [
+        "Wood",
+        "Cloth"
+      ]
+    },
+    "knight_statue_a": {
+      "triangles": 48,
+      "meshes": [
+        "knight_statue_a_WallStone",
+        "knight_statue_a_TrimStone"
+      ],
+      "materials": [
+        "WallStone",
+        "TrimStone"
+      ]
+    },
+    "knight_statue_b": {
+      "triangles": 48,
+      "meshes": [
+        "knight_statue_b_WallStone",
+        "knight_statue_b_TrimStone"
+      ],
+      "materials": [
+        "WallStone",
+        "TrimStone"
+      ]
+    },
+    "knight_statue_c": {
+      "triangles": 48,
+      "meshes": [
+        "knight_statue_c_WallStone",
+        "knight_statue_c_TrimStone"
+      ],
+      "materials": [
+        "WallStone",
+        "TrimStone"
+      ]
+    },
+    "bell_arch": {
+      "triangles": 100,
+      "meshes": [
+        "bell_arch_Iron",
+        "bell_arch_WallStone"
+      ],
+      "materials": [
+        "Iron",
+        "WallStone"
+      ]
+    },
+    "vista_tower": {
+      "triangles": 96,
+      "meshes": [
+        "vista_tower_WallStone",
+        "vista_tower_TrimStone",
+        "vista_tower_GlowWarm"
+      ],
+      "materials": [
+        "WallStone",
+        "TrimStone",
+        "GlowWarm"
+      ]
+    }
+  },
+  "triangles": 4076
+}

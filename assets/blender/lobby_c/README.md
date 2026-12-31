@@ -1,6 +1,6 @@
 # ART-12 lobby C — Cliffside Bastion
 
-Gray blockout and finished GLBs for Joshua's lobby pick (concept C). North is `-Z`. 1 unit = 1 stud. Each asset origin sits on the floor at its placement in `lobby_layout.json`.
+Gray blockout GLBs live in `blockout/`. Finished GLBs live in `exports/`. Joshua picked concept C. North is `-Z`. 1 unit = 1 stud. Each asset origin sits on the floor at its placement in `lobby_layout.json`.
 
 This folder is not mapped by `default.project.json`. No Roblox upload is included.
 

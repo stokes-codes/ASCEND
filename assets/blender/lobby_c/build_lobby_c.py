@@ -307,17 +307,19 @@ def build_terrace_parapet(mode: str) -> list[Mesh]:
     trim = _mesh("terrace_parapet_trim", m["trim"])
     hw, hd = FLOOR_W * 0.5, FLOOR_D * 0.5
     # Walls sit on the floor edge, outer face beyond the terrace, closed corners.
-    add_box(wall, 0.0, WALL_H * 0.5, -(hd + WALL_T * 0.5), FLOOR_W + WALL_T * 2, WALL_H, WALL_T)
-    add_box(wall, 0.0, WALL_H * 0.5, hd + WALL_T * 0.5, FLOOR_W + WALL_T * 2, WALL_H, WALL_T)
-    add_box(wall, -(hw + WALL_T * 0.5), WALL_H * 0.5, 0.0, WALL_T, WALL_H, FLOOR_D)
-    add_box(wall, hw + WALL_T * 0.5, WALL_H * 0.5, 0.0, WALL_T, WALL_H, FLOOR_D)
+    wall_bottom, wall_top = -0.08, WALL_H
+    wall_cy, wall_sy = (wall_bottom + wall_top) * 0.5, wall_top - wall_bottom
+    add_box(wall, 0.0, wall_cy, -(hd + WALL_T * 0.5), FLOOR_W + WALL_T * 2, wall_sy, WALL_T)
+    add_box(wall, 0.0, wall_cy, hd + WALL_T * 0.5, FLOOR_W + WALL_T * 2, wall_sy, WALL_T)
+    add_box(wall, -(hw + WALL_T * 0.5), wall_cy, 0.0, WALL_T, wall_sy, FLOOR_D)
+    add_box(wall, hw + WALL_T * 0.5, wall_cy, 0.0, WALL_T, wall_sy, FLOOR_D)
     # Coping sits 0.06 above the wall top so faces are not coplanar.
     add_box(trim, 0.0, WALL_H + 0.28, -(hd + WALL_T * 0.5), FLOOR_W + WALL_T * 2 + 0.2, 0.44, WALL_T + 0.16)
     add_box(trim, 0.0, WALL_H + 0.28, hd + WALL_T * 0.5, FLOOR_W + WALL_T * 2 + 0.2, 0.44, WALL_T + 0.16)
     add_box(trim, -(hw + WALL_T * 0.5), WALL_H + 0.28, 0.0, WALL_T + 0.16, 0.44, FLOOR_D + 0.2)
     add_box(trim, hw + WALL_T * 0.5, WALL_H + 0.28, 0.0, WALL_T + 0.16, 0.44, FLOOR_D + 0.2)
     if mode == "finished":
-        merlon = _mesh("terrace_parapet_merlon", m["wall"])
+        merlon = _mesh("terrace_parapet_merlon", m["trim"])
         for x in range(-68, 69, 8):
             add_box(merlon, float(x), WALL_H + 1.15, -(hd + WALL_T * 0.5), 2.4, 1.3, WALL_T - 0.2)
             add_box(merlon, float(x), WALL_H + 1.15, hd + WALL_T * 0.5, 2.4, 1.3, WALL_T - 0.2)
@@ -339,10 +341,10 @@ def _gate_shell(mode: str, cold: bool) -> list[Mesh]:
     depth = 12.0
     jamb = 3.0
     # Left / right masses
-    add_box(wall, -(half + jamb * 0.5), 11.0, 0.0, jamb, 22.0, depth)
-    add_box(wall, half + jamb * 0.5, 11.0, 0.0, jamb, 22.0, depth)
+    add_box(wall, -(half + jamb * 0.5), 10.96, 0.0, jamb, 22.08, depth)
+    add_box(wall, half + jamb * 0.5, 10.96, 0.0, jamb, 22.08, depth)
     # Back wall behind the opening
-    add_box(wall, 0.0, 11.0, -(depth * 0.5 - 1.0), DOOR_W + jamb * 2, 22.0, 2.0)
+    add_box(wall, 0.0, 10.96, -(depth * 0.5 - 1.0), DOOR_W + jamb * 2, 22.08, 2.0)
     # Lintel above the opening, sitting on the jambs
     add_box(wall, 0.0, DOOR_H + 4.0, depth * 0.5 - 1.0, DOOR_W, 8.0, 2.0)
     # Trim proud of the opening, not coplanar with wall faces
@@ -357,8 +359,8 @@ def _gate_shell(mode: str, cold: bool) -> list[Mesh]:
         add_box(iron, 0.0, 22.2, 0.0, 8.0, 0.4, 8.0)
     else:
         # Gatehouse towers and chain bar
-        add_box(wall, -8.4, 13.0, 0.0, 4.4, 26.0, 8.0)
-        add_box(wall, 8.4, 13.0, 0.0, 4.4, 26.0, 8.0)
+        add_box(wall, -8.4, 12.96, 0.0, 4.4, 26.08, 8.0)
+        add_box(wall, 8.4, 12.96, 0.0, 4.4, 26.08, 8.0)
         add_box(iron, 0.0, 12.6, 5.4, 9.2, 0.28, 0.28)
         add_box(glow, -8.4, 20.4, 4.2, 0.7, 0.9, 0.7)
         add_box(glow, 8.4, 20.4, 4.2, 0.7, 0.9, 0.7)
@@ -384,14 +386,14 @@ def _bay(mode: str, count: int, cold: bool) -> list[Mesh]:
     pad = _mesh("bay_pad", m["obsidian"] if cold else m["floor"])
     post = _mesh("bay_post", m["iron"] if cold else m["trim"])
     glow = _mesh("bay_glow", m["glow_c"] if cold else m["glow_w"])
-    add_disc(pad, 0.0, 0.0, BAY_R, BAY_H, segs=16)
+    add_cylinder(pad, 0.0, 0.0, 0.0, BAY_R, BAY_H + 0.02, segs=16, y0=-0.02)
     # Count markers sit north of the pad so the 3.5-stud stand circle stays clear.
-    span = 1.5
+    span = 1.8
     start = -((count - 1) * span) * 0.5
     for i in range(count):
         x = start + i * span
         z = -(BAY_R + 1.15)
-        add_cylinder(post, x, 1.7, z, 0.38, 3.4, segs=8, y0=0.0)
+        add_cylinder(post, x, 1.7, z, 0.38, 3.48, segs=8, y0=-0.08)
         if cold:
             add_cylinder(glow, x, 3.85, z, 0.22, 0.9, segs=6, y0=3.4)
         else:
@@ -404,8 +406,8 @@ def build_info_lectern(mode: str) -> list[Mesh]:
     m = mats(mode)
     wood = _mesh("info_lectern_wood", m["wood"])
     trim = _mesh("info_lectern_trim", m["trim"])
-    add_box(wood, 0.0, 0.2, 0.0, 2.4, 0.4, 1.6)
-    add_box(wood, 0.0, 1.7, 0.0, 0.5, 2.6, 0.5)
+    add_box(wood, 0.0, 0.16, 0.0, 2.4, 0.48, 1.6)
+    add_box(wood, 0.0, 1.66, 0.0, 0.5, 2.68, 0.5)
     add_box(wood, 0.0, 3.15, 0.15, 2.6, 0.28, 1.5)
     add_box(trim, 0.0, 3.55, 0.55, 2.2, 1.5, 0.12)
     return [wood, trim]
@@ -415,8 +417,8 @@ def build_info_stele(mode: str) -> list[Mesh]:
     m = mats(mode)
     stone = _mesh("info_stele_stone", m["obsidian"])
     trim = _mesh("info_stele_trim", m["iron"])
-    add_box(stone, 0.0, 0.25, 0.0, 2.6, 0.5, 1.4)
-    add_box(stone, 0.0, 2.6, 0.0, 1.8, 4.2, 0.5)
+    add_box(stone, 0.0, 0.21, 0.0, 2.6, 0.58, 1.4)
+    add_box(stone, 0.0, 2.56, 0.0, 1.8, 4.28, 0.5)
     add_box(trim, 0.0, 2.7, 0.32, 1.4, 2.4, 0.1)
     return [stone, trim]
 
@@ -427,10 +429,10 @@ def build_shop_stall(mode: str) -> list[Mesh]:
     cloth = _mesh("shop_stall_cloth", m["cloth"])
     stone = _mesh("shop_stall_stone", m["wall"])
     glow = _mesh("shop_stall_glow", m["glow_w"])
-    add_box(stone, 0.0, 0.2, 0.0, 12.0, 0.4, 8.0)
-    add_box(wood, -5.4, 4.2, 0.0, 0.5, 8.0, 7.2)
-    add_box(wood, 0.0, 4.2, -3.5, 11.2, 8.0, 0.5)
-    add_box(wood, 0.0, 1.3, 2.4, 10.0, 1.8, 1.6)
+    add_box(stone, 0.0, 0.16, 0.0, 12.0, 0.48, 8.0)
+    add_box(wood, -5.4, 4.16, 0.0, 0.5, 8.08, 7.2)
+    add_box(wood, 0.0, 4.16, -3.5, 11.2, 8.08, 0.5)
+    add_box(wood, 0.0, 1.26, 2.4, 10.0, 1.88, 1.6)
     add_box(cloth, 0.0, 8.5, 0.2, 12.4, 0.18, 8.4)
     add_box(cloth, 0.0, 6.6, 4.05, 12.0, 3.4, 0.12)
     add_box(glow, 4.6, 3.4, 2.8, 0.4, 0.6, 0.4)
@@ -442,11 +444,11 @@ def build_dummy_ring(mode: str) -> list[Mesh]:
     m = mats(mode)
     floor = _mesh("dummy_ring_floor", m["wood"])
     iron = _mesh("dummy_ring_iron", m["iron"])
-    add_disc(floor, 0.0, 0.0, 8.0, RING_H, segs=20)
+    add_cylinder(floor, 0.0, 0.0, 0.0, 8.0, RING_H + 0.02, segs=20, y0=-0.02)
     for i in range(8):
         ang = i / 8 * math.tau
         x, z = math.cos(ang) * 7.4, math.sin(ang) * 7.4
-        add_cylinder(iron, x, 1.5, z, 0.18, 3.0, segs=6, y0=0.0)
+        add_cylinder(iron, x, 1.5, z, 0.18, 3.08, segs=6, y0=-0.08)
     return [floor, iron]
 
 
@@ -454,7 +456,7 @@ def build_training_dummy(mode: str) -> list[Mesh]:
     m = mats(mode)
     wood = _mesh("training_dummy_wood", m["wood"])
     cloth = _mesh("training_dummy_cloth", m["cloth"])
-    add_cylinder(wood, 0.0, 0.2, 0.0, 0.9, 0.4, segs=8, y0=0.0)
+    add_cylinder(wood, 0.0, 0.16, 0.0, 0.9, 0.48, segs=8, y0=-0.08)
     add_cylinder(wood, 0.0, 2.4, 0.0, 0.22, 4.0, segs=8, y0=0.4)
     add_box(wood, 0.0, 3.3, 0.0, 2.4, 0.28, 0.28)
     add_box(cloth, 0.0, 3.5, 0.0, 1.3, 2.2, 0.7)
@@ -466,8 +468,8 @@ def _statue(mode: str, variant: str) -> list[Mesh]:
     m = mats(mode)
     stone = _mesh(f"knight_statue_{variant}_stone", m["wall"])
     trim = _mesh(f"knight_statue_{variant}_trim", m["trim"])
-    add_box(stone, 0.0, 0.4, 0.0, 2.6, 0.8, 2.6)
-    add_box(stone, 0.0, 3.4, 0.0, 1.6, 5.2, 1.2)
+    add_box(stone, 0.0, 0.36, 0.0, 2.6, 0.88, 2.6)
+    add_box(stone, 0.0, 3.36, 0.0, 1.6, 5.28, 1.2)
     add_box(stone, 0.0, 6.5, 0.0, 1.1, 1.2, 1.1)
     if variant == "a":
         add_box(trim, 0.9, 4.4, 0.0, 0.28, 3.2, 0.28)
@@ -482,10 +484,10 @@ def build_bell_arch(mode: str) -> list[Mesh]:
     m = mats(mode)
     iron = _mesh("bell_arch_iron", m["iron"])
     stone = _mesh("bell_arch_stone", m["wall"])
-    add_box(stone, -3.2, 0.4, 0.0, 1.6, 0.8, 1.6)
-    add_box(stone, 3.2, 0.4, 0.0, 1.6, 0.8, 1.6)
-    add_box(iron, -3.2, 5.2, 0.0, 0.4, 8.8, 0.4)
-    add_box(iron, 3.2, 5.2, 0.0, 0.4, 8.8, 0.4)
+    add_box(stone, -3.2, 0.36, 0.0, 1.6, 0.88, 1.6)
+    add_box(stone, 3.2, 0.36, 0.0, 1.6, 0.88, 1.6)
+    add_box(iron, -3.2, 5.16, 0.0, 0.4, 8.88, 0.4)
+    add_box(iron, 3.2, 5.16, 0.0, 0.4, 8.88, 0.4)
     add_box(iron, 0.0, 9.8, 0.0, 6.8, 0.4, 0.4)
     add_cylinder(iron, 0.0, 8.4, 0.0, 0.7, 1.4, segs=10, y0=7.7)
     return [iron, stone]
@@ -496,9 +498,9 @@ def build_vista_tower(mode: str) -> list[Mesh]:
     wall = _mesh("vista_tower_wall", m["wall"])
     trim = _mesh("vista_tower_trim", m["trim"])
     glow = _mesh("vista_tower_glow", m["glow_w"])
-    add_box(wall, 0.0, 18.0, 0.0, 18.0, 36.0, 18.0)
-    add_box(wall, -10.0, 14.0, 2.0, 8.0, 28.0, 8.0)
-    add_box(wall, 10.0, 16.0, -2.0, 7.0, 32.0, 7.0)
+    add_box(wall, 0.0, 17.96, 0.0, 18.0, 36.08, 18.0)
+    add_box(wall, -10.0, 13.96, 2.0, 8.0, 28.08, 8.0)
+    add_box(wall, 10.0, 15.96, -2.0, 7.0, 32.08, 7.0)
     add_box(trim, 0.0, 37.0, 0.0, 20.0, 2.0, 20.0)
     add_box(wall, 0.0, 46.0, 0.0, 8.0, 16.0, 8.0)
     add_box(glow, 0.0, 28.0, 9.2, 1.4, 2.2, 0.3)
