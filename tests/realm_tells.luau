@@ -4,6 +4,7 @@ local BossTells = require("../src/client/Effects/BossTells") :: any
 local BossTuning = require("../src/server/Enemies/BossTuning") :: any
 local BodyPlans = require("../src/server/Enemies/BodyPlans") :: any
 local Fallen = require("../src/server/Enemies/FallenTuning") :: any
+local MotionMath = require("../src/client/Effects/MotionMath") :: any
 local RealmTells = require("../src/client/Effects/RealmTells") :: any
 local Reach = require("../src/server/Enemies/Reach") :: any
 local Shattered = require("../src/server/Enemies/ShatteredTuning") :: any
@@ -96,4 +97,15 @@ for _, realm in { Shattered, Fallen } do
         end
     end
 end
+
+-- A ring that goes after a runner (14 studs a second) is drawn where it is, however slow the screen.
+for _, rate in { 15, 20, 30, 60, 144, 240 } do
+    local ring, drawn = 0, 0
+    for _ = 1, rate do
+        ring += 14 / rate
+        drawn += (ring - drawn) * MotionMath.follow(1 / rate)
+    end
+    check(ring - drawn < 0.55, `{rate} frames a second: {ring - drawn} studs behind`)
+end
+check(MotionMath.follow(0) == 0 and MotionMath.follow(10) <= 1, "overshoots")
 print(`Realm tells checks passed ({count})`)

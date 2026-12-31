@@ -26,8 +26,6 @@ local DUST = ColorSequence.new(Color3.fromRGB(118, 108, 126), Color3.fromRGB(60,
 local LEAVES = 2.2
 -- The server takes a ring away as it goes off. Its message can be a little ahead of this clock.
 local EARLY = 0.15
--- How much of its way a ring that follows somebody catches up in a frame.
-local FOLLOWS = 0.35
 local HIDDEN = { Tell = true, TellOutline = true, TellRing = true, TellScar = true, TellBolt = true, TellBurst = true }
 
 type Act = {
@@ -738,7 +736,7 @@ local function watchEnemy(model: Model, now: number)
     end
 end
 
-local function watchRing(face: BasePart, now: number)
+local function watchRing(face: BasePart, now: number, deltaTime: number)
     local act = rings[face]
     if not act then
         local radius = face.Size.Y / 2
@@ -755,7 +753,7 @@ local function watchRing(face: BasePart, now: number)
     if not act.struck then
         -- Some rings go where the player goes. The server moves them in steps, this makes a line of it.
         if (face.Position - act.frame.Position).Magnitude > 0.02 then
-            act.frame = CFrame.new(act.frame.Position:Lerp(face.Position, FOLLOWS))
+            act.frame = CFrame.new(act.frame.Position:Lerp(face.Position, MotionMath.follow(deltaTime)))
         end
         local part = TellTiming.fill(now - act.startedAt, act.seconds)
         if part >= 1 then
@@ -847,7 +845,7 @@ local function isFighting(folder: Instance?): boolean
     return false
 end
 
-local function step()
+local function step(deltaTime: number)
     local folder = Workspace:FindFirstChild("Enemies")
     local now = Workspace:GetServerTimeNow()
     for model, watch in watched do
@@ -894,7 +892,7 @@ local function step()
         elseif child:IsA("BasePart") and HIDDEN[child.Name] then
             child.LocalTransparencyModifier = 1
             if child.Name == "TellRing" or child.Name == "TellScar" then
-                watchRing(child, now)
+                watchRing(child, now, deltaTime)
             elseif child.Name == "TellBolt" then
                 local shot = shots[child] or newShot(child, now)
                 shots[child] = shot
