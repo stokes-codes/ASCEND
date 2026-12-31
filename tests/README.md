@@ -38,6 +38,7 @@ luau tests/random_fights.luau
 luau tests/random_server.luau
 luau tests/random_waves.luau
 luau tests/random_places.luau
+luau tests/random_purchases.luau
 luau tests/random_screens.luau
 luau tests/model_queue.luau
 luau tests/room_dress.luau
@@ -118,7 +119,7 @@ luau-analyze src/client/Audio/*.luau tests/audio.luau
 luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/floor_pressure.luau tests/enemy_bodies.luau
 luau-analyze src/shared/Places.luau src/server/Places/*.luau tests/places.luau
 luau-analyze src/server/Limitless/*.luau tests/limitless_waves.luau tests/limitless.luau tests/wave_panel.luau
-luau-analyze src/server/Tower/*.luau src/shared/Modes.luau src/shared/Store.luau src/server/Store/StoreService.luau tests/store.luau tests/mode_screen.luau tests/travel_screen.luau tests/random_places.luau tests/lobby.luau src/shared/Bastion.luau src/client/Effects/BayStep.luau tests/bastion.luau tests/random_fights.luau tests/random_server.luau tests/random_waves.luau tests/random_screens.luau tests/model_queue.luau tests/tower_service.luau tests/teams.luau tests/hall.luau tests/bystanders.luau tests/revives.luau tests/team_panel.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
+luau-analyze src/server/Tower/*.luau src/shared/Modes.luau src/shared/Store.luau src/server/Store/StoreService.luau tests/store.luau tests/mode_screen.luau tests/travel_screen.luau tests/random_places.luau tests/random_purchases.luau tests/lobby.luau src/shared/Bastion.luau src/client/Effects/BayStep.luau tests/bastion.luau tests/random_fights.luau tests/random_server.luau tests/random_waves.luau tests/random_screens.luau tests/model_queue.luau tests/tower_service.luau tests/teams.luau tests/hall.luau tests/bystanders.luau tests/revives.luau tests/team_panel.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
