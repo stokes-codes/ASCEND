@@ -376,18 +376,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     Theme.styleLabel(floorLabel, 20, "ivory", true)
     Theme.liftLabel(floorLabel)
 
-    local runPanel =
-        createPanel(gui, "Run", UDim2.fromScale(0.22, 0.05), UDim2.fromScale(0.5, 0.02), Vector2.new(0.5, 0))
-    runPanel.Visible = false
-    local runConstraint = Instance.new("UISizeConstraint")
-    runConstraint.MaxSize = Vector2.new(220, 40)
-    runConstraint.Parent = runPanel
-    local runLabel = createText(runPanel, "RunLabel", Theme.copy.sanctuary, 16)
-    runLabel.Position = UDim2.fromScale(0.06, 0.18)
-    runLabel.Size = UDim2.fromScale(0.88, 0.64)
-    runLabel.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.styleLabel(runLabel, 16, "ivory", true)
-
     -- The boss bar, a thin strip under the floor name. The panel it replaces grew over the middle of the fight.
     local enemyPanel = Instance.new("Frame")
     enemyPanel.Name = "Enemies"
@@ -395,8 +383,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     enemyPanel.AutomaticSize = Enum.AutomaticSize.None
     enemyPanel.Visible = false
     enemyPanel.Parent = gui
-    local enemiesTitle = createText(enemyPanel, "Title", Theme.foeTitle(0), 14)
-    enemiesTitle.Visible = false
     local bossTrack, bossFill, bossValue =
         createBar(enemyPanel, "BossBar", "BossFill", 0, "crimson", "crimsonDeep", "crimsonSheen", nil)
     bossTrack.Position = UDim2.fromScale(0, 0)
@@ -474,10 +460,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         picture.image.ZIndex = 3
         picture.image.Position = UDim2.fromOffset(2, 2)
         pictures[actionId] = picture
-        local nameLabel = createText(button, "ActionName", Theme.actionNames[actionId], 10, UDim2.fromScale(0, 0.54))
-        nameLabel.Size = UDim2.fromScale(1, 0.22)
-        nameLabel.TextXAlignment = Enum.TextXAlignment.Center
-        nameLabel.Visible = false
         local keyPill = Instance.new("Frame")
         keyPill.Name = "KeybindPill"
         keyPill.AnchorPoint = Vector2.new(0.5, 1)
@@ -533,13 +515,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         actionSweeps[actionId] = sweep
         actionCooldownLabels[actionId] = cooldownLabel
     end
-
-    local flags = createPanel(gui, "Flags", UDim2.fromScale(0.16, 0.1), UDim2.fromScale(0.98, 0.98), Vector2.new(1, 1))
-    flags.Visible = false
-    local flagsLabel = createText(flags, "FlagsLabel", "", 13, UDim2.fromOffset(12, 12))
-    flagsLabel.Size = UDim2.new(1, -24, 0, 50)
-    flagsLabel.TextXAlignment = Enum.TextXAlignment.Center
-    flagsLabel.Visible = false
 
     local reject =
         createPanel(gui, "Reject", UDim2.fromScale(0.24, 0.05), UDim2.fromScale(0.5, 0.08), Vector2.new(0.5, 0))
@@ -860,13 +835,11 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
         end
         table.clear(enemyBars)
-        enemiesTitle.Text = Theme.foeTitle(0)
     end
 
-    local function refreshEnemyFallback(_enemies: { EnemySnapshot })
+    local function refreshEnemyFallback()
         local inCombat = latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
         enemyPanel.Visible = inCombat and bossLabel.Visible
-        enemiesTitle.Visible = false
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -1083,9 +1056,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         hideVictoryCinematic()
         actions.Visible = false
         enemyPanel.Visible = false
-        flags.Visible = false
         Theme.hidePanelNow(reject)
-        runPanel.Visible = false
         floorChip.Visible = true
         floorLabel.Text = if isInRoom("Lobby") then Theme.copy.lobby else Theme.floorChipText(nil)
         progress.Visible = true
@@ -1125,8 +1096,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end
         actions.Visible = true
         enemyPanel.Visible = false
-        flags.Visible = false
-        runPanel.Visible = false
         floorChip.Visible = latestRun == nil or latestRun.floor >= 1
         progress.Visible = true
         vitals.Visible = true
@@ -1235,8 +1204,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             place(reject, if enemyPanel.Visible then bossRows.message else layout.reject)
         end
         placeMessage()
-        place(runPanel, layout.run, Vector2.new(0, 0))
-        runPanel.AnchorPoint = Vector2.new(0, 0)
         place(enemyPanel, bossRows.boss)
         place(sanctuary, layout.sanctuary)
         entry.resize(layout.sanctuary.w, layout.sanctuary.h)
@@ -1513,8 +1480,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         refreshSanctuaryChrome()
         vitals.Visible = latestRun == nil or latestRun.phase ~= "Defeat"
 
-        flags.Visible = false
-
         if UIState.isVictoryRecoveryState(victoryRecoveryAsked, victoryRecoveryRevisionAtAsk, state.revision) then
             victoryRecoveryGotState = true
             victoryRecoveryStateAt = os.clock()
@@ -1628,18 +1593,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         floorLabel.Text = Theme.floorChipText(run.floor)
         -- Limitless has no floor and shows its wave there (UI/WavePanel).
         floorChip.Visible = (run.phase == "Combat" or run.phase == "Boss") and run.floor >= 1
-        if run.phase == "Boss" then
-            runLabel.Text = "Floor " .. tostring(run.floor) .. "  ·  Boss"
-        elseif run.phase == "Combat" then
-            runLabel.Text = "Floor " .. tostring(run.floor)
-        elseif run.phase == "Cleared" then
-            runLabel.Text = Theme.copy.floorClear
-        elseif run.phase == "Defeat" then
-            runLabel.Text = Theme.copy.fallen
-        else
-            runLabel.Text = Theme.copy.conquest
-        end
-
         if run.phase == "Cleared" or run.phase == "Defeat" or run.phase == "Conquest" then
             if run.phase == "Cleared" then
                 resultLabel.Text = Theme.copy.floorClear
@@ -1718,7 +1671,6 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             refreshSanctuaryChrome()
             actions.Visible = false
             enemyPanel.Visible = false
-            flags.Visible = false
             clearEnemyBars()
             if run.phase == "Defeat" then
                 task.delay(2, function()
@@ -1800,7 +1752,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                 enemyBars[enemyId] = nil
             end
         end
-        refreshEnemyFallback(run.enemies)
+        refreshEnemyFallback()
     end
 
     function self.init()
@@ -2219,7 +2171,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                             end
                         end
                     end
-                    refreshEnemyFallback(run.enemies)
+                    refreshEnemyFallback()
                 end
                 if run ~= nil and run.phase == "Cleared" then
                     if not victoryLapsed and not resultPanel.Visible and spoilsMayShow() then

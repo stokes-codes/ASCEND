@@ -120,14 +120,14 @@ assert "Theme.tellCue" in theme
 assert "enemyDisplayName" in theme
 assert "flame.Activated:Connect" in ui
 assert "refreshEnemyFallback" in ui
-assert "Theme.foeTitle" in ui
+assert '"ActionName"' not in ui and "enemiesTitle" not in ui
 assert "actions.BackgroundTransparency = 1" in ui
 assert "actionsConstraint.MaxSize = Vector2.new(340, 64)" in ui
-assert "flags.Visible = false" in ui
+assert '"FlagsLabel"' not in ui
 assert "paintStun(state.isStunned)" in ui
 assert "enemyPanel.Visible = inCombat and bossLabel.Visible" in ui
 assert 'parent.Name == "CombatTell"' not in ui
-assert "runPanel.Visible = false" in ui
+assert '"RunLabel"' not in ui
 assert "CooldownRadial" in ui
 assert 'shopPlus.Name = "ShopPlus"' in ui
 assert 'shopPanel.Name = "Shop"' not in ui
@@ -179,7 +179,7 @@ assert "function Theme.hudLayout" in theme
 assert "function Theme.rectsOverlap" in theme
 assert "function Theme.rectInside" in theme
 assert "Choose Flame" in theme
-assert "Enter the tower" in theme
+assert "playButton.Text = Theme.copy.play" in ui
 
 # Click, open, and shrink-close motion stay on the client UI helpers.
 assert "function Theme.bindClickMotion" in theme

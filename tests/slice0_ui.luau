@@ -169,7 +169,6 @@ local function assertLayoutFits(width: number, height: number)
         "progress",
         "floor",
         "vitals",
-        "run",
         "enemies",
         "sanctuary",
         "shop",
@@ -222,7 +221,7 @@ assertLayoutFits(390, 844)
 local skipWidth, skipHeight = Theme.skipMinSize()
 assert(skipWidth >= 48 and skipHeight >= 48)
 assert(Theme.copy.chooseFlame == "Choose Flame")
-assert(Theme.copy.enterTower == "Enter the tower")
+assert(Theme.copy.play == "Play")
 assert(Theme.copy.sanctuary == "Sanctuary")
 assert(Theme.isDeveloperFacingCopy("Snapshot ready"))
 assert(Theme.isDeveloperFacingCopy("Waiting for snapshot"))
@@ -235,7 +234,6 @@ assert(Theme.getTweenService() == nil)
 assert(Theme.keybinds.Basic == "LMB")
 assert(Theme.controllerKeybinds.Basic == "R2")
 assert(Theme.actionNames.Skill1 == "Sweep")
-assert(Theme.foeTitle(2) == "Foes 2")
 assert(Theme.tellCue("StalkerRecover", false) == "[PUNISH WINDOW]")
 assert(Theme.tellCue("StalkerRecover", true) == "[PUNISH]")
 assert(Theme.tellCue("StalkerSwipe", true) == "[!]")
@@ -252,18 +250,14 @@ assert(Theme.enemyDisplayName("AshCantor") == "Ash Cantor" and Theme.enemyDispla
 assert(Theme.enemyDisplayName("HollowSentinel") == "Hollow Sentinel" and Theme.enemyDisplayName("") == "Foe")
 assert(Theme.fallbackEnemyLabel("HollowStalker", 2, "30", "60") == "Hollow Stalker 2  30/60")
 assert(Theme.needsEnemyFallback(0, 0) == false)
-assert(Theme.actionGlyphs.Basic == "*")
 assert(Theme.actionIconKinds.Basic == "sword")
 assert(Theme.actionIconKinds.Dodge == "dash")
 assert(Theme.actionIconKinds.Parry == "ring")
 assert(Theme.actionIconKinds.Block == "shield")
 assert(Theme.actionIconKinds.Skill1 == "cross")
-assert(Theme.actionGlyphs.Parry == "O")
-assert(Theme.actionGlyphs.Block == "#")
 assert(Theme.shopTabsTop(260) >= 64)
 assert(Theme.shopTabsTop(460) >= 64)
 assert(Theme.shopBodyTop(260) > Theme.shopTabsTop(260))
-assert(Theme.powerGlyphs.Lightning == "/")
 
 -- Click and panel motion helpers stay engine-free and keep rest/press scales readable.
 assert(Theme.clickPressScale() < Theme.clickRestScale())
@@ -277,22 +271,25 @@ local closeMinW, closeMinH = Theme.closeButtonMinSize()
 assert(closeMinW >= 48 and closeMinH >= 48)
 
 -- Rapid open/close must ignore stale completions so a panel never sticks hidden or half-scaled.
+local function checkVisiblePhase(panel: Theme.PanelMotionState, phase: Theme.PanelMotionPhase, message: string?)
+    assert(panel.visible and panel.phase == phase, message or phase)
+end
 local motion = Theme.createPanelMotion(false)
 assert(Theme.panelMotionIsHidden(motion))
 motion = Theme.requestPanelOpen(motion)
 local firstOpen = motion.generation
-assert(motion.visible and motion.phase == "opening")
+checkVisiblePhase(motion, "opening")
 motion = Theme.requestPanelClose(motion)
 local firstClose = motion.generation
 assert(firstClose ~= firstOpen)
-assert(motion.visible and motion.phase == "closing")
+checkVisiblePhase(motion, "closing")
 motion = Theme.completePanelMotion(motion, firstOpen, "opening")
-assert(motion.visible and motion.phase == "closing", "stale open must not settle during close")
+checkVisiblePhase(motion, "closing", "stale open must not settle during close")
 motion = Theme.requestPanelOpen(motion)
 local secondOpen = motion.generation
-assert(motion.visible and motion.phase == "opening")
+checkVisiblePhase(motion, "opening")
 motion = Theme.completePanelMotion(motion, firstClose, "closing")
-assert(motion.visible and motion.phase == "opening", "stale close must not hide a reopened panel")
+checkVisiblePhase(motion, "opening", "stale close must not hide a reopened panel")
 assert(motion.scale == Theme.panelOpenFromScale())
 motion = Theme.completePanelMotion(motion, secondOpen, "opening")
 assert(motion.visible and motion.phase == "open" and motion.scale == Theme.panelRestScale())

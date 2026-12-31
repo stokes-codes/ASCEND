@@ -15,7 +15,6 @@ local PALETTE_RGB = table.freeze({
 	slate = table.freeze({ 46, 41, 56 }),
 	lifted = table.freeze({ 68, 61, 82 }),
 	panel = table.freeze({ 18, 16, 20 }),
-	panelRaised = table.freeze({ 32, 28, 36 }),
 	gold = table.freeze({ 206, 168, 78 }),
 	ember = table.freeze({ 240, 110, 46 }),
 	emberHot = table.freeze({ 255, 146, 82 }),
@@ -38,7 +37,6 @@ local PALETTE_RGB = table.freeze({
 	silver = table.freeze({ 182, 176, 190 }),
 	silverDeep = table.freeze({ 92, 96, 108 }),
 	inset = table.freeze({ 12, 11, 14 }),
-	bevel = table.freeze({ 210, 214, 220 }),
 	-- Defeat-screen tokens stay intact for DefeatScreen.luau.
 	void = table.freeze({ 12, 6, 20 }),
 	violetDeep = table.freeze({ 38, 15, 68 }),
@@ -54,12 +52,8 @@ local PALETTE_RGB = table.freeze({
 Theme.paletteRgb = PALETTE_RGB
 
 Theme.copy = table.freeze({
-	awakening = "The Sanctuary stirs...",
 	chooseFlame = "Choose Flame",
-	chooseStarter = "Choose a starter power",
 	flameSelected = "Flame bound",
-	starter = "Starter",
-	enterTower = "Enter the tower",
 	sanctuary = "Sanctuary",
 	floorClear = "Floor Cleared",
 	fallen = "You fell",
@@ -69,24 +63,13 @@ Theme.copy = table.freeze({
 	gateOpen = "The way up is open",
 	rewardsSettling = "Spoils settling...",
 	levelUp = "Level up",
-	locked = "Locked",
 	flameTitle = "Flame",
-	flameBody = "Area damage. Sweep and burn.",
-	lightningTitle = "Lightning",
-	lightningBody = "Dodge through attacks in the Lightning trial.",
-	frostTitle = "Frost",
-	frostBody = "Parry attacks in the Frost trial.",
-	enemies = "Foes",
 	skip = "Skip",
 	shop = "Shop",
-	menu = "Menu",
 	play = "Play",
 	lobby = "Lobby",
 	floorPrefix = "Floor",
-	coins = "Coins",
 	level = "Level",
-	buyCoinsTitle = "Buy Coins",
-	previewOnly = "Preview only. Purchases stay server-owned and are not wired.",
 })
 
 -- Not frozen: SettingsController writes the keys the player chose in here, and every hint reads them from here.
@@ -123,14 +106,6 @@ Theme.actionNames = table.freeze({
 	Ultimate = "Ultimate",
 } :: { [string]: string })
 
-Theme.actionGlyphs = table.freeze({
-	Basic = "*",
-	Dodge = ">",
-	Parry = "O",
-	Block = "#",
-	Skill1 = "+",
-} :: { [string]: string })
-
 Theme.actionIconKinds = table.freeze({
 	Basic = "sword",
 	Dodge = "dash",
@@ -142,12 +117,6 @@ Theme.actionIconKinds = table.freeze({
 	Ultimate = "crown",
 } :: { [string]: string })
 
-Theme.powerGlyphs = table.freeze({
-	Flame = "*",
-	Lightning = "/",
-	Frost = "+",
-} :: { [string]: string })
-
 local DEVELOPER_STRINGS = table.freeze({
 	"Enter tower  |  StartRun Solo",
 	"Snapshot ready",
@@ -155,10 +124,6 @@ local DEVELOPER_STRINGS = table.freeze({
 	"READY",
 	"No active tell",
 })
-
-function Theme.developerFacingStrings(): { string }
-	return DEVELOPER_STRINGS
-end
 
 function Theme.isDeveloperFacingCopy(text: string): boolean
 	for _, banned in ipairs(DEVELOPER_STRINGS) do
@@ -441,8 +406,6 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		end
 	end
 
-	local runW = floorW
-	local runH = floorH
 	local bossW = math.min(if compact then 240 else 360, math.floor(viewW * 0.42))
 	local bossH = if compact then 28 else 36
 	local bossY = floorY + floorH + 4
@@ -494,7 +457,6 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		floor = { x = floorX, y = floorY, w = floorW, h = floorH },
 		reject = { x = rejectX, y = rejectY, w = rejectW, h = rejectH },
 		vitals = { x = vitalsX, y = vitalsY, w = vitalsW, h = vitalsH },
-		run = { x = floorX, y = floorY, w = runW, h = runH },
 		enemies = { x = math.floor((viewW - bossW) / 2), y = bossY, w = bossW, h = bossH },
 		sanctuary = { x = math.floor((viewW - sanctW) / 2), y = sanctY, w = sanctW, h = sanctH },
 		shop = { x = math.floor((viewW - shopW) / 2), y = shopY, w = shopW, h = shopH },
@@ -805,13 +767,6 @@ function Theme.tellCue(tellId: string, narrow: boolean): string
 		return if narrow then "[PUNISH]" else "[PUNISH WINDOW]"
 	end
 	return "[!]"
-end
-
-function Theme.foeTitle(count: number): string
-	if type(count) ~= "number" or count ~= count then
-		return "Foes 0"
-	end
-	return "Foes " .. tostring(math.max(0, math.floor(count)))
 end
 
 function Theme.inputKind(lastInputName: string): string
@@ -1176,38 +1131,6 @@ function Theme.applyStroke(parent: Instance, colorName: string, thickness: numbe
 	stroke.Thickness = thickness
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = parent
-end
-
-function Theme.applyPadding(parent: Instance, pixels: number)
-	if not Theme.hasRobloxVisuals() then
-		return
-	end
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, pixels)
-	padding.PaddingBottom = UDim.new(0, pixels)
-	padding.PaddingLeft = UDim.new(0, pixels)
-	padding.PaddingRight = UDim.new(0, pixels)
-	padding.Parent = parent
-end
-
-function Theme.applyVerticalGradient(parent: Instance, topName: string, bottomName: string)
-	if not Theme.hasRobloxVisuals() then
-		return
-	end
-	local top = Theme.color(topName)
-	local bottom = Theme.color(bottomName)
-	if top == nil or bottom == nil then
-		return
-	end
-	for _, child in ipairs(parent:GetChildren()) do
-		if child:IsA("UIGradient") then
-			child:Destroy()
-		end
-	end
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	gradient.Color = ColorSequence.new(top, bottom)
-	gradient.Parent = parent
 end
 
 -- The carved letters need room, so a small title is set in the plain face.
@@ -2026,10 +1949,6 @@ function Theme.playTabSwap(panel: any)
 	end
 	scale.Scale = 0.96
 	Theme.tween(scale, 0.14, { Scale = Theme.panelRestScale() })
-end
-
-function Theme.playEntrance(panel: any)
-	Theme.playPanelOpen(panel)
 end
 
 function Theme.playPulse(target: any)

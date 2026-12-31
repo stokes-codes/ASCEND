@@ -528,3 +528,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - Updated team cards to account for shared bosses, clarified that level 5 starts power trials and added Iceguard's four-second window. Power cards follow the input device and current key labels. No tuning, victory or defeat changes.
 - Added player_text comparisons for mode sizes, chest and weapon prices, armor effects, weapon sharpness, earned looks, trial progress, skill descriptions and key labels. All 132 documented Luau/Python test, analysis and compile commands passed, plus Rojo build, sourcemap and both Luau solver checks on the changed modules and test.
 - Static review cannot verify every runtime string. Studio pending for mixed-input switching on the open Powers tab, rebinding, small-screen wrapping, live shop prices, revive offers and team countdowns.
+
+### C18 unused code review — Original Astra
+
+- Removed permanently hidden run, flag, enemy title and action name widgets, their update paths, unused theme helpers, legacy glyphs, two palette entries and 15 unused copy entries. Updated checks to follow the live Play button and icons. Kept the panel motion assertions in a typed helper so Luau checks each phase independently.
+- Left staged wiring, reward integration, WorldPresentation, externally observable attributes and fallback shop paths intact. All 16 named remote events had client references. Static searches cannot rule out external or dynamic consumers.
+- Passed 132 documented test/analysis/compile commands, Rojo build and sourcemap, both Luau solvers on the changed modules and UI test, and whitespace. Studio pending for HUD layout, floor and boss labels, cooldowns and stun indicators.
