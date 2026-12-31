@@ -16,6 +16,8 @@ export type Dependencies = {
     network: Folder,
     stateOf: (Player) -> string?,
     revive: (Player) -> { ok: boolean },
+    -- Nothing hurts the player for the first seconds of being back.
+    protect: (Player, number) -> (),
     hold: (Player) -> (),
 }
 
@@ -29,7 +31,13 @@ local function create(deps: Dependencies)
         product = product,
         isFree = isFree,
         stateOf = deps.stateOf,
-        revive = deps.revive,
+        revive = function(player: Player): { ok: boolean }
+            local result = deps.revive(player)
+            if result.ok then
+                deps.protect(player, Tuning.safeSeconds)
+            end
+            return result
+        end,
         hold = deps.hold,
         prompt = function(player: Player, id: number)
             MarketplaceService:PromptProductPurchase(player, id)

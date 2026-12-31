@@ -31,7 +31,7 @@ local BEHIND = vector.create(0, 0, 5)
 local function arena(options: any?): any
     local a: any = {
         now = 100, ping = if options and options.ping then options.ping else 0, player = { name = "Ada" },
-        pose = { position = vector.zero, facing = FORWARD }, enemies = {}, order = {}, staggers = {}, dashes = {}, origins = {},
+        pose = { position = vector.zero, facing = FORWARD }, enemies = {}, order = {}, staggers = {}, dashes = {}, origins = {}, safe = {},
         speeds = {}, spawns = 0, defeats = {}, goneCalls = 0, onDamage = function() end, onDefeat = function() end,
     }
     local world = {
@@ -45,6 +45,7 @@ local function arena(options: any?): any
         spawnCharacter = function(_player: any) a.spawns += 1 end,
         getLevel = if options and options.level then function(_player: any) return options.level end else nil,
         getBoost = if options and options.boost then function(_player: any) return options.boost end else nil,
+        onSafe = function(_player: any, seconds: number) table.insert(a.safe, seconds) end,
     }
     local enemies = {
         getTargets = function(encounterId: string)
@@ -761,6 +762,29 @@ test("a player whose level is not known yet starts like the first level", functi
     options.level = nil
     a.service.SpawnPlayer(a.player)
     equal(a.state().maxMana, 50)
+end)
+
+test("whoever got up again is safe for a moment, counted from being back in the fight", function()
+    local a = arena()
+    a.service.SpawnPlayer(a.player)
+    a.service.Protect(a.player, 3)
+    -- The new body takes its time to load.
+    a.run(a.now + 5)
+    equal(#a.safe, 0)
+    equal(a.service.JoinEncounter(a.player, "run1").ok, true)
+    equal(a.safe[1], 3)
+    local back = a.now
+    a.run(back + 2.9)
+    a.service.ApplyIncomingDamage(a.player, 30, "stalker")
+    a.run(back + 3.1)
+    near(a.state().health, 100)
+    a.service.ApplyIncomingDamage(a.player, 30, "stalker")
+    a.run(back + 3.5)
+    near(a.state().health, 70)
+    -- Once for each time they get up.
+    a.service.UnbindEncounter(a.player, "run1")
+    a.service.BindEncounter(a.player, "run2")
+    equal(#a.safe, 1)
 end)
 
 if #failures > 0 then

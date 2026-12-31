@@ -87,6 +87,7 @@ local function create(deps: Dependencies)
             Revive = deps.Revive, network = deps.network,
             stateOf = function(player) return tower.stateOf(player) end,
             revive = function(player) return { ok = tower.revive(player).ok } end,
+            protect = combat.protect,
             hold = function(player) tower.holdRevive(player) end,
         })
     end

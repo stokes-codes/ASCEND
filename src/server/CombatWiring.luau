@@ -162,6 +162,7 @@ local function create(deps: Dependencies)
         isLoading = runtime.isLoading,
         join = runtime.join,
         mend = runtime.mend,
+        protect = runtime.protect,
         holdVictoryCharacter = runtime.holdVictoryCharacter,
         publish = publish,
         disconnectNetwork = disconnectNetwork,

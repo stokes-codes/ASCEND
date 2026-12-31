@@ -29,6 +29,8 @@ export type World = {
     getBasicChill: ((player: Player) -> number)?,
     -- A dodge or parry of this player stopped an attack.
     onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?,
+    -- This player is back in the fight, and nothing hurts them for so long.
+    onSafe: ((player: Player, seconds: number) -> ())?,
 }
 -- `blade` is what is left of a dull sword. Skills do not use it.
 export type Boost = { dealt: number, taken: number, blade: number? }
@@ -71,6 +73,8 @@ type Record = {
     encounterId: string?,
     -- Whether an action was accepted since the encounter was bound.
     hasActed: boolean?,
+    -- How long nothing hurts the player once they are in the next fight.
+    safeSeconds: number?,
     attack: Attack?,
     burns: { [string]: Burning },
     hits: { PendingHit },
@@ -619,6 +623,14 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         record.hasActed = nil
         followLevel(player, record)
         PlayerCombat.refill(record.state)
+        local safeSeconds = record.safeSeconds
+        if safeSeconds then
+            record.safeSeconds = nil
+            PlayerCombat.protect(record.state, world.now() + safeSeconds)
+            if world.onSafe then
+                world.onSafe(player, safeSeconds)
+            end
+        end
         return { ok = true }
     end
 
@@ -629,6 +641,14 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     -- Internal. Teammates may be in there already.
     function service.JoinEncounter(player: Player, encounterId: string): Result
         return join(player, encounterId, false)
+    end
+
+    -- Internal. For a player who was got up again: their body still has to load, so the time starts in the fight.
+    function service.Protect(player: Player, seconds: number)
+        local record = records[player]
+        if record then
+            record.safeSeconds = seconds
+        end
     end
 
     -- Internal. A cleared wave of Limitless gives health back in the middle of the fight.

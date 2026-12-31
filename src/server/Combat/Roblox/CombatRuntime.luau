@@ -29,6 +29,7 @@ export type Runtime = {
     -- BindEncounter for a room that teammates are in already.
     join: (player: Player, encounterId: string) -> CombatService.Result,
     mend: (player: Player, share: number) -> (),
+    protect: (player: Player, seconds: number) -> (),
     holdVictoryCharacter: (player: Player) -> (),
     -- Register with Lifecycle.boot.
     component: { name: string, init: () -> (), start: () -> () },
@@ -94,6 +95,10 @@ local function create(
         getSkills = getSkills,
         getBasicChill = getBasicChill,
         onDeed = onDeed,
+        onSafe = function(player: Player, seconds: number)
+            -- For the glow on their screen.
+            player:SetAttribute("SafeUntil", Workspace:GetServerTimeNow() + seconds)
+        end,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,
@@ -257,6 +262,7 @@ local function create(
         end,
         join = combat.JoinEncounter,
         mend = combat.Mend,
+        protect = combat.Protect,
         component = {
             name = "Combat",
             init = function() end,

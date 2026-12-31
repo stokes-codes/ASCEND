@@ -411,7 +411,7 @@ local prompts = {}
 local function loadRevive()
     local script = {Parent = {Tower = {
         Revives = "../../Tower/Revives",
-        Tuning = {reviveProduct = 0},
+        Tuning = {reviveProduct = 0, safeSeconds = 3},
     }}}
     local task = {wait = function() end, delay = function(_, fn, ...) fn(...) end}
     local os = {clock = function() return now end}
@@ -930,6 +930,13 @@ do
     assert(coroutine.resume(body))
     heartbeat.fire()
     assert(not hero.Fallen and hero.RunId == lost and hero.Wave == 2 and lastRun().phase == "Combat", "the revive did nothing")
+    now += 1
+    heartbeat.fire()
+    hooks.hitPlayer(hero, 30, "enemy1")
+    now += 0.5
+    heartbeat.fire()
+    local fresh = both.combat.service.GetCombatState(hero)
+    assert(fresh.health == fresh.maxHealth and fresh.hasIFrames, "hit while still getting up")
     now += 5
     heartbeat.fire()
     hooks.hitPlayer(hero, 1e6, "enemy1")

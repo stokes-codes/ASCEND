@@ -225,6 +225,11 @@ local function refill(state: State)
     state.mana = state.maxMana
 end
 
+-- No attack does anything until then. It is no dodge, so it counts for no power.
+local function protect(state: State, untilTime: number)
+    state.invulnerableUntil = math.max(state.invulnerableUntil, untilTime)
+end
+
 -- `share` of the whole health, 0 to 1. Nobody comes back from a defeat by it.
 local function mend(state: State, share: number)
     if not state.dead then
@@ -401,6 +406,7 @@ return table.freeze({
     setMaxHealth = setMaxHealth,
     setMaxMana = setMaxMana,
     refill = refill,
+    protect = protect,
     mend = mend,
     advance = advance,
     tryAction = tryAction,
