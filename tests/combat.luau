@@ -320,6 +320,31 @@ test("a level gained mid-run adds its mana at once and never takes any away", fu
     PlayerCombat.refill(state)
     near(state.mana, 25)
 end)
+test("health grows by 8 with every level above 5, up to level 100", function()
+    for level, health in { [1] = 100, [5] = 100, [6] = 108, [50] = 460, [100] = 860, [500] = 860 } do
+        equal(PlayerCombat.maxHealthAt(level), health, `level {level}`)
+    end
+end)
+test("a cleared wave gives back a share of the whole health, never too much and never to the dead", function()
+    local state = PlayerCombat.new(0, nil, 460)
+    state.health = 100
+    PlayerCombat.mend(state, 0.25)
+    equal(state.health, 215)
+    PlayerCombat.mend(state, 1)
+    equal(state.health, 460)
+    PlayerCombat.kill(state)
+    PlayerCombat.mend(state, 1)
+    equal(state.health, 0)
+end)
+test("the end of a fight stops the attack and the parry, so the next one starts free", function()
+    for _, id in { "Basic", "Parry" } do
+        local state = PlayerCombat.new(0)
+        equal(PlayerCombat.tryAction(state, { actionId = id, aim = FORWARD, released = false }, 1).ok, true, id)
+        PlayerCombat.stop(state, 1.01)
+        equal(PlayerCombat.flags(state, 1.01).isParrying, false)
+        equal(PlayerCombat.tryAction(state, { actionId = "Skill1", aim = FORWARD, released = false }, 1.02).ok, true, `after {id}`)
+    end
+end)
 test("latency grace lets a late parry count, capped at 0.10 s", function()
     local function late(by: number, grace: number): string
         local state = PlayerCombat.new(99)

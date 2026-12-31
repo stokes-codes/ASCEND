@@ -71,7 +71,16 @@ local function arena(options: any?): any
         lunge = function(enemyId: string, direction: vector, distance: number, duration: number)
             a.bodies[enemyId].dash = { velocity = direction * (distance / duration), endsAt = a.now + duration }
         end,
-    }
+        warp = function(enemyId: string, position: vector) a.bodies[enemyId].position = position end,
+        shades = function(_enemyId: string, shades: any) a.shades = shades end,
+        mark = function(_encounterId: string, _archetypeId: string, marks: { any }) a.marks = #marks end,
+    } :: any
+    for _, name in { "ring", "moveRing", "scar", "burst", "drop", "bolt", "order", "aura", "wave" } do
+        world[name] = function() end
+    end
+    for _, name in { "isSightClear", "hasFloor", "hasRoom" } do
+        world[name] = function() return true end
+    end
     a.combat = {
         getTargetPosition = function(_encounterId: string) return a.target end,
         hasTargetActed = function(_encounterId: string) return false end,
@@ -1044,6 +1053,49 @@ test("falling and getting up again and again never changes what a boss has left"
             end
         end
     end
+end)
+test("a boss does not take a teammate's fall or return for a blow", function()
+    -- Glasscrown hides among her reflections until somebody hits the real one.
+    for _, strength in { 1, 3 } do
+        local a = arena()
+        a.combat.hasTargetActed = function() return true end
+        a.service.SpawnEncounter("room", 50, 7, { strength = 2 })
+        a.run(a.now + 1)
+        local boss = a.service.GetSnapshots("room")[1]
+        a.service.Enemies.damage(boss.enemyId, boss.maxHealth * 0.5)
+        local deadline = a.now + 120
+        while not a.shades and a.now < deadline do
+            a.jump(a.now + FRAME)
+        end
+        equal(a.shades ~= nil, true, "she hides")
+        a.service.SetStrength("room", strength)
+        a.run(a.now + 2 * FRAME)
+        equal(a.shades ~= nil, true, `still hidden with {strength}`)
+        a.service.Enemies.damage(boss.enemyId, 10)
+        a.run(a.now + 2 * FRAME)
+        equal(a.shades, nil, "found by a blow")
+    end
+end)
+test("a boss that was withdrawn comes back with the part of those who are there, and in the phase it had", function()
+    local a = arena()
+    a.service.SpawnEncounter("room", 50, 7, { strength = 2 })
+    a.run(a.now + 1)
+    local boss = a.service.GetSnapshots("room")[1]
+    a.service.Enemies.damage(boss.enemyId, boss.maxHealth * 0.5)
+    local hurt = a.service.GetSnapshots("room")[1]
+    a.service.Withdraw("room")
+    a.service.SetStrength("room", 1)
+    a.service.Return("room")
+    local back = a.service.GetSnapshots("room")[1]
+    equal(back.maxHealth, boss.maxHealth / 2)
+    between(back.health, hurt.health / 2 - 1, hurt.health / 2 + 1, "health")
+    a.poses = {}
+    a.run(a.now + 2)
+    local broke = false
+    for _, pose in a.poses do
+        broke = broke or pose.id == "MirrorBreak"
+    end
+    equal(broke, true, "it knows that it was hurt")
 end)
 test("ordinary enemies keep their health whatever the size of the team", function()
     local a, b = arena(), arena()

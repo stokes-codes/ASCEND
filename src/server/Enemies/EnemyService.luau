@@ -799,10 +799,10 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
                 rescale(held :: any, before, strength)
             end
         end
+        -- The boss itself hears nothing of it: the share it has left is the same, and it takes any word for a blow.
         for _, enemy in encounter.enemies do
             if enemy.kind.isBoss then
                 rescale(enemy :: any, before, strength)
-                tellHealth(encounter, enemy)
             end
         end
     end
