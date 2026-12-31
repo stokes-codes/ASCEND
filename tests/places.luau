@@ -31,8 +31,8 @@ local function lobby(): any
         now = function() return g.now end,
         isReady = function(player: any) return not g.notReady[player] end,
         hasBody = function(player: any) return not g.noBody[player] end,
-        send = function(team: any, place: string, data: any, done: any)
-            table.insert(g.sent, { team = table.clone(team), place = place, data = data, done = done })
+        send = function(team: any, place: string, data: any, isGoing: any, done: any)
+            table.insert(g.sent, { team = table.clone(team), place = place, data = data, isGoing = isGoing, done = done })
         end,
         onWaiting = function(player: any, waiting: any) g.waiting[player] = waiting end,
         onCrossing = function(player: any, place: string?, failed: boolean) g.crossing[player] = if failed then "failed" else place end,
@@ -146,6 +146,23 @@ test("somebody whose journey never answers is free after a while", function()
     equal(g.crossing[ada], "failed")
     equal(g.service.BeginRun(ada, "Solo").ok, true)
 end)
+test("a journey ends for whoever left, gave up waiting or picked again", function()
+    local g = lobby()
+    g.service.BeginRun(ada, "Duo")
+    g.service.BeginRun(bo, "Duo")
+    local first = g.sent[1].isGoing
+    equal(first(ada), true)
+    equal(first(cy), false, "never on it")
+    g.service.HandlePlayerLeaving(bo)
+    equal(first(bo), false, "left the game")
+    equal(first(ada), true)
+    g.now += 60
+    g.service.Step()
+    equal(first(ada), false, "waited long enough")
+    g.service.BeginRun(ada, "Limitless")
+    equal(first(ada), false, "on another one now")
+    equal(g.sent[2].isGoing(ada), true)
+end)
 test("leaving the lobby leaves the line", function()
     local g = lobby()
     g.service.BeginRun(ada, "Duo")
@@ -186,6 +203,37 @@ test("a teammate who leaves on the way is not waited for", function()
     g.now += 60
     g.service.Step()
     equal(#g.begun, 0)
+end)
+test("whoever arrives twice counts once", function()
+    local g = arrivals("Tower")
+    g.service.Arrive(ada, ticket("Duo"))
+    g.service.Arrive(ada, ticket("Duo"))
+    equal(g.waiting[ada].count, 1)
+    g.arrive(bo, ticket("Duo"))
+    g.body[ada] = true
+    g.service.Step()
+    equal(table.concat(g.begun, ","), "Ada Duo,Bo Duo")
+    g.service.Arrive(ada, ticket("Duo"))
+    equal(#g.home, 0, "and is not sent home from their own run")
+end)
+test("a team never gets bigger than its ticket", function()
+    local g = arrivals("Tower")
+    for _, player in { ada, bo, cy } do
+        g.body[player] = true
+        g.service.Arrive(player, ticket("Duo"))
+    end
+    equal(g.waiting[ada].count, 2)
+    g.service.Step()
+    equal(table.concat(g.begun, ","), "Ada Duo,Bo Duo")
+    equal(table.concat(g.home, ","), "Cy")
+end)
+test("who still waits sees that somebody left", function()
+    local g = arrivals("Tower")
+    g.service.Arrive(ada, ticket("Trio"))
+    g.service.Arrive(bo, ticket("Trio"))
+    equal(g.waiting[ada].count, 2)
+    g.service.HandlePlayerLeaving(bo)
+    equal(g.waiting[ada].count, 1)
 end)
 test("a ticket is checked: it is no secret and may be made up", function()
     for _, bad in { nil, 5, {}, { version = 1 }, { version = 1, mode = "Limitless", size = 1 }, { version = 2, mode = "Solo", size = 1 }, { version = 1, mode = "Solo", size = 4 } } :: { any } do

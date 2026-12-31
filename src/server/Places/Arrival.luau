@@ -48,6 +48,16 @@ function Arrival.new(world: World, modes: Modes, place: string)
     local team: { Player } = {}
     local service = {}
 
+    -- Tells everybody who waits here how many they are.
+    local function tell()
+        local mode = expected
+        if mode and not hasBegun then
+            for _, member in team do
+                world.onWaiting(member, { mode = mode.id, count = #team, size = mode.size })
+            end
+        end
+    end
+
     local function leave(player: Player, result: string?)
         local index = table.find(team, player)
         if index then
@@ -61,8 +71,11 @@ function Arrival.new(world: World, modes: Modes, place: string)
     end
 
     function service.Arrive(player: Player, ticket: any)
+        if table.find(team, player) then
+            return
+        end
         local mode = read(ticket, modes)
-        if not mode or mode.world ~= place or ticket.size ~= mode.size or hasBegun or (expected and expected ~= mode) then
+        if not mode or mode.world ~= place or ticket.size ~= mode.size or hasBegun or #team >= mode.size or (expected and expected ~= mode) then
             leave(player)
             return
         end
@@ -70,9 +83,7 @@ function Arrival.new(world: World, modes: Modes, place: string)
             expected, since = mode, world.now()
         end
         table.insert(team, player)
-        for _, member in team do
-            world.onWaiting(member, { mode = mode.id, count = #team, size = mode.size })
-        end
+        tell()
     end
 
     function service.Step()
@@ -124,6 +135,7 @@ function Arrival.new(world: World, modes: Modes, place: string)
         local index = table.find(team, player)
         if index then
             table.remove(team, index)
+            tell()
         end
     end
 

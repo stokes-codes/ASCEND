@@ -14,8 +14,9 @@ export type World = {
     now: () -> number,
     isReady: (player: Player) -> boolean,
     hasBody: (player: Player) -> boolean,
-    -- Sends a team to one private server of a place. `done` gets everybody who is still here; it may come late or never.
-    send: (team: { Player }, place: string, ticket: Ticket, done: (left: { Player }) -> ()) -> (),
+    -- Sends a team to one private server of a place. That takes a while, and whoever is not `isGoing` any more must stay.
+    -- `done` gets everybody who is still here; it may come late or never.
+    send: (team: { Player }, place: string, ticket: Ticket, isGoing: (player: Player) -> boolean, done: (left: { Player }) -> ()) -> (),
     onWaiting: (player: Player, waiting: Gathering.Waiting?) -> (),
     -- `place` is nil when the player goes nowhere any more.
     onCrossing: (player: Player, place: string?, hasFailed: boolean) -> (),
@@ -54,7 +55,9 @@ function Departure.new(world: World, modes: Modes)
                 journeys[player] = journey
                 world.onCrossing(player, mode.world, false)
             end
-            world.send(team, mode.world, Departure.ticket(mode), function(left)
+            world.send(team, mode.world, Departure.ticket(mode), function(player)
+                return journeys[player] == journey
+            end, function(left)
                 for _, player in left do
                     stay(player, journey)
                 end

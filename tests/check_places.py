@@ -196,6 +196,44 @@ local again = lobby.join("Ada")
 assert(lobby.wiring.startRun(again, "Solo").ok)
 for _ = 1, 4 do lobby.step(3.1) end
 assert(#trips == 5 and not again.Crossing and again.CrossingFailed == 1)
+
+-- Original Astra's cases (hub 8249094746). A journey that ended keeps nothing alive that could send its player.
+refuse = 0
+local lob = server(11, carry)
+local eve = lob.join("Eve")
+trips = {}
+assert(lob.wiring.startRun(eve, "Solo").ok and #trips == 1)
+lob.failed.fire(eve, Enum.TeleportResult.GameFull, "", 22)
+assert(eve.CrossingFailed == 1 and lob.wiring.startRun(eve, "Solo").ok and #trips == 2)
+lob.failed.fire(eve, Enum.TeleportResult.Failure, "", 22)
+lob.step(1.1)
+assert(#trips == 3 and trips[3].reserved == trips[2].reserved, `{#trips} trips: only the new one tries again`)
+-- A second try that throws is tried again too, and then given up.
+refuse = 9
+lob.failed.fire(eve, Enum.TeleportResult.Failure, "", 22)
+for _ = 1, 6 do lob.step(1.1) end
+assert(not eve.Crossing and eve.CrossingFailed == 2, "not left behind a dark screen")
+refuse = 0
+-- A save that takes too long. Meanwhile the player gave up and picked something else.
+local slow = carry.leave
+carry.leave = function(player) task.wait(120) return slow(player) end
+trips = {}
+assert(lob.wiring.startRun(eve, "Solo").ok)
+lob.step(61)
+assert(not eve.Crossing)
+carry.leave = slow
+assert(lob.wiring.startRun(eve, "Limitless").ok and #trips == 1 and trips[1].place == 33)
+lob.step(59.5)
+assert(#trips == 1 and eve.Crossing == "Limitless", "the first pick is over")
+-- Somebody who leaves while it is saved is not sent, their teammate is.
+local fay, gus = lob.join("Fay"), lob.join("Gus")
+carry.leave = function(player) task.wait(3) return slow(player) end
+trips = {}
+assert(lob.wiring.startRun(fay, "Duo").ok and lob.wiring.startRun(gus, "Duo").ok)
+lob.leave(gus)
+for _ = 1, 3 do lob.step(3.1) end
+assert(#trips == 1 and #trips[1].team == 1 and trips[1].team[1] == fay)
+carry.leave = slow
 print("Places passed")
 """
 

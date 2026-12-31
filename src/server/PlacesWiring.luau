@@ -67,8 +67,8 @@ local function create(deps: Dependencies): Wiring?
     if place == "Lobby" then
         local departure = Departure.new({
             now = os.clock, isReady = deps.isReady, hasBody = hasBody, onWaiting = onWaiting,
-            send = function(team, destination, ticket, done)
-                Travel.send(team, (Places.ids :: any)[destination], ticket, true, carry, done)
+            send = function(team, destination, ticket, isGoing, done)
+                Travel.send(team, (Places.ids :: any)[destination], ticket, true, carry, isGoing, done)
             end,
             -- The client covers the screen while this is set. The count tells two failures apart.
             onCrossing = function(player: Player, destination: string?, hasFailed: boolean)
@@ -95,6 +95,8 @@ local function create(deps: Dependencies): Wiring?
                 player:SetAttribute("Crossing", "Lobby")
                 local function go()
                     Travel.send({ player }, Places.ids.Lobby, ticket, false, carry, function()
+                        return true
+                    end, function()
                         -- Nobody can do anything here, so it goes on trying.
                         task.wait(15)
                         if player.Parent == Players then
