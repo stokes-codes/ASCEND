@@ -2,38 +2,9 @@
 
 Status: **concept only**. Not wired into Luau. No Roblox upload. No Studio playtest.
 
-The owner chose painted art for the inner icon artwork. Revision 3 is the current hero set, in `painted/`. Revision 2 engraved vectors stay in this folder as an alternate. The first SVGs stay in `svg-v1/`.
+The owner chose the engraved iron vector set. Revision 4 is the primary pack. It builds on revision 2: same chipped bezel, upper-left light, hatch and grain, asymmetric scenes, Ready ember rim, Cooldown radial shadow, and Locked chains with an iron strap. Inner art is heavier, with bevels, highlight edges, cast shadows, and layered planes.
 
-## Painted art — revision 3
-
-Pipeline:
-
-1. `painted/source.jpg` is the painted source sheet: eight hero scenes in a 4×2 grid.
-2. `painted/build.py` crops each scene, fits it into an octagonal chipped iron bezel, and writes the three states.
-3. Masters land in `painted/png/<power>_<state>_512.png` and `_256.png`.
-4. `painted/preview-sheet-rev3.png` shows Ready, Cooldown, and Locked at 128 px and 48 px, plus a grayscale 48 px check.
-
-Hero powers in this pass: Flame, Frost, Lightning, Basic, Dodge, Parry, Block, Sweep.
-
-Polish applied on top of the delivered pack:
-
-- Flame is cropped from the top of its cell so the fire tip stays in frame.
-- Dodge is brightened and given a little more contrast so the cloak reads at 48 px.
-- Cooldown is darker, with a stronger radial sweep and a brighter leading edge.
-
-States:
-
-- **Ready.** Full painting, ember rim on the inner lip.
-- **Cooldown.** Desaturated and darkened, with a radial sweep shadow from 12 o'clock and a light leading edge.
-- **Locked.** Painting darkened, with an iron strap and seal plate built into the bezel.
-
-Sizes: 512 px master, 256 px upload candidate, 48 px mobile check. Transparent outside the bezel.
-
-The 11 non-hero powers still need painted art in this same style: Hearthstep, Pyre Ring, Ashen Verdict, Volt Dash, Static Needle, Chain Flash, Stormstride, Frost Bolt, Rime Field, Iceguard, and Stillheart. Until those paintings exist, revision 2 remains the alternate for the full set.
-
-## Revision 2 — engraved alternate
-
-Owner feedback on the first pack: the icons still read as AI / vibe-coded. Revision 2 replaced that pass with engraved iron relief. It is kept as an alternate, not the chosen direction.
+Revision 2 masters stay in `archive/rev2/` for comparison. Painted revision 3 is archived in `archive/painted-rev3/` and is not the chosen direction. The first SVGs stay in `svg-v1/`.
 
 This pack is review art for the HUD ability buttons. It follows `src/client/UI/Slice0UITheme.luau`. It does not copy Diablo IV or any other game. Astra remains the owner-assigned implementer for live HUD wiring.
 
@@ -48,15 +19,18 @@ Verified against `preview-sheet-v1.png`:
 - Flame, sword, ring, and hex lattice read as stock motifs.
 - Locked used a small bar badge laid on top of the tile.
 
+Revision 2 fixed the frame and the engraved language. The remaining weakness was thin inner art: Basic was a diagonal line, Parry was a circle and a bar, Static Needle was a hairline.
+
 ## Illustration language
 
 One treatment for the set: **engraved iron relief**.
 
 - Light comes from the upper left.
-- Forms are cut with hatch that stays inside the shape.
-- Grain sits on the iron and in the well.
+- Primary shapes have volume: a lit plane, a shaded plane, a highlight edge, and a cast shadow.
+- Hatch stays inside the shape. Grain sits on the iron and in the well.
+- Secondary marks — sparks, fragments, motion, impact — stay smaller than the main silhouette.
 - Compositions are slightly asymmetric and often crop the well.
-- No neon, no bloom, no emoji flame, no single jewel dot as the identity.
+- Accent color is restrained and earthy. No neon, no bloom, no emoji flame, no single jewel dot as the identity.
 
 The frame is an ASCEND bezel, not a rounded square:
 
@@ -68,7 +42,7 @@ The frame is an ASCEND bezel, not a rounded square:
 
 ## Palette
 
-Values stay on `Slice0UITheme.paletteRgb`. Element color is earthy and secondary to the silhouette.
+Values stay on `Slice0UITheme.paletteRgb`. Element color is secondary to the silhouette.
 
 | Token | RGB | Use |
 |---|---|---|
@@ -83,24 +57,31 @@ Values stay on `Slice0UITheme.paletteRgb`. Element color is earthy and secondary
 | `locked` | 86, 80, 96 | chains and seal strap |
 | `slate` / `muted` | 36, 33, 40 / 156, 152, 160 | stone and worn cloth |
 
-## Hero scenes
+## Scenes
 
-These eight were redrawn as small moments. Silhouette still has to read at 48 px and in grayscale.
+All 19 powers share the same craft. Silhouette still has to read at 48 px and in grayscale, and each mark has to stay distinct from the others.
 
 | Power | Scene | 48 px read |
 |---|---|---|
 | Flame | Uneven fire rising from a hatched brazier, tallest tongue off-center | Vertical fire mass |
 | Frost | Three unequal shards breaking from a cracked slab, one shard in shadow | Tall crystal cluster |
 | Lightning | A strike splitting an iron spike, bolt entering from the cropped top | Jagged vertical strike |
-| Basic | Sword mid-cut, fuller lit, grip and pommel low left, tip toward the rim | Single diagonal blade |
-| Dodge | Cloak cropped on the left, three unequal cuts, shoulder leading right | Rightward motion |
-| Parry | Worn ring set low, blade catching the rim from the upper right | Ring plus crossing blade |
+| Basic | Heavy blade with fuller, long crossguard, grip and pommel, slash crescent | Diagonal sword plus arc |
+| Dodge | Cloak cropped on the left, hood, three unequal cuts, shoulder leading right | Rightward motion |
+| Parry | Worn ward ring, blade catching the rim, chunky spark burst at the catch | Ring plus spark |
 | Block | Shield with thickness, ridge, worn boss, impact scar on the lit side | Broad shield mass |
 | Sweep | Two tapered blades crossing over a burning arc that leaves the right rim | X over a crescent |
-
-## Remaining powers
-
-Hearthstep, Pyre Ring, Ashen Verdict, Volt Dash, Static Needle, Chain Flash, Stormstride, Frost Bolt, Rime Field, Iceguard, and Stillheart still need painted art in the revision 3 style. Revision 2 engraved scenes remain the alternate for those eleven.
+| Hearthstep | Curved stone path, ember step nodes, flame plume at the far step | Path plus flame |
+| Pyre Ring | Thick burning ring with unequal tongues | Ring of fire |
+| Ashen Verdict | Sword planted in a stone plate, ember burst at the strike | Upright sword |
+| Volt Dash | Wide travel bolt with afterimage streaks | Diagonal zigzag |
+| Static Needle | Upright charged needle with flanking static arcs | Vertical needle |
+| Chain Flash | Three iron links joined by thick electric hops | Linked rings |
+| Stormstride | Stride bolt inside an orbital arc | Bolt in a ring |
+| Frost Bolt | Faceted diamond crystal with a lit tip and ice chips | Diagonal crystal |
+| Rime Field | Ice plates scattered inside a frost ring | Ring of plates |
+| Iceguard | Ice-clad shield with side crystals | Shield with shards |
+| Stillheart | Faceted heart with a stilling spike | Heart mass |
 
 ## State rules
 
@@ -118,10 +99,11 @@ Stun stays a HUD fade. It is not a fourth master.
 |---|---|---|
 | Master | 512×512 PNG | `png/512/<power>-<state>.png` |
 | Upload / HUD source | 256×256 PNG | `png/256/<power>-<state>.png` |
+| SVG wrapper | 512 SVG around the 512 PNG | `svg/<power>-<state>.svg` |
 | Mobile check | 48×48 | shown on the preview sheet |
 | Preview | sheet | `preview-sheet.png` |
 
-Transparent outside the bezel. The painter `paint_icons.py` is the source of truth. SVG is kept only as the archived first pass in `svg-v1/`, because flat SVG fills could not carry the engraving.
+Transparent outside the bezel. The painter `paint_icons.py` plus `rev4_scenes.py` is the source of truth. SVG files wrap the engraved PNG masters, because flat SVG fills cannot carry the hatch, grain, and bevels.
 
 ## Roblox wiring (proposal only)
 
@@ -136,16 +118,18 @@ No remote, contract, or timing change.
 
 ## Files
 
-- `painted/` — revision 3 painted hero set, source sheet, builder, and preview
-- `png/512/` and `png/256/` — revision 2 engraved masters, kept as alternate
-- `preview-sheet.png` — revision 2 sheet
+- `png/512/` and `png/256/` — revision 4 engraved masters
+- `svg/` — revision 4 SVG wrappers
+- `preview-sheet.png` — revision 4 sheet, with a revision 2 vs revision 4 hero comparison
+- `paint_icons.py` — bezel, states, and export
+- `rev4_scenes.py` — revision 4 inner scenes
+- `render_preview.py` — preview sheet
+- `archive/rev2/` — revision 2 engraved masters
+- `archive/painted-rev3/` — painted revision 3, archived
 - `preview-sheet-v1.png` — first pack
 - `svg-v1/` — first-pack SVGs
-- `paint_icons.py` — revision 2 painter
-- `render_preview.py` — revision 2 sheet
 
 ```bash
-python3 docs/design/power-icons/painted/build.py
 python3 docs/design/power-icons/paint_icons.py
 python3 docs/design/power-icons/render_preview.py
 ```

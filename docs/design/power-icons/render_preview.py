@@ -3,17 +3,15 @@
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
-import cairosvg
 from PIL import Image, ImageDraw, ImageFont
 
 from paint_icons import HERO, POWERS, STATES, P, write_all
 
 ROOT = Path(__file__).resolve().parent
 PNG = ROOT / "png" / "256"
-V1 = ROOT / "svg-v1"
+REV2 = ROOT / "archive" / "rev2" / "png" / "256"
 OUT = ROOT / "preview-sheet.png"
 
 BG = P["obsidian"]
@@ -60,9 +58,9 @@ def load_new(power: str, state: str, size: int) -> Image.Image:
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
-def load_old(power: str, size: int) -> Image.Image:
-    png = cairosvg.svg2png(url=str(V1 / f"{power}-ready.svg"), output_width=size, output_height=size)
-    return Image.open(io.BytesIO(png)).convert("RGBA")
+def load_rev2(power: str, size: int) -> Image.Image:
+    im = Image.open(REV2 / f"{power}-ready.png").convert("RGBA")
+    return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
 def grayscale(im: Image.Image) -> Image.Image:
@@ -83,7 +81,7 @@ def main() -> None:
     sheet = Image.new("RGB", (width, height), BG)
     draw = ImageDraw.Draw(sheet)
 
-    draw.text((pad, 20), "ASCEND  ·  Power activation icons  ·  revision 2", font=font(26, True), fill=IVORY)
+    draw.text((pad, 20), "ASCEND  ·  Power activation icons  ·  revision 4", font=font(26, True), fill=IVORY)
     draw.text(
         (pad, 56),
         "Engraved iron relief  ·  Ready / Cooldown / Locked  ·  96px and 48px  ·  background obsidian {10, 9, 12}",
@@ -92,15 +90,15 @@ def main() -> None:
     )
     draw.text(
         (pad, 80),
-        "Hero set redrawn as scenes in a chipped iron bezel. Remaining powers share the frame; their scenes are the next pass.",
+        "Engraved revision 4. Heavier inner art on the revision 2 bezel. All 19 powers share the same craft.",
         font=font(15),
         fill=SILVER,
     )
 
-    draw.text((pad, 112), "Hero set  ·  old ready  vs  new ready", font=font(14), fill=GOLD)
+    draw.text((pad, 112), "Hero set  ·  revision 2 ready  vs  revision 4 ready", font=font(14), fill=GOLD)
     x = pad
     for power in HERO:
-        old = load_old(power, 56)
+        old = load_rev2(power, 56)
         new = load_new(power, "ready", 56)
         sheet.paste(old, (x, 132), old)
         sheet.paste(new, (x + 60, 132), new)

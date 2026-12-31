@@ -696,7 +696,26 @@ SCENES = {
 }
 
 
+def write_svg(power: str, state: str) -> None:
+    svg_dir = ROOT / "svg"
+    svg_dir.mkdir(parents=True, exist_ok=True)
+    href = f"../png/512/{power}-{state}.png"
+    (svg_dir / f"{power}-{state}.svg").write_text(
+        f'''<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="{power} {state}">
+  <title>{power} — {state}</title>
+  <image width="512" height="512" href="{href}" xlink:href="{href}"/>
+</svg>
+''',
+        encoding="utf-8",
+    )
+
+
 def write_all() -> None:
+    from rev4_scenes import SCENES as REV4
+
+    SCENES.clear()
+    SCENES.update(REV4)
     OUT_512.mkdir(parents=True, exist_ok=True)
     OUT_256.mkdir(parents=True, exist_ok=True)
     for power in POWERS:
@@ -704,7 +723,8 @@ def write_all() -> None:
             master = Painter(512, power, state).paint()
             master.save(OUT_512 / f"{power}-{state}.png")
             master.resize((256, 256), Image.Resampling.LANCZOS).save(OUT_256 / f"{power}-{state}.png")
-    print(f"wrote {len(POWERS) * len(STATES)} masters at 512 and 256")
+            write_svg(power, state)
+    print(f"wrote {len(POWERS) * len(STATES)} masters at 512 and 256, plus SVG wrappers")
 
 
 if __name__ == "__main__":
