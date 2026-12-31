@@ -71,6 +71,25 @@ def main() -> None:
                     if r_c < 42.0: fail(f"solid wall vert inside r<42 at ({vx:.2f},{vy:.2f},{vz:.2f})")
                     if r_c < 58.0 and abs(vx) < 48.6 and abs(vz) < 48.6:
                         fail(f"wall inset exceeds 1.40 at ({vx:.2f},{vz:.2f})")
+            # Eye-level (Y=3..18) 4-side distinctness check
+            side_sigs = {}
+            for side in ("N", "S", "E", "W"):
+                side_sigs[side] = []
+            for a0, b0, c0 in mb.tris:
+                pts = (mb.verts[a0], mb.verts[b0], mb.verts[c0])
+                cy = sum(p[1] for p in pts) / 3.0
+                if not (3.0 <= cy <= 18.0): continue
+                cx = sum(p[0] for p in pts) / 3.0
+                cz = sum(p[2] for p in pts) / 3.0
+                if cz <= -48.6 and abs(cx) < 42.0: side_sigs["N"].append((round(abs(cx)), round(cy)))
+                elif cz >= 48.6 and abs(cx) < 42.0: side_sigs["S"].append((round(abs(cx)), round(cy)))
+                elif cx >= 48.6 and abs(cz) < 42.0: side_sigs["E"].append((round(abs(cz)), round(cy)))
+                elif cx <= -48.6 and abs(cz) < 42.0: side_sigs["W"].append((round(abs(cz)), round(cy)))
+            for s, pts in side_sigs.items():
+                if len(pts) < 24: fail(f"side {s} lacks eye-level (Y=3..18) detail: {len(pts)} tris")
+            uniq = {tuple(sorted(set(v))) for v in side_sigs.values()}
+            if len(uniq) != 4: fail("cardinal walls do not have 4 pairwise distinct eye-level (Y=3..18) silhouettes")
+            print(f"   OK eye-level Y=3..18 distinct silhouettes: " + ", ".join(f"{s}={len(v)} tris" for s, v in side_sigs.items()))
         elif a["id"] == "limitless_spawn_rings":
             if mx[1] < 0.05 or mx[1] > 0.08: fail(f"spawn rings top {mx[1]:.4f} outside [0.05, 0.08]")
             if mn[1] < 0.0: fail(f"spawn rings sink below floor: mn_y={mn[1]:.4f}")

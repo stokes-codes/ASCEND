@@ -20,3 +20,10 @@
 | `limitless_high_broken_crown` | `HighOnly` | `false` | `80 / 120` |
 
 - Dark basalt floor mean luma **`36.4 / 255`** (`<= 70`). Zero `.luau`, zero deprecated hexes, `reveal=false`.
+
+### V3 Eye-Level Landmarks (`Y = 3..18`, `#8242832596`)
+- Replaced uniform cardinal wall doors with **4 unmistakably distinct eye-level (`Y = 3..18`) door frames & landmarks** (`limitless_walls`: `1,920/2,400` tris, `r >= 48.68 >> 42`, inset `<= 1.32 <= 1.40` st):
+  - **North (`Z=-50`):** Shattered Rift Gate — open-top splayed jagged jambs, 3-seg zig-zag crimson rift, diagonal fault scars (`N=232` eye-level tris).
+  - **South (`Z=+50`):** Sunken Bell-Vault Gate — triple-stepped pointed gable arch, horizontal lantern slits, twin hanging iron bell alcoves (`S=330` eye-level tris).
+  - **East (`X=+50`):** Chained Portcullis Gate — fortress piers, 5 hanging iron teeth, chevron emblem, giant diagonal swept chains (`E=364` eye-level tris).
+  - **West (`X=-50`):** Fractured Orrery Gate — ringed door arch, giant 12-seg concentric astrolabe ring (`r=7.4`), broken meridian bar, twin diamond plumb-bobs (`W=312` eye-level tris).

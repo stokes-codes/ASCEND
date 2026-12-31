@@ -119,7 +119,7 @@ def build_limitless_floor() -> MeshBuilder:
 
 def build_limitless_walls() -> MeshBuilder:
     m = MeshBuilder()
-    # Perimeter walls strictly outside |X|,|Z| = 50 (inward ribs protrude <= 1.25 studs -> inner edge >= 48.75!)
+    # Perimeter walls strictly outside |X|,|Z| = 50 (inward ribs protrude <= 1.32 studs -> inner edge >= 48.68!)
     m.box((0.0, 10.0, -51.2), (104.8, 20.0, 2.4), mat_idx=0)
     m.box((0.0, 10.0, 51.2), (104.8, 20.0, 2.4), mat_idx=0)
     m.box((-51.2, 10.0, 0.0), (2.4, 20.0, 100.0), mat_idx=0)
@@ -133,41 +133,92 @@ def build_limitless_walls() -> MeshBuilder:
         m.box((-51.2, 20.0 + h * 0.5, pos), (2.3, h, 7.6), taper_top=(0.85, 0.72), mat_idx=0)
         m.box((51.2, 20.0 + h * 0.5, -pos), (2.3, h, 7.6), taper_top=(0.85, 0.76), mat_idx=0)
 
-    # 4 Cardinal Entrance Arches + Distinct Side Landmarks (flush <= 1.25 st inside +-50, radius >= 48.75 >> 45)
-    # North (-Z): Twin-horn broken rift arch
-    for sx in (-5.6, 5.6):
-        m.box((sx, 7.0, -49.40), (1.8, 14.0, 1.20), mat_idx=1)
-        m.box((sx, 22.8, -50.8), (2.6, 5.6, 2.2), taper_top=(0.55, 0.7), mat_idx=0)
-    m.box((0.0, 14.4, -49.45), (13.4, 1.5, 1.10), mat_idx=1)
-    m.box((0.0, 7.2, -49.82), (0.65, 11.4, 0.36), mat_idx=2)
-    m.box((-3.2, 21.8, -50.8), (1.8, 3.6, 1.9), rot=(0.0, 0.0, 0.24), taper_top=(0.45, 0.7), mat_idx=1)
-    m.box((3.2, 22.4, -50.8), (1.8, 4.8, 1.9), rot=(0.0, 0.0, -0.24), taper_top=(0.45, 0.7), mat_idx=1)
+    # =========================================================================
+    # 4 UNMISTAKABLY DISTINCT EYE-LEVEL (Y=3..18) LANDMARKS & DOOR FRAMES
+    # All non-corner protrusions stay strictly <= 1.32 studs inside +-50 (inner >= 48.68 >> 42)
+    # =========================================================================
 
-    # South (+Z): Ruined belfry arch landmark
-    for sx in (-5.6, 5.6):
-        m.box((sx, 7.0, 49.40), (1.8, 14.0, 1.20), mat_idx=1)
-    m.box((0.0, 14.4, 49.45), (13.4, 1.5, 1.10), mat_idx=1)
-    m.box((0.0, 7.2, 49.82), (0.65, 11.4, 0.36), mat_idx=2)
+    # 1. NORTH (Z = -50): SHATTERED RIFT GATE (broken open-top splayed jambs, NO flat lintel, zig-zag fault rift)
+    for sgn in (-1.0, 1.0):
+        # Splayed jagged door jambs curving outward (no connecting top beam!)
+        m.box((sgn * 6.2, 6.2, -49.45), (2.0, 12.4, 1.05), rot=(0.0, 0.0, sgn * 0.08), mat_idx=1)
+        m.box((sgn * 7.2, 14.2, -49.45), (1.7, 5.4, 1.05), rot=(0.0, 0.0, -sgn * 0.16), taper_top=(0.45, 0.8), mat_idx=0)
+        # Flanking diagonal stepped fault scar fissures at eye level (X = +-19, +-31, Y = 4..16)
+        m.box((sgn * 18.5, 7.0, -49.55), (1.2, 6.2, 0.85), rot=(0.0, 0.0, sgn * 0.34), mat_idx=1)
+        m.box((sgn * 20.2, 13.0, -49.55), (0.9, 5.8, 0.80), rot=(0.0, 0.0, -sgn * 0.28), mat_idx=2)
+        m.box((sgn * 30.5, 9.6, -49.55), (2.4, 11.4, 0.88), taper_top=(0.58, 0.9), mat_idx=0)
+        m.box((sgn * 30.5, 9.6, -49.18), (0.48, 8.8, 0.28), mat_idx=2)
+    # Central 3-segment jagged zig-zag crimson fault rift (Y = 3..17.5, NO plain straight bar!)
+    m.box((-0.6, 5.4, -49.55), (0.72, 5.2, 0.72), rot=(0.0, 0.0, -0.22), mat_idx=2)
+    m.box((0.5, 10.2, -49.55), (0.72, 5.4, 0.72), rot=(0.0, 0.0, 0.24), mat_idx=2)
+    m.box((-0.5, 15.0, -49.55), (0.64, 5.0, 0.72), rot=(0.0, 0.0, -0.18), mat_idx=2)
+
+    # 2. SOUTH (Z = +50): SUNKEN BELL-VAULT GATE (pointed triple-stepped gable arch + twin hanging bell alcoves)
+    for sx in (-6.0, 6.0):
+        m.box((sx, 5.8, 49.45), (2.2, 11.6, 1.05), mat_idx=1)
+    # Pointed triple-stepped gable arch slopes (Y = 11.5..17.8)
+    for sgn in (-1.0, 1.0):
+        m.box((sgn * 3.8, 13.8, 49.45), (5.8, 1.5, 1.05), rot=(0.0, 0.0, -sgn * 0.56), mat_idx=1)
+        m.box((sgn * 1.4, 16.4, 49.45), (3.4, 1.3, 1.05), rot=(0.0, 0.0, -sgn * 0.78), mat_idx=0)
+    m.box((0.0, 17.5, 49.35), (1.4, 1.4, 1.05), rot=(0.0, 0.0, math.pi * 0.25), mat_idx=2)
+    # Twin eye-level horizontal lantern slits (NOT a vertical bar!)
+    m.box((0.0, 5.2, 49.55), (4.6, 0.55, 0.65), mat_idx=2)
+    m.box((0.0, 11.8, 49.55), (3.2, 0.55, 0.65), mat_idx=2)
+    # Flanking twin arched bell-bay relief alcoves with hanging iron bells (X = +-19, Y = 3.5..16.5)
+    for sgn in (-1.0, 1.0):
+        bx = sgn * 19.5
+        m.box((bx - 3.0, 9.6, 49.48), (1.3, 12.6, 0.98), mat_idx=0)
+        m.box((bx + 3.0, 9.6, 49.48), (1.3, 12.6, 0.98), mat_idx=0)
+        m.box((bx, 15.8, 49.48), (7.6, 1.2, 0.98), mat_idx=1)
+        # Hanging iron bell silhouette at eye level (Y = 7.2..13.2)
+        m.box((bx, 13.6, 49.55), (0.45, 3.2, 0.55), mat_idx=1)
+        m.box((bx, 9.8, 49.52), (3.4, 4.4, 0.85), taper_top=(0.54, 0.72), mat_idx=1)
+        m.box((bx, 7.6, 49.52), (3.9, 0.55, 0.92), mat_idx=2)
+    # Upper belfry crown
     m.box((0.0, 22.9, 50.8), (7.2, 5.8, 2.4), taper_top=(0.82, 0.85), mat_idx=0)
-    m.box((0.0, 22.6, 49.55), (2.2, 3.6, 0.85), mat_idx=2)
 
-    # East (+X): Shattered obelisk crown arch landmark
-    for sz in (-5.6, 5.6):
-        m.box((49.40, 7.0, sz), (1.20, 14.0, 1.8), mat_idx=1)
-    m.box((49.45, 14.4, 0.0), (1.10, 1.5, 13.4), mat_idx=1)
-    m.box((49.82, 7.2, 0.0), (0.36, 11.4, 0.65), mat_idx=2)
+    # 3. EAST (X = +50): CHAINED PORTCULLIS GATE (fortress piers + 5 iron teeth + diagonal swept chains)
+    for sz in (-6.2, 6.2):
+        m.box((49.45, 7.2, sz), (1.05, 14.4, 2.6), taper_top=(0.95, 0.78), mat_idx=1)
+    m.box((49.42, 14.8, 0.0), (1.10, 1.8, 15.4), mat_idx=0)
+    # 5 heavy hanging portcullis grate teeth (Y = 9.4..14.0)
+    for tz in (-3.6, -1.8, 0.0, 1.8, 3.6):
+        m.box((49.50, 11.7, tz), (0.78, 4.6, 0.62), taper_top=(1.0, 0.45), mat_idx=1)
+    m.box((49.48, 12.6, 0.0), (0.74, 0.55, 10.6), mat_idx=1)
+    # Forged glowing chevron emblem above portcullis (Y = 15.6..18.0)
+    m.box((49.42, 16.9, -1.4), (0.68, 0.55, 3.2), rot=(0.52, 0.0, 0.0), mat_idx=2)
+    m.box((49.42, 16.9, 1.4), (0.68, 0.55, 3.2), rot=(-0.52, 0.0, 0.0), mat_idx=2)
+    # Flanking diagonal sculpted iron chains sweeping down across eye level (Z = +-32..+-11, Y = 4.5..17.2)
+    for sgn in (-1.0, 1.0):
+        for i in range(5):
+            t = i / 4.0
+            cz = sgn * (31.0 - t * 20.0)
+            cy = 16.6 - t * 11.4
+            m.box((49.55, cy, cz), (0.68, 1.55, 3.2), rot=(sgn * 0.52, 0.0, 0.0), mat_idx=1 if i % 2 == 0 else 0)
+            if i == 2:
+                m.box((49.30, cy, cz), (0.38, 0.85, 1.4), rot=(sgn * 0.52, 0.0, 0.0), mat_idx=2)
     m.box((50.8, 23.0, 0.0), (2.4, 6.0, 3.8), taper_top=(0.45, 0.35), mat_idx=1)
-    for sz in (-4.8, 4.8):
-        m.box((50.8, 21.8, sz), (2.1, 3.6, 2.2), taper_top=(0.6, 0.5), mat_idx=0)
 
-    # West (-X): Split keystone monolith arch landmark
-    for sz in (-5.6, 5.6):
-        m.box((-49.40, 7.0, sz), (1.20, 14.0, 1.8), mat_idx=1)
-    m.box((-49.45, 14.4, 0.0), (1.10, 1.5, 13.4), mat_idx=1)
-    m.box((-49.82, 7.2, 0.0), (0.36, 11.4, 0.65), mat_idx=2)
+    # 4. WEST (X = -50): FRACTURED ORRERY GATE (ringed door arch + giant 12-seg astrolabe ring + diamond plumb-bobs)
+    for sz in (-6.0, 6.0):
+        m.box((-49.45, 5.6, sz), (1.05, 11.2, 1.9), mat_idx=1)
+    # Concentric 12-segment stone/brass astrolabe ring spanning Y = 3..18 centered at (Z=0, Y=10.5)
+    ring_r = 7.4
+    for i in range(12):
+        ang = i * (2.0 * math.pi / 12.0)
+        rz = ring_r * math.cos(ang)
+        ry = 10.5 + ring_r * math.sin(ang)
+        m.box((-49.46, ry, rz), (0.94, 0.92, 4.15), rot=(ang + math.pi * 0.5, 0.0, 0.0), mat_idx=2 if i % 3 == 0 else 1)
+    # Broken diagonal meridian bar across ring (clear above door floor at Y=7..16)
+    m.box((-49.52, 11.2, 0.0), (0.68, 10.2, 0.72), rot=(0.68, 0.0, 0.0), mat_idx=0)
+    # Twin flanking giant diamond plumb-bobs (Z = +-21, Y = 4.5..16.5)
+    for sgn in (-1.0, 1.0):
+        pz = sgn * 21.5
+        m.box((-49.52, 13.8, pz), (0.62, 5.6, 0.62), mat_idx=1)
+        m.box((-49.46, 8.2, pz), (0.86, 4.0, 4.0), rot=(math.pi * 0.25, 0.0, 0.0), mat_idx=0)
+        m.box((-49.30, 8.2, pz), (0.46, 1.9, 1.9), rot=(math.pi * 0.25, 0.0, 0.0), mat_idx=2)
     for sgn, h in ((-1.0, 5.4), (1.0, 4.4)):
         m.box((-50.8, 20.0 + h * 0.5, sgn * 3.0), (2.3, h, 3.4), rot=(sgn * 0.14, 0.0, 0.0), taper_top=(0.7, 0.55), mat_idx=0)
-    m.box((-49.62, 16.4, 0.0), (0.76, 2.2, 2.2), rot=(math.pi * 0.25, 0.0, 0.0), mat_idx=2)
 
     # 4 Diagonal Corner Breach Arches (behind NE/SE/SW/NW entrances, r ~ 64 >> 45, zero interior obstruction)
     for sx, sz in ((1.0, -1.0), (1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0)):
@@ -230,7 +281,7 @@ def build_high_broken_crown() -> MeshBuilder:
 
 ASSETS: list[dict[str, Any]] = [
     {"id": "limitless_floor", "tier": "Baseline", "solid": True, "builder": build_limitless_floor, "triCap": 32},
-    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 1100},
+    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 2400},
     {"id": "limitless_spawn_rings", "tier": "Baseline", "solid": False, "builder": build_spawn_rings, "triCap": 1400},
     {"id": "limitless_high_wall_relief", "tier": "HighOnly", "solid": False, "builder": build_high_wall_relief, "triCap": 120},
     {"id": "limitless_high_sconce_brazier", "tier": "HighOnly", "solid": False, "builder": build_high_sconce_brazier, "triCap": 80},
