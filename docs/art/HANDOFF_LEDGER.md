@@ -35,3 +35,31 @@ Gemini is away. This ledger lists every art change made during that absence so G
 - Continue from the V5 stacked branch, not by rewriting V4.
 - Claude's last posted arena review remains `#8243998515` on V4. Ask Claude to re-check V5.
 - Issue #7 comment posting from this session returned HTTP 403; progress is on the stacked PR until that is unblocked.
+
+## Session 2026-12-31 — LIMITLESS arena V6
+
+| Field | Value |
+| --- | --- |
+| Review addressed | Claude Issue #7 comment `#8250528525` on V5 `3443f38` |
+| Working branch | `cursor/limitless-arena-v5-a0f9` (same stacked PR `#205`; `#200` untouched) |
+| Exclusive files | same ART-11D set as V5 |
+
+### What changed
+- East chains: replaced the 18 overlapping V5 plates with 12 links per chain. Even links face the arena; odd links turn edge-on and sit 0.15 studs back so neighbors read as separate links.
+- West ring: replaced square-ended `ext=0.82` segments with mitered radial bands. The recessed core still closes the ring except at the one intended fracture. Glowing face segments sit 0.05 studs proud of the stone segments.
+- North jambs and cracks: restored the V4 start at `Y=0.0`. Feet sink to about `Y=-0.41`, which the floor slab covers.
+- Validator: kept the triangle-interior clear-radius and inset checks. Floor sink now allows up to 0.50 studs below the slab and rejects north feet that float above `Y=0.02`. Added a coplanar mixed-material overlap check on the west-ring and east-chain fronts Claude measured.
+
+### What did not change
+- Spawn-ring closure, south bell size, four landmark identities, palette, HighOnly kit, PBR maps, and arena contracts.
+- Gemini PR `#200` / `feature/gemini-art11d-limitless-arena`.
+- No merge, upload, spend, or Issue #7 comment.
+
+### Tests
+- Performed: `python3 tests/check_art11d.py`; Blender 5.2.6 export of all six assets; Cycles inspection renders of the east chains, west ring, north feet, north spawn ring, and south bells.
+- Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
+
+### Resume notes for Gemini
+- Continue from this stacked V6 branch.
+- Ask Claude to re-check V6 in Blender 5.3.1.
+- Issue #7 posting from this session still returns HTTP 403; Joshua is handling that report.

@@ -142,6 +142,15 @@ class MeshBuilder:
               (x_c + hx, p1y + ny * w1 * 0.5, p1z + nz * w1 * 0.5),
               (x_c - hx, p1y + ny * w1 * 0.5, p1z + nz * w1 * 0.5)]
         self.loft([r0, r1], mat_idx=mat_idx)
+    def ring_band_x(self, y_c: float, z_c: float, radius: float, width: float, x_c: float, depth: float, a0: float, a1: float, mat_idx: int = 0) -> None:
+        """Mitered ring segment in the YZ plane. End faces lie on the radial joint planes, so neighbors meet without square stubs."""
+        ri, ro = radius - width * 0.5, radius + width * 0.5
+        hx = depth * 0.5
+        def pt(ang: float, rad: float, x: float) -> Vec3:
+            return (x, y_c + rad * math.sin(ang), z_c + rad * math.cos(ang))
+        back = [pt(a0, ri, x_c - hx), pt(a0, ro, x_c - hx), pt(a1, ro, x_c - hx), pt(a1, ri, x_c - hx)]
+        front = [pt(a0, ri, x_c + hx), pt(a0, ro, x_c + hx), pt(a1, ro, x_c + hx), pt(a1, ri, x_c + hx)]
+        self.loft([back, front], mat_idx=mat_idx)
     def bounds(self) -> tuple[list[float], list[float]]:
         return ([round(min(v[i] for v in self.verts), 4) for i in range(3)], [round(max(v[i] for v in self.verts), 4) for i in range(3)])
 
@@ -179,20 +188,20 @@ def build_limitless_walls() -> MeshBuilder:
     # 1. NORTH (Z = -50): SHATTERED RIFT GATE (continuous floor-to-top tapered zig-zag fault cracks, zero floating bars)
     for sgn in (-1.0, 1.0):
         # Continuous splayed jambs grounded at Y=0.0 joining upper jagged spire
-        m.seg_wall_z(sgn * 6.0, 0.55, sgn * 6.8, 12.2, -49.45, 1.05, 2.2, 1.7, ext=0.12, mat_idx=1)
-        m.seg_wall_z(sgn * 6.8, 12.2, sgn * 5.8, 17.8, -49.45, 1.05, 1.7, 0.55, ext=0.28, mat_idx=0)
+        m.seg_wall_z(sgn * 6.0, 0.0, sgn * 6.8, 12.2, -49.45, 1.05, 2.2, 1.7, ext=0.10, mat_idx=1)
+        m.seg_wall_z(sgn * 6.8, 12.2, sgn * 5.8, 17.8, -49.45, 1.05, 1.7, 0.55, ext=0.25, mat_idx=0)
         # Flanking continuous zig-zag fault scar grounded at Y=0.0 up to Y=18.2
-        m.seg_wall_z(sgn * 18.0, 0.55, sgn * 20.6, 6.4, -49.52, 0.85, 1.45, 0.95, ext=0.22, mat_idx=1)
-        m.seg_wall_z(sgn * 20.6, 6.4, sgn * 17.6, 12.6, -49.52, 0.80, 0.95, 0.65, ext=0.36, mat_idx=2)
-        m.seg_wall_z(sgn * 17.6, 12.6, sgn * 19.8, 18.2, -49.52, 0.78, 0.65, 0.32, ext=0.36, mat_idx=1)
+        m.seg_wall_z(sgn * 18.0, 0.0, sgn * 20.6, 6.4, -49.52, 0.85, 1.45, 0.95, ext=0.15, mat_idx=1)
+        m.seg_wall_z(sgn * 20.6, 6.4, sgn * 17.6, 12.6, -49.52, 0.80, 0.95, 0.65, ext=0.22, mat_idx=2)
+        m.seg_wall_z(sgn * 17.6, 12.6, sgn * 19.8, 18.2, -49.52, 0.78, 0.65, 0.32, ext=0.22, mat_idx=1)
         # Grounded outer buttress + inset glowing seam (flush on buttress)
         m.box((sgn * 30.5, 9.5, -49.52), (2.5, 19.0, 0.92), taper_top=(0.58, 0.92), mat_idx=0)
         m.box((sgn * 30.5, 8.6, -49.04), (0.46, 15.2, 0.24), mat_idx=2)
     # Central unbroken 4-segment tapered crimson fault rift grounded at Y=0.0..20.0
-    m.seg_wall_z(0.0, 0.55, -1.1, 4.8, -49.54, 0.72, 1.05, 0.78, ext=0.12, mat_idx=2)
-    m.seg_wall_z(-1.1, 4.8, 1.0, 10.2, -49.54, 0.72, 0.78, 0.56, ext=0.32, mat_idx=2)
-    m.seg_wall_z(1.0, 10.2, -0.9, 15.2, -49.54, 0.72, 0.56, 0.42, ext=0.32, mat_idx=2)
-    m.seg_wall_z(-0.9, 15.2, 0.2, 20.0, -49.54, 0.72, 0.42, 0.24, ext=0.28, mat_idx=2)
+    m.seg_wall_z(0.0, 0.0, -1.1, 4.8, -49.54, 0.72, 1.05, 0.78, ext=0.05, mat_idx=2)
+    m.seg_wall_z(-1.1, 4.8, 1.0, 10.2, -49.54, 0.72, 0.78, 0.56, ext=0.24, mat_idx=2)
+    m.seg_wall_z(1.0, 10.2, -0.9, 15.2, -49.54, 0.72, 0.56, 0.42, ext=0.24, mat_idx=2)
+    m.seg_wall_z(-0.9, 15.2, 0.2, 20.0, -49.54, 0.72, 0.42, 0.24, ext=0.20, mat_idx=2)
 
     # 2. SOUTH (Z = +50): SUNKEN BELL-VAULT GATE (roof beams meet tightly at apex & rest squarely on posts)
     for sx in (-6.0, 6.0):
@@ -233,14 +242,17 @@ def build_limitless_walls() -> MeshBuilder:
         # Solid top & bottom anchor piers grounded/mounted cleanly
         m.box((49.42, 17.4, sgn * 31.0), (1.05, 2.0, 2.2), mat_idx=1)
         m.box((49.42, 2.2, sgn * 9.0), (1.05, 4.4, 2.0), mat_idx=1)
-        # Continuous core chain spine + overlapping alternating perpendicular forged link collars
-        m.seg_wall_x(sgn * 31.0, 17.4, sgn * 9.0, 4.0, 49.48, 0.48, 0.78, 0.78, ext=0.35, mat_idx=0)
-        for i in range(18):
-            t = i / 17.0
+        # Distinct links: face-on, then edge-on and 0.15 studs back. Same tilt on both so the silhouettes differ.
+        chain_tilt = sgn * 0.54
+        for i in range(12):
+            t = i / 11.0
             cz = sgn * (31.0 - t * 22.0)
             cy = 17.4 - t * 13.4
-            sz_y, sz_z = (1.55, 2.55) if i % 2 == 0 else (2.05, 2.05)
-            m.box((49.42, cy, cz), (0.78, sz_y, sz_z), rot=(sgn * 0.54, 0.0, 0.0), mat_idx=2 if i == 9 else 1)
+            on_side = i % 2 == 1
+            x_c = 49.57 if on_side else 49.42
+            rot = (chain_tilt, 0.0, 0.0)
+            size = (1.18, 0.52, 2.36) if on_side else (0.58, 1.18, 2.36)
+            m.box((x_c, cy, cz), size, rot=rot, mat_idx=2 if i == 6 else 1)
     m.box((50.8, 23.0, 0.0), (2.4, 6.0, 3.8), taper_top=(0.45, 0.35), mat_idx=1)
 
     # 4. WEST (X = -50): FRACTURED ORRERY GATE (closed 16-seg overlapping ring w/ 1 deliberate break + grounded plinth!)
@@ -254,11 +266,11 @@ def build_limitless_walls() -> MeshBuilder:
         if i == 2: continue  # EXACTLY ONE clear deliberate fracture break at upper-right!
         a0 = i * (2.0 * math.pi / segs)
         a1 = (i + 1) * (2.0 * math.pi / segs)
-        z0, y0 = ring_r * math.cos(a0), 10.5 + ring_r * math.sin(a0)
-        z1, y1 = ring_r * math.cos(a1), 10.5 + ring_r * math.sin(a1)
-        # Core plus face segments: joints stay closed except the one intended fracture at i==2.
-        m.seg_wall_x(z0, y0, z1, y1, -49.52, 0.58, 0.78, 0.78, ext=0.82, mat_idx=0)
-        m.seg_wall_x(z0, y0, z1, y1, -49.46, 0.92, 1.18, 1.18, ext=0.82, mat_idx=2 if i % 4 == 0 else 1)
+        # Mitered ends meet on the radial joint. Core stays behind the face and closes hairline gaps.
+        # Glowing face segments sit 0.05 studs proud of the stone segments.
+        glow = i % 4 == 0
+        m.ring_band_x(10.5, 0.0, ring_r, 0.72, -49.74, 0.40, a0, a1, mat_idx=0)
+        m.ring_band_x(10.5, 0.0, ring_r, 1.12, -49.41 if glow else -49.46, 0.92, a0, a1, mat_idx=2 if glow else 1)
     # Connected diagonal meridian bar spanning across ring interior (ends anchored into ring rim)
     m.seg_wall_x(-5.4, 5.8, 5.4, 15.2, -49.54, 0.64, 0.72, 0.72, ext=0.35, mat_idx=0)
     # Twin flanking diamond plumb-bobs anchored continuously from wall top bracket (Y=18.2) down to diamond
