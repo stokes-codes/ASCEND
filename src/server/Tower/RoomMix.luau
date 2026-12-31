@@ -3,6 +3,8 @@
 -- Joshua, 2026-12-30: every floor has to feel new, and mixing pieces that exist is fine.
 -- Fixed rules, no dice: a floor is the same room for everybody. tests/room_mix.luau proves that no two are alike.
 -- PROVISIONAL: the names. Gemini's pieces follow them.
+local WholeRooms = require("./WholeRooms")
+
 export type Mix = {
     realm: number,
     layout: string,
@@ -22,9 +24,11 @@ local COVERS = table.freeze({ "Scattered", "Rows", "Corners", "Centre" })
 -- One list per realm: Ashen Forge, Crimson Abyss, Shattered Realm, Fallen Kingdom.
 local LANDMARKS = table.freeze({
     table.freeze({ "ColdFurnace", "HangingBell", "SlagFall", "FallenCrane", "PrayerWall" }),
-    table.freeze({ "GreatMirror", "ShardTree", "DrownedOrgan", "GlassBridge", "RedWindow" }),
-    table.freeze({ "FloatingArch", "SplitStair", "HaltedClock", "MasonColossus", "RiftWell" }),
-    table.freeze({ "EmptyThrone", "TornBanners", "RoyalTomb", "BrokenCrown", "LastGate" }),
+    table.freeze({ "GreatMirror", "ShardTree", "DrownedOrgan", "GlassBridge", "RedWindow", "CrimsonFont", "FallenRose", "VeiledThrone" }),
+    table.freeze({
+        "FloatingArch", "SplitStair", "HaltedClock", "MasonColossus", "RiftWell", "FallenViaduct", "MonolithAltar", "PlumblineFrame", "RiftObelisk",
+    }),
+    table.freeze({ "EmptyThrone", "TornBanners", "RoyalTomb", "BrokenCrown", "LastGate", "FallenColonnade", "HeraldicArch" }),
 })
 local MOODS = table.freeze({
     table.freeze({ "Ember", "Soot", "Slag", "Kiln", "Ash" }),
@@ -39,17 +43,26 @@ local function of(floor: number): Mix?
     end
     local realm = math.ceil(floor / REALM)
     -- The steps since the realm began, and how often all shapes went by.
-    local step = floor - math.max(FIRST, (realm - 1) * REALM + 1)
-    local round = step // #LAYOUTS
-    local mood = MOODS[realm][(step * 2 + round) % #MOODS[realm] + 1]
-    if floor % REALM == 0 then
-        -- A boss has a room of its own.
-        return { realm = realm, layout = "Boss", mirrored = false, landmark = "Boss", cover = "Open", mood = mood }
+    local first = math.max(FIRST, (realm - 1) * REALM + 1)
+    local step = floor - first
+    local mood = MOODS[realm][(step * 2 + step // #LAYOUTS) % #MOODS[realm] + 1]
+    local whole = WholeRooms[floor]
+    if whole then
+        -- Gemini made this room in one piece, for a boss or for this floor.
+        return { realm = realm, layout = whole.asset, mirrored = false, landmark = whole.asset, cover = "Open", mood = mood }
     end
+    -- The mixed ones go on where the last one was, their shapes even from realm to realm.
+    local mixed = floor - FIRST
+    for below = FIRST, floor - 1 do
+        if WholeRooms[below] then
+            mixed -= 1
+            step -= if below >= first then 1 else 0
+        end
+    end
+    local round = step // #LAYOUTS
     return {
         realm = realm,
-        -- Each realm starts further on in the list, so a shape never returns soon after the boss.
-        layout = LAYOUTS[(step + (realm - 1) * 4) % #LAYOUTS + 1],
+        layout = LAYOUTS[mixed % #LAYOUTS + 1],
         mirrored = round % 2 == 1,
         -- Moves on by one each time the shapes start again: a shape never comes back round the same landmark.
         landmark = LANDMARKS[realm][(step + round) % #LANDMARKS[realm] + 1],

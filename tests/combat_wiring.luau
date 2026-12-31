@@ -387,7 +387,7 @@ local function loadTowerRuntime()
         if path == "./Greybox" then return greybox end
         -- Floors 2 to 5 are off, so nothing builds their rooms here.
         if path == "./GateBuilder" then return {create = function() error("Slice 0 opened a gate") end} end
-        if path == "./RoomBuilder" then return {create = function() error("Slice 0 opened a later floor") end} end
+        if path == "./RoomBuilder" then return {create = function() error("Slice 0 opened a later floor") end, announce = function() end} end
         for _, name in {"TowerService", "Hall", "Climb", "Foes", "Gates", "Tuning"} do
             if path == "../" .. name then return import("../../Tower/" .. name) end
         end

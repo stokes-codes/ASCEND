@@ -10,6 +10,12 @@ local kits: { [string]: Kit } = {
     Armor = require("./Kits/Armor"),
     Weapons = require("./Kits/Weapons"),
     Details = require("./Kits/Details"),
+    Kits = require("./Kits/Kits"),
+    Bossrooms = require("./Kits/Bossrooms"),
+    Depths = require("./Kits/Depths"),
+    Crimson = require("./Kits/Crimson"),
+    Shattered = require("./Kits/Shattered"),
+    Fallen = require("./Kits/Fallen"),
 }
 
 type Found = { pieces: { [string]: Piece }, looks: { [string]: Look } }

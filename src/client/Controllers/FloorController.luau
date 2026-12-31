@@ -23,6 +23,8 @@ local REMOTE_TIMEOUT = 10
 -- How long the server's room may take to show here.
 local ARRIVE_SECONDS = 5
 local CAMERA_STEP = "AscendRoomCamera"
+-- How far the camera stays off the wall of a room that came in one piece.
+local OFF_WALL = 0.8
 
 local function rgb(c: { number }): Color3
     return Color3.fromRGB(c[1], c[2], c[3])
@@ -40,6 +42,8 @@ local function new()
     local foretelling: RBXScriptConnection? = nil
     -- The pillars and crates of a mixed room.
     local screens: { RoomDresser.Screen } = {}
+    -- The blocks of a room that came in one piece. Its walls are round or slanted, so the camera asks them, not a box.
+    local walls: RaycastParams? = nil
     -- What the light was before, to put back in the Sanctuary.
     local undo: { () -> () } = {}
 
@@ -105,6 +109,7 @@ local function new()
         end
         limits = nil
         screens = {}
+        walls = nil
         FloorRooms.hide()
         for index = #undo, 1, -1 do
             undo[index]()
@@ -149,7 +154,7 @@ local function new()
         local function measure()
             local solids = {}
             for _, block in room:GetChildren() do
-                if block:IsA("BasePart") and block.Name ~= "Decor" and block.Name ~= "Plain" then
+                if block:IsA("BasePart") and block.Name ~= "Decor" and block.Name ~= "Plain" and block.Name ~= "Torch" then
                     local _, turn = block.CFrame:ToOrientation()
                     table.insert(solids, {
                         name = block.Name, position = block.Position :: any, size = block.Size :: any, turn = math.deg(turn),
@@ -165,7 +170,13 @@ local function new()
     -- What stands in front of the player is seen through until it is out of the way, or a cutscene has the camera.
     local function stepScreens(head: vector, eye: vector?, seconds: number)
         for _, screen in screens do
-            local shown = SeeThrough.fade(screen.shown, eye ~= nil and SeeThrough.isBetween(screen.block, head, eye), seconds)
+            local isBetween = false
+            if eye then
+                for _, block in screen.blocks do
+                    isBetween = isBetween or SeeThrough.isBetween(block, head, eye)
+                end
+            end
+            local shown = SeeThrough.fade(screen.shown, isBetween, seconds)
             if shown ~= screen.shown then
                 screen.shown = shown
                 for _, part in screen.parts do
@@ -184,6 +195,13 @@ local function new()
         end
         local eye = camera.CFrame.Position
         local kept = RoomCamera.keepInside(limits, camera.Focus.Position :: any, eye :: any) :: any
+        if walls then
+            local head = camera.Focus.Position
+            local hit = Workspace:Raycast(head, kept - head, walls)
+            if hit then
+                kept = head + (hit.Position - head) * math.max(0, 1 - OFF_WALL / math.max(hit.Distance, 0.01))
+            end
+        end
         if kept ~= eye then
             camera.CFrame = camera.CFrame.Rotation + kept
         end
@@ -229,8 +247,19 @@ local function new()
                         cover(block)
                     end
                 end
-            elseif RoomDresser.load(number) and room.Parent and current == encounterId then
+            elseif RoomDresser.load(number, room:GetAttribute("Models"), room:GetAttribute("Whole") ~= nil) and room.Parent and current == encounterId then
                 screens = RoomDresser.show(room, number)
+                if room:GetAttribute("Whole") then
+                    local params, blocks = RaycastParams.new(), {} :: { Instance }
+                    params.FilterType = Enum.RaycastFilterType.Include
+                    for _, block in room:GetChildren() do
+                        if block:IsA("BasePart") then
+                            table.insert(blocks, block)
+                        end
+                    end
+                    params.FilterDescendantsInstances = blocks
+                    walls = params
+                end
             end
         end
         -- Get the next one ready during this fight.
@@ -238,7 +267,7 @@ local function new()
         if after and FloorLayout.floors[after] then
             ensure(after)
         elseif after then
-            RoomDresser.load(after)
+            RoomDresser.load(after, room:GetAttribute("NextModels"), room:GetAttribute("NextIsWhole") == true)
         end
     end
 

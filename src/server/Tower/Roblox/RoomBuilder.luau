@@ -56,6 +56,12 @@ local function createPlanned(kind: Look, plan: RoomPlans.Plan, origin: Vector3, 
     model:SetAttribute("Ambient", rgb(mood.ambient))
     model:SetAttribute("Haze", rgb(mood.haze))
     model:SetAttribute("Tint", rgb(mood.trim))
+    -- What the player's screen puts over the blocks.
+    model:SetAttribute("Whole", plan.whole)
+    if plan.landmark then
+        model:SetAttribute("Landmark", plan.landmark.asset)
+        model:SetAttribute("LandmarkAt", vector(plan.landmark.at))
+    end
     local function addPart(part: BasePart, size: { number }, place: CFrame, look: string)
         part.Anchored = true
         part.Size = vector(size)
@@ -71,12 +77,12 @@ local function createPlanned(kind: Look, plan: RoomPlans.Plan, origin: Vector3, 
     end
     for _, piece in plan.decor do
         local part = Instance.new("Part")
-        part.Name = if piece.plain then "Plain" else "Decor"
+        part.Name = if piece.plain then "Plain" elseif piece.torch then "Torch" else "Decor"
         part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
         part.CastShadow = piece.look ~= "glow"
         addPart(part, piece.size, CFrame.new(vector(piece.at)) * CFrame.Angles(0, math.rad(piece.turn), math.rad(piece.tilt)), piece.look)
     end
-    local function addLight(at: { number }, color: Color3, range: number, brightness: number)
+    local function addLight(at: { number }, color: Color3, range: number, brightness: number): BasePart
         -- Only the place and the color. The player's screen makes the light: lights that came from the server stayed dark in
         -- Studio, and those of the uploaded rooms, which are made there too, never did.
         local holder = Instance.new("Part")
@@ -90,9 +96,13 @@ local function createPlanned(kind: Look, plan: RoomPlans.Plan, origin: Vector3, 
         holder:SetAttribute("Range", range)
         holder:SetAttribute("Brightness", brightness)
         holder.Parent = model
+        return holder
     end
-    for _, at in plan.lamps do
-        addLight(at, rgb(mood.glow):Lerp(Color3.new(1, 1, 1), LAMP_PALE), LAMP_RANGE, LAMP_BRIGHTNESS)
+    for index, at in plan.lamps do
+        -- The artist of a whole room chose its colors.
+        local own = plan.lampColors and plan.lampColors[index]
+        local color = if own then rgb(own) else rgb(mood.glow):Lerp(Color3.new(1, 1, 1), LAMP_PALE)
+        addLight(at, color, LAMP_RANGE, LAMP_BRIGHTNESS):SetAttribute("IsLamp", true)
     end
     for _, at in plan.beams do
         addLight(at, BEAMS[kind.realm], BEAM_RANGE, BEAM_BRIGHTNESS)
@@ -136,4 +146,12 @@ local function createArena(origin: Vector3, parent: Instance): Greybox.Arena
     return createPlanned({ name = "Limitless", realm = 3, mood = "Void" }, RoomPlans.arena(), origin, parent)
 end
 
-return table.freeze({ create = create, createArena = createArena })
+-- Tells the player's screen which of Gemini's models this room and the next one need.
+local function announce(model: Model, floor: number)
+    local ahead = RoomPlans.of(floor + 1)
+    model:SetAttribute("Models", table.concat(RoomPlans.models(floor), ","))
+    model:SetAttribute("NextModels", table.concat(RoomPlans.models(floor + 1), ","))
+    model:SetAttribute("NextIsWhole", ahead ~= nil and ahead.whole ~= nil)
+end
+
+return table.freeze({ create = create, createArena = createArena, announce = announce })

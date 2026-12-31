@@ -4,6 +4,7 @@
 -- Studs, north is -Z, the middle of the floor is 0, 0, 0. tests/room_plans.luau walks through all 95.
 local RoomLandmarks = require("./RoomLandmarks")
 local RoomMix = require("./RoomMix")
+local WholeRooms = require("./WholeRooms")
 
 -- `look` names a color of RoomMoods. `ground` can be stood on.
 export type Solid = {
@@ -11,12 +12,15 @@ export type Solid = {
 }
 -- Not solid. `tilt` turns it over sideways, in degrees.
 -- `plain` ones make way for the uploaded pieces.
-export type Decor = { at: { number }, size: { number }, turn: number, tilt: number, look: string, plain: boolean? }
+export type Decor = { at: { number }, size: { number }, turn: number, tilt: number, look: string, plain: boolean?, torch: boolean? }
 export type Plan = {
     entry: { number }, gate: { number }, spawns: { { number } },
-    solids: { Solid }, decor: { Decor }, lamps: { { number } },
+    solids: { Solid }, decor: { Decor }, lamps: { { number } }, lampColors: { { number } }?,
     -- Light without a flame: over the way in, over the middle, and on the landmark.
     beams: { { number } },
+    -- The uploaded model that covers the whole room, or the one that stands in it: its foot.
+    whole: string?,
+    landmark: { asset: string, at: { number } }?,
 }
 type Room = Plan & { width: number, depth: number, free: { { number } } }
 
@@ -64,7 +68,9 @@ end
 local function lamp(room: Room, x: number, z: number, y: number?)
     local height = y or 9
     adorn(room, x, height - 0.8, z, 1.5, 0.5, 1.5, "metal")
+    room.decor[#room.decor].torch = true
     adorn(room, x, height, z, 0.8, 1.1, 0.8, "glow", 45)
+    room.decor[#room.decor].torch = true
     table.insert(room.lamps, { x, height + 0.6, z })
 end
 
@@ -88,15 +94,7 @@ local function shell(width: number, depth: number): Room
     return room
 end
 
--- Each boss waits in a room of its own shape: wide between piers, a round of slim posts, broken corners, an avenue.
-local BOSS_ROOMS = {
-    { width = 96, depth = 96, thick = 6, turn = 45, columns = { { 40, -30 }, { 40, 0 }, { 40, 30 } } },
-    { width = 98, depth = 94, thick = 3, turn = 45, columns = { { 41, -14 }, { 41, 14 }, { 30, -31 }, { 30, 31 } } },
-    { width = 92, depth = 98, thick = 7, turn = 20, columns = { { 34, -24 }, { 34, 28 } } },
-    { width = 88, depth = 100, thick = 4, turn = 0, columns = { { 35, -34 }, { 35, -17 }, { 35, 0 }, { 35, 17 }, { 35, 34 } } },
-}
-
-type Shape = { build: (number) -> Room, landmark: { number } }
+type Shape = { build: () -> Room, landmark: { number } }
 -- `landmark` is where the big piece stands: x and z in studs.
 local shapes: { [string]: Shape } = {
     LongHall = { landmark = { 0, -46 }, build = function()
@@ -237,22 +235,6 @@ local shapes: { [string]: Shape } = {
         room.gate[3] = -24
         return room
     end },
-    Boss = { landmark = { 0, -42 }, build = function(realm)
-        local size = BOSS_ROOMS[realm]
-        local room = shell(size.width, size.depth)
-        for index, at in size.columns do
-            for _, side in { -1, 1 } do
-                add(room, `Great{index}{if side < 0 then "W" else "E"}`, side * at[1], 11, at[2], size.thick, 22, size.thick, "trim", size.turn)
-                adorn(room, side * at[1], 15, at[2], size.thick + 1.4, 1.4, size.thick + 1.4, "metal", size.turn)
-                adorn(room, side * at[1], 1, at[2], size.thick + 2, 2, size.thick + 2, "stone", size.turn)
-            end
-        end
-        for ring, width in { 58, 46, 18 } do
-            adorn(room, 0, 0.03 + ring * 0.02, 0, width, 0.06, width, if ring == 2 then "stone" else "trim", ring * 45)
-        end
-        room.gate[3] = -26
-        return room
-    end },
 }
 
 -- How far a point is from the outside of a block.
@@ -317,25 +299,57 @@ end
 local ENTRY_ROOM, PLACE_ROOM, PLACES_APART, GATE_ROOM = 18, 3.6, 6, 9
 local COVER_ROOM, COVER_APART = 7.4, 10
 
+-- Where enemies stand.
+local function fill(room: Room)
+    for _, wish in PLACES do
+        local spot = near(room, math.round(wish[1] * room.width / 2), math.round(wish[2] * room.depth / 2), PLACE_ROOM, function(x, z)
+            return isAway({ room.entry }, x, z, ENTRY_ROOM) and isAway({ room.gate }, x, z, 7) and isAway(room.spawns, x, z, PLACES_APART)
+        end)
+        table.insert(room.spawns, spot or { 0, 0, 0 })
+    end
+end
+
+local function whole(of: WholeRooms.Whole): Plan
+    local room: Room = {
+        width = of.width, depth = of.depth, free = {}, solids = {}, decor = {}, lamps = {}, beams = {}, spawns = {},
+        entry = table.clone(of.entry), gate = table.clone(of.gate), whole = of.asset,
+    }
+    for _, solid in of.solids do
+        local made = add(room, solid.name, solid.at[1], solid.at[2], solid.at[3], solid.size[1], solid.size[2], solid.size[3], "stone", solid.turn)
+        made.ground, made.ramp = solid.kind == "ground", solid.kind == "ramp"
+    end
+    local colors: { { number } } = {}
+    room.lampColors = colors
+    for _, light in of.lights do
+        table.insert(if light.isKey then room.beams else room.lamps, light.at)
+        if not light.isKey then
+            table.insert(colors, light.color)
+        end
+    end
+    for _, place in of.places do
+        table.insert(room.spawns, table.clone(place))
+    end
+    return room
+end
+
 local function of(floor: number): Plan?
     local mix = RoomMix.of(floor)
     if not mix then
         return nil
+    elseif WholeRooms[floor] then
+        return whole(WholeRooms[floor])
     end
     local shape = shapes[mix.layout]
-    local room = shape.build(mix.realm)
+    local room = shape.build()
     for _, piece in room.decor do
         piece.plain = piece.look == "trim"
     end
 
-    for index, piece in RoomLandmarks[mix.landmark] do
-        local at, size = piece.at, piece.size
-        local x, z = shape.landmark[1] + at[1], shape.landmark[2] + at[3]
-        if piece.solid then
-            add(room, `Landmark{index}`, x, at[2], z, size[1], size[2], size[3], piece.look, piece.turn)
-        else
-            adorn(room, x, at[2], z, size[1], size[2], size[3], piece.look, piece.turn, piece.tilt)
-        end
+    -- The landmark itself is never mirrored, only its place.
+    local landmark, side = RoomLandmarks[mix.landmark], if mix.mirrored then -1 else 1
+    room.landmark = { asset = landmark.asset, at = { shape.landmark[1] * side, 0, shape.landmark[2] } }
+    for index, box in landmark.boxes do
+        add(room, `Landmark{index}`, shape.landmark[1] + box[1] * side, box[4] / 2, shape.landmark[2] + box[2], box[3], box[4], box[5], "trim")
     end
 
     local halfX, halfZ = room.width / 2, room.depth / 2
@@ -343,12 +357,7 @@ local function of(floor: number): Plan?
         { room.entry[1], 17, room.entry[3] - 8 }, { 0, 19, if shape.landmark[2] > -10 then -20 else -2 },
         { shape.landmark[1], 12, shape.landmark[2] + 13 },
     }
-    for _, wish in PLACES do
-        local spot = near(room, math.round(wish[1] * halfX), math.round(wish[2] * halfZ), PLACE_ROOM, function(x, z)
-            return isAway({ room.entry }, x, z, ENTRY_ROOM) and isAway({ room.gate }, x, z, 7) and isAway(room.spawns, x, z, PLACES_APART)
-        end)
-        table.insert(room.spawns, spot or { 0, 0, 0 })
-    end
+    fill(room)
 
     -- Cover goes where it leaves the way free for the widest enemy.
     local sizes, placed = COVER_SIZE[mix.realm], {} :: { { number } }
@@ -427,4 +436,13 @@ local function arena(): Plan
     return room
 end
 
-return table.freeze({ of = of, arena = arena })
+-- The names of the uploaded models a floor needs from the server: the whole room, or its landmark.
+local function models(floor: number): { string }
+    local plan = of(floor)
+    if not plan then
+        return {}
+    end
+    return if plan.whole then { plan.whole, plan.whole .. "_roof" } elseif plan.landmark then { plan.landmark.asset } else {}
+end
+
+return table.freeze({ of = of, arena = arena, models = models })

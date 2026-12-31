@@ -171,6 +171,7 @@ local function create(hooks: Hooks): Runtime
             -- Which room this is, and which one to get ready for.
             arena.model:SetAttribute("Room", floor)
             arena.model:SetAttribute("NextRoom", if floor < Tuning.lastFloor then floor + 1 else nil)
+            RoomBuilder.announce(arena.model, floor)
             arena.model:SetAttribute("Foes", Foes.ahead(floor, Tuning.lastFloor))
             slots[encounterId] = { index = index, origin = origin, arena = arena, gate = nil, gateModel = nil, visitors = {} }
         end,

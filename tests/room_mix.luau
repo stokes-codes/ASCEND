@@ -10,6 +10,7 @@ local function check(ok: boolean, message: string)
     end
 end
 
+local WholeRooms = require("../src/server/Tower/WholeRooms") :: any
 local BOSSES = { [25] = true, [50] = true, [75] = true, [100] = true }
 local function key(mix: any): string
     return `{mix.realm} {mix.layout} {mix.mirrored} {mix.landmark} {mix.cover} {mix.mood}`
@@ -20,15 +21,25 @@ for floor = 1, 5 do
     check(RoomMix.of(floor) == nil, `floor {floor} has a room already`)
 end
 
+-- Gemini's whole rooms: one to a boss, four more to every realm, none twice.
+local wholes, perRealm = {}, { 0, 0, 0, 0 }
+for floor, whole in WholeRooms do
+    check(not wholes[whole.asset], `{whole.asset} is there twice`)
+    wholes[whole.asset] = true
+    perRealm[math.ceil(floor / 25)] += 1
+end
+for realm = 1, 4 do check(perRealm[realm] == 5, `realm {realm}: {perRealm[realm]} whole rooms`) end
+
 local seen: { [string]: number } = {}
 local rooms: { [string]: number } = {}
 for floor = 6, 100 do
     local mix = RoomMix.of(floor)
     check(mix ~= nil, `floor {floor} has a mix`)
     check(mix.realm == math.ceil(floor / 25), `floor {floor}: realm {mix.realm}`)
-    check((mix.layout == "Boss") == (BOSSES[floor] == true), `floor {floor}: {mix.layout}`)
+    check(not BOSSES[floor] or WholeRooms[floor] ~= nil, `floor {floor}: a boss without a room`)
+    check((table.find(RoomMix.layouts, mix.layout) == nil) == (WholeRooms[floor] ~= nil), `floor {floor}: {mix.layout}`)
     check(table.find(RoomMix.moods[mix.realm], mix.mood) ~= nil, `floor {floor}: mood {mix.mood}`)
-    check(table.find(RoomMix.landmarks[mix.realm], mix.landmark) ~= nil or BOSSES[floor] == true, `floor {floor}: {mix.landmark}`)
+    check(table.find(RoomMix.landmarks[mix.realm], mix.landmark) ~= nil or WholeRooms[floor] ~= nil, `floor {floor}: {mix.landmark}`)
     local text = key(mix)
     check(seen[text] == nil, `floor {floor} is floor {seen[text]} again`)
     seen[text] = floor

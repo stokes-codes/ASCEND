@@ -82,11 +82,15 @@ assert(RoomCamera.FARTHEST == 40, "the farthest zoom")
 local FloorLayout = require("../src/client/Art/FloorLayout") :: any
 local RoomDress = require("../src/client/Art/RoomDress") :: any
 local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
+local KitIndex = require("../src/client/Art/KitIndex") :: any
 -- Half a player's body. The near side of the camera's own picture.
 local BODY, LENS = 1, 0.2
 for number = 6, 100 do
     local blocks, walls = {}, {}
-    for _, solid in RoomPlans.of(number).solids do
+    local plan = RoomPlans.of(number)
+    -- In a room that came in one piece the camera asks its blocks (FloorController), not this box.
+    if plan.whole then continue end
+    for _, solid in plan.solids do
         table.insert(blocks, { name = solid.name, at = solid.at, size = solid.size, turn = solid.turn or 0 })
         table.insert(walls, { name = solid.name, position = vector.create(solid.at[1], solid.at[2], solid.at[3]), size = vector.create(solid.size[1], solid.size[2], solid.size[3]), turn = solid.turn })
     end
@@ -100,14 +104,19 @@ for number = 6, 100 do
     end
     -- How far the pieces on the east wall reach in.
     local inside, face = outer, outer - 2
-    for _, item in RoomDress.plan(blocks, number) do
-        if item.kind == "Wall" and item.at[1] > face - 0.5 and math.abs(math.sin(math.rad(item.turn))) > 0.9 then
+    for _, item in RoomDress.plan(blocks, number, plan.lamps, true) do
+        if (item.kind == "Wall" or (item.kind == "Detail" and not string.find(item.on, "^Lamp"))) and item.at[1] > face - 0.5 and math.abs(math.sin(math.rad(item.turn))) > 0.9 then
             for _, name in item.pieces do
                 local piece = FloorLayout.floors[item.floor].pieces[name]
                 -- The way out of the wall is the piece's own x or z.
                 local depth = if RoomDress.isSideways(item.floor)
                     then piece.center[1] + piece.size[1] / 2 else piece.center[3] + piece.size[3] / 2
                 inside = math.min(inside, item.at[1] - depth)
+            end
+            for _, piece in if item.asset then KitIndex.find(item.asset).pieces else {} do
+                -- The details are made facing the other way.
+                local front = if item.kind == "Wall" then piece.at[3] + piece.size[3] / 2 else piece.size[3] / 2 - piece.at[3]
+                inside = math.min(inside, item.at[1] - front * item.scale[3])
             end
         end
     end
