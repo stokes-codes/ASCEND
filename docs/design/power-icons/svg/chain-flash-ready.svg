@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Chain Flash ready">
+  <title>Chain Flash — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <circle cx="36" cy="78" r="10" fill="#142C5C" stroke="#ECEAE4" stroke-width="2"/>
+    <circle cx="64" cy="46" r="12" fill="#875CAA" stroke="#ECEAE4" stroke-width="2"/>
+    <circle cx="94" cy="74" r="9" fill="#142C5C" stroke="#6096D6" stroke-width="2"/>
+    <path d="M44 72 L54 54 L60 58 L50 76 Z" fill="#6096D6"/>
+    <path d="M74 52 L86 66 L80 70 L70 56 Z" fill="#ECEAE4"/>
+    
+  </g>
+  
+  
+</svg>

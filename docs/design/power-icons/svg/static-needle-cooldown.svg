@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Static Needle cooldown">
+  <title>Static Needle — cooldown</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#060508"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#0C0B0E"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#5C606C" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#565060" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M26 100 L90 36" stroke="#6F5E88" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M30 96 L88 38" stroke="#9D9EA2" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M90 36 L112 22 L100 46 Z" fill="#5E789C"/>
+    <rect x="20" y="92" width="14" height="14" rx="2" fill="#868A94" transform="rotate(45 27 99)"/>
+    <path d="M22 78 L34 86" stroke="#5E789C" stroke-width="2"/>
+    
+  </g>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#060508" opacity="0.28"/>
+  
+</svg>

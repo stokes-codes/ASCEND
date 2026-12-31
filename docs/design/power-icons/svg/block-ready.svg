@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Block ready">
+  <title>Block — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M64 22 L96 34 V62 C96 84 82 100 64 108 C46 100 32 84 32 62 V34 Z" fill="#F6F0E4"/>
+    <path d="M64 30 L88 40 V62 C88 80 78 92 64 98 C50 92 40 80 40 62 V40 Z" fill="#BABEC6"/>
+    <path d="M64 38 V90" stroke="#5C606C" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="64" cy="58" r="8" fill="#0A090C"/>
+    <circle cx="64" cy="58" r="4" fill="#CEA84E"/>
+    
+  </g>
+  
+  
+</svg>
