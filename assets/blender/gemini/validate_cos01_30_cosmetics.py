@@ -83,6 +83,32 @@ def _triangles_overlap(ta, tb, normal) -> bool:
     return not separated(proj(ta), proj(tb))
 
 
+def _point_in_tri_xy(px: float, py: float, tri: list) -> bool:
+    (ax, ay), (bx, by), (cx, cy) = ((p[0], p[1]) for p in tri)
+    v0x, v0y = cx - ax, cy - ay
+    v1x, v1y = bx - ax, by - ay
+    v2x, v2y = px - ax, py - ay
+    dot00 = v0x * v0x + v0y * v0y
+    dot01 = v0x * v1x + v0y * v1y
+    dot02 = v0x * v2x + v0y * v2y
+    dot11 = v1x * v1x + v1y * v1y
+    dot12 = v1x * v2x + v1y * v2y
+    denom = dot00 * dot11 - dot01 * dot01
+    if abs(denom) <= 1e-12:
+        return False
+    u = (dot11 * dot02 - dot01 * dot12) / denom
+    v = (dot00 * dot12 - dot01 * dot02) / denom
+    return u >= -1e-5 and v >= -1e-5 and (u + v) <= 1.0 + 1e-5
+
+
+def _cuirass_covers_xy(mb, px: float, py: float) -> bool:
+    for tri in mb.tris:
+        pts = [mb.verts[i] for i in tri]
+        if _point_in_tri_xy(px, py, pts):
+            return True
+    return False
+
+
 def _check_mixed_coplanar(cosmetic_id: str, pmap: dict) -> None:
     """Fail when faces of two materials share a plane and overlap in area."""
     for nm, mb in pmap.items():
@@ -175,6 +201,22 @@ def main() -> None:
                         # 1.0 limb corners sit at radius 0.707.
                         if pmx[0] < 0.74 or pmx[1] < 0.74 or pmn[0] > -0.74 or pmn[1] > -0.74:
                             fail(f"{spec.cosmetic_id}.{piece}: limb shell does not clear the reference limb corners")
+                cuirass = pmap["Cuirass"]
+                # UpperTorso is 2.0 x 1.0 in XY. An ellipse of 1.18 x 0.70 is only ~0.37 deep at x=1.0.
+                for sx, sy in ((1.0, 1.0), (1.0, -1.0), (-1.0, 1.0), (-1.0, -1.0)):
+                    if not _cuirass_covers_xy(cuirass, sx * 1.02, sy * 0.52):
+                        fail(f"{spec.cosmetic_id}: cuirass leaves the torso corner bare at ({sx * 1.02:.2f}, {sy * 0.52:.2f})")
+                # ArmorSlots seats the cuirass at UpperTorso (0, -0.2, 0). After that
+                # shift the 1.6-tall torso spans local z -0.60..1.00, including the top corners.
+                corner_verts = [v for v in cuirass.verts if abs(v[0]) >= 1.00 and abs(v[1]) >= 0.48]
+                if not corner_verts:
+                    fail(f"{spec.cosmetic_id}: cuirass has no verts at the torso corners")
+                z_hi = max(v[2] for v in corner_verts)
+                z_lo = min(v[2] for v in corner_verts)
+                if z_hi < 1.02:
+                    fail(f"{spec.cosmetic_id}: cuirass leaves the top torso corners bare after the -0.2 attach (max corner z {z_hi:.2f})")
+                if z_lo > -0.60:
+                    fail(f"{spec.cosmetic_id}: cuirass leaves the bottom torso corners bare after the -0.2 attach (min corner z {z_lo:.2f})")
             if spec.category == "cape":
                 mn, _mx = built.bounds()
                 if mn[1] < 0.52:
