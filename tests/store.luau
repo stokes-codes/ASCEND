@@ -40,7 +40,7 @@ for _, pass in Store.all do
     end
     -- Looks only. Nothing here may name a number of the fight.
     for key in pass do
-        check(table.find({ "id", "name", "line", "passId", "picture", "gives", "floor" }, key) ~= nil, `{pass.id}: what is {key}?`)
+        check(table.find({ "id", "name", "line", "passId", "picture", "gives", "floor", "rarity" }, key) ~= nil, `{pass.id}: what is {key}?`)
     end
 end
 for id in Store.looks do
@@ -55,7 +55,7 @@ for _, pass in Store.earned do
     check(pass.floor > lastFloor and pass.floor <= 100, `{pass.id}: floor {pass.floor}`)
     lastFloor = pass.floor
 end
-check(#Store.earned == 30 and #Store.all == 37, "thirty looks to earn")
+check(#Store.earned == 30 and #Store.all == 62, "thirty looks to earn, and 25 out of crates")
 local KitIndex = require("../src/client/Art/KitIndex") :: any
 for id, look in Store.looks do
     check(look.model == nil or KitIndex.find(look.model) ~= nil, `{id}: no model {look.model}`)

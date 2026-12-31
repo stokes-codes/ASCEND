@@ -10,11 +10,13 @@ local KitLibrary = require(script.Parent.KitLibrary)
 type Paint = { color: Color3, material: Enum.Material }
 type Look = { primary: Paint, dark: Paint, trim: Paint, light: Color3 }
 export type Piece = { limb: BasePart, parts: { BasePart }, offsets: { CFrame } }
-type Placed = { part: BasePart, at: CFrame, size: Vector3, lid: boolean, glow: boolean }
+type Placed = { part: BasePart, at: CFrame, size: Vector3, lid: boolean, glow: boolean, light: boolean, style: Paint }
 export type Chest = {
     model: Model,
     -- Where it stands, how far the lid is up (0 to 1), its light (0 to 1) and how much of it is there (0 to 1).
     pose: (frame: CFrame, lid: number, glow: number, shown: number) -> (),
+    -- Other colors, for a crate.
+    paint: (main: Color3, light: Color3) -> (),
 }
 
 local ARMOR = "ASCENDArmor"
@@ -291,7 +293,7 @@ local function chest(parent: Instance): Chest
                     * CFrame.Angles(math.rad(box[7] or 0), 0, math.rad(box[8] or 0))
                 local item: Placed = {
                     part = part :: BasePart, at = if name == "ChestLid" then turned else hinge * turned, size = size,
-                    lid = name == "ChestLid", glow = name == "ChestInteriorGlow",
+                    lid = name == "ChestLid", glow = name == "ChestInteriorGlow", light = light, style = style,
                 }
                 table.insert(placed, item)
             end
@@ -309,6 +311,15 @@ local function chest(parent: Instance): Chest
                 item.part.Size = item.size * math.max(shown, 0.02)
                 item.part.CFrame = frame * CFrame.new(at.Position * shown) * at.Rotation
                 item.part.Transparency = if shown <= 0.02 then 1 elseif item.glow then 1 - glow else 0
+            end
+        end,
+        paint = function(main: Color3, light: Color3)
+            local black = Color3.new()
+            for _, item in placed do
+                item.part.Color = if item.light then light
+                    elseif item.style == WOOD then main:Lerp(black, 0.45)
+                    elseif item.style == IRON then main
+                    else main:Lerp(light, 0.45)
             end
         end,
     }

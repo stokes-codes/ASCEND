@@ -21,10 +21,11 @@ local players = { PlayerRemoving = signal(), PlayerAdded = signal(), GetPlayers 
 local services = {
     Players = players, RunService = { IsStudio = function() return true end },
     MarketplaceService = { PromptGamePassPurchaseFinished = signal() },
-    ReplicatedStorage = { ASCEND = { Store = { all = {}, slots = {} } } },
+    ReplicatedStorage = { ASCEND = { Store = { all = {}, slots = {} }, Crates = { crates = {}, rarities = {}, pool = function() return {} end } } },
 }
 local game = { GetService = function(_, name) return assert(services[name]) end }
-local network = { SetAttribute = function() end }
+local network = { SetAttribute = function() end, IsDescendantOf = function() return false end }
+local Random = { new = function() return {} end }
 local Vector3 = { new = vector.create }
 local task = { delay = function(_, fn, ...) fn(...) end }
 local function warn(...) error(table.concat({...}, " ")) end
@@ -58,11 +59,23 @@ local store = {
         return { Buy = storeAction, Wear = storeAction, TakeOff = storeAction, Forget = function() end }
     end,
 }
+local crates = {
+    parse = require("./Store/CrateService").parse,
+    new = function()
+        return { Owned = function() return {} end, Open = function(p, id)
+            record(p, "CrateRequest")
+            if id ~= "ashen" then return invalid end
+            p.gold -= 1
+            p.look += 1
+            return success
+        end }
+    end,
+}
 local script = { Parent = {
     Parent = { ServiceTypes = "./ServiceTypes", Combat = { ActionRequest = "./Combat/ActionRequest" },
         Powers = { StarterPower = "./Powers/StarterPower" } },
     Tower = { Revives = "./Tower/Revives", Tuning = { reviveProduct = 0, safeSeconds = 2 } },
-    Store = { StoreService = store }, Progression = { GearService = "./Progression/GearService" },
+    Store = { StoreService = store, CrateService = crates }, ServiceTypes = "./ServiceTypes", Progression = { GearService = "./Progression/GearService" },
 } }
 local loadModule = require
 local function require(module)
@@ -74,6 +87,9 @@ local GearWiring = (function()
 end)()
 local StoreWiring = (function()
 -- INSERT StoreWiring
+end)()
+local CrateWiring = (function()
+-- INSERT CrateWiring
 end)()
 local ReviveWiring = (function()
 -- INSERT ReviveWiring
@@ -112,6 +128,10 @@ GearWiring.create({
     gear = { Buy = gearAction, Wear = gearAction, Get = function() return { owned = {} } end },
 }).component.start()
 StoreWiring.create({ network = network }).component.start()
+CrateWiring.create({
+    network = network, publish = publish, data = { GetProfile = function(p) return { gold = p.gold } end },
+    looks = { give = function() end, keep = function() end },
+}).component.start()
 for _, remote in created do events[remote.Name] = remote end
 ReviveWiring.create({
     network = network, Revive = events.Revive,
@@ -162,6 +182,7 @@ local specs = {
     { "GearRequest", 4, { action = "Buy", token = 1, id = "Iron" }, "id" },
     { "GearBrowse", math.huge, true },
     { "StoreRequest", 1, { action = "Wear", id = "Cape" }, "id" },
+    { "CrateRequest", 1, { token = 1, id = "ashen" }, "id" },
     { "Revive", 1 },
     { "SkipReturn", 1, { runId = run }, "runId" },
     { "ChooseEnding", 1, { runId = run, choice = "Home" }, "runId" },
@@ -232,7 +253,7 @@ local function play(seed)
                     elseif kind == 7 and key then
                         copy[key] = if pick(2) == 1 then "__index" else "Absent"
                         -- These services, rather than their adapters, own the catalog.
-                        valid = name == "StartRun" or name == "ChoosePower" or name == "GearRequest" or name == "StoreRequest"
+                        valid = name == "StartRun" or name == "ChoosePower" or name == "GearRequest" or name == "StoreRequest" or name == "CrateRequest"
                         known = false
                     elseif kind == 8 and name == "StartRun" then
                         copy.modeId, valid = "Cancel", true
@@ -249,7 +270,7 @@ local function play(seed)
             local slot = if name == "StartRun" and kind == 8 then "Cancel" else name
             local charges = valid or name == "ChoosePower" or name == "StartRun"
                 or name == "CombatAction" or name == "GearRequest"
-                or (name == "StoreRequest" and kind ~= 2)
+                or ((name == "StoreRequest" or name == "CrateRequest") and kind ~= 2)
             local used = budgets[p][slot] or 0
             local allowed = p.Parent == players and used < limit
             if allowed and charges then budgets[p][slot] = used + 1 end
@@ -267,6 +288,7 @@ local function play(seed)
                 if name == "GearRequest" then before.gold -= 1 before.gear += 1
                 elseif name == "ChoosePower" then before.power += 1
                 elseif name == "StoreRequest" then before.look += 1
+                elseif name == "CrateRequest" then before.gold -= 1 before.look += 1
                 elseif name == "CombatAction" then before.health = math.max(0, before.health - 1)
                 elseif name == "Revive" and before.health == 0 then before.health = 100
                 elseif name == "StartRun" or name == "SkipReturn" or name == "ChooseEnding" then before.run += 1 end

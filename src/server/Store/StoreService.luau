@@ -4,7 +4,7 @@
 type Player = any
 -- The same two as in shared/Store, which this folder cannot reach.
 export type Look = { slot: string, main: { number }, core: { number }, model: string? }
-export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string }, floor: number? }
+export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string }, floor: number?, rarity: string? }
 export type World = {
     passes: { Pass },
     looks: { [string]: Look },
@@ -15,6 +15,8 @@ export type World = {
     prompt: (player: Player, passId: number) -> (),
     isHere: (player: Player) -> boolean,
     wait: (seconds: number) -> (),
+    -- What a player got out of crates before they left and came back.
+    kept: ((player: Player) -> { string })?,
     -- `owned` holds pass IDs in the order of the shop, `worn` a look by slot.
     onChanged: (player: Player, owned: { string }, worn: { [string]: string }) -> (),
 }
@@ -136,6 +138,10 @@ local function new(world: World)
         end
         local state: State = states[player] or { owned = {}, worn = {}, count = 0, answered = {}, wanted = {} }
         states[player] = state
+        local kept: { string } = if world.kept then world.kept(player) else {}
+        for _, id in kept do
+            state.owned[id] = true
+        end
         for _, pass in world.passes do
             ask(player, state, pass)
             if not isCurrent(player, state) then
@@ -151,7 +157,7 @@ local function new(world: World)
             return { ok = false, reason = "Invalid" }
         elseif state.owned[id] then
             return { ok = false, reason = "Owned" }
-        elseif pass.floor then
+        elseif pass.floor or pass.rarity then
             return { ok = false, reason = "NotEarned" }
         elseif pass.passId ~= 0 then
             world.prompt(player, pass.passId)
@@ -179,6 +185,15 @@ local function new(world: World)
             end
         end
         if isNew then
+            tell(player, state)
+        end
+    end
+
+    -- Out of a crate. Anything that a crate cannot hold is refused.
+    function service.Give(player: Player, id: string)
+        local pass, state = byId[id], states[player]
+        if pass and pass.rarity and state then
+            state.owned[id] = true
             tell(player, state)
         end
     end

@@ -99,9 +99,10 @@ local function create(deps: Dependencies)
     local disconnectSnapshots: (() -> ())? = nil
     local joined: RBXScriptConnection? = nil
     local components = table.clone(stack.components)
-    if deps.skills then
-        -- The Robux shop. Its remote has to be in the folder before that is published.
-        table.insert(components, require(script.Parent.StoreWiring).create({ network = network }).component)
+    -- The Robux shop. Its remote has to be in the folder before that is published.
+    local shop = if deps.skills then require(script.Parent.StoreWiring).create({ network = network }) else nil
+    if shop then
+        table.insert(components, shop.component)
     end
     if places then
         table.insert(components, places.component)
@@ -137,6 +138,8 @@ local function create(deps: Dependencies)
         browse = stack.browse,
         floorOf = stack.floorOf,
         publish = stack.combat.publish,
+        -- For CrateWiring.
+        looks = if shop then { give = shop.give, keep = shop.keep } else nil,
         disconnectNetwork = function()
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end

@@ -6,7 +6,7 @@ local Panel = {}
 
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Card = { frame: Rect, picture: Rect, name: Rect, line: Rect, button: Rect }
-export type Layout = { panel: Rect, header: Rect, title: Rect, close: Rect, note: Rect, list: Rect, cards: { Card }, canvas: number }
+export type Layout = { panel: Rect, header: Rect, title: Rect, crates: Rect, close: Rect, note: Rect, list: Rect, cards: { Card }, canvas: number }
 export type Item = { id: string, name: string, line: string, kinds: string, main: Color3, core: Color3, picture: number }
 -- Image IDs, 0 for none yet.
 export type Art = { header: number, vipRibbon: number }
@@ -18,14 +18,17 @@ export type Handle = {
     open: () -> (),
     close: () -> (),
     isOpen: () -> boolean,
+    -- This server has crates.
+    setCrates: (isThere: boolean) -> (),
     -- By item ID. An item without a state is not for sale and has no card.
     render: (states: { [string]: State }) -> (),
 }
 
-Panel.copy = table.freeze({ title = "Shop & VIP", note = "Looks only. Nothing here makes you stronger.", busy = "One moment..." })
+Panel.copy = table.freeze({ title = "Shop & VIP", note = "Looks only. Nothing here makes you stronger.", busy = "One moment...", crates = "Crates" })
 
 local EDGE, PAD, GAP = 8, 14, 10
 local HEAD, NOTE = 44, 20
+local CRATES = 108
 -- Lying: the picture on the left. Standing: a large picture on top, where there is room for three in a row.
 local LYING_HEIGHT, LYING_WIDTH = 118, 300
 local STANDING_WIDTH, STANDING_TEXT, STANDING_ROOM = 200, 130, 440
@@ -69,7 +72,8 @@ function Panel.measure(width: number, height: number, count: number): Layout
     return {
         panel = { x = (width - w) / 2, y = (height - h) / 2, w = w, h = h },
         header = { x = 0, y = 0, w = w, h = listY - 6 },
-        title = { x = pad, y = top, w = w - pad * 2 - HEAD - GAP, h = HEAD },
+        title = { x = pad, y = top, w = w - pad * 2 - HEAD - CRATES - GAP * 2, h = HEAD },
+        crates = { x = w - pad - HEAD - GAP - CRATES, y = pad, w = CRATES, h = HEAD },
         close = { x = w - pad - HEAD, y = pad, w = HEAD, h = HEAD },
         note = { x = pad, y = top + HEAD, w = w - pad * 2, h = NOTE },
         list = { x = pad, y = listY, w = listW, h = h - pad - listY },
@@ -98,7 +102,8 @@ end
 
 function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id: string) -> (),
     -- Puts the item's model on its card. Yields, and says whether it is there.
-    preview: ((id: string, parent: GuiObject) -> boolean)?
+    preview: ((id: string, parent: GuiObject) -> boolean)?,
+    onCrates: (() -> ())?
 ): Handle
     local GuiService = game:GetService("GuiService")
     local UserInputService = game:GetService("UserInputService")
@@ -168,6 +173,12 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
         hide()
     end)
     close.TextSize = 26
+    local toCrates = button(panel, "Crates", Panel.copy.crates, "ember", function()
+        if onCrates then
+            onCrates()
+        end
+    end)
+    toCrates.Visible = false
     local list = Instance.new("ScrollingFrame")
     list.Name, list.BackgroundTransparency, list.BorderSizePixel, list.ScrollBarThickness = "List", 1, 0, 5
     list.ScrollBarImageColor3 = assert(Theme.color("lifted"), "lifted")
@@ -241,6 +252,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
         put(header, layout.header)
         put(title, layout.title)
         put(close, layout.close)
+        put(toCrates, layout.crates)
         put(note, layout.note)
         put(list, layout.list)
         list.CanvasSize = UDim2.fromOffset(0, layout.canvas)
@@ -283,6 +295,9 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
         close = hide,
         isOpen = function()
             return gui.Enabled
+        end,
+        setCrates = function(isThere)
+            toCrates.Visible = isThere
         end,
         render = function(states)
             table.clear(shown)

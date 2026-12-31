@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LookPreview = require(script.Parent.Parent.Art.LookPreview)
 local Cosmetics = require(script.Parent.Parent.Effects.Cosmetics)
+local Crates = require(script.Parent.Crates)
 local StorePanel = require(script.Parent.Parent.UI.StorePanel)
 local Goods = require(ReplicatedStorage.ASCEND.Store)
 
@@ -27,6 +28,7 @@ local function start(playerGui: Instance): Handle
     local prices: { [string]: number } = {}
     local busy: { [string]: number } = {}
     local panel: StorePanel.Handle
+    local crates: Crates.Handle? = nil
 
     local function owns(id: string): boolean
         local owned = player:GetAttribute("OwnedPasses")
@@ -44,7 +46,8 @@ local function start(playerGui: Instance): Handle
     local function render()
         local states: { [string]: StorePanel.State } = {}
         for _, pass in Goods.all do
-            if pass.passId ~= 0 or isFree or pass.floor then
+            -- A look out of a crate has a card once somebody has it.
+            if (if pass.rarity then owns(pass.id) else pass.passId ~= 0 or isFree or pass.floor ~= nil) then
                 states[pass.id] = {
                     isOwned = owns(pass.id), isWorn = wears(pass), isFree = pass.passId == 0, price = prices[pass.id], floor = pass.floor,
                     isBusy = os.clock() < (busy[pass.id] or 0),
@@ -68,7 +71,7 @@ local function start(playerGui: Instance): Handle
             return
         end
         for _, pass in Goods.all do
-            if pass.id == id and (owns(id) or not pass.floor) then
+            if pass.id == id and (owns(id) or not (pass.floor or pass.rarity)) then
                 busy[id] = os.clock() + BUSY_SECONDS
                 remote:FireServer({ action = if not owns(id) then "Buy" elseif wears(pass) then "TakeOff" else "Wear", id = id })
                 task.delay(BUSY_SECONDS + 0.05, render)
@@ -82,11 +85,19 @@ local function start(playerGui: Instance): Handle
             end
         end
         return false
+    end, function()
+        if crates then
+            panel.close()
+            crates.open()
+        end
     end)
 
     local function onServer()
         table.clear(busy)
         render()
+        if crates then
+            crates.refresh()
+        end
     end
     player:GetAttributeChangedSignal("OwnedPasses"):Connect(onServer)
     for _, slot in Goods.slots do
@@ -105,6 +116,17 @@ local function start(playerGui: Instance): Handle
         isFree = network:GetAttribute("StoreFree") == true
         request = remote
         Cosmetics.start(Goods.looks, Goods.slots)
+        crates = Crates.start(playerGui, network, {
+            owns = owns,
+            wear = function(id)
+                remote:FireServer({ action = "Wear", id = id })
+            end,
+            back = function()
+                render()
+                panel.open()
+            end,
+        })
+        panel.setCrates(crates ~= nil)
         render()
         for _, pass in Goods.passes do
             if pass.passId ~= 0 then
@@ -126,6 +148,8 @@ local function start(playerGui: Instance): Handle
         isThere = function()
             if not request then
                 return false
+            elseif crates then
+                return true
             end
             for _, pass in Goods.passes do
                 if pass.passId ~= 0 or isFree then
@@ -140,9 +164,12 @@ local function start(playerGui: Instance): Handle
         end,
         close = function()
             panel.close()
+            if crates then
+                crates.close()
+            end
         end,
         isOpen = function()
-            return panel.isOpen()
+            return panel.isOpen() or (crates ~= nil and crates.isOpen())
         end,
     }
 end

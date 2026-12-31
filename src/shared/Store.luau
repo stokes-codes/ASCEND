@@ -1,10 +1,11 @@
 --!strict
--- What the Robux shop sells, and the looks that only climbing gives. Looks only: nothing here changes a fight, and nothing is random.
+-- What the Robux shop sells, the looks that only climbing gives and those that only crates give (shared/Crates). Looks only:
+-- nothing here changes a fight, and nothing that costs Robux is random.
 -- Everything is a Roblox game pass, so Roblox remembers who owns it. Joshua makes the passes and sets the prices.
 -- `passId` is 0 until then: a live game does not show the item, a test place gives it away. Names and colors are proposals.
 -- `model` is one of Gemini's (client/Art/Kits).
 export type Look = { slot: string, main: { number }, core: { number }, model: string? }
-export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string }, floor: number? }
+export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string }, floor: number?, rarity: string? }
 export type Art = { header: number, vipRibbon: number }
 
 local slots = table.freeze({ "Cape", "Halo", "Aura", "Trail", "Sword", "Armor" })
@@ -51,6 +52,34 @@ local looks: { [string]: Look } = {
     skin_armor_regent_marble = { slot = "Armor", main = { 166, 172, 186 }, core = { 184, 212, 255 }, model = "skin_armor_regent_marble" },
     trail_tempest_line = { slot = "Trail", main = { 156, 120, 255 }, core = { 200, 184, 242 } },
     skin_sword_oath_claymore = { slot = "Sword", main = { 166, 172, 186 }, core = { 184, 212, 255 }, model = "skin_sword_oath_claymore" },
+    -- Out of crates. Those with a model are finishes (client/Art/Finishes).
+    crate_ash_trail = { slot = "Trail", main = { 150, 150, 160 }, core = { 214, 214, 224 } },
+    crate_moss_trail = { slot = "Trail", main = { 70, 150, 84 }, core = { 126, 240, 150 } },
+    crate_tide_trail = { slot = "Trail", main = { 40, 110, 200 }, core = { 110, 200, 255 } },
+    crate_dusk_trail = { slot = "Trail", main = { 112, 72, 160 }, core = { 214, 150, 220 } },
+    crate_ash_aura = { slot = "Aura", main = { 150, 150, 160 }, core = { 214, 214, 224 } },
+    crate_moss_aura = { slot = "Aura", main = { 70, 150, 84 }, core = { 126, 240, 150 } },
+    crate_tide_aura = { slot = "Aura", main = { 40, 110, 200 }, core = { 110, 200, 255 } },
+    crate_dusk_aura = { slot = "Aura", main = { 112, 72, 160 }, core = { 214, 150, 220 } },
+    crate_moss_cape = { slot = "Cape", main = { 70, 150, 84 }, core = { 126, 240, 150 }, model = "crate_moss_cape" },
+    crate_moss_halo = { slot = "Halo", main = { 70, 150, 84 }, core = { 126, 240, 150 }, model = "crate_moss_halo" },
+    crate_moss_sword = { slot = "Sword", main = { 70, 150, 84 }, core = { 126, 240, 150 }, model = "crate_moss_sword" },
+    crate_tide_cape = { slot = "Cape", main = { 40, 110, 200 }, core = { 110, 200, 255 }, model = "crate_tide_cape" },
+    crate_tide_halo = { slot = "Halo", main = { 40, 110, 200 }, core = { 110, 200, 255 }, model = "crate_tide_halo" },
+    crate_tide_sword = { slot = "Sword", main = { 40, 110, 200 }, core = { 110, 200, 255 }, model = "crate_tide_sword" },
+    crate_venom_sword = { slot = "Sword", main = { 86, 130, 40 }, core = { 186, 255, 84 }, model = "crate_venom_sword" },
+    crate_venom_armor = { slot = "Armor", main = { 86, 130, 40 }, core = { 186, 255, 84 }, model = "crate_venom_armor" },
+    crate_blood_cape = { slot = "Cape", main = { 150, 24, 40 }, core = { 255, 64, 80 }, model = "crate_blood_cape" },
+    crate_blood_halo = { slot = "Halo", main = { 150, 24, 40 }, core = { 255, 64, 80 }, model = "crate_blood_halo" },
+    crate_blood_armor = { slot = "Armor", main = { 150, 24, 40 }, core = { 255, 64, 80 }, model = "crate_blood_armor" },
+    crate_starlit_cape = { slot = "Cape", main = { 110, 150, 230 }, core = { 170, 244, 255 }, model = "crate_starlit_cape" },
+    crate_starlit_halo = { slot = "Halo", main = { 110, 150, 230 }, core = { 170, 244, 255 }, model = "crate_starlit_halo" },
+    crate_starlit_sword = { slot = "Sword", main = { 110, 150, 230 }, core = { 170, 244, 255 }, model = "crate_starlit_sword" },
+    crate_starlit_armor = { slot = "Armor", main = { 110, 150, 230 }, core = { 170, 244, 255 }, model = "crate_starlit_armor" },
+    crate_void_sword = { slot = "Sword", main = { 96, 40, 140 }, core = { 255, 110, 220 }, model = "crate_void_sword" },
+    crate_void_sword_trail = { slot = "Trail", main = { 96, 40, 140 }, core = { 255, 110, 220 } },
+    crate_void_armor = { slot = "Armor", main = { 96, 40, 140 }, core = { 255, 110, 220 }, model = "crate_void_armor" },
+    crate_void_armor_aura = { slot = "Aura", main = { 96, 40, 140 }, core = { 255, 110, 220 } },
 }
 
 local passes: { Pass } = {
@@ -96,12 +125,42 @@ local earned: { Pass } = {
     { id = "trail_tempest_line", name = "Tempest Line Trail", line = "Follows your steps.", passId = 0, picture = 0, floor = 94, gives = { "trail_tempest_line" } },
     { id = "skin_sword_oath_claymore", name = "Oath Ceremonial", line = "Covers whatever weapon you hold.", passId = 0, picture = 0, floor = 99, gives = { "skin_sword_oath_claymore" } },
 }
+
+-- Never for sale and not earned on a floor: only a crate gives one.
+local crated: { Pass } = {
+    { id = "crate_ash_trail", name = "Ashfall Trail", line = "Follows your steps.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_ash_trail" } },
+    { id = "crate_moss_trail", name = "Mossfire Trail", line = "Follows your steps.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_moss_trail" } },
+    { id = "crate_tide_trail", name = "Tidewater Trail", line = "Follows your steps.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_tide_trail" } },
+    { id = "crate_dusk_trail", name = "Duskpetal Trail", line = "Follows your steps.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_dusk_trail" } },
+    { id = "crate_ash_aura", name = "Ashfall Aura", line = "Drifts around you.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_ash_aura" } },
+    { id = "crate_moss_aura", name = "Mossfire Aura", line = "Drifts around you.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_moss_aura" } },
+    { id = "crate_tide_aura", name = "Tidewater Aura", line = "Drifts around you.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_tide_aura" } },
+    { id = "crate_dusk_aura", name = "Duskpetal Aura", line = "Drifts around you.", passId = 0, picture = 0, rarity = "Common", gives = { "crate_dusk_aura" } },
+    { id = "crate_moss_cape", name = "Mossfire Cape", line = "A cape out of a crate.", passId = 0, picture = 0, rarity = "Rare", gives = { "crate_moss_cape" } },
+    { id = "crate_moss_halo", name = "Mossfire Halo", line = "Floats behind your head.", passId = 0, picture = 0, rarity = "Rare", gives = { "crate_moss_halo" } },
+    { id = "crate_moss_sword", name = "Mossfire Falchion", line = "Covers whatever weapon you hold.", passId = 0, picture = 0, rarity = "Rare", gives = { "crate_moss_sword" } },
+    { id = "crate_tide_cape", name = "Tidewater Cloak", line = "A cape out of a crate.", passId = 0, picture = 0, rarity = "Rare", gives = { "crate_tide_cape" } },
+    { id = "crate_tide_halo", name = "Tidewater Halo", line = "Floats behind your head.", passId = 0, picture = 0, rarity = "Rare", gives = { "crate_tide_halo" } },
+    { id = "crate_tide_sword", name = "Tidewater Rapier", line = "Covers whatever weapon you hold.", passId = 0, picture = 0, rarity = "Rare", gives = { "crate_tide_sword" } },
+    { id = "crate_venom_sword", name = "Venomglass Sabre", line = "Covers whatever weapon you hold.", passId = 0, picture = 0, rarity = "Epic", gives = { "crate_venom_sword" } },
+    { id = "crate_venom_armor", name = "Venomglass Plate", line = "Covers whatever armor you wear.", passId = 0, picture = 0, rarity = "Epic", gives = { "crate_venom_armor" } },
+    { id = "crate_blood_cape", name = "Bloodmoon Drape", line = "A cape out of a crate.", passId = 0, picture = 0, rarity = "Epic", gives = { "crate_blood_cape" } },
+    { id = "crate_blood_halo", name = "Bloodmoon Halo", line = "Floats behind your head.", passId = 0, picture = 0, rarity = "Epic", gives = { "crate_blood_halo" } },
+    { id = "crate_blood_armor", name = "Bloodmoon Ward", line = "Covers whatever armor you wear.", passId = 0, picture = 0, rarity = "Epic", gives = { "crate_blood_armor" } },
+    { id = "crate_starlit_cape", name = "Starlit Veil", line = "A cape out of a crate.", passId = 0, picture = 0, rarity = "Legendary", gives = { "crate_starlit_cape" } },
+    { id = "crate_starlit_halo", name = "Starlit Crown", line = "Floats behind your head.", passId = 0, picture = 0, rarity = "Legendary", gives = { "crate_starlit_halo" } },
+    { id = "crate_starlit_sword", name = "Starlit Edge", line = "Covers whatever weapon you hold.", passId = 0, picture = 0, rarity = "Legendary", gives = { "crate_starlit_sword" } },
+    { id = "crate_starlit_armor", name = "Starlit Plate", line = "Covers whatever armor you wear.", passId = 0, picture = 0, rarity = "Legendary", gives = { "crate_starlit_armor" } },
+    { id = "crate_void_sword", name = "Voidlight Claymore", line = "Covers your weapon and leaves a trail.", passId = 0, picture = 0, rarity = "Mythic", gives = { "crate_void_sword", "crate_void_sword_trail" } },
+    { id = "crate_void_armor", name = "Voidlight Regalia", line = "Covers your armor and lights the air.", passId = 0, picture = 0, rarity = "Mythic", gives = { "crate_void_armor", "crate_void_armor_aura" } },
+}
 local all = table.clone(passes)
 table.move(earned, 1, #earned, #all + 1, all)
+table.move(crated, 1, #crated, #all + 1, all)
 
 -- The shop's own pictures. Like `picture` above: Gemini paints them, and 0 means not uploaded yet, so a plain look stays.
 local art: Art = { header = 138484616183857, vipRibbon = 80973535699867 }
 
 return table.freeze({ art = art, slots = slots, looks = table.freeze(looks), passes = table.freeze(passes),
-    earned = table.freeze(earned), all = table.freeze(all),
+    earned = table.freeze(earned), crated = table.freeze(crated), all = table.freeze(all),
 })

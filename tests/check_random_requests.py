@@ -7,7 +7,7 @@ import tempfile
 
 tests = Path(__file__).resolve().parent
 server = tests.parent / "src/server"
-modules = ["GearWiring", "ReviveWiring", "StoreWiring"] + [
+modules = ["GearWiring", "ReviveWiring", "StoreWiring", "CrateWiring"] + [
     "Network/" + name + "Adapter" for name in
     ("SkipReturn", "Ending", "CombatAction", "SessionRequest", "SnapshotRequest")
 ]
@@ -20,7 +20,7 @@ for module in modules:
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     for module in ("Combat/ActionRequest", "Network/BlockRelease", "Progression/GearService",
-                   "Store/StoreService", "Tower/Revives", "ServiceTypes", "Powers/StarterPower"):
+                   "Store/StoreService", "Store/CrateService", "Tower/Revives", "ServiceTypes", "Powers/StarterPower"):
         path = module + ".luau"
         (folder / path).parent.mkdir(exist_ok=True)
         shutil.copy(server / path, folder / path)

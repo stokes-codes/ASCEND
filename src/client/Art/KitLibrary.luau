@@ -81,7 +81,11 @@ local function loadPiece(piece: KitIndex.Piece, look: KitIndex.Look): boolean
     local dim = if look.glow then GLOW else 1
     part.Color = if color then Color3.fromRGB(color[1] * dim, color[2] * dim, color[3] * dim) else Color3.new(1, 1, 1)
     if look.surface then
-        (Surfaces:FindFirstChild(look.surface) :: Instance):Clone().Parent = part
+        local surface = (Surfaces:FindFirstChild(look.surface) :: Instance):Clone() :: SurfaceAppearance
+        if look.tint then
+            surface.Color = Color3.fromRGB(look.tint[1], look.tint[2], look.tint[3])
+        end
+        surface.Parent = part
     end
     templates[key] = part
     return true

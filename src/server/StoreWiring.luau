@@ -17,6 +17,8 @@ local function create(deps: { network: Folder })
     local isFree = RunService:IsStudio()
     deps.network:SetAttribute("StoreFree", isFree)
 
+    -- Set by CrateWiring.
+    local kept: ((player: Player) -> { string })? = nil
     local service = StoreService.new({
         passes = Store.all, looks = Store.looks, isFree = isFree,
         ownsPass = function(player: Player, passId: number): boolean
@@ -30,6 +32,9 @@ local function create(deps: { network: Folder })
         end,
         wait = function(seconds: number)
             task.wait(seconds)
+        end,
+        kept = function(player: Player): { string }
+            return if kept then kept(player) else {}
         end,
         onChanged = function(player: Player, owned: { string }, worn: { [string]: string })
             player:SetAttribute("OwnedPasses", table.concat(owned, ","))
@@ -50,6 +55,10 @@ local function create(deps: { network: Folder })
     end
 
     return {
+        give = service.Give,
+        keep = function(source: (player: Player) -> { string })
+            kept = source
+        end,
         component = {
             name = "Store",
             init = function() end,
