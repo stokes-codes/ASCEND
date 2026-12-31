@@ -150,11 +150,15 @@ test("the lobby is a closed room of its own with two gates, the shop and a pad, 
 	near(floors[1].Position.Y + floors[1].Size.Y / 2, 100, "floor top")
 	-- Nobody can fall out.
 	local sides = {}
+	-- A little behind the model's walls, so the two never flicker.
+	local function isClose(gap: number): boolean
+		return gap > 0.1 and gap < 0.3
+	end
 	for _, wall in partsNamed(lobby, "Wall") do
 		if wall.Size.X == 2 then
-			sides[`x{math.sign(wall.Position.X)}`] = wall.Size.Z >= size.depth and math.abs(wall.Position.X) - 1 == size.width / 2
+			sides[`x{math.sign(wall.Position.X)}`] = wall.Size.Z >= size.depth and isClose(math.abs(wall.Position.X) - 1 - size.width / 2)
 		else
-			sides[`z{math.sign(wall.Position.Z)}`] = wall.Size.X >= size.width and math.abs(wall.Position.Z) - 1 == size.depth / 2
+			sides[`z{math.sign(wall.Position.Z)}`] = wall.Size.X >= size.width and isClose(math.abs(wall.Position.Z) - 1 - size.depth / 2)
 		end
 	end
 	for _, side in { "x-1", "x1", "z-1", "z1" } do

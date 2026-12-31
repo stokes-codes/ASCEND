@@ -2,6 +2,7 @@
 -- The gates of the lobby: the server's room, the models on the screen and the walk-in zones agree.
 local Layout = require("../src/server/Art/Layout") :: any
 local ModelLayout = require("../src/client/Art/ModelLayout") :: any
+local KitRooms = require("../src/client/Art/KitRooms") :: any
 local Modes = require("../src/shared/Modes") :: any
 local withGates: { any } = {}
 for _, mode in Modes.list do
@@ -41,15 +42,18 @@ for _, x in lobby.gateX do
 end
 local drawn: { [number]: boolean } = {}
 for _, piece in ModelLayout.world.Lobby.pieces do
-    local x, z = piece.at[1], piece.at[3]
-    if piece.kind == "Gate" then
-        check(z == lobby.gateZ, "a gate stands in front of the others")
-        drawn[x] = true
-    elseif piece.kind == "Brazier" then
+    local x = piece.at[1]
+    if piece.kind == "Brazier" then
         for _, place in places do
             check(math.abs(x - place) > OPEN + 1.6, `a brazier at {x} stands in the way to the gate at {place}`)
         end
         check(math.abs(x) < lobby.width / 2 - 1.6, "a brazier in the wall")
+    end
+end
+for _, item in KitRooms.Lobby do
+    if string.sub(item.asset, 1, 5) == "gate_" then
+        check(item.at[3] == lobby.gateZ, "a gate stands in front of the others")
+        drawn[item.at[1]] = true
     end
 end
 for _, mode in withGates do

@@ -137,6 +137,10 @@ local function create(deps: Dependencies)
             if player.Parent == Players then
                 if snapshot.phase == "Cleared" then
                     combat.holdVictoryCharacter(player)
+                    if teams then
+                        local best = player:GetAttribute("ClearedFloor")
+                        player:SetAttribute("ClearedFloor", math.max(snapshot.floor, if type(best) == "number" then best else 0))
+                    end
                 end
                 if teams then
                     player:SetAttribute("RunId", snapshot.runId)

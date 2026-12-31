@@ -33,13 +33,13 @@ assert(#ordered == 3 and ordered[1].id == "c" and ordered[2].id == "a" and order
 local cases = 0
 for width = 320, 1920, 8 do
     for _, height in {320, 360, 390, 480, 568, 720, 844, 1080} do
-        local layout = Layout.measure(width, height, #Gear.chests)
+        local layout = Layout.measure(width, height, 3)
         local start = layout.tabs[1]
         local limit = if layout.gold.y > start.y then layout.close.x else layout.gold.x
         local w = State.tabWidth(start.x, limit)
         assert(w >= 44 and start.h >= 44 and start.x + 4*w + 12 <= limit)
         assert(layout.panel.h - layout.header - 6 >= 68)
-        assert(layout.panel.w - 2 * layout.cards[1].x - 12 - 164 >= 100)
+        assert(layout.panel.w - 2 * layout.back.x - 12 - 164 >= 100)
         cases += 1
     end
 end

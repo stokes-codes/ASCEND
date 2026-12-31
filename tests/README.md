@@ -76,6 +76,8 @@ luau tests/bystanders.luau
 luau tests/team_panel.luau
 luau tests/mode_screen.luau
 luau tests/lobby.luau
+luau tests/kits.luau
+python3 tests/check_kits.py
 luau tests/store.luau
 luau tests/others_gear.luau
 luau tests/limitless_waves.luau

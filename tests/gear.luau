@@ -50,20 +50,31 @@ local function shop(gold: number): any
 end
 
 -- What is for sale
-test("three chests with fixed contents and rising prices", function()
+test("every chest has fixed contents and costs more than the one before, starting with the first three", function()
     local expected = {
         { "cinder-cache", 80, "ashen_guard" },
         { "keeper-reliquary", 150, "sanctuary_iron" },
         { "depths-strongbox", 300, "sentinel_plate" },
     }
-    equal(#Gear.chests, 3)
+    equal(#Gear.chests, 19)
     for index, row in expected do
         local chest = Gear.chests[index]
         equal(chest.id, row[1])
         equal(chest.price, row[2])
         equal(chest.armorId, row[3])
         assert(Gear.armor[chest.armorId], "no such armor")
-        assert(table.isfrozen(chest) and table.isfrozen(Gear.armor[chest.armorId]), "must stay as shown")
+    end
+    local last: any, seen: { [string]: boolean } = { price = 0, power = -1, protection = 0 }, {}
+    for _, chest in Gear.chests do
+        local armor = Gear.armor[chest.armorId]
+        assert(armor and armor.id == chest.armorId and not seen[armor.id], `{chest.id}: no such armor, or twice`)
+        seen[armor.id] = true
+        assert(table.isfrozen(chest) and table.isfrozen(armor), "must stay as shown")
+        assert(chest.price > last.price and chest.price <= 1000, `{chest.id}: price`)
+        assert(armor.power > last.power and armor.protection >= last.protection, `{armor.id} is weaker than the one before`)
+        assert(armor.protection <= 0.25 and armor.power <= 0.32, `{armor.id} makes the fight too easy`)
+        assert(#chest.id <= 36 and #armor.id <= 36, "longer than a request may be")
+        last = { price = chest.price, power = armor.power, protection = armor.protection }
     end
 end)
 
@@ -158,17 +169,24 @@ end)
 
 -- Requests from the network
 -- Swords. Joshua, 2026-12-29: "add an option to buy things like swords".
-test("five swords with rising prices and strength, so there is something to save for on every stretch of the tower", function()
+test("every weapon costs more, hits harder and stays sharp longer than the one before it", function()
     local expected = {
         { "cinder_edge", 120, 0.10 }, { "keepers_oath", 260, 0.20 }, { "hollowfang", 600, 0.35 }, { "vaultsplitter", 800, 0.55 }, { "crownless", 1000, 0.80 },
     }
-    equal(#Gear.swords, 5)
-    for index, row in expected do
-        local sword = Gear.swords[index]
-        equal(sword.id, row[1])
+    equal(#Gear.swords, 25)
+    local last: any = { price = 0, power = 0, sharpTo = 5 }
+    for _, sword in Gear.swords do
+        assert(sword.price > last.price and sword.price <= 1000, `{sword.id}: price`)
+        assert(sword.power > last.power and sword.sharpTo > last.sharpTo, `{sword.id} is no better than the one before`)
+        assert(sword.sharpTo - last.sharpTo <= 6, `nothing new to buy before {sword.id}`)
+        assert(#sword.id <= 36, "longer than a request may be")
+        last = sword
+    end
+    -- The first five stay as they were.
+    for _, row in expected do
+        local sword: any = Gear.swordById(row[1])
         equal(sword.price, row[2])
         near(sword.power, row[3])
-        equal(Gear.swordById(row[1]), sword)
         assert(table.isfrozen(sword), "must stay as shown")
         assert(not Gear.armor[sword.id] and not Gear.chestById(sword.id), "one name for two things")
     end
@@ -190,7 +208,7 @@ test("a sword costs its price once, goes into the hand and leaves the armor on",
 end)
 test("everything on sale can really be paid for: the Gold store takes at most 1000 at a time", function()
     local s = shop(0)
-    for step = 1, 20 do
+    for step = 1, 60 do
         s.store.applyGrant(s.ada, "Gold", 500, "earned" .. step, function(profile: any) profile.gold += 500 end)
     end
     for _, list in { Gear.chests, Gear.swords } do
@@ -241,20 +259,25 @@ test("only the sword goes dull: skills, level and armor keep their strength", fu
     near(s.gear.GetBoost(s.ada).blade, 0.85)
     near(s.gear.GetBoost(s.ada).dealt, 1.10)
 end)
-test("the Gold of a first climb pays for each sword before the one before it is worn out", function()
+test("the Gold of a first climb pays for a sharp weapon all the way up, also for one who skips some", function()
     local Tower = require("../src/server/Tower/Tuning") :: any
     local gold, spent, held, worst = 0, 0, nil :: string?, 1
-    local nextSword = 1
     for floor = 1, 100 do
         worst = math.min(worst, Gear.keenness(held, floor))
         gold += Tower.floorAt(floor).gold
-        while Gear.swords[nextSword] and gold - spent >= Gear.swords[nextSword].price do
-            spent += Gear.swords[nextSword].price
-            held = Gear.swords[nextSword].id
-            nextSword += 1
+        -- Buys when the one in hand is about to go dull: the best that can be paid for.
+        if Gear.keenness(held, floor + 1) < 1 then
+            for index = #Gear.swords, 1, -1 do
+                local sword = Gear.swords[index]
+                if gold - spent >= sword.price and Gear.keenness(sword.id, floor + 1) == 1 then
+                    spent += sword.price
+                    held = sword.id
+                    break
+                end
+            end
         end
     end
-    equal(held, "crownless")
+    assert(gold - spent >= 1000, `only {gold - spent} Gold are left for armor`)
     assert(worst >= 0.85, `somebody who buys swords gets as low as {worst}`)
 end)
 test("only a well formed request is read", function()

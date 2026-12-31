@@ -3,6 +3,8 @@
 -- The server's parts stay for collision and are hidden here. A room keeps its greybox look until its models loaded.
 local Workspace = game:GetService("Workspace")
 
+local KitRoom = require(script.Parent.KitRoom)
+local KitRooms = require(script.Parent.KitRooms)
 local ModelLayout = require(script.Parent.ModelLayout)
 local ModelLibrary = require(script.Parent.ModelLibrary)
 
@@ -83,6 +85,9 @@ end
 local function dress(model: Model, floor: BasePart)
     local room = model.Name
     local origin = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
+    if KitRooms[room] then
+        KitRoom.show(room, origin, model)
+    end
     for _, piece in ModelLayout.world[room].pieces do
         for _, layout in ModelLayout.kinds[piece.kind] do
             local part = ModelLibrary.copy(layout.mesh)
@@ -115,7 +120,7 @@ local function start()
         -- Keep room discovery responsive while optional meshes preload.
         task.spawn(function()
             for name, room in ModelLayout.world do
-                loaded[name] = load(room)
+                loaded[name] = load(room) and (KitRooms[name] == nil or KitRoom.load(name))
             end
         end)
         local dressed: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any

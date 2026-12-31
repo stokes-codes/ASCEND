@@ -42,10 +42,10 @@ local function start(playerGui: Instance): Handle
     end
     local function render()
         local states: { [string]: StorePanel.State } = {}
-        for _, pass in Goods.passes do
-            if pass.passId ~= 0 or isFree then
+        for _, pass in Goods.all do
+            if pass.passId ~= 0 or isFree or pass.floor then
                 states[pass.id] = {
-                    isOwned = owns(pass.id), isWorn = wears(pass), isFree = pass.passId == 0, price = prices[pass.id],
+                    isOwned = owns(pass.id), isWorn = wears(pass), isFree = pass.passId == 0, price = prices[pass.id], floor = pass.floor,
                     isBusy = os.clock() < (busy[pass.id] or 0),
                 }
             end
@@ -54,7 +54,7 @@ local function start(playerGui: Instance): Handle
     end
 
     local items: { StorePanel.Item } = {}
-    for _, pass in Goods.passes do
+    for _, pass in Goods.all do
         local first = Goods.looks[pass.gives[1]]
         table.insert(items, {
             id = pass.id, name = pass.name, line = pass.line, main = rgb(first.main), core = rgb(first.core),
@@ -66,8 +66,8 @@ local function start(playerGui: Instance): Handle
         if not remote or os.clock() < (busy[id] or 0) then
             return
         end
-        for _, pass in Goods.passes do
-            if pass.id == id then
+        for _, pass in Goods.all do
+            if pass.id == id and (owns(id) or not pass.floor) then
                 busy[id] = os.clock() + BUSY_SECONDS
                 remote:FireServer({ action = if not owns(id) then "Buy" elseif wears(pass) then "TakeOff" else "Wear", id = id })
                 task.delay(BUSY_SECONDS + 0.05, render)

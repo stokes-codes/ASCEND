@@ -40,7 +40,7 @@ local tab = {}
 locker.render(snapshot)
 locker.show("Armor",tab)
 local armor=locker.cards()
-assert(#armor==3 and armor[1].button.NextSelectionUp==tab)
+assert(#armor==#Gear.chests and armor[1].button.NextSelectionUp==tab)
 assert(armor[1].button.NextSelectionDown==armor[2].button)
 armor[1].button.Activated.fire()
 assert(#calls==0)
@@ -85,7 +85,7 @@ print("Collection row, focus, scroll, hidden action and double press checks pass
 """
     # Exercise the real tab callbacks and render prelude without building shop models.
     panel = (ui / "GearPanel.luau").read_text()
-    tabs = panel[panel.index("    local browsing ="):panel.index("    local function resize()")]
+    tabs = panel[panel.index("    local browsing ="):panel.index("    function resize()")]
     render = panel[panel.index("    local function render(shown:"):].split("        for _, card in cards do")[0]
     code += """
 local GearState = require("./GearState")
@@ -95,13 +95,19 @@ local page, tabs, cards = "Armor", {}, {}
 local message, level, gold, close = {}, {}, {}, {}
 local function text() return {} end
 local function ink(c) return c end
-Enum.Font = {BuilderSansBold=1}
+Enum.Font = {BuilderSansBold=1, BuilderSansMedium=2}
+Enum.TextXAlignment = {Center=1}
+Theme.applyCorner = function() end
+local Skills = {powers={1,2,3}}
+local panel = {Visible=true}
 Theme.resizeLabel = function() end
 Theme.applyStroke = function() end
 Instance.new = function()
     return {Visible=true, Activated=signal(), FindFirstChildOfClass=function() end, FindFirstChild=function() end}
 end
-""" + tabs + render + """
+""" + tabs + """
+function resize() end
+""" + render + """
 end
 local v = {gold=0,level=1,maxMana=10,skills=true,owned={}}
 render(v)
@@ -129,7 +135,20 @@ v.nextFloor=nil
 render(v)
 assert(tabs[3].Visible)
 tabs[3].Activated.fire()
-assert(page=="Powers")
+assert(page=="Powers" and not onward.Visible)
+tabs[1].Activated.fire()
+assert(onward.Visible and onward.Active and not back.Active and firsts.Armor==1)
+back.Activated.fire()
+assert(firsts.Armor==1)
+onward.Activated.fire()
+assert(firsts.Armor==4 and back.Active)
+for _ = 1, 9 do onward.Activated.fire() end
+assert(firsts.Armor==#Gear.chests-2 and not onward.Active)
+render(v)
+assert(firsts.Armor==#Gear.chests-2)
+v.owned={sentinel_plate=true}
+render(v)
+assert(firsts.Armor==3)
 print("Locker, gate restrictions, sword warning and Sanctuary return passed")
 """
     (stage / "check.luau").write_text(code)

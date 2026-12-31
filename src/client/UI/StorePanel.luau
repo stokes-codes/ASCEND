@@ -9,7 +9,10 @@ export type Layout = { panel: Rect, header: Rect, title: Rect, close: Rect, note
 export type Item = { id: string, name: string, line: string, kinds: string, main: Color3, core: Color3, picture: number }
 -- Image IDs, 0 for none yet.
 export type Art = { header: number, vipRibbon: number }
-export type State = { isOwned: boolean, isWorn: boolean, isFree: boolean, price: number?, isBusy: boolean }
+export type State = { isOwned: boolean, isWorn: boolean, isFree: boolean, price: number?, isBusy: boolean,
+    -- A look that is not for sale: the floor that gives it.
+    floor: number?,
+}
 export type Handle = {
     open: () -> (),
     close: () -> (),
@@ -79,6 +82,8 @@ function Panel.buttonText(state: State): string
         return Panel.copy.busy
     elseif state.isOwned then
         return if state.isWorn then "Take off" else "Wear"
+    elseif state.floor then
+        return `Clear Floor {state.floor}`
     elseif state.isFree then
         return "Try it free"
     end
@@ -253,7 +258,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
                 if state then
                     table.insert(shown, item.id)
                     made.button.Text = Panel.buttonText(state)
-                    made.button.Active = not state.isBusy
+                    made.button.Active = not state.isBusy and (state.isOwned or not state.floor)
                 end
             end
             place()

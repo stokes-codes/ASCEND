@@ -25,7 +25,7 @@ for id, look in Store.looks do
         check(not (color[1] > 225 and color[2] > 170 and color[2] < 215 and color[3] < 110), `{id} looks like a warning`)
     end
 end
-for _, pass in Store.passes do
+for _, pass in Store.all do
     check(not seen[pass.id], `{pass.id} is there twice`)
     seen[pass.id] = true
     check(pass.passId == 0, `{pass.id}: Joshua has not made a pass yet`)
@@ -40,13 +40,27 @@ for _, pass in Store.passes do
     end
     -- Looks only. Nothing here may name a number of the fight.
     for key in pass do
-        check(table.find({ "id", "name", "line", "passId", "picture", "gives" }, key) ~= nil, `{pass.id}: what is {key}?`)
+        check(table.find({ "id", "name", "line", "passId", "picture", "gives", "floor" }, key) ~= nil, `{pass.id}: what is {key}?`)
     end
 end
 for id in Store.looks do
     check(inPass[id] == 1, `{id} is in {tostring(inPass[id])} passes`)
 end
 check(Store.passes[1].id == "Vip" and #Store.passes[1].gives == 4 and #Store.passes == 7, "VIP and six items")
+for _, pass in Store.passes do
+    check(pass.floor == nil, `{pass.id} is for sale and earned`)
+end
+local lastFloor = 0
+for _, pass in Store.earned do
+    check(pass.floor > lastFloor and pass.floor <= 100, `{pass.id}: floor {pass.floor}`)
+    lastFloor = pass.floor
+end
+check(#Store.earned == 30 and #Store.all == 37, "thirty looks to earn")
+local KitIndex = require("../src/client/Art/KitIndex") :: any
+for id, look in Store.looks do
+    check(look.model == nil or KitIndex.find(look.model) ~= nil, `{id}: no model {look.model}`)
+    check(look.model ~= nil or look.slot == "Aura" or look.slot == "Trail", `{id} has no model`)
+end
 
 -- Requests --
 check(Service.parse({ action = "Buy", id = "Vip" }) ~= nil, "a plain request")
@@ -60,8 +74,10 @@ local PASSES = {
     { id = "Vip", passId = 11, gives = { "CapeA", "HaloA" } },
     { id = "CapeB", passId = 12, gives = { "CapeB" } },
     { id = "Later", passId = 0, gives = { "HaloB" } },
+    { id = "Low", passId = 0, floor = 5, gives = { "CapeC" } },
+    { id = "High", passId = 0, floor = 50, gives = { "HaloC" } },
 }
-local LOOKS = { CapeA = { slot = "Cape" }, HaloA = { slot = "Halo" }, CapeB = { slot = "Cape" }, HaloB = { slot = "Halo" } }
+local LOOKS = { CapeA = { slot = "Cape" }, HaloA = { slot = "Halo" }, CapeB = { slot = "Cape" }, HaloB = { slot = "Halo" }, CapeC = { slot = "Cape" }, HaloC = { slot = "Halo" } }
 type Fake = { service: any, real: { [number]: boolean }, prompts: { number }, state: any, here: { [string]: boolean }, broken: boolean, waited: number }
 local function setup(isFree: boolean): Fake
     local fake: Fake = { service = nil, real = {}, prompts = {}, state = {}, here = { ann = true }, broken = false, waited = 0 }
@@ -133,6 +149,29 @@ f.here.ann, f.state.ann = false, nil
 f.service.Load("ann")
 f.service.Purchased("ann", 12, true)
 check(f.state.ann == nil, "somebody who left has a state")
+
+check(StorePanel.buttonText({ isOwned = false, isWorn = false, isFree = true, isBusy = false, floor = 12 }) == "Clear Floor 12", "what an earned look asks for")
+check(StorePanel.buttonText({ isOwned = true, isWorn = false, isFree = true, isBusy = false, floor = 12 }) == "Wear", "an earned look that is there")
+-- Looks that only climbing gives: never for sale, never given away.
+for _, isFree in { false, true } do
+    local e: Fake = setup(isFree)
+    e.service.Earn("ann", 99)
+    check(e.state.ann == nil, "earned before arriving")
+    e.service.Load("ann")
+    check(e.service.Buy("ann", "Low").reason == "NotEarned" and #e.prompts == 0, "an earned look was sold")
+    e.service.Earn("ann", 4)
+    check(e.state.ann.owned == "", "too low")
+    e.service.Earn("ann", 5)
+    check(e.state.ann.owned == "Low" and next(e.state.ann.worn) == nil, "earned, and not put on by itself")
+    e.service.Earn("ann", 5)
+    e.service.Earn("ann", 1)
+    check(e.state.ann.owned == "Low", "a lower floor took it away")
+    check(e.service.Wear("ann", "Low").ok and e.state.ann.worn.Cape == "CapeC", "it can be worn")
+    e.service.Load("ann")
+    check(e.state.ann.owned == "Low" and e.state.ann.worn.Cape == "CapeC", "asking Roblox took it away")
+    e.service.Earn("ann", 80)
+    check(e.state.ann.owned == "Low,High", "everything up to that floor")
+end
 
 -- A test place gives away what has no pass yet, and only that.
 local g: Fake = setup(true)

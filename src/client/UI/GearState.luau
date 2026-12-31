@@ -61,13 +61,22 @@ local function swordCard(sword: Sword, view: View): Card
     return result
 end
 
--- The first of the three swords the shop shows: the best one owned, so that what comes next stands beside it.
-local function shelf(swords: { any }, owned: { [string]: boolean }): number
+-- How many cards the shop shows at once. A tiny window shows fewer (`size`).
+local SHELF = 3
+
+-- The first one the shop shows: the best one owned, so that what comes next stands beside it. Swords or chests.
+local function shelf(goods: { any }, owned: { [string]: boolean }, size: number?): number
     local best = 1
-    for index, sword in swords do
-        best = if owned[sword.id] then index else best
+    for index, item in goods do
+        best = if owned[item.armorId or item.id] then index else best
     end
-    return math.clamp(best, 1, math.max(#swords - 2, 1))
+    return math.clamp(best, 1, math.max(#goods - (size or SHELF) + 1, 1))
+end
+
+-- One press on an arrow. `count` is how many there are.
+local function turnShelf(first: number, step: number, count: number, size: number?): number
+    local shown = size or SHELF
+    return math.clamp(first + step * shown, 1, math.max(count - shown + 1, 1))
 end
 
 type PowerView = { powerId: string?, level: number, pending: string? }
@@ -154,5 +163,5 @@ local function readOwned(text: any): { [string]: boolean }
 end
 
 return table.freeze({
-    shelf = shelf, card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, dullNote = dullNote, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
+    SHELF = SHELF, shelf = shelf, turnShelf = turnShelf, card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, dullNote = dullNote, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

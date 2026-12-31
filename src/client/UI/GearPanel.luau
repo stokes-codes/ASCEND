@@ -1,6 +1,6 @@
 --!strict
--- The shop: one page with three chests and their armor, one with three of the swords and one with the three powers. A card has a picture, what it does
--- and one button.
+-- The shop: a page with chests and their armor, one with weapons and one with the three powers. Three cards are shown at a
+-- time, and arrows move along the shelf. A card has a picture, what it does and one button.
 -- It only draws and reports presses. GearState decides what a card says and GearLayout where everything goes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,7 +11,6 @@ local GearLayout = require(script.Parent.GearLayout)
 local GearModels = require(script.Parent.Parent.Art.GearModels)
 local GearState = require(script.Parent.GearState)
 local SwordModels = require(script.Parent.Parent.Art.SwordModels)
-local SwordShapes = require(script.Parent.Parent.Art.SwordShapes)
 local Settings = require(script.Parent.Settings)
 local Skills = require(ReplicatedStorage.ASCEND.Skills)
 local Trials = require(ReplicatedStorage.ASCEND.Trials)
@@ -31,6 +30,8 @@ type CardParts = {
     frame: Frame, picture: ViewportFrame, camera: Camera, name: TextLabel, effects: TextLabel, button: TextButton,
     -- What the card is about: one of these three.
     chest: Gear.Chest?, sword: Gear.Sword?, power: string?, skills: TextLabel?,
+    -- Draws the picture. Once, when the card is first seen.
+    fill: (() -> ())?,
     box: GearModels.Chest?, action: ("Buy" | "Wear" | "Power")?, id: string?, look: string,
 }
 export type Panel = {
@@ -97,13 +98,15 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     local world = Instance.new("WorldModel")
     world.Parent = picture
     local box: GearModels.Chest? = nil
-    if chest then
-        GearModels.dressFigure(GearModels.mannequin(world), chest.armorId)
-        box = GearModels.chest(world)
-    else
-        if sword then
+    local function fill()
+        if chest then
+            GearModels.dressFigure(GearModels.mannequin(world), chest.armorId)
+        elseif sword then
             SwordModels.show(world, sword.id)
         end
+    end
+    if chest then
+        box = GearModels.chest(world)
     end
     local skills: TextLabel? = nil
     if power then
@@ -139,7 +142,7 @@ local function newCard(parent: Frame, index: number, chest: Gear.Chest?, sword: 
     Theme.applyCorner(button, 3)
     return {
         frame = frame, picture = picture, camera = camera, name = name, effects = effects, button = button,
-        page = if chest then "Armor" elseif sword then "Swords" else "Powers", chest = chest, sword = sword, power = power, skills = skills, box = box, action = nil, id = nil, look = "",
+        page = if chest then "Armor" elseif sword then "Swords" else "Powers", chest = chest, sword = sword, power = power, skills = skills, fill = fill, box = box, action = nil, id = nil, look = "",
     }
 end
 
@@ -211,12 +214,27 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
 
     local collection = CollectionView.new(panel, function(id) onAction("Wear", id) end)
     local browsing = false
-    -- The swords stand on a shelf that moves on as the player buys them.
-    local firstSword = 1
+    -- Chests and swords stand on a shelf that moves on as the player buys them, or by the arrows.
+    local firsts: { [string]: number } = { Armor = 1, Swords = 1, Powers = 1 }
+    local suggested: { [string]: number } = { Armor = 1, Swords = 1 }
+    -- How many fit on this screen.
+    local shelf = GearState.SHELF
+    local counts: { [string]: number } = { Armor = #Gear.chests, Swords = #Gear.swords, Powers = #Skills.powers }
     local function placeOf(card: any): number?
-        local place = card.button.LayoutOrder - (if card.sword then firstSword - 1 else 0)
-        return if place >= 1 and place <= #Gear.chests then place else nil
+        local place = card.button.LayoutOrder - firsts[card.page] + 1
+        return if place >= 1 and place <= shelf then place else nil
     end
+    local back, onward = Instance.new("TextButton"), Instance.new("TextButton")
+    for button, sign in { [back] = "‹", [onward] = "›" } do
+        button.Name = if button == back then "Back" else "Next"
+        button.Text, button.TextSize, button.Font = sign, 34, Enum.Font.BuilderSansMedium
+        button.AutoButtonColor, button.BorderSizePixel, button.Selectable = false, 0, true
+        button.Visible = false
+        button.Parent = panel
+        Theme.applyCorner(button, 3)
+    end
+    local counter = text(panel, "Count", 13, "silver", false)
+    counter.TextXAlignment = Enum.TextXAlignment.Center
     local skillsVisible = false
     local heading = text(panel, "CollectionTitle", 14, "silver", true)
     heading.Text = "Equipment collection"
@@ -232,16 +250,32 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         for _, card in cards do
             card.frame.Visible = not browsing and card.page == next and placeOf(card) ~= nil
             if card.frame.Visible and down == close then down = card.button end
+            local fill = card.fill
+            if card.frame.Visible and panel.Visible and fill then
+                card.fill = nil
+                -- A model may still have to load.
+                task.spawn(fill)
+            end
         end
+        local first, count = firsts[next], counts[next]
+        local isLong = not browsing and count > shelf
+        local last = math.min(first + shelf - 1, count)
+        back.Visible, onward.Visible, counter.Visible = isLong, isLong, isLong
+        for button, isOn in { [back] = first > 1, [onward] = last < count } do
+            button.Active = isOn
+            button.BackgroundColor3 = ink(if isOn then "lifted" else "charcoal")
+            button.TextColor3 = ink(if isOn then "ivory" else "locked")
+        end
+        counter.Text = `{first}–{last}\nof {count}`
         local active = if next == "Swords" then 2 else 1
         collection.show(if browsing then (if active == 2 then "Swords" else "Armor") else nil, tabs[active])
         heading.Visible = browsing
         level.Visible = not browsing
         tabs[3].Visible = skillsVisible and not browsing
         tabs[4].Text = if browsing then "Shop" else "Locker"
-        local first = if browsing then collection.cards()[1] else nil
+        local under = if browsing then collection.cards()[1] else nil
         for _, tab in tabs do
-            tab.NextSelectionDown = if first then first.button else down
+            tab.NextSelectionDown = if under then under.button else down
             local chosen = tab.Name == next
             tab.TextColor3 = ink(if chosen then "ivory" else "muted")
             local line = tab:FindFirstChild("Line")
@@ -250,10 +284,20 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
             end
         end
     end
+    local resize: () -> ()
+    for button, step in { [back] = -1, [onward] = 1 } do
+        button.Activated:Connect(function()
+            if button.Visible then
+                firsts[page] = GearState.turnShelf(firsts[page], step, counts[page], shelf)
+                resize()
+                turnTo(page)
+            end
+        end)
+    end
     for index, name in { "Armor", "Swords", "Powers", "Locker" } do
         local tab = Instance.new("TextButton")
         tab.Name = name
-        tab.Text = name
+        tab.Text = if name == "Swords" then "Weapons" else name
         tab.LayoutOrder = index
         tab.AutoButtonColor = false
         tab.BorderSizePixel = 0
@@ -279,14 +323,24 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
     end
     turnTo(page)
 
-    local function resize()
+    function resize()
         local size = gui.AbsoluteSize
         if size.X < 1 or size.Y < 1 then
             return
         end
-        local layout = GearLayout.measure(size.X, size.Y, #Gear.chests)
+        local layout = GearLayout.measure(size.X, size.Y, GearState.SHELF)
+        if shelf ~= #layout.cards then
+            shelf = #layout.cards
+            for name, first in firsts do
+                firsts[name] = GearState.turnShelf(first, 0, counts[name], shelf)
+            end
+            turnTo(page)
+        end
         put(panel, layout.panel)
         put(close, layout.close)
+        put(back, layout.back)
+        put(onward, layout.next)
+        put(counter, layout.count)
         local small = layout.small
         for index, tab in tabs do
             local start = layout.tabs[1]
@@ -297,8 +351,8 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         end
         put(gold, layout.gold)
         Theme.resizeLabel(gold, if small then 14 else 17, false)
-        collection.list.Position = UDim2.fromOffset(layout.cards[1].x, layout.header)
-        collection.list.Size = UDim2.new(1, -2 * layout.cards[1].x, 1, -layout.header - 6)
+        collection.list.Position = UDim2.fromOffset(layout.back.x, layout.header)
+        collection.list.Size = UDim2.new(1, -2 * layout.back.x, 1, -layout.header - 6)
         put(heading, layout.level)
         put(level, layout.level)
         Theme.resizeLabel(level, if small then 11 else 14, false)
@@ -339,11 +393,14 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         tabs[3].Visible = skillsVisible and not browsing
         if not skillsVisible and page == "Powers" then turnTo("Armor") end
         updateMessage()
-        local first = GearState.shelf(Gear.swords, shown.owned)
-        if first ~= firstSword then
-            firstSword = first
-            resize()
-            turnTo(page)
+        for name, goods in { Armor = Gear.chests, Swords = Gear.swords } :: { [string]: any } do
+            local first = GearState.shelf(goods, shown.owned, shelf)
+            -- Only when something was bought: until then the shelf stays where the player moved it.
+            if first ~= suggested[name] then
+                suggested[name], firsts[name] = first, first
+                resize()
+                turnTo(page)
+            end
         end
         for _, card in cards do
             local state = if card.chest then GearState.card(card.chest, shown)
@@ -381,10 +438,10 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         if browsing then return end
         for index, card in cards do
             local chest, box, sword = card.chest, card.box, card.sword
-            if card.page ~= page or card.power then
+            if card.page ~= page or card.power or not card.frame.Visible then
                 continue
             elseif not chest or not box then
-                local length = SwordShapes.shapes[(sword :: Gear.Sword).id].length
+                local length = SwordModels.length((sword :: Gear.Sword).id)
                 local lean = CFrame.Angles(0, if reduced then 0.9 else 0.9 + math.sin(age * 0.7 + index) * 0.5, 0)
                 -- The same distance for all three, so a longer sword looks longer.
                 local eye = lean * Vector3.new(0, 0.4, -9.6)
@@ -409,7 +466,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
             end
             local open: { CollectionView.Focus } = {}
             for _, card in cards do
-                if card.page == page then
+                if card.page == page and card.frame.Visible then
                     table.insert(open, {button=card.button, action=card.action})
                 end
             end
@@ -421,6 +478,8 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
             shade.Visible = visible
             if visible then
                 Theme.playPanelOpen(panel)
+                -- Now its pictures are worth drawing.
+                turnTo(page)
             else
                 Theme.playPanelClose(panel)
             end

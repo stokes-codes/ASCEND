@@ -1,19 +1,28 @@
 --!strict
--- Draws the looks from the Robux shop on every player, on this screen only. Simple shapes until Gemini's models are here.
+-- Draws the looks from the Robux shop and the earned ones on every player, on this screen only. A look with a model shows
+-- Gemini's, the others and the time until a model is loaded use simple shapes.
 -- Nothing here collides, weighs anything or hides an enemy. The server says who wears what (StoreWiring).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local Art = script.Parent.Parent.Art
+local ArmorSlots = require(Art.ArmorSlots)
+local GearModels = require(Art.GearModels)
+local KitLibrary = require(Art.KitLibrary)
+local SwordModels = require(Art.SwordModels)
+
 local Cosmetics = {}
 
-type Look = { slot: string, main: { number }, core: { number } }
+type Look = { slot: string, main: { number }, core: { number }, model: string? }
 -- Moves with the body every frame.
 type Moving = { character: Model, root: BasePart, step: (time: number, speed: number) -> () }
 
 local NAME, SWORD = "ASCENDLooks", "ASCENDSword"
 local STRIPS, STRIP_HEIGHT = 4, 0.72
 local HALO_PARTS, HALO_RADIUS = 12, 0.8
+-- The artist's models look along +Z, a body along -Z.
+local TURN = CFrame.Angles(0, math.pi, 0)
 
 local function rgb(color: { number }): Color3
     return Color3.fromRGB(color[1], color[2], color[3])
@@ -30,6 +39,48 @@ local function addPart(parent: Instance, limb: BasePart, size: Vector3, at: CFra
     weld.Parent = part
     part.Parent = parent
     return part, weld
+end
+
+-- Welds a model to a limb. The answer moves all of it to another place on that limb.
+local function addModel(folder: Instance, limb: BasePart, asset: string, scale: Vector3): (at: CFrame) -> ()
+    local welds: { Weld }, rests: { CFrame } = {}, {}
+    for index, part in KitLibrary.place(asset, CFrame.identity, folder, scale) do
+        local weld = Instance.new("Weld")
+        weld.Part0, weld.Part1 = limb, part
+        weld.Parent = part
+        rests[index], welds[index] = TURN * part.CFrame, weld
+        part.CastShadow = false
+        part.Anchored = false
+    end
+    return function(at)
+        for index, weld in welds do
+            weld.C0 = at * rests[index]
+        end
+    end
+end
+
+-- The cape swings on the shoulders.
+local function addCapeModel(folder: Instance, torso: BasePart, asset: string): (time: number, speed: number) -> ()
+    local slot = ArmorSlots.of("Back_", torso.Name == "UpperTorso") :: ArmorSlots.Slot
+    local scale = Vector3.new(ArmorSlots.scale(slot, torso.Size.X, torso.Size.Y, torso.Size.Z))
+    local move = addModel(folder, torso, asset, scale)
+    local rest = CFrame.new(0, slot.at[2] * scale.Y, 0)
+    local shoulders = CFrame.new(0, torso.Size.Y / 2, torso.Size.Z / 2)
+    local lift = 0
+    return function(time, speed)
+        lift += (math.clamp(speed / 16, 0, 1.4) - lift) * 0.12
+        local sway = if GuiService.ReducedMotionEnabled then 0 else math.sin(time * (2 + 3 * lift)) * (0.015 + 0.04 * lift)
+        move(shoulders * CFrame.Angles(-lift * 0.32 + sway, 0, 0) * shoulders:Inverse() * rest)
+    end
+end
+
+-- Behind the head, so the ring is seen around it.
+local function addHaloModel(folder: Instance, head: BasePart, asset: string): (time: number, speed: number) -> ()
+    local move = addModel(folder, head, asset, Vector3.one)
+    return function(time)
+        local bob = if GuiService.ReducedMotionEnabled then 0 else math.sin(time * 1.4) * 0.05
+        move(CFrame.new(0, head.Size.Y / 2 + bob, 0.4))
+    end
 end
 
 -- Strips of cloth, each hanging from the one above it.
@@ -111,8 +162,13 @@ local function volume(part: BasePart): number
     return size.X * size.Y * size.Z
 end
 
--- The sword keeps its shape. Its two largest parts take the bright color. `nil` gives the old colors back.
+-- Without a model the sword keeps its shape. Its two largest parts take the bright color. `nil` gives the old colors back.
 local function paintSword(character: Model, look: Look?)
+    local model = if look then look.model else nil
+    SwordModels.skin(character, model)
+    if model then
+        return
+    end
     local sword = character:FindFirstChild(SWORD)
     if not sword then
         return
@@ -151,6 +207,24 @@ function Cosmetics.start(looks: { [string]: Look }, slots: { string })
         return if look and look.slot == slot then look else nil
     end
 
+    -- Models that are on their way.
+    local asked: { [string]: boolean } = {}
+
+    local dressAll: () -> ()
+
+    -- Asks for a model once. Everybody is dressed again when it is there.
+    local function fetch(look: Look?)
+        local model = if look then look.model else nil
+        if model and not KitLibrary.isReady(model) and not asked[model] then
+            asked[model] = true
+            task.spawn(function()
+                if KitLibrary.load(model) then
+                    dressAll()
+                end
+            end)
+        end
+    end
+
     local function dress(player: Player)
         moving[player] = nil
         local character = player.Character
@@ -165,18 +239,22 @@ function Cosmetics.start(looks: { [string]: Look }, slots: { string })
             old:Destroy()
         end
         paintSword(character, lookOf(player, "Sword"))
+        local armor = lookOf(player, "Armor")
+        GearModels.cover(character, if armor then armor.model else nil)
         local cape, halo, aura, trail = lookOf(player, "Cape"), lookOf(player, "Halo"), lookOf(player, "Aura"), lookOf(player, "Trail")
         if not (cape or halo or aura or trail) then
             return
         end
+        fetch(cape)
+        fetch(halo)
         local folder = Instance.new("Folder")
         folder.Name = NAME
         local steps: { Moving } = {}
         if cape then
-            table.insert(steps, { character = character, root = root, step = addCape(folder, torso, cape) })
+            table.insert(steps, { character = character, root = root, step = if cape.model and KitLibrary.isReady(cape.model) then addCapeModel(folder, torso, cape.model) else addCape(folder, torso, cape) })
         end
         if halo then
-            table.insert(steps, { character = character, root = root, step = addHalo(folder, head, halo) })
+            table.insert(steps, { character = character, root = root, step = if halo.model and KitLibrary.isReady(halo.model) then addHaloModel(folder, head, halo.model) else addHalo(folder, head, halo) })
         end
         if aura then
             addAura(folder, root, aura)
@@ -186,6 +264,11 @@ function Cosmetics.start(looks: { [string]: Look }, slots: { string })
         end
         folder.Parent = character
         moving[player] = steps
+    end
+    function dressAll()
+        for _, player in Players:GetPlayers() do
+            dress(player)
+        end
     end
 
     local function onCharacter(player: Player, character: Model)

@@ -1,6 +1,7 @@
 --!strict
 -- Connects StoreService to Roblox's game passes and to one remote. Only the play copy has it.
 -- What somebody owns and wears is on the Player, so every screen can draw it: OwnedPasses (IDs with commas), Look<slot>.
+-- `ClearedFloor` is written by TowerWiring. Earned looks last for one visit: saving is not built yet.
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -17,7 +18,7 @@ local function create(deps: { network: Folder })
     deps.network:SetAttribute("StoreFree", isFree)
 
     local service = StoreService.new({
-        passes = Store.passes, looks = Store.looks, isFree = isFree,
+        passes = Store.all, looks = Store.looks, isFree = isFree,
         ownsPass = function(player: Player, passId: number): boolean
             return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
         end,
@@ -38,6 +39,15 @@ local function create(deps: { network: Folder })
         end,
     })
     local nextAllowed: { [Player]: number } = {}
+    local function join(player: Player)
+        player:GetAttributeChangedSignal("ClearedFloor"):Connect(function()
+            local floor = player:GetAttribute("ClearedFloor")
+            if type(floor) == "number" then
+                service.Earn(player, floor)
+            end
+        end)
+        service.Load(player)
+    end
 
     return {
         component = {
@@ -64,13 +74,13 @@ local function create(deps: { network: Folder })
                 MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, wasPurchased: boolean)
                     service.Purchased(player, passId, wasPurchased)
                 end)
-                Players.PlayerAdded:Connect(service.Load)
+                Players.PlayerAdded:Connect(join)
                 Players.PlayerRemoving:Connect(function(player: Player)
                     nextAllowed[player] = nil
                     service.Forget(player)
                 end)
                 for _, player in Players:GetPlayers() do
-                    task.spawn(service.Load, player)
+                    task.spawn(join, player)
                 end
             end,
         },

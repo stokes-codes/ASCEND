@@ -7,6 +7,8 @@ local Layout = require("./Layout")
 local Theme = require("./Theme")
 
 local THICK = 2
+-- The models' walls and ceiling stand on the lines of the layout. These stay behind them and stop the camera.
+local BEHIND = 0.2
 
 local function addShell(model: Model, origin: Vector3)
 	local lobby = Layout.lobby
@@ -14,10 +16,10 @@ local function addShell(model: Model, origin: Vector3)
 	local wide, deep, high = lobby.width, lobby.depth, lobby.wallHeight
 	GothicKit.solid("Floor", Vector3.new(wide, THICK, deep), origin - Vector3.yAxis,
 		GothicKit.colorOf(Theme.palette.sanctuaryFloor), GothicKit.materialOf(Theme.materials.sanctuaryFloor), model)
-	GothicKit.solid("Roof", Vector3.new(wide + THICK * 2, 1, deep + THICK * 2), origin + Vector3.new(0, high + 0.5, 0), stone, wall, model)
+	GothicKit.solid("Roof", Vector3.new(wide + THICK * 2, 1, deep + THICK * 2), origin + Vector3.new(0, high + 0.5 + BEHIND, 0), stone, wall, model)
 	for _, side in { -1, 1 } do
-		GothicKit.solid("Wall", Vector3.new(wide + THICK * 2, high, THICK), origin + Vector3.new(0, high / 2, side * (deep / 2 + 1)), stone, wall, model)
-		GothicKit.solid("Wall", Vector3.new(THICK, high, deep), origin + Vector3.new(side * (wide / 2 + 1), high / 2, 0), stone, wall, model)
+		GothicKit.solid("Wall", Vector3.new(wide + THICK * 2, high, THICK), origin + Vector3.new(0, high / 2, side * (deep / 2 + 1 + BEHIND)), stone, wall, model)
+		GothicKit.solid("Wall", Vector3.new(THICK, high, deep), origin + Vector3.new(side * (wide / 2 + 1 + BEHIND), high / 2, 0), stone, wall, model)
 	end
 end
 

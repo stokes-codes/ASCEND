@@ -3,8 +3,8 @@
 -- Roblox is the only one who says what is owned. A free trial can end, so it is asked again whenever something is put on.
 type Player = any
 -- The same two as in shared/Store, which this folder cannot reach.
-export type Look = { slot: string, main: { number }, core: { number } }
-export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string } }
+export type Look = { slot: string, main: { number }, core: { number }, model: string? }
+export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string }, floor: number? }
 export type World = {
     passes: { Pass },
     looks: { [string]: Look },
@@ -151,6 +151,8 @@ local function new(world: World)
             return { ok = false, reason = "Invalid" }
         elseif state.owned[id] then
             return { ok = false, reason = "Owned" }
+        elseif pass.floor then
+            return { ok = false, reason = "NotEarned" }
         elseif pass.passId ~= 0 then
             world.prompt(player, pass.passId)
             return { ok = true }
@@ -161,6 +163,24 @@ local function new(world: World)
         putOn(state, pass, choose(state, pass))
         tell(player, state)
         return { ok = true }
+    end
+
+    -- The player cleared this floor of the Campaign. Gives every look that waits up to there, for this visit.
+    function service.Earn(player: Player, floor: number)
+        local state = states[player]
+        if not state then
+            return
+        end
+        local isNew = false
+        for _, pass in world.passes do
+            if pass.floor and pass.floor <= floor and not state.owned[pass.id] then
+                state.owned[pass.id] = true
+                isNew = true
+            end
+        end
+        if isNew then
+            tell(player, state)
+        end
     end
 
     -- The purchase window closed. A changed client can claim that too, so only Roblox's own answer counts.

@@ -11,6 +11,8 @@ local Workspace = game:GetService("Workspace")
 local Art = script.Parent.Parent.Art
 local FloorLayout = require(Art.FloorLayout)
 local FloorRooms = require(Art.FloorRooms)
+local KitRoom = require(Art.KitRoom)
+local KitRooms = require(Art.KitRooms)
 local RoomArrival = require(Art.RoomArrival)
 local RoomCamera = require(Art.RoomCamera)
 local RoomDresser = require(Art.RoomDresser)
@@ -220,7 +222,14 @@ local function new()
         if not floor and typeof(ambient) == "Color3" and typeof(haze) == "Color3" and current == encounterId then
             setLight(ambient, haze)
             RoomDresser.light(room)
-            if RoomDresser.load(number) and room.Parent and current == encounterId then
+            if KitRooms[room.Name] then
+                if KitRoom.load(room.Name) and room.Parent and current == encounterId then
+                    KitRoom.show(room.Name, room:GetPivot(), room)
+                    for _, block in room:GetChildren() do
+                        cover(block)
+                    end
+                end
+            elseif RoomDresser.load(number) and room.Parent and current == encounterId then
                 screens = RoomDresser.show(room, number)
             end
         end

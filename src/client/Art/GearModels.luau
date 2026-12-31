@@ -2,7 +2,10 @@
 -- Builds Gemini's armor and reward chest from plain parts. Everything here is for show: no part collides, is hit by a
 -- ray or has weight, and none exists on the server.
 local ArmorFit = require(script.Parent.ArmorFit)
+local ArmorSlots = require(script.Parent.ArmorSlots)
 local GearBoxes = require(script.Parent.GearBoxes)
+local KitIndex = require(script.Parent.KitIndex)
+local KitLibrary = require(script.Parent.KitLibrary)
 
 type Paint = { color: Color3, material: Enum.Material }
 type Look = { primary: Paint, dark: Paint, trim: Paint, light: Color3 }
@@ -49,6 +52,9 @@ local R6: { [string]: string } = {
     UpperTorso = "Torso", LeftUpperArm = "Left Arm", LeftLowerArm = "Left Arm",
     RightUpperArm = "Right Arm", RightLowerArm = "Right Arm",
 }
+local TURN = CFrame.Angles(0, math.pi, 0)
+-- A helmet covers these.
+local ON_HEAD = { Enum.AccessoryType.Hat, Enum.AccessoryType.Hair }
 
 local function newPart(size: Vector3, color: Color3, material: Enum.Material, parent: Instance): Part
     local part = Instance.new("Part")
@@ -81,8 +87,42 @@ local function hasLimbs(body: Instance): boolean
     return true
 end
 
+-- One of the sets that were uploaded as models.
+local function isModel(armorId: string): boolean
+    return KitIndex.find(armorId) ~= nil
+end
+
+local function buildModel(body: Instance, armorId: string, parent: Instance): { Piece }
+    local isR15 = body:FindFirstChild("UpperTorso") ~= nil
+    local pieces: { [BasePart]: Piece } = {}
+    local list: { Piece } = {}
+    for _, part in KitLibrary.place(armorId, CFrame.identity, parent) do
+        local slot = ArmorSlots.of(part.Name, isR15)
+        local limb = if slot then body:FindFirstChild(slot.limb) else nil
+        if slot and limb and limb:IsA("BasePart") then
+            local scale = Vector3.new(ArmorSlots.scale(slot, limb.Size.X, limb.Size.Y, limb.Size.Z))
+            local offset = CFrame.new(Vector3.new(slot.at[1], slot.at[2], slot.at[3]) * scale) * TURN * CFrame.new(part.Position * scale)
+            part.Size *= scale
+            local known: Piece? = pieces[limb]
+            local piece: Piece = known or { limb = limb, parts = {}, offsets = {} }
+            if not known then
+                pieces[limb] = piece
+                table.insert(list, piece)
+            end
+            table.insert(piece.parts, part)
+            table.insert(piece.offsets, offset)
+        else
+            part:Destroy()
+        end
+    end
+    return list
+end
+
 -- The armor for this body, not attached yet. `offsets` are from the limb.
 local function build(body: Instance, armorId: string, parent: Instance): { Piece }
+    if isModel(armorId) then
+        return buildModel(body, armorId, parent)
+    end
     local pieces: { Piece } = {}
     local look = LOOKS[armorId]
     local sources: { GearBoxes.Piece } = GearBoxes.armor[armorId] or {}
@@ -118,17 +158,43 @@ local function attach(piece: Piece)
     end
 end
 
-local function undress(character: Instance)
-    local old = character:FindFirstChild(ARMOR)
-    if old then
-        old:Destroy()
+-- Per character: the set it wears, and the look from the shop that covers whatever that is.
+local worn: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
+local covers: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
+-- What somebody puts on while its model still loads.
+local wanted: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Hair and hats would stick out of a helmet.
+local function showHair(character: Instance, isShown: boolean)
+    for _, accessory in character:GetChildren() do
+        local handle = accessory:FindFirstChild("Handle")
+        if accessory:IsA("Accessory") and handle and handle:IsA("BasePart") and table.find(ON_HEAD, accessory.AccessoryType) then
+            handle.Transparency = if isShown then 0 else 1
+        end
     end
 end
 
--- Puts the whole set on a character at once. Nil takes it off.
-local function dress(character: Model, armorId: string?)
+local function undress(character: Instance)
+    wanted[character] = nil
+    local old = character:FindFirstChild(ARMOR)
+    if old then
+        old:Destroy()
+        showHair(character, true)
+    end
+end
+
+local function draw(character: Model)
+    local armorId: string? = covers[character] or worn[character]
     undress(character)
-    if not armorId or not GearBoxes.armor[armorId] then
+    if not armorId or not (GearBoxes.armor[armorId] or isModel(armorId)) then
+        return
+    elseif isModel(armorId) and not KitLibrary.isReady(armorId) then
+        wanted[character] = armorId
+        task.spawn(function()
+            if KitLibrary.load(armorId) and wanted[character] == armorId and character.Parent then
+                draw(character)
+            end
+        end)
         return
     end
     local set = Instance.new("Model")
@@ -137,6 +203,27 @@ local function dress(character: Model, armorId: string?)
         attach(piece)
     end
     set.Parent = character
+    if isModel(armorId) then
+        showHair(character, false)
+    end
+end
+
+local function isReady(armorId: string): boolean
+    return not isModel(armorId) or KitLibrary.isReady(armorId)
+end
+
+-- Puts the whole set on a character at once. Nil takes it off.
+local function dress(character: Model, armorId: string?)
+    worn[character] = armorId :: any
+    draw(character)
+end
+
+-- A look from the shop covers every armor, also none at all. Nil shows the real one again.
+local function cover(character: Model, asset: string?)
+    if covers[character] ~= asset then
+        covers[character] = asset :: any
+        draw(character)
+    end
 end
 
 -- A dark figure that stands still, for the pictures on the chest screen.
@@ -163,7 +250,11 @@ local function mannequin(parent: Instance): Model
     return figure
 end
 
+-- Yields while the set is loading.
 local function dressFigure(figure: Model, armorId: string)
+    if isModel(armorId) and not KitLibrary.load(armorId) then
+        return
+    end
     for _, piece in build(figure, armorId, figure) do
         for index, part in piece.parts do
             part.Anchored = true
@@ -218,6 +309,6 @@ local function chest(parent: Instance): Chest
 end
 
 return table.freeze({
-    hasLimbs = hasLimbs, build = build, attach = attach, dress = dress, undress = undress,
+    hasLimbs = hasLimbs, build = build, attach = attach, dress = dress, cover = cover, isReady = isReady, undress = undress,
     mannequin = mannequin, dressFigure = dressFigure, chest = chest,
 })

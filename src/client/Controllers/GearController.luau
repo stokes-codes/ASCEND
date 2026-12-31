@@ -194,6 +194,10 @@ local function new()
         local character, screen = player.Character, player:FindFirstChildOfClass("PlayerGui")
         if opening or not character or not screen then
             return
+        elseif not GearModels.isReady(armorId) then
+            -- Nothing to show yet. It is put on as soon as it is loaded.
+            dressNow()
+            return
         end
         local hud = screen:FindFirstChild(HUD)
         GearModels.undress(character)

@@ -14,6 +14,10 @@ export type Layout = {
     -- Height of the part above the cards.
     header: number,
     cards: { Rect },
+    -- The arrows that move a long shelf, and which part of it is shown.
+    back: Rect,
+    next: Rect,
+    count: Rect,
     -- Places inside one card. All cards are the same size.
     inside: { picture: Rect, name: Rect, effects: Rect, button: Rect },
     stacked: boolean,
@@ -87,6 +91,8 @@ local function pad(small: boolean): number
     return if small then 8 else 14
 end
 
+local LEAST_HIGH, LEAST_WIDE = 100, 132
+
 local function measure(width: number, height: number, count: number): Layout
     local stacked = height > width and width < 700
     local small = width < 900 or height < 560
@@ -101,14 +107,21 @@ local function measure(width: number, height: number, count: number): Layout
     local tab = math.min(150, ((if narrow then w - 56 else goldAt) - 16 - pad(small)) / 3)
     local pad = pad(small)
     local cards: { Rect } = {}
-    local across, down = w - pad * 2, h - header - pad
+    -- Beside the cards on a wide screen, under them on a tall one.
+    local side, below = if stacked then 0 else BUTTON + 4, if stacked then BUTTON + 6 else 0
+    local across, down = w - pad * 2 - side * 2, h - header - pad - below
+    -- A tiny window shows one card less instead of three that nobody can read.
+    local room = if stacked then down else across
+    if count > 1 and (room - GAP * (count - 1)) / count < (if stacked then LEAST_HIGH else LEAST_WIDE) then
+        count -= 1
+    end
     for index = 0, count - 1 do
         if stacked then
             local each = (down - GAP * (count - 1)) / count
             table.insert(cards, rect(pad, header + (each + GAP) * index, across, each))
         else
             local each = (across - GAP * (count - 1)) / count
-            table.insert(cards, rect(pad + (each + GAP) * index, header, each, down))
+            table.insert(cards, rect(pad + side + (each + GAP) * index, header, each, down))
         end
     end
 
@@ -155,6 +168,11 @@ local function measure(width: number, height: number, count: number): Layout
             else rect(pad + (w - pad * 2) * 0.52, top + BUTTON + 2, (w - pad * 2) * 0.48, 20),
         header = header,
         cards = cards,
+        back = if stacked then rect(pad, h - pad - BUTTON, across * 0.32, BUTTON) else rect(pad, header + down / 2 - 44, BUTTON, 88),
+        next = if stacked then rect(w - pad - across * 0.32, h - pad - BUTTON, across * 0.32, BUTTON)
+            else rect(w - pad - BUTTON, header + down / 2 - 44, BUTTON, 88),
+        count = if stacked then rect(pad + across * 0.34, h - pad - BUTTON, across * 0.32, BUTTON)
+            else rect(w - pad - BUTTON, header + down / 2 + 48, BUTTON, 34),
         inside = inside,
         stacked = stacked,
         small = small,

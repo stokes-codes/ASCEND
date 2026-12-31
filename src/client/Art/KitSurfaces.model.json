@@ -1,0 +1,497 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "art10_ashen_entry",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://124719788967226",
+        "RoughnessMap": "rbxassetid://95723181785841"
+      }
+    },
+    {
+      "name": "art10_crimson_abyss",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://87255430389780",
+        "RoughnessMap": "rbxassetid://81141545235323"
+      }
+    },
+    {
+      "name": "art10_fallen_kingdom",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://100400137489047",
+        "RoughnessMap": "rbxassetid://72762550197548"
+      }
+    },
+    {
+      "name": "art10_forgotten_depths",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125351732137920",
+        "RoughnessMap": "rbxassetid://72412024221542"
+      }
+    },
+    {
+      "name": "art10_shattered_realm",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://86156995902110",
+        "RoughnessMap": "rbxassetid://77875694852080"
+      }
+    },
+    {
+      "name": "art11a_sanctuary_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://78657079589998",
+        "RoughnessMap": "rbxassetid://131799823958275"
+      }
+    },
+    {
+      "name": "art11a_sanctuary_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://97959018196228",
+        "RoughnessMap": "rbxassetid://96728178305617"
+      }
+    },
+    {
+      "name": "art11d_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://105646146669270",
+        "RoughnessMap": "rbxassetid://75593114973727"
+      }
+    },
+    {
+      "name": "art11d_wall",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125073923238481",
+        "RoughnessMap": "rbxassetid://98201595141185"
+      }
+    },
+    {
+      "name": "cape_cinder_tatter_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://95352304163135",
+        "RoughnessMap": "rbxassetid://117868432099299"
+      }
+    },
+    {
+      "name": "cape_lantern_veil_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://83817521896486",
+        "RoughnessMap": "rbxassetid://139511559316343"
+      }
+    },
+    {
+      "name": "cape_mirror_shroud_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://139679557676130",
+        "RoughnessMap": "rbxassetid://85868002475538"
+      }
+    },
+    {
+      "name": "cape_oath_pennant_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104489890590783",
+        "RoughnessMap": "rbxassetid://122134326445835"
+      }
+    },
+    {
+      "name": "cape_rift_surveyor_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://82059034946578",
+        "RoughnessMap": "rbxassetid://111804624710617"
+      }
+    },
+    {
+      "name": "crimson_abyss_lm_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119407916155176",
+        "RoughnessMap": "rbxassetid://129278287365668"
+      }
+    },
+    {
+      "name": "crimson_abyss_lm_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://116486970463196",
+        "RoughnessMap": "rbxassetid://129278287365668"
+      }
+    },
+    {
+      "name": "crimson_abyss_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://113561407835802",
+        "RoughnessMap": "rbxassetid://72071200084683"
+      }
+    },
+    {
+      "name": "crimson_abyss_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://96459877368608",
+        "RoughnessMap": "rbxassetid://72071200084683"
+      }
+    },
+    {
+      "name": "f26_50_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://85751765197284"
+      }
+    },
+    {
+      "name": "f26_50_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://114184381520700",
+        "RoughnessMap": "rbxassetid://103480332398274"
+      }
+    },
+    {
+      "name": "f26_50_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://99249891323749",
+        "RoughnessMap": "rbxassetid://103480332398274"
+      }
+    },
+    {
+      "name": "f51_75_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://136257609848898"
+      }
+    },
+    {
+      "name": "f51_75_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://132346542111623",
+        "RoughnessMap": "rbxassetid://88783901781847"
+      }
+    },
+    {
+      "name": "f51_75_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://138833769194680",
+        "RoughnessMap": "rbxassetid://88783901781847"
+      }
+    },
+    {
+      "name": "f6_25_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119689175582084"
+      }
+    },
+    {
+      "name": "f6_25_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://116774950689840",
+        "RoughnessMap": "rbxassetid://107647817388722"
+      }
+    },
+    {
+      "name": "f6_25_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://78659752399820",
+        "RoughnessMap": "rbxassetid://107647817388722"
+      }
+    },
+    {
+      "name": "f76_100_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://133200409598150"
+      }
+    },
+    {
+      "name": "f76_100_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://78789164506784",
+        "RoughnessMap": "rbxassetid://75181401672680"
+      }
+    },
+    {
+      "name": "f76_100_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://140065208179105",
+        "RoughnessMap": "rbxassetid://75181401672680"
+      }
+    },
+    {
+      "name": "fallen_kingdom_lm_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127355596476865",
+        "RoughnessMap": "rbxassetid://129398999657877"
+      }
+    },
+    {
+      "name": "fallen_kingdom_lm_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://132115581114567",
+        "RoughnessMap": "rbxassetid://129398999657877"
+      }
+    },
+    {
+      "name": "fallen_kingdom_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://93480588799244",
+        "RoughnessMap": "rbxassetid://85294021423725"
+      }
+    },
+    {
+      "name": "fallen_kingdom_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://82763983053755",
+        "RoughnessMap": "rbxassetid://85294021423725"
+      }
+    },
+    {
+      "name": "forgotten_depths_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://121211378836694",
+        "RoughnessMap": "rbxassetid://123410070165989"
+      }
+    },
+    {
+      "name": "forgotten_depths_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://99794481854812",
+        "RoughnessMap": "rbxassetid://123410070165989"
+      }
+    },
+    {
+      "name": "halo_ashen_eclipse_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://124216957178752",
+        "RoughnessMap": "rbxassetid://131554224603791"
+      }
+    },
+    {
+      "name": "halo_broken_diadem_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104919486694463",
+        "RoughnessMap": "rbxassetid://79941595787758"
+      }
+    },
+    {
+      "name": "halo_plumb_orrery_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://123582717043905",
+        "RoughnessMap": "rbxassetid://100606897062195"
+      }
+    },
+    {
+      "name": "halo_prism_crown_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://118150387341226",
+        "RoughnessMap": "rbxassetid://90988540758982"
+      }
+    },
+    {
+      "name": "halo_smelter_ring_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90307189595032",
+        "RoughnessMap": "rbxassetid://94373218312199"
+      }
+    },
+    {
+      "name": "rbx_abyssal_pyre_cape_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://73619015294154",
+        "RoughnessMap": "rbxassetid://93786556168581"
+      }
+    },
+    {
+      "name": "rbx_abyssal_pyre_sword_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127367660986780",
+        "RoughnessMap": "rbxassetid://72970714358343"
+      }
+    },
+    {
+      "name": "rbx_eclipse_seraph_cape_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://94868628181312",
+        "RoughnessMap": "rbxassetid://124158548285456"
+      }
+    },
+    {
+      "name": "rbx_eclipse_seraph_sword_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://84146272420021",
+        "RoughnessMap": "rbxassetid://96085304536852"
+      }
+    },
+    {
+      "name": "rbx_vip_sovereign_cape_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104020107424394",
+        "RoughnessMap": "rbxassetid://94314836834367"
+      }
+    },
+    {
+      "name": "rbx_vip_sovereign_halo_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91543503289940",
+        "RoughnessMap": "rbxassetid://87582119842725"
+      }
+    },
+    {
+      "name": "rbx_vip_sovereign_sword_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91032974281877",
+        "RoughnessMap": "rbxassetid://85970123306394"
+      }
+    },
+    {
+      "name": "shattered_realm_lm_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108554474102566",
+        "RoughnessMap": "rbxassetid://111406685749098"
+      }
+    },
+    {
+      "name": "shattered_realm_lm_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://92546678020823",
+        "RoughnessMap": "rbxassetid://111406685749098"
+      }
+    },
+    {
+      "name": "shattered_realm_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108602838256022",
+        "RoughnessMap": "rbxassetid://79660081676684"
+      }
+    },
+    {
+      "name": "shattered_realm_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://126001448572391",
+        "RoughnessMap": "rbxassetid://79660081676684"
+      }
+    },
+    {
+      "name": "skin_armor_astrolabe_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://70854764142590",
+        "RoughnessMap": "rbxassetid://95604868796604"
+      }
+    },
+    {
+      "name": "skin_armor_emberforged_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://79890932977816",
+        "RoughnessMap": "rbxassetid://110304312287804"
+      }
+    },
+    {
+      "name": "skin_armor_keeper_ward_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://120123469382288",
+        "RoughnessMap": "rbxassetid://124450145131157"
+      }
+    },
+    {
+      "name": "skin_armor_regent_marble_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://80380500540022",
+        "RoughnessMap": "rbxassetid://138726637321770"
+      }
+    },
+    {
+      "name": "skin_armor_roseglass_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://130725410632186",
+        "RoughnessMap": "rbxassetid://114800336950812"
+      }
+    },
+    {
+      "name": "skin_sword_bellows_falchion_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://72555694463437",
+        "RoughnessMap": "rbxassetid://132937596285933"
+      }
+    },
+    {
+      "name": "skin_sword_facet_rapier_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://87544898994269",
+        "RoughnessMap": "rbxassetid://140027094777499"
+      }
+    },
+    {
+      "name": "skin_sword_keystone_edge_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91181834529402",
+        "RoughnessMap": "rbxassetid://140114518238898"
+      }
+    },
+    {
+      "name": "skin_sword_lantern_sabre_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://101591587250391",
+        "RoughnessMap": "rbxassetid://114225058515867"
+      }
+    },
+    {
+      "name": "skin_sword_oath_claymore_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90913146705790",
+        "RoughnessMap": "rbxassetid://103100801121078"
+      }
+    }
+  ]
+}

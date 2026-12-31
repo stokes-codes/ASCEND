@@ -5,6 +5,8 @@ local ArmorFit = require("../src/client/Art/ArmorFit") :: any
 local ChestMotion = require("../src/client/Effects/ChestMotion") :: any
 local Gear = require("../src/shared/Gear") :: any
 local GearBoxes = require("../src/client/Art/GearBoxes") :: any
+local ArmorSlots = require("../src/client/Art/ArmorSlots") :: any
+local KitIndex = require("../src/client/Art/KitIndex") :: any
 local GearLayout = require("../src/client/UI/GearLayout") :: any
 local Trials = require("../src/shared/Trials") :: any
 local GearState = require("../src/client/UI/GearState") :: any
@@ -69,13 +71,25 @@ test("nothing can be pressed while an answer is on its way", function()
     equal(GearState.card(Gear.chests[2], view({ gold = 500, pending = "cinder-cache" })).action, nil, "the other chest")
 end)
 -- Swords
-test("the shop shows three swords: the best one you own and what comes after it", function()
+test("the shop shows three weapons or chests: the best one you own and what comes after it", function()
     local count = #Gear.swords
     equal(GearState.shelf(Gear.swords, {}), 1)
-    equal(GearState.shelf(Gear.swords, { cinder_edge = true }), 1)
-    equal(GearState.shelf(Gear.swords, { cinder_edge = true, keepers_oath = true }), 2)
-    equal(GearState.shelf(Gear.swords, { keepers_oath = true, ashen_guard = true }), 2, "armor is no sword")
+    equal(GearState.shelf(Gear.swords, { cinder_pick = true }), 1)
+    local second = table.find(Gear.swords, Gear.swordById("keepers_oath"))
+    equal(GearState.shelf(Gear.swords, { cinder_edge = true, keepers_oath = true }), second)
+    equal(GearState.shelf(Gear.swords, { keepers_oath = true, ashen_guard = true }), second, "armor is no sword")
+    equal(GearState.shelf(Gear.chests, { sentinel_plate = true, crownless = true }), 3, "a sword is no armor")
     equal(GearState.shelf(Gear.swords, { [Gear.swords[count].id] = true }), count - 2, "never fewer than three")
+end)
+test("the arrows move the shelf by a whole page and stop at both ends", function()
+    equal(GearState.turnShelf(1, 1, 25), 4)
+    equal(GearState.turnShelf(4, -1, 25), 1)
+    equal(GearState.turnShelf(2, -1, 25), 1)
+    equal(GearState.turnShelf(22, 1, 25), 23)
+    equal(GearState.turnShelf(23, 1, 25), 23)
+    equal(GearState.turnShelf(1, 1, 3), 1)
+    equal(GearState.turnShelf(1, 1, 2), 1)
+    equal(GearState.turnShelf(1, 1, 3, 2), 2, "two at a time")
 end)
 test("a sword is bought, taken in hand and shown as held", function()
     local sword = { id = "cinder_edge", price = 120, power = 0.10 }
@@ -99,11 +113,30 @@ test("a sword is bought, taken in hand and shown as held", function()
     equal(hold({ gold = 120, pending = "cinder_edge" }).look, "Wait")
     equal(hold({ gold = 120, pending = "cinder-cache" }).action, nil, "one press at a time")
 end)
-test("every sword for sale has a shape a hand can hold", function()
+test("every weapon for sale has a shape or a model a hand can hold, and every armor one a body can wear", function()
+    for _, chest in Gear.chests do
+        local found, boxes = KitIndex.find(chest.armorId), GearBoxes.armor[chest.armorId]
+        assert((found ~= nil) ~= (boxes ~= nil), chest.armorId .. " needs one look")
+        if found then
+            for name in found.pieces do
+                assert(ArmorSlots.of(name, true) and ArmorSlots.of(name, false), `{chest.armorId}: where does {name} go?`)
+            end
+        end
+    end
     local last: any = 0
     for _, sword in Gear.swords do
+        local found = KitIndex.find(sword.id)
         local shape = SwordShapes.shapes[sword.id]
-        assert(shape, sword.id .. " has no shape")
+        assert((found ~= nil) ~= (shape ~= nil), sword.id .. " needs one look")
+        if found then
+            local top, bottom = -math.huge, math.huge
+            for _, piece in found.pieces do
+                top = math.max(top, piece.at[2] + piece.size[2] / 2)
+                bottom = math.min(bottom, piece.at[2] - piece.size[2] / 2)
+            end
+            assert(bottom < 0 and top > 1.5 and top < 8, `{sword.id} goes from {bottom} to {top}`)
+            continue
+        end
         local top: any, bottom: any = -math.huge, math.huge
         for _, box in shape.boxes do
             for index = 4, 6 do assert(box[index] > 0, "a box without a size") end
@@ -230,7 +263,14 @@ test("the screen fits phones, tablets and desktops", function()
         local p = layout.panel
         assert(p.x >= 0 and p.y >= 0 and p.x + p.w <= size[1] and p.y + p.h <= size[2], name .. " panel leaves the screen")
         assert(layout.close.w >= 44 and layout.close.h >= 44, name .. " close button")
-        equal(#layout.cards, 3)
+        assert(#layout.cards == 3 or (#layout.cards == 2 and math.min(size[1], size[2]) < 400), `{name}: {#layout.cards} cards`)
+        for key, arrow in { back = layout.back, next = layout.next } :: { [string]: any } do
+            assert(arrow.w >= 44 and arrow.h >= 44, `{name} {key} is too small`)
+            assert(arrow.x >= 0 and arrow.x + arrow.w <= p.w and arrow.y >= layout.header and arrow.y + arrow.h <= p.h, `{name} {key} leaves the panel`)
+            for _, card in layout.cards do
+                assert(arrow.x + arrow.w <= card.x or card.x + card.w <= arrow.x or arrow.y + arrow.h <= card.y or card.y + card.h <= arrow.y, `{name} {key} covers a card`)
+            end
+        end
         for index, card in layout.cards do
             assert(card.x >= 0 and card.x + card.w <= p.w and card.y >= layout.header and card.y + card.h <= p.h, `{name} card {index}`)
             local other = layout.cards[index + 1]

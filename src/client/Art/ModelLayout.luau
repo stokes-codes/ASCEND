@@ -155,18 +155,16 @@ local world: { [string]: Room } = {
             TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
         },
     },
-    -- The room to pick a way to play in (server/Art/LobbyBuilder).
+    -- The room to pick a way to play in (server/Art/LobbyBuilder). KitRooms has the rest of it.
     Lobby = {
         pieces = {
-            { kind = "Gate", at = { -14, 0, -19 } },
-            { kind = "Gate", at = { 14, 0, -19 } },
             { kind = "Brazier", at = { -26, 0, -15 } },
             { kind = "Brazier", at = { 0, 0, -16 } },
             { kind = "Brazier", at = { 26, 0, -15 } },
             { kind = "Brazier", at = { -36, 0, 16 } },
             { kind = "Brazier", at = { 36, 0, 16 } },
         },
-        replaces = { ModeGate = true },
+        replaces = { ModeGate = true, ShopStep = true, ShopBack = true, ShopCrown = true, ShopPlinth = true, ShopPlinthRim = true },
     },
     CinderLanding = {
         pieces = {
