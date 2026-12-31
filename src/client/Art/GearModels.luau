@@ -54,6 +54,7 @@ local R6: { [string]: string } = {
 }
 local TURN = CFrame.Angles(0, math.pi, 0)
 -- A helmet covers these.
+local ON_BODY = { Enum.AccessoryType.Back, Enum.AccessoryType.Front, Enum.AccessoryType.Shoulder, Enum.AccessoryType.Neck, Enum.AccessoryType.Waist }
 local ON_HEAD = { Enum.AccessoryType.Hat, Enum.AccessoryType.Hair }
 
 local function newPart(size: Vector3, color: Color3, material: Enum.Material, parent: Instance): Part
@@ -164,12 +165,18 @@ local covers: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
 -- What somebody puts on while its model still loads.
 local wanted: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
 
--- Hair and hats would stick out of a helmet.
-local function showHair(character: Instance, isShown: boolean)
+-- Hair and hats would stick out of a helmet, a backpack out of a breastplate or a cape.
+local function tidy(character: Instance)
+    local set = character:FindFirstChild(ARMOR)
+    local isArmored = set ~= nil and set:GetAttribute("IsModel") == true
+    local hasCape = character:GetAttribute("HasCape") == true
     for _, accessory in character:GetChildren() do
         local handle = accessory:FindFirstChild("Handle")
-        if accessory:IsA("Accessory") and handle and handle:IsA("BasePart") and table.find(ON_HEAD, accessory.AccessoryType) then
-            handle.Transparency = if isShown then 0 else 1
+        if accessory:IsA("Accessory") and handle and handle:IsA("BasePart") then
+            local kind = accessory.AccessoryType
+            local isHidden = isArmored and (table.find(ON_HEAD, kind) ~= nil or table.find(ON_BODY, kind) ~= nil)
+                or hasCape and kind == Enum.AccessoryType.Back
+            handle.Transparency = if isHidden then 1 else 0
         end
     end
 end
@@ -179,7 +186,7 @@ local function undress(character: Instance)
     local old = character:FindFirstChild(ARMOR)
     if old then
         old:Destroy()
-        showHair(character, true)
+        tidy(character)
     end
 end
 
@@ -202,10 +209,9 @@ local function draw(character: Model)
     for _, piece in build(character, armorId, set) do
         attach(piece)
     end
+    set:SetAttribute("IsModel", isModel(armorId))
     set.Parent = character
-    if isModel(armorId) then
-        showHair(character, false)
-    end
+    tidy(character)
 end
 
 local function isReady(armorId: string): boolean
@@ -309,6 +315,6 @@ local function chest(parent: Instance): Chest
 end
 
 return table.freeze({
-    hasLimbs = hasLimbs, build = build, attach = attach, dress = dress, cover = cover, isReady = isReady, undress = undress,
+    hasLimbs = hasLimbs, build = build, attach = attach, dress = dress, cover = cover, tidy = tidy, isReady = isReady, undress = undress,
     mannequin = mannequin, dressFigure = dressFigure, chest = chest,
 })

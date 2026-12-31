@@ -37,7 +37,7 @@ local function addLights(model: Model, origin: Vector3)
 		light.Name = "LobbyPointLight"
 		light.Color = GothicKit.colorOf(spot.color)
 		light.Range = spot.range
-		light.Brightness = 2.4
+		light.Brightness = 1
 		light.Shadows = false
 		light.Parent = host
 	end

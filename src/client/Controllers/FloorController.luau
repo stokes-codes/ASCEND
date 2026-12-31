@@ -186,9 +186,27 @@ local function new()
         end
     end
 
+    -- The lobby, while the player is in it.
+    local function restingIn(): RoomCamera.Box?
+        local name = Players.LocalPlayer:GetAttribute("Room")
+        if type(name) ~= "string" then
+            return nil
+        end
+        local height = RoomCamera.HEIGHTS[name]
+        local tower = if height then Workspace:FindFirstChild("Tower") else nil
+        local room = tower and tower:FindFirstChild(name)
+        local floor = room and room:FindFirstChild("Floor")
+        if height and floor and floor:IsA("BasePart") then
+            return RoomCamera.inside((floor.Position + Vector3.yAxis * floor.Size.Y / 2) :: any, floor.Size :: any, height)
+        end
+        return nil
+    end
+
     -- Right after Roblox placed the camera. Cutscenes and the gate use a camera of their own.
     local function stepCamera(seconds: number)
         local camera = Workspace.CurrentCamera
+        local resting = restingIn()
+        local limits, walls = resting or limits, if resting then nil else walls
         if not limits or not camera or camera.CameraType ~= Enum.CameraType.Custom then
             stepScreens(vector.zero, nil, seconds)
             return

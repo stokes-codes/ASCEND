@@ -47,6 +47,14 @@ local function box(solids: { Solid }, number: number): Box?
     }
 end
 
+-- Rooms outside of the tower whose walls are hidden behind Gemini's model, and how high they are.
+local HEIGHTS: { [string]: number } = { Lobby = 20 }
+-- `foot` is the middle of the floor, on top of it. Keeps clear of the trim on the walls and the beams under the ceiling.
+local function inside(foot: vector, size: vector, height: number): Box
+    local half = vector.create(size.x / 2 - UNDER_TOP, 0, size.z / 2 - UNDER_TOP)
+    return { low = foot - half + vector.create(0, OVER_FLOOR, 0), high = foot + half + vector.create(0, height - UNDER_TOP, 0), dress = 0 }
+end
+
 -- How far along a line from `from` to `to` one axis allows, from 0 to 1.
 local function share(from: number, to: number, low: number, high: number): number
     if to > high then
@@ -75,4 +83,4 @@ local function keepInside(limits: Box, head: vector, eye: vector): vector
     return if part < 1 then head + (eye - head) * part else eye
 end
 
-return table.freeze({ FARTHEST = FARTHEST, box = box, keepInside = keepInside })
+return table.freeze({ FARTHEST = FARTHEST, HEIGHTS = HEIGHTS, box = box, inside = inside, keepInside = keepInside })

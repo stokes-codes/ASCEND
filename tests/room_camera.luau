@@ -132,4 +132,18 @@ for number = 6, 100 do
     end
 end
 
+-- The lobby is Gemini's model over hidden blocks, which Roblox's camera does not see. It stays inside the model.
+do
+    local Layout = require("../src/server/Art/Layout") :: any
+    local floorAt = vector.create(-160, 100, 0)
+    local lobby = RoomCamera.inside(floorAt, vector.create(80, 0, 40), RoomCamera.HEIGHTS.Lobby)
+    local head = floorAt + vector.create(-2, 4.5, 9)
+    for _, away in { vector.create(0, 6, 40), vector.create(0, 40, 5), vector.create(60, 3, 0), vector.create(-60, 3, -30) } do
+        local eye = RoomCamera.keepInside(lobby, head, head + away) - floorAt
+        -- The trim on the walls is half a stud deep, the beams under the ceiling hang down to 19.1.
+        assert(math.abs(eye.x) <= 39 and math.abs(eye.z) <= 19 and eye.y <= 18.6 and eye.y > 0, `the camera left the lobby: {eye}`)
+    end
+    assert(RoomCamera.HEIGHTS.Lobby == Layout.lobby.wallHeight, "as high as its walls")
+end
+
 print("Room camera checks passed")

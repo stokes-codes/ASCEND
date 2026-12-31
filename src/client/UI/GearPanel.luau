@@ -342,12 +342,17 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         put(onward, layout.next)
         put(counter, layout.count)
         local small = layout.small
-        for index, tab in tabs do
+        -- A tab that is not there leaves no gap.
+        local column = 0
+        for _, tab in tabs do
             local start = layout.tabs[1]
             local limit = if layout.gold.y > start.y then layout.close.x else layout.gold.x
             local width = CollectionState.tabWidth(start.x, limit)
-            put(tab, {x=start.x + (index-1)*(width+4), y=start.y, w=width, h=start.h})
+            put(tab, {x=start.x + column*(width+4), y=start.y, w=width, h=start.h})
             tab.TextSize = if width < 70 then 13 elseif small then 15 else 19
+            if tab.Visible then
+                column += 1
+            end
         end
         put(gold, layout.gold)
         Theme.resizeLabel(gold, if small then 14 else 17, false)
@@ -375,6 +380,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         end
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    tabs[3]:GetPropertyChangedSignal("Visible"):Connect(resize)
     resize()
 
     local function render(shown: Shown)

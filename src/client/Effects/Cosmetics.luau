@@ -242,6 +242,8 @@ function Cosmetics.start(looks: { [string]: Look }, slots: { string })
         local armor = lookOf(player, "Armor")
         GearModels.cover(character, if armor then armor.model else nil)
         local cape, halo, aura, trail = lookOf(player, "Cape"), lookOf(player, "Halo"), lookOf(player, "Aura"), lookOf(player, "Trail")
+        character:SetAttribute("HasCape", cape ~= nil)
+        GearModels.tidy(character)
         if not (cape or halo or aura or trail) then
             return
         end
