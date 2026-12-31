@@ -6,6 +6,7 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 local UserInputService = game:GetService("UserInputService")
 
 local ChestOpening = require(script.Parent.Parent.Effects.ChestOpening)
@@ -179,12 +180,17 @@ local function new()
         opened, openedAt, whenClosed = true, os.clock(), onClosed
         view.message, view.isBreak = nil, player:GetAttribute("WaveBreak") == true
         render()
+        local function updateTimer()
+            local deadline = player:GetAttribute("TeamShopEndsAt")
+            shown.setShopSeconds(if deadline ~= nil then GearState.shopSeconds(deadline, Workspace:GetServerTimeNow()) else nil)
+        end
+        updateTimer()
         shown.setVisible(true)
-        -- The timer to the next floor waits until the shop is closed.
         if browsing then
             browsing:FireServer(true)
         end
         turning = RunService.PreRender:Connect(function()
+            updateTimer()
             shown.turn(os.clock() - openedAt, view.owned, GuiService.ReducedMotionEnabled)
         end)
         selectFirst()

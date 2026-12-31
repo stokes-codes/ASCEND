@@ -42,6 +42,31 @@ local function view(change: any): any
 end
 
 -- Cards
+test("team shop seconds follow server time across delayed opens, expiry and departure", function()
+    local function check(deadline: any, now: number, expected: number?)
+        local got = GearState.shopSeconds(deadline, now)
+        equal(got, expected)
+    end
+    local t = 1800000000.125
+    check(nil, t, nil)
+    check("30", t, nil)
+    check(false, t, nil)
+    check(0/0, t, nil)
+    check(math.huge, t, nil)
+    check(-math.huge, t, nil)
+    local ends = t + 30
+    check(ends, t, 30)
+    check(ends, t + 0.9375, 30)
+    check(ends, t + 1, 29)
+    check(ends, t + 13.5, 17) -- first display after delayed replication
+    check(ends, t + 24, 6) -- reopen
+    check(ends, t + 29.9375, 1)
+    check(ends, ends, nil)
+    check(ends, ends + 1, nil)
+    check(nil, t + 15, nil) -- teammate left
+    check(t + 90, t + 60, 30) -- next floor
+end)
+
 test("a chest that can be paid offers to open for its price", function()
     local card = GearState.card(CACHE, view({ gold = 80 }))
     equal(card.button, "Open for 80 Gold")

@@ -14,6 +14,7 @@
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
+| C18 shop timer | Original Astra | In review | Show the server deadline in the gear panel on repeat team floors. Rojo build, both Luau solvers and 16 clock cases passed. Studio still needs two clients, narrow screens, reopening and teammate departure. |
 
 Owner approves each milestone.
 

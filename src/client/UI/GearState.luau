@@ -162,6 +162,15 @@ local function readOwned(text: any): { [string]: boolean }
     return owned
 end
 
+-- Absolute server time keeps a reopened shop on the same team deadline.
+local function shopSeconds(deadline: any, now: number): number?
+    if type(deadline) == "number" and deadline > now and deadline < math.huge then
+        return math.ceil(deadline - now)
+    end
+    return nil
+end
+
 return table.freeze({
+    shopSeconds = shopSeconds,
     SHELF = SHELF, shelf = shelf, turnShelf = turnShelf, card = card, swordCard = swordCard, powerCard = powerCard, effects = effects, sharpLine = sharpLine, dullLine = dullLine, dullNote = dullNote, levelLine = levelLine, nextLine = nextLine, refusal = refusal, outcome = outcome, readOwned = readOwned,
 })

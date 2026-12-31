@@ -39,6 +39,7 @@ export type Panel = {
     cards: () -> { CollectionView.Focus },
     render: (shown: Shown) -> (),
     turn: (age: number, owned: { [string]: boolean }, reduced: boolean) -> (),
+    setShopSeconds: (seconds: number?) -> (),
     setVisible: (visible: boolean) -> (),
     hideNow: () -> (),
 }
@@ -238,6 +239,21 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
     local skillsVisible = false
     local heading = text(panel, "CollectionTitle", 14, "silver", true)
     heading.Text = "Equipment collection"
+    -- Share the level/title slot so purchases and Gold remain readable.
+    local timer = text(panel, "TeamShopTimer", 14, "gold", true)
+    timer.Visible = false
+    local remaining: number? = nil
+    local function showHeading()
+        heading.Visible = browsing and remaining == nil
+        level.Visible = not browsing and remaining == nil
+        timer.Visible = remaining ~= nil
+    end
+    local function setShopSeconds(seconds: number?)
+        if seconds == remaining then return end
+        remaining = seconds
+        timer.Text = if seconds then `Team leaves in {seconds}s` else ""
+        showHeading()
+    end
     local shopLine = ""
     local notice: string? = nil
     local function updateMessage()
@@ -269,8 +285,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         counter.Text = `{first}–{last}\nof {count}`
         local active = if next == "Swords" then 2 else 1
         collection.show(if browsing then (if active == 2 then "Swords" else "Armor") else nil, tabs[active])
-        heading.Visible = browsing
-        level.Visible = not browsing
+        showHeading()
         tabs[3].Visible = skillsVisible and not browsing
         tabs[4].Text = if browsing then "Shop" else "Locker"
         local under = if browsing then collection.cards()[1] else nil
@@ -360,6 +375,8 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         collection.list.Size = UDim2.new(1, -2 * layout.back.x, 1, -layout.header - 6)
         put(heading, layout.level)
         put(level, layout.level)
+        put(timer, layout.level)
+        Theme.resizeLabel(timer, if small then 12 else 14, true)
         Theme.resizeLabel(level, if small then 11 else 14, false)
         put(message, layout.message)
         Theme.resizeLabel(message, if small then 11 else 13, false)
@@ -480,6 +497,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
         end,
         render = render,
         turn = turn,
+        setShopSeconds = setShopSeconds,
         setVisible = function(visible: boolean)
             shade.Visible = visible
             if visible then
