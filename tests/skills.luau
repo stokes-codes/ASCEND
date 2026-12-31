@@ -468,6 +468,21 @@ test("the first power is Flame, and from level 5 it can be changed in the Sanctu
     equal(power.GetPower(ada), "Frost")
     equal(power.ChoosePower(ada, "Shadow").reason, "Invalid")
 end)
+test("without the play copy's rules there is Flame, once", function()
+    local ada: any = {}
+    local power = StarterPower.new()
+    for _, id in { "Lightning", "Frost" } do
+        local result = power.ChoosePower(ada, id)
+        equal(result.ok, false, id)
+        equal(result.reason, "Unavailable", id)
+    end
+    equal(power.GetPower(ada), nil)
+    equal(power.ChoosePower(ada, "Flame").ok, true)
+    equal(power.ChoosePower(ada, "Flame").reason, "Conflict")
+    power.Deed(ada, "Evaded")
+    power.CleanupPlayer(ada)
+    equal(power.GetPower(ada), nil, "gone with the player")
+end)
 
 if #failures > 0 then
     error(`{#failures} of {count} skill tests failed:\n{table.concat(failures, "\n")}`, 0)

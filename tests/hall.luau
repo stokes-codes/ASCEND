@@ -161,4 +161,36 @@ g = game()
 g.hall.Enter({ g.ada, g.bo })
 g.hall.HandlePlayerLeaving(g.ada)
 check(not g.hall.IsIn(g.ada) and g.spawned[g.ada] == nil, "a player who is gone got a body")
+-- What the gate said is taken back when somebody leaves, and the last one out closes the group.
+g = game()
+g.hall.Enter({ g.ada, g.bo })
+g.at[g.ada] = true
+g.wait(1)
+check(g.waits[g.ada] == "Team", "says nothing about the team")
+g.hall.Leave(g.ada)
+check(g.waits[g.ada] == nil, "still told to wait in the lobby")
+g.hall.Leave(g.bo)
+g.hall.Return(g.ada, "run9")
+g.at[g.ada] = true
+g.wait(0.2)
+check(#g.started == 1 and #g.started[1] == 1, "went with a team that is gone")
+-- Only those at the gate are told to wait.
+g = game()
+g.hall.Enter({ g.ada, g.bo, g.cy })
+g.at[g.ada] = true
+g.wait(1)
+check(g.waits[g.bo] == nil and g.waits[g.cy] == nil, "told somebody to wait who is not at the gate")
+-- A player who loses the power in between ends the call.
+g.wait(3)
+g.power[g.cy] = false
+g.wait(1)
+g.power[g.cy] = true
+g.wait(Hall.CALL_SECONDS - 1)
+check(#g.started == 0, "an old call went on after the altar")
+-- Coming in twice does not make two of them.
+g = game()
+g.hall.Enter({ g.ada })
+g.hall.Enter({ g.ada })
+g.hall.Leave(g.ada)
+check(not g.hall.IsIn(g.ada), "one of them stayed")
 print(`Hall checks passed ({count})`)

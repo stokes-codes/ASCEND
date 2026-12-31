@@ -38,8 +38,10 @@ local function step(
         if not free or not normal then
             return moved + remaining
         end
-        moved += forward * math.max(0, math.min(free, length) - GAP)
-        local rest = forward * math.max(0, length - free)
+        local ahead = math.max(0, math.min(free, length) - GAP)
+        moved += forward * ahead
+        -- With the gap it kept. Losing that on every frame made a dodge stick to walls on a fast screen.
+        local rest = forward * (length - ahead)
         local flat = vector.create(normal.x, 0, normal.z)
         if vector.magnitude(flat) < MIN_MOVE then
             break

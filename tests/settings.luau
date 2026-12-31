@@ -67,6 +67,35 @@ test("keys have short names", function()
     equal(Settings.label("One"), "1")
     equal(Settings.label("G"), "G")
 end)
+test("everything is shown until somebody turns it off, and nonsense changes nothing", function()
+    local function isAllOn(label: string)
+        local hud = Settings.hud()
+        equal(hud.size, "Normal", label)
+        for _, name in { "skillBar", "effects", "numbers" } do
+            equal(hud[name], true, `{label}: {name}`)
+        end
+    end
+    isAllOn("reset")
+    for _, name in { "skillBar", "effects", "numbers" } do
+        local told = 0
+        Settings.onChanged(function() told += 1 end)
+        Settings.setHud(name, false)
+        equal(told, 1, `{name} is told`)
+        for _, other in { "skillBar", "effects", "numbers" } do
+            equal(Settings.hud()[other], other ~= name, `{name} changes only itself`)
+        end
+        Settings.setHud(name, "yes")
+        Settings.setHud("everything", true)
+        equal(told, 1, "nonsense is not told")
+        equal(Settings.hud().everything, nil)
+        Settings.reset()
+        equal(told, 2, "going back is told")
+        isAllOn("back")
+    end
+end)
+test("the key an action already has is a fine choice", function()
+    equal(Settings.bind("Parry", "F").ok, true)
+end)
 test("HUD choices change, refuse nonsense and go back", function()
     equal(Settings.nextSize(), "Large")
     Settings.setHud("size", "Large")

@@ -314,6 +314,36 @@ test("every hint has words for keyboard, controller and touch", function()
     end
 end)
 
+test("the hint names the button of the device in use", function()
+    local names: any = {
+        actionNames = { Basic = "Attack", Block = "Guard", Dodge = "Dodge" },
+        controllerKeybinds = { Basic = "RT", Block = "LB", Dodge = "B" },
+        keybinds = { Basic = "LMB", Block = "q", Dodge = "Shift" },
+    }
+    local expected = {
+        keyboard = { Basic = "CLICK", Block = "HOLD Q", Dodge = "SHIFT" },
+        gamepad = { Basic = "RT", Block = "HOLD LB", Dodge = "B" },
+        touch = { Basic = "ATTACK", Block = "HOLD GUARD", Dodge = "DODGE" },
+    }
+    for kind, keys in expected :: any do
+        for id, key in keys do
+            local _, shown = LessonPlan.words(id, kind, names)
+            check(shown == key, `{kind} {id}: {shown}`)
+        end
+    end
+end)
+test("a lunge is taught like a swipe, its time runs down, and a dead enemy takes only its own hint along", function()
+    local plan = LessonPlan.new()
+    LessonPlan.noteTell(plan, { sourceId = "e1", tellId = "StalkerLunge", duration = 3, startedAt = 50 }, 50)
+    LessonPlan.noteAlive(plan, { e1 = true })
+    local first = LessonPlan.hint(plan, 50.3, 5, true)
+    check(first.id == "Dodge" and first.isDefence, "a defence")
+    check(math.abs(first.left - 0.9) < 1e-6, `{first.left} of the time is left`)
+    check(math.abs(LessonPlan.hint(plan, 52.7, 5, true).left - 0.1) < 1e-6, "runs down")
+    LessonPlan.noteAlive(plan, { e2 = true })
+    check(not LessonPlan.hint(plan, 52.8, 5, true).isDefence, "gone with its enemy")
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} first run checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end
