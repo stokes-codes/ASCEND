@@ -53,6 +53,8 @@ return table.freeze({
     nextFloorDelay = 4.0,
     -- The shop holds that timer. This long is left at least when it closes.
     afterShop = 1.5,
+    -- A team waits this long at most after a win for somebody in the shop. Provisional. Alone there is no limit.
+    teamShopSeconds = 30.0,
     -- From stepping into a gate to the next floor. The player's screen shows them turning to light.
     gateSeconds = 1.2,
     -- From defeat to the Sanctuary respawn (C14).

@@ -588,6 +588,64 @@ test("the first one in the gate calls the others, who are taken along", function
     equal(g.last[g.players[1]].encounterId ~= room, true)
     equal(g.last[g.players[2]].encounterId, g.last[g.players[1]].encounterId)
 end)
+-- A floor everybody has already climbed past has no gate, only the timer.
+local function backOnKnownFloor(size: number): (any, string)
+    local g = party()
+    g.win(g.start(size))
+    g.play(5)
+    for index = 1, size do
+        g.gate[g.players[index]] = true
+    end
+    g.play(3)
+    equal(g.last[g.players[1]].floor, 2)
+    for index = 1, size do
+        g.fall(index)
+    end
+    g.play(5)
+    table.clear(g.gate)
+    local room = g.start(size)
+    equal(g.last[g.players[1]].floor, 1)
+    g.win(room)
+    g.play(1)
+    return g, room
+end
+test("on a known floor a team waits for whoever shops, but not without end", function()
+    for size = 2, 4 do
+        local g = backOnKnownFloor(size)
+        g.tower.Browse(g.players[1], true)
+        g.play(TowerTuning.teamShopSeconds - 1.5)
+        equal(g.last[g.players[2]].floor, 1, `{size} players: time to shop`)
+        g.play(1)
+        equal(g.last[g.players[1]].floor, 2, `{size} players: the shopper comes along`)
+        equal(g.last[g.players[2]].floor, 2, `{size} players: nobody waits longer`)
+    end
+end)
+test("opening and closing the shop again and again does not hold the team longer", function()
+    local g = backOnKnownFloor(2)
+    local cleared = g.now - 1
+    while g.last[g.players[2]].floor == 1 and g.now < cleared + 120 do
+        g.tower.Browse(g.players[1], true)
+        g.play(0.5)
+        g.tower.Browse(g.players[1], false)
+        g.play(0.5)
+    end
+    equal(g.last[g.players[2]].floor, 2)
+    equal(g.now - cleared <= TowerTuning.teamShopSeconds + 1.1, true, `gone after {g.now - cleared} s`)
+end)
+test("a team goes on as soon as the shop is closed, and whoever is left alone shops as long as they like", function()
+    local g = backOnKnownFloor(2)
+    g.tower.Browse(g.players[1], true)
+    g.play(8)
+    g.tower.Browse(g.players[1], false)
+    g.play(TowerTuning.afterShop + 0.2)
+    equal(g.last[g.players[2]].floor, 2)
+
+    g = backOnKnownFloor(2)
+    g.tower.Browse(g.players[1], true)
+    g.tower.HandlePlayerLeaving(g.players[2])
+    g.play(TowerTuning.teamShopSeconds * 3)
+    equal(g.last[g.players[1]].floor, 1)
+end)
 test("a player who cannot be paid goes home alone", function()
     local g = party()
     g.unpaid[g.players[2]] = true

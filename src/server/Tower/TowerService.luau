@@ -119,6 +119,8 @@ type Run = {
     phase: "Combat" | "Cleared" | "Defeat" | "Conquest",
     -- When the players leave this floor. Set by a win or a defeat.
     leavesAt: number,
+    -- Until then a team waits for somebody in the shop. Set by a win.
+    shopsUntil: number,
     -- The next stop is the Sanctuary, not another floor.
     goesHome: boolean,
     -- The way up waits for the players to walk through it.
@@ -276,6 +278,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 elseif phase == "Defeat" then Tuning.defeatDelay
                 elseif run.goesHome then Tuning.victoryDelay
                 else Tuning.nextFloorDelay)
+        run.shopsUntil = now + Tuning.teamShopSeconds
         for _, member in run.members do
             -- Unbinding also drops hits still in flight, so nothing can defeat a player after a clear.
             if member.state == "Fighting" then
@@ -473,6 +476,11 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         publishAll(run)
     end
 
+    -- Alone a player shops as long as they like. Teammates do not wait forever.
+    local function shopLimit(run: Run): number
+        return if #run.members > 1 then run.shopsUntil else math.huge
+    end
+
     -- The first time up a floor waits at a gate. After that the timer is enough. A team goes together.
     local function leaveFloor(run: Run)
         local isKnown, isBrowsing = true, false
@@ -490,7 +498,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         elseif not run.gateOpen and not isKnown then
             run.gateOpen = true
             world.openGate(run.encounterId, run.floor)
-        elseif not run.gateOpen and isBrowsing then
+        elseif not run.gateOpen and isBrowsing and world.now() < shopLimit(run) then
             return
         end
         if not run.gateOpen then
@@ -626,6 +634,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             encounterId = encounterId,
             phase = "Combat",
             leavesAt = 0,
+            shopsUntil = 0,
             goesHome = false,
             gateOpen = false,
             calledAt = nil,
@@ -920,7 +929,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         if not run or not member or not isBetween(run) then
             return
         elseif member.browsing and not open then
-            run.leavesAt = math.max(run.leavesAt, world.now() + Tuning.afterShop)
+            run.leavesAt = math.max(run.leavesAt, math.min(world.now() + Tuning.afterShop, shopLimit(run)))
         end
         member.browsing = open
     end
