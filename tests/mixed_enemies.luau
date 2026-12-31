@@ -420,6 +420,61 @@ test("the last blow wins even when a hymn would have killed in the same step", f
     equal(defeats, 0, "defeats")
 end)
 
+-- Everybody stands within reach of a player who does not move, so nothing but the others keeps an enemy from attacking.
+test("in a crowd everybody gets a turn", function()
+    for _, far in { 5, 8 } do
+        for _, floor in { 7, 10, 12, 15, 18, 20, 22, 24 } do
+            local points = {}
+            for index = 1, 24 do
+                table.insert(points, vector.create(math.cos(index * 2.4) * far, 3, math.sin(index * 2.4) * far))
+            end
+            local a = arena(floor, { points = points, target = vector.create(0, 3, 0), seed = 1, acted = true })
+            a.run(6)
+            local last: { [string]: number }, seen = {}, #a.tells
+            a.run(60, function(): boolean
+                while seen < #a.tells do
+                    seen += 1
+                    last[a.tells[seen].sourceId] = a.now
+                end
+                for id, body in a.bodies do
+                    last[id] = last[id] or a.now
+                    if a.now - last[id] > 10 then
+                        error(`floor {floor}, {far} studs away: {body.kind} waits for more than 10 s`)
+                    end
+                end
+                return false
+            end)
+        end
+    end
+end)
+
+-- The player is near one of them for a second at a time and near the others all the time.
+test("who has waited keeps that when the player steps away for a moment", function()
+    for _, floor in { 12, 15, 18, 22 } do
+        local points = {}
+        for index = 1, 24 do
+            table.insert(points, vector.create(math.cos(index * 2.4) * 6, 3, math.sin(index * 2.4) * 6))
+        end
+        local a = arena(floor, { points = points, target = vector.create(0, 3, 0), seed = 1, acted = true })
+        a.run(6)
+        for id, body in table.clone(a.bodies) do
+            local home, near, told, seen = body.position, 0, 0, #a.tells
+            a.run(60, function(): boolean
+                local isNear = a.now % 3 < 1
+                body.position = if isNear then home else home * 20
+                near += if isNear then FRAME else 0
+                while seen < #a.tells do
+                    seen += 1
+                    told += if a.tells[seen].sourceId == id then 1 else 0
+                end
+                return false
+            end)
+            body.position = home
+            equal(told >= 4, true, `floor {floor}: {body.kind} near for {math.round(near)} s attacks {told} times, at least 4`)
+        end
+    end
+end)
+
 -- Joshua approved these on 2026-12-29: two come up at each kneel, about a second after their marks, never more than two at once.
 local function shardlings(a: any): { string }
     local found = {}

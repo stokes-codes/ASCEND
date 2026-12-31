@@ -8,6 +8,7 @@ local Kinds = require("./Kinds")
 local Reach = require("./Reach")
 local Summon = require("./FutureTuning").HollowSentinel.Summon
 local Tuning = require("./Tuning")
+local Turns = require("./Turns")
 
 export type World = {
     getPose: (enemyId: string) -> Kinds.Pose?,
@@ -89,6 +90,8 @@ type Senses = {
     random: (min: number, max: number) -> number,
     -- `landsIn` keeps the blow clear of those that others of this encounter have on their way.
     canTell: (tellId: string, enemyId: string?, landsIn: number?) -> boolean,
+    -- It is dead and waits for no turn.
+    forget: (enemyId: string) -> (),
     tell: (enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?) -> (),
     -- Who the target is, and the others in the room.
     who: any?,
@@ -356,6 +359,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local enemy, index = findEnemy(encounter, enemyId)
         table.remove(encounter.enemies, index)
         encounterOf[enemyId] = nil
+        encounter.senses.forget(enemyId)
         world.removeBody(enemyId, true)
         release(encounter, "Bond", enemyId)
         release(encounter, "Rally", enemyId)
@@ -406,6 +410,7 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local attackEndsAt: { [string]: number } = {}
         local sides: { [string]: number } = {}
         local lastSide = -1
+        local turns = Turns.new(Tuning.patience)
         local function attacksInAir(): number
             local now, attacks = world.now(), 0
             for enemyId, endsAt in attackEndsAt do
@@ -438,16 +443,22 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             random = random,
             canTell = function(tellId: string, enemyId: string?, landsIn: number?): boolean
                 local now = world.now()
+                local isFree = now >= (tellReadyAt[tellId] or -math.huge)
+                    and (NO_ATTACK[tellId] or attacksInAir() < senses.pressure.together)
                 if landsIn then
                     for otherId, at in landsAt do
                         if otherId ~= enemyId and encounterOf[otherId] and math.abs(now + landsIn - at) < Summon.blowSpacing then
-                            return false
+                            isFree = false
                         end
                     end
                 end
-                return now >= (tellReadyAt[tellId] or -math.huge)
-                    and (NO_ATTACK[tellId] or attacksInAir() < senses.pressure.together)
+                -- A guard or a mend is no attack and takes nobody's turn.
+                if not enemyId or NO_ATTACK[tellId] then
+                    return isFree
+                end
+                return turns.ask(enemyId, isFree, now)
             end,
+            forget = turns.forget,
             tell = function(enemyId: string, tellId: string, duration: number, center: vector?, landsIn: number?)
                 local now = world.now()
                 if landsIn then
