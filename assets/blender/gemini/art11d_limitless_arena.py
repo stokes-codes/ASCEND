@@ -242,8 +242,8 @@ def build_limitless_walls() -> MeshBuilder:
         # Solid top & bottom anchor piers grounded/mounted cleanly
         m.box((49.42, 17.4, sgn * 31.0), (1.05, 2.0, 2.2), mat_idx=1)
         m.box((49.42, 2.2, sgn * 9.0), (1.05, 4.4, 2.0), mat_idx=1)
-        # Distinct links: face-on, then edge-on and 0.15 studs back. Same tilt on both so the silhouettes differ.
-        chain_tilt = sgn * 0.54
+        # Distinct links: face-on, then edge-on and 0.15 studs back. Tilt follows the chain so neighbors meet.
+        chain_tilt = -sgn * 0.54
         for i in range(12):
             t = i / 11.0
             cz = sgn * (31.0 - t * 22.0)

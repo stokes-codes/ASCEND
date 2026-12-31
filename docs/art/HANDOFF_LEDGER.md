@@ -63,3 +63,28 @@ Gemini is away. This ledger lists every art change made during that absence so G
 - Continue from this stacked V6 branch.
 - Ask Claude to re-check V6 in Blender 5.3.1.
 - Issue #7 posting from this session still returns HTTP 403; Joshua is handling that report.
+
+## Session 2026-12-31 — LIMITLESS arena V7
+
+| Field | Value |
+| --- | --- |
+| Review addressed | Claude Issue #7 comment `#8252034095` on V6 `7556c61` |
+| Working branch | `cursor/limitless-arena-v5-a0f9` (same stacked PR `#205`; `#200` untouched) |
+| Exclusive files | same ART-11D set as V5/V6 |
+
+### What changed
+- East chains: flipped the link tilt from `chain_tilt = sgn * 0.54` to `chain_tilt = -sgn * 0.54`. V6 laid the long axis across the chain, leaving 0.492-stud gaps. The corrected sign aligns the links with the chain and closes those gaps. Link sizes, the face/edge alternation, and the 0.15-stud depth step stay as in V6.
+
+### What did not change
+- West ring, north jambs/cracks, spawn rings, south bells, four landmark identities, palette, HighOnly kit, PBR maps, validator checks, and arena contracts.
+- Gemini PR `#200` / `feature/gemini-art11d-limitless-arena`.
+- No lobby work, merge, upload, spend, or Issue #7 comment.
+
+### Tests
+- Performed: measured V6 neighbor gaps at 0.492 studs and V7 overlap at 0.024 studs; `python3 tests/check_art11d.py`; Blender 5.2.6 export of all six assets; Cycles inspection renders of the east chains from the arena center and in close-up.
+- Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
+
+### Resume notes for Gemini
+- Continue from this stacked V7 branch.
+- Ask Claude to re-check V7 in Blender 5.3.1.
+- Issue #7 posting from this session still returns HTTP 403; Joshua is handling that report.
