@@ -9,12 +9,13 @@ Gemini is away. This ledger lists every art change made during that absence so G
 | Owner assignment | Interim Art Director brief from Joshua Stokes |
 | Base | PR [#200](https://github.com/stokes-codes/ASCEND/pull/200) V4 `82e7e88` on `feature/gemini-art11d-limitless-arena` |
 | Working branch | `cursor/limitless-arena-v5-a0f9` (stacked on `#200`; Gemini's branch was not pushed) |
+| Draft PR | [#205](https://github.com/stokes-codes/ASCEND/pull/205) |
 | Exclusive files this session | `assets/blender/gemini/art11d_limitless_arena.py`, `assets/blender/gemini/validate_art11d_limitless_arena.py`, `docs/art/gemini/ART11D_LIMITLESS_ARENA.md`, `docs/art/HANDOFF_LEDGER.md`, `tests/check_art11d.py`, `docs/TASKS.md` |
 
 ### What changed
 - Closed spawn-ring gaps by lengthening each non-solid ring plate so neighboring plates overlap. Ring top stays `Y=+0.065`.
 - Tightened east chain collars from 9 spaced plates to 18 overlapping links on the existing spine and anchors.
-- Increased west orrery segment overlap while keeping the single intentional fracture.
+- Closed remaining west orrery joint gaps with a core under the face segments, keeping the single intentional fracture.
 - Enlarged south bells and lips so the bell-vault landmark reads from the arena center.
 - Raised north grounded crack starts so wall geometry no longer sinks below `Y=0`.
 - Extended the offline validator: triangle-interior `r>=42` and inset samples, exact ring top `+0.065`, floor sink check, HighOnly non-collision, preset split.
@@ -27,7 +28,7 @@ Gemini is away. This ledger lists every art change made during that absence so G
 - No merge, upload, or spend.
 
 ### Tests
-- Performed: `python3 tests/check_art11d.py`; Blender 5.2.6 export of all six assets; Cycles inspection renders of V4 and V5.
+- Performed: `python3 tests/check_art11d.py`; Blender 5.2.6 export of all six assets; Cycles inspection renders of V4 and V5, including a west close-up after the orrery joint fix.
 - Not performed: Blender 5.3.1 (Claude's review version), Roblox Studio, Creator Hub upload.
 
 ### Resume notes for Gemini

@@ -256,7 +256,9 @@ def build_limitless_walls() -> MeshBuilder:
         a1 = (i + 1) * (2.0 * math.pi / segs)
         z0, y0 = ring_r * math.cos(a0), 10.5 + ring_r * math.sin(a0)
         z1, y1 = ring_r * math.cos(a1), 10.5 + ring_r * math.sin(a1)
-        m.seg_wall_x(z0, y0, z1, y1, -49.46, 0.92, 1.08, 1.08, ext=0.58, mat_idx=2 if i % 4 == 0 else 1)
+        # Core plus face segments: joints stay closed except the one intended fracture at i==2.
+        m.seg_wall_x(z0, y0, z1, y1, -49.52, 0.58, 0.78, 0.78, ext=0.82, mat_idx=0)
+        m.seg_wall_x(z0, y0, z1, y1, -49.46, 0.92, 1.18, 1.18, ext=0.82, mat_idx=2 if i % 4 == 0 else 1)
     # Connected diagonal meridian bar spanning across ring interior (ends anchored into ring rim)
     m.seg_wall_x(-5.4, 5.8, 5.4, 15.2, -49.54, 0.64, 0.72, 0.72, ext=0.35, mat_idx=0)
     # Twin flanking diamond plumb-bobs anchored continuously from wall top bracket (Y=18.2) down to diamond

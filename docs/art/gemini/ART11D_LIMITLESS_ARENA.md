@@ -8,12 +8,12 @@
 1. **Spawn rings raised cleanly above floor:** `Y = +0.005..+0.065` (top **`+0.065`** inside `+0.05..+0.08` spec; eliminates floor Z-fighting).
 2. **Monumental landmarks & 8 entrance arches (`r >= 45`):** North twin-horn broken rift arch, South ruined belfry arch, East shattered obelisk crown, West split keystone monolith, plus 4 diagonal corner breach arches behind NE/SE/SW/NW entrances (`r >= 48.75`, zero solid geometry inside `r < 42`, wall inset `<= 1.25 <= 1.40` st).
 
-## Assets (`4,048` total tris + `7` seamless `256×256` PBR PNGs)
+## Assets (`4,288` total tris + `7` seamless `256×256` PBR PNGs)
 
 | `assetId` | Tier | Collision | Tris / Cap |
 | --- | --- | --- | ---: |
 | `limitless_floor` | `Baseline` | `true` | `16 / 32` |
-| `limitless_walls` | `Baseline` | `true` | `2544 / 3200` |
+| `limitless_walls` | `Baseline` | `true` | `2784 / 3200` |
 | `limitless_spawn_rings` | `Baseline` | `false` | `1280 / 1400` |
 | `limitless_high_wall_relief` | `HighOnly` | `false` | `80 / 120` |
 | `limitless_high_sconce_brazier` | `HighOnly` | `false` | `48 / 80` |
@@ -32,11 +32,11 @@
 Blender 5.2.6 inspection of V4 found remaining readability problems that the offline validator did not catch:
 - Spawn-ring plates were shorter than the 10-segment chord, so each entrance read as a broken ring.
 - East chain collars were spaced farther apart than their size, so the chains still read as separate plates.
-- West orrery segments were too short at the joints.
+- West orrery segments still left visible gaps at several joints besides the one intended fracture.
 - South bells were too small to read from the arena center.
 - Some north crack beams sank below `Y=0`.
 
-V5 keeps Gemini's four landmarks, palette, HighOnly kit, and contracts. It only closes those gaps, enlarges the bells, and keeps wall geometry on or above the floor.
+V5 keeps Gemini's four landmarks, palette, HighOnly kit, and contracts. It closes those gaps, enlarges the bells, and keeps wall geometry on or above the floor. The west orrery now has a core under the face segments so the ring stays joined except at the one intended fracture.
 
 ## Contracts
 - No solid geometry inside radius 42 studs.
