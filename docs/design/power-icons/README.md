@@ -1,6 +1,6 @@
 # Power activation icon concepts
 
-Revision 4 engraved iron relief is the chosen direction. It builds on revision 2. Painted revision 3 is archived.
+Revision 4.1 engraved iron relief is the chosen direction. It keeps revision 4 and polishes the silhouettes that failed at 48 px. Painted revision 3 is archived.
 
 - Spec: [DESIGN_SPEC.md](DESIGN_SPEC.md)
 - Preview: [preview-sheet.png](preview-sheet.png)
@@ -8,6 +8,7 @@ Revision 4 engraved iron relief is the chosen direction. It builds on revision 2
 - SVG wrappers: [svg](svg)
 - Painter: [paint_icons.py](paint_icons.py), [rev4_scenes.py](rev4_scenes.py)
 - Revision 2 archive: [archive/rev2](archive/rev2)
+- Revision 4 before masters: [archive/rev4](archive/rev4)
 - Painted revision 3 archive: [archive/painted-rev3](archive/painted-rev3)
 - First pass: [preview-sheet-v1.png](preview-sheet-v1.png) and [svg-v1](svg-v1)
 

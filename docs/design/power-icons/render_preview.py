@@ -12,7 +12,10 @@ from paint_icons import HERO, POWERS, STATES, P, write_all
 ROOT = Path(__file__).resolve().parent
 PNG = ROOT / "png" / "256"
 REV2 = ROOT / "archive" / "rev2" / "png" / "256"
+REV4 = ROOT / "archive" / "rev4" / "png" / "256"
 OUT = ROOT / "preview-sheet.png"
+
+CHANGED = ("hearthstep", "lightning", "static-needle", "frost-bolt", "iceguard", "rime-field")
 
 BG = P["obsidian"]
 CHAR = P["charcoal"]
@@ -63,6 +66,11 @@ def load_rev2(power: str, size: int) -> Image.Image:
     return im.resize((size, size), Image.Resampling.LANCZOS)
 
 
+def load_rev4(power: str, size: int) -> Image.Image:
+    im = Image.open(REV4 / f"{power}-ready.png").convert("RGBA")
+    return im.resize((size, size), Image.Resampling.LANCZOS)
+
+
 def grayscale(im: Image.Image) -> Image.Image:
     g = im.convert("L")
     return Image.merge("RGBA", (g, g, g, im.split()[-1]))
@@ -75,13 +83,14 @@ def main() -> None:
     row_h = 118
     header_h = 148
     compare_h = 168
+    polish_h = 132
     gray_h = 86
     width = 1280
-    height = header_h + compare_h + len(POWERS) * row_h + gray_h + 36
+    height = header_h + compare_h + polish_h + len(POWERS) * row_h + gray_h + 36
     sheet = Image.new("RGB", (width, height), BG)
     draw = ImageDraw.Draw(sheet)
 
-    draw.text((pad, 20), "ASCEND  ·  Power activation icons  ·  revision 4", font=font(26, True), fill=IVORY)
+    draw.text((pad, 20), "ASCEND  ·  Power activation icons  ·  revision 4.1", font=font(26, True), fill=IVORY)
     draw.text(
         (pad, 56),
         "Engraved iron relief  ·  Ready / Cooldown / Locked  ·  96px and 48px  ·  background obsidian {10, 9, 12}",
@@ -90,12 +99,12 @@ def main() -> None:
     )
     draw.text(
         (pad, 80),
-        "Engraved revision 4. Heavier inner art on the revision 2 bezel. All 19 powers share the same craft.",
+        "Revision 4.1 polish. Same revision 4 bezel and craft. Changed silhouettes are marked in the before and after row.",
         font=font(15),
         fill=SILVER,
     )
 
-    draw.text((pad, 112), "Hero set  ·  revision 2 ready  vs  revision 4 ready", font=font(14), fill=GOLD)
+    draw.text((pad, 112), "Hero set  ·  revision 2 ready  vs  revision 4.1 ready", font=font(14), fill=GOLD)
     x = pad
     for power in HERO:
         old = load_rev2(power, 56)
@@ -104,6 +113,17 @@ def main() -> None:
         sheet.paste(new, (x + 60, 132), new)
         draw.text((x, 192), LABELS[power][0], font=font(12), fill=MUTED)
         x += 150
+
+    polish_top = header_h + compare_h
+    draw.text((pad, polish_top), "Revision 4.1  ·  before  vs  after, Ready", font=font(14), fill=GOLD)
+    x = pad
+    for power in CHANGED:
+        before = load_rev4(power, 48)
+        after = load_new(power, "ready", 48)
+        sheet.paste(before, (x, polish_top + 24), before)
+        sheet.paste(after, (x + 54, polish_top + 24), after)
+        draw.text((x, polish_top + 78), LABELS[power][0], font=font(12), fill=MUTED)
+        x += 200
 
     headers = [
         (left, "Ready"),
@@ -114,7 +134,7 @@ def main() -> None:
         (left + 540, "Lock 48"),
         (left + 640, "Gray 48"),
     ]
-    top = header_h + compare_h
+    top = header_h + compare_h + polish_h
     for x, label in headers:
         draw.text((x, top - 22), label, font=font(13), fill=GOLD)
 

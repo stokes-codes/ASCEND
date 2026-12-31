@@ -2,9 +2,11 @@
 
 Status: **concept only**. Not wired into Luau. No Roblox upload. No Studio playtest.
 
-The owner chose the engraved iron vector set. Revision 4 is the primary pack. It builds on revision 2: same chipped bezel, upper-left light, hatch and grain, asymmetric scenes, Ready ember rim, Cooldown radial shadow, and Locked chains with an iron strap. Inner art is heavier, with bevels, highlight edges, cast shadows, and layered planes.
+The owner chose the engraved iron vector set. Revision 4.1 is the primary pack. It keeps revision 4: same chipped bezel, upper-left light, hatch and grain, asymmetric scenes, Ready ember rim, Cooldown radial shadow, and Locked chains with an iron strap. Inner art stays heavy, with bevels, highlight edges, cast shadows, and layered planes.
 
-Revision 2 masters stay in `archive/rev2/` for comparison. Painted revision 3 is archived in `archive/painted-rev3/` and is not the chosen direction. The first SVGs stay in `svg-v1/`.
+Revision 4.1 is a silhouette polish. Hearthstep is a lit boot. Lightning is a broad forked bolt. Static Needle is a circle plus an upright line. Frost Bolt is a low crystal arrowhead. Iceguard and Rime Field were separated from Block and Pyre Ring at 48 px.
+
+Revision 2 masters stay in `archive/rev2/` for comparison. Revision 4 Ready masters stay in `archive/rev4/` for the before row. Painted revision 3 is archived in `archive/painted-rev3/` and is not the chosen direction. The first SVGs stay in `svg-v1/`.
 
 This pack is review art for the HUD ability buttons. It follows `src/client/UI/Slice0UITheme.luau`. It does not copy Diablo IV or any other game. Astra remains the owner-assigned implementer for live HUD wiring.
 
@@ -65,22 +67,22 @@ All 19 powers share the same craft. Silhouette still has to read at 48 px and in
 |---|---|---|
 | Flame | Uneven fire rising from a hatched brazier, tallest tongue off-center | Vertical fire mass |
 | Frost | Three unequal shards breaking from a cracked slab, one shard in shadow | Tall crystal cluster |
-| Lightning | A strike splitting an iron spike, bolt entering from the cropped top | Jagged vertical strike |
+| Lightning | Broad forked bolt with a wide top and two lower prongs | Wide fork |
 | Basic | Heavy blade with fuller, long crossguard, grip and pommel, slash crescent | Diagonal sword plus arc |
 | Dodge | Cloak cropped on the left, hood, three unequal cuts, shoulder leading right | Rightward motion |
 | Parry | Worn ward ring, blade catching the rim, chunky spark burst at the catch | Ring plus spark |
 | Block | Shield with thickness, ridge, worn boss, impact scar on the lit side | Broad shield mass |
 | Sweep | Two tapered blades crossing over a burning arc that leaves the right rim | X over a crescent |
-| Hearthstep | Curved stone path, ember step nodes, flame plume at the far step | Path plus flame |
+| Hearthstep | Ember-lit boot with a bright sole and two trailing footprints | Boot mass |
 | Pyre Ring | Thick burning ring with unequal tongues | Ring of fire |
 | Ashen Verdict | Sword planted in a stone plate, ember burst at the strike | Upright sword |
 | Volt Dash | Wide travel bolt with afterimage streaks | Diagonal zigzag |
-| Static Needle | Upright charged needle with flanking static arcs | Vertical needle |
+| Static Needle | Upright needle through a round static halo, with orbiting sparks | Circle plus line |
 | Chain Flash | Three iron links joined by thick electric hops | Linked rings |
 | Stormstride | Stride bolt inside an orbital arc | Bolt in a ring |
-| Frost Bolt | Faceted diamond crystal with a lit tip and ice chips | Diagonal crystal |
-| Rime Field | Ice plates scattered inside a frost ring | Ring of plates |
-| Iceguard | Ice-clad shield with side crystals | Shield with shards |
+| Frost Bolt | Chunky low-angle crystal arrowhead with a frost trail | Horizontal arrowhead |
+| Rime Field | Large ice plates under a broken frost arc | Scattered plates |
+| Iceguard | Ice-clad shield with large side crystals and a crown shard | Spiked shield |
 | Stillheart | Faceted heart with a stilling spike | Heart mass |
 
 ## State rules
@@ -118,13 +120,14 @@ No remote, contract, or timing change.
 
 ## Files
 
-- `png/512/` and `png/256/` — revision 4 engraved masters
-- `svg/` — revision 4 SVG wrappers
-- `preview-sheet.png` — revision 4 sheet, with a revision 2 vs revision 4 hero comparison
+- `png/512/` and `png/256/` — revision 4.1 engraved masters
+- `svg/` — revision 4.1 SVG wrappers
+- `preview-sheet.png` — revision 4.1 sheet, with a revision 2 hero comparison and a before/after row
 - `paint_icons.py` — bezel, states, and export
-- `rev4_scenes.py` — revision 4 inner scenes
+- `rev4_scenes.py` — engraved inner scenes
 - `render_preview.py` — preview sheet
 - `archive/rev2/` — revision 2 engraved masters
+- `archive/rev4/` — revision 4 ready masters used for the before row
 - `archive/painted-rev3/` — painted revision 3, archived
 - `preview-sheet-v1.png` — first pack
 - `svg-v1/` — first-pack SVGs

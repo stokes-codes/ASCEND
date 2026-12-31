@@ -142,56 +142,54 @@ def parry_scene(p: Painter, img: Image.Image) -> Image.Image:
 
 def static_needle_scene(p: Painter, img: Image.Image) -> Image.Image:
     u = p.u
-    # Upright charged needle: long point, thick shaft, static on both sides.
+    d = ImageDraw.Draw(img, "RGBA")
+    # Round static halo first, so the 48 px read is a circle plus an upright line.
+    d.ellipse((u(78), u(118), u(442), u(482)), fill=rgb("shadow") + (150,))
+    d.ellipse((u(92), u(132), u(428), u(468)), outline=mix(rgb("silver"), rgb("sapphireDeep"), 0.22) + (255,), width=max(10, int(u(18))))
+    d.ellipse((u(118), u(158), u(402), u(442)), outline=rgb("pearl") + (170,), width=max(3, int(u(5))))
+    d.arc((u(92), u(132), u(428), u(468)), 200, 330, fill=rgb("ivory") + (210,), width=max(4, int(u(6))))
+
     shade = [
-        (u(228), u(448)),
-        (u(286), u(436)),
-        (u(304), u(196)),
-        (u(278), u(168)),
-        (u(246), u(196)),
-        (u(206), u(436)),
+        (u(268), u(456)),
+        (u(292), u(448)),
+        (u(286), u(168)),
+        (u(268), u(148)),
+        (u(250), u(176)),
+        (u(244), u(448)),
     ]
     lit = [
-        (u(196), u(436)),
-        (u(246), u(424)),
-        (u(278), u(168)),
-        (u(252), u(140)),
-        (u(222), u(176)),
-        (u(178), u(424)),
+        (u(228), u(448)),
+        (u(256), u(440)),
+        (u(262), u(156)),
+        (u(248), u(78)),
+        (u(232), u(156)),
+        (u(220), u(440)),
     ]
-    img = _shadow(img, shade, u(8), u(10))
-    img = _plate(img, shade, mix(rgb("silverDeep"), rgb("sapphireDeep"), 0.28), rgb("shadow") + (70,), u(7), 78)
-    img = _plate(img, lit, mix(rgb("pearl"), rgb("sapphireDeep"), 0.16), rgb("sapphireDeep") + (55,), u(7), 82)
+    img = _shadow(img, shade, u(6), u(8))
+    img = _plate(img, shade, mix(rgb("silverDeep"), rgb("sapphireDeep"), 0.3), rgb("shadow") + (70,), u(6), 84)
+    img = _plate(img, lit, mix(rgb("pearl"), rgb("sapphireDeep"), 0.12), rgb("sapphireDeep") + (50,), u(6), 86)
     d = ImageDraw.Draw(img, "RGBA")
-    d.line([(u(222), u(176)), (u(196), u(424))], fill=rgb("ivory") + (190,), width=max(2, int(u(3))))
-    head = [
-        (u(252), u(140)),
-        (u(278), u(36)),
-        (u(318), u(148)),
-        (u(286), u(176)),
-        (u(236), u(168)),
-    ]
-    img = _shadow(img, head, u(5), u(6))
+    d.line([(u(232), u(156)), (u(224), u(436))], fill=rgb("ivory") + (210,), width=max(2, int(u(3))))
+    d.polygon([(u(248), u(78)), (u(236), u(36)), (u(262), u(36)), (u(268), u(92))], fill=rgb("ivory") + (255,))
+    grip = [(u(206), u(430)), (u(292), u(424)), (u(298), u(468)), (u(200), u(474))]
+    img = _plate(img, grip, rgb("silverDeep"), rgb("silver") + (70,), u(5), 6)
     d = ImageDraw.Draw(img, "RGBA")
-    d.polygon(head, fill=rgb("ivory") + (255,))
-    d.polygon([(u(268), u(78)), (u(278), u(42)), (u(296), u(92))], fill=rgb("pearl") + (220,))
-    grip = [(u(168), u(418)), (u(292), u(406)), (u(304), u(468)), (u(160), u(480))]
-    img = _plate(img, grip, rgb("silverDeep"), rgb("silver") + (70,), u(5), 8)
-    d = ImageDraw.Draw(img, "RGBA")
-    d.ellipse((u(196), u(456), u(268), u(512)), fill=mix(rgb("silver"), rgb("sapphireDeep"), 0.25) + (255,))
-    d.ellipse((u(216), u(470), u(248), u(498)), fill=rgb("pearl") + (180,))
+    d.ellipse((u(222), u(456), u(278), u(508)), fill=mix(rgb("silver"), rgb("sapphireDeep"), 0.22) + (255,))
 
-    bolts = [
-        [(u(164), u(292)), (u(96), u(256)), (u(148), u(220)), (u(84), u(176)), (u(140), u(144))],
-        [(u(332), u(228)), (u(404), u(188)), (u(352), u(152)), (u(424), u(108)), (u(372), u(76))],
-        [(u(152), u(372)), (u(84), u(344)), (u(136), u(308)), (u(76), u(272))],
-        [(u(344), u(308)), (u(420), u(276)), (u(368), u(240)), (u(436), u(208))],
-    ]
-    cols = [rgb("pearl"), mix(rgb("pearl"), rgb("sapphireDeep"), 0.2), rgb("silver"), rgb("ivory")]
-    for pts, col in zip(bolts, cols):
-        d.line(pts, fill=col + (245,), width=max(6, int(u(11))), joint="curve")
-    d.polygon([(u(140), u(136)), (u(172), u(108)), (u(158), u(160))], fill=rgb("ivory") + (230,))
-    d.polygon([(u(372), u(68)), (u(412), u(44)), (u(392), u(96))], fill=rgb("pearl") + (220,))
+    sparks = (
+        (168, 196, 16),
+        (352, 188, 15),
+        (392, 300, 14),
+        (148, 312, 15),
+        (196, 412, 13),
+        (340, 404, 14),
+        (256, 148, 12),
+    )
+    for x, y, s in sparks:
+        d.polygon(
+            [(u(x), u(y - s)), (u(x + s * 0.7), u(y)), (u(x), u(y + s)), (u(x - s * 0.7), u(y))],
+            fill=rgb("ivory") + (235,),
+        )
     return img
 
 
@@ -257,86 +255,138 @@ def volt_dash_scene(p: Painter, img: Image.Image) -> Image.Image:
 
 def frost_bolt_scene(p: Painter, img: Image.Image) -> Image.Image:
     u = p.u
-    # Faceted crystal body with a diamond midsection, not a straight bar.
-    ice = mix(rgb("pearl"), rgb("sapphireDeep"), 0.24)
+    ice = mix(rgb("pearl"), rgb("sapphireDeep"), 0.34)
+    deep = mix(rgb("sapphireDeep"), rgb("slate"), 0.18)
+    d = ImageDraw.Draw(img, "RGBA")
+    # Frost trail stays behind the arrowhead and lower than the body.
+    trail = [
+        [(u(36), u(292)), (u(92), u(268)), (u(108), u(304)), (u(52), u(328))],
+        [(u(48), u(348)), (u(118), u(328)), (u(132), u(364)), (u(60), u(384))],
+        [(u(72), u(248)), (u(128), u(232)), (u(140), u(262)), (u(84), u(278))],
+    ]
+    for pts in trail:
+        d.polygon(pts, fill=mix(rgb("sapphireDeep"), rgb("pearl"), 0.28) + (220,))
+
     shade = [
-        (u(108), u(400)),
-        (u(176), u(328)),
-        (u(248), u(276)),
-        (u(312), u(292)),
-        (u(276), u(356)),
-        (u(196), u(424)),
-        (u(132), u(452)),
+        (u(108), u(312)),
+        (u(176), u(292)),
+        (u(292), u(284)),
+        (u(318), u(304)),
+        (u(292), u(344)),
+        (u(176), u(356)),
+        (u(112), u(344)),
     ]
     lit = [
-        (u(72), u(348)),
-        (u(148), u(268)),
-        (u(228), u(208)),
-        (u(300), u(176)),
-        (u(268), u(236)),
-        (u(196), u(284)),
-        (u(124), u(348)),
+        (u(100), u(276)),
+        (u(176), u(252)),
+        (u(300), u(244)),
+        (u(322), u(268)),
+        (u(292), u(284)),
+        (u(176), u(292)),
+        (u(108), u(312)),
     ]
-    img = _shadow(img, shade, u(9), u(10))
-    img = _plate(img, shade, mix(rgb("sapphireDeep"), rgb("slate"), 0.26), rgb("shadow") + (70,), u(7), 52)
-    img = _plate(img, lit, ice, rgb("sapphireDeep") + (55,), u(7), 46)
+    img = _shadow(img, shade, u(8), u(9))
+    img = _plate(img, shade, deep, rgb("shadow") + (70,), u(7), 8)
+    img = _plate(img, lit, ice, rgb("sapphireDeep") + (55,), u(7), 4)
     d = ImageDraw.Draw(img, "RGBA")
-    d.polygon([(u(148), u(268)), (u(268), u(196)), (u(292), u(228)), (u(176), u(300))], fill=rgb("pearl") + (210,))
-    d.polygon([(u(196), u(284)), (u(268), u(236)), (u(300), u(268)), (u(228), u(316))], fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.18) + (200,))
-    tip = [
-        (u(300), u(176)),
-        (u(468), u(56)),
-        (u(512), u(120)),
-        (u(400), u(220)),
-        (u(332), u(208)),
+    d.polygon([(u(176), u(252)), (u(300), u(244)), (u(292), u(268)), (u(176), u(276))], fill=rgb("pearl") + (200,))
+
+    # Chunky low-angle arrowhead, clearly wider than the shaft.
+    head_shade = [
+        (u(300), u(300)),
+        (u(372), u(292)),
+        (u(508), u(318)),
+        (u(456), u(372)),
+        (u(348), u(368)),
+        (u(292), u(336)),
     ]
-    img = _shadow(img, tip, u(5), u(6))
+    head_lit = [
+        (u(292), u(248)),
+        (u(368), u(196)),
+        (u(508), u(292)),
+        (u(508), u(318)),
+        (u(372), u(292)),
+        (u(300), u(300)),
+    ]
+    img = _shadow(img, head_shade, u(6), u(7))
+    img = _plate(img, head_shade, mix(rgb("sapphireDeep"), rgb("pearl"), 0.16), rgb("shadow") + (60,), u(6), 18)
+    img = _plate(img, head_lit, mix(rgb("pearl"), rgb("sapphireDeep"), 0.18), rgb("sapphireDeep") + (45,), u(6), 12)
     d = ImageDraw.Draw(img, "RGBA")
-    d.polygon(tip, fill=rgb("ivory") + (255,))
-    d.line([(u(348), u(140)), (u(460), u(80))], fill=rgb("pearl") + (200,), width=max(2, int(u(3))))
-    d.polygon([(u(228), u(208)), (u(276), u(156)), (u(300), u(196)), (u(252), u(228))], fill=rgb("ivory") + (190,))
-    d.polygon([(u(68), u(392)), (u(36), u(460)), (u(120), u(428))], fill=ice + (230,))
-    d.polygon([(u(124), u(436)), (u(88), u(500)), (u(172), u(464))], fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.3) + (220,))
-    d.polygon([(u(176), u(400)), (u(152), u(456)), (u(212), u(428))], fill=rgb("silver") + (210,))
-    d.polygon([(u(312), u(292)), (u(364), u(268)), (u(340), u(328))], fill=ice + (210,))
+    d.polygon([(u(368), u(196)), (u(508), u(292)), (u(456), u(300)), (u(392), u(228))], fill=rgb("ivory") + (230,))
+    d.line([(u(320), u(236)), (u(448), u(268))], fill=rgb("pearl") + (190,), width=max(2, int(u(3))))
+    d.polygon([(u(148), u(300)), (u(196), u(286)), (u(188), u(322))], fill=rgb("pearl") + (180,))
+    d.polygon([(u(56), u(400)), (u(28), u(444)), (u(96), u(424))], fill=ice + (210,))
+    d.polygon([(u(132), u(392)), (u(108), u(436)), (u(168), u(416))], fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.4) + (200,))
     return img
 
 
 def hearthstep_scene(p: Painter, img: Image.Image) -> Image.Image:
     u = p.u
-    # Stone path cropped at the bottom, not a diagonal bar.
-    path = [(u(36), u(476)), (u(88), u(384)), (u(214), u(332)), (u(356), u(268)), (u(484), u(228)), (u(512), u(312)), (u(400), u(368)), (u(248), u(436)), (u(108), u(500))]
-    img = _shadow(img, path, u(6), u(8))
-    img = _plate(img, path, rgb("slate"), rgb("silverDeep") + (70,), u(8), 18)
     d = ImageDraw.Draw(img, "RGBA")
-    d.polygon([(u(88), u(396)), (u(214), u(344)), (u(356), u(280)), (u(472), u(244)), (u(460), u(276)), (u(348), u(316)), (u(206), u(380)), (u(100), u(428))], fill=mix(rgb("silverDeep"), rgb("slate"), 0.35) + (220,))
-
-    steps = (
-        (112, 388, 54, 26),
-        (214, 340, 58, 28),
-        (328, 292, 62, 30),
+    # Two ember prints trail the step. The boot is the dominant mass.
+    prints = (
+        [(u(52), u(404)), (u(86), u(378)), (u(128), u(390)), (u(136), u(418)), (u(100), u(440)), (u(58), u(430))],
+        [(u(108), u(448)), (u(150), u(420)), (u(198), u(434)), (u(206), u(464)), (u(164), u(488)), (u(116), u(476))],
     )
-    for x, y, w, h in steps:
-        d.ellipse((u(x), u(y), u(x + w), u(y + h)), fill=mix(rgb("crimsonDeep"), rgb("ember"), 0.28) + (245,))
-        d.ellipse((u(x + 10), u(y + 4), u(x + w - 12), u(y + h - 8)), fill=mix(rgb("ember"), rgb("gold"), 0.28) + (230,))
+    for pts in prints:
+        img = _shadow(img, pts, u(3), u(4))
+        ImageDraw.Draw(img, "RGBA").polygon(pts, fill=mix(rgb("ember"), rgb("gold"), 0.18) + (245,))
+        ImageDraw.Draw(img, "RGBA").line(pts[:3], fill=rgb("ivory") + (180,), width=max(2, int(u(3))))
 
-    flame = [
-        (u(384), u(300)),
-        (u(352), u(228)),
-        (u(400), u(200)),
-        (u(376), u(132)),
-        (u(432), u(184)),
-        (u(464), u(124)),
-        (u(456), u(204)),
-        (u(500), u(232)),
-        (u(456), u(300)),
+    shade = [
+        (u(214), u(196)),
+        (u(292), u(176)),
+        (u(318), u(236)),
+        (u(300), u(286)),
+        (u(348), u(312)),
+        (u(430), u(328)),
+        (u(468), u(364)),
+        (u(452), u(404)),
+        (u(392), u(424)),
+        (u(236), u(436)),
+        (u(176), u(408)),
+        (u(168), u(352)),
+        (u(196), u(292)),
+        (u(188), u(236)),
     ]
-    img = _shadow(img, flame, u(5), u(6))
+    lit = [
+        (u(176), u(176)),
+        (u(262), u(152)),
+        (u(292), u(214)),
+        (u(274), u(268)),
+        (u(322), u(292)),
+        (u(408), u(304)),
+        (u(448), u(340)),
+        (u(430), u(376)),
+        (u(368), u(396)),
+        (u(214), u(408)),
+        (u(156), u(380)),
+        (u(148), u(328)),
+        (u(176), u(268)),
+        (u(164), u(216)),
+    ]
+    img = _shadow(img, shade, u(8), u(10))
+    img = _plate(img, shade, rgb("silverDeep"), rgb("shadow") + (70,), u(7), 28)
+    img = _plate(img, lit, rgb("silver"), rgb("silverDeep") + (55,), u(7), 22)
     d = ImageDraw.Draw(img, "RGBA")
-    d.polygon(flame, fill=mix(rgb("ember"), rgb("crimsonDeep"), 0.22) + (255,))
-    d.polygon([(u(408), u(268)), (u(400), u(214)), (u(428), u(232)), (u(436), u(188)), (u(448), u(236)), (u(432), u(268))], fill=mix(rgb("gold"), rgb("ember"), 0.28) + (255,))
-    d.polygon([(u(148), u(360)), (u(136), u(332)), (u(164), u(348))], fill=rgb("ember") + (210,))
-    d.polygon([(u(268), u(292)), (u(256), u(262)), (u(286), u(278))], fill=rgb("gold") + (200,))
+    d.line([(u(176), u(176)), (u(262), u(152)), (u(292), u(214))], fill=rgb("ivory") + (220,), width=max(3, int(u(5))))
+    d.line([(u(164), u(216)), (u(176), u(268)), (u(148), u(328))], fill=rgb("pearl") + (180,), width=max(3, int(u(4))))
+    # Ember sole with a clear light edge, so the boot holds at 48 px.
+    sole = [
+        (u(156), u(380)),
+        (u(214), u(408)),
+        (u(368), u(396)),
+        (u(430), u(376)),
+        (u(448), u(400)),
+        (u(392), u(428)),
+        (u(220), u(444)),
+        (u(148), u(412)),
+    ]
+    d.polygon(sole, fill=mix(rgb("ember"), rgb("crimsonDeep"), 0.16) + (255,))
+    d.line([(u(168), u(392)), (u(230), u(420)), (u(380), u(408)), (u(436), u(388))], fill=rgb("gold") + (230,), width=max(3, int(u(5))))
+    d.line([(u(176), u(384)), (u(236), u(408))], fill=rgb("ivory") + (200,), width=max(2, int(u(3))))
+    d.polygon([(u(292), u(214)), (u(318), u(236)), (u(300), u(286)), (u(274), u(268))], fill=mix(rgb("ember"), rgb("gold"), 0.25) + (220,))
+    d.polygon([(u(448), u(340)), (u(484), u(328)), (u(468), u(364))], fill=rgb("gold") + (210,))
     return img
 
 
@@ -443,24 +493,53 @@ def frost_scene(p: Painter, img: Image.Image) -> Image.Image:
 
 def lightning_scene(p: Painter, img: Image.Image) -> Image.Image:
     u = p.u
-    spike = [(u(176), u(456)), (u(222), u(246)), (u(312), u(220)), (u(292), u(464))]
-    img = _shadow(img, spike, u(8), u(9))
-    img = _plate(img, spike, rgb("silverDeep"), rgb("silver") + (80,), u(6), 76)
-    d = ImageDraw.Draw(img, "RGBA")
-    d.line([(u(222), u(246)), (u(188), u(448))], fill=rgb("pearl") + (140,), width=max(2, int(u(3))))
-    bolt = [
-        (u(338), u(42)), (u(258), u(168)), (u(328), u(158)), (u(214), u(308)),
-        (u(292), u(286)), (u(188), u(424)), (u(378), u(228)), (u(308), u(240)),
-        (u(404), u(92)), (u(344), u(106)),
+    # Broad forked bolt. The wide top is the 48 px read, not a thin strike.
+    shade = [
+        (u(108), u(118)),
+        (u(430), u(78)),
+        (u(468), u(148)),
+        (u(352), u(176)),
+        (u(392), u(228)),
+        (u(456), u(292)),
+        (u(404), u(332)),
+        (u(328), u(268)),
+        (u(292), u(312)),
+        (u(248), u(412)),
+        (u(196), u(456)),
+        (u(156), u(412)),
+        (u(214), u(312)),
+        (u(168), u(268)),
+        (u(214), u(196)),
+        (u(132), u(168)),
     ]
-    img = _shadow(img, bolt, u(7), u(8))
-    img = _plate(img, bolt, mix(rgb("pearl"), rgb("sapphireDeep"), 0.14), rgb("sapphireDeep") + (50,), u(8), 28)
+    lit = [
+        (u(78), u(92)),
+        (u(404), u(52)),
+        (u(444), u(118)),
+        (u(328), u(148)),
+        (u(368), u(200)),
+        (u(432), u(264)),
+        (u(380), u(304)),
+        (u(304), u(240)),
+        (u(268), u(284)),
+        (u(224), u(384)),
+        (u(172), u(428)),
+        (u(132), u(384)),
+        (u(190), u(284)),
+        (u(144), u(240)),
+        (u(190), u(168)),
+        (u(104), u(140)),
+    ]
+    img = _shadow(img, shade, u(8), u(10))
+    img = _plate(img, shade, mix(rgb("silverDeep"), rgb("sapphireDeep"), 0.28), rgb("shadow") + (70,), u(8), 24)
+    img = _plate(img, lit, mix(rgb("pearl"), rgb("sapphireDeep"), 0.1), rgb("sapphireDeep") + (45,), u(8), 18)
     d = ImageDraw.Draw(img, "RGBA")
-    d.line([(u(330), u(58)), (u(272), u(158))], fill=rgb("ivory") + (210,), width=max(2, int(u(3))))
-    d.polygon([(u(222), u(246)), (u(156), u(206)), (u(210), u(232))], fill=rgb("silver") + (220,))
-    d.polygon([(u(312), u(220)), (u(378), u(194)), (u(328), u(242))], fill=rgb("muted") + (210,))
-    d.polygon([(u(248), u(312)), (u(222), u(360)), (u(270), u(336))], fill=rgb("shadow") + (255,))
-    d.polygon([(u(360), u(148)), (u(392), u(128)), (u(378), u(168))], fill=rgb("pearl") + (210,))
+    d.line([(u(92), u(100)), (u(396), u(64))], fill=rgb("ivory") + (230,), width=max(4, int(u(6))))
+    d.line([(u(104), u(140)), (u(190), u(168))], fill=rgb("pearl") + (180,), width=max(3, int(u(4))))
+    d.polygon([(u(404), u(52)), (u(468), u(40)), (u(444), u(118))], fill=rgb("ivory") + (220,))
+    d.polygon([(u(432), u(264)), (u(484), u(248)), (u(456), u(300))], fill=rgb("pearl") + (210,))
+    d.polygon([(u(172), u(428)), (u(132), u(468)), (u(196), u(448))], fill=rgb("silver") + (200,))
+    d.polygon([(u(268), u(284)), (u(304), u(240)), (u(292), u(312))], fill=rgb("ivory") + (190,))
     return img
 
 
@@ -657,23 +736,24 @@ def stormstride_scene(p: Painter, img: Image.Image) -> Image.Image:
 def rime_field_scene(p: Painter, img: Image.Image) -> Image.Image:
     u = p.u
     d = ImageDraw.Draw(img, "RGBA")
-    d.ellipse((u(72), u(96), u(448), u(472)), fill=rgb("shadow") + (150,))
-    d.ellipse((u(64), u(86), u(440), u(462)), outline=rgb("silverDeep") + (255,), width=max(8, int(u(14))))
-    d.ellipse((u(88), u(110), u(416), u(438)), outline=rgb("silver") + (200,), width=max(3, int(u(5))))
-    plates = [(168, 188), (262, 148), (352, 206), (186, 292), (292, 308), (228, 376), (340, 338)]
-    ice = mix(rgb("sapphireDeep"), rgb("slate"), 0.32)
-    for i, (x, y) in enumerate(plates):
-        pts = [
-            (u(x), u(y - 40)),
-            (u(x + 38), u(y - 12)),
-            (u(x + 26), u(y + 36)),
-            (u(x - 30), u(y + 24)),
-            (u(x - 36), u(y - 14)),
-        ]
-        img = _shadow(img, pts, u(4), u(5))
-        fill = ice if i % 2 == 0 else mix(rgb("sapphireDeep"), rgb("pearl"), 0.18)
+    # Broken frost arc, not a closed ring, so this stays apart from Pyre Ring.
+    d.arc((u(72), u(88), u(456), u(468)), 208, 28, fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.28) + (230,), width=max(8, int(u(14))))
+    d.arc((u(96), u(112), u(432), u(444)), 214, 20, fill=rgb("silver") + (160,), width=max(3, int(u(4))))
+    plates = [
+        [(u(132), u(168)), (u(196), u(140)), (u(228), u(188)), (u(188), u(236)), (u(124), u(214))],
+        [(u(248), u(124)), (u(324), u(108)), (u(356), u(164)), (u(300), u(204)), (u(236), u(176))],
+        [(u(348), u(196)), (u(424), u(176)), (u(452), u(236)), (u(396), u(276)), (u(332), u(248))],
+        [(u(156), u(268)), (u(228), u(244)), (u(260), u(304)), (u(204), u(348)), (u(140), u(320))],
+        [(u(276), u(292)), (u(352), u(272)), (u(380), u(332)), (u(320), u(372)), (u(256), u(344))],
+        [(u(196), u(372)), (u(268), u(352)), (u(292), u(412)), (u(228), u(448)), (u(168), u(416))],
+    ]
+    ice = mix(rgb("pearl"), rgb("sapphireDeep"), 0.32)
+    deep = mix(rgb("sapphireDeep"), rgb("slate"), 0.12)
+    for i, pts in enumerate(plates):
+        img = _shadow(img, pts, u(5), u(6))
+        fill = ice if i % 2 == 0 else deep
         ImageDraw.Draw(img, "RGBA").polygon(pts, fill=fill + (255,))
-        ImageDraw.Draw(img, "RGBA").line([pts[0], pts[1]], fill=rgb("pearl") + (210,), width=max(2, int(u(2))))
+        ImageDraw.Draw(img, "RGBA").line([pts[0], pts[1]], fill=rgb("ivory") + (210,), width=max(2, int(u(3))))
     return img
 
 
@@ -689,10 +769,16 @@ def iceguard_scene(p: Painter, img: Image.Image) -> Image.Image:
     d.line([(u(176), u(226)), (u(360), u(212))], fill=rgb("silver") + (230,), width=max(4, int(u(6))))
     d.line([(u(186), u(292)), (u(340), u(282))], fill=rgb("pearl") + (190,), width=max(3, int(u(4))))
     d.polygon([(u(250), u(128)), (u(286), u(164)), (u(250), u(152)), (u(214), u(164))], fill=rgb("pearl") + (220,))
-    d.polygon([(u(392), u(248)), (u(448), u(228)), (u(468), u(276)), (u(412), u(300))], fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.22) + (230,))
-    d.polygon([(u(118), u(268)), (u(64), u(248)), (u(48), u(300)), (u(108), u(316))], fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.28) + (220,))
-    d.polygon([(u(248), u(96)), (u(286), u(48)), (u(312), u(108)), (u(268), u(128))], fill=rgb("pearl") + (220,))
-    d.polygon([(u(348), u(420)), (u(392), u(468)), (u(328), u(456))], fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.3) + (210,))
+    # Side crystals are large enough to change the 48 px silhouette away from Block.
+    left = [(u(132), u(214)), (u(36), u(176)), (u(20), u(268)), (u(72), u(332)), (u(140), u(292))]
+    right = [(u(372), u(196)), (u(476), u(156)), (u(508), u(248)), (u(456), u(324)), (u(368), u(284))]
+    crown = [(u(214), u(128)), (u(256), u(36)), (u(292), u(48)), (u(318), u(132)), (u(256), u(156))]
+    for pts in (left, right, crown):
+        img = _shadow(img, pts, u(5), u(6))
+        ImageDraw.Draw(img, "RGBA").polygon(pts, fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.22) + (245,))
+        ImageDraw.Draw(img, "RGBA").line([pts[0], pts[1], pts[2]], fill=rgb("ivory") + (200,), width=max(2, int(u(3))))
+    d = ImageDraw.Draw(img, "RGBA")
+    d.polygon([(u(348), u(420)), (u(408), u(484)), (u(316), u(456))], fill=mix(rgb("pearl"), rgb("sapphireDeep"), 0.3) + (220,))
     return img
 
 
