@@ -131,7 +131,9 @@ function UIState.isRunSnapshot(snapshot: any): boolean
         return false
     end
     if snapshot.returnsAt ~= nil
-        and (type(snapshot.returnsAt) ~= "number" or not isFinite(snapshot.returnsAt) or snapshot.phase ~= "Cleared")
+        -- A win has one, and a defeat after which the player can still get up.
+        and (type(snapshot.returnsAt) ~= "number" or not isFinite(snapshot.returnsAt)
+            or (snapshot.phase ~= "Cleared" and snapshot.phase ~= "Defeat"))
     then
         return false
     end

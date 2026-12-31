@@ -7,6 +7,7 @@ local CombatService = require("../src/server/Combat/CombatService") :: any
 local EnemyService = require("../src/server/Enemies/EnemyService") :: any
 local TowerService = require("../src/server/Tower/TowerService") :: any
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
+local UIState = require("../src/client/UI/Slice0UIState") :: any
 
 local failures: { string } = {}
 local count = 0
@@ -146,6 +147,8 @@ local function party(options: any?): any
             return { ok = true }
         end,
         onRunChanged = function(player: any, snapshot: any)
+            -- The HUD throws away what it does not accept, and then stays in the fight for good.
+            assert(UIState.isRunSnapshot(snapshot), `the HUD refuses {snapshot.phase}`)
             table.insert(g.sent, player)
             g.last[player] = snapshot
         end,

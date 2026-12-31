@@ -16,6 +16,7 @@ local ProgressionService = require("../src/server/Progression/ProgressionService
 local Skills = require("../src/shared/Skills") :: any
 local StarterPower = require("../src/server/Powers/StarterPower") :: any
 local TowerService = require("../src/server/Tower/TowerService") :: any
+local UIState = require("../src/client/UI/Slice0UIState") :: any
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
 local Trials = require("../src/shared/Trials") :: any
 
@@ -232,6 +233,9 @@ local function play(seed: number)
             return if isNew then second elseif first.ok then { ok = true } else second
         end,
         onRunChanged = function(player: any, snapshot: any)
+            if not UIState.isRunSnapshot(snapshot) then
+                wrong(`the HUD refuses {snapshot.phase}`)
+            end
             if snapshot.revision <= (revisions[player] or 0) then
                 wrong(`revision {snapshot.revision} after {revisions[player]}`)
             end
