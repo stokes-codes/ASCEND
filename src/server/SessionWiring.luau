@@ -79,9 +79,12 @@ local function create(deps: Dependencies)
         end else nil,
     })
     local places = if deps.skills then require(script.Parent.PlacesWiring).create({
-        network = network, begin = stack.tower.BeginRun, isInRun = stack.isInRun, carry = deps.carry,
+        network = network, begin = stack.tower.BeginRun, carry = deps.carry,
         isReady = function(player: Player): boolean
-            return power.GetPower(player) ~= nil and stack.combat.service.GetCombatState(player) ~= nil
+            return stack.combat.service.GetCombatState(player) ~= nil
+        end,
+        isAway = function(player: Player): boolean
+            return stack.isInRun(player) or stack.isInHall(player)
         end,
     }) else nil
     onReturned = if places then places.onReturned else nil

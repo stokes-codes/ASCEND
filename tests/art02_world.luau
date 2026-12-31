@@ -134,52 +134,44 @@ test("Sanctuary keeps the greybox floor, pad, keeper and gate", function()
 	equal(lintel, true)
 end)
 
-test("the lobby opens the hall to both sides and keeps the pad, the Keeper and the tower's gate", function()
+test("the lobby is a closed room of its own with two gates, the shop and a pad, and nothing of the campaign", function()
 	Theme.resetOptions()
 	local folder = Instance.new("Folder")
-	local origin = Vector3.new(0, 100, 0)
-	local pad = Greybox.createSanctuary(origin, folder, true)
-	local lobby = folder:FindFirstChild("Sanctuary")
-	equal(lobby:GetAttribute("Lobby"), true)
+	local pad = Greybox.createLobby(Vector3.new(0, 100, 0), folder)
+	local lobby = folder:FindFirstChild("Lobby")
+	local size = Layout.lobby
 	near(pad.Position.Z, 10, "pad z")
-	equal(#partsNamed(lobby, "Keeper"), 1)
-	equal(#partsNamed(lobby, "TowerGate"), 3)
-	equal(#partsNamed(lobby, "ModeGate"), 12)
-	equal(partsNamed(lobby, "Floor")[1].Size.X, 40, "the roof follows this floor")
-	-- Nobody can fall out: floor and wall all the way round.
-	local floorArea, sides = 0, 0
-	for _, name in { "Floor", "WingFloor" } do
-		for _, floor in partsNamed(lobby, name) do
-			floorArea += floor.Size.X * floor.Size.Z
-			near(floor.Position.Y + floor.Size.Y / 2, 100, "floor top")
-		end
-	end
-	equal(floorArea, Layout.lobby.width * 40, "floor area")
-	local reach = { [-21] = 0, [21] = 0 }
+	equal(#partsNamed(lobby, "Keeper") + #partsNamed(lobby, "TowerGate"), 0, "the altar's room is in the campaign")
+	equal(#partsNamed(lobby, "ModeGate"), 6)
+	local floors = partsNamed(lobby, "Floor")
+	equal(#floors, 1)
+	equal(floors[1].Size.X, size.width)
+	equal(floors[1].Size.Z, size.depth)
+	near(floors[1].Position.Y + floors[1].Size.Y / 2, 100, "floor top")
+	-- Nobody can fall out.
+	local sides = {}
 	for _, wall in partsNamed(lobby, "Wall") do
 		if wall.Size.X == 2 then
-			sides += 1
-			equal(math.abs(wall.Position.X), 41, "side wall")
-			equal(wall.Size.Z, 44)
+			sides[`x{math.sign(wall.Position.X)}`] = wall.Size.Z >= size.depth and math.abs(wall.Position.X) - 1 == size.width / 2
 		else
-			reach[wall.Position.Z] += wall.Size.X
+			sides[`z{math.sign(wall.Position.Z)}`] = wall.Size.X >= size.width and math.abs(wall.Position.Z) - 1 == size.depth / 2
 		end
 	end
-	equal(sides, 2)
-	equal(reach[-21], 80, "north wall")
-	equal(reach[21], 80, "south wall")
-	-- No solid part stands on the way from the pad to a gate or to the shop's side.
+	for _, side in { "x-1", "x1", "z-1", "z1" } do
+		equal(sides[side], true, `wall {side}`)
+	end
+	-- No solid part stands on the way from the pad to a gate.
 	for _, part in lobby:GetDescendants() do
 		if part:IsA("BasePart") and part.CanCollide and part.Position.Y > 100.5 and part.Position.Y < 106 then
-			for _, x in { -28, -14, 0, 14, 28 } do
-				if math.abs(part.Position.X - x) < 3 + part.Size.X / 2 and part.Position.Z < -12 and part.Position.Z > -20 then
+			for _, x in size.gateX do
+				if math.abs(part.Position.X - x) < 3 + part.Size.X / 2 and part.Position.Z < 12 and part.Position.Z > -20 then
 					error(`{part.Name} stands in the gate at {x}`)
 				end
 			end
 		end
 	end
 	local parts = countClass(lobby, "BasePart")
-	if parts > 220 then
+	if parts > 60 then
 		error(`the lobby has {parts} parts`)
 	end
 	local shadowed, unshadowed = countLights(lobby)

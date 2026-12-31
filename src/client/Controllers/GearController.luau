@@ -39,14 +39,15 @@ export type Shop = {
     -- While this is true, nothing behind the settings may answer a key.
     inSettings: () -> boolean,
     -- The button in the Sanctuary and between floors, and what a press does.
-    offer: (visible: boolean) -> (),
+    -- `hasShop` is false in the lobby, which has only the settings.
+    offer: (visible: boolean, hasShop: boolean) -> (),
     onPress: (act: () -> ()) -> (),
 }
 
 local function new()
     local player = Players.LocalPlayer
     local view: GearPanel.Shown = {
-        powerId = nil, skills = false, trials = {}, gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil, nextFloor = nil,
+        powerId = nil, skills = false, trials = {}, gold = 0, owned = {}, worn = nil, sword = nil, pending = nil, level = 1, xp = 0, xpToNextLevel = 0, maxMana = 0, message = nil, nextFloor = nil, isBreak = false,
     }
     local gui: ScreenGui? = nil
     local panel: GearPanel.Panel? = nil
@@ -59,7 +60,7 @@ local function new()
     local opened, openedAt = false, 0
     local whenClosed: (() -> ())? = nil
     local whenPressed: (() -> ())? = nil
-    local offered = false
+    local offered, shopOffered = false, false
     local opening: ChestOpening.Handle? = nil
     local turning: RBXScriptConnection? = nil
     local asked = 0
@@ -176,7 +177,7 @@ local function new()
         end
         readState(state)
         opened, openedAt, whenClosed = true, os.clock(), onClosed
-        view.message = nil
+        view.message, view.isBreak = nil, player:GetAttribute("WaveBreak") == true
         render()
         shown.setVisible(true)
         -- The timer to the next floor waits until the shop is closed.
@@ -305,8 +306,9 @@ local function new()
     end
 
     local function onRun(run: any)
-        -- A fight never waits for a menu.
-        if type(run) == "table" and (run.phase == "Combat" or run.phase == "Boss") then
+        -- A fight never waits for a menu. Between two waves of Limitless there is none.
+        local isBreak = player:GetAttribute("WaveBreak") == true and type(run) == "table" and type(run.enemies) == "table" and #run.enemies == 0
+        if type(run) == "table" and (run.phase == "Combat" or run.phase == "Boss") and not isBreak then
             if opening then
                 opening.finish()
             end
@@ -344,7 +346,7 @@ local function new()
         local button = Instance.new("TextButton")
         button.Name = "OpenChests"
         button.Selectable = true
-        button.Visible = offered
+        button.Visible = shopOffered
         Theme.styleButton(button, "lilac")
         Theme.bindHoverPress(button, "lifted", "slate")
         button.Parent = screen
@@ -467,10 +469,10 @@ local function new()
         inSettings = function()
             return settings ~= nil and settings.isOpen()
         end,
-        offer = function(visible: boolean)
-            offered = visible
+        offer = function(visible: boolean, hasShop: boolean)
+            offered, shopOffered = visible, visible and hasShop
             if entry then
-                entry.Visible = visible
+                entry.Visible = shopOffered
             end
             if settingsEntry then
                 settingsEntry.Visible = visible and not view.nextFloor

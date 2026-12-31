@@ -9,7 +9,9 @@ export type Offer = { credits: number, isFree: boolean, price: number? }
 export type Mate = { name: string, health: number, maxHealth: number, fallen: boolean }
 export type Handle = {
     -- The row in the Sanctuary while the player waits and has the mode screen closed.
+    -- In the campaign's hall it says what to do there instead.
     showLobby: (waiting: { mode: string, count: number, size: number }) -> (),
+    showHall: (reason: string?) -> (),
     hideLobby: () -> (),
     showMates: (mates: { Mate }) -> (),
     -- `offer` is nil when nothing can be bought here.
@@ -20,8 +22,9 @@ export type Handle = {
 Panel.copy = table.freeze({
     fallen = "You fell",
     rising = "Getting up...",
-    leave = "Leave the tower",
+    leave = "End the run",
     cancel = "Cancel",
+    toLobby = "Lobby",
 })
 
 local GAP, EDGE = 8, 8
@@ -77,6 +80,13 @@ function Panel.upText(offer: Offer): string
         return "Get up (free test)"
     end
     return if offer.price then `Get up · {offer.price} Robux` else "Get up"
+end
+
+-- `reason` is why the gate of the hall waits (server/Tower/Hall).
+function Panel.hallText(reason: string?): string
+    return if reason == "Power" then "A teammate still has no power."
+        elseif reason == "Team" then "Waiting for your team at the gate."
+        else "Walk through the gate to climb."
 end
 
 -- `left` is how long the offer lasts, when nobody of the team stands any more. In Limitless nobody wins; a wave ends.
@@ -214,6 +224,13 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
         showLobby = function(waiting)
             place()
             waitText.Text = Panel.waitText(waiting.mode, waiting.count, waiting.size)
+            cancel.Text = Panel.copy.cancel
+            row.Visible = true
+        end,
+        showHall = function(reason)
+            place()
+            waitText.Text = Panel.hallText(reason)
+            cancel.Text = Panel.copy.toLobby
             row.Visible = true
         end,
         hideLobby = function()

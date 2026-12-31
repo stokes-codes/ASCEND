@@ -9,9 +9,10 @@ type Mode = Departure.Mode
 type Modes = any
 export type World = {
     now: () -> number,
-    -- A profile, a power and a living character are there.
+    -- A profile and a living character are there.
     isReady: (player: Player) -> boolean,
     begin: (player: Player, modeId: string) -> any,
+    -- Whether that worked: in a run, or in the hall before one.
     isInRun: (player: Player) -> boolean,
     goHome: (player: Player, ticket: Departure.Ticket) -> (),
     onWaiting: (player: Player, waiting: Waiting?) -> (),

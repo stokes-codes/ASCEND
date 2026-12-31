@@ -22,7 +22,7 @@ local PART_STEP = 4
 -- The old character still stands in the arena while its replacement loads.
 local LINGER = 5
 -- What the player's screen shows (Controllers/Limitless).
-local STATUS = { "Wave", "WaveKind", "WaveAt", "WaveCleared", "WaveKills", "WaveStart", "WaveFloor" }
+local STATUS = { "Wave", "WaveKind", "WaveAt", "WaveCleared", "WaveKills", "WaveStart", "WaveFloor", "WaveBreak" }
 
 export type Hooks = {
     combat: ServiceTypes.CombatService,
@@ -30,12 +30,16 @@ export type Hooks = {
     enemies: ServiceTypes.EnemyService,
     spawn: (encounterId: string, floor: number, seed: number, options: EnemyService.Options) -> TowerService.Result,
     getSnapshots: (encounterId: string) -> { TowerService.EnemySnapshot },
-    getPower: (player: Player) -> string?,
+    withdraw: (encounterId: string) -> (),
+    giveBack: (encounterId: string) -> (),
+    offersRevive: (player: Player) -> boolean,
+    onChanged: (player: Player, state: "Down" | "Fighting") -> (),
+    -- Gold for a wave. The ID is new for each one.
+    pay: (player: Player, transactionId: string, gold: number) -> (),
     getLevel: ((player: Player) -> number)?,
     join: (player: Player, encounterId: string) -> TowerService.Result,
     setStrength: (encounterId: string, strength: number) -> (),
     onWaiting: (player: Player, waiting: TowerService.Waiting?) -> (),
-    -- `state` and `parts` are nil for somebody who fights alone.
     onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot, state: string?, parts: string?) -> (),
     onReturned: (player: Player) -> (),
 }
@@ -122,14 +126,14 @@ local function create(hooks: Hooks)
         clear = hooks.enemies.ClearEncounter,
         countAlive = hooks.enemies.GetAliveCount,
         getSnapshots = hooks.getSnapshots,
-        getPower = hooks.getPower,
+        withdraw = hooks.withdraw, giveBack = hooks.giveBack, offersRevive = hooks.offersRevive, onChanged = hooks.onChanged,
+        pay = hooks.pay,
         getLevel = hooks.getLevel or function(): number
             return 1
         end,
         onRunChanged = function(player: Player, snapshot: TowerService.RunSnapshot)
             if player.Parent == Players then
-                local isTeam = #limitless.GetMembers(snapshot.encounterId or "") > 1
-                hooks.onRunChanged(player, snapshot, if isTeam then limitless.StateOf(player) else nil, limitless.PartsOf(player))
+                hooks.onRunChanged(player, snapshot, limitless.StateOf(player), limitless.PartsOf(player))
             end
         end,
         onStatus = function(player: Player, status: LimitlessService.Status?)
@@ -142,6 +146,7 @@ local function create(hooks: Hooks)
             player:SetAttribute("WaveKills", status.kills)
             player:SetAttribute("WaveFloor", status.strength)
             player:SetAttribute("WaveKind", status.kind)
+            player:SetAttribute("WaveBreak", status.isBreak)
             player:SetAttribute("WaveAt", status.nextAt)
             player:SetAttribute("Wave", status.number)
         end,
@@ -158,9 +163,10 @@ local function create(hooks: Hooks)
             local begin = tower.service.BeginRun :: (player: Player, modeId: any) -> TowerService.Result
             both.service = {
                 BeginRun = function(player: Player, modeId: any): TowerService.Result
-                    if limitless.IsInRun(player) or (tower.isInRun(player) and LimitlessService.isMode(modeId)) then
+                    local isAway = tower.isInRun(player) or tower.isInHall(player)
+                    if limitless.IsInRun(player) or (isAway and LimitlessService.isMode(modeId)) then
                         return { ok = false, reason = "Conflict" }
-                    elseif tower.isInRun(player) then
+                    elseif isAway then
                         return begin(player, modeId)
                     end
                     -- Nobody waits in two lines.
@@ -213,7 +219,27 @@ local function create(hooks: Hooks)
                 return limitless.IsInRun(player) or tower.isInRun(player)
             end
             both.isShopOpen = function(player)
-                return not limitless.IsInRun(player) and tower.isShopOpen(player)
+                return if limitless.IsInRun(player) then limitless.IsShopOpen(player) else tower.isShopOpen(player)
+            end
+            both.browse = function(player, open)
+                if limitless.IsInRun(player) then
+                    limitless.Browse(player, open)
+                else
+                    tower.browse(player, open)
+                end
+            end
+            both.revive = function(player)
+                return if limitless.IsInRun(player) then limitless.Revive(player) else tower.revive(player)
+            end
+            both.holdRevive = function(player)
+                if limitless.IsInRun(player) then
+                    limitless.HoldRevive(player)
+                else
+                    tower.holdRevive(player)
+                end
+            end
+            both.stateOf = function(player)
+                return if limitless.IsInRun(player) then limitless.StateOf(player) else tower.stateOf(player)
             end
             both.floorOf = function(player)
                 return limitless.FloorOf(player) or tower.floorOf(player)

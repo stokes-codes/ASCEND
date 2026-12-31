@@ -5,12 +5,16 @@ local Workspace = game:GetService("Workspace")
 
 local WavePanel = require(script.Parent.Parent.UI.WavePanel)
 
-export type Handle = { refresh: (isFree: boolean) -> () }
+-- What the buttons between waves do.
+export type Actions = { again: () -> (), shop: () -> (), goOn: () -> () }
+export type Handle = { refresh: (isFree: boolean, isShopping: boolean) -> () }
 
-local function start(playerGui: Instance, again: () -> ()): Handle
+local function start(playerGui: Instance, actions: Actions): Handle
     local player = Players.LocalPlayer
     -- The run whose result was closed, and the one whose result is open.
     local read: string?, open: string? = nil, nil
+    -- The wave that the player does not want to wait for.
+    local ready: number? = nil
     local cameAt: number?, last: number? = nil, nil
     local panel: WavePanel.Handle
     local function dismiss()
@@ -20,9 +24,14 @@ local function start(playerGui: Instance, again: () -> ()): Handle
     panel = WavePanel.new(playerGui, {
         again = function()
             dismiss()
-            again()
+            actions.again()
         end,
         close = dismiss,
+        shop = actions.shop,
+        goOn = function()
+            ready = tonumber(player:GetAttribute("Wave"))
+            actions.goOn()
+        end,
     })
 
     local function getStatus(): WavePanel.Status?
@@ -32,13 +41,14 @@ local function start(playerGui: Instance, again: () -> ()): Handle
         end
         return {
             number = number, startedAt = startedAt, kind = tostring(player:GetAttribute("WaveKind")),
+            isBreak = player:GetAttribute("WaveBreak") == true,
             nextAt = tonumber(player:GetAttribute("WaveAt")), kills = tonumber(player:GetAttribute("WaveKills")) or 0,
         }
     end
 
     return {
         -- `isFree`: the player stands in the Sanctuary with nothing else open.
-        refresh = function(isFree)
+        refresh = function(isFree, isShopping)
             local status, now = getStatus(), Workspace:GetServerTimeNow()
             if status then
                 if status.nextAt then
@@ -46,10 +56,16 @@ local function start(playerGui: Instance, again: () -> ()): Handle
                 elseif last ~= status.number or not cameAt then
                     last, cameAt = status.number, now
                 end
-                panel.show(WavePanel.chipText(status, now), WavePanel.bannerText(status, now, cameAt), status.kind ~= "Wave")
+                panel.show(WavePanel.chipText(status, now), WavePanel.bannerText(status, now, cameAt), status.kind ~= "Wave" and not status.isBreak)
+                if status.isBreak and not isShopping then
+                    panel.showBreak(ready == status.number)
+                else
+                    panel.hideBreak()
+                end
             else
                 last, cameAt = nil, nil
                 panel.hide()
+                panel.hideBreak()
             end
             local summary = WavePanel.parse(player:GetAttribute("WaveResult"))
             if summary and isFree and not status and summary.runId ~= read and open == nil then

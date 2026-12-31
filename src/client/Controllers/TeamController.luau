@@ -16,6 +16,8 @@ local Modes = require(ReplicatedStorage.ASCEND.Modes)
 
 local REMOTE_TIMEOUT = 10
 local REFRESH = 0.2
+-- Hidden during a scene.
+local HUD = "ASCENDSlice0"
 -- The defeat screen has the first moments for itself.
 local CARD_AFTER = 2.2
 -- Without an answer from the server the button comes back.
@@ -38,6 +40,9 @@ local function new()
     local askedPrice = false
     -- "Again" takes the same number of players.
     local lastLimitless = "Limitless"
+    -- Slice0UI has the shop.
+    local openShop: (() -> ())? = nil
+    local isShopping = false
 
     local function network(): Instance?
         local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
@@ -58,18 +63,25 @@ local function new()
         send("StartRun", { modeId = mode })
     end
 
-    -- The server has teams and the player stands in the Sanctuary with nothing else open.
+    -- The server has teams and the player stands in the lobby with nothing else open.
     local function mayPick(): boolean
         local folder = network()
         return mayGather and folder ~= nil and folder:GetAttribute("Skills") == true and player:GetAttribute("RunId") == nil
+            and player:GetAttribute("Room") ~= "Sanctuary"
+    end
+
+    -- In the hall of the campaign, with a power and nothing else on the screen.
+    local function isInHall(): boolean
+        local hud = player.PlayerGui:FindFirstChild(HUD)
+        return mayGather and player:GetAttribute("Room") == "Sanctuary" and player:GetAttribute("RunId") == nil
+            and hud ~= nil and hud:IsA("ScreenGui") and hud.Enabled
     end
 
     local function offerNow(): TeamPanel.Offer?
         local folder = network()
         local product = folder and tonumber(folder:GetAttribute("ReviveProduct")) or 0
         local isFree = folder ~= nil and folder:GetAttribute("ReviveFree") == true
-        -- Limitless sells nothing. It has no floor.
-        if (product == 0 and not isFree) or (run and run.floor == 0) then
+        if product == 0 and not isFree then
             return nil
         end
         if product ~= 0 and not askedPrice then
@@ -147,13 +159,16 @@ local function new()
         end
         if waiting and mayPick() and not (picker and picker.isOpen()) then
             shown.showLobby(waiting)
+        elseif isInHall() then
+            local reason = player:GetAttribute("HallWait")
+            shown.showHall(if type(reason) == "string" then reason else nil)
         else
             shown.hideLobby()
         end
 
         local waves = limitless
         if waves then
-            waves.refresh(mayPick() and not waiting and not (picker and picker.isOpen()) and not (store and store.isOpen()))
+            waves.refresh(mayPick() and not waiting and not (picker and picker.isOpen()) and not (store and store.isOpen()), isShopping)
         end
 
         local current = run
@@ -196,6 +211,16 @@ local function new()
                 refresh()
             end
         end,
+        -- The shop between two waves: how to open it, and whether it is open.
+        onShop = function(open: () -> ())
+            openShop = open
+        end,
+        setShopping = function(isOpen: boolean)
+            if isShopping ~= isOpen then
+                isShopping = isOpen
+                refresh()
+            end
+        end,
         -- Opens the mode screen. False when this server has only the plain way in.
         pick = function(modeId: string?): boolean
             local picker = modes
@@ -212,9 +237,21 @@ local function new()
         start = function()
             local playerGui = player:WaitForChild("PlayerGui")
             store = Store.start(playerGui)
-            limitless = Limitless.start(playerGui, function()
-                choose(lastLimitless)
-            end)
+            limitless = Limitless.start(playerGui, {
+                again = function()
+                    choose(lastLimitless)
+                end,
+                shop = function()
+                    if openShop then
+                        openShop()
+                    end
+                end,
+                goOn = function()
+                    if run then
+                        send("SkipReturn", { runId = run.runId })
+                    end
+                end,
+            })
             modes = ModeScreen.new(playerGui, Modes.list, Modes.pictures :: any, {
                 choose = choose,
                 cancel = function()

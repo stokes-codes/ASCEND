@@ -80,13 +80,8 @@ local function load(room: ModelLayout.Room): boolean
     return true
 end
 
--- Which entry of ModelLayout.world a room is.
-local function roomOf(model: Instance): string
-    return if model.Name == "Sanctuary" and model:GetAttribute("Lobby") == true then "Lobby" else model.Name
-end
-
 local function dress(model: Model, floor: BasePart)
-    local room = roomOf(model)
+    local room = model.Name
     local origin = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
     for _, piece in ModelLayout.world[room].pieces do
         for _, layout in ModelLayout.kinds[piece.kind] do
@@ -128,9 +123,9 @@ local function start()
             local tower = Workspace:FindFirstChild("Tower")
             for _, model in if tower then tower:GetChildren() else {} do
                 local floor = model:FindFirstChild("Floor")
-                if ModelLayout.world[roomOf(model)] and model:IsA("Model") and floor and floor:IsA("BasePart") then
+                if ModelLayout.world[model.Name] and model:IsA("Model") and floor and floor:IsA("BasePart") then
                     cover(model, floor)
-                    if loaded[roomOf(model)] and not dressed[model] then
+                    if loaded[model.Name] and not dressed[model] then
                         dressed[model] = true
                         dress(model, floor)
                     end

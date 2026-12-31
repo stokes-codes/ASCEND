@@ -2,6 +2,7 @@
 -- What this screen adds to the lobby's gates: a veil of light with the name of the mode, and who is walking into one.
 local Workspace = game:GetService("Workspace")
 
+local ModeScreen = require(script.Parent.Parent.UI.ModeScreen)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
 local Gates = {}
@@ -23,16 +24,13 @@ function Gates.sizeText(mode: Mode): string
     if not mode.isOpen then
         return "Coming soon"
     end
-    if mode.world == "Limitless" then
-        return "1 to 4 players"
-    end
-    return if mode.size == 1 then "1 player" else `{mode.size} players`
+    return "1 to 4 players"
 end
 
 local function floorOf(): BasePart?
     local tower = Workspace:FindFirstChild("Tower")
-    local room = tower and tower:FindFirstChild("Sanctuary")
-    local floor = if room and room:GetAttribute("Lobby") == true then room:FindFirstChild("Floor") else nil
+    local room = tower and tower:FindFirstChild("Lobby")
+    local floor = room and room:FindFirstChild("Floor")
     return if floor and floor:IsA("BasePart") then floor else nil
 end
 
@@ -65,7 +63,7 @@ local function makeVeil(mode: Mode, gate: number, origin: CFrame, parent: Instan
         label.Position, label.Size = UDim2.fromScale(0, y), UDim2.fromScale(1, 0.16)
         label.Parent = gui
     end
-    line(mode.name, 58, 0.26, if mode.isOpen then "ivory" else "silver", true)
+    line(ModeScreen.worldName(mode.world), 58, 0.26, if mode.isOpen then "ivory" else "silver", true)
     line(Gates.sizeText(mode), 28, 0.4, if mode.isOpen then "gold" else "silver", false)
 end
 

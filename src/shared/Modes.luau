@@ -1,16 +1,17 @@
 --!strict
 -- The ways to play: where to go and how many go together. The words are proposals.
--- `gate` is where a gate stands in the lobby, sideways from the middle of the north wall. Limitless has one for all sizes.
+-- `gate` is where a gate stands in the lobby, sideways from the middle of the north wall. There are two, one for each world,
+-- and how many go together is picked on the screen. World "Tower" is what players read as the campaign.
 -- TowerService and LimitlessService decide how many players a mode takes; tests/mode_screen.luau holds them together.
 export type World = "Tower" | "Limitless"
 export type Mode = { id: string, world: World, name: string, line: string, size: number, isOpen: boolean, gate: number? }
 
 local list: { Mode } = {
-    { id = "Solo", world = "Tower", name = "Solo", line = "Climb the tower alone.", size = 1, isOpen = true, gate = 0 },
-    { id = "Duo", world = "Tower", name = "Duo", line = "Two players, twice the enemies.", size = 2, isOpen = true, gate = -14 },
-    { id = "Trio", world = "Tower", name = "Trio", line = "Three players, three times the enemies.", size = 3, isOpen = true, gate = -28 },
-    { id = "Squad", world = "Tower", name = "Squad", line = "Four players, four times the enemies.", size = 4, isOpen = true, gate = 14 },
-    { id = "Limitless", world = "Limitless", name = "Limitless", line = "One arena. The waves never end.", size = 1, isOpen = true, gate = 28 },
+    { id = "Solo", world = "Tower", name = "Solo", line = "Climb the tower alone.", size = 1, isOpen = true, gate = -14 },
+    { id = "Duo", world = "Tower", name = "Duo", line = "Two players, twice the enemies.", size = 2, isOpen = true, gate = nil },
+    { id = "Trio", world = "Tower", name = "Trio", line = "Three players, three times the enemies.", size = 3, isOpen = true, gate = nil },
+    { id = "Squad", world = "Tower", name = "Squad", line = "Four players, four times the enemies.", size = 4, isOpen = true, gate = nil },
+    { id = "Limitless", world = "Limitless", name = "Limitless", line = "One arena. The waves never end.", size = 1, isOpen = true, gate = 14 },
     { id = "LimitlessDuo", world = "Limitless", name = "Limitless Duo", line = "Two players, two waves at once.", size = 2, isOpen = true, gate = nil },
     { id = "LimitlessTrio", world = "Limitless", name = "Limitless Trio", line = "Three players, three waves at once.", size = 3, isOpen = true, gate = nil },
     { id = "LimitlessSquad", world = "Limitless", name = "Limitless Squad", line = "Four players, four waves at once.", size = 4, isOpen = true, gate = nil },

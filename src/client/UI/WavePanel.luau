@@ -5,19 +5,22 @@ local Panel = {}
 
 export type Rect = { x: number, y: number, w: number, h: number }
 -- What the server writes on the player. `nextAt` is when the wave comes, while it is not here yet.
-export type Status = { number: number, kind: string, nextAt: number?, kills: number, startedAt: number }
+export type Status = { number: number, kind: string, nextAt: number?, kills: number, startedAt: number, isBreak: boolean? }
 export type Summary = { runId: string, cleared: number, kills: number, seconds: number }
-export type Layout = { chip: Rect, banner: Rect, card: Rect, title: Rect, rows: { Rect }, again: Rect, close: Rect }
+export type Layout = { chip: Rect, banner: Rect, card: Rect, title: Rect, rows: { Rect }, again: Rect, close: Rect, shop: Rect, goOn: Rect }
 export type Handle = {
     show: (chip: string, banner: string?, isSpecial: boolean) -> (),
+    -- The two buttons between waves. `isReady`: the player wants to go on already.
+    showBreak: (isReady: boolean) -> (),
+    hideBreak: () -> (),
     hide: () -> (),
     showSummary: (summary: Summary) -> (),
     hideSummary: () -> (),
 }
 
-Panel.copy = table.freeze({ again = "Again", close = "Close", over = "Limitless" })
+Panel.copy = table.freeze({ again = "Again", close = "Close", over = "Limitless", shop = "Shop", goOn = "Next wave", ready = "Ready" })
 
-local GAP, EDGE, BUTTON, ROW = 8, 8, 48, 26
+local GAP, EDGE, BUTTON, ROW, REST = 8, 8, 48, 26, 44
 -- How long the name of a wave stays after it came.
 local SHOWN_SECONDS = 1.6
 
@@ -34,9 +37,14 @@ function Panel.measure(floor: Rect, message: Rect, width: number, height: number
         rows[index] = { x = pad, y = rowsY + (index - 1) * ROW, w = inner, h = ROW }
     end
     local bannerW = math.min(width - EDGE * 2, 420)
+    local banner = { x = (width - bannerW) / 2, y = message.y + message.h + 4, w = bannerW, h = if height < 300 then 26 else 40 }
+    local restW = math.min(width - EDGE * 2, 320)
+    local restX, restY, one = (width - restW) / 2, math.max(EDGE, banner.y - 4 - REST), (restW - GAP) / 2
     return {
         chip = floor,
-        banner = { x = (width - bannerW) / 2, y = message.y + message.h + 4, w = bannerW, h = if height < 300 then 26 else 40 },
+        banner = banner,
+        shop = { x = restX, y = restY, w = one, h = REST },
+        goOn = { x = restX + one + GAP, y = restY, w = one, h = REST },
         card = { x = (width - w) / 2, y = (height - h) / 2, w = w, h = h },
         title = { x = pad, y = 10, w = inner, h = 30 },
         rows = rows,
@@ -59,7 +67,10 @@ function Panel.bannerText(status: Status, now: number, cameAt: number?): string?
     local name = if status.kind == "Boss" then `Boss wave {status.number}`
         elseif status.kind == "Elite" then `Elite wave {status.number}`
         else `Wave {status.number}`
-    if status.nextAt then
+    if status.isBreak and status.nextAt then
+        local left = math.ceil(status.nextAt - now)
+        return if left > 0 then `Shop open. {name} in {left}` else "Shop open. Waiting for your team"
+    elseif status.nextAt then
         return `{name} in {math.max(1, math.ceil(status.nextAt - now))}`
     end
     return if cameAt and now - cameAt < SHOWN_SECONDS then name else nil
@@ -85,7 +96,7 @@ function Panel.summaryRows(summary: Summary): { string }
     }
 end
 
-function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () -> () }): Handle
+function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () -> (), shop: () -> (), goOn: () -> () }): Handle
     local GuiService = game:GetService("GuiService")
     local UserInputService = game:GetService("UserInputService")
     local Settings = require(script.Parent.Settings)
@@ -131,6 +142,10 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
     banner.TextXAlignment, banner.Visible = Enum.TextXAlignment.Center, false
     Theme.liftLabel(banner)
 
+    local shop = button(hud, "Shop", Panel.copy.shop, "violet", actions.shop)
+    local goOn = button(hud, "NextWave", Panel.copy.goOn, nil, actions.goOn)
+    shop.Visible, goOn.Visible = false, false
+
     local card = Instance.new("Frame")
     card.Name, card.Visible, card.SelectionGroup = "Card", false, true
     card.Parent = over
@@ -160,6 +175,8 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
         for index, row in rows do
             put(row, layout.rows[index])
         end
+        put(shop, layout.shop)
+        put(goOn, layout.goOn)
         put(again, layout.again)
         put(close, layout.close)
     end
@@ -175,6 +192,20 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
                 banner.Text = announced
                 banner.TextColor3 = assert(Theme.color(if isSpecial then "ember" else "ivory"), "banner")
             end
+        end,
+        showBreak = function(isReady)
+            if not shop.Visible and string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
+                GuiService.SelectedObject = shop
+            end
+            shop.Visible, goOn.Visible = true, true
+            goOn.Text = if isReady then Panel.copy.ready else Panel.copy.goOn
+        end,
+        hideBreak = function()
+            local selected = GuiService.SelectedObject
+            if selected == shop or selected == goOn then
+                GuiService.SelectedObject = nil
+            end
+            shop.Visible, goOn.Visible = false, false
         end,
         hide = function()
             chip.Visible, banner.Visible = false, false

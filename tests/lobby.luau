@@ -31,10 +31,11 @@ for _, mode in withGates do
     table.insert(places, mode.gate)
     check(math.abs(mode.gate) + HALF <= lobby.width / 2, `{mode.id}: its gate leaves the room`)
 end
-check(Modes.get("Solo").gate == 0, "the tower's own gate is for one player")
+-- Joshua, 2026-12-31: "the waiting area should just be a place where you pick if you wanna do the campain … or the limitless".
+check(#withGates == 2 and Modes.gateAt(-14, -18) == "Solo" and Modes.gateAt(14, -18) == "Limitless", "two gates: the campaign and Limitless")
 
 -- The server's posts and the models on the screen are where the list says.
-local built: { [number]: boolean } = { [0] = true }
+local built: { [number]: boolean } = {}
 for _, x in lobby.gateX do
     built[x] = true
 end
@@ -54,12 +55,17 @@ end
 for _, mode in withGates do
     check(built[mode.gate] and drawn[mode.gate], `{mode.id}: the gate is not in the room`)
 end
--- The pillars between the hall and its wings stand clear of every way through.
-for _, z in lobby.columnZ do
-    check(math.abs(z - lobby.gateZ) > 4, "a pillar in front of a gate")
+check(ModelLayout.isReplaced("Lobby", "ModeGate"), "posts show through the models")
+check(not ModelLayout.isReplaced("Lobby", "Floor"), "a floor is hidden")
+for _, piece in ModelLayout.world.Lobby.pieces do
+    check(piece.kind ~= "Keeper", "the Keeper belongs to the campaign")
 end
-check(ModelLayout.isReplaced("Lobby", "ModeGate") and ModelLayout.isReplaced("Lobby", "TowerGate"), "posts show through the models")
-check(not ModelLayout.isReplaced("Lobby", "WingFloor") and not ModelLayout.isReplaced("Lobby", "Wall"), "a floor is hidden")
+-- The way up from the campaign's hall is where the server looks for it.
+local gate: any = nil
+for _, piece in ModelLayout.world.Sanctuary.pieces do
+    gate = if piece.kind == "Gate" then piece else gate
+end
+check(gate ~= nil and gate.at[1] == 0 and gate.at[3] == Layout.sanctuary.gatePostZ, "the Sanctuary has no gate")
 
 -- Walking in: only right at the gate, and one gate at a time.
 for _, mode in withGates do

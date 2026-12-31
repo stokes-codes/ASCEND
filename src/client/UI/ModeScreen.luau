@@ -29,9 +29,18 @@ export type Actions = {
 
 Screen.copy = table.freeze({ title = "Play", store = "Shop & VIP", players = "Players", cancel = "Stop waiting", soon = "Coming soon" })
 local WORLDS: { { world: World, name: string, color: string } } = {
-    { world = "Tower", name = "The Tower", color = "violetDeep" }, { world = "Limitless", name = "Limitless", color = "crimsonDeep" },
+    { world = "Tower", name = "Campaign", color = "violetDeep" }, { world = "Limitless", name = "Limitless", color = "crimsonDeep" },
 }
 local MOST = 4
+
+function Screen.worldName(world: World): string
+    for _, entry in WORLDS do
+        if entry.world == world then
+            return entry.name
+        end
+    end
+    return world
+end
 
 local EDGE, PAD, GAP = 8, 16, 8
 local HEAD, ROW = 44, 48

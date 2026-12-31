@@ -17,6 +17,8 @@ case = """
 local SanctuaryLayout = require("LAYOUT")
 local now, opened, closed = 100, 0, 0
 local os = { clock = function() return now end }
+local room: string? = nil
+local function isInRoom(name: string): boolean return room == name end
 local latestState, latestRun, shopOpen = nil :: any, nil :: any, false
 local sanctuary, entry = {}, { selectFlame = function() end }
 local Theme = { playPanelOpen = function() opened += 1 end, playPanelClose = function() closed += 1 end }
@@ -25,6 +27,10 @@ local function step(seconds: number) now += seconds refreshEntry() end
 
 step(1)
 assert(opened == 0, "asks before the server said anything")
+latestState, room = { powerId = nil }, "Lobby"
+step(1)
+assert(opened == 0, "the lobby asks for a power")
+room = "Sanctuary"
 latestState = { powerId = nil }
 step(0)
 assert(opened == 1, "a new player has to choose")

@@ -138,7 +138,7 @@ local function party(options: any?): any
     }, {
         combat = combat, enemies = enemies,
         getSnapshots = enemies.GetSnapshots,
-        getPower = function() return "Flame" end,
+        getPower = function() return if g.noPower then nil else "Flame" end,
         grantEncounterRewards = function(player: any, id: string)
             if g.unpaid[player] then
                 return { ok = false, reason = "Unavailable" } :: any
@@ -154,8 +154,12 @@ local function party(options: any?): any
             table.insert(g.sent, player)
             g.last[player] = snapshot
         end,
-        onReturned = function(player: any) g.returned[player] = (g.returned[player] or 0) + 1 end,
+        onReturned = function(player: any, runId: string)
+            g.returnedFrom = runId
+            g.returned[player] = (g.returned[player] or 0) + 1
+        end,
         onGrantFailed = function() end,
+        gather = g.gather,
         onEnding = function(player: any, choice: string) g.endings[player] = choice end,
         teams = {
             spawn = enemies.SpawnEncounter, hasBoss = enemies.HasBoss, withdraw = enemies.Withdraw, giveBack = enemies.Return,
@@ -786,6 +790,25 @@ test("a purchase from the last run does not start a revive in this one by itself
     receipt.look()
     equal(g.tower.StateOf(g.players[1]), "Arriving")
     equal(g.prompts, 1, "paid once")
+end)
+test("a complete team goes to the hall first, without a power too, and the climb begins from there", function()
+    local came: any = nil
+    local g = party({ noPower = true, gather = function(players: any): any
+        came = players
+        return { ok = true }
+    end })
+    accepted(g.tower.BeginRun(g.players[1], "Duo"))
+    equal(came, nil)
+    accepted(g.tower.BeginRun(g.players[2], "Duo"))
+    equal(#came, 2)
+    equal(g.tower.IsInRun(g.players[1]), false, "not in the tower yet")
+    accepted(g.tower.Start(came))
+    equal(g.tower.IsInRun(g.players[1]), true)
+    equal(g.tower.IsInRun(g.players[2]), true)
+    local id = g.last[g.players[1]].runId
+    g.fall(1)
+    accepted(g.tower.SkipReturn(g.players[1], id))
+    equal(g.returnedFrom, id, "the hall puts the players of one run together")
 end)
 
 if #failures > 0 then

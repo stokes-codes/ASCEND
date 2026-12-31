@@ -104,6 +104,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     -- The power the server says you have, and until when the menu waits for that answer. The menu would ask for it again.
     local power: string?, powerDue = nil, 0
     local floor, fighting = 0, false
+    local isNew = false
     -- The server's number. Hits in a fight never change Humanoid.Health.
     local health: number? = nil
     -- Once per visit to the game. A retry goes straight to the fight.
@@ -446,7 +447,8 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             local keeper = if root then KeeperWalk.find() else nil
             local isLate = os.clock() >= deadline
             -- A Keeper who loads later still walks in. The body kneels before the first picture.
-            if root and middle and (keeper or isLate) and arise() then
+            local isHere = root ~= nil and middle ~= nil and (root.Position - middle.Position).Magnitude < ARRIVE_DISTANCE
+            if root and middle and isHere and (keeper or isLate) and arise() then
                 -- Players appear anywhere on the pad. In the dark they are moved to its middle, towards the gate.
                 local pad = opening.pad
                 root.CFrame = middle * CFrame.new(pad.x, middle:PointToObjectSpace(root.Position).Y, pad.z)
@@ -597,6 +599,15 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
     end
 
+    -- The campaign begins in its hall: somebody new wakes up there and gets their power at the altar. The lobby has no scene.
+    -- Without a lobby everybody starts in the hall.
+    local function openHall()
+        local room = Players.LocalPlayer:GetAttribute("Room")
+        if isNew and not power and not fighting and (room == nil or room == "Sanctuary") then
+            once("Opening", enterOpening)
+        end
+    end
+
     local function onState(update: any)
         if type(update) ~= "table" or type(update.health) ~= "number" then
             return
@@ -606,10 +617,11 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
         power = if type(update.powerId) == "string" then update.powerId else nil
         -- Only the first report tells whether somebody is new.
-        if health == nil and not fighting and CutsceneShots.isNewcomer(update) then
-            once("Opening", enterOpening)
+        if health == nil and not fighting then
+            isNew = CutsceneShots.isNewcomer(update)
         end
         health = update.health
+        openHall()
     end
 
     local function listen(name: string, handle: (update: any) -> ())
@@ -650,6 +662,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             overlay = CutsceneOverlay.new(Players.LocalPlayer:WaitForChild("PlayerGui"))
             listen("RunChanged", onRun)
             listen("StateChanged", onState)
+            Players.LocalPlayer:GetAttributeChangedSignal("Room"):Connect(openHall)
             task.spawn(askForState)
         end,
     }

@@ -10,6 +10,7 @@ local Foes = require("../Foes")
 local GateBuilder = require("./GateBuilder")
 local Gates = require("../Gates")
 local Greybox = require("./Greybox")
+local Hall = require("../Hall")
 local RoomBuilder = require("./RoomBuilder")
 local ServiceTypes = require("../../ServiceTypes")
 local TowerService = require("../TowerService")
@@ -17,6 +18,11 @@ local Tuning = require("../Tuning")
 
 -- High enough to stay clear of a test place's own baseplate.
 local SANCTUARY = Vector3.new(0, 100, 0)
+-- Away from the tower, whose rooms go east.
+local LOBBY = Vector3.new(-160, 100, 0)
+-- How high a root part is over the floor, and the opening of the Sanctuary's gate, from the middle of its floor.
+local STAND = Vector3.new(0, 3.5, 0)
+local GATE_HALF, GATE_NEAR, GATE_FAR = 4, -16.5, -22
 local FIRST_ARENA = Vector3.new(0, 100, -150)
 local ARENA_SPACING = 120
 -- Where the players of a team come in, so nobody stands inside another. North is -Z.
@@ -42,7 +48,8 @@ export type Hooks = {
     onReturned: (player: Player) -> (),
     -- The answer after Floor 100. Optional: only the play copy asks.
     onEnding: ((player: Player, choice: string) -> ())?,
-    -- Duo, trio and squad, and getting up again. Optional like the ending.
+    -- Duo, trio and squad, and getting up again. Optional like the ending. With them there is a lobby, and the Sanctuary is
+    -- the first room of the campaign.
     teams: TowerService.Teams?,
 }
 export type Teams = TowerService.Teams
@@ -56,6 +63,8 @@ export type Runtime = {
     publish: (player: Player) -> boolean,
     -- From the first floor until the player is back in the Sanctuary.
     isInRun: (player: Player) -> boolean,
+    -- In the Sanctuary, between the lobby and the first floor.
+    isInHall: (player: Player) -> boolean,
     -- In the Sanctuary and between floors. `browse` holds the timer to the next floor.
     isShopOpen: (player: Player) -> boolean,
     browse: (player: Player, open: boolean) -> (),
@@ -132,7 +141,9 @@ local function create(hooks: Hooks): Runtime
     local slots: { [string]: Slot } = {}
     local taken: { [number]: boolean } = {}
 
-    local tower = TowerService.new({
+    local tower: typeof(TowerService.new({} :: TowerService.World, {} :: TowerService.Dependencies))
+    local hall: typeof(Hall.new({} :: Hall.World))? = nil
+    tower = TowerService.new({
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,
@@ -214,7 +225,16 @@ local function create(hooks: Hooks): Runtime
         getPower = hooks.getPower, getLevel = hooks.getLevel,
         grantEncounterRewards = hooks.grantEncounterRewards,
         onRunChanged = hooks.onRunChanged,
-        onReturned = hooks.onReturned,
+        gather = if hooks.teams then function(players: { Player }): TowerService.Result
+            local room = assert(hall, "no hall")
+            return room.Enter(players)
+        end else nil,
+        onReturned = function(player: Player, runId: string)
+            if hall then
+                hall.Return(player, runId)
+            end
+            hooks.onReturned(player)
+        end,
         onEnding = hooks.onEnding,
         teams = hooks.teams,
         onGrantFailed = function(player: Player, transactionId: string, reason: string)
@@ -222,8 +242,57 @@ local function create(hooks: Hooks): Runtime
         end,
     })
 
+    local pads: { [string]: SpawnLocation } = {}
+    -- The player's screen reads the attribute, and a new body comes up in that room.
+    local function setRoom(player: Player, room: Hall.Room)
+        player.RespawnLocation = pads[room]
+        player:SetAttribute("Room", room)
+    end
+    if hooks.teams then
+        hall = Hall.new({
+            now = function(): number
+                return Workspace:GetServerTimeNow()
+            end,
+            hasPower = function(player: Player): boolean
+                return hooks.getPower(player) ~= nil
+            end,
+            enter = function(player: Player, place: number): boolean
+                local character = getLiving(player)
+                if character then
+                    character:PivotTo(pads.Sanctuary.CFrame + STAND + (PLACES[place] or Vector3.zero))
+                end
+                return character ~= nil
+            end,
+            isAtGate = function(player: Player): boolean
+                local _, root = getLiving(player)
+                local at = if root then root.Position - SANCTUARY else nil
+                return at ~= nil and math.abs(at.X) <= GATE_HALF and at.Z <= GATE_NEAR and at.Z > GATE_FAR and math.abs(at.Y) < 20
+            end,
+            isInRun = tower.IsInRun,
+            spawn = hooks.combat.SpawnPlayer,
+            start = tower.Start,
+            onRoom = setRoom,
+            onLeft = hooks.onReturned,
+            onWait = function(player: Player, reason: string?)
+                player:SetAttribute("HallWait", reason)
+            end,
+        })
+    end
+
+    -- The lobby's gates bring somebody into the hall, and "Cancel" there leads back.
+    local function beginRun(player: Player, modeId: any): TowerService.Result
+        if hall and hall.IsIn(player) then
+            if modeId == "Cancel" then
+                hall.Leave(player)
+                return { ok = true }
+            end
+            return { ok = false, reason = "Conflict" }
+        end
+        return tower.BeginRun(player, modeId)
+    end
+
     return {
-        service = { BeginRun = tower.BeginRun, CompleteFloor = tower.CompleteFloor },
+        service = { BeginRun = beginRun, CompleteFloor = tower.CompleteFloor },
         onPlayerDefeated = tower.OnPlayerDefeated,
         onEncounterCleared = tower.OnEncounterCleared,
         getSpawnPoints = function(encounterId: string, _floor: number): { Vector3 }
@@ -232,6 +301,9 @@ local function create(hooks: Hooks): Runtime
         end,
         publish = tower.Publish,
         isInRun = tower.IsInRun,
+        isInHall = function(player: Player): boolean
+            return hall ~= nil and hall.IsIn(player)
+        end,
         isShopOpen = tower.IsShopOpen,
         browse = tower.Browse,
         floorOf = tower.FloorOf,
@@ -253,18 +325,29 @@ local function create(hooks: Hooks): Runtime
             name = "Tower",
             init = function()
                 folder.Parent = Workspace
-                local pad = Greybox.createSanctuary(SANCTUARY, folder, hooks.teams ~= nil)
-                local function useSanctuary(player: Player)
-                    player.RespawnLocation = pad
+                pads.Sanctuary = Greybox.createSanctuary(SANCTUARY, folder)
+                if hall then
+                    pads.Lobby = Greybox.createLobby(LOBBY, folder)
                 end
-                Players.PlayerAdded:Connect(useSanctuary)
+                local function comeIn(player: Player)
+                    if hall then
+                        setRoom(player, "Lobby")
+                    else
+                        player.RespawnLocation = pads.Sanctuary
+                    end
+                end
+                Players.PlayerAdded:Connect(comeIn)
                 for _, player in Players:GetPlayers() do
-                    useSanctuary(player)
+                    comeIn(player)
                 end
             end,
             start = function()
                 Players.PlayerRemoving:Connect(tower.HandlePlayerLeaving)
                 RunService.Heartbeat:Connect(tower.Step)
+                if hall then
+                    Players.PlayerRemoving:Connect(hall.HandlePlayerLeaving)
+                    RunService.Heartbeat:Connect(hall.Step)
+                end
             end,
         },
     }

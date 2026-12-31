@@ -35,6 +35,15 @@ for _, size in SCREENS do
         for name, rect in { boss = boss.boss, message = boss.message, chip = layout.chip, actions = fight.actions, skills = fight.skills, vitals = fight.vitals } :: { [string]: any } do
             apart(layout.banner, rect, `{at}: the banner is over the {name}`)
         end
+        -- They take the place of the boss bar, which no break has.
+        for name, rect in { banner = layout.banner, chip = layout.chip, actions = fight.actions, skills = fight.skills, vitals = fight.vitals } :: { [string]: any } do
+            apart(layout.shop, rect, `{at}: the way to the shop is over the {name}`)
+            apart(layout.goOn, rect, `{at}: the way to the next wave is over the {name}`)
+        end
+        apart(layout.shop, layout.goOn, `{at}: the buttons of the break`)
+        inside(layout.shop, width, height, `{at}: shop`)
+        inside(layout.goOn, width, height, `{at}: next wave`)
+        check(layout.shop.w >= 96 and layout.goOn.w >= 96 and layout.shop.h >= 40, `{at}: buttons of the break for thumbs`)
         local all = { layout.title, layout.again, layout.close, table.unpack(layout.rows) }
         for index, a in all do
             inside(a, layout.card.w, layout.card.h, `{at}: part {index} of the card`)
@@ -57,6 +66,9 @@ local here = { number = 10, kind = "Boss", nextAt = nil, kills = 30, startedAt =
 check(WavePanel.bannerText(here, 200.5, 200) == "Boss wave 10", "it came")
 check(WavePanel.bannerText(here, 202, 200) == nil, "the name stays in the way")
 check(WavePanel.bannerText({ number = 2, kind = "Wave", nextAt = 9, kills = 0, startedAt = 0 }, 7, nil) == "Wave 2 in 2", "a plain wave")
+local rest = { number = 6, kind = "Wave", nextAt = 130, kills = 12, startedAt = 40, isBreak = true }
+check(WavePanel.bannerText(rest, 101.2, nil) == "Shop open. Wave 6 in 29", tostring(WavePanel.bannerText(rest, 101.2, nil)))
+check(WavePanel.bannerText(rest, 131, nil) == "Shop open. Waiting for your team", "somebody is still in the shop")
 
 -- The result, as the server writes it --
 local result = WavePanel.parse("0b9f6d64-6a5e-4e33-9b46-3f3a3a0f7a11|6|41|312")

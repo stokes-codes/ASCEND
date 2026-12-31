@@ -13,10 +13,11 @@ local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = {
     network: Folder,
-    -- Who may play: a profile and a power are there.
+    -- Who may play: a profile and a body in the fight's books are there.
     isReady: (player: Player) -> boolean,
     begin: (player: Player, modeId: any) -> Services.Result,
-    isInRun: (player: Player) -> boolean,
+    -- In a run, or in the hall before one.
+    isAway: (player: Player) -> boolean,
     -- Until progress is saved there is none, and the places stay together.
     carry: Travel.Carry?,
 }
@@ -27,8 +28,8 @@ type Wiring = {
     component: { name: string, init: () -> (), start: () -> () },
 }
 
--- Until somebody goes home after a run: a breath, or the whole closing scene after the last floor.
-local HOME_SECONDS, ENDING_SECONDS = 1, 24
+-- Until somebody goes home: a breath.
+local HOME_SECONDS = 1
 
 -- What this server is.
 local function role(carry: Travel.Carry?): Places.Role
@@ -89,7 +90,7 @@ local function create(deps: Dependencies): Wiring?
             isReady = function(player: Player): boolean
                 return hasBody(player) and deps.isReady(player)
             end,
-            begin = deps.begin, isInRun = deps.isInRun, onWaiting = onWaiting,
+            begin = deps.begin, isInRun = deps.isAway, onWaiting = onWaiting,
             goHome = function(player: Player, ticket: Departure.Ticket)
                 player:SetAttribute("Crossing", "Lobby")
                 local function go()
@@ -104,27 +105,23 @@ local function create(deps: Dependencies): Wiring?
                 go()
             end,
         }, Modes, place)
-        -- The pick was made in the lobby.
-        startRun = function(): Services.Result
-            return { ok = false, reason = "Unavailable" }
+        -- The pick was made in the lobby. From here there is only the way back.
+        startRun = function(player: Player, modeId: any): Services.Result
+            return if modeId == "Cancel" then deps.begin(player, modeId) else { ok = false, reason = "Unavailable" }
         end
-        local endings: { [Player]: any } = {}
         onReturned = function(player: Player)
-            local answered = player:GetAttribute("Endings")
-            local hasEnded = answered ~= endings[player]
-            endings[player] = answered
+            -- After a run in the tower they stand in its hall and can try again.
+            if player:GetAttribute("Room") ~= "Lobby" then
+                return
+            end
             local result = player:GetAttribute("WaveResult")
-            task.delay(if hasEnded then ENDING_SECONDS else HOME_SECONDS, function()
+            task.delay(HOME_SECONDS, function()
                 if player.Parent == Players then
                     arrival.Returned(player, if type(result) == "string" then result else nil)
                 end
             end)
         end
-        arrive, step = arrival.Arrive, arrival.Step
-        leaving = function(player: Player)
-            endings[player] = nil
-            arrival.HandlePlayerLeaving(player)
-        end
+        arrive, step, leaving = arrival.Arrive, arrival.Step, arrival.HandlePlayerLeaving
     end
 
     local function join(player: Player)

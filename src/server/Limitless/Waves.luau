@@ -6,7 +6,7 @@ local Tuning = require("../Enemies/Tuning")
 local WaveMix = require("../Enemies/WaveMix")
 local Climb = require("../Tower/Climb")
 
-export type Wave = { kind: "Wave" | "Elite" | "Boss", strength: number, kinds: { string } }
+export type Wave = { kind: "Wave" | "Elite" | "Boss", number: number, strength: number, kinds: { string } }
 
 -- Enemies in one wave.
 local MOST = 6
@@ -55,7 +55,7 @@ local function at(number: number, level: number, seed: number): Wave
     local random = EnemyService.seededRandom(seed + number * 7919)
     if number % BOSS_EVERY == 0 then
         local boss = if strength < FIRST_BOSS_UNTIL then FIRST_BOSS else BOSSES[(number // BOSS_EVERY - 1) % #BOSSES + 1]
-        return { kind = "Boss", strength = strength, kinds = { boss } }
+        return { kind = "Boss", number = number, strength = strength, kinds = { boss } }
     end
     local isElite = number % ELITE_EVERY == 0
     local wanted = math.min(MOST, 2 + (number - 1) // GROWS_AFTER)
@@ -77,8 +77,12 @@ local function at(number: number, level: number, seed: number): Wave
             end
         end
     end
-    return { kind = if isElite then "Elite" else "Wave", strength = strength, kinds = kinds }
+    return { kind = if isElite then "Elite" else "Wave", number = number, strength = strength, kinds = kinds }
 end
+
+-- Joshua, 2026-12-31: weak at first, then gradually harder. The first wave has about a third of the health that the tower
+-- gives the same enemies, and wave 11 has all of it. From there on the strength alone carries it. Provisional.
+local FIRST_SHARE, SHARE_STEP = 0.35, 0.065
 
 -- The same wave for EnemyService.
 local function encounter(wave: Wave): Tuning.Wave
@@ -87,7 +91,7 @@ local function encounter(wave: Wave): Tuning.Wave
         table.insert(slots, { kind = kind, places = nil })
     end
     return {
-        count = #slots, spawnAfter = 0, slots = slots, health = nil,
+        count = #slots, spawnAfter = 0, slots = slots, health = math.min(1, FIRST_SHARE + SHARE_STEP * (wave.number - 1)),
         pressure = Tuning.pressureAt(math.min(wave.strength, LAST)),
     }
 end

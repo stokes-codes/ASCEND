@@ -22,6 +22,8 @@ export type Shown = GearState.View & {
     powerId: string?, skills: boolean, trials: { [string]: number }, level: number, xp: number, xpToNextLevel: number, maxMana: number, message: string?,
     -- Set between two floors. Powers only change in the Sanctuary.
     nextFloor: number?,
+    -- Between two waves of Limitless. Like between floors, the power stays as it is.
+    isBreak: boolean,
 }
 export type Page = "Armor" | "Swords" | "Powers"
 type CardParts = {
@@ -333,7 +335,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
                 else GearState.nextLine(shown.xp, shown.xpToNextLevel, Gear.levelPower(shown.level + 1) - strength))
         message.TextColor3 = ink(if notice then "ivory" else "silver")
         collection.render(shown)
-        skillsVisible = shown.skills and nextFloor == nil
+        skillsVisible = shown.skills and nextFloor == nil and not shown.isBreak
         tabs[3].Visible = skillsVisible and not browsing
         if not skillsVisible and page == "Powers" then turnTo("Armor") end
         updateMessage()

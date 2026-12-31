@@ -67,8 +67,16 @@ local function server(placeId, carry)
     me.wiring = loadWiring().create({
         network = {SetAttribute = function(_, name, value) me.attributes[name] = value end}, carry = carry,
         isReady = function(player) return me.powers[player] == true end,
-        begin = function(player, mode) table.insert(me.begun, {player = player, mode = mode}) me.inRun[player] = true return {ok = true} end,
-        isInRun = function(player) return me.inRun[player] == true end,
+        begin = function(player, mode)
+            if mode == "Cancel" then
+                me.inRun[player] = nil
+                player.Room = "Lobby"
+                me.wiring.onReturned(player)
+                return {ok = true}
+            end
+            table.insert(me.begun, {player = player, mode = mode}) me.inRun[player] = true return {ok = true}
+        end,
+        isAway = function(player) return me.inRun[player] == true end,
     })
     function me.join(person, ticket)
         local player = {Name = person, Parent = Players, kicked = nil}
@@ -142,6 +150,7 @@ assert(#arena.begun == 0)
 arena.step(30)
 assert(#arena.begun == 1 and arena.begun[1].mode == "Limitless" and not there.WaitMode, "alone when the other never came")
 arena.inRun[there] = nil
+there.Room = "Lobby"
 there.WaveResult = "abc-1|7|30|95"
 arena.wiring.onReturned(there)
 assert(#trips == 2)
@@ -153,17 +162,18 @@ local back = lobby.join("Ada", trips[3].data)
 assert(back.WaveResult == "abc-1|7|30|95" and back.WaveMode == "Limitless")
 assert(lobby.join("Cy", {version = 1, mode = "Limitless", result = "made up"}).WaveResult == nil)
 
--- After the last floor the closing scene plays first.
+-- After a run in the tower everybody stays in its hall, until they want to go back to the lobby.
 local tower = server(22, carry)
 local solo = tower.join("Di", Departure.ticket(Modes.get("Solo")))
 tower.step(0.1)
 assert(tower.begun[1].mode == "Solo")
-solo.Endings = 1
-tower.inRun[solo] = nil
+solo.Room = "Sanctuary"
 tower.wiring.onReturned(solo)
-tower.step(20)
+tower.step(60)
 assert(#trips == 3)
-tower.step(5)
+assert(tower.wiring.startRun(solo, "Duo").reason == "Unavailable")
+assert(tower.wiring.startRun(solo, "Cancel").ok)
+tower.step(1.1)
 assert(#trips == 4 and trips[4].place == 11)
 
 -- Nobody is sent away with unsaved progress, and nobody plays with progress that did not load.

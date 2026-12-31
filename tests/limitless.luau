@@ -30,7 +30,7 @@ local FRAME = 1 / 30
 local function game(options: any?): any
     local g: any = {
         now = 100, level = 1, power = "Flame", hurts = false, loaded = true, seed = 11, takes = true,
-        bodies = {}, arenas = {}, sent = {}, homes = 0, peak = 0, summaries = {}, foes = {}, spawnedAt = {},
+        revives = false, paid = {}, changes = {}, bodies = {}, arenas = {}, sent = {}, homes = 0, peak = 0, summaries = {}, foes = {}, spawnedAt = {},
     }
     for key, value in options or {} :: any do
         g[key] = value
@@ -116,7 +116,6 @@ local function game(options: any?): any
             return enemies.SpawnEncounter(id, floor, seed, how)
         end,
         clear = enemies.ClearEncounter, countAlive = enemies.GetAliveCount, getSnapshots = enemies.GetSnapshots,
-        getPower = function() return g.power end,
         getLevel = function(who: any) return if g.levels then g.levels[who.name] else g.level end,
         onRunChanged = function(who: any, snapshot: any)
             g.lastOf[who] = snapshot
@@ -124,6 +123,14 @@ local function game(options: any?): any
             table.insert(g.sent, snapshot)
             g.last = snapshot
         end,
+        offersRevive = function() return g.revives end,
+        onChanged = function(who: any, state: string) table.insert(g.changes, `{who.name} {state}`) end,
+        pay = function(who: any, id: string, gold: number)
+            local key = `{who.name} {id}`
+            equal(g.paid[key], nil, "paid twice")
+            g.paid[key] = gold
+        end,
+        withdraw = enemies.Withdraw, giveBack = enemies.Return,
         onStatus = function(who: any, status: any) g.status, g.statusOf[who] = status, status end,
         onReturned = function(who: any, summary: any)
             summary.who = who
@@ -341,11 +348,9 @@ test("two players have an arena each, and one who leaves takes everything along"
     g.play(5)
     equal(g.homes, 0)
 end)
-test("nobody starts without a power or a body, and nobody is stuck when a wave cannot come", function()
-    local g = game({ power = false })
-    g.power = nil
-    refused(g.service.BeginRun(g.player), "Unavailable")
-    g.power, g.loaded = "Frost", false
+test("nobody starts without a body, and nobody is stuck when a wave cannot come", function()
+    local g = game()
+    g.loaded = false
     refused(g.service.BeginRun(g.player), "Unavailable")
     equal(next(g.arenas), nil)
     g.loaded, g.takes = true, false
@@ -353,6 +358,212 @@ test("nobody starts without a power or a body, and nobody is stuck when a wave c
     g.play(6.2)
     equal(g.homes, 1)
     equal(g.service.IsInRun(g.player), false)
+end)
+
+-- The shop between waves --
+-- Joshua, 2026-12-31: "the limitless should let you but stuff in an intermition part of things where it lets you go buy
+-- stuff then continueing to fight".
+test("after every fifth wave the shop is open, and only then", function()
+    local g = game({ level = 40 })
+    local room = g.start()
+    equal(g.service.IsShopOpen(g.player), false)
+    g.clear(room, 4)
+    equal(g.status.isBreak, false)
+    equal(g.service.IsShopOpen(g.player), false)
+    g.clear(room, 5)
+    equal(g.status.isBreak, true)
+    equal(g.service.IsShopOpen(g.player), true)
+    equal(math.abs(g.status.nextAt - g.now - LimitlessService.BREAK_SECONDS) < 0.1, true)
+    g.play(LimitlessService.BREAK_SECONDS - 0.5)
+    equal(#g.last.enemies, 0)
+    g.play(0.6)
+    equal(#g.last.enemies > 0, true, "the fight goes on")
+    equal(g.status.isBreak, false)
+    equal(g.service.IsShopOpen(g.player), false)
+    g.clear(room, 10)
+    equal(g.status.isBreak, true, "after a boss too")
+end)
+test("no wave rushes into the last one before the shop", function()
+    local g = game({ level = 40 })
+    local room = g.start()
+    g.clear(room, 4)
+    g.play(5.1)
+    equal(g.status.number, 5)
+    g.play(200)
+    equal(g.status.number, 5)
+end)
+test("whoever is ready does not wait, and a team goes when all of them are", function()
+    local g = game({ level = 40 })
+    local room = g.start()
+    refused(g.service.SkipReturn(g.player, g.last.runId), "WrongPhase")
+    g.clear(room, 5)
+    equal(g.service.SkipReturn(g.player, g.last.runId).ok, true)
+    equal(g.status.nextAt <= g.now + 3, true)
+    g.play(3.1)
+    equal(g.status.number, 6)
+    equal(#g.last.enemies > 0, true)
+
+    g = game({ level = 40 })
+    room = g.gather("LimitlessDuo", 2)
+    g.clear(room, 5)
+    equal(g.service.SkipReturn(g.player, g.last.runId).ok, true)
+    g.play(4)
+    equal(#g.last.enemies, 0, "the other one is not ready")
+    equal(g.service.SkipReturn(g.other, g.last.runId).ok, true)
+    g.play(3.1)
+    equal(#g.last.enemies > 0, true)
+end)
+test("an open shop holds the next wave: alone as long as it takes, in a team not forever", function()
+    local g = game({ level = 40 })
+    local room = g.start()
+    g.service.Browse(g.player, true)
+    g.clear(room, 5)
+    g.service.Browse(g.player, true)
+    g.play(300)
+    equal(#g.last.enemies, 0)
+    g.service.Browse(g.player, false)
+    g.play(1)
+    equal(#g.last.enemies, 0, "a moment to put things away")
+    g.play(2.2)
+    equal(#g.last.enemies > 0, true)
+
+    g = game({ level = 40 })
+    room = g.gather("LimitlessDuo", 2)
+    g.clear(room, 5)
+    g.service.Browse(g.other, true)
+    g.play(LimitlessService.BREAK_SECONDS + 5)
+    equal(#g.last.enemies, 0)
+    g.play(LimitlessService.SHOP_SECONDS)
+    equal(#g.last.enemies > 0, true)
+end)
+test("every wave pays Gold once to everybody who stands, more for elites and bosses", function()
+    local g = game({ level = 40 })
+    local room = g.gather("LimitlessDuo", 2)
+    g.clear(room, 1)
+    g.play(5.1)
+    g.combat.HandleCharacterLost(g.other)
+    g.clear(room, 2)
+    local function paidTo(name: string): (number, number)
+        local times, gold = 0, 0
+        for key, amount in g.paid do
+            if string.find(key, name, 1, true) == 1 then
+                times += 1
+                gold += amount
+            end
+        end
+        return times, gold
+    end
+    local times, gold = paidTo("Ada")
+    equal(times, 2)
+    equal(gold, 2 * LimitlessService.GOLD.Wave)
+    equal((paidTo("Bo")), 1)
+    g.clear(room, 5)
+    times, gold = paidTo("Ada")
+    equal(gold, 4 * LimitlessService.GOLD.Wave + LimitlessService.GOLD.Elite)
+    equal(gold >= 60, true, "enough for a chest at the first shop")
+    equal(LimitlessService.GOLD.Boss > LimitlessService.GOLD.Elite, true)
+end)
+
+-- Getting up again --
+-- Joshua, 2026-12-31: "until you die with a revive option for both the campain and limtitless".
+test("alone a fall offers a revive, and it goes on with what was left of the wave", function()
+    local g = game({ revives = true, level = 40 })
+    local room = g.start()
+    g.clear(room, 2)
+    g.play(5.2)
+    local whole = #g.last.enemies
+    g.kill(room, 1)
+    g.play(FRAME)
+    local left, health = #g.last.enemies, 0
+    equal(left, whole - 1)
+    for _, enemy in g.last.enemies do
+        health += enemy.health
+    end
+    g.combat.HandleCharacterLost(g.player)
+    equal(g.last.phase, "Defeat")
+    equal(math.abs(g.last.returnsAt - g.now - 15) < 0.1, true, "time to decide")
+    equal(g.bodyCount(), 0, "nobody waits over a body")
+    equal(g.changes[#g.changes], "Ada Down")
+    g.play(3)
+    equal(#g.summaries, 0)
+    equal(g.service.Revive(g.player).ok, true)
+    refused(g.service.Revive(g.player), "WrongPhase")
+    g.play(1.2)
+    equal(g.service.StateOf(g.player), "Fighting")
+    equal(g.changes[#g.changes], "Ada Fighting")
+    equal(g.last.phase, "Combat")
+    equal(g.status.cleared, 2, "a fall is no win")
+    equal(#g.last.enemies, left)
+    local after = 0
+    for _, enemy in g.last.enemies do
+        after += enemy.health
+    end
+    equal(after, health, "their health")
+    equal(g.service.GetPrey(g.service.PartsOf(g.player), g.combat.IsFighting), g.player)
+    g.clear(room, 3)
+    equal(#g.summaries, 0)
+end)
+test("without a revive the run ends when the time is over, and the purchase window holds it", function()
+    local g = game({ revives = true })
+    g.start()
+    g.play(5)
+    g.combat.HandleCharacterLost(g.player)
+    local fell = g.now
+    g.service.HoldRevive(g.player)
+    g.play(40)
+    equal(#g.summaries, 0, "the purchase window is open")
+    g.play(21)
+    equal(#g.summaries, 1)
+    equal(math.abs(g.summaries[1].seconds - (fell - 104)) < 0.1, true, "lying there is not surviving")
+    equal(g.status, nil)
+    equal(next(g.arenas), nil)
+    refused(g.service.Revive(g.player), "WrongPhase")
+    g = game({ revives = true })
+    g.start()
+    g.play(5)
+    g.combat.HandleCharacterLost(g.player)
+    equal(g.service.SkipReturn(g.player, g.last.runId).ok, true)
+    equal(#g.summaries, 1, "or at once")
+end)
+test("in a team a revive works in the middle of a wave, and after the last fall any of them brings it back", function()
+    local g = game({ revives = true, level = 40 })
+    local room = g.gather("LimitlessDuo", 2)
+    g.play(4.2)
+    local whole = #g.last.enemies
+    g.combat.HandleCharacterLost(g.other)
+    g.play(0.1)
+    equal(g.lastOf[g.other].returnsAt, nil, "the other one still fights")
+    equal(g.service.Revive(g.other).ok, true)
+    g.play(1.2)
+    equal(g.service.StateOf(g.other), "Fighting")
+    g.combat.HandleCharacterLost(g.other)
+    g.combat.HandleCharacterLost(g.player)
+    g.play(1)
+    equal(g.last.phase, "Defeat")
+    equal(g.service.Revive(g.other).ok, true)
+    g.play(1.2)
+    equal(#g.lastOf[g.other].enemies, whole / 2)
+    equal(g.lastOf[g.player].phase, "Defeat")
+    equal(g.service.GetPrey(g.service.PartsOf(g.other), g.combat.IsFighting), g.other, "they are after who stands")
+    g.clear(room, 1)
+    g.play(5)
+    equal(g.service.StateOf(g.player), "Fighting", "back for nothing, as after every wave")
+end)
+test("a boss keeps the health it had, and grows with everybody who gets up", function()
+    local g = game({ revives = true, level = 40 })
+    local room = g.gather("LimitlessDuo", 2)
+    g.clear(room, 9)
+    g.play(8.2)
+    local whole = g.last.boss.maxHealth
+    g.combat.HandleCharacterLost(g.other)
+    g.combat.HandleCharacterLost(g.player)
+    g.play(1)
+    equal(g.service.Revive(g.player).ok, true)
+    g.play(1.2)
+    equal(g.lastOf[g.player].boss.maxHealth, whole / 2)
+    equal(g.service.Revive(g.other).ok, true)
+    g.play(1.2)
+    equal(g.lastOf[g.player].boss.maxHealth, whole)
 end)
 
 -- Together --

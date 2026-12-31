@@ -81,6 +81,7 @@ Theme.copy = table.freeze({
 	shop = "Shop",
 	menu = "Menu",
 	play = "Play",
+	lobby = "Lobby",
 	floorPrefix = "Floor",
 	coins = "Coins",
 	level = "Level",

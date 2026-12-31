@@ -120,18 +120,19 @@ local function create(deps: Dependencies)
         revisions[player] = message.revision
         deps.RunChanged:FireClient(player, message)
     end
+    local function grant(player: Player, id: string, xp: number, gold: number): Services.Result
+        local result = deps.grantEncounterRewards(player, id, xp, gold)
+        -- Match Tower's settled outcomes. A HUD error must never retry a payment.
+        if result.ok or result.reason == "Duplicate" then
+            local sent = pcall(combat.publish, player)
+            if not sent then warn("[ASCEND] Reward snapshot failed") end
+        end
+        return result
+    end
     tower = TowerRuntime.create({
         combat = combat.service, enemies = encounters.enemies,
         getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
-        grantEncounterRewards = function(player, id, xp, gold)
-            local result = deps.grantEncounterRewards(player, id, xp, gold)
-            -- Match Tower's settled outcomes. A HUD error must never retry a payment.
-            if result.ok or result.reason == "Duplicate" then
-                local sent = pcall(combat.publish, player)
-                if not sent then warn("[ASCEND] Reward snapshot failed") end
-            end
-            return result
-        end,
+        grantEncounterRewards = grant,
         onRunChanged = function(player, snapshot: Types.RunChanged)
             if player.Parent == Players then
                 if snapshot.phase == "Cleared" then
@@ -158,15 +159,20 @@ local function create(deps: Dependencies)
         local limitless = LimitlessRuntime.create({
             join = teams.join, setStrength = teams.setStrength, onWaiting = teams.onWaiting,
             combat = combat.service, mend = combat.mend, enemies = encounters.enemies, spawn = encounters.teams.spawn,
-            getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
+            getSnapshots = encounters.getSnapshots, getLevel = deps.getLevel,
+            withdraw = teams.withdraw, giveBack = teams.giveBack, offersRevive = teams.offersRevive, onChanged = teams.onChanged,
+            pay = function(player, id, gold)
+                local paid = grant(player, id, 0, gold)
+                if not paid.ok and paid.reason ~= "Duplicate" then
+                    warn(`[ASCEND] Gold for a wave was not paid: {id}`)
+                end
+            end,
             onRunChanged = function(player, snapshot, state, parts)
-                if state then
-                    player:SetAttribute("RunId", snapshot.runId)
-                    player:SetAttribute("Fallen", state ~= "Fighting")
-                    -- What left with somebody was not killed, so their screen keeps the last parts.
-                    if state == "Fighting" then
-                        player:SetAttribute("Part", parts)
-                    end
+                player:SetAttribute("RunId", snapshot.runId)
+                player:SetAttribute("Fallen", state ~= "Fighting")
+                -- What left with somebody was not killed, so their screen keeps the last parts.
+                if state == "Fighting" then
+                    player:SetAttribute("Part", parts)
                 end
                 sendRun(player, snapshot)
             end,
@@ -230,6 +236,7 @@ local function create(deps: Dependencies)
         tower = tower.service,
         publishRun = tower.publish,
         isInRun = tower.isInRun,
+        isInHall = tower.isInHall,
         isShopOpen = tower.isShopOpen,
         browse = tower.browse,
         floorOf = tower.floorOf,

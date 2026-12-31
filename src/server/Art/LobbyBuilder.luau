@@ -1,72 +1,44 @@
 --!strict
--- Makes the Sanctuary a lobby: a wing on both sides of the hall, a gate for every way to play, and the shop.
--- The hall keeps its floor, pad, Keeper and roof. Gemini's pieces replace the plain ones later.
+-- The lobby: a room of its own with a gate for the campaign, a gate for Limitless, and the shop. Nothing of the campaign
+-- happens here. The client draws Gemini's models over it (client/Art/ModelLayout).
 
 local GothicKit = require("./GothicKit")
 local Layout = require("./Layout")
 local Theme = require("./Theme")
 
-local HALL = Layout.sanctuary.width / 2
 local THICK = 2
 
--- Dressing of the closed hall that would stand in a gate or in the way to a wing.
-local function isInTheWay(at: Vector3): boolean
-	local x = math.abs(at.X)
-	return x > HALL - 1.5 or (x > 8 and at.Z < -11 and at.Y < 15)
-end
-
-local function clear(model: Model, origin: Vector3)
-	local gone: { Instance } = {}
-	for _, child in model:GetChildren() do
-		if child:IsA("BasePart") then
-			local part = child :: BasePart
-			local isSideWall = part.Name == "Wall" and part.Size.X == THICK
-			local isSideTrim = part.Name == "Trim" and part.Size.X < 1
-			if isSideWall or isSideTrim or (part:GetAttribute("AscendDecor") == true and isInTheWay(part.Position - origin)) then
-				table.insert(gone, part)
-			end
-		end
-	end
-	for _, part in gone do
-		part:Destroy()
-	end
-end
-
-local function addWing(model: Model, origin: Vector3, side: number)
+local function addShell(model: Model, origin: Vector3)
 	local lobby = Layout.lobby
-	local stone, slate = GothicKit.colorOf(Theme.palette.slateDeep), Enum.Material.Slate
-	local wall = GothicKit.materialOf(Theme.materials.wall)
-	local gold = GothicKit.colorOf(Theme.palette.sanctuaryGold)
-	local depth, high = Layout.sanctuary.depth, lobby.wallHeight
-	local long = lobby.width / 2 - HALL
-	local middle = side * (HALL + long / 2)
-	GothicKit.solid("WingFloor", Vector3.new(long, 2, depth), origin + Vector3.new(middle, -1, 0),
+	local stone, wall = GothicKit.colorOf(Theme.palette.slateDeep), GothicKit.materialOf(Theme.materials.wall)
+	local wide, deep, high = lobby.width, lobby.depth, lobby.wallHeight
+	GothicKit.solid("Floor", Vector3.new(wide, THICK, deep), origin - Vector3.yAxis,
 		GothicKit.colorOf(Theme.palette.sanctuaryFloor), GothicKit.materialOf(Theme.materials.sanctuaryFloor), model)
-	GothicKit.solid("Wall", Vector3.new(THICK, high, depth + THICK * 2), origin + Vector3.new(side * (lobby.width / 2 + 1), high / 2, 0), stone, wall, model)
-	for _, z in { -1, 1 } do
-		-- Starts where the end wall of the hall stops.
-		GothicKit.solid("Wall", Vector3.new(long - THICK, high, THICK), origin + Vector3.new(middle + side, high / 2, z * (depth / 2 + 1)), stone, wall, model)
-		GothicKit.decor("KIT_Trim", Vector3.new(long - 1, 0.08, 0.28), CFrame.new(origin + Vector3.new(middle, 0.04, z * (depth / 2 - 0.4))), gold, Enum.Material.Metal, model)
+	GothicKit.solid("Roof", Vector3.new(wide + THICK * 2, 1, deep + THICK * 2), origin + Vector3.new(0, high + 0.5, 0), stone, wall, model)
+	for _, side in { -1, 1 } do
+		GothicKit.solid("Wall", Vector3.new(wide + THICK * 2, high, THICK), origin + Vector3.new(0, high / 2, side * (deep / 2 + 1)), stone, wall, model)
+		GothicKit.solid("Wall", Vector3.new(THICK, high, deep), origin + Vector3.new(side * (wide / 2 + 1), high / 2, 0), stone, wall, model)
 	end
-	GothicKit.solid("WingRoof", Vector3.new(long + THICK, 1, depth + THICK * 2), origin + Vector3.new(middle + side, high + 0.5, 0), stone, slate, model)
-	for _, z in lobby.columnZ do
-		GothicKit.solid("Column", Vector3.new(THICK, 16, THICK), origin + Vector3.new(side * (HALL + 1), 8, z), GothicKit.colorOf(Theme.palette.slateMid), Enum.Material.Basalt, model)
-		GothicKit.decor("KIT_ColumnFoot", Vector3.new(2.6, 1, 2.6), CFrame.new(origin + Vector3.new(side * (HALL + 1), 0.5, z)), gold, Enum.Material.Metal, model)
-	end
-	GothicKit.decor("KIT_Trim", Vector3.new(0.28, 0.08, depth - 1), CFrame.new(origin + Vector3.new(side * (HALL + 1), 0.04, 0)), gold, Enum.Material.Metal, model)
-	for _, z in { -13, 0, 13 } do
-		GothicKit.decor("KIT_WingRib", Vector3.new(long, 0.7, 0.8), CFrame.new(origin + Vector3.new(middle, high - 0.35, z)), GothicKit.colorOf(Theme.palette.obsidian), slate, model)
-	end
+end
 
-	local host = GothicKit.decor("WingLight", Vector3.new(0.4, 0.4, 0.4), CFrame.new(origin + Vector3.new(middle, 14, 2)), gold, Enum.Material.SmoothPlastic, model)
-	host.Transparency = 1
-	local light = Instance.new("PointLight")
-	light.Name = "WingPointLight"
-	light.Color = GothicKit.colorOf(if side < 0 then Theme.palette.emberLight else Theme.palette.violetAccent)
-	light.Range = 34
-	light.Brightness = 1
-	light.Shadows = false
-	light.Parent = host
+-- A warm light at the campaign's gate, a violet one at the other, and one over the middle.
+local function addLights(model: Model, origin: Vector3)
+	local spots = {
+		{ at = Vector3.new(-14, 12, -10), color = Theme.palette.emberLight, range = 40 },
+		{ at = Vector3.new(14, 12, -10), color = Theme.palette.violetAccent, range = 40 },
+		{ at = Vector3.new(0, 16, 6), color = Theme.palette.sanctuaryGold, range = 46 },
+	}
+	for _, spot in spots do
+		local host = GothicKit.decor("LobbyLight", Vector3.new(0.4, 0.4, 0.4), CFrame.new(origin + spot.at), GothicKit.colorOf(spot.color), Enum.Material.SmoothPlastic, model)
+		host.Transparency = 1
+		local light = Instance.new("PointLight")
+		light.Name = "LobbyPointLight"
+		light.Color = GothicKit.colorOf(spot.color)
+		light.Range = spot.range
+		light.Brightness = 1.1
+		light.Shadows = false
+		light.Parent = host
+	end
 end
 
 local function addGate(model: Model, origin: Vector3, x: number)
@@ -95,17 +67,36 @@ local function addShop(model: Model, origin: Vector3)
 	end
 end
 
-local function open(model: Model, origin: Vector3)
-	clear(model, origin)
-	for _, side in { -1, 1 } do
-		addWing(model, origin, side)
-	end
+local function addPad(model: Model, origin: Vector3): SpawnLocation
+	local offset = Layout.lobby.spawnPadOffset
+	local pad = Instance.new("SpawnLocation")
+	pad.Name = "SpawnPad"
+	pad.Anchored = true
+	pad.Size = Vector3.new(8, 0.4, 8)
+	pad.Position = origin + Vector3.new(offset.x, offset.y, offset.z)
+	pad.Color = GothicKit.colorOf(Theme.palette.sanctuaryGold)
+	pad.Material = Enum.Material.Metal
+	pad.TopSurface = Enum.SurfaceType.Smooth
+	pad.BottomSurface = Enum.SurfaceType.Smooth
+	pad.Neutral = true
+	pad.Duration = 0
+	pad.Parent = model
+	return pad
+end
+
+-- Returns where players come in.
+local function build(origin: Vector3, parent: Instance): SpawnLocation
+	local model = Instance.new("Model")
+	model.Name = "Lobby"
+	addShell(model, origin)
 	for _, x in Layout.lobby.gateX do
 		addGate(model, origin, x)
 	end
 	addShop(model, origin)
-	-- WorldModels then sets a model on every gate.
-	model:SetAttribute("Lobby", true)
+	addLights(model, origin)
+	local pad = addPad(model, origin)
+	model.Parent = parent
+	return pad
 end
 
-return table.freeze({ open = open })
+return table.freeze({ build = build })

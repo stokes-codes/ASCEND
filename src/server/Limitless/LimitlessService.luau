@@ -1,18 +1,21 @@
 --!strict
 -- Limitless: one arena, one to four players, waves until nobody stands. No Roblox. Beside TowerService, which knows nothing of
--- it: no floors, no rewards, nothing saved and no paid revive. The enemies are those of the tower, and so are the rules for a
--- team: a wave comes once for every player who stands, as an encounter of its own, and goes with them when they fall. A boss
--- is one enemy with health for all. The fallen are back when the arena is empty. Every number is provisional.
+-- it: no floors, no XP and nothing saved. The enemies are those of the tower, and so are the rules for a team: a wave comes
+-- once for every player who stands, as an encounter of its own, and goes with them when they fall. A boss is one enemy with
+-- health for all. The fallen are back when the arena is empty, or at once with a revive. When nobody stands, the wave is kept
+-- for as long as a revive is on offer. After every fifth wave there is a break with the shop. Every number is provisional.
 local EnemyService = require("../Enemies/EnemyService")
 local Gathering = require("../Tower/Gathering")
 local TowerService = require("../Tower/TowerService")
+local Tuning = require("../Tower/Tuning")
 local Waves = require("./Waves")
 
 type Player = any
 type Result = TowerService.Result
--- For the player's screen. `nextAt` is when the next wave comes, while the arena is empty.
+-- For the player's screen. `nextAt` is when the next wave comes, while the arena is empty. In a break the shop is open.
 export type Status = {
     number: number, kind: string, nextAt: number?, cleared: number, kills: number, startedAt: number, strength: number,
+    isBreak: boolean,
 }
 export type Summary = { runId: string, cleared: number, kills: number, seconds: number }
 export type World = {
@@ -45,18 +48,24 @@ export type Dependencies = {
     setStrength: (encounterId: string, strength: number) -> (),
     -- nil when the player does not wait for a team any more.
     onWaiting: (player: Player, waiting: Gathering.Waiting?) -> (),
+    -- Takes the enemies of an encounter away without beating them, and brings them back as they were.
+    withdraw: (encounterId: string) -> (),
+    giveBack: (encounterId: string) -> (),
+    offersRevive: (player: Player) -> boolean,
+    -- After a fall, and once the player stands in the arena again.
+    onChanged: (player: Player, state: "Down" | "Fighting") -> (),
+    pay: (player: Player, transactionId: string, gold: number) -> (),
     clear: (encounterId: string) -> (),
     countAlive: (encounterId: string) -> number,
     getSnapshots: (room: string) -> { TowerService.EnemySnapshot },
-    getPower: (player: Player) -> string?,
     getLevel: (player: Player) -> number,
     onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot) -> (),
     onStatus: (player: Player, status: Status?) -> (),
     -- The run is over and the player is on the way back to the Sanctuary.
     onReturned: (player: Player, summary: Summary) -> (),
 }
--- One wave for one player, or a boss for all.
-type Part = { wave: number, kind: string, count: number, owner: Member? }
+-- One wave for one player, or a boss for all. `left` is how many lived when it was taken away for a while.
+type Part = { wave: number, kind: string, count: number, owner: Member?, left: number? }
 type Member = {
     player: Player,
     -- The number in the team. It stays the same.
@@ -67,19 +76,29 @@ type Member = {
     arriveBy: number,
 }
 type Run = {
-    id: string, encounterId: string, members: { Member }, level: number, seed: number, phase: "Combat" | "Defeat",
+    id: string, encounterId: string, members: { Member }, level: number, seed: number, phase: "Combat" | "Held" | "Defeat",
     -- `serial` counts the encounters, so every one has an ID of its own.
     number: number, serial: number, kind: string, strength: number, waveAt: number, startedAt: number, endedAt: number,
     cleared: number, kills: number, parts: { [string]: Part }, enemies: { TowerService.EnemySnapshot }, revision: number,
+    -- Since when nobody stands. Held is until when a revive can still bring the run back, and at most until `holdsUntil`.
+    idleSince: number?, heldUntil: number, holdsUntil: number,
+    -- In a break: who is in the shop, who wants to go on, and how long a team waits for the shop at most.
+    browsing: { [Player]: boolean }, ready: { [Player]: boolean }, shopsUntil: number,
 }
 
 local PREFIX = "Limitless:"
 local SIZES: { [string]: number } = { Limitless = 1, LimitlessDuo = 2, LimitlessTrio = 3, LimitlessSquad = 4 }
 -- The most enemies in the arena for each player who stands. A wave that does not fit waits.
 local FIELD = 8
--- Before the first wave, between two waves and after a boss.
-local FIRST_WAIT, WAIT, BOSS_WAIT = 4, 5, 8
--- After this long the next wave comes into the one that is still there. Never before or after a boss.
+-- Before the first wave and between two waves.
+local FIRST_WAIT, WAIT = 4, 5
+-- The break after every fifth wave, so after every elite and every boss, and how much longer a team waits for an open shop.
+local BREAK_EVERY, BREAK_SECONDS, SHOP_SECONDS = 5, 30, 30
+-- Once everybody wants to go on, or the shop closes.
+local READY_SECONDS = 3
+-- For everybody who stands when a wave is beaten. Five waves pay for one chest.
+local GOLD: { [string]: number } = { Wave = 10, Elite = 25, Boss = 60 }
+-- After this long the next wave comes into the one that is still there. Never next to a boss or before a break.
 local RUSH = 45
 -- The share of the health that a cleared wave gives back.
 local MENDS: { [string]: number } = { Wave = 0.25, Elite = 0.6, Boss = 1 }
@@ -111,6 +130,15 @@ local function countOf(run: Run, state: string): number
         found += if member.state == state then 1 else 0
     end
     return found
+end
+
+-- Whether the last wave before a break was the latest one.
+local function isLast(run: Run): boolean
+    return run.number > 0 and run.number % BREAK_EVERY == 0
+end
+
+local function isBreak(run: Run): boolean
+    return run.phase == "Combat" and isLast(run) and next(run.parts) == nil
 end
 
 local function new(world: World, deps: Dependencies)
@@ -151,7 +179,7 @@ local function new(world: World, deps: Dependencies)
         -- Until they really stand in the arena again.
         local phase: any = if run.phase ~= "Combat" or member.state ~= "Fighting" then "Defeat" elseif boss then "Boss" else "Combat"
         deps.onRunChanged(member.player, {
-            version = 1, revision = run.revision, runId = run.id, returnsAt = nil, floor = NO_FLOOR, phase = phase,
+            version = 1, revision = run.revision, runId = run.id, returnsAt = if run.phase == "Held" then run.heldUntil else nil, floor = NO_FLOOR, phase = phase,
             encounterId = run.encounterId, enemies = run.enemies,
             boss = if boss then { name = boss.archetypeId, health = boss.health, maxHealth = boss.maxHealth } else nil,
         })
@@ -176,7 +204,7 @@ local function new(world: World, deps: Dependencies)
                 kind = kind,
                 strength = if shown then shown.strength else run.strength,
                 nextAt = if isEmpty then run.waveAt else nil,
-                cleared = run.cleared, kills = run.kills, startedAt = run.startedAt,
+                cleared = run.cleared, kills = run.kills, startedAt = run.startedAt, isBreak = isBreak(run),
             })
         end
     end
@@ -184,13 +212,13 @@ local function new(world: World, deps: Dependencies)
     local function dropPart(run: Run, id: string)
         local part = run.parts[id]
         -- A boss may have helpers, and they do not count.
-        run.kills += math.max(0, part.count - deps.countAlive(id))
+        run.kills += math.max(0, part.count - (part.left or deps.countAlive(id)))
         run.parts[id] = nil
         deps.clear(id)
     end
 
     local function finish(run: Run)
-        run.phase, run.endedAt = "Defeat", world.now()
+        run.phase, run.endedAt = "Defeat", run.idleSince or world.now()
         for _, member in run.members do
             if member.state == "Fighting" then
                 deps.combat.UnbindEncounter(member.player, run.encounterId)
@@ -208,6 +236,7 @@ local function new(world: World, deps: Dependencies)
     -- Takes a player out of a run. The last one closes the arena.
     local function remove(run: Run, member: Member)
         runs[member.player] = nil
+        run.browsing[member.player], run.ready[member.player] = nil, nil
         table.remove(run.members, table.find(run.members, member))
     end
 
@@ -223,7 +252,7 @@ local function new(world: World, deps: Dependencies)
 
     local function goHome(run: Run, member: Member)
         local player = member.player
-        local endedAt = if run.phase == "Defeat" then run.endedAt else world.now()
+        local endedAt = if run.phase == "Defeat" then run.endedAt else run.idleSince or world.now()
         remove(run, member)
         deps.combat.SpawnPlayer(player)
         closeEmpty(run)
@@ -246,24 +275,79 @@ local function new(world: World, deps: Dependencies)
         for _, member in run.members do
             if member.state == "Fighting" then
                 deps.combat.Mend(member.player, MENDS[kind])
+                deps.pay(member.player, `{run.id}-W{wave}`, GOLD[kind])
             end
         end
         if next(run.parts) == nil then
-            run.waveAt = world.now() + (if kind == "Boss" then BOSS_WAIT else WAIT)
+            run.waveAt = world.now() + (if isLast(run) then BREAK_SECONDS else WAIT)
+            run.shopsUntil = run.waveAt + SHOP_SECONDS
+            table.clear(run.browsing)
+            table.clear(run.ready)
         end
     end
 
-    -- What came for a player goes with them.
+    -- What came for a player goes with them. When nobody stands any more, everything is kept for whoever gets up.
     local function takeAway(run: Run, member: Member)
         local standing = countOf(run, "Fighting")
+        if standing == 0 then
+            run.idleSince = world.now()
+            for id, part in run.parts do
+                part.left = deps.countAlive(id)
+                deps.withdraw(id)
+            end
+            return
+        end
         for id, part in table.clone(run.parts) do
             if part.owner == member then
                 dropPart(run, id)
                 settleWave(run, part.wave, part.kind)
-            elseif not part.owner and standing > 0 then
+            elseif not part.owner then
                 deps.setStrength(id, standing)
             end
         end
+    end
+
+    -- A player stands in the arena again.
+    local function comeBack(run: Run, member: Member)
+        member.state = "Fighting"
+        local since = run.idleSince
+        run.idleSince = nil
+        if since then
+            -- Lying there is no time in the fight.
+            local away = world.now() - since
+            run.waveAt += away
+            run.startedAt += away
+            run.shopsUntil += away
+        end
+        for id, part in run.parts do
+            if not part.owner then
+                deps.setStrength(id, countOf(run, "Fighting"))
+            end
+            if part.left then
+                part.left = nil
+                part.owner = if part.owner then member else nil
+                deps.giveBack(id)
+            end
+        end
+        deps.onChanged(member.player, "Fighting")
+        publish(run)
+        tell(run)
+    end
+
+    -- Nobody stands. Somebody who can still buy a revive keeps the run for a while.
+    local function hold(run: Run): boolean
+        for _, member in run.members do
+            if deps.offersRevive(member.player) then
+                local now = world.now()
+                run.phase, run.heldUntil, run.holdsUntil = "Held", now + Tuning.reviveSeconds, now + Tuning.holdSeconds
+                publish(run)
+                for _, other in run.members do
+                    deps.onStatus(other.player, nil)
+                end
+                return true
+            end
+        end
+        return false
     end
 
     -- After somebody fell or left.
@@ -271,7 +355,9 @@ local function new(world: World, deps: Dependencies)
         if #run.members == 0 then
             closeEmpty(run)
         elseif run.phase == "Combat" and countOf(run, "Fighting") == 0 and countOf(run, "Arriving") == 0 then
-            finish(run)
+            if not hold(run) then
+                finish(run)
+            end
         else
             publish(run)
             if run.phase == "Combat" then
@@ -323,7 +409,8 @@ local function new(world: World, deps: Dependencies)
         local run: Run = {
             id = id, encounterId = PREFIX .. id, members = {}, level = math.max(1, math.floor(level / #players)), seed = world.newSeed(),
             phase = "Combat", number = 0, serial = 0, kind = "Wave", strength = 0, waveAt = now + FIRST_WAIT, startedAt = now + FIRST_WAIT,
-            endedAt = 0, cleared = 0, kills = 0, parts = {}, enemies = {}, revision = 0,
+            endedAt = 0, cleared = 0, kills = 0, parts = {}, enemies = {}, revision = 0, idleSince = nil, heldUntil = 0, holdsUntil = 0, browsing = {}, ready = {},
+            shopsUntil = 0,
         }
         world.openArena(run.encounterId, foesOf(run, 1))
         local refusal: Result = fail("Unavailable")
@@ -350,8 +437,9 @@ local function new(world: World, deps: Dependencies)
         return { ok = true }
     end
 
+    -- A power is not needed: it waits at the altar of the campaign, and a sword is enough here.
     local function isReady(player: Player): boolean
-        return deps.combat.GetCombatState(player) ~= nil and deps.getPower(player) ~= nil
+        return deps.combat.GetCombatState(player) ~= nil
     end
     local gathering = Gathering.new({
         sizes = SIZES, isReady = isReady, hasBody = world.hasBody, onWaiting = deps.onWaiting,
@@ -398,17 +486,75 @@ local function new(world: World, deps: Dependencies)
         end
         member.state, member.fellAt = "Down", world.now()
         deps.combat.UnbindEncounter(player, encounterId)
-        if countOf(run, "Fighting") + countOf(run, "Arriving") > 0 then
-            takeAway(run, member)
-        end
+        takeAway(run, member)
+        deps.onChanged(player, "Down")
         settle(run)
     end
 
-    -- After a fall, for somebody who does not want to wait. `runId` comes from the client and may be anything.
+    -- Gets a fallen player up, also in the middle of a wave.
+    function service.Revive(player: Player): Result
+        local run, member = memberOf(player)
+        if not run or not member or member.state ~= "Down" or run.phase == "Defeat" then
+            return fail("WrongPhase")
+        end
+        run.phase = "Combat"
+        member.state, member.arriveBy = "Arriving", world.now() + ARRIVE_SECONDS
+        deps.combat.SpawnPlayer(player)
+        publish(run)
+        return { ok = true }
+    end
+
+    -- The purchase window is open, so the countdown waits for it, but not forever.
+    function service.HoldRevive(player: Player)
+        local run = runs[player]
+        if run and run.phase == "Held" then
+            run.heldUntil = math.max(run.heldUntil, run.holdsUntil)
+            publish(run)
+        end
+    end
+
+    -- Only in a break, and only for somebody who stands there.
+    function service.IsShopOpen(player: Player): boolean
+        local run, member = memberOf(player)
+        return run ~= nil and member ~= nil and member.state == "Fighting" and isBreak(run)
+    end
+
+    -- An open shop holds the next wave.
+    function service.Browse(player: Player, isOpen: boolean)
+        local run = runs[player]
+        if not run or not service.IsShopOpen(player) then
+            return
+        end
+        if isOpen then
+            run.browsing[player] = true
+        elseif run.browsing[player] then
+            run.browsing[player] = nil
+            run.waveAt = math.max(run.waveAt, world.now() + READY_SECONDS)
+            tell(run)
+        end
+    end
+
+    -- Ends a break early once everybody wants that.
+    local function goOn(run: Run, player: Player)
+        run.ready[player], run.browsing[player] = true, nil
+        for _, member in run.members do
+            if not run.ready[member.player] then
+                return
+            end
+        end
+        run.waveAt = math.min(run.waveAt, world.now() + READY_SECONDS)
+        tell(run)
+    end
+
+    -- After a fall, for somebody who does not want to wait, and in a break to go on. `runId` comes from the client and may be
+    -- anything.
     function service.SkipReturn(player: Player, runId: any): Result
         local run, member = memberOf(player)
         if not run or not member or run.id ~= runId then
             return fail("Invalid")
+        elseif service.IsShopOpen(player) then
+            goOn(run, player)
+            return { ok = true }
         elseif run.phase ~= "Defeat" and member.state ~= "Down" then
             return fail("WrongPhase")
         end
@@ -427,7 +573,7 @@ local function new(world: World, deps: Dependencies)
             deps.combat.UnbindEncounter(player, run.encounterId)
         end
         remove(run, member)
-        if wasFighting and countOf(run, "Fighting") + countOf(run, "Arriving") > 0 then
+        if wasFighting and #run.members > 0 then
             takeAway(run, member)
         end
         settle(run)
@@ -529,8 +675,7 @@ local function new(world: World, deps: Dependencies)
             elseif member.state == "Arriving" then
                 isWaiting = true
                 if world.enterArena(member.player, run.encounterId, member.place) and deps.join(member.player, run.encounterId).ok then
-                    member.state = "Fighting"
-                    publish(run)
+                    comeBack(run, member)
                 elseif now >= member.arriveBy then
                     goHome(run, member)
                     settle(run)
@@ -540,8 +685,16 @@ local function new(world: World, deps: Dependencies)
         return isWaiting
     end
 
+    -- Whether the next wave waits for somebody in the shop. Alone there is no limit.
+    local function isShopping(run: Run, now: number): boolean
+        return isBreak(run) and next(run.browsing) ~= nil and (#run.members == 1 or now < run.shopsUntil)
+    end
+
     local function stepRun(run: Run)
         local now = world.now()
+        if run.phase == "Held" and now >= run.heldUntil then
+            finish(run)
+        end
         if run.phase == "Defeat" then
             if now >= run.endedAt + DEFEAT_SECONDS then
                 for _, member in table.clone(run.members) do
@@ -558,11 +711,11 @@ local function new(world: World, deps: Dependencies)
         end
         local enemies = deps.getSnapshots(run.encounterId)
         local isEmpty = next(run.parts) == nil
-        local isDue = not isWaiting and now >= run.waveAt + (if isEmpty then 0 else RUSH)
+        local isDue = not isWaiting and countOf(run, "Fighting") > 0 and not isShopping(run, now) and now >= run.waveAt + (if isEmpty then 0 else RUSH)
         if isDue and not isEmpty then
             local after = Waves.at(run.number + 1, run.level, run.seed)
             local standing = countOf(run, "Fighting")
-            isDue = run.kind ~= "Boss" and after.kind ~= "Boss" and #enemies + #after.kinds * standing <= FIELD * standing
+            isDue = not isLast(run) and after.kind ~= "Boss" and #enemies + #after.kinds * standing <= FIELD * standing
         end
         if isDue then
             startWave(run)
@@ -585,4 +738,6 @@ local function new(world: World, deps: Dependencies)
     return service
 end
 
-return table.freeze({ new = new, owns = owns, isMode = isMode, SIZES = table.freeze(SIZES), FIELD = FIELD })
+return table.freeze({ new = new, owns = owns, isMode = isMode, SIZES = table.freeze(SIZES), FIELD = FIELD, BREAK_SECONDS = BREAK_SECONDS, SHOP_SECONDS = SHOP_SECONDS,
+    GOLD = table.freeze(GOLD),
+})

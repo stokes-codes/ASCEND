@@ -54,6 +54,21 @@ end
 check(Waves.at(1, 1, 1).strength == 1, "a new player meets Floor 1")
 check(Waves.at(1, 100, 1).strength > Waves.at(1, 30, 1).strength and Waves.at(1, 100, 1).strength <= 60, "the start follows the level")
 
+-- Joshua, 2026-12-31: "the enemys health should be low for the first waves of limitless and get gradually higher". The same
+-- enemy has more health in every later wave, from about a third of what the tower gives it.
+for _, level in { 1, 30, 100 } do
+    local before = 0
+    for number = 1, 60 do
+        local wave = Waves.at(number, level, 1)
+        local share = Waves.encounter(wave).health or 1
+        local health = Kinds.HollowStalker.maxHealth(wave.strength) * share
+        check(health > before, `level {level}, wave {number}: {health} health is not more than {before}`)
+        before = health
+        check(number > 1 or share <= 0.35, "the first wave is not weak")
+        check(share <= 1 and (number < 12 or share == 1), `wave {number}: a share of {share}`)
+    end
+end
+
 -- Two runs are not the same, and one run does not repeat itself.
 local function story(seed: number): (string, number)
     local names: { string }, seen: { [string]: boolean }, different = {}, {}, 0

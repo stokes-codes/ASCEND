@@ -143,7 +143,7 @@ assert "selectShopOffer" in ui
 assert "restyleShopCards" in ui
 assert "shopOfferCards[offer.id] = card" in ui
 # Joshua, 2026-12-30: the shop is open between floors too, and nowhere else in a run.
-assert "if shopOpen or (latestRun ~= nil and not between) then" in ui
+assert "if shopOpen or (latestRun ~= nil and not between and not isWaveBreak()) or isInRoom(\"Lobby\") then" in ui
 assert "UIState.betweenFloors(run.phase, run.returnsAt)" in ui
 assert "function Shop.canOpenDuringCombat" in shop
 assert "shopPlus.Visible = inSanctuary" in ui
@@ -161,7 +161,7 @@ assert "CooldownSweep" in ui
 assert "Keybind" in ui
 assert 'Theme.copy.chooseFlame' in entry
 assert "SanctuaryView.new(gui)" in ui
-assert "playButton.Visible = powerChosen and inSanctuary" in ui
+assert "playButton.Visible = (powerChosen or isLobby) and not isInRoom(\"Sanctuary\") and inSanctuary" in ui
 assert "clearedRewardBaseline" in ui
 assert "clearedRewardBaseline" in state
 assert "enteringResult" in ui

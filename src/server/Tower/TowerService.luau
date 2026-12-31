@@ -79,7 +79,9 @@ export type Dependencies = {
     grantEncounterRewards: (player: Player, transactionId: string, xp: number, gold: number) -> Result,
     onRunChanged: (player: Player, snapshot: RunSnapshot) -> (),
     -- The run is over and the player is on the way back to Sanctuary.
-    onReturned: (player: Player) -> (),
+    onReturned: (player: Player, runId: string) -> (),
+    -- Where complete teams go first. Without it a run starts at once.
+    gather: ((players: { Player }) -> Result)?,
     -- For the log, once per reason. The reward is still owed and will be tried again.
     onGrantFailed: (player: Player, transactionId: string, reason: string) -> (),
     -- The answer after the last floor of the whole tower. Without it that floor ends like the last of any shorter run.
@@ -379,7 +381,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         if #run.members == 0 then
             world.closeArena(run.encounterId)
         end
-        deps.onReturned(player)
+        deps.onReturned(player, run.id)
     end
 
     -- The HUD keeps a win on screen until it has a time of return.
@@ -592,8 +594,9 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
 
     local service = {}
 
+    -- With a hall the power can wait: it is chosen there.
     local function isReady(player: Player): boolean
-        return deps.combat.GetCombatState(player) ~= nil and deps.getPower(player) ~= nil
+        return deps.combat.GetCombatState(player) ~= nil and (deps.gather ~= nil or deps.getPower(player) ~= nil)
     end
 
     local function start(players: { Player }): Result
@@ -655,8 +658,12 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 teams.onWaiting(player, how)
             end
         end,
-        start = start,
+        start = function(players: { Player }): Result
+            return if deps.gather then deps.gather(players) else start(players)
+        end,
     })
+    -- Begins a run on the first floor for players who are ready. For the hall.
+    service.Start = start
 
     -- "Solo" starts at once. "Duo", "Trio" and "Squad" wait in the Sanctuary until enough players chose the same, and
     -- "Cancel" stops waiting.

@@ -206,7 +206,7 @@ export type GearShop = {
     close: () -> (),
     focus: () -> (),
     inSettings: () -> boolean,
-    offer: (visible: boolean) -> (),
+    offer: (visible: boolean, hasShop: boolean) -> (),
     onPress: (act: () -> ()) -> (),
 }
 
@@ -217,7 +217,13 @@ export type CombatInput = {
 }
 
 -- TeamController's part. `pick` opens the screen with the ways to play, and is false where there is only one.
-export type Lobby = { offer: (visible: boolean) -> (), pick: (modeId: string?) -> boolean }
+-- Between two waves of Limitless it has the button for the shop.
+export type Lobby = {
+    offer: (visible: boolean) -> (),
+    pick: (modeId: string?) -> boolean,
+    onShop: (open: () -> ()) -> (),
+    setShopping: (isOpen: boolean) -> (),
+}
 
 function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Controller
     local self: any = {}
@@ -900,13 +906,25 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         return run ~= nil and UIState.betweenFloors(run.phase, run.returnsAt) and run.floor < UIState.LAST_FLOOR and gear ~= nil and gear.ready() and spoilsMayShow()
     end
 
+    -- "Lobby", or "Sanctuary" for the hall of the campaign. nil on a server without a lobby, where the Sanctuary is both.
+    local function isInRoom(name: string): boolean
+        return player:GetAttribute("Room") == name
+    end
+
+    -- Between two waves of Limitless the shop is open.
+    local function isWaveBreak(): boolean
+        local run = latestRun
+        return run ~= nil and run.floor == 0 and #run.enemies == 0 and player:GetAttribute("WaveBreak") == true
+            and gear ~= nil and gear.ready()
+    end
+
     -- When the player got their power. The panel shows that for a moment and never comes back.
     local boundAt: number? = nil
     local entryShown: string? = nil
     local function refreshEntry()
         local hasPower = latestState ~= nil and latestState.powerId ~= nil
         local since = if boundAt then os.clock() - boundAt else nil
-        local shown = SanctuaryLayout.entry(latestState ~= nil, hasPower, since, shopOpen or latestRun ~= nil)
+        local shown = SanctuaryLayout.entry(latestState ~= nil, hasPower, since, shopOpen or latestRun ~= nil or isInRoom("Lobby"))
         if shown == entryShown then
             return
         end
@@ -933,14 +951,18 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             )
         local powerChosen = latestState ~= nil and latestState.powerId ~= nil
         refreshEntry()
-        playButton.Visible = powerChosen and inSanctuary and not shopOpen and entryShown == nil
-        shopPlus.Visible = inSanctuary and not shopOpen
+        -- The lobby is for picking a way to play. The altar and the shop for Gold are in the campaign's hall, and its gate
+        -- is the way up, so there is no button for that.
+        local isLobby = isInRoom("Lobby")
+        playButton.Visible = (powerChosen or isLobby) and not isInRoom("Sanctuary") and inSanctuary and not shopOpen and entryShown == nil
+        shopPlus.Visible = inSanctuary and not shopOpen and not isLobby
         shopPlus.Active = shopPlus.Visible
         if gear then
-            gear.offer((inSanctuary or mayShopBetween()) and not shopOpen)
+            gear.offer((inSanctuary or mayShopBetween()) and not shopOpen, not isLobby)
         end
         if team then
-            team.offer(inSanctuary and powerChosen and not shopOpen)
+            team.offer(inSanctuary and (powerChosen or isLobby) and not shopOpen)
+            team.setShopping(shopOpen)
         end
     end
 
@@ -1033,7 +1055,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         Theme.hidePanelNow(reject)
         runPanel.Visible = false
         floorChip.Visible = true
-        floorLabel.Text = Theme.floorChipText(nil)
+        floorLabel.Text = if isInRoom("Lobby") then Theme.copy.lobby else Theme.floorChipText(nil)
         progress.Visible = true
         vitals.Visible = true
         clearEnemyBars()
@@ -1066,7 +1088,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local function setCombat()
         defeatScreen.hide()
         hideVictoryCinematic()
-        closeShop()
+        if not isWaveBreak() then
+            closeShop()
+        end
         actions.Visible = true
         enemyPanel.Visible = false
         flags.Visible = false
@@ -1397,7 +1421,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
 
     local function openShop()
         local between = mayShopBetween()
-        if shopOpen or (latestRun ~= nil and not between) then
+        if shopOpen or (latestRun ~= nil and not between and not isWaveBreak()) or isInRoom("Lobby") then
             return
         end
         shopOpen = true
@@ -1774,6 +1798,13 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
         end)
 
+        player:GetAttributeChangedSignal("Room"):Connect(function()
+            if latestRun == nil then
+                closeShop()
+                setSanctuary()
+            end
+        end)
+
         local network = ascend:FindFirstChild("Network")
         local receiveConnections: { [string]: boolean } = {}
         local function refreshSendRemotes(parent: Instance, fromNetwork: boolean)
@@ -1898,7 +1929,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
         end
         local function play()
-            if latestState == nil or latestState.powerId == nil or not mayPress() or (team and team.pick()) then
+            if latestState == nil or isInRoom("Sanctuary") or (latestState.powerId == nil and not isInRoom("Lobby")) or not mayPress() or (team and team.pick()) then
                 return
             elseif startRunRemote then
                 startRunRemote:FireServer({ modeId = "Solo" })
@@ -1930,6 +1961,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end)
         if gear then
             gear.onPress(openShop)
+        end
+        if team then
+            team.onShop(openShop)
         end
         shopClose.Activated:Connect(function()
             closeShop()

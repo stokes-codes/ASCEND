@@ -24,14 +24,15 @@ local Layout = {
 		trimHeight = 0.4,
 		trimInset = 19.8,
 	}),
-	-- The Sanctuary with a wing on both sides, for the play copy. The hall in the middle keeps its measures and its roof.
+	-- The room to pick a way to play in, away from the tower. As large as the shell of Gemini's ART-11A.
 	-- shared/Modes says whose gate is where.
 	lobby = table.freeze({
 		width = 80,
+		depth = 40,
 		wallHeight = 20,
-		gateX = table.freeze({ -28, -14, 14, 28 }),
+		gateX = table.freeze({ -14, 14 }),
 		gateZ = -19,
-		columnZ = table.freeze({ -7, 7 }),
+		spawnPadOffset = table.freeze({ x = 0, y = 0.2, z = 10 }),
 		-- The shop stands against the east wall.
 		shop = table.freeze({ x = 37, z = 4 }),
 	}),

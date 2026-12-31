@@ -368,6 +368,7 @@ services.HttpService = {GenerateGUID = function()
     serial += 1
     return string.format("%036d", serial)
 end}
+local pad, lobbyPad = {CFrame = vector.zero}, {CFrame = vector.zero}
 local function loadTowerRuntime()
     local function setAttribute(self, name, value) self[name] = value end
     local Instance = {new = function() return {SetAttribute = setAttribute} end}
@@ -375,7 +376,8 @@ local function loadTowerRuntime()
     local Random = {new = function() return {NextInteger = function() return 4 end} end}
     local task = {delay = function(_, fn) fn() end}
     local greybox = {
-        createSanctuary = function() return "pad" end,
+        createSanctuary = function() return pad end,
+        createLobby = function() return lobbyPad end,
         createArena = function(origin)
             return {spawnPoints = {origin}, entrance = origin, model = {Destroy = function() end, SetAttribute = setAttribute}}
         end,
@@ -386,7 +388,7 @@ local function loadTowerRuntime()
         -- Floors 2 to 5 are off, so nothing builds their rooms here.
         if path == "./GateBuilder" then return {create = function() error("Slice 0 opened a gate") end} end
         if path == "./RoomBuilder" then return {create = function() error("Slice 0 opened a later floor") end} end
-        for _, name in {"TowerService", "Climb", "Foes", "Gates", "Tuning"} do
+        for _, name in {"TowerService", "Hall", "Climb", "Foes", "Gates", "Tuning"} do
             if path == "../" .. name then return import("../../Tower/" .. name) end
         end
         return import(path)
@@ -511,7 +513,7 @@ for i, name in {"Enemies", "Combat", "Tower", "SkipReturn", "PlayerSpawn"} do as
 local loads = {}
 local function track(p)
     p.LoadCharacterAsync = function()
-        assert(p.RespawnLocation == "pad")
+        assert(p.RespawnLocation == pad or p.RespawnLocation == lobbyPad)
         loads[p] = (loads[p] or 0) + 1
     end
 end
@@ -523,7 +525,7 @@ assert(not pcall(stack.components[4].start) and not pcall(stack.components[5].st
 assert(loads[alice] == 1 and loads[bob] == 1)
 local late = player()
 track(late)
-late.RespawnLocation = "pad"
+late.RespawnLocation = pad
 players.PlayerAdded.fire(late)
 players.PlayerAdded.fire(late)
 assert(loads[late] == 1)
@@ -532,7 +534,7 @@ late.Parent = nil
 players.PlayerAdded.fire(late)
 assert(loads[late] == 1 and not stack.combat.service.GetCombatState(late))
 for _, p in {alice, bob} do
-    assert(p.RespawnLocation == "pad")
+    assert(p.RespawnLocation == pad)
     assert(stack.combat.service.GetCombatState(p))
     assert(stack.tower.BeginRun(p, "Solo").ok)
 end
@@ -699,7 +701,7 @@ pending.Parent = nil
 assert(coroutine.resume(loadThread) and coroutine.status(loadThread) == "dead")
 assert(calls == 1 and not stack.combat.service.GetCombatState(pending))
 local rejoined = player()
-rejoined.RespawnLocation = "pad"
+rejoined.RespawnLocation = pad
 track(rejoined)
 players.PlayerAdded.fire(rejoined)
 assert(loads[rejoined] == 1 and stack.combat.service.GetCombatState(rejoined))
@@ -848,7 +850,7 @@ do
     players.GetPlayers = function() return {hero} end
     track(hero)
     profiles[hero] = {level = 21, xp = 0, gold = 0}
-    local spawned, cleared, alive = {}, {}, {}
+    local spawned, cleared, alive, kept = {}, {}, {}, {}
     local plain = enemyWorld.create
     enemyWorld.create = function(callbacks)
         local world = plain(callbacks)
@@ -858,7 +860,7 @@ do
         world.teams = {spawn = function(encounterId, floor, _seed, how)
             table.insert(spawned, {id = encounterId, floor = floor, how = how})
             return {ok = true}
-        end}
+        end, withdraw = function(id) kept[id] = true end, giveBack = function(id) kept[id] = nil end}
         return world
     end
     -- The loop for teammates' health sleeps for good here.
@@ -871,6 +873,10 @@ do
     full.CombatAction, full.ActionRejected, full.Revive = remote("CombatAction"), remote("ActionRejected"), remote("Revive")
     full.network = {SetAttribute = function() end}
     full.getLevel = function(p) return profiles[p].level end
+    full.grantEncounterRewards = function(p, id, xp, gold)
+        table.insert(grants, {p, id, xp, gold})
+        return {ok = true}
+    end
     local both = TowerWiring.create(full)
     Lifecycle.boot(both.components)
     local sent = full.RunChanged.messages
@@ -880,7 +886,7 @@ do
     local run = lastRun()
     assert(run.floor == 0 and run.phase == "Combat" and #run.runId == 36 and run.encounterId == "Limitless:" .. run.runId)
     assert(#arenas == 1 and arenas[1].EncounterId == run.encounterId and arenas[1].Room == 0 and #arenas[1].Foes > 0 and stoodAt)
-    assert(hero.Wave == 1 and hero.WaveAt == now + 4 and not hero.RunId, "a paid revive could be offered")
+    assert(hero.Wave == 1 and hero.WaveAt == now + 4 and hero.RunId == run.runId and hero.Fallen == false, "no revive could be offered")
     assert(both.isInRun(hero) and not both.isShopOpen(hero) and both.floorOf(hero) == 1)
     for _, mode in {"Solo", "Duo", "Limitless"} do
         assert(both.tower.BeginRun(hero, mode).reason == "Conflict", mode)
@@ -899,7 +905,8 @@ do
     heartbeat.fire()
     local hurt = both.combat.service.GetCombatState(hero).health
     hooks.onCleared(wave.id)
-    assert(cleared[wave.id] and hero.WaveCleared == 1 and hero.Wave == 2 and hero.WaveAt == now + 5)
+    assert(cleared[wave.id] and hero.WaveCleared == 1 and hero.Wave == 2 and hero.WaveAt == now + 5 and not hero.WaveBreak)
+    assert(#grants == paidBefore + 1 and grants[#grants][3] == 0 and grants[#grants][4] == 10, "a wave pays Gold")
     assert(both.combat.service.GetCombatState(hero).health > hurt, "no health back")
     assert(both.publishRun(hero))
     local before = loads[hero]
@@ -908,12 +915,27 @@ do
     hooks.hitPlayer(hero, 1e6, "enemy1")
     now += 0.5
     heartbeat.fire()
-    assert(lastRun().phase == "Defeat" and not lastRun().returnsAt and not hero.Wave and not hero.WaveResult)
+    assert(lastRun().phase == "Defeat" and lastRun().returnsAt == now + 15 and hero.Fallen and not hero.Wave and not hero.WaveResult)
+    -- Getting up again goes on with the same run.
+    local lost = lastRun().runId
+    now += 3
+    full.Revive.OnServerEvent.fire(hero)
+    heartbeat.fire()
+    assert(not hero.Fallen and hero.RunId == lost and hero.Wave == 2 and lastRun().phase == "Combat", "the revive did nothing")
+    now += 5
+    heartbeat.fire()
+    hooks.hitPlayer(hero, 1e6, "enemy1")
+    now += 0.5
+    heartbeat.fire()
+    assert(hero.Fallen)
+    before = loads[hero]
+    now += 15.1
+    heartbeat.fire()
     now += 2.1
     heartbeat.fire()
     assert(loads[hero] == before + 1 and not both.isInRun(hero) and both.isShopOpen(hero) and not arenas[1].isOpen)
     assert(string.find(hero.WaveResult, "^" .. run.runId .. "|1|%d+|%d+$"), hero.WaveResult)
-    assert(#grants == paidBefore and not both.publishRun(hero))
+    assert(#grants == paidBefore + 1 and not both.publishRun(hero))
     -- Two together: one arena, a wave for each, and the enemies of the fallen one leave.
     do
         local friend = player()
@@ -953,6 +975,8 @@ do
         hooks.hitPlayer(hero, 1e6, "enemy1")
         now += 0.5
         heartbeat.fire()
+        now += 15.1
+        heartbeat.fire()
         now += 2.1
         heartbeat.fire()
         assert(not both.isInRun(hero) and not hero.RunId and not arenas[2].isOpen)
@@ -962,7 +986,20 @@ do
     -- The tower after it. The HUD must not take its messages for old ones.
     hero.Character.IsDescendantOf = function() return true end
     hero.Character.PivotTo = function() end
-    assert(both.tower.BeginRun(hero, "Solo").ok and lastRun().floor == 1 and hero.RunId == lastRun().runId)
+    local body = hero.Character:FindFirstChild("HumanoidRootPart")
+    body.Position = vector.zero
+    assert(hero.Room == "Lobby" and hero.RespawnLocation == lobbyPad)
+    assert(both.tower.BeginRun(hero, "Solo").ok and hero.Room == "Sanctuary" and both.isInHall(hero) and not both.isInRun(hero))
+    assert(hero.RespawnLocation == pad)
+    heartbeat.fire()
+    assert(not both.isInRun(hero), "climbs without the gate")
+    assert(both.tower.BeginRun(hero, "Limitless").reason == "Conflict", "Limitless begins from the hall")
+    assert(both.tower.BeginRun(hero, "Cancel").ok and hero.Room == "Lobby" and not both.isInHall(hero))
+    now += 1
+    assert(both.tower.BeginRun(hero, "Solo").ok)
+    body.Position = vector.create(0, 103.5, -18)
+    heartbeat.fire()
+    assert(both.isInRun(hero) and lastRun().floor == 1 and hero.RunId == lastRun().runId)
     local seen, count = 0, 0
     for _, message in sent do
         if message.owner == hero then
