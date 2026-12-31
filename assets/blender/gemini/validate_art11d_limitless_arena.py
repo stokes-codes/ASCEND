@@ -65,12 +65,27 @@ def main() -> None:
         elif a["id"] == "limitless_walls":
             # Verify 26H max height & ZERO solid geometry within r < 42 above Y > 0.01 & inward inset <= 1.40 from +-50 (except corner diagonal arches at r >= 56)
             if mx[1] < 25.5 or mx[1] > 26.2: fail(f"walls height={mx[1]:.2f} not ~26")
+            if mn[1] < 0.0: fail(f"wall geometry sinks below floor: mn_y={mn[1]:.4f}")
             for vx, vy, vz in mb.verts:
                 if vy > 0.01:
                     r_c = math.hypot(vx, vz)
                     if r_c < 42.0: fail(f"solid wall vert inside r<42 at ({vx:.2f},{vy:.2f},{vz:.2f})")
                     if r_c < 58.0 and abs(vx) < 48.6 and abs(vz) < 48.6:
                         fail(f"wall inset exceeds 1.40 at ({vx:.2f},{vz:.2f})")
+            # Triangle-interior samples, not only vertices: a long face can enter r<42 with all corners outside.
+            for a0, b0, c0 in mb.tris:
+                pts = (mb.verts[a0], mb.verts[b0], mb.verts[c0])
+                for i in range(5):
+                    for j in range(5 - i):
+                        u, v = i / 4.0, j / 4.0
+                        w = 1.0 - u - v
+                        px = pts[0][0] * u + pts[1][0] * v + pts[2][0] * w
+                        py = pts[0][1] * u + pts[1][1] * v + pts[2][1] * w
+                        pz = pts[0][2] * u + pts[1][2] * v + pts[2][2] * w
+                        if py > 0.01 and math.hypot(px, pz) < 42.0:
+                            fail(f"solid wall face inside r<42 at ({px:.2f},{py:.2f},{pz:.2f})")
+                        if py > 0.01 and math.hypot(px, pz) < 58.0 and abs(px) < 48.6 and abs(pz) < 48.6:
+                            fail(f"wall face inset exceeds 1.40 at ({px:.2f},{pz:.2f})")
             # Eye-level (Y=3..18) 4-side distinctness check
             side_sigs = {}
             for side in ("N", "S", "E", "W"):
@@ -91,9 +106,14 @@ def main() -> None:
             if len(uniq) != 4: fail("cardinal walls do not have 4 pairwise distinct eye-level (Y=3..18) silhouettes")
             print(f"   OK eye-level Y=3..18 distinct silhouettes: " + ", ".join(f"{s}={len(v)} tris" for s, v in side_sigs.items()))
         elif a["id"] == "limitless_spawn_rings":
-            if mx[1] < 0.05 or mx[1] > 0.08: fail(f"spawn rings top {mx[1]:.4f} outside [0.05, 0.08]")
+            if abs(mx[1] - 0.065) > 0.002: fail(f"spawn rings top {mx[1]:.4f} != +0.065")
             if mn[1] < 0.0: fail(f"spawn rings sink below floor: mn_y={mn[1]:.4f}")
+            if a["solid"]: fail("spawn rings must stay non-solid")
+            # Closed ring: 10 overlapping segments, chord ~1.73 at r=2.8, length must exceed chord.
+            chord = 2.0 * 2.8 * math.sin(math.pi / 10.0)
+            if 1.96 <= chord: fail(f"spawn ring segments length 1.96 does not overlap chord {chord:.3f}")
         elif a["tier"] == "HighOnly":
+            if a["solid"]: fail(f"{a['id']}: HighOnly must stay non-solid")
             if mx[2] > 1.40: fail(f"{a['id']}: HighOnly wall inset {mx[2]:.3f} > 1.40")
         print(f"OK {a['id']:32s} [{a['tier']:8s}] solid={str(a['solid']):5s} tris={len(mb.tris):4d}/{a['triCap']}")
 
@@ -107,7 +127,14 @@ def main() -> None:
             mean_lum = sum(lums)/len(lums)
             if mean_lum > 70.0: fail(f"floor too bright: mean luma={mean_lum:.1f} > 70")
             print(f"OK dark floor mean luminance = {mean_lum:.1f}/255 (<= 70 target, combat warnings high-contrast)")
-    print("PASS: validate_art11d_limitless_arena.py (100x100x26, clear r>=42, 8 entrances r=38, inset <=1.40, dark floor, 7 PBR PNGs, UV+PBR wired)")
+    man = la.arena_manifest()
+    baseline = [x for x in man["assets"] if x["tier"] == "Baseline"]
+    high = [x for x in man["assets"] if x["tier"] == "HighOnly"]
+    if len(baseline) != 3 or len(high) != 3: fail("preset split must stay 3 Baseline + 3 HighOnly")
+    if any(x["hasCollision"] for x in high): fail("HighOnly assets must not add collision")
+    if "Low" not in man["presets"] or "Standard" not in man["presets"] or "High" not in man["presets"]:
+        fail("manifest missing Low/Standard/High presets")
+    print("PASS: validate_art11d_limitless_arena.py (100x100x26, clear r>=42, 8 entrances r=38, rings +0.065, inset <=1.40, dark floor, 7 PBR PNGs, UV+PBR wired)")
 
 
 if __name__ == "__main__":

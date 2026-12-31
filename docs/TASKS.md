@@ -14,6 +14,7 @@
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
+| ART-11D | Interim Art Director | In review | LIMITLESS arena V5 stacked on #200; offline contracts pass; Claude 5.3.1 and Studio remain |
 
 Owner approves each milestone.
 
@@ -369,6 +370,10 @@ budget measurement, tell readability with bloom reduced. Open owner picks remain
 (`marker` default, `hooded` optional). Stalker look plates are welded to the
 animated limbs and tagged with `LookLimb` so G01 death collapse can follow them.
 `StalkerAnimator.fall()` uses `LookLimb` to keep the plates on their limbs (#63).
+
+## ART-11D — LIMITLESS arena interim V5
+
+Stacked on Gemini PR #200 V4 `82e7e88`. Spawn rings now overlap into closed non-solid rings with top `Y=+0.065`. East chains, west orrery joints, south bells, and north floor contact were tightened without changing the four landmark identities or HighOnly kit. Offline `python3 tests/check_art11d.py` is the contract check. Blender 5.2.6 export/render was run locally. Claude 5.3.1 re-check and Roblox Studio remain open. No merge, upload, or `.luau` change.
 
 ### G01 follow-up after #53
 

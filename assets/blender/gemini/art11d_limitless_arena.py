@@ -179,20 +179,20 @@ def build_limitless_walls() -> MeshBuilder:
     # 1. NORTH (Z = -50): SHATTERED RIFT GATE (continuous floor-to-top tapered zig-zag fault cracks, zero floating bars)
     for sgn in (-1.0, 1.0):
         # Continuous splayed jambs grounded at Y=0.0 joining upper jagged spire
-        m.seg_wall_z(sgn * 6.0, 0.0, sgn * 6.8, 12.2, -49.45, 1.05, 2.2, 1.7, ext=0.1, mat_idx=1)
-        m.seg_wall_z(sgn * 6.8, 12.2, sgn * 5.8, 17.8, -49.45, 1.05, 1.7, 0.55, ext=0.25, mat_idx=0)
+        m.seg_wall_z(sgn * 6.0, 0.55, sgn * 6.8, 12.2, -49.45, 1.05, 2.2, 1.7, ext=0.12, mat_idx=1)
+        m.seg_wall_z(sgn * 6.8, 12.2, sgn * 5.8, 17.8, -49.45, 1.05, 1.7, 0.55, ext=0.28, mat_idx=0)
         # Flanking continuous zig-zag fault scar grounded at Y=0.0 up to Y=18.2
-        m.seg_wall_z(sgn * 18.0, 0.0, sgn * 20.6, 6.4, -49.52, 0.85, 1.45, 0.95, ext=0.15, mat_idx=1)
-        m.seg_wall_z(sgn * 20.6, 6.4, sgn * 17.6, 12.6, -49.52, 0.80, 0.95, 0.65, ext=0.22, mat_idx=2)
-        m.seg_wall_z(sgn * 17.6, 12.6, sgn * 19.8, 18.2, -49.52, 0.78, 0.65, 0.32, ext=0.22, mat_idx=1)
+        m.seg_wall_z(sgn * 18.0, 0.55, sgn * 20.6, 6.4, -49.52, 0.85, 1.45, 0.95, ext=0.22, mat_idx=1)
+        m.seg_wall_z(sgn * 20.6, 6.4, sgn * 17.6, 12.6, -49.52, 0.80, 0.95, 0.65, ext=0.36, mat_idx=2)
+        m.seg_wall_z(sgn * 17.6, 12.6, sgn * 19.8, 18.2, -49.52, 0.78, 0.65, 0.32, ext=0.36, mat_idx=1)
         # Grounded outer buttress + inset glowing seam (flush on buttress)
         m.box((sgn * 30.5, 9.5, -49.52), (2.5, 19.0, 0.92), taper_top=(0.58, 0.92), mat_idx=0)
         m.box((sgn * 30.5, 8.6, -49.04), (0.46, 15.2, 0.24), mat_idx=2)
     # Central unbroken 4-segment tapered crimson fault rift grounded at Y=0.0..20.0
-    m.seg_wall_z(0.0, 0.0, -1.1, 4.8, -49.54, 0.72, 1.05, 0.78, ext=0.05, mat_idx=2)
-    m.seg_wall_z(-1.1, 4.8, 1.0, 10.2, -49.54, 0.72, 0.78, 0.56, ext=0.24, mat_idx=2)
-    m.seg_wall_z(1.0, 10.2, -0.9, 15.2, -49.54, 0.72, 0.56, 0.42, ext=0.24, mat_idx=2)
-    m.seg_wall_z(-0.9, 15.2, 0.2, 20.0, -49.54, 0.72, 0.42, 0.24, ext=0.20, mat_idx=2)
+    m.seg_wall_z(0.0, 0.55, -1.1, 4.8, -49.54, 0.72, 1.05, 0.78, ext=0.12, mat_idx=2)
+    m.seg_wall_z(-1.1, 4.8, 1.0, 10.2, -49.54, 0.72, 0.78, 0.56, ext=0.32, mat_idx=2)
+    m.seg_wall_z(1.0, 10.2, -0.9, 15.2, -49.54, 0.72, 0.56, 0.42, ext=0.32, mat_idx=2)
+    m.seg_wall_z(-0.9, 15.2, 0.2, 20.0, -49.54, 0.72, 0.42, 0.24, ext=0.28, mat_idx=2)
 
     # 2. SOUTH (Z = +50): SUNKEN BELL-VAULT GATE (roof beams meet tightly at apex & rest squarely on posts)
     for sx in (-6.0, 6.0):
@@ -213,8 +213,8 @@ def build_limitless_walls() -> MeshBuilder:
         m.box((bx + 3.0, 8.0, 49.48), (1.3, 16.0, 0.98), mat_idx=0)
         m.box((bx, 15.8, 49.48), (7.6, 1.3, 0.98), mat_idx=1)
         m.box((bx, 13.7, 49.55), (0.50, 4.2, 0.55), mat_idx=1)  # unbroken hanger Y=11.6..15.8
-        m.box((bx, 9.8, 49.52), (3.4, 4.4, 0.85), taper_top=(0.54, 0.72), mat_idx=1)
-        m.box((bx, 7.6, 49.52), (3.9, 0.55, 0.92), mat_idx=2)
+        m.box((bx, 9.6, 49.50), (4.15, 5.15, 0.92), taper_top=(0.50, 0.70), mat_idx=1)
+        m.box((bx, 7.15, 49.48), (4.55, 0.62, 0.98), mat_idx=2)
     m.box((0.0, 22.9, 50.8), (7.2, 5.8, 2.4), taper_top=(0.82, 0.85), mat_idx=0)
 
     # 3. EAST (X = +50): CHAINED PORTCULLIS GATE (continuous linked chains anchored to wall brackets at both ends!)
@@ -234,13 +234,13 @@ def build_limitless_walls() -> MeshBuilder:
         m.box((49.42, 17.4, sgn * 31.0), (1.05, 2.0, 2.2), mat_idx=1)
         m.box((49.42, 2.2, sgn * 9.0), (1.05, 4.4, 2.0), mat_idx=1)
         # Continuous core chain spine + overlapping alternating perpendicular forged link collars
-        m.seg_wall_x(sgn * 31.0, 17.4, sgn * 9.0, 4.0, 49.48, 0.48, 0.68, 0.68, ext=0.25, mat_idx=0)
-        for i in range(9):
-            t = i / 8.0
+        m.seg_wall_x(sgn * 31.0, 17.4, sgn * 9.0, 4.0, 49.48, 0.48, 0.78, 0.78, ext=0.35, mat_idx=0)
+        for i in range(18):
+            t = i / 17.0
             cz = sgn * (31.0 - t * 22.0)
             cy = 17.4 - t * 13.4
-            sz_y, sz_z = (1.15, 2.2) if i % 2 == 0 else (1.55, 1.65)
-            m.box((49.42, cy, cz), (0.76, sz_y, sz_z), rot=(sgn * 0.54, 0.0, 0.0), mat_idx=2 if i == 4 else 1)
+            sz_y, sz_z = (1.55, 2.55) if i % 2 == 0 else (2.05, 2.05)
+            m.box((49.42, cy, cz), (0.78, sz_y, sz_z), rot=(sgn * 0.54, 0.0, 0.0), mat_idx=2 if i == 9 else 1)
     m.box((50.8, 23.0, 0.0), (2.4, 6.0, 3.8), taper_top=(0.45, 0.35), mat_idx=1)
 
     # 4. WEST (X = -50): FRACTURED ORRERY GATE (closed 16-seg overlapping ring w/ 1 deliberate break + grounded plinth!)
@@ -256,7 +256,7 @@ def build_limitless_walls() -> MeshBuilder:
         a1 = (i + 1) * (2.0 * math.pi / segs)
         z0, y0 = ring_r * math.cos(a0), 10.5 + ring_r * math.sin(a0)
         z1, y1 = ring_r * math.cos(a1), 10.5 + ring_r * math.sin(a1)
-        m.seg_wall_x(z0, y0, z1, y1, -49.46, 0.92, 0.96, 0.96, ext=0.32, mat_idx=2 if i % 4 == 0 else 1)
+        m.seg_wall_x(z0, y0, z1, y1, -49.46, 0.92, 1.08, 1.08, ext=0.58, mat_idx=2 if i % 4 == 0 else 1)
     # Connected diagonal meridian bar spanning across ring interior (ends anchored into ring rim)
     m.seg_wall_x(-5.4, 5.8, 5.4, 15.2, -49.54, 0.64, 0.72, 0.72, ext=0.35, mat_idx=0)
     # Twin flanking diamond plumb-bobs anchored continuously from wall top bracket (Y=18.2) down to diamond
@@ -294,8 +294,8 @@ def build_spawn_rings() -> MeshBuilder:
             a0 = s * (2.0 * math.pi / segs)
             px = cx + 2.8 * math.cos(a0)
             pz = cz + 2.8 * math.sin(a0)
-            # Raised above floor: Y = +0.005..+0.065 (top +0.065 inside Claude's +0.05..+0.08 spec, zero Z-fighting!)
-            m.box((px, 0.035, pz), (1.65, 0.06, 0.34), rot=(0.0, -a0 + math.pi * 0.5, 0.0), mat_idx=2)
+            # Raised above floor: Y = +0.005..+0.065 (top +0.065). Segment length overlaps the chord so the ring reads closed.
+            m.box((px, 0.035, pz), (1.96, 0.06, 0.38), rot=(0.0, -a0 + math.pi * 0.5, 0.0), mat_idx=2)
     return m
 
 
@@ -330,7 +330,7 @@ def build_high_broken_crown() -> MeshBuilder:
 
 ASSETS: list[dict[str, Any]] = [
     {"id": "limitless_floor", "tier": "Baseline", "solid": True, "builder": build_limitless_floor, "triCap": 32},
-    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 2800},
+    {"id": "limitless_walls", "tier": "Baseline", "solid": True, "builder": build_limitless_walls, "triCap": 3200},
     {"id": "limitless_spawn_rings", "tier": "Baseline", "solid": False, "builder": build_spawn_rings, "triCap": 1400},
     {"id": "limitless_high_wall_relief", "tier": "HighOnly", "solid": False, "builder": build_high_wall_relief, "triCap": 120},
     {"id": "limitless_high_sconce_brazier", "tier": "HighOnly", "solid": False, "builder": build_high_sconce_brazier, "triCap": 80},
