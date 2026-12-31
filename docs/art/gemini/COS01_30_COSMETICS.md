@@ -2,7 +2,7 @@
 
 - **Author:** ASCEND Gemini (`VFX-01` / Lead ART Production)
 - **Owner Request:** Issue #7 `#8240055042`
-- **Status:** `OFFLINE_PASS_UNTESTED_IN_BLENDER` (pure-Python generator + validator verified; not yet executed in Blender 5.3.1 or Roblox Studio)
+- **Status:** `OFFLINE_PASS_UNTESTED_IN_BLENDER` (V1.1 — box-projected UVs + wired/packed procedural PBR nodes + shared brushed-trim roughness map added; pure-Python verified, not yet executed in Blender 5.3.1 or Roblox Studio)
 - **Tower Cap:** Strictly F1–F100 (`#8231791205`; zero F101+ concepts or assets)
 - **Generator:** `assets/blender/gemini/cos01_30_cosmetics.py`
 - **Validator:** `assets/blender/gemini/validate_cos01_30_cosmetics.py`
@@ -100,8 +100,9 @@
 ```bash
 python3 assets/blender/gemini/validate_cos01_30_cosmetics.py
 ```
-Result:
-- `PASS: validate_cos01_30_cosmetics.py (30/30 distinct cosmetics, 0 stats, 0 hitbox changes, 0 degens, 0 inside-out, 10 RGBA PNGs)`
+Result (V1.1):
+- `PASS: validate_cos01_30_cosmetics.py (30/30 distinct cosmetics, 0 stats, 0 hitbox changes, 0 degens, 0 inside-out, 10 VFX RGBA PNGs, 41 PBR PNGs, UV+PBR wired)`
+- Box-projected UVs (`scale = 0.6`), wired `ShaderNodeTexImage` nodes (`sRGB` albedo / `Non-Color` roughness) for `body` + shared `cos01_brushed_trim_roughness.png` for `trim` (`Metallic = 0.82`), and `bpy.ops.file.pack_all()` before `.blend`/`.glb` export.
 - AST check: no `use_auto_smooth` or `recalc_face_normals`.
 - Deprecated hex check: no `#EBC86E` or `#F5C542`.
 - Every 3D shell verified positive signed volume and non-degenerate triangles (`area > 1e-7`).

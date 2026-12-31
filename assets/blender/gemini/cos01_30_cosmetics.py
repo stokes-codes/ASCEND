@@ -545,6 +545,145 @@ def _hex_rgba(h: str) -> tuple[float, float, float, float]:
     return (lin(s[0]), lin(s[1]), lin(s[2]), 1.0)
 
 
+def _encode_png_gray(w: int, h: int, rows: Sequence[bytes]) -> bytes:
+    ch = lambda ct, d: struct.pack(">I", len(d)) + ct + d + struct.pack(">I", zlib.crc32(ct + d) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 0, 0, 0, 0)) + ch(b"IDAT", zlib.compress(b"".join(b"\x00" + r for r in rows), 6)) + ch(b"IEND", b"")
+
+
+def _encode_png_rgb(w: int, h: int, rows: Sequence[bytes]) -> bytes:
+    ch = lambda ct, d: struct.pack(">I", len(d)) + ct + d + struct.pack(">I", zlib.crc32(ct + d) & 0xFFFFFFFF)
+    return b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(b"".join(b"\x00" + r for r in rows), 6)) + ch(b"IEND", b"")
+
+
+def _pbr_hash2(x: int, y: int, seed: int) -> float:
+    n = (x * 374761393 + y * 668265263 + seed * 1442695041) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFFFF) / float(0xFFFFFF)
+
+
+def _pbr_tile_noise(u: float, v: float, period: int, seed: int) -> float:
+    gx, gy = u * period, v * period
+    x0, y0 = int(math.floor(gx)), int(math.floor(gy))
+    fx, fy = gx - x0, gy - y0
+    sx, sy = fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy)
+    x1, y1 = (x0 + 1) % period, (y0 + 1) % period
+    x0, y0 = x0 % period, y0 % period
+    return (
+        (_pbr_hash2(x0, y0, seed) * (1.0 - sx) + _pbr_hash2(x1, y0, seed) * sx) * (1.0 - sy)
+        + (_pbr_hash2(x0, y1, seed) * (1.0 - sx) + _pbr_hash2(x1, y1, seed) * sx) * sy
+    )
+
+
+def generate_mesh_pbr_pngs(size: int = 256, seed: int = 2026) -> dict[str, bytes]:
+    """Generate 41 seamless 256x256 PBR PNGs for the 20 3D cosmetics (20 albedo, 20 roughness, 1 trim roughness)."""
+    out: dict[str, bytes] = {}
+    # Shared brushed-metal trim roughness (directional streaks + subtle bevel highlight)
+    tr_rows: list[bytes] = []
+    for y in range(size):
+        v = y / float(size)
+        ev = min(v, 1.0 - v)
+        row = bytearray(size)
+        for x in range(size):
+            u = x / float(size)
+            ed = min(ev, min(u, 1.0 - u))
+            edge_hl = max(0.0, 1.0 - ed / 0.16) ** 2
+            streak = (_pbr_tile_noise(u, v, 4, seed + 11) * 0.35 + _pbr_tile_noise(u, v * 8.0, 8, seed + 29) * 0.65) - 0.5
+            row[x] = _clamp_u8(max(0.08, min(0.85, 0.30 + streak * 0.14 - edge_hl * 0.11)) * 255.0)
+        tr_rows.append(bytes(row))
+    out["cos01_brushed_trim_roughness.png"] = _encode_png_gray(size, size, tr_rows)
+
+    for spec in COSMETICS:
+        if spec.mesh_builder is None:
+            continue
+        br, bg, bb = hex_to_rgb(spec.colors[0])
+        tr, tg, tb = hex_to_rgb(spec.colors[1])
+        s_seed = seed + sum(ord(c) for c in spec.cosmetic_id) * 17
+        g_n = 32
+        macro = [[_pbr_tile_noise(ix / g_n, iy / g_n, 4, s_seed) * 0.62 + _pbr_tile_noise(ix / g_n, iy / g_n, 8, s_seed + 19) * 0.38 for ix in range(g_n)] for iy in range(g_n)]
+        alb_rows: list[bytes] = []
+        rgh_rows: list[bytes] = []
+        is_marble = spec.cosmetic_id == "skin_armor_regent_marble"
+        for y in range(size):
+            v = y / float(size)
+            iy0 = int(v * g_n) % g_n
+            iy1 = (iy0 + 1) % g_n
+            ty = (v * g_n) - int(v * g_n)
+            arow = bytearray(size * 3)
+            rrow = bytearray(size)
+            for x in range(size):
+                u = x / float(size)
+                ix0 = int(u * g_n) % g_n
+                ix1 = (ix0 + 1) % g_n
+                tx = (u * g_n) - int(u * g_n)
+                n = (macro[iy0][ix0] * (1.0 - tx) + macro[iy0][ix1] * tx) * (1.0 - ty) + (macro[iy1][ix0] * (1.0 - tx) + macro[iy1][ix1] * tx) * ty
+                if spec.category == "cape":
+                    # Fine woven dark-fantasy twill fabric
+                    twill = math.sin(2.0 * math.pi * (u * 24.0 + v * 24.0)) * 0.5 + 0.5
+                    weave = math.sin(2.0 * math.pi * (u * 24.0 - v * 24.0)) * 0.5 + 0.5
+                    f_mod = 0.86 + 0.16 * n + 0.08 * (twill * 0.6 + weave * 0.4 - 0.5)
+                    r, g, b = br * f_mod, bg * f_mod, bb * f_mod
+                    rough = 0.78 + (n - 0.5) * 0.16 + (twill - 0.5) * 0.08
+                elif spec.category in ("halo", "sword_skin"):
+                    # Hammered / brushed dark metal grain
+                    brush = math.sin(2.0 * math.pi * (u * 12.0 + n * 1.4)) * 0.5 + 0.5
+                    edge_d = min(u, 1.0 - u, v, 1.0 - v)
+                    hl = max(0.0, 1.0 - edge_d / 0.14) ** 2
+                    f_mod = 0.84 + 0.22 * n + 0.07 * (brush - 0.5)
+                    r, g, b = br * f_mod + hl * 16.0, bg * f_mod + hl * 16.0, bb * f_mod + hl * 16.0
+                    rough = 0.34 + (n - 0.5) * 0.18 + (brush - 0.5) * 0.08 - hl * 0.10
+                else:
+                    # Forged armor plate with crisp seam bevels (+ sparse veins for Regent Marble)
+                    bu, bv = (u * 2.0) % 1.0, (v * 2.0) % 1.0
+                    edge_d = min(bu, 1.0 - bu, bv, 1.0 - bv)
+                    hl = max(0.0, 1.0 - edge_d / 0.14) ** 2
+                    seam = 1.0 if edge_d < 0.025 else 0.0
+                    f_mod = 0.88 + 0.20 * n - seam * 0.18
+                    r, g, b = br * f_mod + hl * 14.0, bg * f_mod + hl * 14.0, bb * f_mod + hl * 14.0
+                    rough = 0.44 + (n - 0.5) * 0.18 + seam * 0.20 - hl * 0.10
+                    if is_marble and seam == 0.0:
+                        warp = math.sin(2.0 * math.pi * (u * 2.0 + v * 1.0 + n * 0.85))
+                        if abs(warp) < 0.085:
+                            vt = (1.0 - abs(warp) / 0.085) ** 1.5
+                            r += (tr - r) * vt * 0.7
+                            g += (tg - g) * vt * 0.7
+                            b += (tb - b) * vt * 0.7
+                            rough -= vt * 0.12
+                i3 = x * 3
+                arow[i3] = _clamp_u8(r)
+                arow[i3 + 1] = _clamp_u8(g)
+                arow[i3 + 2] = _clamp_u8(b)
+                rrow[x] = _clamp_u8(max(0.08, min(0.95, rough)) * 255.0)
+            alb_rows.append(bytes(arow))
+            rgh_rows.append(bytes(rrow))
+        out[f"{spec.cosmetic_id}_body_albedo.png"] = _encode_png_rgb(size, size, alb_rows)
+        out[f"{spec.cosmetic_id}_body_roughness.png"] = _encode_png_gray(size, size, rgh_rows)
+    return out
+
+
+def _assign_box_uvs(bm: Any, scale: float = 0.6) -> None:
+    """Deterministic tri-planar box-projected UVs based on dominant face normal axis."""
+    uv_layer = bm.loops.layers.uv.verify()
+    for face in bm.faces:
+        nx, ny, nz = abs(face.normal.x), abs(face.normal.y), abs(face.normal.z)
+        for loop in face.loops:
+            co = loop.vert.co
+            if nx >= ny and nx >= nz:
+                u, v = co.y * scale, co.z * scale
+            elif ny >= nx and ny >= nz:
+                u, v = co.x * scale, co.z * scale
+            else:
+                u, v = co.x * scale, co.y * scale
+            loop[uv_layer].uv = (u, v)
+
+
+def _wire_image_node(nt: Any, img_path: Path, colorspace: str) -> Any:
+    img = bpy.data.images.load(str(img_path), check_existing=True)
+    img.colorspace_settings.name = colorspace
+    node = nt.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    return node
+
+
 def _generate_blender(out_dir: Path) -> None:
     if not IN_BLENDER:
         raise RuntimeError("Blender required for .blend/.glb export")
@@ -552,16 +691,30 @@ def _generate_blender(out_dir: Path) -> None:
     tex_dir.mkdir(parents=True, exist_ok=True); exp_dir.mkdir(parents=True, exist_ok=True)
     for fn, data in generate_vfx_pngs().items():
         (tex_dir / fn).write_bytes(data)
+    for fn, data in generate_mesh_pbr_pngs(256).items():
+        (tex_dir / fn).write_bytes(data)
+    trim_rgh_path = tex_dir / "cos01_brushed_trim_roughness.png"
     for spec in COSMETICS:
         if spec.mesh_builder is None:
             continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         mats = []
+        body_alb = tex_dir / f"{spec.cosmetic_id}_body_albedo.png"
+        body_rgh = tex_dir / f"{spec.cosmetic_id}_body_roughness.png"
         for idx, (lbl, met, emit) in enumerate((("body", 0.22, 0.0), ("trim", 0.82, 0.0), ("accent", 0.0, 2.2))):
             m = bpy.data.materials.new(f"{spec.cosmetic_id}_{lbl}"); m.use_nodes = True
-            bs = m.node_tree.nodes.get("Principled BSDF")
+            nt = m.node_tree
+            bs = nt.nodes.get("Principled BSDF")
             bs.inputs["Base Color"].default_value = _hex_rgba(spec.colors[idx])
             bs.inputs["Metallic"].default_value = met
+            if idx == 0:
+                n_alb = _wire_image_node(nt, body_alb, "sRGB")
+                nt.links.new(n_alb.outputs["Color"], bs.inputs["Base Color"])
+                n_rgh = _wire_image_node(nt, body_rgh, "Non-Color")
+                nt.links.new(n_rgh.outputs["Color"], bs.inputs["Roughness"])
+            elif idx == 1:
+                n_tr = _wire_image_node(nt, trim_rgh_path, "Non-Color")
+                nt.links.new(n_tr.outputs["Color"], bs.inputs["Roughness"])
             if emit > 0.0:
                 bs.inputs["Emission Color"].default_value = _hex_rgba(spec.colors[idx])
                 bs.inputs["Emission Strength"].default_value = emit
@@ -577,10 +730,13 @@ def _generate_blender(out_dir: Path) -> None:
                     f = bm.faces.new((bv[a], bv[b], bv[c])); f.material_index = mi
                 except ValueError:
                     pass
-            bm.normal_update(); mesh = bpy.data.meshes.new(nm); bm.to_mesh(mesh); bm.free()
+            bm.normal_update()
+            _assign_box_uvs(bm, scale=0.6)
+            mesh = bpy.data.meshes.new(nm); bm.to_mesh(mesh); bm.free()
             for m in mats:
                 mesh.materials.append(m)
             o = bpy.data.objects.new(nm, mesh); col.objects.link(o); objs.append(o)
+        bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=str(exp_dir / f"{spec.cosmetic_id}.blend"))
         bpy.ops.object.select_all(action="DESELECT")
         for o in objs:
