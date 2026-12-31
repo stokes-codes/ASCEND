@@ -309,12 +309,12 @@ def _pyre_cape() -> MeshBuilder:
         drop_fn=lambda un: 0.94 + 0.38 * abs(math.cos(un * 3.1 - 0.3)),
         fold_amp=0.040, fold_freq=3.0, cols=8, rows=4, thickness=0.04, mat_idx=1,
     )
-    # 3 glowing jagged ember magma ribbons proudly OUTSIDE both cloak & cowl (+0.20 st past cowl!)
-    for ox, ln in ((-0.56, 2.72), (0.04, 3.04), (0.60, 2.66)):
+    # Optional polish per Claude #8243400071: 3 slim ember ribbons (half width) emerging cleanly UNDER copper cowl!
+    for ox, ln in ((-0.56, 1.72), (0.04, 2.02), (0.60, 1.66)):
         _add_folded_cloth(
-            m, width_top=0.28, width_bot=0.16, z_top=0.70, y_top=1.06, y_sweep=0.0, y_slope=0.22,
-            drop_fn=lambda un, l=ln: l - 0.16 * abs(un),
-            fold_amp=0.030, fold_freq=1.5, cols=3, rows=4, thickness=0.04, mat_idx=2, x_shift=ox,
+            m, width_top=0.14, width_bot=0.08, z_top=-0.34, y_top=1.04, y_sweep=0.0, y_slope=0.22,
+            drop_fn=lambda un, l=ln: l - 0.12 * abs(un),
+            fold_amp=0.020, fold_freq=1.5, cols=3, rows=4, thickness=0.035, mat_idx=2, x_shift=ox,
         )
     return m
 

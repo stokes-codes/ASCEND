@@ -31,3 +31,6 @@
   - `rbx_vip_sovereign_cape`: main→mantle `+0.0818 st`, mantle→stole `+0.1050 st`, main→stole `+0.2907 st`.
   - `rbx_eclipse_seraph_cape`: wings→capelets `+0.1087 st`, capelets→stole `+0.1600 st`, wings→stole `+0.3087 st`.
   - `rbx_abyssal_pyre_cape`: cloak→cowl `+0.0828 st`, cowl→ember ribbons `+0.1050 st`, cloak→ember ribbons `+0.2918 st` (all 3 ember ribbons moved **proudly OUTSIDE facing camera behind wearer**).
+
+### V4 Pyre Ribbon Polish (`#8243400071`)
+- Slimmed Pyre's 3 exterior ember ribbons to half width (`0.14 -> 0.08`) starting below the copper cowl (`z_top = -0.34`, `y_top = 1.04`, `y_slope = 0.22`) so the copper mantle stays fully uncovered while remaining cleanly outside the main dark cloak (`>= +0.045 st` plane-normalized Y clearance).
