@@ -26,7 +26,7 @@ local function note(what: string)
     seen[what] = (seen[what] or 0) + 1
 end
 
-local function play(seed: number)
+local function play(seed: number): (any, any)
     local random = dice(seed)
     local function chance(share: number): boolean
         return random(0, 1) < share
@@ -43,13 +43,15 @@ local function play(seed: number)
         table.insert(later, { at = now + seconds, run = run })
     end
 
+    -- Everybody who ever came. Weak: whoever is in it after a clean-up is still held by the server.
+    local everybody: { [any]: string } = setmetatable({}, { __mode = "k" }) :: any
     -- Where everybody is: "lobby", "away" between two places, or a server.
     local online: { [string]: any } = {}
     local servers: { any } = {}
     local lobby: any
     local function join(name: string, ticket: any?)
         local player: any = { name = name, at = "lobby", bodyAt = now + random(0, 3), readyAt = now + random(0, 2), waiting = nil, crossing = nil, since = now }
-        online[name] = player
+        online[name], everybody[player] = player, `{name} of {math.floor(now - 1000)} s`
         if ticket and Arrival.result(ticket, Modes) then
             note("result")
         end
@@ -325,16 +327,34 @@ local function play(seed: number)
             wrong(err :: any)
         end
     end
+    for _, player in table.clone(online) do
+        leaveGame(player)
+    end
     if problem ~= "" then
         error(problem, 0)
     end
+    -- What Roblox still has under way is not the server's.
+    table.clear(later)
+    for _, server in servers do
+        table.clear(server.begun)
+    end
+    return everybody, { lobby, servers }
 end
 
+-- The test runner has it, Roblox does not.
+local collect = (getfenv() :: any).collectgarbage
 local failures: { string } = {}
 for seed = 1, GAMES do
-    local ok, err = pcall(play, seed)
+    local ok, err, server: any = pcall(play, seed)
     if not ok then
         table.insert(failures, tostring(err))
+    else
+        -- Looked at from here, where nothing of the game itself is left but the services.
+        collect("collect")
+        local _, held = next(err :: any)
+        if held and server then
+            table.insert(failures, `game {seed}: everybody left, and the server still holds {held}`)
+        end
     end
 end
 if #failures > 0 then

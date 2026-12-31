@@ -36,7 +36,7 @@ local function note(what: string)
     seen[what] = (seen[what] or 0) + 1
 end
 
-local function play(seed: number)
+local function play(seed: number): (any, any)
     local random = dice(seed)
     local function chance(share: number): boolean
         return random(0, 1) < share
@@ -49,6 +49,8 @@ local function play(seed: number)
     local economy = EconomyService.new(store.applyGrant)
     local gold: { [number]: number }, paid: { [string]: boolean } = {}, {}
     local arenas: { [string]: boolean }, fights: { [string]: boolean }, away: { [string]: boolean } = {}, {}, {}
+    -- Everybody who ever came. Weak: whoever is in it after a clean-up is still held by the server.
+    local everybody: { [any]: string } = setmetatable({}, { __mode = "k" }) :: any
     local bodies: { [string]: vector }, poses: { [any]: any }, online: { [string]: any } = {}, {}, {}
     local shown: { [any]: any }, status: { [any]: any }, waits: { [any]: any } = {}, {}, {}
     local safeUntil: { [any]: number } = {}
@@ -265,7 +267,7 @@ local function play(seed: number)
             name = name, UserId = table.find(HOLDERS, name), level = math.floor(random(1, 101)), pays = chance(0.7),
             power = if chance(0.7) then pick({ "Flame", "Lightning", "Frost" }) else nil,
         }
-        online[name] = player
+        online[name], everybody[player] = player, `{name} of {math.floor(now - 1000)} s`
         combat.SpawnPlayer(player)
     end
     for _, name in HOLDERS do
@@ -504,13 +506,27 @@ local function play(seed: number)
     if problem ~= "" then
         error(problem, 0)
     end
+    -- This file's own notes about them.
+    for _, own in { poses, shown, status, waits, safeUntil } :: { any } do
+        table.clear(own)
+    end
+    return everybody, { limitless, combat, enemies, gear, economy, store }
 end
 
+-- The test runner has it, Roblox does not.
+local collect = (getfenv() :: any).collectgarbage
 local failures: { string } = {}
 for seed = 1, GAMES do
-    local ok, err = pcall(play, seed)
+    local ok, err, server: any = pcall(play, seed)
     if not ok then
         table.insert(failures, tostring(err))
+    else
+        -- Looked at from here, where nothing of the game itself is left but the services.
+        collect("collect")
+        local _, held = next(err :: any)
+        if held and server then
+            table.insert(failures, `game {seed}: everybody left, and the server still holds {held}`)
+        end
     end
 end
 if #failures > 0 then

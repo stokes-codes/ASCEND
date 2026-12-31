@@ -38,7 +38,7 @@ local function note(what: string)
     seen[what] = (seen[what] or 0) + 1
 end
 
-local function play(seed: number)
+local function play(seed: number): (any, any)
     local random = dice(seed)
     local function chance(share: number): boolean
         return random(0, 1) < share
@@ -56,6 +56,8 @@ local function play(seed: number)
     local poses: { [any]: any }, online: { [string]: any } = {}, {}
     local revisions: { [any]: number } = {}
     local shown: { [any]: any } = {}
+    -- Everybody who ever came. Weak: whoever is still in it after a clean-up is held by the server.
+    local everybody: { [any]: string } = setmetatable({}, { __mode = "k" }) :: any
     local problem = ""
     local function wrong(text: string)
         if problem == "" then
@@ -364,7 +366,7 @@ local function play(seed: number)
     local function join(name: string)
         -- The same person, in a new Player object.
         local player: any = { name = name, UserId = table.find(HOLDERS, name), bodyAt = nil, since = now }
-        online[name] = player
+        online[name], everybody[player] = player, `{name} of {math.floor(now - 1000)} s`
         combat.SpawnPlayer(player)
     end
     for _, name in HOLDERS do
@@ -592,13 +594,27 @@ local function play(seed: number)
     if problem ~= "" then
         error(problem, 0)
     end
+    -- This file's own notes about them.
+    for _, own in { poses, revisions, shown } :: { any } do
+        table.clear(own)
+    end
+    return everybody, { tower, combat, power, gear, enemies, store }
 end
 
+-- The test runner has it, Roblox does not.
+local collect = (getfenv() :: any).collectgarbage
 local failures: { string } = {}
 for seed = 1, GAMES do
-    local ok, err = pcall(play, seed)
+    local ok, err, server: any = pcall(play, seed)
     if not ok then
         table.insert(failures, tostring(err))
+    else
+        -- Looked at from here, where nothing of the game itself is left but the services.
+        collect("collect")
+        local _, held = next(err :: any)
+        if held and server then
+            table.insert(failures, `game {seed}: everybody left, and the server still holds {held}`)
+        end
     end
 end
 if #failures > 0 then
