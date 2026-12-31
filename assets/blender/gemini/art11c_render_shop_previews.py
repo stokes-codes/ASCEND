@@ -32,9 +32,9 @@ import sys
 from typing import Sequence
 import zlib
 
-# Resolve COS-02 V4 generator (either repo layout or sibling scratch directory)
+# Resolve COS-02 generator (prefer V5 Eclipse Seraph revision per Claude #8246084790)
 HERE = Path(__file__).resolve().parent
-for cand in (HERE, HERE.parent / "cos02_robux_cosmetics"):
+for cand in (HERE, HERE.parent / "cos02_v5_eclipse_seraph", HERE.parent / "cos02_robux_cosmetics"):
     if (cand / "cos02_robux_cosmetics.py").exists():
         sys.path.insert(0, str(cand))
         break
@@ -163,21 +163,27 @@ class Scene:
         mb.box_z((0.0, 0.0, 0.0), size, rot=rot, mat_idx=0)
         self.add_mesh(mb, [(rgb, metal, em)], offset=center)
 
+    def add_pivoted_box(self, pivot: Vec3, local_offset: Vec3, size: Vec3, rot: Vec3, rgb: RGB, metal: float = 0.05) -> None:
+        mb = c2.MeshBuilder()
+        mb.box_z(local_offset, size, mat_idx=0)
+        self.add_mesh(mb, [(rgb, metal, 0.0)], offset=pivot, rot=rot)
+
     def add_blocky_mannequin(self, walking: bool = False) -> None:
         """Plain blocky faceless Roblox-style figure (Z up, front = -Y, back = +Y)."""
         body = _hex("#464B58")
         limb = _hex("#363B46")
         head = _hex("#5A6070")
-        # Torso (2.0W x 1.0D x 2.0H centered at Z=-0.2)
+        # Torso (2.0W x 1.0D x 2.0H centered at Z=-0.2, top=+0.8, bottom=-1.2)
         self.add_box((0.0, 0.0, -0.2), (2.0, 1.0, 2.0), body, metal=0.06)
-        # Head (1.2 cube, NO face!)
+        # Head (1.18 cube, NO face!)
         self.add_box((0.0, 0.0, 1.48), (1.18, 1.18, 1.18), head, metal=0.04)
         if walking:
-            # Striding forward (-Y) so trail sweeps cleanly behind (+Y)
-            self.add_box((-1.50, 0.25, -0.2), (0.95, 0.95, 1.95), limb, rot=(-0.42, 0.0, 0.0))
-            self.add_box((1.50, -0.25, -0.2), (0.95, 0.95, 1.95), limb, rot=(0.42, 0.0, 0.0))
-            self.add_box((-0.52, -0.34, -2.15), (0.96, 0.96, 1.98), limb, rot=(0.46, 0.0, 0.0))
-            self.add_box((0.52, 0.34, -2.15), (0.96, 0.96, 1.98), limb, rot=(-0.46, 0.0, 0.0))
+            # Simple upright stride with proper hip/shoulder pivots (feet near ground, arms clear of torso)
+            # _rot_xyz around +X: rx > 0 swings downward limb toward +Y (back); rx < 0 swings toward -Y (forward)
+            self.add_pivoted_box((-1.50, 0.0, 0.72), (0.0, 0.0, -0.92), (0.92, 0.92, 1.92), (0.24, 0.0, 0.0), limb)
+            self.add_pivoted_box((1.50, 0.0, 0.72), (0.0, 0.0, -0.92), (0.92, 0.92, 1.92), (-0.24, 0.0, 0.0), limb)
+            self.add_pivoted_box((-0.52, 0.0, -1.20), (0.0, 0.0, -0.96), (0.94, 0.94, 1.96), (-0.28, 0.0, 0.0), limb)
+            self.add_pivoted_box((0.52, 0.0, -1.20), (0.0, 0.0, -0.96), (0.94, 0.94, 1.96), (0.28, 0.0, 0.0), limb)
         else:
             self.add_box((-1.50, 0.0, -0.2), (0.95, 0.95, 1.95), limb)
             self.add_box((1.50, 0.0, -0.2), (0.95, 0.95, 1.95), limb)
@@ -224,8 +230,8 @@ def _render_scene(
             if aura_glow is not None:
                 ac, gx, gy, rad_g = aura_glow
                 gd = math.hypot(dx - gx, dy - gy)
-                ring = math.exp(-((gd - rad_g * 0.72) / 0.14) ** 2) * 0.52
-                core = math.exp(-(gd * gd) / (rad_g * rad_g * 0.48)) * 0.40
+                ring = math.exp(-((gd - rad_g * 0.68) / 0.20) ** 2) * 0.24
+                core = math.exp(-(gd * gd) / (rad_g * rad_g * 0.52)) * 0.58
                 ga = ring + core
                 r += ac[0] * ga; g += ac[1] * ga; b += ac[2] * ga
             row[x] = (_clamp01(r), _clamp01(g), _clamp01(b))
@@ -330,33 +336,60 @@ def _render_scene(
                 f = 1.0 - od
                 img[y][x] = (r * f, g * f, b * f)
 
-    # Optional additive swept trail ribbon behind walking figure
+    # Optional additive tall flat swept trail band behind walking figure (1.40 st tall at back -> zero-seam smooth X sweep!)
     if trail_ribbon is not None:
-        tcol, pts_3d, width_px = trail_ribbon
-        ppts = [project(p) for p in pts_3d]
-        for y in range(h):
-            for x in range(w):
-                best = 0.0
-                for i in range(len(ppts) - 1):
-                    ax, ay, az = ppts[i]
-                    bx, by, bz = ppts[i + 1]
-                    vx, vy = bx - ax, by - ay
-                    wx, wy = x - ax, y - ay
-                    ln2 = vx * vx + vy * vy
-                    t = _clamp01((wx * vx + wy * vy) / ln2) if ln2 > 1e-6 else 0.0
-                    dist = math.hypot(wx - vx * t, wy - vy * t)
-                    u = (i + t) / (len(ppts) - 1)
-                    lw = width_px * (1.0 - u * 0.72)
-                    if dist < lw * 2.2:
-                        depth = az + (bz - az) * t
-                        if depth < zbuf[y][x] + 1.2:
-                            core = math.exp(-((dist / lw) ** 2) * 1.4)
-                            alpha = core * ((1.0 - u) ** 0.95) * 0.88
-                            if alpha > best:
-                                best = alpha
-                if best > 0.01:
-                    r, g, b = img[y][x]
-                    img[y][x] = (_clamp01(r + tcol[0] * best * 1.08), _clamp01(g + tcol[1] * best * 1.08), _clamp01(b + tcol[2] * best * 1.08))
+        tcol, pts_3d, start_h_world = trail_ribbon
+        top_pts = [project((p[0], p[1], p[2] + start_h_world * 0.5 * (1.0 - (i / (len(pts_3d) - 1)) * 0.87))) for i, p in enumerate(pts_3d)]
+        bot_pts = [project((p[0], p[1], p[2] - start_h_world * 0.5 * (1.0 - (i / (len(pts_3d) - 1)) * 0.87))) for i, p in enumerate(pts_3d)]
+        n_seg = len(pts_3d) - 1
+        # Monotonic screen-X lookup per column prevents ANY perpendicular seam ticks or stair-steps
+        col_data: list[tuple[float, float, float, float] | None] = [None] * w
+        for i in range(n_seg):
+            mx0 = 0.5 * (top_pts[i][0] + bot_pts[i][0])
+            mx1 = 0.5 * (top_pts[i + 1][0] + bot_pts[i + 1][0])
+            x_lo, x_hi = min(mx0, mx1), max(mx0, mx1)
+            dx = mx1 - mx0
+            if abs(dx) < 1e-4:
+                continue
+            ix0 = max(0, int(math.floor(x_lo)))
+            ix1 = min(w - 1, int(math.ceil(x_hi)))
+            for x in range(ix0, ix1 + 1):
+                if x < x_lo or x > x_hi:
+                    continue
+                t = (x - mx0) / dx
+                y_top = top_pts[i][1] + (top_pts[i + 1][1] - top_pts[i][1]) * t
+                y_bot = bot_pts[i][1] + (bot_pts[i + 1][1] - bot_pts[i][1]) * t
+                depth = (0.5 * (top_pts[i][2] + bot_pts[i][2])) * (1.0 - t) + (0.5 * (top_pts[i + 1][2] + bot_pts[i + 1][2])) * t
+                u = (i + t) / float(n_seg)
+                col_data[x] = (y_top, y_bot, depth, u)
+        for x in range(w):
+            cd = col_data[x]
+            if cd is None:
+                continue
+            y_top, y_bot, depth, u = cd
+            y_mid = 0.5 * (y_top + y_bot)
+            half_h = max(2.0, 0.5 * abs(y_bot - y_top))
+            fade = (1.0 - u) ** 0.78
+            y0 = max(0, int(math.floor(y_mid - half_h - 32)))
+            y1 = min(h - 1, int(math.ceil(y_mid + half_h + 32)))
+            for y in range(y0, y1 + 1):
+                if depth < zbuf[y][x] + 0.04:
+                    dy_band = abs(y - y_mid)
+                    if dy_band <= half_h:
+                        v_norm = dy_band / half_h
+                        body_a = (0.86 - 0.22 * (v_norm ** 2.0)) * fade
+                        core_a = math.exp(-((v_norm * 2.4) ** 2)) * 0.28 * fade
+                        alpha = min(1.0, body_a + core_a)
+                    else:
+                        out_d = dy_band - half_h
+                        alpha = math.exp(-((out_d / 10.0) ** 2)) * 0.38 * fade
+                    if alpha > 0.01:
+                        r, g, b = img[y][x]
+                        img[y][x] = (
+                            _clamp01(r + (tcol[0] * 0.88 + 0.12) * alpha * 0.96),
+                            _clamp01(g + (tcol[1] * 0.88 + 0.12) * alpha * 0.96),
+                            _clamp01(b + (tcol[2] * 0.88 + 0.12) * alpha * 0.96),
+                        )
 
     # Gentle smooth bloom on emissive pixels (1/4 res normalized, halo only outside core so hues stay rich)
     em_pts = [(x, y, em_col[y][x]) for y in range(0, h, 2) for x in range(0, w, 2) if em_mask[y][x] > 0.0]
@@ -456,47 +489,47 @@ def render_base_previews(out_dir: Path) -> None:
     frost_cols = ("#2B3044", "#CBD6E8", "#78CEFF")
     rose_cols = ("#2E1E24", "#A87C68", "#FF4A6E")
 
-    # 1. shop_vip.png: whole Sovereign set worn together (REAR 3/4 view showing cape + halo + aura + sword cleanly!)
+    # 1. shop_vip.png: whole Sovereign set worn together (REAR 3/4 view; sword turned outward clear of arm!)
     sc = Scene()
     sc.add_blocky_mannequin(walking=False)
     sc.add_mesh(c2._vip_cape(), _mat_tuple(vip_cols))
     sc.add_mesh(c2._vip_halo(), _mat_tuple(vip_cols), offset=(0.0, 0.0, 1.48))
-    sc.add_mesh(c2._vip_sword(), _mat_tuple(("#3A3246", "#D8C496", "#B8D4FF")), offset=(2.18, 0.22, -0.55), rot=(0.25, 0.65, -0.10), scale=0.88)
-    _save_rgb_img(out_dir / "shop_vip.png", _render_scene(sc, S, S, _hex("#342848"), _hex("#120E1A"), yaw=math.pi - 0.36, pitch=0.14, target=(0.35, 0.35, 0.05), scale_px=62.0, rim_col=_hex("#D8C496"), aura_glow=(_hex("#B8D4FF"), -0.02, 0.02, 0.72), motes=(_hex("#D8C496"), 101, 18)))
+    sc.add_mesh(c2._vip_sword(), _mat_tuple(("#3A3246", "#D8C496", "#B8D4FF")), offset=(2.58, 0.35, -0.45), rot=(0.14, 0.40, -0.05), scale=0.80)
+    _save_rgb_img(out_dir / "shop_vip.png", _render_scene(sc, S, S, _hex("#342848"), _hex("#120E1A"), yaw=math.pi - 0.32, pitch=0.14, target=(0.45, 0.35, 0.05), scale_px=60.0, rim_col=_hex("#D8C496"), aura_glow=(_hex("#B8D4FF"), -0.04, 0.02, 0.72), motes=(_hex("#D8C496"), 101, 18)))
 
-    # 2. shop_frost_cape.png: rbx_eclipse_seraph_cape worn, REAR view (showing layered feather wings + silver stole!)
+    # 2. shop_frost_cape.png: V5 rbx_eclipse_seraph_cape worn, REAR view (dark-blue center strip w/ thin pale edge!)
     sc = Scene()
     sc.add_blocky_mannequin(walking=False)
     sc.add_mesh(c2._seraph_cape(), _mat_tuple(frost_cols))
     _save_rgb_img(out_dir / "shop_frost_cape.png", _render_scene(sc, S, S, _hex("#1E334D"), _hex("#0C1520"), yaw=math.pi - 0.24, pitch=0.10, target=(0.0, 0.55, -0.35), scale_px=70.0, rim_col=_hex("#78CEFF"), motes=(_hex("#78CEFF"), 202, 16)))
 
-    # 3. shop_frost_trail.png: Eclipse trail as glowing sweeping arc behind walking blocky figure
+    # 3. shop_frost_trail.png: upright stride side-rear view + tall 1.4-stud tapering flat Eclipse ribbon behind mid-back
     sc = Scene()
     sc.add_blocky_mannequin(walking=True)
-    pts = [(math.sin(t * 1.4) * 0.55, 0.65 + t * 4.2, -0.35 + math.sin(t * 2.2) * 0.35) for t in [i / 16.0 for i in range(17)]]
-    _save_rgb_img(out_dir / "shop_frost_trail.png", _render_scene(sc, S, S, _hex("#1D344E"), _hex("#0B141E"), yaw=math.pi * 0.62, pitch=0.14, target=(-0.2, 1.55, -0.35), scale_px=66.0, rim_col=_hex("#78CEFF"), trail_ribbon=(_hex("#78CEFF"), pts, 24.0), motes=(_hex("#78CEFF"), 303, 20)))
+    pts = [(math.sin(t * 1.3) * 0.18, 0.52 + t * 4.25, -0.20 + math.sin(t * 2.0) * 0.14) for t in [i / 24.0 for i in range(25)]]
+    _save_rgb_img(out_dir / "shop_frost_trail.png", _render_scene(sc, S, S, _hex("#1D344E"), _hex("#0B141E"), yaw=math.pi * 0.56, pitch=0.06, target=(0.0, 1.45, -0.28), scale_px=64.0, rim_col=_hex("#78CEFF"), trail_ribbon=(_hex("#78CEFF"), pts, 1.40), motes=(_hex("#78CEFF"), 303, 20)))
 
-    # 4. shop_frost_sword.png: rbx_eclipse_seraph_sword hero shot centered in circle (angled to show glowing spine!)
+    # 4. shop_frost_sword.png: V5 rbx_eclipse_seraph_sword hero shot (~85% of circle diagonal, bright ice glow behind blade!)
     sc = Scene()
-    sc.add_mesh(c2._seraph_sword(), _mat_tuple(("#313850", "#CBD6E8", "#78CEFF")), rot=(0.0, 0.68, 0.0))
-    _save_rgb_img(out_dir / "shop_frost_sword.png", _render_scene(sc, S, S, _hex("#203652"), _hex("#0B1420"), yaw=math.pi - 0.18, pitch=0.18, target=(0.68, 0.0, 0.92), scale_px=86.0, rim_col=_hex("#78CEFF"), motes=(_hex("#78CEFF"), 404, 16)))
+    sc.add_mesh(c2._seraph_sword(), _mat_tuple(("#3A4360", "#E2ECFA", "#78CEFF")), rot=(0.0, math.pi * 0.25, 0.0))
+    _save_rgb_img(out_dir / "shop_frost_sword.png", _render_scene(sc, S, S, _hex("#234062"), _hex("#0B1420"), yaw=math.pi - 0.10, pitch=0.08, target=(1.02, 0.0, 0.96), scale_px=103.0, rim_col=_hex("#A8DFFF"), aura_glow=(_hex("#78CEFF"), 0.02, 0.02, 0.62), motes=(_hex("#78CEFF"), 404, 16)))
 
-    # 5. shop_rose_cape.png: rbx_abyssal_pyre_cape V4 worn, REAR view (ragged dark folds + copper cowl + 3 slim ember strips!)
+    # 5. shop_rose_cape.png: rbx_abyssal_pyre_cape V4 worn, REAR view (kept in base_renders; final uses accepted painted PNG)
     sc = Scene()
     sc.add_blocky_mannequin(walking=False)
     sc.add_mesh(c2._pyre_cape(), _mat_tuple(rose_cols))
     _save_rgb_img(out_dir / "shop_rose_cape.png", _render_scene(sc, S, S, _hex("#3E1B26"), _hex("#160A0E"), yaw=math.pi - 0.24, pitch=0.10, target=(0.0, 0.55, -0.35), scale_px=70.0, rim_col=_hex("#FF4A6E"), motes=(_hex("#FF4A6E"), 505, 16)))
 
-    # 6. shop_rose_trail.png: Pyre trail as fiery sweeping ribbon behind walking blocky figure
+    # 6. shop_rose_trail.png: upright stride side-rear view + tall 1.4-stud tapering flat Pyre ribbon behind mid-back
     sc = Scene()
     sc.add_blocky_mannequin(walking=True)
-    pts = [(math.sin(t * 2.6) * 0.45, 0.65 + t * 4.2, -0.35 + math.cos(t * 2.8) * 0.42) for t in [i / 16.0 for i in range(17)]]
-    _save_rgb_img(out_dir / "shop_rose_trail.png", _render_scene(sc, S, S, _hex("#421D28"), _hex("#170A0F"), yaw=math.pi * 0.62, pitch=0.14, target=(-0.2, 1.55, -0.35), scale_px=66.0, rim_col=_hex("#FF4A6E"), trail_ribbon=(_hex("#FF4A6E"), pts, 25.0), motes=(_hex("#FF4A6E"), 606, 22)))
+    pts = [(math.sin(t * 1.9) * 0.18, 0.52 + t * 4.25, -0.20 + math.cos(t * 2.4) * 0.15) for t in [i / 24.0 for i in range(25)]]
+    _save_rgb_img(out_dir / "shop_rose_trail.png", _render_scene(sc, S, S, _hex("#421D28"), _hex("#170A0F"), yaw=math.pi * 0.56, pitch=0.06, target=(0.0, 1.45, -0.28), scale_px=64.0, rim_col=_hex("#FF4A6E"), trail_ribbon=(_hex("#FF4A6E"), pts, 1.40), motes=(_hex("#FF4A6E"), 606, 22)))
 
-    # 7. shop_rose_sword.png: rbx_abyssal_pyre_sword hero shot centered in circle
+    # 7. shop_rose_sword.png: rbx_abyssal_pyre_sword hero shot (~85% of circle diagonal, brighter rose glow behind blade!)
     sc = Scene()
-    sc.add_mesh(c2._pyre_sword(), _mat_tuple(("#332228", "#A87C68", "#FF4A6E")), rot=(0.0, 0.68, 0.0))
-    _save_rgb_img(out_dir / "shop_rose_sword.png", _render_scene(sc, S, S, _hex("#441E2A"), _hex("#160A0E"), yaw=math.pi - 0.18, pitch=0.18, target=(0.68, 0.0, 0.92), scale_px=86.0, rim_col=_hex("#FF4A6E"), motes=(_hex("#FF4A6E"), 707, 18)))
+    sc.add_mesh(c2._pyre_sword(), _mat_tuple(("#3E2830", "#D09E88", "#FF4A6E")), rot=(0.0, math.pi * 0.25, 0.0))
+    _save_rgb_img(out_dir / "shop_rose_sword.png", _render_scene(sc, S, S, _hex("#522230"), _hex("#160A0E"), yaw=math.pi - 0.10, pitch=0.08, target=(0.98, 0.0, 0.96), scale_px=103.0, rim_col=_hex("#FF829B"), aura_glow=(_hex("#FF4A6E"), 0.02, 0.02, 0.62), motes=(_hex("#FF4A6E"), 707, 18)))
 
 
 # --------------------------- Procedural UI Graphics (card back + VIP corner ribbon) ---------------------------
