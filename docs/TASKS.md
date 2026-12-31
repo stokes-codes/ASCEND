@@ -504,3 +504,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - Added a gold speaker plate, ivory Skip caption and capped per-grapheme reveal for spoken lines. Reduced motion and unvoiced titles show immediately. Empty lines free space for the altar prompt. Existing overlay calls are unchanged.
 - Passed cutscene_overlay (including 2,911 inset layout combinations), cutscene, first_run, sanctuary, slice0_ui, screen_look, U01, simulated boot, Luau LSP with Roblox definitions, compilation, whitespace and Rojo build.
 - Studio pending for text wrapping, speaker changes, fast Skip during reveal, reduced motion, the altar prompt at 844×390, portrait rotation, touch and controller focus. No publishing or merge.
+
+### C18 client input review — Original Astra
+
+- D-pad Down now skips lessons only when the tutorial card is enabled. The new input regression failed during the hidden frame before the fix and passed afterward, including processed input and normal Skip.
+- Passed camera handover, first run, cutscene, cutscene overlay, test listing, both Luau solver checks on TutorialController and Rojo build.
+- Studio pending with a controller. Press D-pad Down during Cinder Landing, confirm hints appear afterward, then press again to skip. Also check replacing the character during the opening before the altar roll.

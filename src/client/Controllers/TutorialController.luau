@@ -295,7 +295,8 @@ local function new()
         card = buildCard(skipAll)
         -- A controller has no pointer for the button. This key does nothing in a fight.
         skipKey = UserInputService.InputBegan:Connect(function(input, processed)
-            if input.KeyCode == SKIP_KEY and not processed then
+            local shown = card
+            if input.KeyCode == SKIP_KEY and not processed and shown and shown.gui.Enabled then
                 skipAll()
             end
         end)
