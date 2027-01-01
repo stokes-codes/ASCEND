@@ -1,7 +1,8 @@
 --!strict
--- The looks out of crates: Gemini's cosmetics in other colors. The shapes and textures are the ones that are uploaded already.
+-- Gemini's models in other colors: the looks out of crates, and the first sword. The shapes and textures are the ones that are uploaded already.
 -- `glow` is for the lit parts, `trim` for the metal, `tint` is laid over the texture and can only darken it.
-export type Finish = { of: string, glow: { number }, trim: { number }, tint: { number } }
+-- A plain one has no lit parts: they get the color of `glow` as metal. `size` makes the whole thing smaller.
+export type Finish = { of: string, glow: { number }, trim: { number }, tint: { number }, isPlain: boolean?, size: number? }
 
 local MOSS = { glow = { 96, 232, 128 }, trim = { 92, 122, 84 }, tint = { 170, 235, 170 } }
 local TIDE = { glow = { 64, 170, 255 }, trim = { 84, 120, 168 }, tint = { 150, 200, 255 } }
@@ -15,6 +16,10 @@ local function finish(of: string, colors: { glow: { number }, trim: { number }, 
 end
 
 local finishes: { [string]: Finish } = {
+    -- The broadsword of the last floors, short and in dull iron.
+    plain_sword = {
+        of = "royal_broadsword", glow = { 92, 88, 84 }, trim = { 120, 110, 98 }, tint = { 176, 164, 150 }, isPlain = true, size = 0.8,
+    },
     crate_moss_cape = finish("cape_cinder_tatter", MOSS),
     crate_moss_halo = finish("halo_smelter_ring", MOSS),
     crate_moss_sword = finish("skin_sword_bellows_falchion", MOSS),

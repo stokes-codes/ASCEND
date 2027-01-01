@@ -113,7 +113,7 @@ test("too little Gold changes nothing, and earning the rest makes it work", func
     local s = shop(79)
     refused(s.gear.Buy(s.ada, "cinder-cache"), "NotEnoughGold")
     equal(s.gold(), 79)
-    equal(next(s.gear.Get(s.ada).owned), nil)
+    equal(s.gear.Get(s.ada).owned.ashen_guard, nil)
     s.store.applyGrant(s.ada, "Gold", 1, "one more", function(profile: any) profile.gold += 1 end)
     equal(s.gear.Buy(s.ada, "cinder-cache").ok, true, "exactly enough")
     equal(s.gold(), 0)
@@ -232,7 +232,28 @@ test("swords follow the same rules as armor", function()
     s.running = true
     refused(s.gear.Wear(s.ada, "keepers_oath"), "InRun")
     refused(s.gear.Buy(s.ada, "hollowfang"), "InRun")
-    equal(s.gear.Get(s.bo).sword, nil)
+    equal(s.gear.Get(s.bo).sword, "plain_sword", "what one player buys is not in the hand of another")
+end)
+-- Joshua, 2026-12-31: "make the player spawn with them most basic sword".
+test("everybody starts with the plain sword in hand, and it is worth what the empty hand was", function()
+    local s = shop(500)
+    local gear = s.gear.Get(s.ada)
+    equal(gear.sword, "plain_sword")
+    equal(gear.owned.plain_sword, true)
+    equal(gear.worn, nil)
+    near(s.gear.GetBoost(s.ada).dealt, 1)
+    near(s.gear.GetBoost(s.ada).taken, 1)
+    for _, row in { { 5, 1 }, { 6, 0.95 }, { 100, 0.40 } } do
+        s.floor = row[1]
+        near(s.gear.GetBoost(s.ada).blade, row[2], `floor {row[1]}`)
+    end
+    -- It is not for sale, and it can be taken back in hand after another one.
+    refused(s.gear.Buy(s.ada, "plain_sword"), "Owned")
+    equal(s.gold(), 500)
+    for _, sword in Gear.swords do assert(sword.id ~= "plain_sword", "on the shelf") end
+    s.gear.Buy(s.ada, "cinder_edge")
+    equal(s.gear.Wear(s.ada, "plain_sword").ok, true)
+    equal(s.gear.Get(s.ada).sword, "plain_sword")
 end)
 test("the starter sword goes dull above Floor 5, and every better sword lasts longer", function()
     for _, row in {

@@ -56,11 +56,11 @@ locker.render(snapshot)
 armor[1].button.Activated.fire()
 locker.show("Swords",tab)
 local swords=locker.cards()
--- The shop shows three at a time. The locker must scroll through every sword.
-assert(#swords==#Gear.swords and not armor[1].button.Visible)
+-- The one everybody has, then all from the shop. The shop shows three at a time, the locker scrolls through every sword.
+assert(#swords==#Gear.swords+1 and not armor[1].button.Visible)
 for i, item in swords do
     local button = item.button
-    assert(button.Name==Gear.swords[i].id)
+    assert(button.Name==(if i==1 then Gear.starter else Gear.swords[i-1]).id)
     button.SelectionGained.fire()
     local top = locker.list.CanvasPosition.Y
     local y = button.Position.Y.Offset
@@ -72,7 +72,7 @@ armor[1].button.Activated.fire()
 assert(#calls==1)
 swords[3].button.SelectionGained.fire()
 assert(locker.list.CanvasPosition.Y>0)
-local sword=Gear.swords[3].id
+local sword=Gear.swords[2].id
 snapshot.owned[sword]=true
 locker.render(snapshot)
 swords[3].button.Activated.fire()

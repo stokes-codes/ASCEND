@@ -10,6 +10,8 @@ export type Catalog = {
     armor: { [string]: any },
     chestById: (id: string) -> Chest?,
     swordById: (id: string) -> Sword?,
+    -- The sword everybody has from the start.
+    starter: Sword,
     boost: (level: number, armorId: string?, swordId: string?, floor: number?) -> Boost,
 }
 type Profile = { level: number, gold: number }
@@ -78,7 +80,8 @@ local function new(deps: Dependencies): GearService
         if known then
             return known
         end
-        local record: Gear = { owned = {}, worn = nil, sword = nil }
+        local first = catalog.starter.id
+        local record: Gear = { owned = { [first] = true }, worn = nil, sword = first }
         records[userId] = record
         return record
     end

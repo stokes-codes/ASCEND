@@ -180,6 +180,10 @@ function Screen.new(playerGui: Instance, options: { Option }, every: number, cho
     action.TextSize = 20
     Theme.bindHoverPress(action, "emberHot", "ember")
     local function pick(index: number)
+        -- The time can run out while a button is down.
+        if not gui.Enabled then
+            return
+        end
         chosen = index
         draw()
         if usesGamepad() then

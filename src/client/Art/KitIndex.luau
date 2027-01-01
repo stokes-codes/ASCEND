@@ -36,8 +36,12 @@ for name, finish in Finishes do
     for place, piece in plain.pieces do
         local old, look = plain.looks[piece.look], `{piece.look}@{name}`
         looks[look] = if old.surface then { surface = old.surface, tint = finish.tint, glow = old.glow, metal = old.metal }
-            else { color = if old.glow then finish.glow else finish.trim, glow = old.glow, metal = old.metal }
-        pieces[place] = { mesh = piece.mesh, look = look, at = piece.at, size = piece.size }
+            else { color = if old.glow then finish.glow else finish.trim, glow = if finish.isPlain then nil else old.glow, metal = old.metal or finish.isPlain }
+        local function scaled(p: { number }): { number }
+            local size = finish.size
+            return if size then { p[1] * size, p[2] * size, p[3] * size } else p
+        end
+        pieces[place] = { mesh = piece.mesh, look = look, at = scaled(piece.at), size = scaled(piece.size) }
     end
     found[name] = { pieces = pieces, looks = looks }
 end

@@ -102,6 +102,12 @@ assert(focus.SelectedObject == frost)
 focus.SelectedObject = outside
 screen.hide()
 assert(focus.SelectedObject == outside)
+-- A button let go after the time ran out still reports its press.
+find(nil, "Flame").Activated.fire()
+assert(focus.SelectedObject == outside, "a closed screen took the controller")
+screen.show(nil)
+assert(action.Text == "Fight with Frost", "a closed screen changed the choice")
+screen.hide()
 switch("Keyboard")
 screen.show(nil)
 input.InputBegan.fire({KeyCode = 2}, false)

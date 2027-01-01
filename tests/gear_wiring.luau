@@ -53,7 +53,8 @@ local wiring = GearWiring.create({ gear = gear, network = { IsDescendantOf = fun
 wiring.component.init()
 wiring.component.start()
 players.PlayerAdded.fire(bo)
-assert(ada.attributes.OwnedArmor == "" and bo.attributes.OwnedArmor == "" and ada.attributes.WornArmor == nil)
+assert(ada.attributes.OwnedArmor == "plain_sword" and bo.attributes.OwnedArmor == "plain_sword" and ada.attributes.WornArmor == nil)
+assert(ada.attributes.WornSword == "plain_sword" and bo.attributes.WornSword == "plain_sword", "the first sword is not in the hand")
 store.applyGrant(ada, "Gold", 400, "start", function(profile: any) profile.gold += 400 end)
 local fire = remotes.GearRequest.OnServerEvent.fire
 local function last(p: any): any return p.answers[#p.answers] end
@@ -63,8 +64,8 @@ fire(ada, { action = "Buy", id = "cinder-cache", token = 1 })
 fire(ada, { action = "Buy", id = "cinder-cache", token = 1 })
 assert(store.service.GetProfile(ada).gold == 320 and published == 1)
 assert(ada.answers[1].ok and ada.answers[1].armorId == "ashen_guard" and last(ada).reason == "Owned")
-assert(ada.attributes.OwnedArmor == "ashen_guard" and ada.attributes.WornArmor == "ashen_guard")
-assert(#bo.answers == 0 and bo.attributes.OwnedArmor == "")
+assert(ada.attributes.OwnedArmor == "ashen_guard,plain_sword" and ada.attributes.WornArmor == "ashen_guard")
+assert(#bo.answers == 0 and bo.attributes.OwnedArmor == "plain_sword")
 -- Every answer, a refusal too, carries the number of its request.
 clock += 2
 fire(ada, { action = "Wear", id = "ashen_guard", token = 41 })
@@ -73,7 +74,7 @@ fire(ada, { action = "Buy", id = "cinder-cache", token = 42 })
 assert(last(ada).reason == "Owned" and last(ada).token == 42)
 clock += 2
 fire(ada, { action = "Buy", id = "depths-strongbox", token = 1 })
-assert(ada.attributes.OwnedArmor == "ashen_guard,sentinel_plate" and ada.attributes.WornArmor == "sentinel_plate")
+assert(ada.attributes.OwnedArmor == "ashen_guard,plain_sword,sentinel_plate" and ada.attributes.WornArmor == "sentinel_plate")
 fire(ada, { action = "Buy", id = "keeper-reliquary", token = 1 })
 assert(last(ada).reason == "NotEnoughGold" and store.service.GetProfile(ada).gold == 20)
 -- A HUD that fails does not take the purchase or the answer away.

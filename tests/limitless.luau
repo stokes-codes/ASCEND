@@ -997,6 +997,18 @@ test("one idle teammate in any slot gets one fallback at the deadline", function
         end
     end
 end)
+test("a pick that arrives before the fallback is handed out still counts", function()
+    local g = game({ chooses = true })
+    g.gather("LimitlessDuo", 2)
+    g.service.ChoosePower(g.people[1], "Frost")
+    g.now = g.statusOf[g.people[1]].chooseBy + 0.05
+    equal(g.service.ChoosePower(g.people[2], "Lightning").ok, true)
+    g.play(1)
+    equal(g.service.LoadoutOf(g.people[2]).power, "Lightning", "their own pick, no Flame")
+    equal(g.statusOf[g.people[2]].isChoosing, false)
+    equal(g.service.ChoosePower(g.people[2], "Flame").reason, "Conflict")
+end)
+
 test("nobody waits for a player who left while choosing", function()
     local g = game({ chooses = true })
     g.gather("LimitlessDuo", 2)

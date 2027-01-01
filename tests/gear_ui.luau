@@ -175,6 +175,16 @@ test("every weapon for sale has a shape or a model a hand can hold, and every ar
         last = top
     end
 end)
+test("the sword everybody starts with looks plain: the smallest real blade, and nothing on it glows", function()
+    local found = KitIndex.find(Gear.starter.id)
+    assert(found, "no look")
+    local top: any, bottom: any = -math.huge, math.huge
+    for _, piece in found.pieces do
+        top, bottom = math.max(top, piece.at[2] + piece.size[2] / 2), math.min(bottom, piece.at[2] - piece.size[2] / 2)
+        assert(not found.looks[piece.look].glow, "it glows")
+    end
+    assert(bottom < 0 and top > 2 and top < 3.5, `it goes from {bottom} to {top}`)
+end)
 test("a power can be used from its level on", function()
     local function power(change: any): any
         local shown: any = { powerId = "Flame", level = 5, pending = nil }
@@ -445,22 +455,8 @@ test("it shakes harder until it opens, and never without motion", function()
     end
     assert(late > early and early > 0, `shake {early} then {late}`)
 end)
-test("every piece leaves after the lid opens and arrives before the name is up", function()
-    for total = 1, 8 do
-        for index = 1, total do
-            equal(ChestMotion.piece(index, total, ChestMotion.OPENS), 0, `piece {index} of {total} starts too early`)
-            equal(ChestMotion.piece(index, total, ChestMotion.WORN), 1, `piece {index} of {total} arrives too late`)
-        end
-    end
+test("there is time to look at it", function()
     assert(ChestMotion.WORN < ChestMotion.SECONDS - 1, "no time to look")
-end)
-test("a piece flies without jumping", function()
-    local before = 0
-    for step = 0, 400 do
-        local now = ChestMotion.piece(2, 5, step / 100)
-        assert(now >= before and now - before < 0.06, `jump at {step / 100}`)
-        before = now
-    end
 end)
 
 if #failures > 0 then

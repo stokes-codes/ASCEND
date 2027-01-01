@@ -19,7 +19,6 @@ local LEVEL_POWER = 0.03
 local LAST_LEVEL = 100
 -- Joshua, 2026-12-30: the first sword does less to higher enemies, so players want armor and swords. Every sword is sharp up
 -- to a floor and loses a share of its damage on each one above. The Gold of a first climb pays for each in time. Provisional.
-local STARTER_SHARP_TO = 5
 local DULL_PER_FLOOR, DULL_LEAST = 0.05, 0.40
 
 local chests: { Chest } = {
@@ -155,6 +154,13 @@ local swords: { Sword } = {
     { id = "crownless", name = "Crownless", line = "Made for the one who would not sit down.", price = 1000, power = 0.80, sharpTo = 100 },
 }
 
+-- Joshua, 2026-12-31: "make the player spawn with them most basic sword". Everybody owns it from the start, so it is not for
+-- sale. It adds nothing: it is the sword that the damage of Floor 1 is made for. The name is provisional.
+local starter: Sword = {
+    id = "plain_sword", name = "Plain Sword", line = "Everybody starts with one.", price = 0, power = 0, sharpTo = 5,
+}
+table.freeze(starter :: any)
+
 for _, chest in chests do
     table.freeze(chest)
 end
@@ -180,17 +186,17 @@ local function swordById(id: string): Sword?
             return sword
         end
     end
-    return nil
+    return if id == starter.id then starter else nil
 end
 
 local function levelPower(level: number): number
     return LEVEL_POWER * math.clamp(level - 1, 0, LAST_LEVEL - 1)
 end
 
--- The share of its damage a sword still does on a floor. No sword is the one everybody starts with, no floor the Sanctuary.
+-- The share of its damage a sword still does on a floor. An empty hand counts as the first sword, no floor is the Sanctuary.
 local function keenness(swordId: string?, floor: number?): number
     local held = if swordId then swordById(swordId) else nil
-    local above = (floor or 0) - (if held then held.sharpTo else STARTER_SHARP_TO)
+    local above = (floor or 0) - (if held then held.sharpTo else starter.sharpTo)
     return math.clamp(1 - DULL_PER_FLOOR * above, DULL_LEAST, 1)
 end
 
@@ -209,6 +215,7 @@ return table.freeze({
     chests = table.freeze(chests),
     armor = table.freeze(armor),
     swords = table.freeze(swords),
+    starter = starter,
     chestById = chestById,
     swordById = swordById,
     levelPower = levelPower,
