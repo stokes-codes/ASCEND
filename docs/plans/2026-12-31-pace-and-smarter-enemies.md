@@ -22,12 +22,14 @@ Power attack looks, the practice for a new power and the boss defeat scenes get 
 4. **Smarter enemies** (`Enemies/Fighter.luau`, new `Pressure.craft`, 0 to Floor 5, from 0.3 on Floor 6 to 1 on Floor 70):
    - they come from different sides: left, right, straight, in turn;
    - one that waits for its turn walks around the player instead of standing still, and never steps off an edge;
-   - it does not use the same attack twice in a row when it has another one that fits (chance: craft).
+   - one with a shield comes straight and stays in front of the player.
    Bosses and those that already prowl are left alone.
 
 ## What could go wrong, and its test
 - A narrow bridge or a wall beside the player: walks straight (`floor_pressure`).
 - An enemy circles forever and never attacks: `random_fights` on all floors, 25 s limit.
 - It circles out of its own reach: stays within the distance it had.
-- An enemy with one single attack never attacks again: it may repeat it.
 - Two players: sides are given per fight, as for Stalkers.
+
+Dropped after measuring: "never the same attack twice". Of 19 monsters 13 do it in no or few cases already, and the others have only
+one attack at that distance.

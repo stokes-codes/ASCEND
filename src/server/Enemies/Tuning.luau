@@ -18,6 +18,9 @@ export type Pressure = {
     flank: number,
     -- The most attacks in the air at once.
     together: number,
+    -- How well the monsters above Floor 5 work together, 0 to 1: how wide they spread out on the way in, and how often one
+    -- that waits walks around the player instead of standing still. Without it 0.
+    craft: number?,
     -- Without these a Stalker uses its own.
     stalkerSpeed: number?,
     lungeCooldown: number?,
@@ -120,6 +123,8 @@ end
 -- say a higher floor must not be harder to read.
 local PEAK = 70
 local PEAK_PRESSURE = pressure(0.25, 0.45, 0.60, 1.0, 1.0, 3, 17, 3.5)
+-- They get smarter with the floors, not only faster (Joshua, 2026-12-31).
+local FIRST_CRAFT = 0.3
 local function pressureAt(floor: number): Pressure?
     if floor <= Climb.BUILT or floor > Climb.TOP then
         return pressures[floor]
@@ -129,11 +134,13 @@ local function pressureAt(floor: number): Pressure?
     local function mix(low: any, high: any): number
         return low + (high - low) * part
     end
-    return pressure(
+    local now = table.clone(pressure(
         mix((from.idle :: any).min, (to.idle :: any).min), mix((from.idle :: any).max, (to.idle :: any).max),
         mix(from.chain, to.chain), mix(from.lead, to.lead), 1, math.floor(mix(from.together, to.together) + 1e-6),
         mix(from.stalkerSpeed, to.stalkerSpeed), mix(from.lungeCooldown, to.lungeCooldown)
-    )
+    ))
+    now.craft = mix(FIRST_CRAFT, 1)
+    return table.freeze(now) :: any
 end
 
 -- The first floor of somebody who has never cleared one: one Stalker to learn on, in slow motion, then two groups at

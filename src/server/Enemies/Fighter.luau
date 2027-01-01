@@ -5,6 +5,7 @@ local Depths = require("./DepthsTuning")
 local FloorScaling = require("./FloorScaling")
 local HitShape = require("../Combat/HitShape")
 local Reach = require("./Reach")
+local Tuning = require("./Tuning")
 
 export type Pose = { position: vector, facing: vector }
 type Stage = "Waiting" | "Hunting" | "Warning" | "Dashing" | "Between" | "Recover" | "Staggered" | "Breaking"
@@ -14,6 +15,10 @@ export type Fighter = {
     -- Where the ring lies, where the dash was a step ago, and which way the shield points.
     spot: vector?, dashFrom: vector?, dashMet: { [any]: boolean }, shield: vector, steppedAt: number,
     side: number, spacingUntil: number?,
+    -- The way around the player on its way in, looked up again after `routeUntil`, and how far off it walks around them.
+    route: vector?, routeUntil: number, orbit: number?,
+    -- It walks around the player in the pause after an attack.
+    restless: boolean,
     -- How often it has healed.
     mends: number,
     -- Somebody hit it while it held up its guard.
@@ -38,6 +43,13 @@ local BACK_LOOK = 4
 -- From one blow to the warning of the second, as in Tuning.chainGap: long enough to see the first.
 local BETWEEN_SECONDS = 0.25
 local PROWL_STEP = math.rad(40)
+-- One that waits walks around the player with this share of its speed, so that it can still be caught.
+local ORBIT_STEP, ORBIT_SPEED = math.rad(20), 0.6
+-- Nearer than this it stands still: there is no way around somebody it touches.
+local ORBIT_NEAR = 3
+-- In the pause after an attack only when the player is this near.
+local ORBIT_FAR = 18
+local ROUTE_SECONDS = 0.25
 -- Seconds a ring is placed ahead of somebody who runs, before the floor's own share.
 local RING_LEAD = 0.45
 -- Studs a second. A decree calls less than the first standing and more than the second walking.
@@ -64,6 +76,12 @@ local function enter(fighter: Fighter, stage: Stage, endsAt: number)
     fighter.stage, fighter.stageEndsAt = stage, endsAt
 end
 
+-- How well this one works together with the others. A boss stands alone, and one that prowls has its own way.
+local function craftOf(fighter: Fighter, senses: any): number
+    local craft = if senses.pressure then senses.pressure.craft else nil
+    return if craft and not fighter.info.phases and not fighter.info.prowl then craft else 0
+end
+
 local function wait(fighter: Fighter, senses: any, now: number)
     local idle = (senses.pressure and senses.pressure.idle) or fighter.info.idle
     if fighter.info.phases then
@@ -75,6 +93,9 @@ local function wait(fighter: Fighter, senses: any, now: number)
         idle = fighter.info.idle
         fighter.side = if senses.random(0, 1) < 0.5 then -1 else 1
     end
+    fighter.orbit = nil
+    local craft = craftOf(fighter, senses)
+    fighter.restless = craft > 0 and senses.random(0, 1) < craft
     enter(fighter, "Waiting", now + senses.random(idle.min, idle.max))
     fighter.move = nil
     senses.body.pose(fighter.id, "Idle")
@@ -242,6 +263,70 @@ local function choose(fighter: Fighter, senses: any, position: vector, distance:
     return found[math.min(math.floor(senses.random(0, 1) * #found) + 1, #found)]
 end
 
+-- Walks around the player, `radius` away. Turns back at a wall or the end of the floor.
+local function around(fighter: Fighter, senses: any, pose: Pose, radius: number, angle: number, speed: number)
+    local target = senses.target
+    local out = Reach.flatDirection(target, pose.position, -fighter.aim)
+    local to = target + turned(out, angle * fighter.side) * radius
+    if not senses.body.isPathClear(pose.position, to) or not senses.body.hasFloor(pose.position, to) then
+        fighter.side = -fighter.side
+        senses.body.halt(fighter.id)
+        return
+    end
+    senses.body.chase(fighter.id, to, speed)
+end
+
+local function prowl(fighter: Fighter, senses: any, pose: Pose)
+    local radius = fighter.info.prowl
+    if radius and senses.target and fighter.hunting then
+        around(fighter, senses, pose, radius, PROWL_STEP, fighter.info.moveSpeed)
+    end
+end
+
+-- Away from the nearest of the others, so that they close a circle around the player instead of standing in a heap.
+local function sideAway(fighter: Fighter, senses: any, position: vector): number
+    local friend, target = senses.nearestFriend(fighter.id), senses.target
+    if not friend then
+        return if senses.laneOf(fighter.id) < 0 then -1 else 1
+    end
+    local own, other = position - target, friend - target
+    return if own.x * other.z - own.z * other.x > 0 then -1 else 1
+end
+
+-- While it has to wait for its turn. Who carries a shield stays in front of the player and holds them there.
+local function holdOn(fighter: Fighter, senses: any, pose: Pose, distance: number)
+    if craftOf(fighter, senses) == 0 or fighter.info.shield or distance < ORBIT_NEAR then
+        senses.body.halt(fighter.id)
+        return
+    end
+    if not fighter.orbit then
+        fighter.orbit = distance
+        fighter.side = sideAway(fighter, senses, pose.position)
+    end
+    around(fighter, senses, pose, fighter.orbit :: number / math.cos(ORBIT_STEP), ORBIT_STEP, fighter.info.moveSpeed * ORBIT_SPEED)
+end
+
+-- The pause after an attack. It can be hit there as well, but it is no standing target.
+local function rest(fighter: Fighter, senses: any, pose: Pose)
+    local distance = if senses.target then vector.magnitude(senses.target - pose.position) else math.huge
+    if fighter.restless and fighter.hunting and distance <= ORBIT_FAR then
+        holdOn(fighter, senses, pose, distance)
+    end
+end
+
+-- Shields come straight, the others from both sides and the middle in turn.
+local function wayIn(fighter: Fighter, senses: any, position: vector, distance: number, now: number): vector
+    local craft, target = craftOf(fighter, senses), senses.target
+    if craft == 0 or fighter.info.shield or distance <= Tuning.flankFrom then
+        return target
+    elseif now >= fighter.routeUntil then
+        local width = math.min(distance * 0.8, Tuning.flankWidth) * craft * senses.laneOf(fighter.id)
+        fighter.route = Reach.beside(senses.body, position, target, fighter.aim, width)
+        fighter.routeUntil = now + ROUTE_SECONDS
+    end
+    return fighter.route or target
+end
+
 local function hunt(fighter: Fighter, senses: any, pose: Pose, now: number)
     local target, body = senses.target, senses.body
     local position = pose.position
@@ -261,31 +346,16 @@ local function hunt(fighter: Fighter, senses: any, pose: Pose, now: number)
         end
     end
     local move = choose(fighter, senses, position, distance, now)
-    if move then
-        body.halt(fighter.id)
-        if senses.canTell(move.id, fighter.id, landsIn(move)) then
-            begin(fighter, senses, pose, now, move)
-        end
+    if move and senses.canTell(move.id, fighter.id, landsIn(move)) then
+        begin(fighter, senses, pose, now, move)
+    elseif move then
+        holdOn(fighter, senses, pose, distance)
     elseif distance > 4 then
-        body.chase(fighter.id, target, fighter.info.moveSpeed)
+        fighter.orbit = nil
+        body.chase(fighter.id, wayIn(fighter, senses, position, distance, now), fighter.info.moveSpeed)
     else
         body.halt(fighter.id)
     end
-end
-
-local function prowl(fighter: Fighter, senses: any, pose: Pose)
-    local radius, target = fighter.info.prowl, senses.target
-    if not radius or not target or not fighter.hunting then
-        return
-    end
-    local out = Reach.flatDirection(target, pose.position, -fighter.aim)
-    local to = target + turned(out, PROWL_STEP * fighter.side) * radius
-    if not senses.body.isPathClear(pose.position, to) or not senses.body.hasFloor(pose.position, to) then
-        fighter.side = -fighter.side
-        senses.body.halt(fighter.id)
-        return
-    end
-    senses.body.chase(fighter.id, to, fighter.info.moveSpeed)
 end
 
 local function turnShield(fighter: Fighter, senses: any, position: vector, seconds: number)
@@ -537,6 +607,7 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     elseif now < fighter.stageEndsAt then
         if fighter.stage == "Waiting" then
             prowl(fighter, senses, pose)
+            rest(fighter, senses, pose)
         elseif fighter.stage == "Warning" and move and move.tracks and target and now < fighter.stageEndsAt - move.tracks then
             fighter.spot = target
             body.moveRing(fighter.id, target)
@@ -650,6 +721,7 @@ local function from(info: Depths.Info)
             local fighter: Fighter = {
                 id = id, info = info, floor = floor, stage = "Waiting", stageEndsAt = now, aim = ahead, hunting = false, move = nil,
                 readyAt = {}, spot = nil, dashFrom = nil, dashMet = {}, shield = ahead, steppedAt = now, side = 1, spacingUntil = nil,
+                route = nil, routeUntil = now, orbit = nil, restless = false,
                 mends = 0, struck = false, crack = nil, bondEndsAt = nil, wounded = false,
                 phase = 1, duePhase = 1, waves = {}, order = { 1, 2, 3 }, masked = nil, unmasked = false,
             }

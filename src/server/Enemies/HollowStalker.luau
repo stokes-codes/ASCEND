@@ -139,12 +139,8 @@ local function routeTo(stalker: Stalker, senses: Senses, pose: Pose, target: vec
     if flank == 0 or not senses.sideOf or distance <= EnemyTuning.flankFrom then
         return target
     elseif now >= stalker.routeUntil then
-        local way = Reach.flatDirection(pose.position, target, stalker.aim)
         local width = math.min(distance * 0.8, EnemyTuning.flankWidth) * flank * senses.sideOf(stalker.id)
-        local beside = target + vector.create(-way.z, 0, way.x) * width
-        local hasFloor = senses.body.hasFloor
-        local isOpen = senses.body.isPathClear(target, beside) and (not hasFloor or hasFloor(target, beside))
-        stalker.route = if isOpen then beside else nil
+        stalker.route = Reach.beside(senses.body, pose.position, target, stalker.aim, width)
         stalker.routeUntil = now + ROUTE_SECONDS
     end
     return stalker.route or target

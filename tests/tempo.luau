@@ -1,7 +1,7 @@
 --!strict
 -- Measures the pace of Floors 1 to 4: the real enemies against a beginner who walks up to the nearest one, hits it, and avoids
 -- a fixed share of what comes. No Roblox instances, so these are numbers to compare versions with, not what a person feels.
--- Run: luau --codegen tests/tempo.luau   (more fights per floor: -a 400)
+-- Run: luau tests/tempo.luau   (more fights per floor: -a 400)
 local EnemyService = require("../src/server/Enemies/EnemyService") :: any
 local Combat = require("../src/server/Combat/Tuning") :: any
 

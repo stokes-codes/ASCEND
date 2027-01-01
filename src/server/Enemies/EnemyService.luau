@@ -88,6 +88,10 @@ type Senses = {
     velocity: vector,
     pressure: Tuning.Pressure,
     sideOf: (enemyId: string) -> number,
+    -- The same for three ways in: 1, -1, or 0 for straight ahead.
+    laneOf: (enemyId: string) -> number,
+    -- Where the nearest other enemy of this encounter stands.
+    nearestFriend: (enemyId: string) -> vector?,
     awake: boolean,
     random: (min: number, max: number) -> number,
     -- `landsIn` keeps the blow clear of those that others of this encounter have on their way.
@@ -410,8 +414,18 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
         local tellReadyAt: { [string]: number } = {}
         local landsAt: { [string]: number } = {}
         local attackEndsAt: { [string]: number } = {}
-        local sides: { [string]: number } = {}
-        local lastSide = -1
+        -- The how many-th each enemy was to ask for its way in.
+        local places: { [string]: number } = {}
+        local lastPlace = 0
+        local function placeOf(enemyId: string): number
+            local place = places[enemyId]
+            if not place then
+                lastPlace += 1
+                place = lastPlace
+                places[enemyId] = place
+            end
+            return place
+        end
         local turns = Turns.new(Tuning.patience)
         local function attacksInAir(): number
             local now, attacks = world.now(), 0
@@ -433,13 +447,25 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
             velocity = vector.zero,
             pressure = pressure,
             sideOf = function(enemyId: string): number
-                local side = sides[enemyId]
-                if not side then
-                    lastSide = -lastSide
-                    side = lastSide
-                    sides[enemyId] = side
+                return if placeOf(enemyId) % 2 == 1 then 1 else -1
+            end,
+            laneOf = function(enemyId: string): number
+                local place = placeOf(enemyId) % 3
+                return if place == 1 then 1 elseif place == 2 then -1 else 0
+            end,
+            nearestFriend = function(enemyId: string): vector?
+                local encounter, pose = encounterOf[enemyId], world.getPose(enemyId)
+                local nearest: vector?, least = nil, math.huge
+                if encounter and pose then
+                    for _, enemy in encounter.enemies do
+                        local at = if enemy.id ~= enemyId then world.getPose(enemy.id) else nil
+                        local far = if at then vector.magnitude(at.position - pose.position) else math.huge
+                        if at and far < least then
+                            nearest, least = at.position, far
+                        end
+                    end
                 end
-                return side
+                return nearest
             end,
             awake = false,
             random = random,

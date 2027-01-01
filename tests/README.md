@@ -32,7 +32,7 @@ luau tests/future_enemies.luau
 luau tests/mixed_enemies.luau
 luau tests/turns.luau
 luau tests/floor_pressure.luau
-luau --codegen tests/tempo.luau
+luau tests/tempo.luau
 luau tests/first_run.luau
 luau tests/climb.luau
 luau tests/room_mix.luau

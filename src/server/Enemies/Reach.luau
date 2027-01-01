@@ -60,4 +60,15 @@ local function tileAt(from: vector, aim: vector, target: vector, tile: number, r
     return (math.floor(along / tile) + math.floor(aside / tile)) % 2
 end
 
-return table.freeze({ everybody = everybody, tileAt = tileAt, inCross = inCross, ahead = ahead, flatDirection = flatDirection, passes = passes })
+-- A place `width` studs beside `target`, to the right of the way there or to the left when it is negative. Nil when a wall or
+-- the end of the floor is in between. `body` is the World of EnemyService.
+local function beside(body: any, position: vector, target: vector, aim: vector, width: number): vector?
+    local way = flatDirection(position, target, aim)
+    local spot = target + vector.create(-way.z, 0, way.x) * width
+    -- Without it there are no edges.
+    local hasFloor: ((from: vector, to: vector) -> boolean)? = body.hasFloor
+    local isOpen = body.isPathClear(target, spot) and (not hasFloor or hasFloor(target, spot))
+    return if isOpen then spot else nil
+end
+
+return table.freeze({ beside = beside, everybody = everybody, tileAt = tileAt, inCross = inCross, ahead = ahead, flatDirection = flatDirection, passes = passes })

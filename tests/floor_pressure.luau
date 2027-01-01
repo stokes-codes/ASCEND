@@ -31,7 +31,7 @@ local function with(changes: any): any
 end
 
 -- One floor with a player who stands or walks. Enemies really move here.
-local function arena(floor: number, pressure: any?, seed: number?): any
+local function arena(floor: number, pressure: any?, seed: number?, waves: { any }?): any
     local a: any = { now = 100, target = vector.create(0, 3, 0), walk = vector.zero, bodies = {}, tells = {}, bolts = {}, rings = {}, most = 0, parry = function(_id: string) end }
     local world = {
         now = function() return a.now end,
@@ -59,7 +59,8 @@ local function arena(floor: number, pressure: any?, seed: number?): any
         lunge = function() end,
         bolt = function(id: string, bolt: any) if bolt then table.insert(a.bolts, { id = id, bolt = bolt, target = a.target }) end end,
         ring = function(_id: string, ring: any) if ring then table.insert(a.rings, { ring = ring, target = a.target }) end end,
-        burst = function() end,
+        burst = function() end, hasRoom = function() return true end, scar = function() end, aura = function() end,
+        moveRing = function() end, warp = function() end, shades = function() end, order = function() end, drop = function() end, mark = function() end,
     }
     a.service = EnemyService.new(world, {
         getTargetPosition = function() return a.target end,
@@ -80,7 +81,7 @@ local function arena(floor: number, pressure: any?, seed: number?): any
             a.most = math.max(a.most, pending)
         end,
         onCleared = function() end,
-    }, if pressure then { [floor] = pressure } else nil)
+    }, if pressure then { [floor] = pressure } else nil, waves)
     function a.run(seconds: number, done: (() -> boolean)?): boolean
         for _ = 1, math.round(seconds / FRAME) do
             a.now += FRAME
@@ -283,6 +284,126 @@ test("no floor up to the boss pushes less than the one before", function()
         end
     end
     check(Tuning.pressure[5] == nil, "the boss floor keeps its own rules")
+end)
+
+---- Floors 6 and up: enemies that work together
+
+-- One room with the monsters of the climb. Everybody asks for a turn, and one attack is in the air at a time.
+local function band(kinds: { string }, craft: number, seed: number?): any
+    local slots: { any } = {}
+    for _, kind in kinds do
+        table.insert(slots, { kind = kind })
+    end
+    local pressure = with({ craft = craft, flank = 1, together = 1 })
+    return arena(6, pressure, seed, { { count = #slots, spawnAfter = 0, slots = slots } })
+end
+local function waysOf(a: any): { vector }
+    local ways: { vector } = {}
+    for _, body in a.bodies do
+        table.insert(ways, vector.normalize(vector.create(body.at.x - a.target.x, 0, body.at.z - a.target.z)))
+    end
+    return ways
+end
+local function widest(a: any): number
+    local most = 0
+    local ways = waysOf(a)
+    for index, way in ways do
+        for other = index + 1, #ways do
+            most = math.max(most, math.deg(math.acos(math.clamp(vector.dot(way, ways[other]), -1, 1))))
+        end
+    end
+    return most
+end
+
+test("monsters of the climb come from different sides", function()
+    -- The widest gap between two of them while they fight, over ten fights.
+    local function spread(craft: number): number
+        local sum = 0
+        for seed = 1, 10 do
+            local a = band({ "SootCleaver", "SootCleaver", "RelicPhalanx" }, craft, seed)
+            a.run(4)
+            for _ = 1, 10 do
+                a.run(0.3)
+                sum += widest(a) / 100
+            end
+        end
+        return sum
+    end
+    local straight, some, wide = spread(0), spread(0.3), spread(1)
+    check(wide > straight + 30, `{wide} degrees apart, {straight} without`)
+    check(some > straight and some < wide, `{some} at the lowest floor, {straight} without, {wide} at the top`)
+end)
+
+test("a shield comes straight and stays in front of the player", function()
+    local a = band({ "RelicPhalanx", "RelicPhalanx" }, 1)
+    for _ = 1, 300 do
+        a.run(0.03)
+        for id, body in a.bodies do
+            check(body.goal == nil or vector.magnitude(body.goal - a.target) < 0.01, `{id} heads for {body.goal}`)
+        end
+    end
+end)
+
+test("who waits for its turn walks around the player, and keeps its distance", function()
+    local function walks(craft: number): number
+        local a = band({ "SootCleaver", "SootCleaver", "SootCleaver" }, craft)
+        a.run(8)
+        local way, before = 0, {} :: { [string]: vector }
+        for _ = 1, 300 do
+            for id, body in a.bodies do before[id] = body.at end
+            a.run(FRAME)
+            for id, body in a.bodies do
+                local far = vector.magnitude(vector.create(body.at.x - a.target.x, 0, body.at.z - a.target.z))
+                check(far < 12 and (craft == 0 or far > 2), `{far} studs away`)
+                way += vector.magnitude(body.at - before[id])
+            end
+        end
+        return way
+    end
+    local still, moving = walks(0), walks(1)
+    check(moving > still + 15, `{moving} studs walked, {still} without`)
+end)
+
+test("nobody walks around over an edge", function()
+    local a = band({ "SootCleaver", "SootCleaver", "SootCleaver" }, 1)
+    a.ledge = 3
+    for _ = 1, 400 do
+        a.run(0.03)
+        for _, body in a.bodies do
+            check(body.goal == nil or math.abs(body.goal.x) < 3.01, `heads for {body.goal}`)
+        end
+    end
+end)
+
+test("walking around never keeps anybody from attacking", function()
+    for seed = 1, 10 do
+        local a = band({ "SootCleaver", "SootCleaver", "SootCleaver", "RelicPhalanx" }, 1, seed)
+        a.run(40)
+        local told: { [string]: number } = {}
+        for _, tell in a.tells do told[tell.sourceId] = (told[tell.sourceId] or 0) + 1 end
+        for id in a.bodies do
+            check((told[id] or 0) >= 3, `{id} attacked {told[id] or 0} times in 40 s`)
+        end
+    end
+end)
+
+test("a monster with a single attack goes on using it", function()
+    local a = band({ "AshBellCantor" }, 1)
+    a.run(40)
+    check(#a.tells >= 3, `{#a.tells} attacks`)
+end)
+
+test("craft grows with the floor, and the first five have none", function()
+    for floor = 1, 5 do
+        check((Tuning.pressureAt(floor).craft or 0) == 0, `floor {floor}`)
+    end
+    local last = 0
+    for floor = 6, 100 do
+        local craft = Tuning.pressureAt(floor).craft
+        check(craft >= last and craft >= 0.3 and craft <= 1, `floor {floor}: {craft}`)
+        last = craft
+    end
+    check(last == 1, `{last} at the top`)
 end)
 
 test("an easier start leaves Floors 6 and up as they were", function()
