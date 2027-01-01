@@ -119,6 +119,13 @@ test("with them the last floors are still a fight", function()
         check(blowsToKill("HollowStalker", floor, BEST_ARMOR, BEST_SWORD) >= 4, `floor {floor}: a Stalker`)
     end
 end)
+test("the Robux set and sword make them easier, not easy", function()
+    for floor = 90, 99 do
+        local hits = hitsToDie(floor, "eclipse_plate")
+        check(hits == nil or hits >= 4 and hits <= 10, `floor {floor}: {hits} hits to die`)
+        check(blowsToKill("HollowStalker", floor, "eclipse_plate", "eclipse_blade") >= 4, `floor {floor}: a Stalker`)
+    end
+end)
 test("with the set and sword of its part of the tower every floor is about as hard as the others", function()
     for floor = 10, 99 do
         local hits = hitsToDie(floor, setFor(floor))

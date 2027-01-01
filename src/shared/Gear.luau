@@ -10,8 +10,9 @@ export type Armor = {
     -- Shares: 0.10 is 10 percent.
     protection: number,
     power: number,
+    isPremium: boolean?,
 }
-export type Sword = { id: string, name: string, line: string, price: number, power: number, sharpTo: number }
+export type Sword = { id: string, name: string, line: string, price: number, power: number, sharpTo: number, isPremium: boolean? }
 -- `blade` is only for the sword itself, not for skills.
 export type Boost = { dealt: number, taken: number, blade: number }
 
@@ -124,6 +125,11 @@ local armor: { [string]: Armor } = {
         id = "uncrowned_champion", name = "Uncrowned Champion", line = "He never asked for the crown.",
         protection = 0.77, power = 0.31,
     },
+    -- For Robux, see below.
+    eclipse_plate = {
+        id = "eclipse_plate", name = "Eclipse Plate", line = "No light leaves it again.",
+        protection = 0.80, power = 0.36, isPremium = true,
+    },
 }
 
 -- Bought as they are, without a chest. Names are provisional too. Those with a model in client/Art/Kits are Gemini's (ART-16).
@@ -164,6 +170,16 @@ local starter: Sword = {
 }
 table.freeze(starter :: any)
 
+-- Joshua, 2027-01-01: "add in a robux sword and armour that are better than all the ones that can be bought with coins and
+-- will keep from campighn to limitless". One sword and one set, sold as game passes in shared/Store and never for Gold. Only a
+-- step above the best of Gold, so the last floors stay a fight and nobody needs to pay to climb. Names are proposals.
+local premiumSword: Sword = {
+    id = "eclipse_blade", name = "Eclipse Blade", line = "Cut from the dark between two suns.",
+    -- Limitless counts on above Floor 100.
+    price = 0, power = 3.40, sharpTo = 1000000, isPremium = true,
+}
+table.freeze(premiumSword :: any)
+
 for _, chest in chests do
     table.freeze(chest)
 end
@@ -189,7 +205,7 @@ local function swordById(id: string): Sword?
             return sword
         end
     end
-    return if id == starter.id then starter else nil
+    return if id == starter.id then starter elseif id == premiumSword.id then premiumSword else nil
 end
 
 local function levelPower(level: number): number
@@ -219,6 +235,7 @@ return table.freeze({
     armor = table.freeze(armor),
     swords = table.freeze(swords),
     starter = starter,
+    premiumSword = premiumSword,
     chestById = chestById,
     swordById = swordById,
     levelPower = levelPower,

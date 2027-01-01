@@ -79,7 +79,6 @@ assert(RoomCamera.FARTHEST == 40, "the farthest zoom")
 
 -- From Floor 6 on, uploaded pieces stand in front of the walls and their pillars reach into the room. The camera never
 -- gets into them, also not when a player has their back to the wall, and it never jumps on the way there.
-local FloorLayout = require("../src/client/Art/FloorLayout") :: any
 local RoomDress = require("../src/client/Art/RoomDress") :: any
 local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
 local KitIndex = require("../src/client/Art/KitIndex") :: any
@@ -106,14 +105,7 @@ for number = 6, 100 do
     local inside, face = outer, outer - 2
     for _, item in RoomDress.plan(blocks, number, plan.lamps, true) do
         if (item.kind == "Wall" or (item.kind == "Detail" and not string.find(item.on, "^Lamp"))) and item.at[1] > face - 0.5 and math.abs(math.sin(math.rad(item.turn))) > 0.9 then
-            for _, name in item.pieces do
-                local piece = FloorLayout.floors[item.floor].pieces[name]
-                -- The way out of the wall is the piece's own x or z.
-                local depth = if RoomDress.isSideways(item.floor)
-                    then piece.center[1] + piece.size[1] / 2 else piece.center[3] + piece.size[3] / 2
-                inside = math.min(inside, item.at[1] - depth)
-            end
-            for _, piece in if item.asset then KitIndex.find(item.asset).pieces else {} do
+            for _, piece in KitIndex.find(item.asset).pieces do
                 -- The details are made facing the other way.
                 local front = if item.kind == "Wall" then piece.at[3] + piece.size[3] / 2 else piece.size[3] / 2 - piece.at[3]
                 inside = math.min(inside, item.at[1] - front * item.scale[3])

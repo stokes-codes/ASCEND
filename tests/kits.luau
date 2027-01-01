@@ -168,7 +168,10 @@ for name, id in Modes.pictures do
     picture(id, name)
 end
 for _, pass in Store.passes do
-    if not pass.floor then
+    -- The card of a sword or an armor shows the real model.
+    if pass.gear then
+        check(KitIndex.find(pass.gear) ~= nil, `{pass.id}: no model`)
+    elseif not pass.floor then
         picture(pass.picture, pass.id)
     end
 end

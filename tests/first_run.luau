@@ -414,4 +414,26 @@ end)
 if #failures > 0 then
     error(`{#failures} of {count} first run checks failed:\n  ` .. table.concat(failures, "\n  "), 0)
 end
+-- Somebody who strikes first and kills every attacker during its warning still sees all three defences, then the first again.
+do
+    local Lessons = require("../src/client/Combat/LessonPlan") :: any
+    local plan = Lessons.new()
+    for round, id in { "Dodge", "Block", "Parry", "Dodge" } do
+        local at = round * 10
+        Lessons.noteTell(plan, { sourceId = `s{round}`, tellId = "StalkerSwipe", duration = 2, startedAt = at }, at)
+        local shown = Lessons.hint(plan, at + 0.5, 20, true)
+        assert(shown and shown.id == id, `attacker {round} teaches {shown and shown.id}, not {id}`)
+        Lessons.noteAlive(plan, {})
+        assert(not plan.learned[id], "a hint cut short is not learned")
+    end
+    -- An attack that lands is tried again at once, as before.
+    plan = Lessons.new()
+    for round = 1, 2 do
+        local at = round * 10
+        Lessons.noteTell(plan, { sourceId = "s", tellId = "StalkerSwipe", duration = 2, startedAt = at }, at)
+        assert(Lessons.hint(plan, at + 0.5, 20, true).id == "Dodge", "a failed dodge comes again")
+        Lessons.hint(plan, at + 3, 20, true)
+    end
+end
+
 print(`First run checks passed ({count})`)

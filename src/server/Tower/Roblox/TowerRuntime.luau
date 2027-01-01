@@ -96,6 +96,11 @@ export type Runtime = {
     skipReturn: (player: Player, runId: string) -> (),
     -- For EndingAdapter. The one answer after Floor 100.
     chooseEnding: (player: Player, runId: string, choice: string) -> (),
+    -- For SkipFloorAdapter, which asks only for admins.
+    skipTo: (player: Player, floor: number) -> (),
+    -- For SkipAheadWiring: one floor up, never past a boss or a scene that is not beaten.
+    mayPass: (player: Player) -> boolean,
+    pass: (player: Player) -> TowerService.Result,
     -- For teams: whom an encounter is after, everybody in its run, and the room it is a part of.
     getStanding: (encounterId: string) -> { Player },
     getPrey: (encounterId: string, isAlive: ((player: Player) -> boolean)?) -> Player?,
@@ -361,6 +366,11 @@ local function create(hooks: Hooks): Runtime
         chooseEnding = function(player: Player, runId: string, choice: string)
             tower.ChooseEnding(player, runId, choice)
         end,
+        skipTo = function(player: Player, floor: number)
+            tower.SkipTo(player, floor)
+        end,
+        mayPass = tower.MayPass,
+        pass = tower.Pass,
         getPrey = tower.GetPrey,
         getStanding = tower.GetStanding,
         getMembers = tower.GetMembers,

@@ -8,8 +8,10 @@ local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
 local LimitlessRuntime = require(script.Parent.Limitless.Roblox.LimitlessRuntime)
 local SkipReturnAdapter = require(script.Parent.Network.SkipReturnAdapter)
 local EndingAdapter = require(script.Parent.Network.EndingAdapter)
+local SkipFloorAdapter = require(script.Parent.Network.SkipFloorAdapter)
 local PlayerSpawn = require(script.Parent.PlayerSpawn)
 local ReviveWiring = require(script.Parent.ReviveWiring)
+local SkipAheadWiring = require(script.Parent.SkipAheadWiring)
 local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
@@ -21,6 +23,10 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     -- Both or neither. Without them Floor 100 ends like the last floor of a shorter run.
     ChooseEnding: RemoteEvent?,
     onEnding: ((Player, string) -> ())?,
+    -- Lets admins jump to another floor.
+    SkipFloor: RemoteEvent?,
+    -- The paid skip of one floor. Needs Revive, which reads the receipts.
+    SkipAhead: RemoteEvent?,
     -- Teams and revives, with the folder that holds the remotes. Without them everybody climbs alone.
     Revive: RemoteEvent?,
     network: Folder?,
@@ -106,13 +112,23 @@ local function create(deps: Dependencies)
     local combat = encounters.combat
     isFighting = combat.isFighting
     local revive: typeof(ReviveWiring.create({} :: ReviveWiring.Dependencies))? = nil
+    local ahead: typeof(SkipAheadWiring.create({} :: SkipAheadWiring.Dependencies))? = nil
     if deps.Revive and deps.network then
+        if deps.SkipAhead then
+            ahead = SkipAheadWiring.create({
+                SkipAhead = deps.SkipAhead, network = deps.network,
+                mayPass = function(player) return tower.mayPass(player) end,
+                floorOf = function(player) return tower.floorOf(player) end,
+                pass = function(player) return { ok = tower.pass(player).ok } end,
+            })
+        end
         revive = ReviveWiring.create({
             Revive = deps.Revive, network = deps.network,
             stateOf = function(player) return tower.stateOf(player) end,
             revive = function(player) return { ok = tower.revive(player).ok } end,
             protect = combat.protect,
             hold = function(player) tower.holdRevive(player) end,
+            others = if ahead then { [ahead.product] = ahead.receive } else nil,
         })
     end
     -- For the HUD: who climbs together, who is down and who still waits. Attributes, so a late client sees them too.
@@ -242,8 +258,24 @@ local function create(deps: Dependencies)
             end,
         })
     end
+    local skipFloor = deps.SkipFloor
+    local disconnectFloors: (() -> ())? = nil
+    if skipFloor then
+        checkRemote(skipFloor, "SkipFloor")
+        table.insert(components, {
+            name = "SkipFloor",
+            init = function() end,
+            start = function()
+                assert(not disconnectFloors, "SkipFloor already bound")
+                disconnectFloors = SkipFloorAdapter.bind(skipFloor, tower.skipTo)
+            end,
+        })
+    end
     if revive then
         table.insert(components, revive.component)
+        if ahead then
+            table.insert(components, ahead.component)
+        end
         table.insert(components, {
             name = "TeamVitals",
             init = function() end,
@@ -257,6 +289,7 @@ local function create(deps: Dependencies)
                                 player:SetAttribute("Health", math.ceil(state.health))
                                 player:SetAttribute("MaxHealth", state.maxHealth)
                             end
+                            player:SetAttribute("MaySkip", ahead ~= nil and tower.mayPass(player) or nil)
                         end
                     end
                 end)
@@ -283,7 +316,9 @@ local function create(deps: Dependencies)
         disconnectNetwork = function()
             if disconnectSkip then disconnectSkip() end
             if disconnectEnding then disconnectEnding() end
+            if disconnectFloors then disconnectFloors() end
             if revive then revive.disconnectNetwork() end
+            if ahead then ahead.disconnectNetwork() end
             combat.disconnectNetwork()
         end,
     }

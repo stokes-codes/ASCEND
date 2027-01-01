@@ -83,24 +83,6 @@ local function loadPiece(floor: FloorLayout.Floor, piece: FloorLayout.Piece): Me
     return part
 end
 
--- One piece of any floor, for a room that is mixed from several. Yields. Nil when it does not load.
-local single: { [string]: MeshPart } = {}
-local textured: { [number]: boolean } = {}
-local function loadSingle(number: number, name: string): MeshPart?
-    local key = `{number}{name}`
-    if not single[key] then
-        local floor = FloorLayout.floors[number]
-        textured[number] = textured[number] or loadTextures(floor)
-        local part = if textured[number] then loadPiece(floor, floor.pieces[name]) else nil
-        if part then
-            -- Walls keep their blocks, which stop the camera. Pillars and crates are seen through (SeeThrough).
-            part.CanCollide, part.CanQuery = false, false
-            single[key] = part
-        end
-    end
-    return single[key]
-end
-
 local function addLamp(model: Model, lamp: FloorLayout.Lamp)
     local holder = Instance.new("Part")
     holder.Name = lamp.name
@@ -204,4 +186,4 @@ local function show(number: number, middle: CFrame): boolean
     return true
 end
 
-return table.freeze({ load = load, loadSingle = loadSingle, show = show, hide = hide })
+return table.freeze({ load = load, show = show, hide = hide })

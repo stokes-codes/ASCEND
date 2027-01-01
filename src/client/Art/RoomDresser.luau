@@ -4,8 +4,6 @@
 -- A room whose pieces do not load stays as the server built it.
 local UserInputService = game:GetService("UserInputService")
 
-local FloorLayout = require(script.Parent.FloorLayout)
-local FloorRooms = require(script.Parent.FloorRooms)
 local KitLibrary = require(script.Parent.KitLibrary)
 local RoomDress = require(script.Parent.RoomDress)
 local SeeThrough = require(script.Parent.SeeThrough)
@@ -13,9 +11,6 @@ local SeeThrough = require(script.Parent.SeeThrough)
 -- A pillar, crate or landmark with everything that is drawn for it.
 export type Screen = { blocks: { SeeThrough.Block }, parts: { MeshPart }, shown: number }
 
-local AT_ONCE = 8
--- How far the pieces turn from their own color to that of the mood.
-local TINT = 0.75
 -- Gemini's kits have the colors of their realm already, in a stone so pale that the lamps wash it out. This much of it stays.
 local KIT_TINT, KIT_LIGHT = 0.35, 0.5
 -- Under the steps, so nobody sees through them from the side.
@@ -39,27 +34,8 @@ local function load(floor: number, models: any, isWhole: boolean): boolean
     elseif not RoomDress.kitOf(floor) then
         return false
     end
-    local loading, whole = 1, true
-    task.spawn(function()
-        KitLibrary.loadAll(named)
-        whole = KitLibrary.loadAll(RoomDress.assets(floor)) and whole
-        loading -= 1
-    end)
-    for _, want in RoomDress.pieces(floor) do
-        while loading >= AT_ONCE do
-            task.wait()
-        end
-        loading += 1
-        task.spawn(function()
-            local ok, part = pcall(FloorRooms.loadSingle, want.floor, want.name)
-            whole = whole and ok and part ~= nil
-            loading -= 1
-        end)
-    end
-    while loading > 0 do
-        task.wait()
-    end
-    return whole
+    KitLibrary.loadAll(named)
+    return KitLibrary.loadAll(RoomDress.assets(floor))
 end
 
 -- The color as a light one, so that textures stay visible.
@@ -156,36 +132,15 @@ local function show(room: Model, floor: number): { Screen }
         end
     end
     local color = room:GetAttribute("Tint")
-    local tint, kitTint = tintOf(color, TINT), Color3.new():Lerp(tintOf(color, KIT_TINT), KIT_LIGHT)
-    local isOwn, hangs = #RoomDress.pieces(floor) == 0, false
+    local tint = Color3.new():Lerp(tintOf(color, KIT_TINT), KIT_LIGHT)
+    local hangs = false
     local dress = Instance.new("Model")
     dress.Name = "Dress"
     for _, item in RoomDress.plan(solids, floor, lamps, hasPower()) do
         hangs = hangs or item.kind == "Light"
-        local layout = FloorLayout.floors[item.floor]
-        local sideways = item.kind == "Wall" and RoomDress.isSideways(item.floor)
-        local scale = if sideways
-            then Vector3.new(item.scale[3], item.scale[2], item.scale[1])
-            else Vector3.new(item.scale[1], item.scale[2], item.scale[3])
-        local at = middle * CFrame.new(item.at[1], item.at[2], item.at[3])
-            * CFrame.Angles(0, math.rad(item.turn - (if sideways then 90 else 0)), 0)
-        local parts: { MeshPart } = {}
-        if item.asset then
-            parts = KitLibrary.place(item.asset, at, dress, scale)
-            dye(parts, kitTint)
-        end
-        for _, name in item.pieces do
-            local template = FloorRooms.loadSingle(item.floor, name)
-            if template then
-                local part, piece = template:Clone(), layout.pieces[name]
-                local size, center = piece.size, piece.center
-                part.Size = Vector3.new(size[1], size[2], size[3]) * scale
-                part.CFrame = at * CFrame.new(Vector3.new(center[1], center[2], center[3]) * scale)
-                dye({ part }, tint)
-                part.Parent = dress
-                table.insert(parts, part)
-            end
-        end
+        local at = middle * CFrame.new(item.at[1], item.at[2], item.at[3]) * CFrame.Angles(0, math.rad(item.turn), 0)
+        local parts = KitLibrary.place(item.asset, at, dress, Vector3.new(item.scale[1], item.scale[2], item.scale[3]))
+        dye(parts, tint)
         if item.kind == "Pillar" or item.kind == "Cover" then
             table.insert(screens, { blocks = { screenOf(blocks[item.on]) }, parts = parts, shown = 0 })
         end
@@ -199,7 +154,10 @@ local function show(room: Model, floor: number): { Screen }
                 hide(block)
             end
         end
-        table.insert(screens, { blocks = shapes, parts = KitLibrary.place(landmark, middle * CFrame.new(foot), dress), shown = 0 })
+        local parts = KitLibrary.place(landmark, middle * CFrame.new(foot), dress)
+        -- Else it is white between dark walls.
+        dye(parts, tint)
+        table.insert(screens, { blocks = shapes, parts = parts, shown = 0 })
     end
     for _, name in RoomDress.hidden(solids) do
         local block = blocks[name]
@@ -214,7 +172,7 @@ local function show(room: Model, floor: number): { Screen }
     end
     dress.Parent = room
     for _, block in room:GetChildren() do
-        if block.Name == "Plain" or (block.Name == "Torch" and isOwn and hangs) then
+        if block.Name == "Plain" or (block.Name == "Torch" and hangs) then
             hide(block)
         end
     end

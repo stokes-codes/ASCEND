@@ -40,7 +40,7 @@ local tab = {}
 locker.render(snapshot)
 locker.show("Armor",tab)
 local armor=locker.cards()
-assert(#armor==#Gear.chests and armor[1].button.NextSelectionUp==tab)
+assert(#armor==#Gear.chests+1 and armor[1].button.NextSelectionUp==tab)
 assert(armor[1].button.NextSelectionDown==armor[2].button)
 armor[1].button.Activated.fire()
 assert(#calls==0)
@@ -56,11 +56,11 @@ locker.render(snapshot)
 armor[1].button.Activated.fire()
 locker.show("Swords",tab)
 local swords=locker.cards()
--- The one everybody has, then all from the shop. The shop shows three at a time, the locker scrolls through every sword.
-assert(#swords==#Gear.swords+1 and not armor[1].button.Visible)
+-- The one everybody has, then all from the shop, then the one for Robux. The shop shows three at a time, the locker scrolls through every sword.
+assert(#swords==#Gear.swords+2 and not armor[1].button.Visible)
 for i, item in swords do
     local button = item.button
-    assert(button.Name==(if i==1 then Gear.starter else Gear.swords[i-1]).id)
+    assert(button.Name==(if i==1 then Gear.starter elseif i==#swords then Gear.premiumSword else Gear.swords[i-1]).id)
     button.SelectionGained.fire()
     local top = locker.list.CanvasPosition.Y
     local y = button.Position.Y.Offset

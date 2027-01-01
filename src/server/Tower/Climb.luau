@@ -16,4 +16,10 @@ local function extraWaves(floor: number): number
     return (if floor >= 12 then 1 else 0) + (if floor >= 35 then 1 else 0) + (if floor >= 60 then 1 else 0)
 end
 
-return table.freeze({ TOP = TOP, LEVEL_CAP = LEVEL_CAP, BUILT = BUILT, fightOf = fightOf, extraWaves = extraWaves })
+-- Floors with a boss or a scene. Nobody can buy their way past one that they have not beaten.
+local MILESTONES = table.freeze({ [1] = true, [5] = true, [25] = true, [50] = true, [75] = true, [100] = true })
+local function isMilestone(floor: number): boolean
+    return MILESTONES[floor] == true
+end
+
+return table.freeze({ TOP = TOP, LEVEL_CAP = LEVEL_CAP, BUILT = BUILT, fightOf = fightOf, extraWaves = extraWaves, isMilestone = isMilestone })

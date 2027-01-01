@@ -47,8 +47,10 @@ local gear = GearService.new({ catalog = Gear, getProfile = store.service.GetPro
     isShopOpen = function() return not running end })
 local published, broken, refused = 0, false, 0
 local browsed: { any } = {}
+local setPremium: any, wearPremium: any = nil, nil
 local wiring = GearWiring.create({ gear = gear, network = { IsDescendantOf = function() return false end },
     browse = function(p, open) table.insert(browsed, { p, open }) end,
+    premium = function(set, wear) setPremium, wearPremium = set, wear end,
     publish = function() published += 1 if broken then error("no HUD") end if refused > 0 then refused -= 1 return false end return true end })
 wiring.component.init()
 wiring.component.start()
@@ -132,4 +134,14 @@ assert(#browsed == 10, "only a plain yes or no")
 bo.Parent = nil
 fire(bo, { action = "Buy", id = "cinder-cache", token = 1 })
 assert(#bo.answers == 0)
+-- The Robux shop says what belongs to somebody, and it is on the player at once.
+setPremium(ada, "eclipse_blade", true)
+assert(ada.attributes.WornSword == "eclipse_blade" and string.find(ada.attributes.OwnedArmor, "eclipse_blade", 1, true))
+assert(gear.Wear(ada, "plain_sword").ok)
+wearPremium(ada, "eclipse_blade")
+assert(ada.attributes.WornSword == "eclipse_blade")
+wearPremium(ada, "eclipse_plate")
+assert(ada.attributes.WornArmor == "ashen_guard", "wears what is not theirs")
+setPremium(ada, "eclipse_blade", false)
+assert(ada.attributes.WornSword == "plain_sword" and not string.find(ada.attributes.OwnedArmor, "eclipse_blade", 1, true))
 print("Gear requests, double clicks, limits and refusals passed")

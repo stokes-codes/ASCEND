@@ -21,7 +21,7 @@ local players = { PlayerRemoving = signal(), PlayerAdded = signal(), GetPlayers 
 local services = {
     Players = players, RunService = { IsStudio = function() return true end },
     MarketplaceService = { PromptGamePassPurchaseFinished = signal() },
-    ReplicatedStorage = { ASCEND = { Store = { all = {}, slots = {} }, Crates = { crates = {}, rarities = {}, pool = function() return {} end } } },
+    ReplicatedStorage = { ASCEND = { Store = { all = {}, slots = {}, gearOf = function() return nil end }, Crates = { crates = {}, rarities = {}, pool = function() return {} end } } },
 }
 local game = { GetService = function(_, name) return assert(services[name]) end }
 local network = { SetAttribute = function() end, IsDescendantOf = function() return false end }
@@ -52,6 +52,7 @@ local invalid = { ok = false, reason = "Invalid" }
 local function storeAction(p, id)
     record(p, "StoreRequest")
     if id == "Cape" then p.look += 1 end
+    return success
 end
 local store = {
     parse = require("./Store/StoreService").parse,
@@ -74,7 +75,7 @@ local crates = {
 local script = { Parent = {
     Parent = { ServiceTypes = "./ServiceTypes", Combat = { ActionRequest = "./Combat/ActionRequest" },
         Powers = { StarterPower = "./Powers/StarterPower" } },
-    Tower = { Revives = "./Tower/Revives", Tuning = { reviveProduct = 0, safeSeconds = 2 } },
+    Tower = { Revives = "./Tower/Revives", Skips = "./Tower/Skips", Tuning = { reviveProduct = 0, skipProduct = 0, safeSeconds = 2 } },
     Store = { StoreService = store, CrateService = crates }, ServiceTypes = "./ServiceTypes", Progression = { GearService = "./Progression/GearService" },
 } }
 local loadModule = require
@@ -94,8 +95,21 @@ end)()
 local ReviveWiring = (function()
 -- INSERT ReviveWiring
 end)()
+local SkipAheadWiring = (function()
+-- INSERT SkipAheadWiring
+end)()
 local SkipReturnAdapter = (function()
 -- INSERT SkipReturnAdapter
+end)()
+local admitted = signal()
+local SkipFloorAdapter = (function()
+    local services = {
+        Players = players, RunService = services.RunService, GroupService = {},
+    }
+    local game = { GetService = function(_, name) return assert(services[name]) end, CreatorId = 0 }
+    local Enum = { CreatorType = { Group = 1 } }
+    local script = { Parent = { Parent = { Admins = "./Admins" } } }
+-- INSERT SkipFloorAdapter
 end)()
 local EndingAdapter = (function()
 -- INSERT EndingAdapter
@@ -112,7 +126,7 @@ end)()
 
 local run = string.rep("r", 36)
 local events = {}
-for _, name in {"Revive", "ChoosePower", "StartRun", "CombatAction", "SkipReturn", "ChooseEnding", "RequestSnapshot"} do
+for _, name in {"Revive", "SkipAhead", "ChoosePower", "StartRun", "CombatAction", "SkipReturn", "SkipFloor", "ChooseEnding", "RequestSnapshot"} do
     events[name] = event(name)
 end
 local function gearAction(p, id)
@@ -141,6 +155,11 @@ ReviveWiring.create({
     end,
     revive = function(p) p.health = 100 return success end, protect = function() end,
 }).component.start()
+SkipAheadWiring.create({
+    network = network, SkipAhead = events.SkipAhead, floorOf = function() return 2 end,
+    mayPass = function(p) record(p, "SkipAhead") return true end,
+    pass = function(p) p.run += 1 return success end,
+}).component.start()
 local function finish(name)
     return function(p, id)
         record(p, name)
@@ -148,6 +167,15 @@ local function finish(name)
     end
 end
 SkipReturnAdapter.bind(events.SkipReturn, finish("SkipReturn"))
+-- The others need no player that joins.
+local joined = players.PlayerAdded
+players.PlayerAdded = admitted
+SkipFloorAdapter.bind(events.SkipFloor, function(p, floor)
+    record(p, "SkipFloor")
+    assert(floor == 12)
+    p.run += 1
+end)
+players.PlayerAdded = joined
 EndingAdapter.bind(events.ChooseEnding, finish("ChooseEnding"))
 SnapshotRequestAdapter.bind(events.RequestSnapshot, function(p)
     record(p, "RequestSnapshot")
@@ -184,7 +212,9 @@ local specs = {
     { "StoreRequest", 1, { action = "Wear", id = "Cape" }, "id" },
     { "CrateRequest", 1, { token = 1, id = "ashen" }, "id" },
     { "Revive", 1 },
+    { "SkipAhead", 1 },
     { "SkipReturn", 1, { runId = run }, "runId" },
+    { "SkipFloor", 1, { floor = 12 }, "floor" },
     { "ChooseEnding", 1, { runId = run, choice = "Home" }, "runId" },
     { "ChoosePower", 2, { powerId = "Flame" }, "powerId" },
     { "StartRun", 2, { modeId = "Solo" }, "modeId" },
@@ -205,6 +235,7 @@ local function player(id)
     local p = { UserId = id, Parent = players, SetAttribute = function() end, calls = {}, replies = {},
         gold = 100, gear = 0, look = 0, power = 0, run = 0, health = 100 }
     departed[p] = id
+    admitted.fire(p)
     return p
 end
 local fields = { "gold", "gear", "look", "power", "run", "health" }
@@ -241,7 +272,7 @@ local function play(seed)
             elseif kind == 4 then
                 args = table.pack({})
             elseif kind > 4 then
-                if name == "Revive" or name == "GearBrowse" then
+                if name == "Revive" or name == "SkipAhead" or name == "GearBrowse" then
                     args = table.pack(nil)
                 else
                     local copy = table.clone(good)
@@ -270,7 +301,7 @@ local function play(seed)
             local slot = if name == "StartRun" and kind == 8 then "Cancel" else name
             local charges = valid or name == "ChoosePower" or name == "StartRun"
                 or name == "CombatAction" or name == "GearRequest"
-                or ((name == "StoreRequest" or name == "CrateRequest") and kind ~= 2)
+                or ((name == "StoreRequest" or name == "CrateRequest" or name == "SkipFloor") and kind ~= 2)
             local used = budgets[p][slot] or 0
             local allowed = p.Parent == players and used < limit
             if allowed and charges then budgets[p][slot] = used + 1 end
@@ -291,7 +322,7 @@ local function play(seed)
                 elseif name == "CrateRequest" then before.gold -= 1 before.look += 1
                 elseif name == "CombatAction" then before.health = math.max(0, before.health - 1)
                 elseif name == "Revive" and before.health == 0 then before.health = 100
-                elseif name == "StartRun" or name == "SkipReturn" or name == "ChooseEnding" then before.run += 1 end
+                elseif name == "StartRun" or name == "SkipReturn" or name == "SkipAhead" or name == "SkipFloor" or name == "ChooseEnding" then before.run += 1 end
             end
             for _, field in fields do
                 check(p[field] == before[field] and other[field] == untouched[field], field)
@@ -308,6 +339,7 @@ local function play(seed)
         a.Parent = if round % 2 == 0 then nil else {}
         for _, spec in specs do send(a, spec, 1) end
         a.Parent = players
+        admitted.fire(a)
         budgets[a], a.replies = {}, {}
         for _, spec in specs do send(a, spec, 1) end
     end

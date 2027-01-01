@@ -438,6 +438,16 @@ local function loadSkip()
     local os = {clock = function() return now end}
     -- INSERT SKIP
 end
+local function loadFloor()
+    local script = {Parent = {Parent = {Admins = "../../Admins"}}}
+    local Enum = {CreatorType = {Group = 1}}
+    local asked = {GroupService = {}, RunService = {IsStudio = function() return true end},
+        Players = setmetatable({PlayerAdded = signal(), GetPlayers = function() return {} end}, {__index = players})}
+    local game = {GetService = function(_, name) return asked[name] end, CreatorId = 0}
+    local import = require
+    local function require(path) return import(path) end
+    -- INSERT FLOOR
+end
 local function loadEnding()
     local os = {clock = function() return now end}
     -- INSERT ENDING
@@ -464,6 +474,21 @@ local function loadRevive()
     end
     -- INSERT REVIVE
 end
+local function loadAhead()
+    local script = {Parent = {Tower = {Skips = "../../Tower/Skips", Tuning = {skipProduct = 0}}}}
+    local task = {wait = function() end, delay = function(_, fn, ...) fn(...) end}
+    local game = {GetService = function(_, name)
+        if name == "RunService" then return {IsStudio = function() return true end} end
+        if name == "MarketplaceService" then return {} end
+        return services[name]
+    end}
+    local import = require
+    local function require(module)
+        if type(module) == "table" then return module end
+        return import(module)
+    end
+    -- INSERT AHEAD
+end
 -- What the arena of Limitless is told, by the ID of its run.
 local arenas = {}
 local function loadLimitless()
@@ -488,8 +513,8 @@ end
 local skipRemote = remote("SkipReturn")
 local function loadTowerWiring()
     local script = {Parent = {
-        Network = {SkipReturnAdapter = loadSkip(), EndingAdapter = loadEnding()},
-        ReviveWiring = loadRevive(), PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
+        Network = {SkipReturnAdapter = loadSkip(), EndingAdapter = loadEnding(), SkipFloorAdapter = loadFloor()},
+        ReviveWiring = loadRevive(), SkipAheadWiring = loadAhead(), PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
         Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
         Limitless = {Roblox = {LimitlessRuntime = loadLimitless()}},
     }}

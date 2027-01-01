@@ -19,6 +19,8 @@ export type Dependencies = {
     publish: (player: Player) -> boolean,
     -- The player opened or closed the shop.
     browse: (player: Player, open: boolean) -> (),
+    -- StoreWiring's: it says what Roblox sold, and when somebody puts it on in the Robux shop.
+    premium: ((set: (player: Player, itemId: string, owns: boolean) -> (), wear: (player: Player, itemId: string) -> ()) -> ())?,
 }
 
 local function create(deps: Dependencies)
@@ -41,6 +43,18 @@ local function create(deps: Dependencies)
         player:SetAttribute("OwnedArmor", table.concat(owned, ","))
         player:SetAttribute("WornArmor", gear.worn)
         player:SetAttribute("WornSword", gear.sword)
+    end
+
+    if deps.premium then
+        deps.premium(function(player: Player, itemId: string, owns: boolean)
+            if deps.gear.SetPremium(player, itemId, owns) then
+                show(player)
+            end
+        end, function(player: Player, itemId: string)
+            if deps.gear.Wear(player, itemId).ok then
+                show(player)
+            end
+        end)
     end
 
     local function allowed(player: Player): boolean

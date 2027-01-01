@@ -13,6 +13,8 @@ export type Art = { header: number, vipRibbon: number }
 export type State = { isOwned: boolean, isWorn: boolean, isFree: boolean, price: number?, isBusy: boolean,
     -- A look that is not for sale: the floor that gives it.
     floor: number?,
+    -- A sword or an armor: another one takes its place, it is not taken off.
+    isGear: boolean?,
 }
 export type Handle = {
     open: () -> (),
@@ -24,7 +26,7 @@ export type Handle = {
     render: (states: { [string]: State }) -> (),
 }
 
-Panel.copy = table.freeze({ title = "Shop & VIP", note = "Looks only. Nothing here makes you stronger.", busy = "One moment...", crates = "Crates" })
+Panel.copy = table.freeze({ title = "Shop & VIP", note = "One sword and one armor make you stronger. The rest is looks.", busy = "One moment...", crates = "Crates" })
 
 local EDGE, PAD, GAP = 8, 14, 10
 local HEAD, NOTE = 44, 20
@@ -91,7 +93,7 @@ function Panel.buttonText(state: State): string
     if state.isBusy then
         return Panel.copy.busy
     elseif state.isOwned then
-        return if state.isWorn then "Take off" else "Wear"
+        return if not state.isWorn then "Wear" elseif state.isGear then "Wearing" else "Take off"
     elseif state.floor then
         return `Clear Floor {state.floor}`
     elseif state.isFree then
@@ -325,7 +327,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
                 if state then
                     table.insert(shown, item.id)
                     made.button.Text = Panel.buttonText(state)
-                    made.button.Active = not state.isBusy and (state.isOwned or not state.floor)
+                    made.button.Active = not state.isBusy and (state.isOwned or not state.floor) and not (state.isGear and state.isWorn)
                     made.button.Selectable = made.button.Active
                 end
             end

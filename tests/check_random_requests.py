@@ -7,9 +7,9 @@ import tempfile
 
 tests = Path(__file__).resolve().parent
 server = tests.parent / "src/server"
-modules = ["GearWiring", "ReviveWiring", "StoreWiring", "CrateWiring"] + [
+modules = ["GearWiring", "ReviveWiring", "StoreWiring", "CrateWiring", "SkipAheadWiring"] + [
     "Network/" + name + "Adapter" for name in
-    ("SkipReturn", "Ending", "CombatAction", "SessionRequest", "SnapshotRequest")
+    ("SkipReturn", "SkipFloor", "Ending", "CombatAction", "SessionRequest", "SnapshotRequest")
 ]
 source = (tests / "random_requests.luau").read_text()
 for module in modules:
@@ -20,7 +20,8 @@ for module in modules:
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     for module in ("Combat/ActionRequest", "Network/BlockRelease", "Progression/GearService",
-                   "Store/StoreService", "Store/CrateService", "Tower/Revives", "ServiceTypes", "Powers/StarterPower"):
+                   "Store/StoreService", "Store/CrateService", "Tower/Revives", "Tower/Skips", "ServiceTypes", "Powers/StarterPower",
+                   "Admins", "Tower/Climb"):
         path = module + ".luau"
         (folder / path).parent.mkdir(exist_ok=True)
         shutil.copy(server / path, folder / path)

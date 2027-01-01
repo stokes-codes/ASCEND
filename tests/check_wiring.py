@@ -24,7 +24,9 @@ with tempfile.TemporaryDirectory() as temp:
         "SNAPSHOT_ADAPTER": "Network/SnapshotRequestAdapter.luau",
         "SESSION_WIRING": "SessionWiring.luau",
         "SKIP": "Network/SkipReturnAdapter.luau",
+        "FLOOR": "Network/SkipFloorAdapter.luau",
         "ENDING": "Network/EndingAdapter.luau",
+        "AHEAD": "SkipAheadWiring.luau",
         "REVIVE": "ReviveWiring.luau",
         "WIRING": "CombatWiring.luau",
     }.items():

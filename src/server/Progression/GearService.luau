@@ -4,7 +4,7 @@
 -- Nothing here yields, so checking the balance and paying cannot be interrupted.
 type Player = any
 type Chest = { id: string, price: number, armorId: string }
-type Sword = { id: string, price: number }
+type Sword = { id: string, price: number, isPremium: boolean? }
 type Boost = { dealt: number, taken: number, blade: number }
 export type Catalog = {
     armor: { [string]: any },
@@ -34,6 +34,8 @@ export type Request = { action: "Buy" | "Wear", id: string, token: number }
 export type GearService = {
     Buy: (player: Player, chestId: string) -> Result,
     Wear: (player: Player, armorId: string) -> Result,
+    -- What belongs to a player because Roblox says so. Anything that is not sold for Robux is refused. True when it changed.
+    SetPremium: (player: Player, itemId: string, owns: boolean) -> boolean,
     -- A detached copy.
     Get: (player: Player) -> Gear,
     GetBoost: (player: Player) -> Boost,
@@ -90,10 +92,10 @@ local function new(deps: Dependencies): GearService
 
     function service.Buy(player: Player, offerId: string): Result
         local chest, sword = catalog.chestById(offerId), catalog.swordById(offerId)
-        local offer: Sword? = sword or chest
+        local offer: Sword? = sword or chest :: any
         local itemId = if chest then chest.armorId else offerId
         local profile = deps.getProfile(player)
-        if not offer or not profile then
+        if not offer or offer.isPremium or not profile then
             return fail("Invalid")
         elseif not deps.isShopOpen(player) then
             return fail("InRun")
@@ -136,6 +138,26 @@ local function new(deps: Dependencies): GearService
             record.worn = armorId
         end
         return { ok = true, armorId = armorId }
+    end
+
+    function service.SetPremium(player: Player, itemId: string, owns: boolean): boolean
+        local sword, set = catalog.swordById(itemId), catalog.armor[itemId]
+        local record = recordOf(player)
+        local offered: { isPremium: boolean? }? = (sword or set) :: any
+        if not offered or not offered.isPremium or (record.owned[itemId] == true) == owns then
+            return false
+        end
+        if owns then
+            record.owned[itemId] = true
+        else
+            record.owned[itemId] = nil
+        end
+        if sword then
+            record.sword = if owns then itemId elseif record.sword == itemId then catalog.starter.id else record.sword
+        else
+            record.worn = if owns then itemId elseif record.worn == itemId then nil else record.worn
+        end
+        return true
     end
 
     function service.Get(player: Player): Gear
