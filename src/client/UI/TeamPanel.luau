@@ -268,16 +268,22 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
         showCard = function(offer, text, isBusy)
             line.Text = text
             up.Visible = offer ~= nil
-            up.Active = not isBusy
+            up.Active = offer ~= nil and not isBusy
+            up.Selectable = up.Active
             if offer then
                 up.Text = if isBusy then Panel.copy.rising else Panel.upText(offer)
             end
-            if not card.Visible then
+            local opening = not card.Visible
+            if opening then
                 place()
                 card.Visible = true
-                if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
-                    GuiService.SelectedObject = if offer then up else leave
-                end
+            end
+            local selected = GuiService.SelectedObject
+            local controller = string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) ~= nil
+            if controller and (opening or not selected or (selected == up and not up.Active)) then
+                GuiService.SelectedObject = if up.Active then up else leave
+            elseif not controller and (selected == up or selected == leave) then
+                GuiService.SelectedObject = nil
             end
         end,
         hideCard = function()

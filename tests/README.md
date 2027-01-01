@@ -99,6 +99,7 @@ luau tests/revives.luau
 python3 tests/check_solo.py
 python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
+python3 tests/check_revive_focus.py
 python3 tests/check_camera_handover.py
 python3 tests/check_tutorial_input.py
 python3 tests/check_block_input.py
