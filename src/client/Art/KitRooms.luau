@@ -1,7 +1,8 @@
 --!strict
 -- Where Gemini's models stand in the lobby and in the arena of Limitless. Studs from the middle of the floor, north is -Z.
 -- `turn` is in degrees around the up axis. `high`: only where there is power to spare (the artist's HighOnly pieces).
-export type Item = { asset: string, at: { number }, turn: number?, high: boolean? }
+-- `isLate`: comes when it has loaded. The room does not wait for it, and stands without it.
+export type Item = { asset: string, at: { number }, turn: number?, high: boolean?, isLate: boolean? }
 
 -- The floors lie a hair above the server's, which carries the players, so the two never flicker.
 local LIFT = 0.03
@@ -35,6 +36,11 @@ local bastion: { Item } = {
     { asset = "training_dummy", at = { 52, 0, 24 } },
     { asset = "bell_arch", at = { 12, 0, 8 } },
 }
+-- What the shop sells, on the cloth at the back of its stall (server/Art/LobbyBuilder). A cape turns its back to the buyer.
+for _, ware in { { "rbx_eclipse_seraph_sword", -4.5 }, { "rbx_eclipse_seraph_cape", -2.6 }, { "rbx_vip_sovereign_sword", -0.3 }, { "rbx_abyssal_pyre_cape", 2.05 }, { "rbx_abyssal_pyre_sword", 4.3 } } :: { { any } } do
+    local isCape = string.match(ware[1], "_cape$") ~= nil
+    table.insert(bastion, { asset = ware[1], at = { -52 + ware[2], if isCape then 5.2 else 3.3, 24 - 2.7 }, turn = if isCape then 180 else 0, isLate = true })
+end
 for world, spots in { tower = { { -52, -8 }, { -44, -12 }, { -36, -12 }, { -28, -8 } }, limitless = { { 28, -8 }, { 36, -12 }, { 44, -12 }, { 52, -8 } } } :: { [string]: { { number } } } do
     for size, at in spots do
         table.insert(bastion, { asset = `{world}_bay_{size}`, at = { at[1], LIFT, at[2] } })

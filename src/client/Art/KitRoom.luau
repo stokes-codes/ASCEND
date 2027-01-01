@@ -25,7 +25,7 @@ end
 local function load(room: string): boolean
     local wanted: { string } = {}
     for _, item in itemsOf(room) do
-        if not table.find(wanted, item.asset) then
+        if not item.isLate and not table.find(wanted, item.asset) then
             table.insert(wanted, item.asset)
         end
     end
@@ -36,10 +36,29 @@ end
 local function show(room: string, middle: CFrame, parent: Instance)
     local model = Instance.new("Model")
     model.Name = "Models"
-    for _, item in itemsOf(room) do
+    local late: { KitRooms.Item } = {}
+    local function place(item: KitRooms.Item)
         KitLibrary.place(item.asset, middle * CFrame.new(item.at[1], item.at[2], item.at[3]) * CFrame.Angles(0, math.rad(item.turn or 0), 0), model)
     end
+    for _, item in itemsOf(room) do
+        if item.isLate then
+            table.insert(late, item)
+        else
+            place(item)
+        end
+    end
     model.Parent = parent
+    if #late == 0 then
+        return
+    end
+    task.spawn(function()
+        for _, item in late do
+            -- The room can be gone by then.
+            if KitLibrary.load(item.asset) and model:IsDescendantOf(game) then
+                place(item)
+            end
+        end
+    end)
 end
 
 return table.freeze({ load = load, show = show })

@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 local Theme = require(script.Parent.Slice0UITheme)
 
 local CARD = Vector2.new(430, 80)
+-- Smaller than this nobody can read it.
+local LEAST = 0.72
 -- A controller has no pointer for the button. This key does nothing in a fight.
 local SKIP_KEY = Enum.KeyCode.DPadDown
 
@@ -109,8 +111,9 @@ local function build(guiName: string, onSkip: () -> ()): Card
     return { skip = skipText, panel = panel, gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
 end
 
--- Places the words beside the key, and the card on the screen.
-local function arrange(shown: Card)
+-- Places the words beside the key, and the card on the screen. `isAside`: at the left, where it does not cover what the
+-- player looks at. Where the screen is too narrow for that it stays in the middle.
+local function arrange(shown: Card, isAside: boolean?)
     local width = if shown.key.Visible then shown.key.AbsoluteSize.X / shown.scale.Scale + 14 else 0
     shown.text.Position = UDim2.fromOffset(16 + width, 12)
     shown.text.Size = UDim2.new(1, -32 - width, 0, 48)
@@ -118,8 +121,12 @@ local function arrange(shown: Card)
     shown.note.Size = UDim2.new(1, -32 - width, 0, 16)
     -- Under the floor's name and the Gold, on every screen.
     local view = shown.gui.AbsoluteSize
-    shown.panel.Position = UDim2.new(0.5, 0, 0, Theme.tutorialTop(view.Y))
-    shown.scale.Scale = math.clamp(math.min(view.X / 900, view.Y / 560), 0.72, 1.15)
+    local center, scale = view.X / 2, math.clamp(math.min(view.X / 900, view.Y / 560), LEAST, 1.15)
+    if isAside then
+        center, scale = Theme.aside(view.X, CARD.X, scale, LEAST)
+    end
+    shown.panel.Position = UDim2.fromOffset(math.round(center), Theme.tutorialTop(view.Y))
+    shown.scale.Scale = scale
 end
 
 local function skipText(kind: string): string

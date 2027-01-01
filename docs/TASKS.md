@@ -554,3 +554,12 @@ Stacked on PR #195. Cape cloth, armor fit on the R15 reference body, and offline
 ### COS-01 cuirass corners and presentation — draft
 
 Stacked on PR #208. Cuirass shells are rounded boxes that cover the torso corners, including the top corners after the ArmorSlots `-0.2` attach. Helmet faces stay closed, matching Gemini. The generator accepts `--seed`. Worn PBR and a preview-lighting proposal were added. `python3 tests/check_cos01.py` passed. Blender 5.2.6 export and labeled R15 before/after renders were run. Blender 5.3.1 and Roblox Studio were not run. No merge, upload, or spend.
+
+### G01 lobby leftovers and beginner numbers (2027-01-01)
+
+Branch `feature/lobby-polish`, from main 64db1e2. Owner approval to merge: open.
+
+- [x] The stall of the Bastion shows five looks the shop has (uploaded models, nothing new uploaded) on a dark cloth. They load after the room, which never waits for them.
+- [x] The practice card stands at the left while somebody practises, clear of the targets. Narrower than 700 pixels it stays in the middle.
+- [x] Studio, one player, desktop: stall and card seen. Not tested: phone, controller, two clients.
+- [ ] Floor 4 is a steep step for an average player (simulated first tries, own level, no armor): Floor 1 100 %, Floor 2 72 to 85 %, Floor 3 75 %, Floor 4 38 to 50 %. AshCantor's bolt does the most damage there. Floor 3 was measured without a power. Nothing changed: needs the owner's decision.

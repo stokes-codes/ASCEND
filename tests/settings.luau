@@ -156,6 +156,18 @@ test("visible HUD panels stay apart at each settings size", function()
             tutorial = { x = (width - 430*k)/2, y = top, w = 430*k, h = 80*k },
             skipTips = { x = (width - 180*k)/2, y = top + 84*k, w = 180*k, h = 44*k },
         })
+        -- In the practice yard the card is at the left: on the screen, off the middle, and clear of everything else.
+        local center, small = Theme.aside(width, 430, k, 0.72)
+        assert(center == width/2 or center + 430*small/2 <= width/2 - 23.9, label)
+        assert((center < width/2) == (width >= 700), label)
+        assert(small <= k and small >= 0.72, label)
+        k = small
+        verify({
+            progress = hud.progress, floor = hud.floor, vitals = rows.vitals, actions = rows.actions,
+            skills = rows.skills, message = hud.reject,
+            tutorial = { x = center - 215*k, y = top, w = 430*k, h = 80*k },
+            skipTips = { x = center - 90*k, y = top + 84*k, w = 180*k, h = 44*k },
+        })
     end
     for _, size in { "Small", "Normal", "Large" } do
         Settings.setHud("size", size)
