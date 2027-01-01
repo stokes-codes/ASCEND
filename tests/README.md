@@ -480,8 +480,9 @@ How a fall lands, the hand-over to the limp body and the look need Studio.
 The audio check covers the client cue table, event-to-cue routing, volume and mute math, rapid-trigger
 suppression, voice caps, playbackSpeed/pitchJitter bounds and teardown. It also fails if combat cues
 reuse the rejected engine clips such as `impact_water.mp3`. It does not play Sound instances or prove
-mix, latency or device output. Those need Studio. Sanctuary ambience stays silent until an original
-bed is assigned.
+mix, latency or device output. Those need Studio. It also checks the layered
+sounds (`Layers.luau`): store ids only, no layer longer than its sound, sane levels, the player's own sounds
+at once and the burst of a skill on its hit. How a mix sounds needs ears.
 
 ### C13 missed snapshot test
 

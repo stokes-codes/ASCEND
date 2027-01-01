@@ -2,7 +2,7 @@
 
 Round 2 wiring on `feature/sfx-01-round2`. Nothing was uploaded. Playable IDs are existing Roblox Creator Store ProSoundEffects assets, plus leftover built-in UI hover/close clips.
 
-Policy: Roblox Creator Store library (usable by `rbxassetid://` without a new upload) and verified CC0 Freesound layers in the approved masters. Layered masters wait on Joshua's upload approval; until then each layered cue plays one interim Creator Store source.
+Policy: Roblox Creator Store library (usable by `rbxassetid://` without a new upload) and verified CC0 Freesound layers in the approved masters. The layered masters are not uploaded: since 2027-01-01 `src/client/Audio/Layers.luau` plays the layers listed below live, by their own store ids, on Joshua's word ("Yes, build them"). Only when a cue has no mix there does its single store sound play. Two differences from the masters: a store sound cannot play backwards, so a reversed layer swells instead, and the Freesound layers, which have no store id, are replaced by 9114858583 (ice) and 9118747853 (wind).
 
 | Cue | Asset ID | Source | License | Status |
 |---|---|---|---|---|

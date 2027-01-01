@@ -179,6 +179,9 @@ function AudioController.new(): Controller
 				end
 			end
 			sound.Volume = volume * layer.gain * Layers.level(layer, since)
+			if sound.IsPlaying and since >= layer.delay + layer.length then
+				sound:Stop()
+			end
 		end
 	end
 

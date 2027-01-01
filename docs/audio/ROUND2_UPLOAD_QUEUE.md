@@ -1,5 +1,7 @@
 # Round 2 upload queue
 
+> On hold since 2027-01-01. The game plays these mixes live as layers of store sounds (`src/client/Audio/Layers.luau`), so nothing here has to be uploaded.
+
 These layered masters are approved as audition files, but they are **not** in the live game. Uploading them needs Joshua's approval. Until then the matching cue plays one interim Creator Store source and is marked `placeholder = true`.
 
 Do not add the `.ogg` binaries to this repository.

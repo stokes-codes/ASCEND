@@ -555,6 +555,16 @@ Stacked on PR #195. Cape cloth, armor fit on the R15 reference body, and offline
 
 Stacked on PR #208. Cuirass shells are rounded boxes that cover the torso corners, including the top corners after the ArmorSlots `-0.2` attach. Helmet faces stay closed, matching Gemini. The generator accepts `--seed`. Worn PBR and a preview-lighting proposal were added. `python3 tests/check_cos01.py` passed. Blender 5.2.6 export and labeled R15 before/after renders were run. Blender 5.3.1 and Roblox Studio were not run. No merge, upload, or spend.
 
+### G01 layered sounds (2027-01-01)
+
+Joshua: "Yes, build them" (the sounds of PR 214, without uploading anything). `feature/layered-sounds`, on top of
+`feature/private-teams` and PR 214's `feature/sfx-01-round2`. Draft, not merged, nothing uploaded.
+
+- 95 mixes of the ledger, the dodge and the common death cry play as one to four store sounds each (`src/client/Audio/Layers.luau`).
+- Levels and starting points come from loudness measured in Studio. The dodge sound used to be heard 1.1 s late.
+- All 100 store sounds loaded in Studio. Whether every id may play in the published game needs a check there.
+- Open: Joshua's ears, a phone, and the new monsters of Floors 6 to 100, which still share four general attack warnings.
+
 ### G01 lobby leftovers and beginner numbers (2027-01-01)
 
 Branch `feature/lobby-polish`, from main 64db1e2. Owner approval to merge: open.
