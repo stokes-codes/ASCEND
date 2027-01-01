@@ -12,7 +12,7 @@ type Plain = { color: Color3, material: Enum.Material }
 local PLAIN: { [string]: Plain } = {
     Slate = { color = Color3.fromRGB(42, 40, 51), material = Enum.Material.Slate },
     -- The practice targets: pale enough to stand out from the walls.
-    Effigy = { color = Color3.fromRGB(138, 132, 142), material = Enum.Material.Slate },
+    Effigy = { color = Color3.fromRGB(112, 108, 120), material = Enum.Material.Slate },
     Trim = { color = Color3.fromRGB(62, 59, 72), material = Enum.Material.Slate },
     Iron = { color = Color3.fromRGB(43, 38, 36), material = Enum.Material.CorrodedMetal },
     Coals = { color = Color3.fromRGB(168, 52, 26), material = Enum.Material.Neon },
@@ -72,9 +72,15 @@ local function nameOf(mesh: string): string
     return "Model_" .. mesh
 end
 
--- Yields. True when the mesh is ready to copy.
+-- The same shape can be worn in two looks: a living Stalker and a stone one.
+local function keyOf(mesh: string, look: string): string
+    return mesh .. "/" .. look
+end
+
+-- Yields. True when the mesh is ready to copy in this look.
 local function load(mesh: string, look: string): boolean
-    if templates[mesh] then
+    local key = keyOf(mesh, look)
+    if templates[key] then
         return true
     end
     local plain = PLAIN[look]
@@ -99,12 +105,12 @@ local function load(mesh: string, look: string): boolean
     if skin then
         skin:Clone().Parent = part
     end
-    templates[mesh] = part
+    templates[key] = part
     return true
 end
 
-local function copy(mesh: string): MeshPart
-    return templates[mesh]:Clone()
+local function copy(mesh: string, look: string): MeshPart
+    return templates[keyOf(mesh, look)]:Clone()
 end
 
 return table.freeze({ load = load, copy = copy, nameOf = nameOf })

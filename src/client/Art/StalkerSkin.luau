@@ -75,7 +75,7 @@ local function dress(model: Model, enemy: ModelLayout.Enemy): Skin?
     local pieces: { Piece } = {}
     for name, layout in enemy.pieces do
         local limb = model:FindFirstChild(layout.limb) :: BasePart
-        local part = ModelLibrary.copy(enemy.prefix .. name)
+        local part = ModelLibrary.copy(enemy.prefix .. name, enemy.looks[name] or enemy.look)
         local weld = Instance.new("Weld")
         weld.Part0 = limb
         weld.Part1 = part

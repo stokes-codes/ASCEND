@@ -107,6 +107,7 @@ python3 tests/check_gear.py
 python3 tests/check_gear_focus.py
 python3 tests/check_gear_visibility.py
 python3 tests/check_remembered.py
+python3 tests/check_model_looks.py
 python3 tests/check_revive_focus.py
 python3 tests/check_wave_focus.py
 python3 tests/check_ending_focus.py

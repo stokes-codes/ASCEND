@@ -92,7 +92,7 @@ local function dress(model: Model, floor: BasePart)
     end
     for _, piece in ModelLayout.world[room].pieces do
         for _, layout in ModelLayout.kinds[piece.kind] do
-            local part = ModelLibrary.copy(layout.mesh)
+            local part = ModelLibrary.copy(layout.mesh, layout.look)
             part.Anchored = true
             part.CFrame = origin
                 * CFrame.new(piece.at[1], piece.at[2], piece.at[3])
