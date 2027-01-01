@@ -21,7 +21,7 @@ local HOP_DELAY = 0.11
 
 local COLORS: { [Kind]: { number } } = {
     Scorch = { 34, 24, 22 },
-    Crack = { 46, 40, 66 },
+    Crack = { 92, 74, 148 },
     Frost = { 214, 238, 250 },
 }
 

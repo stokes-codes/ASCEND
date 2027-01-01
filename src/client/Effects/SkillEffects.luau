@@ -13,6 +13,8 @@ local SkillLook = require(script.Parent.SkillLook)
 local FIRE, SPARKS, SMOKE, GLINT = EffectKit.FIRE, EffectKit.SPARKS, EffectKit.SMOKE, EffectKit.GLINT
 local FEET = 2.9
 local FADE = 0.55
+-- The smoke picture thins out toward its edge, so a patch is drawn larger than the mark.
+local PUFF = 1.4
 -- The color of dust, as under the enemies' feet.
 local DUST = ColorSequence.new(Color3.fromRGB(122, 112, 118))
 -- A bolt touches whoever stands this close to its line.
@@ -116,18 +118,29 @@ local function bodies(cast: Cast): { Instance }
     return ignored
 end
 
--- A flat piece of a mark. Its top is at Aftermath.TOP over the floor.
-local function flat(mark: Folder, cast: Cast, frame: CFrame, size: Vector3, color: Color3, transparency: number, round: boolean): Part
+-- A flat piece of a mark. Its top is at Aftermath.TOP over the floor, or `under` studs lower.
+local function flat(mark: Folder, cast: Cast, frame: CFrame, wide: number, long: number, color: Color3, transparency: number, under: number?): Part
     local thick = Aftermath.TOP - 0.005
-    local part = addPart(cast, if round then Vector3.new(thick, size.X, size.Z) else Vector3.new(size.X, thick, size.Z),
-        frame * CFrame.new(0, thick / 2 + 0.005, 0) * (if round then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity),
+    local part = addPart(cast, Vector3.new(wide, thick, long), frame * CFrame.new(0, thick / 2 + 0.005 - (under or 0), 0),
         color, 1, Enum.Material.SmoothPlastic)
-    if round then
-        part.Shape = Enum.PartType.Cylinder
-    end
     part.Parent = mark
-    tween(part, 0.15, { Transparency = transparency }, Enum.EasingStyle.Sine)
+    if transparency < 1 then
+        tween(part, 0.15, { Transparency = transparency }, Enum.EasingStyle.Sine)
+    end
     return part
+end
+
+-- A soft, ragged patch: a puff of smoke laid on the floor. A flat disc looks like a hole.
+local function patch(mark: Folder, cast: Cast, frame: CFrame, size: number, color: Color3, transparency: number, under: number): Decal
+    local board = flat(mark, cast, frame, size * PUFF, size * PUFF, color, 1, under)
+    local picture = Instance.new("Decal")
+    picture.Face = Enum.NormalId.Top
+    picture.Texture = SMOKE
+    picture.Color3 = color
+    picture.Transparency = 1
+    picture.Parent = board
+    tween(picture, 0.12, { Transparency = transparency }, Enum.EasingStyle.Sine)
+    return picture
 end
 
 local function drawMark(cast: Cast, trace: Aftermath.Trace, spot: Aftermath.Mark, ground: Vector3)
@@ -141,45 +154,58 @@ local function drawMark(cast: Cast, trace: Aftermath.Trace, spot: Aftermath.Mark
     marks.add(mark)
     local color, size, stays = rgb(Aftermath.COLORS[trace.kind]), spot.size, trace.stays
     local frame = CFrame.new(ground) * CFrame.Angles(0, spot.turn, 0)
-    local parts: { Part } = {}
+    local parts: { any } = {}
     if trace.kind == "Scorch" then
-        -- Two uneven rounds, and an ember in the middle that goes out.
-        table.insert(parts, flat(mark, cast, frame, Vector3.new(size, 0, size), color, 0.62, true))
-        table.insert(parts, flat(mark, cast, frame * CFrame.new(size * 0.12, 0, 0), Vector3.new(size * 0.6, 0, size * 0.6), color, 0.45, true))
-        local ember = flat(mark, cast, frame, Vector3.new(size * 0.35, 0, size * 0.35), cast.main, 0.45, true)
-        ember.Material = Enum.Material.Neon
-        tween(ember, 0.9, { Color = color }, Enum.EasingStyle.Sine)
-        table.insert(parts, ember)
+        -- Three uneven patches, and a glow in the middle that goes out.
+        for index, share in { 1, 0.75, 0.6 } do
+            local aside = CFrame.Angles(0, index * 2.1, 0) * CFrame.new(size * 0.14 * (index - 1), 0, 0)
+            table.insert(parts, patch(mark, cast, frame * aside, size * share, color, 0.15, index * 0.003))
+        end
+        local ember = patch(mark, cast, frame, size * 0.7, cast.main, 0.2, 0)
+        after(cast, 0.15, function()
+            tween(ember, 0.9, { Transparency = 1 }, Enum.EasingStyle.Sine)
+        end)
         if not cast.reduced then
-            stream(cast, parts[1], stays * 0.6, 5, { texture = SPARKS, count = 0, size = 0.3, speed = 2.5, life = 1, rise = 2 })
+            stream(cast, parts[1].Parent :: Part, stays * 0.6, 5, { texture = SPARKS, count = 0, size = 0.3, speed = 2.5, life = 1, rise = 2 })
         end
     elseif trace.kind == "Crack" then
-        -- One bent line with two branches. The light in it goes out first.
+        -- The light in it goes out first.
         local function line(from: Vector3, to: Vector3)
             local middle = frame * CFrame.lookAt(from:Lerp(to, 0.5), to)
-            local part = flat(mark, cast, middle, Vector3.new(0.16, 0, (to - from).Magnitude), cast.core, 0.25, false)
+            local part = flat(mark, cast, middle, 0.26, (to - from).Magnitude, cast.core, 0.1)
             part.Material = Enum.Material.Neon
             tween(part, 0.7, { Color = color }, Enum.EasingStyle.Sine)
             table.insert(parts, part)
         end
-        local half = size / 2
-        local a, b = Vector3.new(0.2 * half, 0, -0.35 * half), Vector3.new(-0.25 * half, 0, 0.3 * half)
-        line(Vector3.new(-0.1 * half, 0, -half), a)
-        line(a, b)
-        line(b, Vector3.new(0.1 * half, 0, half))
-        line(a, Vector3.new(0.85 * half, 0, -0.5 * half))
-        line(b, Vector3.new(-0.9 * half, 0, 0.4 * half))
+        -- Every crack runs its own way: a bent line of four pieces, and a short branch to a changing side.
+        local half = size * 0.8
+        local last = Vector3.new(0, 0, -half)
+        local glow = patch(mark, cast, frame, size * 1.6, cast.main, 0.3, 0.003)
+        after(cast, 0.15, function()
+            tween(glow, 0.9, { Transparency = 1 }, Enum.EasingStyle.Sine)
+        end)
+        for piece = 1, 4 do
+            local side = if piece % 2 == 0 then 1 else -1
+            local to = Vector3.new(side * half * (0.1 + math.random() * 0.25), 0, half * (piece / 2 - 1))
+            line(last, to)
+            if piece < 4 and math.random() < 0.7 then
+                line(to, to + Vector3.new(side * half * (0.3 + math.random() * 0.4), 0, half * (math.random() - 0.3) * 0.6))
+            end
+            last = to
+        end
         if not cast.reduced then
             stream(cast, parts[2], 0.5, 12, { texture = GLINT, count = 0, size = 0.4, speed = 5, life = 0.3 })
         end
     else
         -- A thin patch with a star of ice on it.
-        table.insert(parts, flat(mark, cast, frame, Vector3.new(size, 0, size), cast.main, 0.75, true))
+        for index = 1, 2 do
+            table.insert(parts, patch(mark, cast, frame * CFrame.Angles(0, index * 1.7, 0), size * 1.2, color, 0.35, index * 0.003))
+        end
         for arm = 0, 2 do
-            table.insert(parts, flat(mark, cast, frame * CFrame.Angles(0, arm * math.pi / 3, 0), Vector3.new(0.14, 0, size * 0.92), color, 0.35, false))
+            table.insert(parts, flat(mark, cast, frame * CFrame.Angles(0, arm * math.pi / 3, 0), 0.14, size * 0.92, color, 0.35))
         end
         if not cast.reduced then
-            stream(cast, parts[1], stays * 0.6, 4, { texture = GLINT, count = 0, size = 0.35, speed = 1, life = 0.9, rise = 1 })
+            stream(cast, parts[1].Parent :: Part, stays * 0.6, 4, { texture = GLINT, count = 0, size = 0.35, speed = 1, life = 0.9, rise = 1 })
         end
     end
     after(cast, stays - FADE, function()
