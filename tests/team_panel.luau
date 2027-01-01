@@ -124,6 +124,27 @@ test("an old message about the run never brings the card of a fall back", functi
     equal(TeamPanel.readRun(revisions, "broken"), nil)
 end)
 
+-- Original Astra, issue 7, comment 8292815908: a press meant for Unlock must not let a guest in.
+test("a lobby button that has just changed its meaning does not take a press yet", function()
+    local function now(asks: any): any
+        return TeamPanel.choices({ mode = "Duo", count = 1, size = 2, isLocked = true, isOwner = true, owner = "Me", asks = asks })
+    end
+    local guard = TeamPanel.pressGuard()
+    guard.set(now(nil), 10)
+    equal(guard.press(1, 20), "Unlock", "an old button")
+    guard.set(now({ id = 7, name = "Guest" }), 21)
+    equal(guard.press(1, 21.1), nil, "Unlock became Let in")
+    equal(guard.press(2, 21.1), nil, "Cancel became No")
+    guard.set(now({ id = 7, name = "Guest" }), 21.5)
+    equal(guard.press(1, 21.7), "Yes:7", "the same news again does not start the wait again")
+    guard.set(now({ id = 8, name = "Other" }), 30)
+    equal(guard.press(1, 30.1), nil, "another guest")
+    guard.set(now(nil), 40)
+    equal(guard.press(1, 41), "Unlock")
+    equal(guard.press(2, 41), "Cancel")
+    equal(guard.press(3, 41), nil, "no such button")
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} team panel checks failed:\n  {table.concat(failures, "\n  ")}`)
 end

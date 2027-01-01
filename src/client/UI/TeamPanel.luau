@@ -171,6 +171,30 @@ function Panel.choices(now: Waiting): { Choice }
     return list
 end
 
+-- The same button can mean Unlock now and Let in a moment later. Somebody already pressing it must not answer a question they
+-- have not read, so a button with a new meaning takes no press for a moment.
+local SETTLE_SECONDS = 0.6
+export type PressGuard = { set: (choices: { Choice }, now: number) -> (), press: (index: number, now: number) -> string? }
+function Panel.pressGuard(): PressGuard
+    local acts: { [number]: string } = {}
+    local since: { [number]: number } = {}
+    return {
+        set = function(choices, now)
+            for index = 1, math.max(#acts, #choices) do
+                local choice = choices[index]
+                local act = if choice then choice.act else nil
+                if acts[index] ~= act then
+                    acts[index], since[index] = act :: any, now
+                end
+            end
+        end,
+        press = function(index, now)
+            local act = acts[index]
+            return if act and now - since[index] >= SETTLE_SECONDS then act else nil
+        end,
+    }
+end
+
 -- The row grows upwards: words over as many buttons as there are.
 function Panel.lobbyRow(rect: Rect, count: number): { panel: Rect, words: Rect, buttons: { Rect } }
     local wide = (rect.w - (count - 1) * GAP) / count
@@ -251,12 +275,14 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
     local partyText = label(party, "Words", 15, "ivory", false)
     partyText.BackgroundColor3, partyText.BackgroundTransparency = assert(Theme.color("void"), "void"), 0.35
     Theme.applyCorner(partyText, 4)
-    local acts: { string } = {}
+    local guard = Panel.pressGuard()
+    local shownChoices = 1
     local partyButtons: { TextButton } = {}
     for index = 1, 3 do
         partyButtons[index] = button(party, "Choice" .. index, "", nil, function()
-            if acts[index] then
-                actions.act(acts[index])
+            local act = guard.press(index, os.clock())
+            if act then
+                actions.act(act)
             end
         end)
     end
@@ -309,7 +335,7 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
         put(waitText, { x = 0, y = 0, w = rect.w - buttons * (96 + GAP), h = rect.h })
         put(from, { x = rect.w - 192 - GAP, y = 0, w = 96, h = rect.h })
         put(cancel, { x = rect.w - 96, y = 0, w = 96, h = rect.h })
-        local layoutNow = Panel.lobbyRow(rect, math.max(1, #acts))
+        local layoutNow = Panel.lobbyRow(rect, shownChoices)
         put(party, layoutNow.panel)
         put(partyText, layoutNow.words)
         for index, spot in layoutNow.buttons do
@@ -331,12 +357,12 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
             row.Visible = false
             partyText.Text = Panel.lobbyText(waiting)
             local choices = Panel.choices(waiting)
-            table.clear(acts)
+            guard.set(choices, os.clock())
+            shownChoices = math.max(1, #choices)
             for index, made in partyButtons do
                 local choice = choices[index]
                 made.Visible = choice ~= nil
                 if choice then
-                    acts[index] = choice.act
                     made.Text = choice.label
                 end
             end
