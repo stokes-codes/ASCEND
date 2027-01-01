@@ -1,6 +1,6 @@
 --!strict
 -- Plays the short scenes, on this screen only, each once per visit: waking up in the Sanctuary, the roll for a power, the
--- first look at Floor 1 and the rise of the Hollow Sentinel. The server is not told and does not wait, so a scene must never keep a player from
+-- first look at Floor 1 and the rise of every boss. The server is not told and does not wait, so a scene must never keep a player from
 -- their fight: Skip, a combat key, a hit, or the end of the fight gives the camera back.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -29,9 +29,8 @@ local WALKED = 1
 local HUD = "ASCENDSlice0"
 -- GateController's light. It has the camera until this is gone.
 local PORTAL = "ASCENDPortal"
-local BOSS, BOSS_FLOOR = "HollowSentinel", 5
--- Later than this the Sentinel is already half up, and the fight matters more.
-local LATEST = 1
+-- Later than this the boss is almost up, and the fight matters more.
+local LATEST = 2
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
 local ASK_SECONDS, ASK_TIMES = 2.2, 6
@@ -275,12 +274,12 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
     end
 
-    -- The player's own Sentinel is the nearest. Everybody in the tower can have one.
-    local function findBoss(root: BasePart): Model?
+    -- The player's own boss is the nearest. Everybody in the tower can have one.
+    local function findBoss(root: BasePart, kind: string): Model?
         local enemies = Workspace:FindFirstChild("Enemies")
         local nearest: Model?, least = nil, 120
         for _, model in if enemies then enemies:GetChildren() else {} do
-            local body = if model:IsA("Model") and model:GetAttribute("ArchetypeId") == BOSS then model.PrimaryPart else nil
+            local body = if model:IsA("Model") and model:GetAttribute("ArchetypeId") == kind then model.PrimaryPart else nil
             local distance = if body then (body.Position - root.Position).Magnitude else math.huge
             if distance < least then
                 nearest, least = model :: Model, distance
@@ -294,18 +293,18 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         return playerGui ~= nil and playerGui:FindFirstChild(PORTAL) ~= nil
     end
 
-    -- Runs on the server's clock like the Sentinel itself, so a late start joins in and never shows it standing twice.
-    local function enterSentinelWell()
-        local well = CutsceneShots.SentinelWell
-        local deadline = os.clock() + well.from + LATEST
-        while fighting and floor == BOSS_FLOOR and os.clock() < deadline do
+    -- Runs on the server's clock like the boss itself, so a late start joins in and never shows it standing twice. Nothing can
+    -- hurt the player before it ends, so only Skip and Return end it earlier.
+    local function enterBoss(on: number, scene: CutsceneShots.Boss)
+        local deadline = os.clock() + scene.from + LATEST + ARRIVE_SECONDS
+        while fighting and floor == on and os.clock() < deadline do
             local _, root = getBody()
-            local boss = if root then findBoss(root) else nil
+            local boss = if root then findBoss(root, scene.kind) else nil
             local body = if boss then boss.PrimaryPart else nil
             local spawnedAt = if boss then tonumber(boss:GetAttribute("SpawnedAt")) else nil
             if boss and body and spawnedAt then
                 local function age(): number
-                    return Workspace:GetServerTimeNow() - spawnedAt - well.from
+                    return Workspace:GetServerTimeNow() - spawnedAt - scene.from
                 end
                 if age() > LATEST then
                     return
@@ -314,10 +313,10 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                     local frame = ahead(body, body.Position - Vector3.yAxis * height)
                     if frame then
                         play({
-                            title = "Hollow Sentinel", subtitle = "None shall pass untested.", shots = well.shots,
-                            frame = frame, age = age, holds = true, patient = false, still = false,
+                            title = scene.title, subtitle = scene.line, shots = scene.shots,
+                            frame = frame, age = age, holds = true, patient = true, still = false,
                             isOver = function()
-                                return isFightOver(BOSS_FLOOR)() or boss.Parent == nil
+                                return isFightOver(on)() or boss.Parent == nil
                             end,
                         })
                     end
@@ -596,8 +595,13 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         if fighting and (not wasFighting or floor ~= before) and not GuiService.ReducedMotionEnabled then
             if floor == 1 then
                 once("CinderLanding", enterCinderLanding)
-            elseif floor == BOSS_FLOOR then
-                once("SentinelWell", enterSentinelWell)
+            else
+                local on, scene = floor, CutsceneShots.Bosses[floor]
+                if scene then
+                    once(scene.kind, function()
+                        enterBoss(on, scene)
+                    end)
+                end
             end
         end
     end

@@ -360,6 +360,21 @@ local CLIPS: { [string]: Clip } = {
 }
 local HELD: { [string]: Pose } = {
     ForgeStuck = STUCK,
+    -- Brought down by parries or a trial: nobody holds their weapon any more. Each falls in their own way.
+    ForgeDown = {
+        pitch = -52, roll = 12, drop = 1.5, head = 20, rightArm = 30, rightSpread = 34, leftArm = 88, leftSpread = -6, wrist = -50,
+        leftLeg = 60, rightLeg = -56, leftLegSpread = 10, rightLegSpread = 10,
+    },
+    MirrorDown = {
+        pitch = -40, yaw = 26, drop = 1.5, head = 24, headYaw = 20, leftArm = 76, leftSpread = 10, rightArm = 14, rightSpread = 44, wrist = -60,
+        leftLeg = 74, rightLeg = -50,
+    },
+    RiftDown = {
+        pitch = -62, drop = 1.7, fore = 0.6, head = 30, leftArm = 84, leftSpread = 14, rightArm = 78, rightSpread = 18, leftLeg = 66, rightLeg = -62, wrist = -10,
+    },
+    CrownDown = {
+        pitch = -46, roll = -14, drop = 1.9, head = 30, rightArm = 70, rightSpread = 16, leftArm = 16, leftSpread = 46, wrist = -40, leftLeg = 82, rightLeg = -64,
+    },
     -- The chains fly off: chest out, arms flung wide, a roar at the ceiling.
     ForgeBreak = {
         pitch = 24, rise = 0.3, head = -36, rightArm = 62, rightSpread = 98, leftArm = 62, leftSpread = 98, leftLegSpread = 18, rightLegSpread = 18,
@@ -391,4 +406,66 @@ local HELD: { [string]: Pose } = {
     },
 }
 
-return table.freeze({ STANCES = STANCES, GAITS = GAITS, CLIPS = CLIPS, HELD = HELD })
+-- How they enter their floor, as in EnemyClips.ENTRANCES. The server leaves them alone for as long.
+local function with(pose: Pose, changes: Pose): Pose
+    local changed = table.clone(pose)
+    for channel, value in changes do
+        changed[channel] = value
+    end
+    return changed
+end
+local VEILED: Pose = HELD.MirrorStuck
+local WALLED: Pose = {
+    pitch = -18, drop = 0.5, head = 30, leftArm = 40, leftSpread = 88, rightArm = 40, rightSpread = 88, leftLegSpread = 12, rightLegSpread = 12, dim = 1,
+}
+local SWORN: Pose = HELD.CrownStuck
+local ENTRANCES: { [string]: { seconds: number, lights: number, lifts: number, keys: { Key } } } = {
+    -- Asleep over the hammer. The furnace catches, he pulls twice, and it comes loose over his head.
+    ForgeRise = { seconds = 5, lights = 2.2, lifts = 3.75,
+        keys = {
+            { at = 2.1, ease = "smooth", pose = with(STUCK, { dim = 1 }) },
+            { at = 2.5, ease = "out", pose = with(STUCK, { dim = 0, pitch = -38, head = 8 }) },
+            { at = 2.95, ease = "smooth", pose = with(STUCK, { dim = 0, pitch = -24, drop = 1.2, head = 4 }) },
+            { at = 3.2, ease = "smooth", pose = with(STUCK, { dim = 0, pitch = -42 }) },
+            { at = 3.75, ease = "smooth", pose = { pitch = 12, head = -10, rightArm = 128, rightSpread = 8, leftArm = 60, leftSpread = 50, leftLegSpread = 14, rightLegSpread = 14 } },
+            { at = 4.3, ease = "smooth", pose = { pitch = 20, rise = 0.2, head = -26, rightArm = 168, rightSpread = 14, leftArm = 62, leftSpread = 84, leftLegSpread = 16, rightLegSpread = 16 } },
+            { at = 4.55, ease = "smooth", pose = { pitch = 21, rise = 0.2, head = -28, rightArm = 170, rightSpread = 14, leftArm = 64, leftSpread = 86, leftLegSpread = 16, rightLegSpread = 16 } },
+            { at = 5, ease = "smooth", pose = EMPTY },
+        },
+    },
+    -- She hides her face, looks up, and leaves the floor with her arms open.
+    MirrorRise = { seconds = 5, lights = 2.2, lifts = 4.5,
+        keys = {
+            { at = 2.1, ease = "smooth", pose = with(VEILED, { dim = 1 }) },
+            { at = 2.7, ease = "smooth", pose = with(VEILED, { dim = 0, leftArm = 84, leftSpread = 10, head = 4, headYaw = 0 }) },
+            { at = 3.6, ease = "smooth", pose = { pitch = 10, rise = 1.3, head = -20, leftArm = 40, leftSpread = 86, rightArm = 40, rightSpread = 86, leftLeg = -8, rightLeg = -16 } },
+            { at = 4.15, ease = "smooth", pose = { pitch = 12, rise = 1.5, head = -24, leftArm = 44, leftSpread = 100, rightArm = 44, rightSpread = 100, leftLeg = -8, rightLeg = -16 } },
+            { at = 5, ease = "smooth", pose = EMPTY },
+        },
+    },
+    -- Still held by walls that are not there. He tears out forwards and straightens up with the maul.
+    RiftRise = { seconds = 5, lights = 2.2, lifts = 3.25,
+        keys = {
+            { at = 2.1, ease = "smooth", pose = WALLED },
+            { at = 2.55, ease = "smooth", pose = with(WALLED, { dim = 0, pitch = -6, head = 4, leftArm = 50, rightArm = 50 }) },
+            { at = 2.85, ease = "smooth", pose = with(WALLED, { dim = 0, pitch = 4, head = -8, leftArm = 54, rightArm = 54, leftSpread = 96, rightSpread = 96 }) },
+            { at = 3.25, ease = "smooth", pose = { pitch = -44, drop = 0.9, fore = 0.5, head = 26, leftArm = 74, leftSpread = 20, rightArm = 74, rightSpread = 20, leftLeg = 30, rightLeg = -44 } },
+            { at = 4.1, ease = "smooth", pose = { pitch = 8, rise = 0.3, head = -14, leftArm = 96, leftSpread = -10, rightArm = 110, rightSpread = 12, leftLegSpread = 10, rightLegSpread = 10 } },
+            { at = 4.45, ease = "smooth", pose = { pitch = 10, rise = 0.3, head = -16, leftArm = 100, leftSpread = -10, rightArm = 114, rightSpread = 12, leftLegSpread = 10, rightLegSpread = 10 } },
+            { at = 5, ease = "smooth", pose = EMPTY },
+        },
+    },
+    -- On one knee before nobody. He takes his time, salutes, and only then is he ready.
+    CrownRise = { seconds = 5, lights = 2.2, lifts = 4.3,
+        keys = {
+            { at = 2.1, ease = "smooth", pose = with(SWORN, { dim = 1 }) },
+            { at = 2.6, ease = "smooth", pose = with(SWORN, { dim = 0, pitch = -26, head = 4 }) },
+            { at = 3.6, ease = "smooth", pose = { pitch = -2, head = -6, rightArm = 50, rightSpread = 6, leftArm = 10, leftSpread = 14, leftLeg = 10, rightLeg = -8, wrist = 10 } },
+            { at = 4.15, ease = "smooth", pose = { pitch = 4, rise = 0.3, head = -18, rightArm = 150, rightSpread = -10, leftArm = -18, leftSpread = -10, wrist = 62 } },
+            { at = 4.45, ease = "smooth", pose = { pitch = 4, rise = 0.3, head = -19, rightArm = 152, rightSpread = -10, leftArm = -19, leftSpread = -10, wrist = 64 } },
+            { at = 5, ease = "smooth", pose = EMPTY },
+        },
+    },
+}
+
+return table.freeze({ STANCES = STANCES, GAITS = GAITS, CLIPS = CLIPS, HELD = HELD, ENTRANCES = ENTRANCES })

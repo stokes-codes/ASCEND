@@ -55,7 +55,21 @@ local poses: { [string]: any } = {
     -- Down on one knee, held up by his own sword.
     CrownStuck = pose(-24, 1.4, 0.2, arm(80, -20), arm(76, -20)),
     CrownBreak = pose(16, 0.2, 0.3, arm(60, 80), arm(60, 80)),
+
+    -- How they get up as the fight begins, and how they lie when they were brought down.
+    ForgeRise = pose(-34, 1, 0.3, arm(66, -12), arm(60, -6)),
+    ForgeDown = pose(-40, 1.6, 0.12, arm(20, 20), arm(30, 24)),
+    MirrorRise = pose(-16, 0.8, 0.35, arm(112, -20), arm(20, 14)),
+    MirrorDown = pose(-34, 1.4, 0.12, arm(60, -10), arm(10, 30)),
+    RiftRise = pose(-20, 0.6, 0.35, arm(50, 80), arm(50, 80)),
+    RiftDown = pose(-44, 1.6, 0.12, arm(70, 10), arm(60, 16)),
+    CrownRise = pose(-26, 1.5, 0.35, arm(80, -20), arm(76, -20)),
+    CrownDown = pose(-40, 1.7, 0.12, arm(64, 14), arm(20, 40)),
 }
+for _, prefix in { "Forge", "Mirror", "Rift", "Crown" } do
+    poses[prefix .. "Rise"].chestGlow = 0.5
+    poses[prefix .. "Down"].chestGlow, poses[prefix .. "Down"].chestScale = 1, 1.5
+end
 poses.ForgeStuck.chestGlow, poses.ForgeStuck.chestScale = 1, 1.5
 poses.ForgeBreak.sealed, poses.ForgeBreak.chestGlow, poses.ForgeBreak.chestScale = true, 0.4, 0.8
 poses.MirrorStuck.chestGlow, poses.MirrorStuck.chestScale = 1, 1.5

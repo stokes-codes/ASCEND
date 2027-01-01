@@ -682,7 +682,7 @@ local function watchEnemy(model: Model, now: number)
     end
     if act and not act.struck then
         local age = now - act.startedAt
-        if isDead or pose == "Stagger" or pose == "SentinelKneel" or pose == "MirrorStuck" or string.find(pose, "Break$") then
+        if isDead or pose == "Stagger" or pose == "SentinelKneel" or pose == "MirrorStuck" or string.find(pose, "Break$") or string.find(pose, "Down$") then
             cancel(act)
             -- Nobody has to obey somebody who was interrupted.
             if watch.ordered == act then
@@ -708,7 +708,7 @@ local function watchEnemy(model: Model, now: number)
         enter(watch, root, entrance, entering)
     end
 
-    local isSealed = pose == "SentinelKneel" or pose == "ForgeBreak" or pose == "MirrorBreak" or pose == "RiftBreak" or pose == "CrownBreak" or (entrance ~= nil and entering >= entrance.lights)
+    local isSealed = pose == "SentinelKneel" or string.find(pose, "Break$") ~= nil or model:GetAttribute("Trial") ~= nil or (entrance ~= nil and entering >= entrance.lights)
     if (isSealed and not isDead) ~= (watch.kneeling ~= nil) then
         local color = model:GetAttribute("TellColor")
         if watch.kneeling then

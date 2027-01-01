@@ -157,4 +157,24 @@ for name, info in Bosses do
         check(not trial.helpers or (Kinds[trial.helpers.kind] ~= nil and not Kinds[trial.helpers.kind].isBoss), `{name}: who helps`)
     end
 end
+-- Every pose has a body on the server, a picture on the screen and words for what is asked.
+local EnemyClips = require("../src/client/Effects/EnemyClips") :: any
+local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
+local BossTrial = require("../src/client/UI/BossTrial") :: any
+local Foes = require("../src/server/Tower/Foes") :: any
+for name, prefix in PREFIX do
+    local rise = EnemyClips.ENTRANCES[prefix .. "Rise"]
+    local lasts = if name == "HollowSentinel" then Sentinel.rise else Bosses[name].rise
+    check(rise and rise.seconds == lasts and rise.keys[#rise.keys].at == lasts, `{name}: its rise is shown for as long as it lasts`)
+    check(EnemyClips.HELD[prefix .. "Down"] ~= nil, `{name}: no picture on the floor`)
+    for _, pose in { "Rise", "Down" } do
+        check(StalkerPose[prefix .. pose] ~= nil, `{name}: no body for {pose}`)
+    end
+end
+for word in words do
+    check(type(BossTrial.WORDS[word]) == "string", `nobody is told what {word} means`)
+end
+for floor, name in { [75] = "PlumblineCaster", [100] = "CrownlessScout" } do
+    check(string.find(Foes.ahead(floor, floor), name) ~= nil, `{name} has to be there when it is called`)
+end
 print("boss trials: passed")

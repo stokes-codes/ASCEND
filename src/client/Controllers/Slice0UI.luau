@@ -10,6 +10,7 @@ local PowerIcons = require(script.Parent.Parent.Art.PowerIcons)
 local PowerPicture = require(script.Parent.Parent.UI.PowerPicture)
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
+local BossTrial = require(script.Parent.Parent.UI.BossTrial)
 local DefeatScreen = require(script.Parent.Parent.UI.DefeatScreen)
 local VictoryScreen = require(script.Parent.Parent.UI.VictoryScreen)
 local SanctuaryView = require(script.Parent.Parent.UI.SanctuaryView)
@@ -397,6 +398,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     bossLabel.ZIndex = 3
     Theme.styleLabel(bossLabel, 13, "ivory", true)
     bossLabel.Visible = false
+    local bossTrial = BossTrial.new(gui, bossLabel)
 
     local entry = SanctuaryView.new(gui)
     local sanctuary, flame = entry.panel, entry.flame
@@ -849,6 +851,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local function refreshEnemyFallback()
         local inCombat = latestRun ~= nil and (latestRun.phase == "Combat" or latestRun.phase == "Boss")
         enemyPanel.Visible = inCombat and bossLabel.Visible
+        if not enemyPanel.Visible then
+            bossTrial.watch(nil)
+        end
     end
 
     local function attachEnemyBar(enemy: EnemySnapshot)
@@ -1232,6 +1237,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end
         placeMessage()
         place(enemyPanel, bossRows.boss)
+        bossTrial.place(width, height)
         place(sanctuary, layout.sanctuary)
         entry.resize(layout.sanctuary.w, layout.sanctuary.h)
         place(shopPanel, layout.shop)
@@ -1739,7 +1745,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
         end
         if run.boss ~= nil then
-            bossLabel.Text = Theme.enemyDisplayName(run.boss.name)
+            for _, enemy in run.enemies do
+                if enemy.isBoss then
+                    bossTrial.watch(findEnemyModel(enemy.enemyId))
+                end
+            end
+            bossLabel.Text = bossTrial.title(Theme.enemyDisplayName(run.boss.name))
             bossValue.Text = UIState.formatNumber(run.boss.health) .. "/" .. UIState.formatNumber(run.boss.maxHealth)
             Theme.setBarFill(bossFill, Theme.fillRatio(run.boss.health, run.boss.maxHealth), true)
             bossLabel.Visible = true

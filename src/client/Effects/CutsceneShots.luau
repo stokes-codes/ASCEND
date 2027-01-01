@@ -25,26 +25,110 @@ local cinderLanding: Scene = {
     },
 }
 
--- From the Sentinel's feet, the way it faces. Its chest lights up close by, then it rises over the camera.
--- `from` is the age of the Sentinel when the scene begins. It ends when the server lets the Sentinel fight.
-local sentinelWell = {
-    from = 2,
-    shots = {
-        {
-            seconds = 1.35,
-            from = vector.create(3.6, 2, -9.4),
-            to = vector.create(2.6, 2.6, -8),
-            lookFrom = vector.create(0, 4.2, 0),
-            lookTo = vector.create(0, 5, 0),
+-- By floor, from the boss's feet, the way it faces. Every scene ends when the server lets its boss fight. `from` is the age of
+-- the boss when the scene begins. The lines are proposals.
+export type Boss = { kind: string, title: string, line: string, rises: string, from: number, shots: Scene }
+local bosses: { [number]: Boss } = {
+    -- Its chest lights up close by, then it rises over the camera.
+    [5] = {
+        kind = "HollowSentinel", title = "Hollow Sentinel", line = "None shall pass untested.", rises = "SentinelRise", from = 2,
+        shots = {
+            {
+                seconds = 1.35,
+                from = vector.create(3.6, 2, -9.4),
+                to = vector.create(2.6, 2.6, -8),
+                lookFrom = vector.create(0, 4.2, 0),
+                lookTo = vector.create(0, 5, 0),
+            },
+            {
+                seconds = 1.65,
+                from = vector.create(-5, 1.6, -12.5),
+                to = vector.create(-3.4, 2, -16),
+                lookFrom = vector.create(0, 5, 0),
+                lookTo = vector.create(0, 7.4, 0),
+            },
         },
-        {
-            seconds = 1.65,
-            from = vector.create(-5, 1.6, -12.5),
-            to = vector.create(-3.4, 2, -16),
-            lookFrom = vector.create(0, 5, 0),
-            lookTo = vector.create(0, 7.4, 0),
+    },
+    -- Low beside the hammer that is stuck, then back as it comes loose.
+    [25] = {
+        kind = "Cinderlock", title = "Cinderlock", line = "The fire never asked who forged the locks.", rises = "ForgeRise", from = 2,
+        shots = {
+            {
+                seconds = 1.5,
+                from = vector.create(5.4, 1.6, -10.5),
+                to = vector.create(4, 2.6, -9.6),
+                lookFrom = vector.create(0, 4, -1),
+                lookTo = vector.create(0, 5.4, 0),
+            },
+            {
+                seconds = 1.5,
+                from = vector.create(-7, 1.8, -14),
+                to = vector.create(-4.6, 2.4, -19),
+                lookFrom = vector.create(0, 6, 0),
+                lookTo = vector.create(0, 9, 0),
+            },
         },
-    } :: Scene,
+    },
+    -- Around her hidden face, then up at her from the floor.
+    [50] = {
+        kind = "Glasscrown", title = "Glasscrown", line = "Look closely. One of us is real.", rises = "MirrorRise", from = 2,
+        shots = {
+            {
+                seconds = 1.5,
+                from = vector.create(-9, 8, -9),
+                to = vector.create(-4, 6.6, -12),
+                lookFrom = vector.create(0, 4.5, 0),
+                lookTo = vector.create(0, 6, 0),
+            },
+            {
+                seconds = 1.5,
+                from = vector.create(0.6, 2, -14),
+                to = vector.create(0, 3, -19),
+                lookFrom = vector.create(0, 7.4, 0),
+                lookTo = vector.create(0, 9, 0),
+            },
+        },
+    },
+    -- Down from where his walls would be, and out of his way.
+    [75] = {
+        kind = "Riftmason", title = "Riftmason", line = "Every wall in here was mine.", rises = "RiftRise", from = 2,
+        shots = {
+            {
+                seconds = 1.4,
+                from = vector.create(1, 12, -17),
+                to = vector.create(0.4, 8.6, -14),
+                lookFrom = vector.create(0, 5, 0),
+                lookTo = vector.create(0, 6, 0),
+            },
+            {
+                seconds = 1.6,
+                from = vector.create(8.5, 1.6, -11),
+                to = vector.create(6, 2.4, -17.5),
+                lookFrom = vector.create(0, 6, 0),
+                lookTo = vector.create(0, 8.5, 0),
+            },
+        },
+    },
+    -- Close to the man who kneels, then far enough back for the king.
+    [100] = {
+        kind = "Uncrowned", title = "The Uncrowned", line = "No one has ever asked for this seat.", rises = "CrownRise", from = 2,
+        shots = {
+            {
+                seconds = 1.6,
+                from = vector.create(-2.2, 3.4, -10.6),
+                to = vector.create(-0.8, 4.8, -10),
+                lookFrom = vector.create(0, 5, 0),
+                lookTo = vector.create(0, 6.5, 0),
+            },
+            {
+                seconds = 1.4,
+                from = vector.create(5.4, 1.4, -14),
+                to = vector.create(2, 2.4, -21),
+                lookFrom = vector.create(0, 7, 0),
+                lookTo = vector.create(0, 9, 0),
+            },
+        },
+    },
 }
 
 -- From the middle of the Sanctuary's floor, -z towards the gate. The player is on the pad at z 10.
@@ -282,7 +366,7 @@ local function isNewcomer(update: any): boolean
 end
 
 return table.freeze({
-    CinderLanding = cinderLanding, SentinelWell = sentinelWell, Opening = opening, Roll = roll, Endings = endings,
+    CinderLanding = cinderLanding, Bosses = bosses, Opening = opening, Roll = roll, Endings = endings,
     coverAt = coverAt, cardAt = cardAt,
     duration = duration, sample = sample, lineAt = lineAt, darkness = darkness, keeperAt = keeperAt,
     isNewcomer = isNewcomer,

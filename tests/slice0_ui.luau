@@ -193,6 +193,7 @@ local function assertLayoutFits(width: number, height: number)
     local place = ` at {width} x {height}`
     assert(not Theme.rectsOverlap(rows.boss, layout.floor), "The boss bar covers the floor label" .. place)
     assert(not Theme.rectsOverlap(rows.message, rows.boss), "A message covers the boss bar" .. place)
+    assert(not Theme.rectsOverlap(rows.poise, rows.boss) and not Theme.rectsOverlap(rows.poise, rows.message), "The break bar has no room" .. place)
     assert(not Theme.rectsOverlap(rows.message, layout.floor), "A message covers the floor label" .. place)
     assert(not Theme.rectsOverlap(rows.message, layout.vitals), "A message covers the health bar" .. place)
     assert(not Theme.rectsOverlap(rows.message, layout.actions), "A message covers the buttons" .. place)

@@ -230,7 +230,7 @@ end
 
 test("every attack of every enemy has its own clip, long enough for its warning", function()
     for name in StalkerPose do
-        if name ~= "Idle" and name ~= "Stagger" and name ~= "SentinelRise" and not EnemyClips.HELD[name] and not string.find(name, "Recover$") then
+        if name ~= "Idle" and name ~= "Stagger" and not EnemyClips.ENTRANCES[name] and not EnemyClips.HELD[name] and not string.find(name, "Recover$") then
             check(EnemyClips.get(name) ~= nil, `{name} has no clip`)
         end
     end
