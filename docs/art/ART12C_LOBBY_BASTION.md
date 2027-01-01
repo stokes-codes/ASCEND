@@ -67,9 +67,9 @@ After the face fix, stone stayed readable at night. Texture averages out of 255:
 
 ## Portal pass
 
-Joshua's owner directive asked for dimensional animated portals and separate overhead Campaign / Limitless labels. The empty 10 × 14 gate openings now hold recessed ring-and-veil portals. Campaign reads warm/ember. Limitless reads cool/violet. Overhead signs carry the mode names. Player counts stay on the bay billboards.
+Joshua's owner directive asked for dimensional animated portals and separate overhead Campaign / Limitless labels. The empty 10 × 14 gate openings now hold recessed ring-and-veil portals. Campaign reads warm/ember. Limitless reads cool/violet. The veils are emissive swirl fields: the well darkens toward the center, the inner ring carries the rim glow, and small motes sit in the recess. There is no center plate. Overhead signs carry the mode names, read left to right from the lobby, with glyph tops at the top of each sign. `validate_lobby_c.py` checks that label UV orientation. Player counts stay on the bay billboards.
 
-Unique finished triangles: 30268. Portal assets add 1440 triangles. Collision boxes were not changed.
+Unique finished triangles: 30388. Portal assets add 1560 triangles. Collision boxes were not changed.
 
 Runtime motion is a proposal in `src/client/Effects/PortalFX.luau` and `assets/blender/lobby_c/portal_fx.json`. Claude wires it. This pass does not edit Bastion, LimitlessService, ModeScreen, WavePanel, StarterPower, or UI files.
 
@@ -79,5 +79,5 @@ High preset: scroll 0.35 studs/s, 2 emitters, 10 particles per portal, light bri
 
 - `python3 tests/check_art12c.py`
 - Blender 5.2.6 renders in `assets/blender/lobby_c/renders/before_19daba5/` and `assets/blender/lobby_c/renders/finished/`. After views are 640×360 fast previews. These are Blender renders, not Studio captures.
-- Portal before/after: `assets/blender/lobby_c/renders/before_portals/` and `assets/blender/lobby_c/renders/portals/`. Animation previews are Blender frame strips and GIFs, not Studio captures.
+- Portal before/after: `assets/blender/lobby_c/renders/before_portals/` and `assets/blender/lobby_c/renders/portals/`. Sign close-ups are `campaign_label_close.png` and `limitless_label_close.png`. Animation previews are Blender frame strips and GIFs, not Studio captures.
 - Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload

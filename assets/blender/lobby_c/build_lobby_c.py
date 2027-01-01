@@ -306,25 +306,30 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
         def pix(x, y, size):
             nx = (x / size) * 2.0 - 1.0
             ny = (y / size) * 2.0 - 1.0
-            r = math.hypot(nx, ny * 0.82)
+            r = math.hypot(nx, ny * 0.90)
             ang = math.atan2(ny, nx)
-            rings = 0.5 + 0.5 * math.sin(r * 16.0)
-            flow = 0.5 + 0.5 * math.sin(ny * 7.0 + nx * 1.6 + r * 3.0)
+            # Spiral arms. The well darkens toward the center; the rim stays bright.
+            arm = 0.5 + 0.5 * math.sin(ang * 3.0 + r * 13.0)
+            filament = arm ** 3.4
+            cross = 0.5 + 0.5 * math.sin(ang * 6.0 - r * 9.0)
             n = _hash(x, y, 101 if warm else 103)
-            core = max(0.0, 1.0 - r * 1.15)
-            glow = core * (0.28 + 0.30 * rings + 0.18 * flow)
-            alpha = int(max(0.0, min(1.0, (0.08 + 0.42 * glow) * (1.0 if r < 0.98 else 0.0))) * 150)
+            rim = math.exp(-((r - 0.80) ** 2) / 0.008)
+            well = min(1.0, max(0.0, (r - 0.05) / 0.62))
+            spark = 1.0 if n > 0.982 and 0.16 < r < 0.90 else 0.0
+            glow = min(1.0, well * (0.08 + 0.78 * filament + 0.16 * cross) + rim * 0.88 + spark * 0.45)
+            edge = 1.0 if r < 0.98 else max(0.0, 1.0 - (r - 0.98) / 0.04)
+            alpha = int(max(0.0, min(1.0, (0.34 + 0.52 * glow) * edge)) * 210)
             if warm:
                 return (
-                    _clamp(int(92 + 140 * glow + 18 * n)),
-                    _clamp(int(38 + 78 * glow + 10 * n)),
-                    _clamp(int(18 + 22 * glow)),
+                    _clamp(int(72 + 168 * glow + 8 * n)),
+                    _clamp(int(16 + 108 * glow + 6 * n)),
+                    _clamp(int(6 + 36 * glow)),
                     alpha,
                 )
             return (
-                _clamp(int(42 + 70 * glow + 10 * n)),
-                _clamp(int(36 + 62 * glow + 8 * n)),
-                _clamp(int(88 + 130 * glow + 16 * n)),
+                _clamp(int(28 + 120 * glow + 6 * n)),
+                _clamp(int(10 + 64 * glow + 4 * n)),
+                _clamp(int(64 + 176 * glow + 6 * n)),
                 alpha,
             )
 
@@ -560,18 +565,18 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
         "PortalWarm": {
             "baseColorFactor": [1, 1, 1, 1],
             "metallicFactor": 0.0,
-            "roughnessFactor": 0.28,
+            "roughnessFactor": 0.12,
             "texture": "lobby_c_portal_warm.png",
-            "emissiveFactor": [0.92, 0.48, 0.18],
+            "emissiveFactor": [1.0, 0.62, 0.22],
             "alphaMode": "BLEND",
             "doubleSided": True,
         },
         "PortalCold": {
             "baseColorFactor": [1, 1, 1, 1],
             "metallicFactor": 0.0,
-            "roughnessFactor": 0.28,
+            "roughnessFactor": 0.12,
             "texture": "lobby_c_portal_cold.png",
-            "emissiveFactor": [0.46, 0.38, 0.88],
+            "emissiveFactor": [0.62, 0.38, 1.0],
             "alphaMode": "BLEND",
             "doubleSided": True,
         },
@@ -1425,8 +1430,11 @@ def _portal_ring(mesh: Mesh, cy: float, cz: float, rx: float, ry: float, tube: f
 def _portal_veil(mesh: Mesh, cy: float, cz: float, width: float, height: float) -> None:
     hw, hh = width * 0.5, height * 0.5
     y0, y1 = cy - hh, cy + hh
-    mesh.add_quad((-hw, y1, cz), (hw, y1, cz), (hw, y0, cz), (-hw, y0, cz), uv_scale=0.12)
-    mesh.add_quad((-hw, y0, cz + 0.03), (hw, y0, cz + 0.03), (hw, y1, cz + 0.03), (-hw, y1, cz + 0.03), uv_scale=0.12)
+    # Full 0-1 UVs so the swirl fills the veil. The lobby-facing sheet is the +Z quad.
+    mesh.add_quad((-hw, y1, cz), (hw, y1, cz), (hw, y0, cz), (-hw, y0, cz), uv_scale=1.0)
+    mesh.uvs[-6:] = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+    mesh.add_quad((-hw, y0, cz + 0.03), (hw, y0, cz + 0.03), (hw, y1, cz + 0.03), (-hw, y1, cz + 0.03), uv_scale=1.0)
+    mesh.uvs[-6:] = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
 
 
 def _build_portal(mode: str, cold: bool, z_front: float) -> list[Mesh]:
@@ -1442,19 +1450,22 @@ def _build_portal(mode: str, cold: bool, z_front: float) -> list[Mesh]:
         (z_front - 1.38, 2.62, 3.92, 0.2, 0.16),
     )
     cy = 6.35
-    for z, rx, ry, tube, depth in layers:
-        _portal_ring(frame, cy, z, rx, ry, tube, depth, segs=18 if mode == "finished" else 12)
+    for index, (z, rx, ry, tube, depth) in enumerate(layers):
+        # Outer rings stay stone or iron. The inner ring carries the rim glow.
+        target = glow if mode == "finished" and index == len(layers) - 1 else frame
+        _portal_ring(target, cy, z, rx, ry, tube, depth, segs=18 if mode == "finished" else 12)
     if mode == "finished":
         _portal_veil(veil, cy, z_front - 0.24, 6.4, 8.8)
         _portal_veil(veil, cy, z_front - 0.70, 5.5, 7.8)
         _portal_veil(veil, cy, z_front - 1.16, 4.6, 6.6)
-        add_box(glow, 0.0, cy, z_front - 1.58, 0.72, 0.95, 0.1)
+        # Small recessed motes. No center plate.
+        for i, (mx, my) in enumerate(((-2.1, 4.4), (2.3, 5.0), (-1.5, 8.2), (1.7, 7.5), (0.3, 3.8), (-2.4, 6.6))):
+            add_box(glow, mx, my, z_front - 0.38 - 0.1 * (i % 3), 0.07, 0.07, 0.07)
         for sx in (-4.35, 4.35):
             add_box(glow, sx, 3.1, z_front + 0.28, 0.22, 0.55, 0.12)
             add_box(glow, sx, 9.6, z_front + 0.28, 0.22, 0.55, 0.12)
     else:
         _portal_veil(veil, cy, z_front - 0.2, 7.4, 10.2)
-        add_box(glow, 0.0, cy, z_front - 1.2, 1.0, 1.4, 0.1)
     return [frame, veil, glow]
 
 
@@ -1474,9 +1485,11 @@ def _label_face(mesh: Mesh, cy: float, cz: float, width: float, height: float, d
     y0, y1 = cy - hh, cy + hh
     z0, z1 = cz - hd, cz + hd
     # Front face uses 0-1 UVs so the word fills the sign. Winding matches add_box.
-    # South-facing camera: +X is screen-left, so U runs opposite local X.
+    # Lobby-facing +Z, viewer looking toward -Z: screen-left is -X, so U runs 0 to 1 from -X to +X.
+    # Glyph tops are drawn at the top of the PNG. This preview samples that top at V=0,
+    # so the top of the sign uses V=0 and the bottom uses V=1.
     mesh.add_quad((x1, y0, z1), (x1, y1, z1), (x0, y1, z1), (x0, y0, z1), uv_scale=1.0)
-    mesh.uvs[-6:] = [(1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (1.0, 0.0), (0.0, 1.0), (0.0, 0.0)]
+    mesh.uvs[-6:] = [(1.0, 1.0), (1.0, 0.0), (0.0, 0.0), (1.0, 1.0), (0.0, 0.0), (0.0, 1.0)]
     mesh.add_quad((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0))
     mesh.add_quad((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))
     mesh.add_quad((x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (x0, y0, z0))

@@ -242,29 +242,25 @@
       ]
     },
     "campaign_portal": {
-      "triangles": 400,
+      "triangles": 388,
       "meshes": [
         "campaign_portal_BlockGray",
-        "campaign_portal_PortalWarm",
-        "campaign_portal_GlowWarm"
+        "campaign_portal_PortalWarm"
       ],
       "materials": [
         "BlockGray",
-        "PortalWarm",
-        "GlowWarm"
+        "PortalWarm"
       ]
     },
     "limitless_portal": {
-      "triangles": 400,
+      "triangles": 388,
       "meshes": [
         "limitless_portal_BlockGray",
-        "limitless_portal_PortalCold",
-        "limitless_portal_GlowCold"
+        "limitless_portal_PortalCold"
       ],
       "materials": [
         "BlockGray",
-        "PortalCold",
-        "GlowCold"
+        "PortalCold"
       ]
     },
     "campaign_label": {
@@ -288,5 +284,5 @@
       ]
     }
   },
-  "triangles": 14528
+  "triangles": 14504
 }

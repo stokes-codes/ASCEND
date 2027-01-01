@@ -29,4 +29,6 @@ Preview renders: `blender --background --factory-startup --python assets/blender
 
 Portal animation preview: `blender --background --factory-startup --python assets/blender/lobby_c/render_lobby_c.py -- --mode finished --fast --anim`
 
+Sign close-ups: `blender --background --factory-startup --python assets/blender/lobby_c/render_lobby_c.py -- --mode finished --fast --signs`
+
 Blender and Roblox Studio playtests are separate from this export.

@@ -85,6 +85,72 @@ def positions(gltf: dict, prim: dict) -> list[tuple[float, float, float]]:
     return out
 
 
+def uvs(gltf: dict, prim: dict) -> list[tuple[float, float]]:
+    raw = accessor_bytes(gltf, prim["attributes"]["TEXCOORD_0"])
+    out = []
+    for i in range(0, len(raw), 8):
+        out.append(struct.unpack_from("<ff", raw, i))
+    return out
+
+
+def check_label_uvs(asset: str, gltf: dict) -> None:
+    """Lobby-facing +Z face: text reads left to right, glyph top at the top of the sign.
+
+    The viewer stands on +Z and looks toward -Z, so screen-left is -X. Glyph tops are
+    drawn at the top of the PNG. This export samples that top at V=0, so the top edge
+    of the sign must use V=0 and the bottom edge V=1. U runs 0 at -X to 1 at +X.
+    """
+    checked = 0
+    for mesh, mat in zip(gltf["meshes"], gltf["materials"]):
+        if not str(mat.get("name", "")).startswith("Label"):
+            continue
+        prim = mesh["primitives"][0]
+        if "TEXCOORD_0" not in prim["attributes"]:
+            fail(f"{asset}: label face has no UVs")
+        pts = positions(gltf, prim)
+        tex = uvs(gltf, prim)
+        z_front = max(p[2] for p in pts)
+        face = [
+            (p, uv)
+            for p, uv in zip(pts, tex)
+            if abs(p[2] - z_front) < 0.02 and -0.01 <= uv[0] <= 1.01 and -0.01 <= uv[1] <= 1.01
+        ]
+        if len(face) < 4:
+            fail(f"{asset}: lobby-facing label face is missing 0-1 UVs")
+        min_x = min(p[0] for p, _uv in face)
+        max_x = max(p[0] for p, _uv in face)
+        min_y = min(p[1] for p, _uv in face)
+        max_y = max(p[1] for p, _uv in face)
+        for p, (u, v) in face:
+            if abs(p[0] - min_x) < 0.02 and u > 0.05:
+                fail(f"{asset}: left edge U={u:.3f}, expected 0 so the word reads left to right")
+            if abs(p[0] - max_x) < 0.02 and u < 0.95:
+                fail(f"{asset}: right edge U={u:.3f}, expected 1 so the word reads left to right")
+            if abs(p[1] - max_y) < 0.02 and v > 0.05:
+                fail(f"{asset}: glyph top V={v:.3f}, expected 0 at the top of the lobby-facing sign")
+            if abs(p[1] - min_y) < 0.02 and v < 0.95:
+                fail(f"{asset}: glyph bottom V={v:.3f}, expected 1 at the bottom of the lobby-facing sign")
+        # Front-face normal must point toward the lobby (+Z).
+        raw = indices(gltf, prim)
+        facing = 0
+        for i in range(0, len(raw), 3):
+            a, b, c = pts[raw[i]], pts[raw[i + 1]], pts[raw[i + 2]]
+            if min(a[2], b[2], c[2]) < z_front - 0.02:
+                continue
+            ax, ay, az = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+            bx, by, bz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+            nz = ax * by - ay * bx
+            if nz > 0.0:
+                facing += 1
+            elif nz < 0.0:
+                fail(f"{asset}: lobby label face normal points away from the lobby")
+        if facing < 1:
+            fail(f"{asset}: no lobby-facing label triangles")
+        checked += 1
+    if checked != 1:
+        fail(f"{asset}: expected one label face material, found {checked}")
+
+
 def indices(gltf: dict, prim: dict) -> list[int]:
     acc = gltf["accessors"][prim["indices"]]
     raw = accessor_bytes(gltf, prim["indices"])
@@ -340,6 +406,8 @@ def check_dir(folder: Path, finished: bool) -> tuple[int, dict]:
             mixed = coplanar_mixed_materials(gltf)
             if mixed:
                 fail(f"{asset}: coplanar mixed-material faces: {mixed}")
+            if finished:
+                check_label_uvs(asset, gltf)
         if asset.startswith("tower_bay_") or asset.startswith("limitless_bay_"):
             # Pad is the lowest disc; count glow clusters for 1/2/3/4.
             count = int(asset.rsplit("_", 1)[1])

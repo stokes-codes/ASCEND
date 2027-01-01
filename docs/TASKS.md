@@ -494,7 +494,11 @@ Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 No merge, upload, or spend.
 A later portal pass on `cursor/lobby-c-portals-a888` added recessed Campaign
 and Limitless portal meshes, overhead mode signs, and `PortalFX.luau` for
-Claude to wire. Unique finished triangles: 30268. Collision SHA is unchanged.
-`python3 tests/check_art12c.py` passed. Blender 5.2.6 before/after fast
-renders and portal animation previews exist. Not run: Roblox Studio.
+Claude to wire. A review fix turned the overhead sign UVs so CAMPAIGN and
+LIMITLESS read upright from the lobby, and rebuilt the portal veils as
+emissive swirl fields with a darker center, a bright inner rim, and small
+motes. The center plate is gone. Unique finished triangles: 30388. Collision
+SHA is unchanged. `python3 tests/check_art12c.py` passed, including the label
+UV orientation check. Blender 5.2.6 fast gate renders, sign close-ups, and
+portal animation previews exist. Not run: Roblox Studio.
 See [ART12C_LOBBY_BASTION.md](art/ART12C_LOBBY_BASTION.md).

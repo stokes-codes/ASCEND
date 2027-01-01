@@ -296,7 +296,7 @@
       ]
     },
     "campaign_portal": {
-      "triangles": 648,
+      "triangles": 708,
       "meshes": [
         "campaign_portal_TrimStone",
         "campaign_portal_PortalWarm",
@@ -309,7 +309,7 @@
       ]
     },
     "limitless_portal": {
-      "triangles": 648,
+      "triangles": 708,
       "meshes": [
         "limitless_portal_Iron",
         "limitless_portal_PortalCold",
@@ -348,5 +348,5 @@
       ]
     }
   },
-  "triangles": 30268
+  "triangles": 30388
 }

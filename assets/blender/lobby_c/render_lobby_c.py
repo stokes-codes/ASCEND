@@ -71,8 +71,8 @@ def setup_world(fast: bool = False) -> None:
         scene.eevee.taa_render_samples = 4 if fast else 16
         if hasattr(scene.eevee, "use_bloom"):
             scene.eevee.use_bloom = True
-            scene.eevee.bloom_intensity = 0.06
-            scene.eevee.bloom_threshold = 1.1
+            scene.eevee.bloom_intensity = 0.08
+            scene.eevee.bloom_threshold = 1.0
         if hasattr(scene.eevee, "use_gtao"):
             scene.eevee.use_gtao = True
             scene.eevee.gtao_distance = 1.2
@@ -229,17 +229,23 @@ def main() -> None:
         if mat.name.startswith("Glow") and "Emission Strength" in principled.inputs:
             principled.inputs["Emission Strength"].default_value = 6.5
         if mat.name.startswith("Portal") and "Emission Strength" in principled.inputs:
-            principled.inputs["Emission Strength"].default_value = 0.62
+            principled.inputs["Emission Strength"].default_value = 0.72
             if "Alpha" in principled.inputs:
-                principled.inputs["Alpha"].default_value = 0.38
+                # Keep the texture alpha so the swirl and rim stay visible.
+                principled.inputs["Alpha"].default_value = 1.0
+            if "Roughness" in principled.inputs:
+                principled.inputs["Roughness"].default_value = 0.08
         if mat.name == "Mist" and "Alpha" in principled.inputs:
             principled.inputs["Alpha"].default_value = 0.78
         if hasattr(mat, "use_backface_culling"):
             mat.use_backface_culling = mat.name not in ("Mist", "BannerWarm", "BannerCold", "PortalWarm", "PortalCold")
     diag = "--diag" in argv
     anim = "--anim" in argv
-    out = HERE / "renders" / ("portals" if anim else ("diag" if diag else out_name))
-    if anim:
+    signs = "--signs" in argv
+    out = HERE / "renders" / ("portals" if anim or signs else ("diag" if diag else out_name))
+    if signs:
+        render_sign_closeups(out)
+    elif anim:
         render_portal_anim(out)
     else:
         render_views(out, only, diag=diag)
@@ -263,6 +269,27 @@ def _scroll_portals(offset: float) -> None:
             mat.node_tree.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
         mapping.inputs["Location"].default_value[0] = offset
         mapping.inputs["Location"].default_value[1] = offset * 0.55
+
+
+def render_sign_closeups(out_dir: Path) -> None:
+    """Straight-on lobby-side close-ups of the overhead signs."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # Face centers from the label builders: campaign z=6.15+0.28, limitless z=9.55+0.28.
+    views = {
+        "campaign_label_close": ((-40.0, 16.55, -11.6), (-40.0, 16.45, -21.57)),
+        "limitless_label_close": ((40.0, 15.95, -8.2), (40.0, 15.85, -18.17)),
+    }
+    cam_data = bpy.data.cameras.new("SignEye")
+    cam_data.lens = 32
+    cam = bpy.data.objects.new("SignEye", cam_data)
+    bpy.context.scene.collection.objects.link(cam)
+    bpy.context.scene.camera = cam
+    bpy.context.scene.view_settings.exposure = -0.18
+    for name, (eye, target) in views.items():
+        cam.location = game_to_blender(*eye)
+        look_at(cam, game_to_blender(*target))
+        bpy.context.scene.render.filepath = str(out_dir / f"{name}.png")
+        bpy.ops.render.render(write_still=True)
 
 
 def render_portal_anim(out_dir: Path) -> None:

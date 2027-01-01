@@ -127,17 +127,17 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 | Exclusive files this session | `assets/blender/lobby_c/**`, `tests/check_art12c.py`, `tests/check_portal_fx.py`, `src/client/Effects/PortalFX.luau`, `docs/art/ART12C_LOBBY_BASTION.md`, `docs/art/HANDOFF_LEDGER.md`, `docs/TASKS.md` |
 
 ### What changed
-- Replaced the empty gate openings with recessed Campaign and Limitless portal meshes: four closed rings and three staggered veils. Campaign is warm/ember. Limitless is cool/violet.
-- Added separate overhead `campaign_label` and `limitless_label` signs. The words sit on the sign faces, not on the portal surface. Player counts stay on the existing bay billboards.
+- Replaced the empty gate openings with recessed Campaign and Limitless portal meshes: four closed rings and three staggered veils. Campaign is warm/ember. Limitless is cool/violet. The veils are emissive swirl fields with depth falloff toward the center, a bright inner rim, and small motes. The center plate was removed.
+- Added separate overhead `campaign_label` and `limitless_label` signs. The words sit on the sign faces, not on the portal surface. From the lobby the words read left to right and upright. `validate_lobby_c.py` checks label UV orientation. Player counts stay on the existing bay billboards.
 - Added `src/client/Effects/PortalFX.luau` for Claude to wire. High preset: 2 emitters and 10 particles per portal. Low/mobile preset: 1 emitter and 3 particles per portal.
-- Unique finished triangles: 30268. Placed scene with two dummies: 30436. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+- Unique finished triangles: 30388. Placed scene with two dummies: 30556. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
 
 ### What did not change
 - `Bastion.luau` anchors, `lobby_collisions.json`, LimitlessService, ModeScreen, WavePanel, StarterPower, and UI files.
 - No merge, upload, spend, or Issue #7 post.
 
 ### Tests
-- Performed: `python3 tests/check_art12c.py` PASS; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 before/after fast renders from spawn and both gates; 6-frame portal animation previews.
+- Performed: `python3 tests/check_art12c.py` PASS, including label UV orientation; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 fast renders of both gates and straight-on sign close-ups; 6-frame portal animation previews.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 
 ### What Claude needs to do
