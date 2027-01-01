@@ -12,7 +12,8 @@ export type Layout = {
     -- To pick, or in the same room while waiting.
     players: Rect, sizes: { Rect }, action: Rect, wait: Rect, cancel: Rect,
 }
-export type Waiting = { mode: string, count: number, size: number }
+-- `text` says more than how many they are.
+export type Waiting = { mode: string, count: number, size: number, text: string? }
 export type Handle = {
     -- With the ID of a mode it opens on that one.
     open: (chosen: string?) -> (),
@@ -139,7 +140,7 @@ function Screen.actionText(mode: Mode): string
 end
 
 function Screen.waitText(waiting: Waiting): string
-    return `{waiting.mode}: {waiting.count} of {waiting.size} are here`
+    return waiting.text or `{waiting.mode}: {waiting.count} of {waiting.size} are here`
 end
 
 -- The server needs a moment to answer, and a double tap is one choice.

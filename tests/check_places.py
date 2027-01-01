@@ -8,6 +8,7 @@ harness = r"""
 local Modes = require("./Modes")
 local Arrival = require("./Places/Arrival")
 local Departure = require("./Places/Departure")
+local WaitMarks = require("./Tower/WaitMarks")
 local now = 1000
 local later = {}
 local function signal()
@@ -58,7 +59,7 @@ local function server(placeId, carry)
     local function loadTravel()
         -- TRAVEL
     end
-    local script = {Parent = {Places = {Arrival = Arrival, Departure = Departure, Roblox = {Travel = loadTravel()}}, ServiceTypes = {}}}
+    local script = {Parent = {Places = {Arrival = Arrival, Departure = Departure, Roblox = {Travel = loadTravel()}}, ServiceTypes = {}, Tower = {WaitMarks = WaitMarks}}}
     local function loadWiring()
         local function require(module) return module end
         -- WIRING
@@ -294,5 +295,6 @@ with tempfile.TemporaryDirectory() as folder:
     for name in ("Arrival", "Departure"):
         (base / "Places" / f"{name}.luau").write_text((root / f"src/server/Places/{name}.luau").read_text())
     (base / "Tower/Gathering.luau").write_text((root / "src/server/Tower/Gathering.luau").read_text())
+    (base / "Tower/WaitMarks.luau").write_text((root / "src/server/Tower/WaitMarks.luau").read_text())
     (base / "check.luau").write_text(source)
     subprocess.run(["luau", str(base / "check.luau")], check=True)

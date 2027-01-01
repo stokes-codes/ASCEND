@@ -57,6 +57,7 @@ local function new()
     -- Slice0UI has the shop.
     local openShop: (() -> ())? = nil
     local isShopping = false
+    local hadWaiting = false
 
     local function network(): Instance?
         local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
@@ -148,6 +149,41 @@ local function new()
         }))
     end
 
+    local function nameOf(id: any): string?
+        local other = if type(id) == "number" then Players:GetPlayerByUserId(id) else nil
+        return if other then other.DisplayName else nil
+    end
+
+    local function readWaiting(mode: any): TeamPanel.Waiting?
+        if type(mode) ~= "string" then
+            return nil
+        end
+        local known = Modes.get(mode)
+        local asks = player:GetAttribute("WaitAsks")
+        local door = player:GetAttribute("WaitDoor")
+        local asker = nameOf(asks)
+        return {
+            mode = if known then known.name else mode, count = tonumber(player:GetAttribute("WaitCount")) or 1, size = tonumber(player:GetAttribute("WaitSize")) or 2,
+            isLocked = player:GetAttribute("WaitLocked") == true, isOwner = player:GetAttribute("WaitOwner") == player.UserId,
+            owner = nameOf(player:GetAttribute("WaitOwner")), door = if type(door) == "string" then door else nil,
+            asks = if asker then { id = asks :: number, name = asker } else nil,
+        }
+    end
+
+    -- For the signs: the open team of each spot, else a private one.
+    local function teamLines(): { [string]: string }
+        local lines: { [string]: string } = {}
+        local isOpen: { [string]: boolean } = {}
+        for _, other in Players:GetPlayers() do
+            local mode = other:GetAttribute("WaitMode")
+            if type(mode) == "string" and other:GetAttribute("WaitOwner") == other.UserId and not isOpen[mode] then
+                isOpen[mode] = other:GetAttribute("WaitLocked") ~= true
+                lines[mode] = `{other:GetAttribute("WaitCount")} of {other:GetAttribute("WaitSize")} · {if isOpen[mode] then "Open" else "Private"}`
+            end
+        end
+        return lines
+    end
+
     local function refresh()
         showTravel()
         local shown = panel
@@ -155,9 +191,7 @@ local function new()
             return
         end
         local mode = player:GetAttribute("WaitMode")
-        local waiting = if type(mode) == "string" then {
-            mode = if Modes.get(mode) then (Modes.get(mode) :: Modes.Mode).name else mode, count = tonumber(player:GetAttribute("WaitCount")) or 1, size = tonumber(player:GetAttribute("WaitSize")) or 2,
-        } else nil
+        local waiting = readWaiting(mode)
         local picker = modes
         if picker then
             local shop = store
@@ -169,8 +203,16 @@ local function new()
                     shop.close()
                 end
             end
-            picker.setWaiting(waiting)
+            picker.setWaiting(if waiting then {
+                mode = waiting.mode, count = waiting.count, size = waiting.size, text = TeamPanel.lobbyText(waiting),
+            } else nil)
+            -- The lock and the door are in the row under it.
+            if waiting and not hadWaiting and picker.isOpen() then
+                picker.close()
+            end
+            hadWaiting = waiting ~= nil
             gates.show(mayPick())
+            gates.setTeams(teamLines())
             local bay, isThere = gates.atBay(player.Character)
             local isBusy = picker.isOpen() or (shop ~= nil and shop.isOpen())
             local now = os.clock()
@@ -329,6 +371,7 @@ local function new()
                 end,
             })
             panel = TeamPanel.new(playerGui, {
+                act = choose,
                 cancel = function()
                     choose("Cancel")
                 end,

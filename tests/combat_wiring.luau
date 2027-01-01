@@ -515,7 +515,7 @@ local function loadTowerWiring()
     local script = {Parent = {
         Network = {SkipReturnAdapter = loadSkip(), EndingAdapter = loadEnding(), SkipFloorAdapter = loadFloor()},
         ReviveWiring = loadRevive(), SkipAheadWiring = loadAhead(), PlayerSpawn = loadSpawn(), CombatWiring = Wiring, EncounterWiring = Encounters, ServiceTypes = server.ServiceTypes,
-        Tower = {Roblox = {TowerRuntime = loadTowerRuntime()}},
+        Tower = {WaitMarks = "../../Tower/WaitMarks", Roblox = {TowerRuntime = loadTowerRuntime()}},
         Limitless = {Roblox = {LimitlessRuntime = loadLimitless()}},
     }}
     local import = require

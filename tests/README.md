@@ -78,6 +78,7 @@ luau tests/vault.luau
 luau-analyze src/client/Art/VaultLayout.luau tests/vault.luau
 luau tests/audio.luau
 luau tests/tower_service.luau
+luau tests/gathering.luau
 luau tests/teams.luau
 luau tests/hall.luau
 luau tests/bystanders.luau

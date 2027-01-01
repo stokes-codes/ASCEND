@@ -722,6 +722,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         local size = if type(modeId) == "string" then SIZES[modeId] else nil
         if teams and modeId == "Cancel" then
             return if gathering.Leave(player) then { ok = true } else fail("WrongPhase")
+        elseif teams and Gathering.isAct(modeId) then
+            return gathering.Act(player, modeId)
         elseif not size or (size > 1 and not teams) then
             return fail("Invalid")
         elseif current then

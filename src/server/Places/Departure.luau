@@ -73,6 +73,8 @@ function Departure.new(world: World, modes: Modes)
             return { ok = false, reason = "Conflict" }
         elseif modeId == "Cancel" then
             return if gathering.Leave(player) then { ok = true } else { ok = false, reason = "WrongPhase" }
+        elseif Gathering.isAct(modeId) then
+            return gathering.Act(player, modeId)
         elseif type(modeId) ~= "string" or not sizes[modeId] then
             return { ok = false, reason = "Invalid" }
         elseif not world.isReady(player) then

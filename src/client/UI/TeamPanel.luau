@@ -10,10 +10,17 @@ export type Card = { panel: Rect, title: Rect, line: Rect, up: Rect, leave: Rect
 export type Offer = { credits: number, isFree: boolean, price: number? }
 export type Mate = { name: string, health: number, maxHealth: number, fallen: boolean }
 export type Run = { runId: string, floor: number, phase: string, returnsAt: number? }
+-- What the server wrote on the player (WaitMarks), with names. `owner` and `asks` are nil when they left just now.
+export type Waiting = {
+    mode: string, count: number, size: number, isLocked: boolean, isOwner: boolean, owner: string?,
+    door: string?, asks: { id: number, name: string }?,
+}
+-- `act` is what the server is asked for.
+export type Choice = { act: string, label: string }
 export type Handle = {
     -- The row in the Sanctuary while the player waits and has the mode screen closed.
     -- In the campaign's hall it says what to do there instead.
-    showLobby: (waiting: { mode: string, count: number, size: number }) -> (),
+    showLobby: (waiting: Waiting) -> (),
     -- `checkpoint` is the floor they can go on from, if there is one, and `isFresh` whether they begin at the bottom instead.
     showHall: (reason: string?, checkpoint: number?, isFresh: boolean?) -> (),
     hideLobby: () -> (),
@@ -37,6 +44,9 @@ local GAP, EDGE = 8, 8
 local ROW_HEIGHT = 48
 local MATE_HEIGHT, MATE_GAP = 22, 4
 local CARD_ORDER = 52
+
+-- A line over the buttons.
+local WORDS_HEIGHT = 34
 
 local function isTall(width: number, height: number): boolean
     return height > width or width < 560
@@ -127,11 +137,56 @@ function Panel.showsCard(isHeld: boolean, mates: number, left: number?, isBusy: 
     return isHeld and (mates > 0 or left ~= nil or isBusy)
 end
 
-function Panel.waitText(mode: string, count: number, size: number): string
-    return `{mode}: {count} of {size} are here`
+-- What is going on, and what can be done about it. The last choice is always the way out or a no.
+function Panel.lobbyText(now: Waiting): string
+    local owner = now.owner or "Somebody"
+    if now.asks then
+        return `{now.asks.name} wants to join.`
+    elseif now.door == "Locked" then
+        return `{now.mode}: {owner}'s team is private.`
+    elseif now.door == "Asked" then
+        return `You asked {owner}. Waiting for an answer.`
+    elseif now.door == "Refused" then
+        return `{owner} said no.`
+    end
+    return `{now.mode}: {now.count} of {now.size} are here. {if now.isLocked then "Private" else "Open to all"}.`
+end
+
+function Panel.choices(now: Waiting): { Choice }
+    if now.asks then
+        return { { act = `Yes:{now.asks.id}`, label = "Let in" }, { act = `No:{now.asks.id}`, label = "No" } }
+    end
+    local list: { Choice } = {}
+    if now.door == "Locked" then
+        table.insert(list, { act = "Ask", label = "Ask to join" })
+    end
+    if now.door then
+        table.insert(list, { act = "Own", label = "Other team" })
+    elseif now.isOwner then
+        table.insert(list, { act = if now.isLocked then "Unlock" else "Lock", label = if now.isLocked then "Unlock" else "Make private" })
+    elseif not now.isLocked then
+        table.insert(list, { act = "Own", label = "Private team" })
+    end
+    table.insert(list, { act = "Cancel", label = Panel.copy.cancel })
+    return list
+end
+
+-- The row grows upwards: words over as many buttons as there are.
+function Panel.lobbyRow(rect: Rect, count: number): { panel: Rect, words: Rect, buttons: { Rect } }
+    local wide = (rect.w - (count - 1) * GAP) / count
+    local buttons: { Rect } = {}
+    for index = 1, count do
+        table.insert(buttons, { x = (index - 1) * (wide + GAP), y = WORDS_HEIGHT + 4, w = wide, h = rect.h })
+    end
+    return {
+        panel = { x = rect.x, y = rect.y - WORDS_HEIGHT - 4, w = rect.w, h = rect.h + WORDS_HEIGHT + 4 },
+        words = { x = 0, y = 0, w = rect.w, h = WORDS_HEIGHT }, buttons = buttons,
+    }
 end
 
 export type Actions = {
+    -- One of Panel.choices.
+    act: (act: string) -> (),
     cancel: () -> (),
     getUp: () -> (),
     leave: () -> (),
@@ -189,6 +244,23 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
     end)
     from.Visible = false
 
+    -- Waiting for a team. Three buttons are the most.
+    local party = Instance.new("Frame")
+    party.Name, party.BackgroundTransparency, party.Visible = "Party", 1, false
+    party.Parent = hud
+    local partyText = label(party, "Words", 15, "ivory", false)
+    partyText.BackgroundColor3, partyText.BackgroundTransparency = assert(Theme.color("void"), "void"), 0.35
+    Theme.applyCorner(partyText, 4)
+    local acts: { string } = {}
+    local partyButtons: { TextButton } = {}
+    for index = 1, 3 do
+        partyButtons[index] = button(party, "Choice" .. index, "", nil, function()
+            if acts[index] then
+                actions.act(acts[index])
+            end
+        end)
+    end
+
     local list = Instance.new("Frame")
     list.Name, list.BackgroundTransparency, list.Visible = "Mates", 1, false
     list.Parent = hud
@@ -237,6 +309,12 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
         put(waitText, { x = 0, y = 0, w = rect.w - buttons * (96 + GAP), h = rect.h })
         put(from, { x = rect.w - 192 - GAP, y = 0, w = 96, h = rect.h })
         put(cancel, { x = rect.w - 96, y = 0, w = 96, h = rect.h })
+        local layoutNow = Panel.lobbyRow(rect, math.max(1, #acts))
+        put(party, layoutNow.panel)
+        put(partyText, layoutNow.words)
+        for index, spot in layoutNow.buttons do
+            put(partyButtons[index], spot)
+        end
         put(list, Panel.list(Theme.fightRows(width, height, Settings.scale()), width, height, math.max(1, shownMates)))
         local layout = Panel.card(width, height)
         put(card, layout.panel)
@@ -250,23 +328,33 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
 
     return {
         showLobby = function(waiting)
-            from.Visible = false
+            row.Visible = false
+            partyText.Text = Panel.lobbyText(waiting)
+            local choices = Panel.choices(waiting)
+            table.clear(acts)
+            for index, made in partyButtons do
+                local choice = choices[index]
+                made.Visible = choice ~= nil
+                if choice then
+                    acts[index] = choice.act
+                    made.Text = choice.label
+                end
+            end
             place()
-            waitText.Text = Panel.waitText(waiting.mode, waiting.count, waiting.size)
-            cancel.Text = Panel.copy.cancel
-            row.Visible = true
+            party.Visible = true
         end,
         showHall = function(reason, checkpoint, isFresh)
             isFreshNow = isFresh == true
             from.Visible = checkpoint ~= nil
             from.Text = if isFreshNow then Panel.copy.resume else Panel.copy.startOver
             place()
+            party.Visible = false
             waitText.Text = Panel.hallText(reason, checkpoint, isFresh)
             cancel.Text = Panel.copy.toLobby
             row.Visible = true
         end,
         hideLobby = function()
-            row.Visible = false
+            row.Visible, party.Visible = false, false
         end,
         showMates = function(mates)
             if shownMates ~= #mates then
