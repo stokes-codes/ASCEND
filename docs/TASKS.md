@@ -492,13 +492,15 @@ finished closed parts, 0 inward. Unique finished triangles: 28828.
 gates, the shop, back to spawn, overview, and a night concept angle.
 Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 No merge, upload, or spend.
-A later portal pass on `cursor/lobby-c-portals-a888` added recessed Campaign
-and Limitless portal meshes, overhead mode signs, and `PortalFX.luau` for
-Claude to wire. A review fix turned the overhead sign UVs so CAMPAIGN and
-LIMITLESS read upright from the lobby, and rebuilt the portal veils as
-emissive swirl fields with a darker center, a bright inner rim, and small
-motes. The center plate is gone. Unique finished triangles: 30388. Collision
-SHA is unchanged. `python3 tests/check_art12c.py` passed, including the label
-UV orientation check. Blender 5.2.6 fast gate renders, sign close-ups, and
-portal animation previews exist. Not run: Roblox Studio.
+A later portal pass on `cursor/lobby-c-portals-a888` added Campaign and
+Limitless portal meshes and overhead mode signs. A review fix turned the
+overhead sign UVs so CAMPAIGN and LIMITLESS read upright from the lobby.
+A later redesign made Campaign purple and Limitless red, filled each opening
+from the sill to the arch, kept the portal surfaces at local Z 5.4 and 8.7,
+and embedded only the textures each GLB uses. Finished kit size is 22.2 MB.
+Unique finished triangles: 31528. Collision SHA is unchanged. Words stay on
+the sign plates. Runtime motion stays with Claude in `ModeGates.luau`.
+`python3 tests/check_art12c.py` passed, including the label UV orientation
+check. Blender 5.2.6 fast gate renders, a wide lobby shot, sign close-ups,
+and 12-frame portal animation previews exist. Not run: Roblox Studio.
 See [ART12C_LOBBY_BASTION.md](art/ART12C_LOBBY_BASTION.md).

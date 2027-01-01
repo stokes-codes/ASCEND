@@ -127,6 +127,8 @@ def setup_world(fast: bool = False) -> None:
         ("GateWarmL", (-46.0, 9.0, -22.0), 900.0),
         ("GateWarmR", (-34.0, 9.0, -22.0), 900.0),
         ("GateArch", (-40.0, 11.0, -20.0), 700.0),
+        ("CampaignPortal", (-40.0, 6.4, -21.2), 1400.0),
+        ("LimitlessPortal", (40.0, 6.4, -18.0), 1400.0),
         ("ShopWarmA", (-56.0, 4.2, 27.0), 360.0),
         ("ShopWarmB", (-48.0, 4.2, 27.0), 360.0),
         ("BayWarm1", (-52.0, 4.2, -10.0), 420.0),
@@ -140,7 +142,12 @@ def setup_world(fast: bool = False) -> None:
         ("ObsCoolB", (46.0, 10.0, -22.0), 520.0),
     ]
     for name, loc, energy in warm_spots:
-        color = (0.55, 0.68, 1.0) if name.startswith("Obs") else (1.0, 0.62, 0.28)
+        if name.startswith("Obs") or name.startswith("Limitless"):
+            color = (1.0, 0.28, 0.16)
+        elif name.startswith("Gate") or name.startswith("Campaign") or name.startswith("Bay"):
+            color = (0.62, 0.34, 1.0)
+        else:
+            color = (1.0, 0.62, 0.28)
         _add_light(name, "POINT", energy, color, loc=loc, size=1.6)
 
     for mat in bpy.data.materials:
@@ -159,12 +166,12 @@ def setup_world(fast: bool = False) -> None:
 
 def render_views(out_dir: Path, only: str | None = None, diag: bool = False) -> None:
     cam_data = bpy.data.cameras.new("Eye")
-    cam_data.lens = 28
     cam = bpy.data.objects.new("Eye", cam_data)
     bpy.context.scene.collection.objects.link(cam)
     bpy.context.scene.camera = cam
     views = {
         "spawn_north": ((0.0, 5.0, 36.0), (0.0, 6.0, -20.0)),
+        "lobby_portals": ((0.0, 7.4, 46.0), (0.0, 8.2, -26.0)),
         "gate_tower": ((-40.0, 5.0, 2.0), (-40.0, 10.0, -28.0)),
         "gate_limitless": ((40.0, 5.0, 2.0), (40.0, 10.0, -28.0)),
         "shop": ((-28.0, 5.0, 36.0), (-52.0, 4.0, 24.0)),
@@ -186,6 +193,7 @@ def render_views(out_dir: Path, only: str | None = None, diag: bool = False) -> 
     for name, (eye, target) in views.items():
         if only and name != only:
             continue
+        cam_data.lens = 18 if name == "lobby_portals" else 28
         night = name == "night_concept"
         bpy.context.scene.view_settings.exposure = -0.36 if night else -0.24
         bg = bpy.context.scene.world.node_tree.nodes["Background"]
@@ -229,16 +237,28 @@ def main() -> None:
         if mat.name.startswith("Glow") and "Emission Strength" in principled.inputs:
             principled.inputs["Emission Strength"].default_value = 6.5
         if mat.name.startswith("Portal") and "Emission Strength" in principled.inputs:
-            principled.inputs["Emission Strength"].default_value = 0.72
+            principled.inputs["Emission Strength"].default_value = 0.72 if "Deep" in mat.name else 0.48
             if "Alpha" in principled.inputs:
                 # Keep the texture alpha so the swirl and rim stay visible.
                 principled.inputs["Alpha"].default_value = 1.0
             if "Roughness" in principled.inputs:
                 principled.inputs["Roughness"].default_value = 0.08
+        if mat.name.startswith("GlowCampaign") or mat.name.startswith("GlowLimitless"):
+            if "Emission Strength" in principled.inputs:
+                principled.inputs["Emission Strength"].default_value = 5.5
         if mat.name == "Mist" and "Alpha" in principled.inputs:
             principled.inputs["Alpha"].default_value = 0.78
         if hasattr(mat, "use_backface_culling"):
-            mat.use_backface_culling = mat.name not in ("Mist", "BannerWarm", "BannerCold", "PortalWarm", "PortalCold")
+            mat.use_backface_culling = mat.name not in (
+                "Mist",
+                "BannerWarm",
+                "BannerCold",
+                "BannerCampaign",
+                "PortalWarm",
+                "PortalCold",
+                "PortalCampaignDeep",
+                "PortalLimitlessDeep",
+            )
     diag = "--diag" in argv
     anim = "--anim" in argv
     signs = "--signs" in argv
@@ -267,8 +287,16 @@ def _scroll_portals(offset: float) -> None:
             coord = nodes.new("ShaderNodeTexCoord")
             mat.node_tree.links.new(coord.outputs["UV"], mapping.inputs["Vector"])
             mat.node_tree.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-        mapping.inputs["Location"].default_value[0] = offset
-        mapping.inputs["Location"].default_value[1] = offset * 0.55
+        direction = -1.0 if "Deep" in mat.name else 1.0
+        mapping.inputs["Rotation"].default_value[2] = direction * offset * math.tau
+        mapping.inputs["Location"].default_value[0] = direction * offset * 0.15
+    pulse = 0.72 + 0.28 * math.sin(offset * math.tau)
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.name.startswith("GlowCampaign") and not mat.name.startswith("GlowLimitless"):
+            continue
+        principled = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if principled and "Emission Strength" in principled.inputs:
+            principled.inputs["Emission Strength"].default_value = 4.2 + 2.4 * pulse
 
 
 def render_sign_closeups(out_dir: Path) -> None:
@@ -306,8 +334,8 @@ def render_portal_anim(out_dir: Path) -> None:
     for name, (eye, target) in views.items():
         cam.location = game_to_blender(*eye)
         look_at(cam, game_to_blender(*target))
-        for frame in range(6):
-            _scroll_portals(frame / 6.0)
+        for frame in range(12):
+            _scroll_portals(frame / 12.0)
             bpy.context.scene.render.filepath = str(out_dir / f"{name}_{frame:02d}.png")
             bpy.ops.render.render(write_still=True)
 

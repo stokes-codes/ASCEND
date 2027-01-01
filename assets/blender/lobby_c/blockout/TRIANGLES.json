@@ -242,18 +242,18 @@
       ]
     },
     "campaign_portal": {
-      "triangles": 388,
+      "triangles": 426,
       "meshes": [
-        "campaign_portal_BlockGray",
+        "campaign_portal_BlockDark",
         "campaign_portal_PortalWarm"
       ],
       "materials": [
-        "BlockGray",
+        "BlockDark",
         "PortalWarm"
       ]
     },
     "limitless_portal": {
-      "triangles": 388,
+      "triangles": 258,
       "meshes": [
         "limitless_portal_BlockGray",
         "limitless_portal_PortalCold"
@@ -284,5 +284,5 @@
       ]
     }
   },
-  "triangles": 14504
+  "triangles": 14412
 }

@@ -28,8 +28,8 @@ Each GLB origin sits on the floor at its placement in `assets/blender/lobby_c/lo
 | `knight_statue_a..c` | plaza offsets | Look-only |
 | `bell_arch` | `(12, 0, 8)` | Keeper overlook |
 | `vista_tower` | `(0, 0, -92)` | No collision |
-| `campaign_portal` | `(-40, 0, -28)` | Recessed warm portal, no collision |
-| `limitless_portal` | `(40, 0, -28)` | Recessed cool portal, no collision |
+| `campaign_portal` | `(-40, 0, -28)` | Purple Campaign portal, no collision |
+| `limitless_portal` | `(40, 0, -28)` | Red Limitless portal, no collision |
 | `campaign_label` | `(-40, 0, -28)` | Overhead Campaign sign |
 | `limitless_label` | `(40, 0, -28)` | Overhead Limitless sign |
 
@@ -67,17 +67,25 @@ After the face fix, stone stayed readable at night. Texture averages out of 255:
 
 ## Portal pass
 
-Joshua's owner directive asked for dimensional animated portals and separate overhead Campaign / Limitless labels. The empty 10 × 14 gate openings now hold recessed ring-and-veil portals. Campaign reads warm/ember. Limitless reads cool/violet. The veils are emissive swirl fields: the well darkens toward the center, the inner ring carries the rim glow, and small motes sit in the recess. There is no center plate. Overhead signs carry the mode names, read left to right from the lobby, with glyph tops at the top of each sign. `validate_lobby_c.py` checks that label UV orientation. Player counts stay on the bay billboards.
+Joshua's owner directive asked for dimensional animated portals and separate overhead Campaign / Limitless labels. The empty 10 × 14 gate openings hold portal meshes. Campaign is purple. Limitless is red. Overhead signs keep the mode names, read left to right from the lobby, with glyph tops at the top of each sign. `validate_lobby_c.py` checks that label UV orientation. Player counts stay on the bay billboards. One title per gate.
 
-Unique finished triangles: 30388. Portal assets add 1560 triangles. Collision boxes were not changed.
+## Portal redesign after `735a91b`
 
-Runtime motion is a proposal in `src/client/Effects/PortalFX.luau` and `assets/blender/lobby_c/portal_fx.json`. Claude wires it. This pass does not edit Bastion, LimitlessService, ModeScreen, WavePanel, StarterPower, or UI files.
+Joshua asked for a stronger redesign and new colors: Campaign purple, Limitless red. Claude's later review of `735a91b` asked to keep the words on the sign plates, keep the portal surfaces on the mode-open triggers, fill the swirl to the bottom of the opening, use dark carved stone, and embed only the textures each GLB uses.
 
-High preset: scroll 0.35 studs/s, 2 emitters, 10 particles per portal, light brightness 0.85 / range 16. Low/mobile preset: scroll 0.18 studs/s, 1 emitter, 3 particles per portal, light brightness 0.45 / range 12.
+- Campaign frame is a dark obsidian pointed arch with a crown and hanging chains. Limitless frame is a dark iron broken ring with claws and torn shards.
+- The portal surface fills the opening from the sill to the arch. The circular cutoff is gone.
+- Campaign surface stays at local Z 5.4. Limitless surface stays at local Z 8.7. Those are the triggers Claude moved in `d359cff` on draft PR #177. The new frames sit around those surfaces and do not move them. Carved stone and the ground glow extend toward the lobby; the trigger plane is the front sheet.
+- `glb_io.py` embeds only the images each GLB uses. Finished kit size is 22.2 MB, down from 101.3 MB at `735a91b`.
+- Unique finished triangles: 31528. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+
+Runtime motion belongs to Claude in `ModeGates.luau`. This pass does not edit `PortalFX.luau`, `ModeGates.luau`, Bastion, LimitlessService, ModeScreen, WavePanel, StarterPower, or UI files. High and Low numbers stay in `assets/blender/lobby_c/portal_fx.json`.
+
+High preset: scroll 0.35 studs/s, 2 emitters, 10 particles per portal, light brightness 1.15 / range 18. Low/mobile preset: scroll 0.18 studs/s, 1 emitter, 3 particles per portal, light brightness 0.55 / range 14. The Limitless observatory stream is drawn in code and should become red to match the portal.
 
 ## Checks
 
 - `python3 tests/check_art12c.py`
 - Blender 5.2.6 renders in `assets/blender/lobby_c/renders/before_19daba5/` and `assets/blender/lobby_c/renders/finished/`. After views are 640×360 fast previews. These are Blender renders, not Studio captures.
-- Portal before/after: `assets/blender/lobby_c/renders/before_portals/` and `assets/blender/lobby_c/renders/portals/`. Sign close-ups are `campaign_label_close.png` and `limitless_label_close.png`. Animation previews are Blender frame strips and GIFs, not Studio captures.
+- Portal before/after: `assets/blender/lobby_c/renders/before_735a91b/` and `assets/blender/lobby_c/renders/portals/`. The wide shot is `lobby_portals.png`. Sign close-ups are `campaign_label_close.png` and `limitless_label_close.png`. Animation previews are 12-frame Blender GIFs, not Studio captures.
 - Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload

@@ -127,22 +127,27 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 | Exclusive files this session | `assets/blender/lobby_c/**`, `tests/check_art12c.py`, `tests/check_portal_fx.py`, `src/client/Effects/PortalFX.luau`, `docs/art/ART12C_LOBBY_BASTION.md`, `docs/art/HANDOFF_LEDGER.md`, `docs/TASKS.md` |
 
 ### What changed
-- Replaced the empty gate openings with recessed Campaign and Limitless portal meshes: four closed rings and three staggered veils. Campaign is warm/ember. Limitless is cool/violet. The veils are emissive swirl fields with depth falloff toward the center, a bright inner rim, and small motes. The center plate was removed.
-- Added separate overhead `campaign_label` and `limitless_label` signs. The words sit on the sign faces, not on the portal surface. From the lobby the words read left to right and upright. `validate_lobby_c.py` checks label UV orientation. Player counts stay on the existing bay billboards.
-- Added `src/client/Effects/PortalFX.luau` for Claude to wire. High preset: 2 emitters and 10 particles per portal. Low/mobile preset: 1 emitter and 3 particles per portal.
-- Unique finished triangles: 30388. Placed scene with two dummies: 30556. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+- Replaced the empty gate openings with Campaign and Limitless portal meshes and separate overhead signs. After Joshua's review of `735a91b`, Campaign is purple and Limitless is red.
+- Campaign uses a dark obsidian pointed arch. Limitless uses a dark iron broken ring. Each portal surface fills the opening from the sill to the arch.
+- Words stay on the sign plates. One title per gate. Player counts stay on the bay billboards.
+- Campaign portal surface stays at local Z 5.4. Limitless portal surface stays at local Z 8.7, matching the triggers Claude moved in `d359cff`. The new frames do not move those surfaces.
+- Each GLB embeds only the textures it uses. Finished kit size is 22.2 MB, down from 101.3 MB at `735a91b`.
+- Unique finished triangles: 31528. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+- High and Low numbers stay in `portal_fx.json`. This pass does not edit `PortalFX.luau` or `ModeGates.luau`.
 
 ### What did not change
 - `Bastion.luau` anchors, `lobby_collisions.json`, LimitlessService, ModeScreen, WavePanel, StarterPower, and UI files.
 - No merge, upload, spend, or Issue #7 post.
+- The lobby review of knights, observatory front, and brick texture is not started.
 
 ### Tests
-- Performed: `python3 tests/check_art12c.py` PASS, including label UV orientation; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 fast renders of both gates and straight-on sign close-ups; 6-frame portal animation previews.
+- Performed: `python3 tests/check_art12c.py` PASS, including label UV orientation; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 fast renders of both gates, a wide lobby shot, and straight-on sign close-ups; 12-frame portal animation previews.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 
 ### What Claude needs to do
 1. Import `campaign_portal`, `limitless_portal`, `campaign_label`, and `limitless_label` at the gate anchors in `lobby_layout.json`.
-2. Hide the old ModeGates SurfaceGui titles. Keep bay billboard player counts.
-3. After the lobby is shown, `require` `PortalFX` and call `PortalFX.start({ preset = "High" })` or `"Low"` on phones. Pass uploaded texture ids only after Joshua approves an upload.
-4. Call `handle.stop()` when leaving the lobby. Do not edit LimitlessService, ModeScreen, WavePanel, or StarterPower for this wiring.
-5. Exact settings live in `assets/blender/lobby_c/portal_fx.json`.
+2. Keep the words on the sign plates. Remove the live doorway title so each gate has one name. Keep bay billboard player counts.
+3. Wire portal motion in `ModeGates.luau` from the High and Low numbers in `portal_fx.json`. Do not treat `PortalFX.luau` as the integration path.
+4. Keep the mode-open triggers at 5.4 studs before the Campaign anchor and 8.7 before the Limitless anchor.
+5. Change the Limitless observatory stream to red so it matches the portal.
+6. Upload portal textures only after Joshua approves.

@@ -39,16 +39,16 @@
         "tower_gatehouse_WallStone",
         "tower_gatehouse_TrimStone",
         "tower_gatehouse_Iron",
-        "tower_gatehouse_GlowWarm",
-        "tower_gatehouse_BannerWarm",
+        "tower_gatehouse_GlowCampaign",
+        "tower_gatehouse_BannerCampaign",
         "tower_gatehouse_Wood"
       ],
       "materials": [
         "WallStone",
         "TrimStone",
         "Iron",
-        "GlowWarm",
-        "BannerWarm",
+        "GlowCampaign",
+        "BannerCampaign",
         "Wood"
       ]
     },
@@ -58,13 +58,13 @@
         "limitless_observatory_Obsidian",
         "limitless_observatory_Iron",
         "limitless_observatory_TrimStone",
-        "limitless_observatory_GlowCold"
+        "limitless_observatory_GlowLimitless"
       ],
       "materials": [
         "Obsidian",
         "Iron",
         "TrimStone",
-        "GlowCold"
+        "GlowLimitless"
       ]
     },
     "tower_bay_1": {
@@ -72,12 +72,12 @@
       "meshes": [
         "tower_bay_1_FloorStone",
         "tower_bay_1_TrimStone",
-        "tower_bay_1_GlowWarm"
+        "tower_bay_1_GlowCampaign"
       ],
       "materials": [
         "FloorStone",
         "TrimStone",
-        "GlowWarm"
+        "GlowCampaign"
       ]
     },
     "tower_bay_2": {
@@ -85,12 +85,12 @@
       "meshes": [
         "tower_bay_2_FloorStone",
         "tower_bay_2_TrimStone",
-        "tower_bay_2_GlowWarm"
+        "tower_bay_2_GlowCampaign"
       ],
       "materials": [
         "FloorStone",
         "TrimStone",
-        "GlowWarm"
+        "GlowCampaign"
       ]
     },
     "tower_bay_3": {
@@ -98,12 +98,12 @@
       "meshes": [
         "tower_bay_3_FloorStone",
         "tower_bay_3_TrimStone",
-        "tower_bay_3_GlowWarm"
+        "tower_bay_3_GlowCampaign"
       ],
       "materials": [
         "FloorStone",
         "TrimStone",
-        "GlowWarm"
+        "GlowCampaign"
       ]
     },
     "tower_bay_4": {
@@ -111,12 +111,12 @@
       "meshes": [
         "tower_bay_4_FloorStone",
         "tower_bay_4_TrimStone",
-        "tower_bay_4_GlowWarm"
+        "tower_bay_4_GlowCampaign"
       ],
       "materials": [
         "FloorStone",
         "TrimStone",
-        "GlowWarm"
+        "GlowCampaign"
       ]
     },
     "limitless_bay_1": {
@@ -124,12 +124,12 @@
       "meshes": [
         "limitless_bay_1_Obsidian",
         "limitless_bay_1_Iron",
-        "limitless_bay_1_GlowCold"
+        "limitless_bay_1_GlowLimitless"
       ],
       "materials": [
         "Obsidian",
         "Iron",
-        "GlowCold"
+        "GlowLimitless"
       ]
     },
     "limitless_bay_2": {
@@ -137,12 +137,12 @@
       "meshes": [
         "limitless_bay_2_Obsidian",
         "limitless_bay_2_Iron",
-        "limitless_bay_2_GlowCold"
+        "limitless_bay_2_GlowLimitless"
       ],
       "materials": [
         "Obsidian",
         "Iron",
-        "GlowCold"
+        "GlowLimitless"
       ]
     },
     "limitless_bay_3": {
@@ -150,12 +150,12 @@
       "meshes": [
         "limitless_bay_3_Obsidian",
         "limitless_bay_3_Iron",
-        "limitless_bay_3_GlowCold"
+        "limitless_bay_3_GlowLimitless"
       ],
       "materials": [
         "Obsidian",
         "Iron",
-        "GlowCold"
+        "GlowLimitless"
       ]
     },
     "limitless_bay_4": {
@@ -163,12 +163,12 @@
       "meshes": [
         "limitless_bay_4_Obsidian",
         "limitless_bay_4_Iron",
-        "limitless_bay_4_GlowCold"
+        "limitless_bay_4_GlowLimitless"
       ],
       "materials": [
         "Obsidian",
         "Iron",
-        "GlowCold"
+        "GlowLimitless"
       ]
     },
     "info_lectern": {
@@ -296,57 +296,67 @@
       ]
     },
     "campaign_portal": {
-      "triangles": 708,
+      "triangles": 1530,
       "meshes": [
-        "campaign_portal_TrimStone",
+        "campaign_portal_Obsidian",
+        "campaign_portal_Iron",
         "campaign_portal_PortalWarm",
-        "campaign_portal_GlowWarm"
+        "campaign_portal_PortalCampaignDeep",
+        "campaign_portal_GlowCampaign",
+        "campaign_portal_GlowCampaignShard"
       ],
       "materials": [
-        "TrimStone",
+        "Obsidian",
+        "Iron",
         "PortalWarm",
-        "GlowWarm"
+        "PortalCampaignDeep",
+        "GlowCampaign",
+        "GlowCampaignShard"
       ]
     },
     "limitless_portal": {
-      "triangles": 708,
+      "triangles": 930,
       "meshes": [
         "limitless_portal_Iron",
         "limitless_portal_PortalCold",
-        "limitless_portal_GlowCold"
+        "limitless_portal_PortalLimitlessDeep",
+        "limitless_portal_GlowLimitless",
+        "limitless_portal_GlowLimitlessShard"
       ],
       "materials": [
         "Iron",
         "PortalCold",
-        "GlowCold"
+        "PortalLimitlessDeep",
+        "GlowLimitless",
+        "GlowLimitlessShard"
       ]
     },
     "campaign_label": {
-      "triangles": 72,
+      "triangles": 120,
       "meshes": [
-        "campaign_label_TrimStone",
+        "campaign_label_Iron",
         "campaign_label_LabelCampaign",
-        "campaign_label_GlowWarm"
+        "campaign_label_GlowCampaign"
       ],
       "materials": [
-        "TrimStone",
+        "Iron",
         "LabelCampaign",
-        "GlowWarm"
+        "GlowCampaign"
       ]
     },
     "limitless_label": {
-      "triangles": 72,
+      "triangles": 120,
       "meshes": [
         "limitless_label_Iron",
         "limitless_label_LabelLimitless",
-        "limitless_label_GlowCold"
+        "limitless_label_GlowLimitless"
       ],
       "materials": [
         "Iron",
         "LabelLimitless",
-        "GlowCold"
+        "GlowLimitless"
       ]
     }
   },
-  "triangles": 30388
+  "triangles": 31528
 }

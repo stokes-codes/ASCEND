@@ -319,6 +319,14 @@ def write_glb(
     images: dict[str, bytes] | None = None,
 ) -> None:
     images = images or {}
+    used_images: set[str] = set()
+    for mesh in meshes:
+        spec = materials[mesh.material]
+        for key in ("texture", "roughnessTexture", "normalTexture"):
+            name = spec.get(key)
+            if name:
+                used_images.add(name)
+    images = {name: png for name, png in images.items() if name in used_images}
     bin_parts: list[bytes] = []
     buffer_views: list[dict[str, Any]] = []
     accessors: list[dict[str, Any]] = []
