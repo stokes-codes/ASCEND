@@ -1030,6 +1030,93 @@
       }
     },
     {
+      "name": "lobby_c_banner_campaign",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://86787368602538"
+      }
+    },
+    {
+      "name": "lobby_c_banner_cold",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://97335603432707"
+      }
+    },
+    {
+      "name": "lobby_c_banner_warm",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://135739498239459"
+      }
+    },
+    {
+      "name": "lobby_c_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127410587403946"
+      }
+    },
+    {
+      "name": "lobby_c_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://85501372659041",
+        "RoughnessMap": "rbxassetid://90433601928131",
+        "NormalMap": "rbxassetid://80676844222035"
+      }
+    },
+    {
+      "name": "lobby_c_iron",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125743294347222"
+      }
+    },
+    {
+      "name": "lobby_c_obsidian",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127178283763340",
+        "RoughnessMap": "rbxassetid://96878095482151",
+        "NormalMap": "rbxassetid://133286025799949"
+      }
+    },
+    {
+      "name": "lobby_c_rock",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://117622071077120",
+        "RoughnessMap": "rbxassetid://91296567246900",
+        "NormalMap": "rbxassetid://138181851574593"
+      }
+    },
+    {
+      "name": "lobby_c_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://109438357643339",
+        "RoughnessMap": "rbxassetid://112280710291134",
+        "NormalMap": "rbxassetid://94546983372743"
+      }
+    },
+    {
+      "name": "lobby_c_wall",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://85895300388362",
+        "RoughnessMap": "rbxassetid://106081326999825",
+        "NormalMap": "rbxassetid://122109100893856"
+      }
+    },
+    {
+      "name": "lobby_c_wood",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://95239366421385"
+      }
+    },
+    {
       "name": "rbx_abyssal_pyre_cape_body",
       "className": "SurfaceAppearance",
       "properties": {

@@ -412,6 +412,7 @@ local function loadTowerRuntime()
     local greybox = {
         createSanctuary = function() return pad end,
         createLobby = function() return lobbyPad end,
+        createBastion = function() return lobbyPad end,
         createArena = function(origin)
             return {spawnPoints = {origin}, entrance = origin, model = {Destroy = function() end, SetAttribute = setAttribute}}
         end,

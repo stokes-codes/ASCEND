@@ -4,8 +4,8 @@
 -- floor, sideways and then along; -z is north. The server builds with these numbers and the client reads them.
 local Modes = require("./Modes")
 
--- Off until Joshua has seen the models and said yes. Then the server builds this one instead of the room of before.
-local OPEN = false
+-- Joshua, 2027-01-01: "add that new lobby". The server builds this one instead of the room of before.
+local OPEN = true
 
 -- `front` is how far before the middle of its gate the light of a portal stands (campaign_portal and limitless_portal of ART-12C).
 local gates: { { world: Modes.World, at: { number }, front: number } } = {
@@ -71,6 +71,8 @@ end
 return table.freeze({
     isOpen = OPEN, width = 144, depth = 100,
     spawn = { 0, 36 }, gates = gates, bays = bays, bayReach = BAY_REACH, shop = SHOP, dummies = DUMMIES,
+    -- The guards of stone: their places in the row, and how high they stand.
+    statues = { x = { -20, -12, -4 }, z = 8, plinth = 1.2 },
     -- Only to look at: a board for each world, the statues and the bell.
     extras = {
         boardTower = { -24, -4 }, boardLimitless = { 24, -4 }, statues = { -12, 8 }, bell = { 12, 8 },

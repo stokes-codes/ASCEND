@@ -9,6 +9,7 @@ local Finishes = require("./Finishes")
 
 local kits: { [string]: Kit } = {
     Shop = require("./Kits/Shop"),
+    Bastion = require("./Kits/Bastion"),
     Cosmetics = require("./Kits/Cosmetics"),
     Armor = require("./Kits/Armor"),
     Weapons = require("./Kits/Weapons"),

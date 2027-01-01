@@ -15,6 +15,32 @@ local lobby: { Item } = {
     { asset = "robux_shop_alcove", at = { 37, 0, 4 } },
 }
 
+-- The Bastion (shared/Bastion): the artist's places (assets/blender/lobby_c/lobby_layout.json), which are the server's.
+local bastion: { Item } = {
+    { asset = "terrace_floor", at = { 0, LIFT, 0 } },
+    { asset = "terrace_parapet", at = { 0, 0, 0 } },
+    { asset = "vista_tower", at = { 0, 0, -92 } },
+    { asset = "tower_gatehouse", at = { -40, 0, -28 } },
+    { asset = "campaign_portal", at = { -40, 0, -28 } },
+    -- Over the point of the arch, which would cut through the name.
+    { asset = "campaign_label", at = { -40, 3.4, -27.6 } },
+    { asset = "limitless_observatory", at = { 40, 0, -28 } },
+    { asset = "limitless_portal", at = { 40, 0, -28 } },
+    { asset = "limitless_label", at = { 40, 0, -28 } },
+    { asset = "info_lectern", at = { -24, 0, -4 } },
+    { asset = "info_stele", at = { 24, 0, -4 } },
+    { asset = "shop_stall", at = { -52, 0, 24 } },
+    { asset = "dummy_ring", at = { 48, LIFT, 24 } },
+    { asset = "training_dummy", at = { 44, 0, 24 } },
+    { asset = "training_dummy", at = { 52, 0, 24 } },
+    { asset = "bell_arch", at = { 12, 0, 8 } },
+}
+for world, spots in { tower = { { -52, -8 }, { -44, -12 }, { -36, -12 }, { -28, -8 } }, limitless = { { 28, -8 }, { 36, -12 }, { 44, -12 }, { 52, -8 } } } :: { [string]: { { number } } } do
+    for size, at in spots do
+        table.insert(bastion, { asset = `{world}_bay_{size}`, at = { at[1], LIFT, at[2] } })
+    end
+end
+
 local arena: { Item } = {
     { asset = "limitless_floor", at = { 0, LIFT, 0 } },
     { asset = "limitless_walls", at = { 0, 0, 0 } },
@@ -39,5 +65,5 @@ for side = 0, 3 do
     end
 end
 
-local rooms: { [string]: { Item } } = { Lobby = lobby, Limitless = arena }
+local rooms: { [string]: { Item } } = { Lobby = lobby, Bastion = bastion, Limitless = arena }
 return rooms
