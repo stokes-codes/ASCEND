@@ -37,7 +37,12 @@ REQUIRED = [
     "knight_statue_c",
     "bell_arch",
     "vista_tower",
+    "campaign_portal",
+    "limitless_portal",
+    "campaign_label",
+    "limitless_label",
 ]
+PORTAL_ASSETS = {"campaign_portal", "limitless_portal", "campaign_label", "limitless_label"}
 ANCHORS = {
     "spawn": (0.0, 0.0, 36.0),
     "tower.gate": (-40.0, 0.0, -28.0),
@@ -78,6 +83,72 @@ def positions(gltf: dict, prim: dict) -> list[tuple[float, float, float]]:
     for i in range(0, len(raw), 12):
         out.append(struct.unpack_from("<fff", raw, i))
     return out
+
+
+def uvs(gltf: dict, prim: dict) -> list[tuple[float, float]]:
+    raw = accessor_bytes(gltf, prim["attributes"]["TEXCOORD_0"])
+    out = []
+    for i in range(0, len(raw), 8):
+        out.append(struct.unpack_from("<ff", raw, i))
+    return out
+
+
+def check_label_uvs(asset: str, gltf: dict) -> None:
+    """Lobby-facing +Z face: text reads left to right, glyph top at the top of the sign.
+
+    The viewer stands on +Z and looks toward -Z, so screen-left is -X. Glyph tops are
+    drawn at the top of the PNG. This export samples that top at V=0, so the top edge
+    of the sign must use V=0 and the bottom edge V=1. U runs 0 at -X to 1 at +X.
+    """
+    checked = 0
+    for mesh, mat in zip(gltf["meshes"], gltf["materials"]):
+        if not str(mat.get("name", "")).startswith("Label"):
+            continue
+        prim = mesh["primitives"][0]
+        if "TEXCOORD_0" not in prim["attributes"]:
+            fail(f"{asset}: label face has no UVs")
+        pts = positions(gltf, prim)
+        tex = uvs(gltf, prim)
+        z_front = max(p[2] for p in pts)
+        face = [
+            (p, uv)
+            for p, uv in zip(pts, tex)
+            if abs(p[2] - z_front) < 0.02 and -0.01 <= uv[0] <= 1.01 and -0.01 <= uv[1] <= 1.01
+        ]
+        if len(face) < 4:
+            fail(f"{asset}: lobby-facing label face is missing 0-1 UVs")
+        min_x = min(p[0] for p, _uv in face)
+        max_x = max(p[0] for p, _uv in face)
+        min_y = min(p[1] for p, _uv in face)
+        max_y = max(p[1] for p, _uv in face)
+        for p, (u, v) in face:
+            if abs(p[0] - min_x) < 0.02 and u > 0.05:
+                fail(f"{asset}: left edge U={u:.3f}, expected 0 so the word reads left to right")
+            if abs(p[0] - max_x) < 0.02 and u < 0.95:
+                fail(f"{asset}: right edge U={u:.3f}, expected 1 so the word reads left to right")
+            if abs(p[1] - max_y) < 0.02 and v > 0.05:
+                fail(f"{asset}: glyph top V={v:.3f}, expected 0 at the top of the lobby-facing sign")
+            if abs(p[1] - min_y) < 0.02 and v < 0.95:
+                fail(f"{asset}: glyph bottom V={v:.3f}, expected 1 at the bottom of the lobby-facing sign")
+        # Front-face normal must point toward the lobby (+Z).
+        raw = indices(gltf, prim)
+        facing = 0
+        for i in range(0, len(raw), 3):
+            a, b, c = pts[raw[i]], pts[raw[i + 1]], pts[raw[i + 2]]
+            if min(a[2], b[2], c[2]) < z_front - 0.02:
+                continue
+            ax, ay, az = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+            bx, by, bz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+            nz = ax * by - ay * bx
+            if nz > 0.0:
+                facing += 1
+            elif nz < 0.0:
+                fail(f"{asset}: lobby label face normal points away from the lobby")
+        if facing < 1:
+            fail(f"{asset}: no lobby-facing label triangles")
+        checked += 1
+    if checked != 1:
+        fail(f"{asset}: expected one label face material, found {checked}")
 
 
 def indices(gltf: dict, prim: dict) -> list[int]:
@@ -184,6 +255,49 @@ def closed_part_volumes(gltf: dict) -> tuple[int, int, list[str]]:
     return closed, inward, notes
 
 
+def coplanar_mixed_materials(gltf: dict) -> str | None:
+    """Fail when two materials share a plane and overlap on that plane."""
+    faces: list[tuple[str, tuple[float, float, float], float, tuple[float, float, float, float], int]] = []
+    mats = gltf.get("materials", [])
+    for mesh in gltf["meshes"]:
+        for prim in mesh["primitives"]:
+            mat = mats[prim["material"]].get("name", "")
+            pts = positions(gltf, prim)
+            raw = indices(gltf, prim)
+            for i in range(0, len(raw), 3):
+                a, b, c = pts[raw[i]], pts[raw[i + 1]], pts[raw[i + 2]]
+                ax, ay, az = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+                bx, by, bz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+                nx, ny, nz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+                ln = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+                n = (nx / ln, ny / ln, nz / ln)
+                d = n[0] * a[0] + n[1] * a[1] + n[2] * a[2]
+                # Axis of the plane for a 2D overlap test.
+                if abs(n[1]) >= abs(n[0]) and abs(n[1]) >= abs(n[2]):
+                    box = (min(a[0], b[0], c[0]), max(a[0], b[0], c[0]), min(a[2], b[2], c[2]), max(a[2], b[2], c[2]))
+                    axis = 1
+                elif abs(n[0]) >= abs(n[2]):
+                    box = (min(a[1], b[1], c[1]), max(a[1], b[1], c[1]), min(a[2], b[2], c[2]), max(a[2], b[2], c[2]))
+                    axis = 0
+                else:
+                    box = (min(a[0], b[0], c[0]), max(a[0], b[0], c[0]), min(a[1], b[1], c[1]), max(a[1], b[1], c[1]))
+                    axis = 2
+                faces.append((mat, (round(n[0], 2), round(n[1], 2), round(n[2], 2)), round(d, 2), box, axis))
+    for i, (mat_a, n_a, d_a, box_a, axis_a) in enumerate(faces):
+        for mat_b, n_b, d_b, box_b, axis_b in faces[i + 1 :]:
+            if mat_a == mat_b or axis_a != axis_b:
+                continue
+            same = n_a == n_b and abs(d_a - d_b) < 0.03
+            flip = n_a == (-n_b[0], -n_b[1], -n_b[2]) and abs(d_a + d_b) < 0.03
+            if not (same or flip):
+                continue
+            overlap_u = min(box_a[1], box_b[1]) - max(box_a[0], box_b[0])
+            overlap_v = min(box_a[3], box_b[3]) - max(box_a[2], box_b[2])
+            if overlap_u > 0.04 and overlap_v > 0.04:
+                return f"{mat_a} overlaps {mat_b}"
+    return None
+
+
 def glow_clusters(gltf: dict) -> int:
     pts: list[tuple[float, float, float]] = []
     mats = gltf.get("materials", [])
@@ -270,12 +384,30 @@ def check_dir(folder: Path, finished: bool) -> tuple[int, dict]:
                             bottom_down += 1
             if top_up < 2 or bottom_down < 2:
                 fail("terrace_floor is missing top or underside faces")
-        elif asset != "vista_tower":
+        elif asset != "vista_tower" and asset not in PORTAL_ASSETS:
             if mins[1] > 0.02:
                 fail(f"{asset}: floats, min Y={mins[1]}")
             sink_limit = -8.0 if asset == "terrace_parapet" else -0.55
             if mins[1] < sink_limit:
                 fail(f"{asset}: sinks too far, min Y={mins[1]}")
+        if asset in ("campaign_portal", "limitless_portal"):
+            if (maxs[2] - mins[2]) < 1.2:
+                fail(f"{asset}: portal depth {maxs[2] - mins[2]:.2f} < 1.2")
+            if maxs[0] - mins[0] > 9.6 or maxs[1] > 13.6:
+                fail(f"{asset}: portal exceeds the 10 x 14 opening")
+            if mins[1] < 0.15:
+                fail(f"{asset}: portal sinks into the floor")
+            mixed = coplanar_mixed_materials(gltf)
+            if mixed:
+                fail(f"{asset}: coplanar mixed-material faces: {mixed}")
+        if asset in ("campaign_label", "limitless_label"):
+            if mins[1] < 14.2:
+                fail(f"{asset}: overhead label drops to Y={mins[1]}, expected above 14.2")
+            mixed = coplanar_mixed_materials(gltf)
+            if mixed:
+                fail(f"{asset}: coplanar mixed-material faces: {mixed}")
+            if finished:
+                check_label_uvs(asset, gltf)
         if asset.startswith("tower_bay_") or asset.startswith("limitless_bay_"):
             # Pad is the lowest disc; count glow clusters for 1/2/3/4.
             count = int(asset.rsplit("_", 1)[1])
@@ -391,6 +523,8 @@ def check_collisions() -> None:
     names = {b["name"] for b in boxes}
     if any("vista" in n for n in names):
         fail("vista_tower must have no collision")
+    if any("portal" in n or "label" in n for n in names):
+        fail("portals and overhead labels must have no collision")
     for box in boxes:
         for key in ("center", "size", "turn"):
             if key not in box:
@@ -427,6 +561,14 @@ def check_layout() -> None:
         fail("tower_gatehouse placement drifted")
     if layout["placements"]["shop_stall"] != [-52.0, 0.0, 24.0]:
         fail("shop_stall placement drifted")
+    if layout["placements"].get("campaign_portal") != [-40.0, 0.0, -28.0]:
+        fail("campaign_portal placement drifted")
+    if layout["placements"].get("limitless_portal") != [40.0, 0.0, -28.0]:
+        fail("limitless_portal placement drifted")
+    if layout["placements"].get("campaign_label") != [-40.0, 0.0, -28.0]:
+        fail("campaign_label placement drifted")
+    if layout["placements"].get("limitless_label") != [40.0, 0.0, -28.0]:
+        fail("limitless_label placement drifted")
 
 
 def main() -> None:
@@ -452,6 +594,16 @@ def main() -> None:
     digest = hashlib.sha256((HERE / "lobby_collisions.json").read_bytes()).hexdigest()
     if digest != "31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871":
         fail("lobby_collisions.json changed")
+    fx_path = HERE / "portal_fx.json"
+    if not fx_path.exists():
+        fail("missing portal_fx.json")
+    fx = json.loads(fx_path.read_text(encoding="utf-8"))
+    high = fx["presets"]["High"]["particlesPerPortal"]
+    low = fx["presets"]["Low"]["particlesPerPortal"]
+    if high > 12 or low > 4:
+        fail(f"particle counts too high: High {high}, Low {low}")
+    if fx["presets"]["Low"]["emittersPerPortal"] > 1:
+        fail("Low preset must use at most one emitter per portal")
     print(
         json.dumps(
             {

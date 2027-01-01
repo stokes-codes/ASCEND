@@ -11,11 +11,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "assets/blender/lobby_c/validate_lobby_c.py"
+PORTAL = ROOT / "tests/check_portal_fx.py"
 
 
 def main() -> int:
     proc = subprocess.run([sys.executable, str(SCRIPT)], cwd=ROOT)
-    return proc.returncode
+    if proc.returncode != 0:
+        return proc.returncode
+    portal = subprocess.run([sys.executable, str(PORTAL)], cwd=ROOT)
+    return portal.returncode
 
 
 if __name__ == "__main__":

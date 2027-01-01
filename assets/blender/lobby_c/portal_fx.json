@@ -1,0 +1,81 @@
+{
+  "status": "proposal for Claude; runtime motion belongs in ModeGates.luau",
+  "module": "src/client/ModeGates.luau",
+  "gates": {
+    "Campaign": {
+      "world": "Tower",
+      "at": [-40, 0, -28],
+      "label": "Campaign",
+      "look": "royal-purple",
+      "color": [148, 86, 230],
+      "surfaceLocalZ": 5.4,
+      "triggerStudsBeforeAnchor": 5.4
+    },
+    "Limitless": {
+      "world": "Limitless",
+      "at": [40, 0, -28],
+      "label": "Limitless",
+      "look": "deep-crimson",
+      "color": [168, 12, 22],
+      "surfaceLocalZ": 8.7,
+      "triggerStudsBeforeAnchor": 8.7
+    }
+  },
+  "opening": {"width": 10, "height": 14, "triggerWidth": 8},
+  "collision": "none; lobby_collisions.json stays unchanged",
+  "labels": "Words stay on the overhead sign plates. One title per gate. Player counts stay on the bay spots. Claude removes the live doorway title.",
+  "presets": {
+    "High": {
+      "scrollStudsPerSecond": 0.35,
+      "counterRotateDeepLayer": true,
+      "rimPulseHz": 0.45,
+      "veilTransparency": [0.18, 0.32, 0.46, 0.58, 0.7],
+      "emittersPerPortal": 2,
+      "particlesPerPortal": 10,
+      "particleRate": 5,
+      "arcEmitter": true,
+      "lightBrightness": 1.15,
+      "lightRange": 18,
+      "limitlessColor": [168, 12, 22]
+    },
+    "Low": {
+      "scrollStudsPerSecond": 0.18,
+      "counterRotateDeepLayer": true,
+      "rimPulseHz": 0.28,
+      "veilTransparency": [0.28, 0.42, 0.56, 0.68, 0.78],
+      "emittersPerPortal": 1,
+      "particlesPerPortal": 3,
+      "particleRate": 3,
+      "arcEmitter": false,
+      "lightBrightness": 0.55,
+      "lightRange": 14,
+      "limitlessColor": [132, 8, 16]
+    }
+  },
+  "textures": {
+    "Campaign": "assets/blender/lobby_c/textures/lobby_c_portal_warm.png",
+    "CampaignDeep": "assets/blender/lobby_c/textures/lobby_c_portal_campaign_deep.png",
+    "Limitless": "assets/blender/lobby_c/textures/lobby_c_portal_cold.png",
+    "LimitlessDeep": "assets/blender/lobby_c/textures/lobby_c_portal_limitless_deep.png",
+    "labelCampaign": "assets/blender/lobby_c/textures/lobby_c_label_campaign.png",
+    "labelLimitless": "assets/blender/lobby_c/textures/lobby_c_label_limitless.png",
+    "fallbackEngine": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "notes": [
+    "No neon-city styling and no strong god rays.",
+    "Portals must not hide enemy or player readability.",
+    "Do not edit LimitlessService, ModeScreen, WavePanel, StarterPower, Bastion.luau, or UI files from this art pass.",
+    "Claude wires motion in ModeGates.luau. PortalFX.luau is not the integration path.",
+    "Keep the words on the sign plates. Hide the old doorway SurfaceGui title. Keep bay billboard player counts.",
+    "Campaign portal surface is local Z 5.4. Limitless portal surface is local Z 8.7. Both match the mode-open triggers Claude moved in d359cff.",
+    "The Limitless observatory stream is drawn by Claude in code. Its color should become red to match the portal.",
+    "Import campaign_portal, limitless_portal, campaign_label, and limitless_label at the gate anchors.",
+    "Upload portal textures only after Joshua approves."
+  ],
+  "claude": {
+    "runtime": "ModeGates.luau",
+    "high": "Use portal_fx.json presets.High",
+    "low": "Use portal_fx.json presets.Low on phones",
+    "upload": "Upload the portal textures only after Joshua approves."
+  }
+}

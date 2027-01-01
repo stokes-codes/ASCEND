@@ -492,4 +492,20 @@ finished closed parts, 0 inward. Unique finished triangles: 28828.
 gates, the shop, back to spawn, overview, and a night concept angle.
 Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 No merge, upload, or spend.
+A later portal pass on `cursor/lobby-c-portals-a888` added Campaign and
+Limitless portal meshes and overhead mode signs. A review fix turned the
+overhead sign UVs so CAMPAIGN and LIMITLESS read upright from the lobby.
+A later redesign made Campaign purple and Limitless red, filled each opening
+from the sill to the arch, kept the portal surfaces at local Z 5.4 and 8.7,
+and embedded only the textures each GLB uses. A Limitless-only retune after
+Joshua's review of `79a5528` made that portal a deep crimson vortex with a
+dark core and jagged outward shards. The Limitless portal GLB is exported by
+the Blender 5.2.6 script `assets/blender/lobby_c/scripts/build_limitless_portal.py`. Campaign, sign plates, frame positions,
+and the Limitless surface at local Z 8.7 stayed in place. Finished kit size
+is 22.1 MB. Unique finished triangles: 31316. Collision SHA is unchanged.
+Words stay on the sign plates. Runtime motion stays with Claude in
+`ModeGates.luau`. `python3 tests/check_art12c.py` passed, including the label
+UV orientation check. Blender 5.2.6 fast gate renders, a wide lobby shot,
+sign close-ups, and 12-frame portal animation previews exist. Not run:
+Roblox Studio.
 See [ART12C_LOBBY_BASTION.md](art/ART12C_LOBBY_BASTION.md).

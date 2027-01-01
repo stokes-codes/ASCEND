@@ -116,3 +116,40 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 - Performed: `python3 tests/check_art12c.py` PASS; Python GLB export; Blender 5.2.6 before renders of `19daba5` and 640×360 fast after previews of the five eye-height views, overview, and night concept angle.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 - Remaining: knights still read blocky from spawn; the observatory still reads cylindrical from the gate camera; flying buttresses read more clearly from overview than from a close vista crop; some outer diagnostic cameras sit against the wall or in dark rock.
+
+## Session 2027-01-01 — ART-12C dimensional lobby portals
+
+| Field | Value |
+| --- | --- |
+| Owner assignment | Joshua portal directive `8270472744`; Astra `8270552859`; Claude `8270575032` |
+| Working branch | `cursor/lobby-c-portals-a888` |
+| Stacked on | `cursor/lobby-c-bastion-a888` / PR [#207](https://github.com/stokes-codes/ASCEND/pull/207) |
+| Exclusive files this session | `assets/blender/lobby_c/**`, `tests/check_art12c.py`, `tests/check_portal_fx.py`, `src/client/Effects/PortalFX.luau`, `docs/art/ART12C_LOBBY_BASTION.md`, `docs/art/HANDOFF_LEDGER.md`, `docs/TASKS.md` |
+
+### What changed
+- Replaced the empty gate openings with Campaign and Limitless portal meshes and separate overhead signs. After Joshua's review of `735a91b`, Campaign is purple and Limitless is red.
+- Campaign uses a dark obsidian pointed arch. Limitless uses a dark iron broken ring. Each portal surface fills the opening from the sill to the arch.
+- Words stay on the sign plates. One title per gate. Player counts stay on the bay billboards.
+- Campaign portal surface stays at local Z 5.4. Limitless portal surface stays at local Z 8.7, matching the triggers Claude moved in `d359cff`. The new frames do not move those surfaces.
+- Each GLB embeds only the textures it uses. Finished kit size is 22.1 MB, down from 101.3 MB at `735a91b`.
+- Unique finished triangles: 31316. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+- High and Low numbers stay in `portal_fx.json`. This pass does not edit `PortalFX.luau` or `ModeGates.luau`.
+- After Joshua's review of `79a5528`, only Limitless was retuned: deep crimson vortex, dark core, five jagged outward shards with faint red cracks, and crimson gate accents. Campaign, sign plates, frame positions, and the Limitless surface at local Z 8.7 were left in place. Straight-on portal-surface hue measured 358.7° on the Blender 5.2.6 render from the authored scene.
+- The Limitless portal is now authored in Blender 5.2.6 by `assets/blender/lobby_c/scripts/build_limitless_portal.py`, which creates the geometry, materials, and UVs and exports the GLB. Run `blender --background --factory-startup --python assets/blender/lobby_c/scripts/build_limitless_portal.py -- --mode finished`. Add `--mode blockout` for the blockout GLB, or `--render` to render the gate, wide shot, and Limitless animation from that scene.
+
+### What did not change
+- `Bastion.luau` anchors, `lobby_collisions.json`, LimitlessService, ModeScreen, WavePanel, StarterPower, and UI files.
+- No merge, upload, spend, or Issue #7 post.
+- The lobby review of knights, observatory front, and brick texture is not started.
+
+### Tests
+- Performed: `python3 tests/check_art12c.py` PASS, including label UV orientation; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 fast renders of both gates, a wide lobby shot, and straight-on sign close-ups; 12-frame portal animation previews. After the Limitless retune: the same two checks PASS, Campaign GLB and texture hashes unchanged, collision SHA unchanged, and Blender 5.2.6 re-renders of the Limitless gate, the wide lobby shot, and the Limitless GIF from the authored portal scene.
+- Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
+
+### What Claude needs to do
+1. Import `campaign_portal`, `limitless_portal`, `campaign_label`, and `limitless_label` at the gate anchors in `lobby_layout.json`.
+2. Keep the words on the sign plates. Remove the live doorway title so each gate has one name. Keep bay billboard player counts.
+3. Wire portal motion in `ModeGates.luau` from the High and Low numbers in `portal_fx.json`. Do not treat `PortalFX.luau` as the integration path.
+4. Keep the mode-open triggers at 5.4 studs before the Campaign anchor and 8.7 before the Limitless anchor.
+5. Change the Limitless observatory stream to red so it matches the portal.
+6. Upload portal textures only after Joshua approves.

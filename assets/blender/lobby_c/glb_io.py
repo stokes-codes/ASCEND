@@ -319,6 +319,14 @@ def write_glb(
     images: dict[str, bytes] | None = None,
 ) -> None:
     images = images or {}
+    used_images: set[str] = set()
+    for mesh in meshes:
+        spec = materials[mesh.material]
+        for key in ("texture", "roughnessTexture", "normalTexture", "emissiveTexture"):
+            name = spec.get(key)
+            if name:
+                used_images.add(name)
+    images = {name: png for name, png in images.items() if name in used_images}
     bin_parts: list[bytes] = []
     buffer_views: list[dict[str, Any]] = []
     accessors: list[dict[str, Any]] = []
@@ -370,6 +378,9 @@ def write_glb(
             mat["normalTexture"] = {"index": image_index[normal_name], "scale": spec.get("normalScale", 1.0)}
         if spec.get("emissiveFactor"):
             mat["emissiveFactor"] = spec["emissiveFactor"]
+        emissive_name = spec.get("emissiveTexture")
+        if emissive_name:
+            mat["emissiveTexture"] = {"index": image_index[emissive_name]}
         if spec.get("alphaMode"):
             mat["alphaMode"] = spec["alphaMode"]
             if spec.get("alphaCutoff") is not None:

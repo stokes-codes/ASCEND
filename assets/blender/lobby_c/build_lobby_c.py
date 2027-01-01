@@ -81,6 +81,10 @@ PLACEMENTS = {
     "knight_statue_c": (-4.0, 0.0, 8.0),
     "bell_arch": ANCHORS["keeper_overlook"],
     "vista_tower": (0.0, 0.0, -92.0),
+    "campaign_portal": ANCHORS["tower.gate"],
+    "limitless_portal": ANCHORS["limitless.gate"],
+    "campaign_label": ANCHORS["tower.gate"],
+    "limitless_label": ANCHORS["limitless.gate"],
 }
 
 FLOOR_W, FLOOR_D, FLOOR_T = 144.0, 100.0, 2.0
@@ -112,6 +116,10 @@ ASSET_IDS = [
     "knight_statue_c",
     "bell_arch",
     "vista_tower",
+    "campaign_portal",
+    "limitless_portal",
+    "campaign_label",
+    "limitless_label",
 ]
 
 
@@ -294,6 +302,116 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
         alpha = int(max(0.0, min(1.0, fall * (0.55 + 0.3 * n))) * 190)
         return (_clamp(v - 10), _clamp(v - 4), _clamp(v + 12), alpha)
 
+    def portal_pix(campaign: bool, deep: bool = False):
+        def pix(x, y, size):
+            u = (x + 0.5) / size
+            v = (y + 0.5) / size
+            nx = u * 2.0 - 1.0
+            ny = v * 2.0 - 1.0
+            # Fill the whole sheet. A circular mask left the swirl cut off at the opening.
+            edge = min(u, 1.0 - u, v, 1.0 - v)
+            r = math.hypot(nx * 0.9, ny)
+            ang = math.atan2(ny, nx)
+            arm = 0.5 + 0.5 * math.sin(ang * 3.0 + r * (11.0 if deep else 15.0))
+            filament = arm ** (2.4 if deep else 3.0)
+            cross = 0.5 + 0.5 * math.sin(ang * 5.0 - r * 8.0 + (0.8 if deep else 0.0))
+            n = _hash(x, y, 131 if campaign else 137)
+            rim = math.exp(-((edge - 0.04) ** 2) / 0.0007)
+            well = min(1.0, max(0.0, r / 0.62))
+            spark = 1.0 if n > 0.984 and edge > 0.05 else 0.0
+            glow = min(1.0, 0.04 + well * (0.78 * filament + 0.2 * cross) + rim * 0.95 + spark * 0.4)
+            # Faint destination in the deep layer only.
+            sight = 0.0
+            if deep:
+                if campaign:
+                    tower = abs(nx) < 0.07 and -0.22 < ny < 0.28
+                    roof = abs(nx) < (0.28 - ny) * 0.35 and 0.2 < ny < 0.4
+                    sight = 0.55 if tower or roof else 0.0
+                else:
+                    arena = abs(r - 0.22) < 0.025
+                    sight = 0.42 if arena else (0.2 if r < 0.08 else 0.0)
+            glow = min(1.0, glow + sight * 0.35)
+            fade = 1.0 if edge > 0.015 else max(0.0, edge / 0.015)
+            alpha = int(max(0.0, min(1.0, ((0.82 if not deep else 0.64) + 0.16 * glow) * fade)) * 255)
+            if campaign:
+                return (
+                    _clamp(int(22 + 150 * glow + 36 * sight)),
+                    _clamp(int(4 + 48 * glow + 18 * sight)),
+                    _clamp(int(48 + 190 * glow + 28 * sight)),
+                    alpha,
+                )
+            # Limitless: dark crimson void, deep-red spiral arms, radial event-horizon rim.
+            # A square rim swept across the opening when the preview rotated the UVs.
+            void = max(0.0, 1.0 - r / 0.42)
+            arm_glow = min(1.0, (0.02 + 0.9 * filament + 0.12 * cross) * (0.08 + 0.92 * well))
+            arm_glow *= 1.0 - 0.55 * void
+            horizon = math.exp(-((r - 0.78) ** 2) / 0.010)
+            arm_glow = min(1.0, arm_glow + 0.82 * horizon)
+            red = 6 + 176 * arm_glow
+            green = 2 + 10 * arm_glow
+            blue = 1 + 4 * arm_glow
+            red *= 1.0 - 0.98 * void
+            green *= 1.0 - 0.98 * void
+            blue *= 1.0 - 0.96 * void
+            alpha = int(max(0.0, min(1.0, (1.0 if not deep else 0.92) * fade)) * 255)
+            return (_clamp(int(red)), _clamp(int(green)), _clamp(int(blue)), alpha)
+
+        return pix
+
+    FONT = {
+        "A": ("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
+        "C": ("01111", "10000", "10000", "10000", "10000", "10000", "01111"),
+        "E": ("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
+        "G": ("01111", "10000", "10000", "10111", "10001", "10001", "01110"),
+        "I": ("11111", "00100", "00100", "00100", "00100", "00100", "11111"),
+        "L": ("10000", "10000", "10000", "10000", "10000", "10000", "11111"),
+        "M": ("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
+        "N": ("10001", "11001", "10101", "10011", "10001", "10001", "10001"),
+        "P": ("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+        "S": ("01111", "10000", "10000", "01110", "00001", "00001", "11110"),
+        "T": ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
+    }
+
+    def label_pix(text: str, warm: bool):
+        # The sign face is wide and short. Stretch glyphs in V so they read after the face squash.
+        face_aspect = 8.5 / 1.72
+        margin_x = 16
+        gap_cells = 1
+        cols = len(text) * 5 + (len(text) - 1) * gap_cells
+        scale_x = (256 - 2 * margin_x) / cols
+        scale_y = scale_x * face_aspect
+        glyph_w = 5 * scale_x
+        glyph_h = 7 * scale_y
+        gap = gap_cells * scale_x
+        total_w = len(text) * glyph_w + (len(text) - 1) * gap
+        x0 = (256 - total_w) / 2
+        y0 = (256 - glyph_h) / 2
+
+        def pix(x, y, size):
+            n = _hash(x, y, 111 if warm else 113)
+            if warm:
+                # Campaign sign: dark metal plate, lavender glyphs.
+                base = (34 + int(6 * n), 24 + int(5 * n), 52 + int(8 * n))
+                ink = (226, 206, 255)
+            else:
+                # Limitless sign: dark iron plate, hot crimson glyphs.
+                base = (42 + int(6 * n), 16 + int(4 * n), 16 + int(4 * n))
+                ink = (255, 176, 132)
+            if x < 10 or y < 10 or x > size - 11 or y > size - 11:
+                return tuple(max(0, c - 18) for c in base)
+            lx = x - x0
+            ly = y - y0
+            if 0 <= ly < glyph_h and 0 <= lx < total_w:
+                gi = int(lx // (glyph_w + gap))
+                gx = lx % (glyph_w + gap)
+                if gi < len(text) and gx < glyph_w:
+                    row = FONT[text[gi]][min(6, int(ly // scale_y))]
+                    if row[min(4, int(gx // scale_x))] == "1":
+                        return ink
+            return base
+
+        return pix
+
     def banner_pix(base, seed):
         def pix(x, y, size):
             n = _hash(x, y, seed)
@@ -317,6 +435,14 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
         "lobby_c_mist.png": (256, mist_pix, True),
         "lobby_c_banner_warm.png": (256, banner_pix((128, 72, 36), 81), False),
         "lobby_c_banner_cold.png": (256, banner_pix((62, 58, 118), 83), False),
+        "lobby_c_banner_campaign.png": (256, banner_pix((78, 42, 128), 85), False),
+        "lobby_c_banner_limitless.png": (256, banner_pix((128, 32, 36), 87), False),
+        "lobby_c_portal_warm.png": (256, portal_pix(True), True),
+        "lobby_c_portal_cold.png": (256, portal_pix(False), True),
+        "lobby_c_portal_campaign_deep.png": (256, portal_pix(True, True), True),
+        "lobby_c_portal_limitless_deep.png": (256, portal_pix(False, True), True),
+        "lobby_c_label_campaign.png": (256, label_pix("CAMPAIGN", True), False),
+        "lobby_c_label_limitless.png": (256, label_pix("LIMITLESS", False), False),
     }
     out = {}
     for name, (size, fn, rgba) in specs.items():
@@ -356,6 +482,18 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "BlockDark": dark,
             "GlowWarm": glow_w,
             "GlowCold": glow_c,
+            "PortalWarm": {
+                "baseColorFactor": [1, 1, 1, 1],
+                "metallicFactor": 0.0,
+                "roughnessFactor": 0.35,
+                "emissiveFactor": [0.85, 0.42, 0.16],
+            },
+            "PortalCold": {
+                "baseColorFactor": [1, 1, 1, 1],
+                "metallicFactor": 0.0,
+                "roughnessFactor": 0.35,
+                "emissiveFactor": [0.42, 0.36, 0.82],
+            },
         }
     return {
         "FloorStone": {
@@ -453,6 +591,86 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "roughnessFactor": 0.35,
             "emissiveFactor": [0.52, 0.7, 1.0],
         },
+        "GlowCampaign": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.28,
+            "emissiveFactor": [0.62, 0.32, 1.0],
+        },
+        "GlowLimitless": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.28,
+            "emissiveFactor": [0.95, 0.03, 0.045],
+        },
+        "GlowCampaignShard": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.28,
+            "emissiveFactor": [0.72, 0.48, 1.0],
+        },
+        "GlowLimitlessShard": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.32,
+            "emissiveFactor": [0.42, 0.025, 0.03],
+        },
+        "BannerCampaign": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.9,
+            "texture": "lobby_c_banner_campaign.png",
+        },
+        "PortalWarm": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.12,
+            "texture": "lobby_c_portal_warm.png",
+            "emissiveFactor": [0.72, 0.38, 1.0],
+            "alphaMode": "BLEND",
+            "doubleSided": True,
+        },
+        "PortalCold": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.12,
+            "texture": "lobby_c_portal_cold.png",
+            "emissiveTexture": "lobby_c_portal_cold.png",
+            "emissiveFactor": [0.62, 0.03, 0.05],
+            "alphaMode": "BLEND",
+            "doubleSided": True,
+        },
+        "PortalCampaignDeep": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.1,
+            "texture": "lobby_c_portal_campaign_deep.png",
+            "emissiveFactor": [0.55, 0.28, 0.95],
+            "alphaMode": "BLEND",
+            "doubleSided": True,
+        },
+        "PortalLimitlessDeep": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.1,
+            "texture": "lobby_c_portal_limitless_deep.png",
+            "emissiveTexture": "lobby_c_portal_limitless_deep.png",
+            "emissiveFactor": [0.48, 0.02, 0.04],
+            "alphaMode": "BLEND",
+            "doubleSided": True,
+        },
+        "LabelCampaign": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.72,
+            "texture": "lobby_c_label_campaign.png",
+        },
+        "LabelLimitless": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.72,
+            "texture": "lobby_c_label_limitless.png",
+        },
     }
 
 
@@ -472,6 +690,17 @@ def mats(mode: str) -> dict[str, str]:
             "banner_c": "BlockGray",
             "glow_w": "GlowWarm",
             "glow_c": "GlowCold",
+            "glow_campaign": "GlowWarm",
+            "glow_limitless": "GlowCold",
+            "shard_campaign": "GlowWarm",
+            "shard_limitless": "GlowCold",
+            "banner_campaign": "BlockGray",
+            "portal_w": "PortalWarm",
+            "portal_c": "PortalCold",
+            "portal_w_deep": "PortalWarm",
+            "portal_c_deep": "PortalCold",
+            "label_w": "BlockGray",
+            "label_c": "BlockDark",
         }
     return {
         "floor": "FloorStone",
@@ -487,6 +716,17 @@ def mats(mode: str) -> dict[str, str]:
         "banner_c": "BannerCold",
         "glow_w": "GlowWarm",
         "glow_c": "GlowCold",
+        "glow_campaign": "GlowCampaign",
+        "glow_limitless": "GlowLimitless",
+        "shard_campaign": "GlowCampaignShard",
+        "shard_limitless": "GlowLimitlessShard",
+        "banner_campaign": "BannerCampaign",
+        "portal_w": "PortalWarm",
+        "portal_c": "PortalCold",
+        "portal_w_deep": "PortalCampaignDeep",
+        "portal_c_deep": "PortalLimitlessDeep",
+        "label_w": "LabelCampaign",
+        "label_c": "LabelLimitless",
     }
 
 
@@ -815,7 +1055,7 @@ def build_limitless_observatory(mode: str) -> list[Mesh]:
     wall = _mesh("limitless_observatory_Obsidian", m["obsidian"])
     trim = _mesh("limitless_observatory_Iron", m["iron"])
     frame = _mesh("limitless_observatory_TrimStone", m["trim"] if mode == "finished" else m["wall"])
-    glow = _mesh("limitless_observatory_GlowCold", m["glow_c"])
+    glow = _mesh("limitless_observatory_GlowLimitless", m["glow_limitless"])
     # Round broken dome, open to the sky. Middle stays empty for Claude's stream.
     r_in, r_out = 8.15, 9.85
     segs = 24
@@ -908,8 +1148,8 @@ def build_tower_gatehouse(mode: str) -> list[Mesh]:
     wall = _mesh("tower_gatehouse_WallStone", m["wall"])
     trim = _mesh("tower_gatehouse_TrimStone", m["trim"])
     iron = _mesh("tower_gatehouse_Iron", m["iron"])
-    glow = _mesh("tower_gatehouse_GlowWarm", m["glow_w"])
-    banner = _mesh("tower_gatehouse_BannerWarm", m["banner_w"])
+    glow = _mesh("tower_gatehouse_GlowCampaign", m["glow_campaign"])
+    banner = _mesh("tower_gatehouse_BannerCampaign", m["banner_campaign"])
     wood = _mesh("tower_gatehouse_Wood", m["wood"])
     # Pointed arch opening, 10 wide, facing south. No flat wall across the passage.
     add_box(wall, -6.6, 10.4, 0.0, 3.2, 20.9, 10.4)
@@ -969,7 +1209,7 @@ def _bay(mode: str, count: int, cold: bool) -> list[Mesh]:
     m = mats(mode)
     pad = _mesh("bay_pad", m["obsidian"] if cold else m["floor"])
     post = _mesh("bay_post", m["iron"] if cold else m["trim"])
-    glow = _mesh("bay_glow", m["glow_c"] if cold else m["glow_w"])
+    glow = _mesh("bay_glow", m["glow_limitless"] if cold else m["glow_campaign"])
     add_cylinder(pad, 0.0, 0.0, 0.0, BAY_R, BAY_H + 0.02, segs=16, y0=-0.02)
     # Count markers sit north of the pad so the 3.5-stud stand circle stays clear.
     span = 2.15
@@ -1256,6 +1496,323 @@ def build_vista_tower(mode: str) -> list[Mesh]:
     return [wall, trim, glow]
 
 
+def _portal_ring(mesh: Mesh, cy: float, cz: float, rx: float, ry: float, tube: float, depth: float, segs: int = 20) -> None:
+    """Closed vertical ring in the XY plane, facing the south opening."""
+    hz = depth * 0.5
+    for i in range(segs):
+        a0 = i / segs * math.tau
+        a1 = (i + 1) / segs * math.tau
+        outer0 = (math.cos(a0) * (rx + tube), cy + math.sin(a0) * (ry + tube), cz)
+        outer1 = (math.cos(a1) * (rx + tube), cy + math.sin(a1) * (ry + tube), cz)
+        inner0 = (math.cos(a0) * max(0.2, rx - tube), cy + math.sin(a0) * max(0.2, ry - tube), cz)
+        inner1 = (math.cos(a1) * max(0.2, rx - tube), cy + math.sin(a1) * max(0.2, ry - tube), cz)
+        of0 = (outer0[0], outer0[1], cz + hz)
+        of1 = (outer1[0], outer1[1], cz + hz)
+        ob0 = (outer0[0], outer0[1], cz - hz)
+        ob1 = (outer1[0], outer1[1], cz - hz)
+        inf0 = (inner0[0], inner0[1], cz + hz)
+        inf1 = (inner1[0], inner1[1], cz + hz)
+        ib0 = (inner0[0], inner0[1], cz - hz)
+        ib1 = (inner1[0], inner1[1], cz - hz)
+        mesh.add_quad(of0, ob0, ob1, of1)
+        mesh.add_quad(ib0, inf0, inf1, ib1)
+        mesh.add_quad(ob0, ib0, ib1, ob1)
+        mesh.add_quad(inf0, of0, of1, inf1)
+
+
+def _jagged_shard(mesh: Mesh, cx: float, cy: float, cz: float, length: float, width: float, depth: float, roll: float) -> None:
+    """Closed chipped shard, rolled around Z. Long axis follows local Y. Outward winding."""
+    c, s = math.cos(roll), math.sin(roll)
+
+    def rot(x: float, y: float, z: float) -> tuple[float, float, float]:
+        return cx + x * c - y * s, cy + x * s + y * c, cz + z
+
+    hw, hd = width * 0.5, depth * 0.5
+    # Uneven base and an offset tip so the silhouette reads as torn stone, not a box.
+    base = [
+        rot(-hw * 0.92, -length * 0.40, -hd * 0.62),
+        rot(hw * 0.78, -length * 0.48, -hd),
+        rot(hw, -length * 0.28, -hd * 0.15),
+        rot(hw * 0.42, -length * 0.36, hd),
+        rot(-hw * 0.55, -length * 0.44, hd * 0.72),
+    ]
+    tip = rot(width * 0.18, length * 0.62, depth * 0.06)
+    # Base faces -Y. Side faces wind outward toward the tip.
+    mesh.add_tri(base[0], base[1], base[2])
+    mesh.add_tri(base[0], base[2], base[3])
+    mesh.add_tri(base[0], base[3], base[4])
+    for i in range(5):
+        mesh.add_tri(base[i], tip, base[(i + 1) % 5])
+
+
+def _rolled_box(mesh: Mesh, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, roll: float) -> None:
+    """Closed box rolled around Z, for arch stones and claws. Outward winding."""
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    c, s = math.cos(roll), math.sin(roll)
+
+    def rot(x: float, y: float, z: float) -> tuple[float, float, float]:
+        return cx + x * c - y * s, cy + x * s + y * c, cz + z
+
+    corners = []
+    for z in (-hz, hz):
+        for x, y in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy)):
+            corners.append(rot(x, y, z))
+    b = corners[0:4]
+    t = corners[4:8]
+    mesh.add_quad(t[0], t[1], t[2], t[3])
+    mesh.add_quad(b[3], b[2], b[1], b[0])
+    mesh.add_quad(b[3], t[3], t[2], b[2])
+    mesh.add_quad(b[1], t[1], t[0], b[0])
+    mesh.add_quad(b[2], t[2], t[1], b[1])
+    mesh.add_quad(b[0], t[0], t[3], b[3])
+
+
+def _portal_fill(mesh: Mesh, cz: float, half: float, y0: float, y1: float, peak: float, jagged: bool = False) -> None:
+    """Filled portal sheet. Bottom is a clean edge, top follows the opening."""
+    outline: list[tuple[float, float]] = [(-half, y0), (half, y0), (half, y1)]
+    steps = 10
+    for i in range(steps + 1):
+        x = half - (2.0 * half) * (i / steps)
+        arch = (peak - y1) * (1.0 - (abs(x) / max(half, 0.01)) ** 1.25)
+        if jagged:
+            arch += 0.18 * math.sin(i * 1.7)
+        outline.append((x, y1 + arch))
+    outline.append((-half, y1))
+    cx = 0.0
+    cy = (y0 + peak) * 0.5
+    span_y = max(peak - y0, 0.01)
+
+    def uv(x: float, y: float) -> tuple[float, float]:
+        return ((x / half) * 0.5 + 0.5, (y - y0) / span_y)
+
+    for front, sign in ((True, 1.0), (False, -1.0)):
+        z = cz + 0.02 * sign
+        center = (cx, cy, z)
+        for i in range(len(outline)):
+            x0, y_a = outline[i]
+            x1, y_b = outline[(i + 1) % len(outline)]
+            a = (x0, y_a, z)
+            b = (x1, y_b, z)
+            if front:
+                mesh.add_tri(center, a, b, (uv(cx, cy), uv(x0, y_a), uv(x1, y_b)))
+            else:
+                mesh.add_tri(center, b, a, (uv(cx, cy), uv(x1, y_b), uv(x0, y_a)))
+
+
+def _portal_disc(mesh: Mesh, cy: float, cz: float, rx: float, ry: float, segs: int = 28) -> None:
+    """Open emissive disc. Lobby face is +Z. UVs cover the swirl texture."""
+    front = (0.0, cy, cz + 0.02)
+    back = (0.0, cy, cz - 0.02)
+    ring_f = []
+    ring_b = []
+    uvs = []
+    for i in range(segs):
+        ang = (i / segs) * math.tau
+        x = math.cos(ang) * rx
+        y = cy + math.sin(ang) * ry
+        ring_f.append((x, y, cz + 0.02))
+        ring_b.append((x, y, cz - 0.02))
+        uvs.append((0.5 + 0.5 * math.cos(ang), 0.5 + 0.5 * math.sin(ang)))
+    for i in range(segs):
+        j = (i + 1) % segs
+        mesh.add_tri(front, ring_f[i], ring_f[j], ((0.5, 0.5), uvs[i], uvs[j]))
+        mesh.add_tri(back, ring_b[j], ring_b[i], ((0.5, 0.5), uvs[j], uvs[i]))
+
+
+def _portal_veil(mesh: Mesh, cy: float, cz: float, width: float, height: float) -> None:
+    hw, hh = width * 0.5, height * 0.5
+    y0, y1 = cy - hh, cy + hh
+    # Full 0-1 UVs so the swirl fills the veil. The lobby-facing sheet is the +Z quad.
+    mesh.add_quad((-hw, y1, cz), (hw, y1, cz), (hw, y0, cz), (-hw, y0, cz), uv_scale=1.0)
+    mesh.uvs[-6:] = [(0.0, 1.0), (1.0, 1.0), (1.0, 0.0), (0.0, 1.0), (1.0, 0.0), (0.0, 0.0)]
+    mesh.add_quad((-hw, y0, cz + 0.03), (hw, y0, cz + 0.03), (hw, y1, cz + 0.03), (-hw, y1, cz + 0.03), uv_scale=1.0)
+    mesh.uvs[-6:] = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+
+
+def _build_portal(mode: str, cold: bool, z_front: float) -> list[Mesh]:
+    m = mats(mode)
+    # Dark carved stone frames. Campaign is obsidian; Limitless stays dark iron.
+    frame = _mesh("portal_frame", m["iron"] if cold else m["obsidian"])
+    iron = _mesh("portal_iron", m["iron"])
+    veil = _mesh("portal_veil", m["portal_c"] if cold else m["portal_w"])
+    deep = _mesh("portal_deep", m["portal_c_deep"] if cold else m["portal_w_deep"])
+    glow = _mesh("portal_glow", m["glow_limitless"] if cold else m["glow_campaign"])
+    shards = _mesh("portal_shards", m["shard_limitless"] if cold else m["shard_campaign"])
+    cy = 6.35
+    finished = mode == "finished"
+    if not cold:
+        # Campaign: regal pointed arch, carved rune band, crown sigil, chains.
+        add_box(frame, -4.08, 5.15, z_front, 0.98, 9.6, 0.92)
+        add_box(frame, 4.08, 5.15, z_front, 0.98, 9.6, 0.92)
+        add_box(frame, -4.08, 1.05, z_front + 0.08, 1.18, 1.5, 1.0)
+        add_box(frame, 4.08, 1.05, z_front + 0.08, 1.18, 1.5, 1.0)
+        add_box(frame, 0.0, 0.46, z_front + 0.28, 7.05, 0.32, 0.46)
+        steps = 26 if finished else 14
+        for i in range(steps):
+            t = (i + 0.5) / steps
+            x = -3.55 + 7.1 * t
+            y = 9.55 + 3.2 * (1.0 - (abs(x) / 3.55) ** 1.35)
+            roll = math.atan2(3.2 * 1.35 * (abs(x) / 3.55) ** 0.35 / 3.55, 1.0)
+            if x < 0:
+                roll = -roll
+            _rolled_box(frame, x, y, z_front, 1.5, 1.02, 0.9, roll + math.pi * 0.5)
+            if finished:
+                _rolled_box(frame, x * 0.9, y - 0.48, z_front + 0.08, 0.82, 0.42, 0.46, roll + math.pi * 0.5)
+            if finished and i % 2 == 0:
+                add_box(glow, x * 0.82, y + 0.16, z_front + 0.74, 0.16, 0.16, 0.08)
+        add_box(frame, 0.0, 12.7, z_front + 0.18, 1.45, 0.85, 0.7)
+        add_box(frame, 0.0, 13.05, z_front + 0.12, 0.55, 0.55, 0.5)
+        add_box(frame, -0.42, 12.95, z_front + 0.18, 0.28, 0.7, 0.4)
+        add_box(frame, 0.42, 12.95, z_front + 0.18, 0.28, 0.7, 0.4)
+        if finished:
+            add_box(glow, 0.0, 12.7, z_front + 0.52, 0.32, 0.32, 0.08)
+            for sx in (-4.28, 4.28):
+                for k, yy in enumerate((9.2, 8.15, 7.1, 6.05, 5.0, 3.95)):
+                    add_box(iron, sx, yy, z_front + 0.2, 0.18 if k % 2 == 0 else 0.34, 0.34 if k % 2 == 0 else 0.18, 0.18)
+    else:
+        # Limitless: fractured ring, gaps, shards torn outward, iron claws.
+        segs = 20 if finished else 12
+        gaps = {2, 3, 9, 14, 15}
+        for i in range(segs):
+            if i in gaps:
+                continue
+            ang = (i + 0.5) / segs * math.tau
+            jagged = 3.7 + (0.22 if i % 3 == 0 else 0.0) + (0.12 if i % 5 == 0 else 0.0)
+            x = math.cos(ang) * jagged
+            y = cy + math.sin(ang) * (jagged + 0.75)
+            if y > 13.0 or y < 0.75 or abs(x) > 4.15:
+                continue
+            if abs(x) > 4.05:
+                x = 4.05 if x > 0 else -4.05
+            _rolled_box(frame, x, y, z_front - 0.05, 1.48, 0.98, 0.84, ang)
+            if finished and i % 2 == 0:
+                add_box(glow, x * 0.9, cy + (y - cy) * 0.9, z_front + 0.5, 0.08, 0.42, 0.05)
+        if finished:
+            for ang in (0.4, 1.9, 3.5, 5.1):
+                x = math.cos(ang) * 4.05
+                y = cy + math.sin(ang) * 4.7
+                if 0.8 < y < 12.6 and abs(x) < 4.2:
+                    _rolled_box(iron, x, y, z_front + 0.95, 0.22, 1.15, 0.22, ang)
+                    _rolled_box(iron, x * 0.92, y, z_front + 1.12, 0.7, 0.18, 0.18, ang + 0.7)
+    # Fill the opening. The front sheet sits on the mode trigger plane and is not cut off by a ring.
+    # Front sheet fills the opening and stays on the mode trigger plane.
+    if cold:
+        # Same opening on every layer so deeper sheets cannot show as nested frames.
+        fills = (
+            (z_front - 0.28, 3.48, 0.46, 11.55),
+            (z_front - 0.72, 3.48, 0.46, 11.55),
+            (z_front - 0.96, 3.48, 0.46, 11.55),
+            (z_front - 1.44, 3.48, 0.46, 11.55),
+            (z_front - 1.92, 3.48, 0.46, 11.55),
+        )
+    else:
+        fills = (
+            (z_front - 0.28, 3.52, 0.46, 9.45),
+            (z_front - 0.72, 3.2, 0.95, 9.15),
+            (z_front - 0.96, 2.85, 1.7, 8.7),
+            (z_front - 1.44, 2.25, 2.5, 8.05),
+            (z_front - 1.92, 1.55, 3.35, 7.2),
+        )
+    for index, (z, half, y0, y1) in enumerate(fills):
+        target = deep if index >= 2 else veil
+        peak = y1 + (3.35 if not cold else 0.85)
+        _portal_fill(target, z, half, y0, y1, peak, jagged=cold)
+    if finished:
+        if cold:
+            # Five larger shards sit in the ring gaps, torn outward. Kept inside the 10 x 14 opening.
+            shard_mesh = frame
+            gap_angs = ((2.5 / 20) * math.tau, (3.5 / 20) * math.tau, (9.5 / 20) * math.tau, (14.5 / 20) * math.tau, (15.5 / 20) * math.tau)
+            for i, ang in enumerate(gap_angs):
+                reach = 3.35
+                x = math.cos(ang) * reach
+                y = cy + math.sin(ang) * (reach + 0.45)
+                y = min(11.4, max(1.8, y))
+                x = max(-3.55, min(3.55, x))
+                # Local +Y points outward, so each shard reads as torn away from the ring.
+                roll = ang - math.pi * 0.5 + (0.16 if i % 2 == 0 else -0.12)
+                z = z_front + 0.92 + 0.04 * (i % 2)
+                _jagged_shard(shard_mesh, x, y, z, 1.85, 0.88, 0.42, roll)
+                _rolled_box(shards, x * 0.98, y, z + 0.24, 0.028, 0.62, 0.022, roll)
+        else:
+            # Tendrils lick forward past the inner rim, still inside the opening.
+            for i, ang in enumerate((0.3, 1.2, 2.2, 3.4, 4.4, 5.5)):
+                x = math.cos(ang) * 3.05
+                y = cy + math.sin(ang) * 4.15
+                add_box(glow, x, y, z_front + 0.72, 0.1, 0.1, 0.4)
+            shard_n = 7
+            shard_mesh = frame
+            for i in range(shard_n):
+                ang = (i / shard_n) * math.tau + 0.1
+                reach = 4.15
+                x = math.cos(ang) * reach
+                y = cy + math.sin(ang) * (reach + 0.4)
+                y = min(12.4, max(1.2, y))
+                x = max(-3.7, min(3.7, x))
+                _rolled_box(shard_mesh, x, y, z_front + 1.38 + 0.06 * (i % 3), 0.4, 0.62, 0.28, ang)
+                add_box(shards, x, y, z_front + 1.72 + 0.06 * (i % 3), 0.12, 0.12, 0.08)
+        # Ground glow ring in front of the portal. Sits above the floor, no collision.
+        add_cylinder(glow, 0.0, 0.22, z_front + 1.85, 2.35, 0.05, segs=24, y0=0.18)
+    return [frame, iron, veil, deep, glow, shards]
+
+
+def build_campaign_portal(mode: str) -> list[Mesh]:
+    # Front sheet sits 5.4 studs toward the lobby from the gate anchor, on Claude's Campaign trigger.
+    return _build_portal(mode, cold=False, z_front=5.68)
+
+
+def build_limitless_portal(mode: str) -> list[Mesh]:
+    # Front sheet sits 8.7 studs toward the lobby from the gate anchor, on Claude's Limitless trigger.
+    return _build_portal(mode, cold=True, z_front=8.98)
+
+
+def _label_face(mesh: Mesh, cy: float, cz: float, width: float, height: float, depth: float) -> None:
+    hw, hh, hd = width * 0.5, height * 0.5, depth * 0.5
+    x0, x1 = -hw, hw
+    y0, y1 = cy - hh, cy + hh
+    z0, z1 = cz - hd, cz + hd
+    # Front face uses 0-1 UVs so the word fills the sign. Winding matches add_box.
+    # Lobby-facing +Z, viewer looking toward -Z: screen-left is -X, so U runs 0 to 1 from -X to +X.
+    # Glyph tops are drawn at the top of the PNG. This preview samples that top at V=0,
+    # so the top of the sign uses V=0 and the bottom uses V=1.
+    mesh.add_quad((x1, y0, z1), (x1, y1, z1), (x0, y1, z1), (x0, y0, z1), uv_scale=1.0)
+    mesh.uvs[-6:] = [(1.0, 1.0), (1.0, 0.0), (0.0, 0.0), (1.0, 1.0), (0.0, 0.0), (0.0, 1.0)]
+    mesh.add_quad((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0))
+    mesh.add_quad((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))
+    mesh.add_quad((x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (x0, y0, z0))
+    mesh.add_quad((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0))
+    mesh.add_quad((x0, y0, z0), (x0, y0, z1), (x1, y0, z1), (x1, y0, z0))
+
+
+def _build_label(mode: str, cold: bool, z_face: float, y_sign: float) -> list[Mesh]:
+    m = mats(mode)
+    frame = _mesh("label_frame", m["iron"])
+    face = _mesh("label_face", m["label_c"] if cold else m["label_w"])
+    glow = _mesh("label_glow", m["glow_limitless"] if cold else m["glow_campaign"])
+    # Carved metal sign, separate from the portal surface. No player counts.
+    add_box(frame, 0.0, y_sign, z_face, 9.2, 2.25, 0.28)
+    add_box(frame, -4.4, y_sign + 1.35, z_face - 0.05, 0.16, 1.7, 0.16)
+    add_box(frame, 4.4, y_sign + 1.35, z_face - 0.05, 0.16, 1.7, 0.16)
+    add_box(frame, 0.0, y_sign + 2.15, z_face - 0.05, 9.3, 0.16, 0.16)
+    if mode == "finished":
+        add_box(frame, -4.55, y_sign, z_face + 0.08, 0.22, 2.45, 0.18)
+        add_box(frame, 4.55, y_sign, z_face + 0.08, 0.22, 2.45, 0.18)
+        add_box(frame, 0.0, y_sign + 1.18, z_face + 0.08, 9.4, 0.16, 0.16)
+    # Face sits in front of the frame so the materials are not coplanar.
+    _label_face(face, y_sign, z_face + 0.28, 8.5, 1.72, 0.08)
+    if mode == "finished":
+        add_box(glow, 0.0, y_sign - 1.08, z_face + 0.28, 7.2, 0.08, 0.08)
+        add_box(glow, 0.0, y_sign + 1.02, z_face + 0.36, 6.4, 0.05, 0.05)
+    return [frame, face, glow]
+
+
+def build_campaign_label(mode: str) -> list[Mesh]:
+    return _build_label(mode, cold=False, z_face=6.15, y_sign=16.45)
+
+
+def build_limitless_label(mode: str) -> list[Mesh]:
+    return _build_label(mode, cold=True, z_face=9.55, y_sign=15.85)
+
+
 BUILDERS = {
     "terrace_floor": build_terrace_floor,
     "terrace_parapet": build_terrace_parapet,
@@ -1279,6 +1836,10 @@ BUILDERS = {
     "knight_statue_c": lambda mode: _statue(mode, "c"),
     "bell_arch": build_bell_arch,
     "vista_tower": build_vista_tower,
+    "campaign_portal": build_campaign_portal,
+    "limitless_portal": build_limitless_portal,
+    "campaign_label": build_campaign_label,
+    "limitless_label": build_limitless_label,
 }
 
 
@@ -1356,6 +1917,14 @@ def layout_doc() -> dict[str, Any]:
         "doorway": {"width": DOOR_W, "height": DOOR_H},
         "bayReach": BAY_R,
         "bayHeight": BAY_H,
+        "portals": {
+            "campaign_portal": [-40.0, 0.0, -28.0],
+            "limitless_portal": [40.0, 0.0, -28.0],
+            "campaign_label": [-40.0, 0.0, -28.0],
+            "limitless_label": [40.0, 0.0, -28.0],
+            "triggerWidth": 8.0,
+            "note": "Visual only. Collision stays in lobby_collisions.json. Player counts stay on bay billboards.",
+        },
     }
 
 
@@ -1368,6 +1937,25 @@ def export_mode(mode: str) -> dict[str, Any]:
     materials = materials_for(mode)
     report = {"mode": mode, "assets": {}, "triangles": 0}
     for asset_id in ASSET_IDS:
+        if asset_id == "limitless_portal":
+            # The Limitless portal is authored by scripts/build_limitless_portal.py.
+            existing = out_dir / "limitless_portal.glb"
+            if not existing.exists():
+                raise SystemExit("run scripts/build_limitless_portal.py before rebuilding the lobby kit")
+            from glb_io import read_glb
+
+            gltf = read_glb(existing)
+            tris = 0
+            meshes = []
+            materials = []
+            for mesh, mat in zip(gltf["meshes"], gltf["materials"]):
+                meshes.append(mesh.get("name", ""))
+                materials.append(mat.get("name", ""))
+                for prim in mesh["primitives"]:
+                    tris += gltf["accessors"][prim["indices"]]["count"] // 3
+            report["assets"][asset_id] = {"triangles": tris, "meshes": meshes, "materials": materials}
+            report["triangles"] += tris
+            continue
         raw = [mesh for mesh in BUILDERS[asset_id](mode) if mesh.triangles > 0]
         merged: dict[str, Mesh] = {}
         for mesh in raw:
