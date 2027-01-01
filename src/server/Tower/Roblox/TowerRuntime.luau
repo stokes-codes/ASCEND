@@ -68,6 +68,8 @@ export type Hooks = {
     onReturned: (player: Player) -> (),
     -- The answer after Floor 100. Optional: only the play copy asks.
     onEnding: ((player: Player, choice: string) -> ())?,
+    -- Where the player's next climb begins. Optional: without it every climb begins at the bottom.
+    onCheckpoint: ((player: Player, floor: number?, isFresh: boolean) -> ())?,
     -- Duo, trio and squad, and getting up again. Optional like the ending. With them there is a lobby, and the Sanctuary is
     -- the first room of the campaign.
     teams: TowerService.Teams?,
@@ -101,6 +103,8 @@ export type Runtime = {
     -- For SkipAheadWiring: one floor up, never past a boss or a scene that is not beaten.
     mayPass: (player: Player) -> boolean,
     pass: (player: Player) -> TowerService.Result,
+    -- Whether the next climb begins at the bottom although there is a checkpoint.
+    startFresh: (player: Player, isFresh: any) -> TowerService.Result,
     -- For teams: whom an encounter is after, everybody in its run, and the room it is a part of.
     getStanding: (encounterId: string) -> { Player },
     getPrey: (encounterId: string, isAlive: ((player: Player) -> boolean)?) -> Player?,
@@ -265,6 +269,7 @@ local function create(hooks: Hooks): Runtime
             hooks.onReturned(player)
         end,
         onEnding = hooks.onEnding,
+        onCheckpoint = hooks.onCheckpoint,
         teams = hooks.teams,
         onGrantFailed = function(player: Player, transactionId: string, reason: string)
             warn(`[ASCEND] Floor rewards for {player.UserId} are still owed ({reason}): {transactionId}`)
@@ -371,6 +376,7 @@ local function create(hooks: Hooks): Runtime
         end,
         mayPass = tower.MayPass,
         pass = tower.Pass,
+        startFresh = tower.StartFresh,
         getPrey = tower.GetPrey,
         getStanding = tower.GetStanding,
         getMembers = tower.GetMembers,
