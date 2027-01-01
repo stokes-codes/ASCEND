@@ -306,6 +306,33 @@ test("decorative parts never collide, query or touch", function()
 	end
 end)
 
+test("the gate of the Sanctuary is a way in, closed at its end", function()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local room = folder:FindFirstChild("Sanctuary")
+	-- The solid part at a point, if there is one.
+	local function at(x: number, y: number, z: number): string?
+		for _, part in room:GetDescendants() do
+			if part:IsA("BasePart") and part.CanCollide and math.abs(part.Position.X - x) < part.Size.X / 2
+				and math.abs(part.Position.Y - 100 - y) < part.Size.Y / 2 and math.abs(part.Position.Z - z) < part.Size.Z / 2 then
+				return part.Name
+			end
+		end
+		return nil
+	end
+	for z = -18, -29 do
+		for x = -3, 3 do
+			assert(at(x, 1, z) == nil and at(x, 6, z) == nil and at(x, 10, z) == nil, `{at(x, 1, z) or at(x, 6, z) or at(x, 10, z)} in the way at {x}, {z}`)
+			assert(at(x, -0.5, z), `no floor at {x}, {z}`)
+		end
+		if z < -20 then
+			assert(at(-3.8, 5, z) and at(3.8, 5, z) and at(0, 11.5, z), `a hole in the passage at {z}`)
+		end
+	end
+	assert(at(0, 5, -30.5) == "PassageEnd", "the passage has no end")
+	assert(at(10, 5, -21) == "Wall" and at(-10, 5, -21) == "Wall" and at(0, 15, -21) == "Wall", "a hole in the wall")
+end)
+
 test("the practice targets stand in their own light", function()
 	local folder = Instance.new("Folder")
 	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)

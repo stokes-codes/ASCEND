@@ -44,19 +44,33 @@ local function decor(name: string, size: Vector3, cf: CFrame, color: Color3, mat
 	return part
 end
 
-local function addRoomShell(model: Model, origin: Vector3, width: number, depth: number, floorColor: Color3, floorMaterial: Enum.Material)
+export type Way = { half: number, height: number, depth: number }
+
+-- The north wall with an opening in its middle, and the closed passage behind it. `face` is the foot of the wall's face.
+local function addWayIn(model: Model, face: Vector3, width: number, way: Way, color: Color3, material: Enum.Material)
+	local half, height, depth = way.half, way.height, way.depth
+	local wing = width / 2 + 2 - half
+	for _, side in { -1, 1 } do
+		solid("Wall", Vector3.new(wing, 16, 2), face + Vector3.new(side * (half + wing / 2), 8, -1), color, material, model)
+		solid("PassageWall", Vector3.new(1, height, depth - 2), face + Vector3.new(side * (half + 0.5), height / 2, -1 - depth / 2), color, material, model)
+	end
+	solid("Wall", Vector3.new(half * 2, 16 - height, 2), face + Vector3.new(0, (16 + height) / 2, -1), color, material, model)
+	solid("PassageRoof", Vector3.new(half * 2 + 2, 1, depth - 2), face + Vector3.new(0, height + 0.5, -1 - depth / 2), color, material, model)
+	solid("PassageFloor", Vector3.new(half * 2 + 2, 2, depth), face + Vector3.new(0, -1, -depth / 2), color, material, model)
+	solid("PassageEnd", Vector3.new(half * 2 + 2, height + 3, 1), face + Vector3.new(0, height / 2, -depth - 0.5), color, material, model)
+end
+
+-- `way` opens the north wall.
+local function addRoomShell(model: Model, origin: Vector3, width: number, depth: number, floorColor: Color3, floorMaterial: Enum.Material, way: Way?)
 	solid("Floor", Vector3.new(width, 2, depth), origin - Vector3.yAxis, floorColor, floorMaterial, model)
 	local wallColor = colorOf(Theme.palette.slateDeep)
 	local wallMaterial = materialOf(Theme.materials.wall)
 	for _, side in { -1, 1 } do
-		solid(
-			"Wall",
-			Vector3.new(width + 4, 16, 2),
-			origin + Vector3.new(0, 8, side * (depth / 2 + 1)),
-			wallColor,
-			wallMaterial,
-			model
-		)
+		if way and side == -1 then
+			addWayIn(model, origin - Vector3.new(0, 0, depth / 2), width, way, wallColor, wallMaterial)
+		else
+			solid("Wall", Vector3.new(width + 4, 16, 2), origin + Vector3.new(0, 8, side * (depth / 2 + 1)), wallColor, wallMaterial, model)
+		end
 		solid(
 			"Wall",
 			Vector3.new(2, 16, depth),

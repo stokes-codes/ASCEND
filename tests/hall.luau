@@ -11,7 +11,7 @@ local function check(passed: boolean, label: string)
 end
 
 local function game(): any
-    local g: any = { now = 0, power = {}, at = {}, body = {}, waits = {}, started = {}, running = {}, room = {}, spawned = {}, left = {}, takes = true }
+    local g: any = { now = 0, power = {}, at = {}, body = {}, waits = {}, crossed = {}, started = {}, running = {}, room = {}, spawned = {}, left = {}, takes = true }
     local ada, bo, cy = { name = "Ada" }, { name = "Bo" }, { name = "Cy" }
     g.ada, g.bo, g.cy = ada, bo, cy
     for _, player in { ada, bo, cy } do
@@ -40,6 +40,7 @@ local function game(): any
         onRoom = function(player: any, room: string) g.room[player] = room end,
         onLeft = function(player: any) g.left[player] = true end,
         onWait = function(player: any, reason: string?) g.waits[player] = reason end,
+        cross = function(player: any, seconds: number) table.insert(g.crossed, { player = player, seconds = seconds, at = g.now }) end,
     })
     function g.wait(seconds: number)
         for _ = 1, seconds * 10 do
@@ -59,7 +60,7 @@ g.at[g.ada] = true
 g.wait(30)
 check(#g.started == 0, "went up without a power")
 g.power[g.ada] = true
-g.wait(0.2)
+g.wait(0.2 + Hall.CROSS_SECONDS)
 check(#g.started == 1 and g.started[1][1] == g.ada, "the gate did not take a player with a power")
 check(not g.hall.IsIn(g.ada), "still in the hall during the run")
 
@@ -70,7 +71,7 @@ check(g.hall.IsIn(g.ada) and g.room[g.ada] == "Sanctuary", "not back in the hall
 g.wait(5)
 check(#g.started == 1, "went up again without walking to the gate")
 g.at[g.ada] = true
-g.wait(0.2)
+g.wait(0.2 + Hall.CROSS_SECONDS)
 check(#g.started == 2, "could not try again")
 
 -- A body that is gone cannot come in.
@@ -91,7 +92,7 @@ g.wait(1)
 check(g.waits[g.ada] == "Team", "does not say who is missing")
 check(#g.started == 0, "did not wait for the second one at the gate")
 g.at[g.bo] = true
-g.wait(0.2)
+g.wait(0.2 + Hall.CROSS_SECONDS)
 check(#g.started == 1 and #g.started[1] == 2, "the team did not go together")
 check(next(g.waits) == nil, "still waits after going")
 
@@ -101,7 +102,7 @@ g.hall.Enter({ g.ada, g.bo, g.cy })
 g.at[g.ada], g.at[g.bo] = true, true
 g.wait(Hall.CALL_SECONDS - 1)
 check(#g.started == 0, "did not wait")
-g.wait(1.5)
+g.wait(1.5 + Hall.CROSS_SECONDS)
 check(#g.started == 1 and #g.started[1] == 2, "waited forever")
 check(g.hall.IsIn(g.cy) and not g.hall.IsIn(g.ada), "the wrong one stayed")
 -- Stepping back out ends the call.
@@ -120,7 +121,7 @@ g = game()
 g.late = g.bo
 g.hall.Enter({ g.ada, g.bo })
 g.at[g.ada], g.at[g.bo] = true, true
-g.wait(0.1)
+g.wait(0.1 + Hall.CROSS_SECONDS)
 check(g.hall.IsIn(g.bo) and not g.hall.IsIn(g.ada), "a player is nowhere")
 
 -- A floor that does not open is not asked for on every frame.
@@ -129,12 +130,12 @@ g.takes = false
 local asked = 0
 g.hall.Enter({ g.ada })
 g.at[g.ada] = true
-g.wait(0.1)
+g.wait(0.1 + Hall.CROSS_SECONDS)
 g.takes = true
 g.wait(0.5)
 asked = #g.started
 check(asked == 0, "asked again at once")
-g.wait(1)
+g.wait(1 + Hall.CROSS_SECONDS)
 check(#g.started == 1, "never asked again")
 
 -- A team comes back one by one and is a team again.
@@ -143,10 +144,10 @@ g.hall.Return(g.ada, "run7")
 g.hall.Return(g.bo, "run7")
 g.hall.Return(g.cy, "run8")
 g.at[g.ada], g.at[g.cy] = true, true
-g.wait(0.2)
+g.wait(0.2 + Hall.CROSS_SECONDS)
 check(#g.started == 1 and g.started[1][1] == g.cy, "another team waited, or this one did not")
 g.at[g.bo] = true
-g.wait(0.2)
+g.wait(0.2 + Hall.CROSS_SECONDS)
 check(#g.started == 2 and #g.started[2] == 2, "the old team did not go together")
 
 -- Back to the lobby, and leaving the game.
@@ -155,7 +156,7 @@ g.hall.Enter({ g.ada, g.bo })
 check(g.hall.Leave(g.ada) and g.room[g.ada] == "Lobby" and g.spawned[g.ada] == 1 and g.left[g.ada], "did not get back to the lobby")
 check(not g.hall.Leave(g.ada), "left twice")
 g.at[g.bo] = true
-g.wait(0.2)
+g.wait(0.2 + Hall.CROSS_SECONDS)
 check(#g.started == 1, "waits for somebody who left")
 g = game()
 g.hall.Enter({ g.ada, g.bo })
@@ -172,7 +173,7 @@ check(g.waits[g.ada] == nil, "still told to wait in the lobby")
 g.hall.Leave(g.bo)
 g.hall.Return(g.ada, "run9")
 g.at[g.ada] = true
-g.wait(0.2)
+g.wait(0.2 + Hall.CROSS_SECONDS)
 check(#g.started == 1 and #g.started[1] == 1, "went with a team that is gone")
 -- Only those at the gate are told to wait.
 g = game()
@@ -193,4 +194,27 @@ g.hall.Enter({ g.ada })
 g.hall.Enter({ g.ada })
 g.hall.Leave(g.ada)
 check(not g.hall.IsIn(g.ada), "one of them stayed")
+-- Going in is seen before the floor begins: everybody who goes is told once, and the floor waits that long.
+g = game()
+g.hall.Enter({ g.ada, g.bo })
+g.at[g.ada], g.at[g.bo] = true, true
+g.wait(0.1)
+check(#g.crossed == 2 and g.crossed[1].seconds == Hall.CROSS_SECONDS, "nobody sees themselves go in")
+g.wait(Hall.CROSS_SECONDS - 0.3)
+check(#g.started == 0 and #g.crossed == 2, "the floor began in the middle of the crossing")
+g.wait(0.4)
+check(#g.started == 1 and #g.crossed == 2, "the floor did not begin after the crossing")
+-- Somebody who gets lost on the way in does not go up, and the next try is a whole one.
+g = game()
+g.hall.Enter({ g.ada })
+g.at[g.ada] = true
+g.wait(0.5)
+g.at[g.ada] = false
+g.wait(Hall.CROSS_SECONDS + 1)
+check(#g.started == 0, "went up from outside the gate")
+g.at[g.ada] = true
+g.wait(0.5)
+check(#g.started == 0 and #g.crossed == 2, "an old crossing went on")
+g.wait(Hall.CROSS_SECONDS)
+check(#g.started == 1, "the second crossing led nowhere")
 print(`Hall checks passed ({count})`)

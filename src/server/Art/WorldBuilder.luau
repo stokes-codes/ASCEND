@@ -185,16 +185,21 @@ local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 		Layout.sanctuary.width,
 		Layout.sanctuary.depth,
 		colorOf(Theme.palette.sanctuaryFloor),
-		GothicKit.materialOf(Theme.materials.sanctuaryFloor)
+		GothicKit.materialOf(Theme.materials.sanctuaryFloor),
+		Layout.sanctuary.passage
 	)
 
 	local gold = colorOf(Theme.palette.sanctuaryGold)
 	for _, side in { -1, 1 } do
-		GothicKit.solid("Trim", Vector3.new(40, 0.4, 0.4), origin + Vector3.new(0, 0.2, side * 19.8), gold, Enum.Material.Metal, model)
+		-- Not across the way in.
+		local opening = Layout.sanctuary.passage.half
+		GothicKit.solid("Trim", Vector3.new(20 - opening, 0.4, 0.4), origin + Vector3.new(side * (20 + opening) / 2, 0.2, -19.8), gold, Enum.Material.Metal, model)
 		GothicKit.solid("Trim", Vector3.new(0.4, 0.4, 40), origin + Vector3.new(side * 19.8, 0.2, 0), gold, Enum.Material.Metal, model)
 		GothicKit.solid("TowerGate", Vector3.new(1.5, 11, 1.5), origin + Vector3.new(side * 4, 5.5, -19), gold, Enum.Material.Metal, model)
 	end
 	GothicKit.solid("TowerGate", Vector3.new(9.5, 1.5, 1.5), origin + Vector3.new(0, 11.7, -19), gold, Enum.Material.Metal, model)
+
+	GothicKit.solid("Trim", Vector3.new(40, 0.4, 0.4), origin + Vector3.new(0, 0.2, 19.8), gold, Enum.Material.Metal, model)
 
 	local keeper = GothicKit.solid(
 		"Keeper",

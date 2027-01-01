@@ -44,4 +44,35 @@ for _, reduced in { false, true } do
     assert(near(done.light, 0) and near(done.body, 1) and near(done.pull, 0) and near(done.glow, 0), "nothing is left over")
 end
 
+-- The rings of light in the passage of the hall. Their pieces run around the doorway, all the same distance apart.
+local RINGS, PIECES = PortalLook.rings, PortalLook.pieces
+for phase = 0, 7, 0.13 do
+    local last = PortalLook.piece(PIECES, phase)
+    for index = 1, PIECES do
+        local at = PortalLook.piece(index, phase)
+        assert(math.abs(at.x) <= 3.05 and at.y >= 0.2 and at.y <= 10.8, `a piece in the wall at {at.x}, {at.y}`)
+        local apart = math.sqrt((at.x - last.x) ^ 2 + (at.y - last.y) ^ 2)
+        assert(apart > 1 and apart < 3, `pieces {apart} apart`)
+        last = at
+    end
+    -- A whole turn later everything is where it was, so the motion never jumps.
+    local now, later = PortalLook.piece(3, phase), PortalLook.piece(3, phase + 2 * math.pi)
+    assert(math.abs(now.x - later.x) < 1e-6 and math.abs(now.y - later.y) < 1e-6, "a turn does not close")
+end
+-- It wakes from the front to the back, and sleeps again.
+for ring = 1, RINGS do
+    assert(near(PortalLook.lit(0, ring), 0) and near(PortalLook.lit(1, ring), 1), `ring {ring} is half awake`)
+    for open = 0.02, 1, 0.02 do
+        assert(PortalLook.lit(open, ring) >= PortalLook.lit(open - 0.02, ring), "goes dark while it wakes")
+        assert(ring == 1 or PortalLook.lit(open, ring) <= PortalLook.lit(open, ring - 1), "the back wakes before the front")
+    end
+end
+assert(PortalLook.lit(0.3, 1) > PortalLook.lit(0.3, RINGS) + 0.5, "the rings wake all at once")
+-- Livelier the nearer somebody is, and never a jump on the way.
+assert(near(PortalLook.near(40), 0) and near(PortalLook.near(3), 1), "does not notice who comes")
+for distance = 0, 40, 0.25 do
+    local step = PortalLook.near(distance) - PortalLook.near(distance + 0.25)
+    assert(step >= 0 and step < 0.05, `jumps at {distance}`)
+end
+
 print("portal look checks passed")

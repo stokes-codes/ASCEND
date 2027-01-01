@@ -20,14 +20,18 @@ export type World = {
     onLeft: (player: Player) -> (),
     -- Why the gate does not take somebody who stands in it: a teammate has no power yet, or is not there. nil when it does.
     onWait: (player: Player, reason: ("Power" | "Team")?) -> (),
+    -- The gate takes the player now. Their screen shows it, and the floor begins after `seconds`.
+    cross: (player: Player, seconds: number) -> (),
 }
--- `calledAt` is when the first one stepped into the gate. `key` is the run that a team came back from.
-type Group = { key: string?, members: { Player }, calledAt: number?, retryAt: number }
+-- `calledAt` is when the first one stepped into the gate, `crossesAt` when those who go in are through. `key` is the run that a team came back from.
+type Group = { key: string?, members: { Player }, calledAt: number?, crossesAt: number?, retryAt: number }
 
 -- How long the gate waits for the others, and before a floor that did not open is tried again. Provisional.
 local CALL_SECONDS, RETRY_SECONDS = 8, 1
+-- From the moment the gate takes the team to the first floor: the walk through the passage into the light.
+local CROSS_SECONDS = 1.6
 
-local Hall = { CALL_SECONDS = CALL_SECONDS }
+local Hall = { CALL_SECONDS = CALL_SECONDS, CROSS_SECONDS = CROSS_SECONDS }
 
 function Hall.new(world: World)
     local groups: { Group } = {}
@@ -79,7 +83,7 @@ function Hall.new(world: World)
 
     -- From the lobby. Whoever cannot come in stays there.
     function service.Enter(team: { Player }): Result
-        local group: Group = { key = nil, members = {}, calledAt = nil, retryAt = 0 }
+        local group: Group = { key = nil, members = {}, calledAt = nil, crossesAt = nil, retryAt = 0 }
         for place, player in team do
             if world.enter(player, place) then
                 add(group, player)
@@ -94,7 +98,7 @@ function Hall.new(world: World)
         for _, other in groups do
             group = if other.key == key then other else group
         end
-        add(group or { key = key, members = {}, calledAt = nil, retryAt = 0 }, player)
+        add(group or { key = key, members = {}, calledAt = nil, crossesAt = nil, retryAt = 0 }, player)
     end
 
     -- Back to the lobby. False when the player is not here.
@@ -127,19 +131,26 @@ function Hall.new(world: World)
             local isStuck = table.find(team, player) ~= nil and world.hasPower(player) and (isMissingPower or #team < #group.members)
             setWait(player, if not isStuck then nil elseif isMissingPower then "Power" else "Team")
         end
-        if isMissingPower then
-            group.calledAt = nil
-            return
-        end
-        if #team == 0 then
-            group.calledAt = nil
+        if isMissingPower or #team == 0 then
+            group.calledAt, group.crossesAt = nil, nil
             return
         end
         local calledAt = group.calledAt or now
         group.calledAt = calledAt
-        if now < group.retryAt or (#team < #group.members and now < calledAt + CALL_SECONDS) then
+        local crossesAt = group.crossesAt
+        if not crossesAt then
+            if now < group.retryAt or (#team < #group.members and now < calledAt + CALL_SECONDS) then
+                return
+            end
+            group.crossesAt = now + CROSS_SECONDS
+            for _, player in team do
+                world.cross(player, CROSS_SECONDS)
+            end
+            return
+        elseif now < crossesAt then
             return
         end
+        group.crossesAt = nil
         if not world.start(team).ok then
             group.retryAt = now + RETRY_SECONDS
             return

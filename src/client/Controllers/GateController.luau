@@ -1,11 +1,12 @@
 --!strict
 -- Shows the player going through a gate: they are drawn in, turn to light, and form again in the next room.
--- This screen only. The server decides when a crossing starts and when the player moves, and marks the gate.
+-- The gate of the hall leads to the first floor the same way. This screen only. The server decides when a crossing starts and when the player moves, and marks the gate.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local HallGate = require(script.Parent.Parent.Effects.HallGate)
 local PortalLook = require(script.Parent.Parent.Effects.PortalLook)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
@@ -20,6 +21,8 @@ local BODY = Color3.fromRGB(226, 208, 255)
 local COVER_SECONDS, COVER_LONGEST = 0.25, 1.5
 -- When the next floor never comes, the player gets their screen back.
 local GIVE_UP = 3
+-- The crossing that no run comes before.
+local HALL = "Hall"
 -- Where the camera waits before it is pulled in, and where it ends, from the ground in the middle of the gate.
 local EYE_FROM, EYE_TO, EYE_AT = Vector3.new(0, 5.5, 11), Vector3.new(0, 5, 1), Vector3.new(0, 5, -6)
 -- Sparks when the gate opens, and how many times more of them fly while someone goes through.
@@ -37,6 +40,8 @@ type Crossing = {
     camera: Camera, cameraType: Enum.CameraType, eye: CFrame, field: number,
     gui: ScreenGui, cover: Frame, hud: ScreenGui?,
     gate: Model, light: PointLight?, pull: ParticleEmitter?, pullRate: number, rings: { Frame }, ringGui: SurfaceGui?,
+    -- The hall keeps its gate, which moves by itself. A floor is gone afterwards.
+    isHall: boolean,
 }
 
 local function makeMotes(root: BasePart): ParticleEmitter
@@ -119,6 +124,7 @@ local function new(onEnter: (() -> ())?)
     local crossing: Crossing? = nil
     -- The win whose gate is being watched.
     local watching: string? = nil
+    local hall = HallGate.new()
 
     local function finish()
         local now = crossing
@@ -126,6 +132,7 @@ local function new(onEnter: (() -> ())?)
             return
         end
         crossing = nil
+        hall.rush(0)
         RunService:UnbindFromRenderStep(STEP)
         RunService:UnbindFromRenderStep(WALK)
         for _, fade in now.fades do
@@ -219,15 +226,18 @@ local function new(onEnter: (() -> ())?)
             local inside = CFrame.lookAt(now.ground + EYE_TO, now.ground + EYE_AT)
             now.camera.CFrame = now.eye:Lerp(behind, math.min(look.pull * 2, 1)):Lerp(inside, math.max(look.pull * 2 - 1, 0))
         end
+        if now.isHall then
+            hall.rush(look.glow)
+        end
         for _, sheet in now.gate:GetChildren() do
-            if sheet:IsA("BasePart") and (sheet.Name == "Veil" or sheet.Name == "VeilPoint") then
+            if not now.isHall and sheet:IsA("BasePart") and (sheet.Name == "Veil" or sheet.Name == "VeilPoint") then
                 sheet.Transparency = 0.35 * (1 - look.glow)
             end
         end
-        if now.pull then
+        if now.pull and not now.isHall then
             now.pull.Rate = now.pullRate * (1 + (RUSH - 1) * look.glow)
         end
-        if now.light then
+        if now.light and not now.isHall then
             now.light.Brightness = 2 + 5 * look.glow
         end
         for index, ring in now.rings do
@@ -300,6 +310,7 @@ local function new(onEnter: (() -> ())?)
             pull = if pull and pull:IsA("ParticleEmitter") then pull else nil,
             pullRate = if pull and pull:IsA("ParticleEmitter") then pull.Rate else 0,
             light = veil:FindFirstChildOfClass("PointLight"), rings = rings, ringGui = ringGui,
+            isHall = encounterId == HALL,
         }
         crossing = now
         local sign = veil:FindFirstChildOfClass("BillboardGui")
@@ -370,13 +381,27 @@ local function new(onEnter: (() -> ())?)
         end
     end
 
-    local function listen()
+    -- The server takes the player in, by the gate of the hall.
+    local function onHall()
+        local seconds, gate = Players.LocalPlayer:GetAttribute("GateSeconds"), hall.model()
+        if type(seconds) == "number" and gate then
+            begin(HALL, gate, seconds)
+        end
+    end
+
+    local function onState(state: any)
+        if type(state) == "table" then
+            hall.wake(state.powerId ~= nil)
+        end
+    end
+
+    local function listen(name: string, handle: (any) -> ())
         while true do
             local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
             local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
-            local event = network and network:WaitForChild("RunChanged", REMOTE_TIMEOUT)
+            local event = network and network:WaitForChild(name, REMOTE_TIMEOUT)
             if event and event:IsA("RemoteEvent") then
-                event.OnClientEvent:Connect(onRun)
+                event.OnClientEvent:Connect(handle)
                 return
             end
             task.wait(5)
@@ -387,7 +412,10 @@ local function new(onEnter: (() -> ())?)
         init = function() end,
         start = function()
             Players.LocalPlayer.CharacterAdded:Connect(finish)
-            task.spawn(listen)
+            task.spawn(listen, "RunChanged", onRun)
+            task.spawn(listen, "StateChanged", onState)
+            Players.LocalPlayer:GetAttributeChangedSignal("GateAt"):Connect(onHall)
+            RunService.PreRender:Connect(hall.step)
         end,
     }
 end

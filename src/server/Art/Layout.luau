@@ -19,6 +19,8 @@ local Layout = {
 		gatePostX = 4,
 		gatePostY = 5.5,
 		gatePostZ = -19,
+		-- The way in behind the gate, through the north wall: half its width, its height, and how far it goes from the wall's face.
+		passage = table.freeze({ half = 3.3, height = 11, depth = 10 }) :: { half: number, height: number, depth: number },
 		gateLintelSize = table.freeze({ x = 9.5, y = 1.5, z = 1.5 }),
 		gateLintelY = 11.7,
 		trimHeight = 0.4,

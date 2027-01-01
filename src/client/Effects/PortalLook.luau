@@ -40,4 +40,33 @@ local function leave(age: number, reduced: boolean): Look
     }
 end
 
-return table.freeze({ enter = enter, leave = leave, leaveSeconds = LEAVE_SECONDS })
+-- The gate of the hall: rings of light, one behind the other in the passage, each made of pieces that run around it.
+local RINGS, PIECES = 5, 12
+-- From the middle of the doorway's floor to the middle of a ring, and a ring's half width and half height.
+local MIDDLE, WIDE, HIGH = 5.5, 2.9, 5
+-- How many studs away somebody is when the gate begins to notice them, and when it is at its liveliest.
+local FAR, CLOSE = 22, 5
+-- The share of the waking that one ring takes.
+local ONE = 0.4
+
+-- Where a piece is, and how it is turned. `phase` is in radians. An oval's ends would crowd the pieces, so they are spread.
+local function piece(index: number, phase: number): { x: number, y: number, turn: number }
+    local along = 2 * math.pi * index / PIECES + phase
+    local angle = along - 0.13 * math.sin(2 * along)
+    local x, y = WIDE * math.cos(angle), HIGH * math.sin(angle)
+    return { x = x, y = MIDDLE + y, turn = math.atan2(HIGH * math.cos(angle), -WIDE * math.sin(angle)) }
+end
+
+-- How far a ring is awake while the whole gate opens from 0 to 1. The first one is at the front.
+local function lit(open: number, ring: number): number
+    return smooth((open - (1 - ONE) * (ring - 1) / (RINGS - 1)) / ONE)
+end
+
+local function near(distance: number): number
+    return 1 - smooth((distance - CLOSE) / (FAR - CLOSE))
+end
+
+return table.freeze({
+    enter = enter, leave = leave, leaveSeconds = LEAVE_SECONDS,
+    piece = piece, lit = lit, near = near, rings = RINGS, pieces = PIECES, middle = MIDDLE,
+})

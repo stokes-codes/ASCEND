@@ -37,9 +37,10 @@ if Bastion.isOpen then
 end
 -- Whoever practises already leaves a little later, so nobody flickers on the edge.
 local YARD_MARGIN = 2
--- How high a root part is over the floor, and the opening of the Sanctuary's gate, from the middle of its floor.
+-- How high a root part is over the floor, and the way in through the Sanctuary's gate (Art/Layout.sanctuary.passage), from
+-- the middle of its floor. It begins inside the arch, so nobody goes up by only coming near.
 local STAND = Vector3.new(0, 3.5, 0)
-local GATE_HALF, GATE_NEAR, GATE_FAR = 4, -16.5, -22
+local GATE_HALF, GATE_NEAR, GATE_FAR = 4, -18.5, -31
 local FIRST_ARENA = Vector3.new(0, 100, -150)
 local ARENA_SPACING = 120
 -- Where the players of a team come in, so nobody stands inside another. North is -Z.
@@ -298,6 +299,11 @@ local function create(hooks: Hooks): Runtime
             onLeft = hooks.onReturned,
             onWait = function(player: Player, reason: string?)
                 player:SetAttribute("HallWait", reason)
+            end,
+            cross = function(player: Player, seconds: number)
+                -- Another value each time, because the screen only hears about a change.
+                player:SetAttribute("GateSeconds", seconds)
+                player:SetAttribute("GateAt", Workspace:GetServerTimeNow())
             end,
         })
     end

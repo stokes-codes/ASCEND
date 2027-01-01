@@ -166,6 +166,8 @@ local world: { [string]: Room } = {
         },
         replaces = {
             EffigyBody = true, TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
+            -- They would stand in the way into the gate.
+            HeroRunicHearth = true, HeroRunicFlame = true, HeroRunicRing = true,
         },
     },
     -- The room to pick a way to play in (server/Art/LobbyBuilder). KitRooms has the rest of it.
