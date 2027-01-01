@@ -145,7 +145,8 @@ local function new()
             shown.note.Text = ""
         end
         shown.skip.Text = LessonCard.skipText(kind)
-        LessonCard.arrange(shown)
+        -- The targets stand still before the player, and the card would be over their heads.
+        LessonCard.arrange(shown, practising)
         shown.gui.Enabled = true
     end
 

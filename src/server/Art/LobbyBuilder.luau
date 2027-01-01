@@ -161,6 +161,8 @@ local function addExtras(model: Model, origin: Vector3)
 		GothicKit.solid("Plinth", Vector3.new(5.2, high / 2, 3.6), foot + Vector3.new(0, high * 3 / 4, 0), stone, Enum.Material.Slate, model)
 		GothicKit.solid("Statue", Vector3.new(4.6, 7.2, 1.8), foot + Vector3.new(0, high + 3.6, 0), stone, Enum.Material.Basalt, model)
 	end
+	-- Dark, so that the stall has a depth and the wares on it stand out (client/Art/KitRooms).
+	GothicKit.decor("StallCloth", Vector3.new(10.4, 5, 0.1), CFrame.new(origin + Vector3.new(Bastion.shop[1], 4.9, Bastion.shop[2] - 3.1)), GothicKit.colorOf(Theme.palette.obsidian), Enum.Material.Fabric, model)
 	for _, block in BastionBlocks do
 		GothicKit.solid(block.name, Vector3.new(block.size[1], block.size[2], block.size[3]), origin + Vector3.new(block.at[1], block.at[2], block.at[3]), stone, Enum.Material.Basalt, model)
 	end

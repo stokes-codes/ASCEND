@@ -103,6 +103,36 @@ stands("shop_stall", Bastion.shop)
 for _, at in Bastion.dummies do
     stands("training_dummy", at)
 end
+-- The wares of the stall: what the shop really has, inside the stall, over the counter and clear of each other.
+local wares: { any } = {}
+for _, item in KitRooms.Bastion do
+    if item.isLate then
+        table.insert(wares, item)
+    end
+end
+check(#wares >= 5, "the stall is empty")
+local sold: { [string]: boolean } = {}
+for _, look in Store.looks do
+    if look.model then
+        sold[look.model] = true
+    end
+end
+local lastEnd = -math.huge
+table.sort(wares, function(a, b) return a.at[1] < b.at[1] end)
+for _, item in wares do
+    check(sold[item.asset], `{item.asset} hangs in the stall, and the shop does not have it`)
+    local from, to = box(item.asset)
+    check((item.turn or 0) % 180 == 0, `{item.asset} hangs across`)
+    local left, right = from[1], to[1]
+    if item.turn == 180 then
+        left, right = -to[1], -from[1]
+    end
+    check(item.at[1] + left > lastEnd, `{item.asset} is in its neighbor`)
+    lastEnd = item.at[1] + right
+    check(item.at[1] + left > Bastion.shop[1] - 5.2 and lastEnd < Bastion.shop[1] + 5.2, `{item.asset} is outside the stall`)
+    check(item.at[2] + from[2] > 2.3 and item.at[2] + to[2] < 7.6, `{item.asset} is behind the counter or in the roof`)
+    check(item.at[3] > Bastion.shop[2] - 3.3 and item.at[3] < Bastion.shop[2], `{item.asset} is in a wall or on the counter`)
+end
 for _, block in BastionBlocks do
     check(ModelLayout.isReplaced("Bastion", block.name), `the gray {block.name} shows through the models`)
 end

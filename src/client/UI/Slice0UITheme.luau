@@ -291,6 +291,23 @@ function Theme.tutorialTop(height: number): number
 	return math.max(height * 0.165, math.ceil(44 * MAX_HUD_SCALE) + 2)
 end
 
+-- A card at the left edge that leaves the middle of the screen free, where the character and the target are. It shrinks for
+-- that as far as `least`. A screen too narrow even then gets it in the middle. Returns its middle and its scale.
+local ASIDE, CLEAR = 16, 24
+function Theme.aside(width: number, card: number, scale: number, least: number): (number, number)
+	local fitting = math.min(scale, (width / 2 - ASIDE - CLEAR) / card)
+	if fitting < least then
+		return width / 2, scale
+	end
+	return ASIDE + card * fitting / 2, fitting
+end
+
+-- Where the middle of "Skip tips" is under a card, from the middle of the card. At the card's left edge while somebody
+-- practises: on a small phone that card is in the middle, and a tap there is for a target.
+function Theme.skipAt(card: number, button: number, isAside: boolean): number
+	return if isAside then (button - card) / 2 else 0
+end
+
 function Theme.bossRows(width: number, height: number): { boss: LayoutRect, message: LayoutRect }
 	local hud = Theme.sanctuaryHud(width, height, MAX_HUD_SCALE)
 	local top = math.max(hud.enemies.y, hud.floor.y + hud.floor.h + 3)

@@ -127,6 +127,8 @@ end
 
 -- What the floors measured before Joshua asked for a slightly easier start (c381a78): seconds to clear, and damage taken.
 local BEFORE = { { 14.4, 83 }, { 19.2, 142 }, { 21.3, 131 }, { 27.9, 213 } }
+-- The most of that damage a floor may still deal. Floor 4 was a steep step after Floor 3: "Make it easier" (Joshua, 2027-01-01).
+local MOST = { 0.9, 0.9, 0.9, 0.66 }
 local problems: { string } = {}
 for floor = 1, 4 do
     local t = measure(floor, FIGHTS)
@@ -135,7 +137,7 @@ for floor = 1, 4 do
         table.insert(problems, string.format("Floor %d takes %.0f %% of the time it took", floor, clear * 100))
     end
     -- Slightly easier: an introduction, and still a fight.
-    if damage > 0.9 or damage < 0.6 then
+    if damage > MOST[floor] or damage < 0.6 then
         table.insert(problems, string.format("Floor %d deals %.0f %% of the damage it dealt", floor, damage * 100))
     end
     if t.first > 2 then
