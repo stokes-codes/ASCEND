@@ -15,8 +15,8 @@
       "world": "Limitless",
       "at": [40, 0, -28],
       "label": "Limitless",
-      "look": "crimson",
-      "color": [214, 42, 36],
+      "look": "deep-crimson",
+      "color": [168, 12, 22],
       "surfaceLocalZ": 8.7,
       "triggerStudsBeforeAnchor": 8.7
     }
@@ -35,7 +35,8 @@
       "particleRate": 5,
       "arcEmitter": true,
       "lightBrightness": 1.15,
-      "lightRange": 18
+      "lightRange": 18,
+      "limitlessColor": [168, 12, 22]
     },
     "Low": {
       "scrollStudsPerSecond": 0.18,
@@ -47,7 +48,8 @@
       "particleRate": 3,
       "arcEmitter": false,
       "lightBrightness": 0.55,
-      "lightRange": 14
+      "lightRange": 14,
+      "limitlessColor": [132, 8, 16]
     }
   },
   "textures": {

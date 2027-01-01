@@ -315,20 +315,20 @@
       ]
     },
     "limitless_portal": {
-      "triangles": 930,
+      "triangles": 718,
       "meshes": [
+        "limitless_portal_GlowLimitless",
+        "limitless_portal_GlowLimitlessShard",
         "limitless_portal_Iron",
         "limitless_portal_PortalCold",
-        "limitless_portal_PortalLimitlessDeep",
-        "limitless_portal_GlowLimitless",
-        "limitless_portal_GlowLimitlessShard"
+        "limitless_portal_PortalLimitlessDeep"
       ],
       "materials": [
+        "GlowLimitless",
+        "GlowLimitlessShard",
         "Iron",
         "PortalCold",
-        "PortalLimitlessDeep",
-        "GlowLimitless",
-        "GlowLimitlessShard"
+        "PortalLimitlessDeep"
       ]
     },
     "campaign_label": {
@@ -358,5 +358,5 @@
       ]
     }
   },
-  "triangles": 31528
+  "triangles": 31316
 }

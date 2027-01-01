@@ -128,7 +128,7 @@ def setup_world(fast: bool = False) -> None:
         ("GateWarmR", (-34.0, 9.0, -22.0), 900.0),
         ("GateArch", (-40.0, 11.0, -20.0), 700.0),
         ("CampaignPortal", (-40.0, 6.4, -21.2), 1400.0),
-        ("LimitlessPortal", (40.0, 6.4, -18.0), 1400.0),
+        ("LimitlessPortal", (40.0, 8.0, -8.0), 280.0),
         ("ShopWarmA", (-56.0, 4.2, 27.0), 360.0),
         ("ShopWarmB", (-48.0, 4.2, 27.0), 360.0),
         ("BayWarm1", (-52.0, 4.2, -10.0), 420.0),
@@ -143,7 +143,7 @@ def setup_world(fast: bool = False) -> None:
     ]
     for name, loc, energy in warm_spots:
         if name.startswith("Obs") or name.startswith("Limitless"):
-            color = (1.0, 0.28, 0.16)
+            color = (0.78, 0.04, 0.07)
         elif name.startswith("Gate") or name.startswith("Campaign") or name.startswith("Bay"):
             color = (0.62, 0.34, 1.0)
         else:
@@ -237,15 +237,30 @@ def main() -> None:
         if mat.name.startswith("Glow") and "Emission Strength" in principled.inputs:
             principled.inputs["Emission Strength"].default_value = 6.5
         if mat.name.startswith("Portal") and "Emission Strength" in principled.inputs:
-            principled.inputs["Emission Strength"].default_value = 0.72 if "Deep" in mat.name else 0.48
+            if mat.name in ("PortalCold", "PortalLimitlessDeep"):
+                principled.inputs["Emission Strength"].default_value = 1.4 if "Deep" in mat.name else 1.8
+                tex = next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"), None)
+                if tex is not None and "Emission Color" in principled.inputs:
+                    mat.node_tree.links.new(tex.outputs["Color"], principled.inputs["Emission Color"])
+            else:
+                principled.inputs["Emission Strength"].default_value = 0.72 if "Deep" in mat.name else 0.48
             if "Alpha" in principled.inputs:
                 # Keep the texture alpha so the swirl and rim stay visible.
                 principled.inputs["Alpha"].default_value = 1.0
             if "Roughness" in principled.inputs:
                 principled.inputs["Roughness"].default_value = 0.08
-        if mat.name.startswith("GlowCampaign") or mat.name.startswith("GlowLimitless"):
+        if mat.name.startswith("GlowCampaign"):
             if "Emission Strength" in principled.inputs:
                 principled.inputs["Emission Strength"].default_value = 5.5
+        if mat.name.startswith("GlowLimitless") and "Base Color" in principled.inputs:
+            # GLB glow bases stay white. The preview darkens them so accents read red, not pink.
+            principled.inputs["Base Color"].default_value = (0.28, 0.02, 0.03, 1.0)
+        if mat.name.startswith("GlowLimitlessShard"):
+            if "Emission Strength" in principled.inputs:
+                principled.inputs["Emission Strength"].default_value = 1.05
+        elif mat.name.startswith("GlowLimitless"):
+            if "Emission Strength" in principled.inputs:
+                principled.inputs["Emission Strength"].default_value = 2.8
         if mat.name == "Mist" and "Alpha" in principled.inputs:
             principled.inputs["Alpha"].default_value = 0.78
         if hasattr(mat, "use_backface_culling"):
@@ -266,7 +281,7 @@ def main() -> None:
     if signs:
         render_sign_closeups(out)
     elif anim:
-        render_portal_anim(out)
+        render_portal_anim(out, only)
     else:
         render_views(out, only, diag=diag)
     print(f"wrote renders to {out}")
@@ -288,15 +303,29 @@ def _scroll_portals(offset: float) -> None:
             mat.node_tree.links.new(coord.outputs["UV"], mapping.inputs["Vector"])
             mat.node_tree.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
         direction = -1.0 if "Deep" in mat.name else 1.0
-        mapping.inputs["Rotation"].default_value[2] = direction * offset * math.tau
-        mapping.inputs["Location"].default_value[0] = direction * offset * 0.15
+        angle = direction * offset * math.tau
+        mapping.inputs["Rotation"].default_value[2] = angle
+        if mat.name in ("PortalCold", "PortalLimitlessDeep"):
+            # Rotate around the UV center so the vortex stays in the opening.
+            cosine, sine = math.cos(angle), math.sin(angle)
+            mapping.inputs["Location"].default_value[0] = 0.5 - (0.5 * cosine - 0.5 * sine)
+            mapping.inputs["Location"].default_value[1] = 0.5 - (0.5 * sine + 0.5 * cosine)
+            tex.extension = "EXTEND"
+        else:
+            mapping.inputs["Location"].default_value[0] = direction * offset * 0.15
     pulse = 0.72 + 0.28 * math.sin(offset * math.tau)
     for mat in bpy.data.materials:
         if not mat.use_nodes or not mat.name.startswith("GlowCampaign") and not mat.name.startswith("GlowLimitless"):
             continue
         principled = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
         if principled and "Emission Strength" in principled.inputs:
-            principled.inputs["Emission Strength"].default_value = 4.2 + 2.4 * pulse
+            if mat.name.startswith("GlowLimitlessShard"):
+                principled.inputs["Emission Strength"].default_value = 0.9 + 0.3 * pulse
+            elif mat.name.startswith("GlowLimitless"):
+                # Keep Limitless accents red. A strong pulse washed the underline toward pink.
+                principled.inputs["Emission Strength"].default_value = 3.0 + 0.6 * pulse
+            else:
+                principled.inputs["Emission Strength"].default_value = 4.2 + 2.4 * pulse
 
 
 def render_sign_closeups(out_dir: Path) -> None:
@@ -320,7 +349,7 @@ def render_sign_closeups(out_dir: Path) -> None:
         bpy.ops.render.render(write_still=True)
 
 
-def render_portal_anim(out_dir: Path) -> None:
+def render_portal_anim(out_dir: Path, only: str | None = None) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     views = {
         "campaign": ((-40.0, 5.0, 2.0), (-40.0, 10.0, -28.0)),
@@ -332,6 +361,8 @@ def render_portal_anim(out_dir: Path) -> None:
     bpy.context.scene.collection.objects.link(cam)
     bpy.context.scene.camera = cam
     for name, (eye, target) in views.items():
+        if only and name != only:
+            continue
         cam.location = game_to_blender(*eye)
         look_at(cam, game_to_blender(*target))
         for frame in range(12):

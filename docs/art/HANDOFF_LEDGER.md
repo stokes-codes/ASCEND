@@ -131,9 +131,11 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 - Campaign uses a dark obsidian pointed arch. Limitless uses a dark iron broken ring. Each portal surface fills the opening from the sill to the arch.
 - Words stay on the sign plates. One title per gate. Player counts stay on the bay billboards.
 - Campaign portal surface stays at local Z 5.4. Limitless portal surface stays at local Z 8.7, matching the triggers Claude moved in `d359cff`. The new frames do not move those surfaces.
-- Each GLB embeds only the textures it uses. Finished kit size is 22.2 MB, down from 101.3 MB at `735a91b`.
-- Unique finished triangles: 31528. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+- Each GLB embeds only the textures it uses. Finished kit size is 22.1 MB, down from 101.3 MB at `735a91b`.
+- Unique finished triangles: 31316. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
 - High and Low numbers stay in `portal_fx.json`. This pass does not edit `PortalFX.luau` or `ModeGates.luau`.
+- After Joshua's review of `79a5528`, only Limitless was retuned: deep crimson vortex, dark core, five jagged outward shards with faint red cracks, and crimson gate accents. Campaign, sign plates, frame positions, and the Limitless surface at local Z 8.7 were left in place. Straight-on portal-surface hue measured 358.7° on the Blender 5.2.6 render from the authored scene.
+- The Limitless portal is now authored in Blender 5.2.6 by `assets/blender/lobby_c/scripts/build_limitless_portal.py`, which creates the geometry, materials, and UVs and exports the GLB. Run `blender --background --factory-startup --python assets/blender/lobby_c/scripts/build_limitless_portal.py -- --mode finished`. Add `--mode blockout` for the blockout GLB, or `--render` to render the gate, wide shot, and Limitless animation from that scene.
 
 ### What did not change
 - `Bastion.luau` anchors, `lobby_collisions.json`, LimitlessService, ModeScreen, WavePanel, StarterPower, and UI files.
@@ -141,7 +143,7 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 - The lobby review of knights, observatory front, and brick texture is not started.
 
 ### Tests
-- Performed: `python3 tests/check_art12c.py` PASS, including label UV orientation; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 fast renders of both gates, a wide lobby shot, and straight-on sign close-ups; 12-frame portal animation previews.
+- Performed: `python3 tests/check_art12c.py` PASS, including label UV orientation; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 fast renders of both gates, a wide lobby shot, and straight-on sign close-ups; 12-frame portal animation previews. After the Limitless retune: the same two checks PASS, Campaign GLB and texture hashes unchanged, collision SHA unchanged, and Blender 5.2.6 re-renders of the Limitless gate, the wide lobby shot, and the Limitless GIF from the authored portal scene.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 
 ### What Claude needs to do

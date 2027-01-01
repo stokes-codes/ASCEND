@@ -340,12 +340,21 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
                     _clamp(int(48 + 190 * glow + 28 * sight)),
                     alpha,
                 )
-            return (
-                _clamp(int(42 + 200 * glow + 24 * sight)),
-                _clamp(int(4 + 38 * glow + 20 * sight)),
-                _clamp(int(4 + 16 * glow)),
-                alpha,
-            )
+            # Limitless: dark crimson void, deep-red spiral arms, radial event-horizon rim.
+            # A square rim swept across the opening when the preview rotated the UVs.
+            void = max(0.0, 1.0 - r / 0.42)
+            arm_glow = min(1.0, (0.02 + 0.9 * filament + 0.12 * cross) * (0.08 + 0.92 * well))
+            arm_glow *= 1.0 - 0.55 * void
+            horizon = math.exp(-((r - 0.78) ** 2) / 0.010)
+            arm_glow = min(1.0, arm_glow + 0.82 * horizon)
+            red = 6 + 176 * arm_glow
+            green = 2 + 10 * arm_glow
+            blue = 1 + 4 * arm_glow
+            red *= 1.0 - 0.98 * void
+            green *= 1.0 - 0.98 * void
+            blue *= 1.0 - 0.96 * void
+            alpha = int(max(0.0, min(1.0, (1.0 if not deep else 0.92) * fade)) * 255)
+            return (_clamp(int(red)), _clamp(int(green)), _clamp(int(blue)), alpha)
 
         return pix
 
@@ -592,7 +601,7 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "baseColorFactor": [1, 1, 1, 1],
             "metallicFactor": 0.0,
             "roughnessFactor": 0.28,
-            "emissiveFactor": [1.0, 0.22, 0.16],
+            "emissiveFactor": [0.95, 0.03, 0.045],
         },
         "GlowCampaignShard": {
             "baseColorFactor": [1, 1, 1, 1],
@@ -603,8 +612,8 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
         "GlowLimitlessShard": {
             "baseColorFactor": [1, 1, 1, 1],
             "metallicFactor": 0.0,
-            "roughnessFactor": 0.28,
-            "emissiveFactor": [1.0, 0.38, 0.16],
+            "roughnessFactor": 0.32,
+            "emissiveFactor": [0.42, 0.025, 0.03],
         },
         "BannerCampaign": {
             "baseColorFactor": [1, 1, 1, 1],
@@ -626,7 +635,8 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "metallicFactor": 0.0,
             "roughnessFactor": 0.12,
             "texture": "lobby_c_portal_cold.png",
-            "emissiveFactor": [1.0, 0.28, 0.18],
+            "emissiveTexture": "lobby_c_portal_cold.png",
+            "emissiveFactor": [0.62, 0.03, 0.05],
             "alphaMode": "BLEND",
             "doubleSided": True,
         },
@@ -644,7 +654,8 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "metallicFactor": 0.0,
             "roughnessFactor": 0.1,
             "texture": "lobby_c_portal_limitless_deep.png",
-            "emissiveFactor": [1.0, 0.34, 0.12],
+            "emissiveTexture": "lobby_c_portal_limitless_deep.png",
+            "emissiveFactor": [0.48, 0.02, 0.04],
             "alphaMode": "BLEND",
             "doubleSided": True,
         },
@@ -1509,6 +1520,31 @@ def _portal_ring(mesh: Mesh, cy: float, cz: float, rx: float, ry: float, tube: f
         mesh.add_quad(inf0, of0, of1, inf1)
 
 
+def _jagged_shard(mesh: Mesh, cx: float, cy: float, cz: float, length: float, width: float, depth: float, roll: float) -> None:
+    """Closed chipped shard, rolled around Z. Long axis follows local Y. Outward winding."""
+    c, s = math.cos(roll), math.sin(roll)
+
+    def rot(x: float, y: float, z: float) -> tuple[float, float, float]:
+        return cx + x * c - y * s, cy + x * s + y * c, cz + z
+
+    hw, hd = width * 0.5, depth * 0.5
+    # Uneven base and an offset tip so the silhouette reads as torn stone, not a box.
+    base = [
+        rot(-hw * 0.92, -length * 0.40, -hd * 0.62),
+        rot(hw * 0.78, -length * 0.48, -hd),
+        rot(hw, -length * 0.28, -hd * 0.15),
+        rot(hw * 0.42, -length * 0.36, hd),
+        rot(-hw * 0.55, -length * 0.44, hd * 0.72),
+    ]
+    tip = rot(width * 0.18, length * 0.62, depth * 0.06)
+    # Base faces -Y. Side faces wind outward toward the tip.
+    mesh.add_tri(base[0], base[1], base[2])
+    mesh.add_tri(base[0], base[2], base[3])
+    mesh.add_tri(base[0], base[3], base[4])
+    for i in range(5):
+        mesh.add_tri(base[i], tip, base[(i + 1) % 5])
+
+
 def _rolled_box(mesh: Mesh, cx: float, cy: float, cz: float, sx: float, sy: float, sz: float, roll: float) -> None:
     """Closed box rolled around Z, for arch stones and claws. Outward winding."""
     hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
@@ -1650,7 +1686,7 @@ def _build_portal(mode: str, cold: bool, z_front: float) -> list[Mesh]:
                 x = 4.05 if x > 0 else -4.05
             _rolled_box(frame, x, y, z_front - 0.05, 1.48, 0.98, 0.84, ang)
             if finished and i % 2 == 0:
-                add_box(glow, x * 0.88, cy + (y - cy) * 0.88, z_front + 0.52, 0.18, 0.18, 0.08)
+                add_box(glow, x * 0.9, cy + (y - cy) * 0.9, z_front + 0.5, 0.08, 0.42, 0.05)
         if finished:
             for ang in (0.4, 1.9, 3.5, 5.1):
                 x = math.cos(ang) * 4.05
@@ -1661,12 +1697,13 @@ def _build_portal(mode: str, cold: bool, z_front: float) -> list[Mesh]:
     # Fill the opening. The front sheet sits on the mode trigger plane and is not cut off by a ring.
     # Front sheet fills the opening and stays on the mode trigger plane.
     if cold:
+        # Same opening on every layer so deeper sheets cannot show as nested frames.
         fills = (
             (z_front - 0.28, 3.48, 0.46, 11.55),
-            (z_front - 0.72, 3.18, 0.95, 11.15),
-            (z_front - 0.96, 2.85, 1.7, 10.35),
-            (z_front - 1.44, 2.25, 2.5, 9.35),
-            (z_front - 1.92, 1.55, 3.35, 8.15),
+            (z_front - 0.72, 3.48, 0.46, 11.55),
+            (z_front - 0.96, 3.48, 0.46, 11.55),
+            (z_front - 1.44, 3.48, 0.46, 11.55),
+            (z_front - 1.92, 3.48, 0.46, 11.55),
         )
     else:
         fills = (
@@ -1681,22 +1718,38 @@ def _build_portal(mode: str, cold: bool, z_front: float) -> list[Mesh]:
         peak = y1 + (3.35 if not cold else 0.85)
         _portal_fill(target, z, half, y0, y1, peak, jagged=cold)
     if finished:
-        # Tendrils lick forward past the inner rim, still inside the opening.
-        for i, ang in enumerate((0.3, 1.2, 2.2, 3.4, 4.4, 5.5)):
-            x = math.cos(ang) * 3.05
-            y = cy + math.sin(ang) * 4.15
-            add_box(glow, x, y, z_front + 0.72, 0.1, 0.1, 0.4)
-        shard_n = 10 if cold else 7
-        shard_mesh = frame
-        for i in range(shard_n):
-            ang = (i / shard_n) * math.tau + (0.35 if cold else 0.1)
-            reach = 4.2 if cold else 4.15
-            x = math.cos(ang) * reach
-            y = cy + math.sin(ang) * (reach + (0.85 if cold else 0.4))
-            y = min(12.4, max(1.2, y))
-            x = max(-3.7, min(3.7, x))
-            _rolled_box(shard_mesh, x, y, z_front + 1.38 + 0.06 * (i % 3), 0.55 if cold else 0.4, 0.95 if cold else 0.62, 0.28, ang)
-            add_box(shards, x, y, z_front + 1.72 + 0.06 * (i % 3), 0.12, 0.12, 0.08)
+        if cold:
+            # Five larger shards sit in the ring gaps, torn outward. Kept inside the 10 x 14 opening.
+            shard_mesh = frame
+            gap_angs = ((2.5 / 20) * math.tau, (3.5 / 20) * math.tau, (9.5 / 20) * math.tau, (14.5 / 20) * math.tau, (15.5 / 20) * math.tau)
+            for i, ang in enumerate(gap_angs):
+                reach = 3.35
+                x = math.cos(ang) * reach
+                y = cy + math.sin(ang) * (reach + 0.45)
+                y = min(11.4, max(1.8, y))
+                x = max(-3.55, min(3.55, x))
+                # Local +Y points outward, so each shard reads as torn away from the ring.
+                roll = ang - math.pi * 0.5 + (0.16 if i % 2 == 0 else -0.12)
+                z = z_front + 0.92 + 0.04 * (i % 2)
+                _jagged_shard(shard_mesh, x, y, z, 1.85, 0.88, 0.42, roll)
+                _rolled_box(shards, x * 0.98, y, z + 0.24, 0.028, 0.62, 0.022, roll)
+        else:
+            # Tendrils lick forward past the inner rim, still inside the opening.
+            for i, ang in enumerate((0.3, 1.2, 2.2, 3.4, 4.4, 5.5)):
+                x = math.cos(ang) * 3.05
+                y = cy + math.sin(ang) * 4.15
+                add_box(glow, x, y, z_front + 0.72, 0.1, 0.1, 0.4)
+            shard_n = 7
+            shard_mesh = frame
+            for i in range(shard_n):
+                ang = (i / shard_n) * math.tau + 0.1
+                reach = 4.15
+                x = math.cos(ang) * reach
+                y = cy + math.sin(ang) * (reach + 0.4)
+                y = min(12.4, max(1.2, y))
+                x = max(-3.7, min(3.7, x))
+                _rolled_box(shard_mesh, x, y, z_front + 1.38 + 0.06 * (i % 3), 0.4, 0.62, 0.28, ang)
+                add_box(shards, x, y, z_front + 1.72 + 0.06 * (i % 3), 0.12, 0.12, 0.08)
         # Ground glow ring in front of the portal. Sits above the floor, no collision.
         add_cylinder(glow, 0.0, 0.22, z_front + 1.85, 2.35, 0.05, segs=24, y0=0.18)
     return [frame, iron, veil, deep, glow, shards]
@@ -1884,6 +1937,25 @@ def export_mode(mode: str) -> dict[str, Any]:
     materials = materials_for(mode)
     report = {"mode": mode, "assets": {}, "triangles": 0}
     for asset_id in ASSET_IDS:
+        if asset_id == "limitless_portal":
+            # The Limitless portal is authored by scripts/build_limitless_portal.py.
+            existing = out_dir / "limitless_portal.glb"
+            if not existing.exists():
+                raise SystemExit("run scripts/build_limitless_portal.py before rebuilding the lobby kit")
+            from glb_io import read_glb
+
+            gltf = read_glb(existing)
+            tris = 0
+            meshes = []
+            materials = []
+            for mesh, mat in zip(gltf["meshes"], gltf["materials"]):
+                meshes.append(mesh.get("name", ""))
+                materials.append(mat.get("name", ""))
+                for prim in mesh["primitives"]:
+                    tris += gltf["accessors"][prim["indices"]]["count"] // 3
+            report["assets"][asset_id] = {"triangles": tris, "meshes": meshes, "materials": materials}
+            report["triangles"] += tris
+            continue
         raw = [mesh for mesh in BUILDERS[asset_id](mode) if mesh.triangles > 0]
         merged: dict[str, Mesh] = {}
         for mesh in raw:
