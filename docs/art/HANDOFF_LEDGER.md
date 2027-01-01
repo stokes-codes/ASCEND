@@ -113,5 +113,6 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 - No merge, upload, spend, or Issue #7 post.
 
 ### Tests
-- Performed: `python3 tests/check_art12c.py` PASS; Python GLB export; Blender 5.2.6 before renders of `19daba5`. After preview renders of this head are captured in the wrap-up.
+- Performed: `python3 tests/check_art12c.py` PASS; Python GLB export; Blender 5.2.6 before renders of `19daba5` and 640×360 fast after previews of the five eye-height views, overview, and night concept angle.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
+- Remaining: knights still read blocky from spawn; the observatory still reads cylindrical from the gate camera; flying buttresses read more clearly from overview than from a close vista crop; some outer diagnostic cameras sit against the wall or in dark rock.

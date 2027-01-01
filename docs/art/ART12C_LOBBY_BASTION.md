@@ -64,5 +64,5 @@ After the face fix, stone stayed readable at night. Texture averages out of 255:
 ## Checks
 
 - `python3 tests/check_art12c.py`
-- Blender 5.2.6 before renders of `19daba5` are in `assets/blender/lobby_c/renders/before_19daba5/`. After preview renders of this head are captured separately. These are Blender renders, not Studio captures.
+- Blender 5.2.6 renders in `assets/blender/lobby_c/renders/before_19daba5/` and `assets/blender/lobby_c/renders/finished/`. After views are 640×360 fast previews. These are Blender renders, not Studio captures.
 - Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload

@@ -56,11 +56,11 @@ def _add_light(name: str, kind: str, energy: float, color: tuple[float, float, f
     return obj
 
 
-def setup_world() -> None:
+def setup_world(fast: bool = False) -> None:
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 720
+    scene.render.resolution_x = 640 if fast else 1280
+    scene.render.resolution_y = 360 if fast else 720
     scene.render.image_settings.file_format = "PNG"
     scene.render.film_transparent = False
     scene.view_settings.view_transform = "Standard"
@@ -68,7 +68,7 @@ def setup_world() -> None:
     scene.view_settings.exposure = -0.22
     scene.view_settings.gamma = 1.0
     if hasattr(scene, "eevee"):
-        scene.eevee.taa_render_samples = 16
+        scene.eevee.taa_render_samples = 4 if fast else 16
         if hasattr(scene.eevee, "use_bloom"):
             scene.eevee.use_bloom = True
             scene.eevee.bloom_intensity = 0.06
@@ -210,10 +210,11 @@ def main() -> None:
     if "--out" in argv:
         out_name = argv[argv.index("--out") + 1]
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
+    fast = "--fast" in argv
     folder = HERE / ("exports" if mode == "finished" else "blockout")
     layout = json.loads((HERE / "lobby_layout.json").read_text(encoding="utf-8"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    setup_world()
+    setup_world(fast=fast)
     placements = layout["placements"]
     for asset, place in placements.items():
         src = "training_dummy" if asset.startswith("training_dummy") else asset
