@@ -1,6 +1,8 @@
 --!strict
 -- Who a player meets from a floor on, nearest first. The client loads their models in this order.
+local Bosses = require("../Enemies/BossTuning")
 local EnemyTuning = require("../Enemies/Tuning")
+local Moves = require("../Enemies/Moves")
 local Summon = require("../Enemies/FutureTuning").HollowSentinel.Summon
 
 -- How many floors ahead.
@@ -25,6 +27,13 @@ local function ahead(floor: number, lastFloor: number): string
                 add(slot.kind)
                 if slot.kind == "HollowSentinel" then
                     add(Summon.kind)
+                end
+                local boss = Bosses[slot.kind]
+                local trials: { Moves.Trial } = if boss and boss.trials then boss.trials else {}
+                for _, trial in trials do
+                    if trial.helpers then
+                        add(trial.helpers.kind)
+                    end
                 end
             end
         end

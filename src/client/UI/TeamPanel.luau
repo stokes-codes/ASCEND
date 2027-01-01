@@ -14,7 +14,8 @@ export type Handle = {
     -- The row in the Sanctuary while the player waits and has the mode screen closed.
     -- In the campaign's hall it says what to do there instead.
     showLobby: (waiting: { mode: string, count: number, size: number }) -> (),
-    showHall: (reason: string?) -> (),
+    -- `checkpoint` is the floor they can go on from, if there is one, and `isFresh` whether they begin at the bottom instead.
+    showHall: (reason: string?, checkpoint: number?, isFresh: boolean?) -> (),
     hideLobby: () -> (),
     showMates: (mates: { Mate }) -> (),
     -- `offer` is nil when nothing can be bought here.
@@ -28,6 +29,8 @@ Panel.copy = table.freeze({
     leave = "End the run",
     cancel = "Cancel",
     toLobby = "Lobby",
+    startOver = "Start over",
+    resume = "Checkpoint",
 })
 
 local GAP, EDGE = 8, 8
@@ -86,7 +89,10 @@ function Panel.upText(offer: Offer): string
 end
 
 -- `reason` is why the gate of the hall waits (server/Tower/Hall).
-function Panel.hallText(reason: string?): string
+function Panel.hallText(reason: string?, checkpoint: number?, isFresh: boolean?): string
+    if not reason and checkpoint then
+        return if isFresh then "You start at Floor 1." else `Your checkpoint is Floor {checkpoint}.`
+    end
     return if reason == "Power" then "A teammate still has no power."
         elseif reason == "Team" then "Waiting for your team at the gate."
         else "Walk through the gate to climb."
@@ -129,6 +135,7 @@ export type Actions = {
     cancel: () -> (),
     getUp: () -> (),
     leave: () -> (),
+    startFresh: (isFresh: boolean) -> (),
 }
 
 function Panel.new(playerGui: Instance, actions: Actions): Handle
@@ -176,6 +183,11 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
     waitText.BackgroundColor3, waitText.BackgroundTransparency = assert(Theme.color("void"), "void"), 0.35
     Theme.applyCorner(waitText, 4)
     local cancel = button(row, "Cancel", Panel.copy.cancel, nil, actions.cancel)
+    local isFreshNow = false
+    local from = button(row, "From", Panel.copy.startOver, nil, function()
+        actions.startFresh(not isFreshNow)
+    end)
+    from.Visible = false
 
     local list = Instance.new("Frame")
     list.Name, list.BackgroundTransparency, list.Visible = "Mates", 1, false
@@ -221,7 +233,9 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
         end
         local rect = Panel.lobby(Theme.sanctuaryHud(width, height, Settings.scale()) :: any, width, height)
         put(row, rect)
-        put(waitText, { x = 0, y = 0, w = rect.w - 96 - GAP, h = rect.h })
+        local buttons = if from.Visible then 2 else 1
+        put(waitText, { x = 0, y = 0, w = rect.w - buttons * (96 + GAP), h = rect.h })
+        put(from, { x = rect.w - 192 - GAP, y = 0, w = 96, h = rect.h })
         put(cancel, { x = rect.w - 96, y = 0, w = 96, h = rect.h })
         put(list, Panel.list(Theme.fightRows(width, height, Settings.scale()), width, height, math.max(1, shownMates)))
         local layout = Panel.card(width, height)
@@ -236,14 +250,18 @@ function Panel.new(playerGui: Instance, actions: Actions): Handle
 
     return {
         showLobby = function(waiting)
+            from.Visible = false
             place()
             waitText.Text = Panel.waitText(waiting.mode, waiting.count, waiting.size)
             cancel.Text = Panel.copy.cancel
             row.Visible = true
         end,
-        showHall = function(reason)
+        showHall = function(reason, checkpoint, isFresh)
+            isFreshNow = isFresh == true
+            from.Visible = checkpoint ~= nil
+            from.Text = if isFreshNow then Panel.copy.resume else Panel.copy.startOver
             place()
-            waitText.Text = Panel.hallText(reason)
+            waitText.Text = Panel.hallText(reason, checkpoint, isFresh)
             cancel.Text = Panel.copy.toLobby
             row.Visible = true
         end,

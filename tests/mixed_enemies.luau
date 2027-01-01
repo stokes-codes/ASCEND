@@ -337,10 +337,17 @@ test("the Sentinel kneels twice and takes nothing while it does", function()
         equal(a.bodies[id].pose, "SentinelKneel")
         a.service.Enemies.damage(id, 50, a.target)
         a.service.Enemies.damage(id, 4)
-        equal(left(), health, "kneeling")
-        a.run(1.6)
+        a.run(3)
+        a.service.Enemies.damage(id, 50, a.target)
+        equal(left(), health, "its shardlings hold it")
+        for _, helper in table.clone(a.ids) do
+            if a.bodies[helper] and helper ~= id then a.service.Enemies.damage(helper, 20) end
+        end
+        a.run(0.1)
+        equal(a.bodies[id].pose, "SentinelDown", "without them it falls")
         a.service.Enemies.damage(id, 10, a.target)
-        equal(left(), health - 10, "after the kneel")
+        equal(left(), health - 16, "and is open")
+        a.run(4)
     end
     equal(a.service.Enemies.damage(id, 1000, a.target), "Killed")
     equal(#a.clears, 1)
@@ -360,7 +367,8 @@ test("one blow cannot skip a phase of the Sentinel", function()
         return a.now > 108
     end)
     equal(kneels >= 1, true, "kneels")
-    a.run(1)
+    -- Nobody beats the shardlings, and no kneel lasts forever.
+    a.run(30)
     equal(a.service.Enemies.damage(id, 5000), "Killed")
 end)
 
@@ -552,6 +560,7 @@ test("there are never more than two shardlings, and four in a whole fight", func
     equal(#shardlings(a), 2)
     -- One is left when the Sentinel kneels again, so only one more comes.
     a.service.Enemies.damage(shardlings(a)[1], 20)
+    a.run(12)
     kneelAt(a, 290)
     equal(#a.marks.run1, 1, "marks at the second kneel")
     a.run(3)
@@ -580,6 +589,7 @@ test("the Sentinel takes its shardlings along, and the floor is won once", funct
     kneelAt(a, 590)
     a.run(3)
     equal(#shardlings(a), 2)
+    a.run(12)
     a.onCleared = function() equal(a.service.GetAliveCount("run1"), 0, "alive when the floor is won") end
     equal(a.service.Enemies.damage(boss(a).enemyId, 10000), "Killed")
     equal(#a.clears, 1)
@@ -662,8 +672,9 @@ test("a shardling and the Sentinel never land a blow together", function()
         local a = arena(5, { seed = seed })
         a.target = vector.create(0, 0, 0)
         kneelAt(a, 590)
-        a.run(1.2)
-        if seed % 2 == 0 then kneelAt(a, 290) end
+        -- It fights beside them once its kneel is over.
+        a.run(14.2)
+        if seed % 2 == 0 then kneelAt(a, 290) a.run(14.2) end
         local up = shardlings(a)
         a.bodies[a.ids[1]].position = vector.create(0, 0, 6)
         a.bodies[up[1]].position, a.bodies[up[2]].position = vector.create(3, 0, 0), vector.create(-3, 0, 0)

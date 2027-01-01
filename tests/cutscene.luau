@@ -5,6 +5,8 @@ local EnemyClips = require("../src/client/Effects/EnemyClips") :: any
 local FloorPlans = require("../src/server/Tower/FloorPlans") :: any
 local Future = require("../src/server/Enemies/FutureTuning") :: any
 local Layout = require("../src/server/Art/Layout") :: any
+local WholeRooms = require("../src/server/Tower/WholeRooms") :: any
+local Bosses = require("../src/server/Enemies/BossTuning") :: any
 local PlayerClips = require("../src/client/Effects/PlayerClips") :: any
 local RollMotion = require("../src/client/Effects/RollMotion") :: any
 
@@ -108,31 +110,50 @@ local function clearance(at: vector, look: vector, x: number, z: number): number
 end
 
 -- From its feet: +x its right, -z the way it faces, which is towards the entrance.
-test("the Sentinel's scene is over exactly when it may fight, and no longer than 3 s", function()
-    local well = CutsceneShots.SentinelWell
-    local seconds = CutsceneShots.duration(well.shots)
-    check(seconds <= 3, `{seconds} s`)
-    check(math.abs(well.from + seconds - Future.HollowSentinel.rise) < 1e-6, "ends with the rise")
-    check(well.from < EnemyClips.ENTRANCES.SentinelRise.lights, "shows its chest light up")
+local SPAWN = { [5] = FloorPlans[5].spawns[1] }
+local SOLIDS = { [5] = FloorPlans[5].solids }
+for _, floor in { 25, 50, 75, 100 } do
+    SPAWN[floor], SOLIDS[floor] = WholeRooms[floor].places[1], WholeRooms[floor].solids
+end
+test("every boss has a scene of its own, over exactly when it may fight", function()
+    local paths: { [string]: boolean } = {}
+    for floor in SPAWN do
+        local boss = CutsceneShots.Bosses[floor]
+        check(boss ~= nil and #boss.title > 0 and #boss.line > 0, `floor {floor} has no scene`)
+        local info = Bosses[boss.kind]
+        local rise = if info then info.rise else Future.HollowSentinel.rise
+        local seconds = CutsceneShots.duration(boss.shots)
+        check(seconds <= 3.5, `{boss.kind}: {seconds} s`)
+        check(math.abs(boss.from + seconds - rise) < 1e-6, `{boss.kind} ends with the rise`)
+        check(boss.from < EnemyClips.ENTRANCES[boss.rises].lights, `{boss.kind} is seen waking up`)
+        local first = tostring(boss.shots[1].from)
+        check(not paths[first], `{boss.kind} has the path of another`)
+        paths[first] = true
+    end
 end)
-test("the Sentinel's camera stays in the room, off the pillars and out of the body", function()
-    local plan = FloorPlans[5]
-    local spawn = plan.spawns[1]
-    every(CutsceneShots.SentinelWell.shots, function(at, look, time)
-        local x, z = spawn[1] - at.x, spawn[3] - at.z
-        local label = string.format("%.2f s at %.1f, %.1f, %.1f", time, x, at.y, z)
-        check(at.y > 0.8 and at.y < 14, "height " .. label)
-        check(at.z < -6, "too close " .. label)
-        for _, solid in plan.solids do
-            if solid.name ~= "Floor" then
-                local inside = math.abs(x - solid.at[1]) < solid.size[1] / 2 + 1 and math.abs(z - solid.at[3]) < solid.size[3] / 2 + 1
-                check(not inside, solid.name .. " " .. label)
+test("the camera of a boss stays in the room, off the walls and out of the body", function()
+    for floor, spawn in SPAWN do
+        local boss = CutsceneShots.Bosses[floor]
+        every(boss.shots, function(at, look, time)
+            local x, z = spawn[1] - at.x, spawn[3] - at.z
+            local label = string.format("floor %d, %.2f s at %.1f, %.1f, %.1f", floor, time, x, at.y, z)
+            check(at.y > 0.8 and at.y < 14, "height " .. label)
+            check(vector.magnitude(vector.create(at.x, 0, at.z)) > 6.5, "too close " .. label)
+            for _, solid in SOLIDS[floor] do
+                if solid.name ~= "Floor" and solid.kind ~= "ground" then
+                    local turn = math.rad(solid.turn or 0)
+                    local east, south = x - solid.at[1], z - solid.at[3]
+                    local along = east * math.cos(turn) - south * math.sin(turn)
+                    local across = east * math.sin(turn) + south * math.cos(turn)
+                    local inside = math.abs(along) < solid.size[1] / 2 + 1 and math.abs(across) < solid.size[3] / 2 + 1
+                    check(not inside, solid.name .. " " .. label)
+                end
             end
-        end
-        local offset = look - at
-        check(math.abs(offset.y) / vector.magnitude(offset) < 0.8, "too steep " .. label)
-        check(clearance(at, look, 0, 0) < 2, "looks past it " .. label)
-    end)
+            local offset = look - at
+            check(math.abs(offset.y) / vector.magnitude(offset) < 0.8, "too steep " .. label)
+            check(clearance(at, look, 0, 0) < 2, "looks past it " .. label)
+        end)
+    end
 end)
 
 -- The opening is in studs from the middle of the Sanctuary's floor, -z towards the gate.

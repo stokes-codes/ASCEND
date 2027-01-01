@@ -56,7 +56,16 @@ export type Info = {
     -- Only a boss has the rest. Below each share of its health a new phase begins with `breaks` seconds in which nothing
     -- hurts it. `armor` is the share of a hit that gets through, and every phase waits `pace` times as long as the last.
     phases: { number }?, breaks: number?, armor: number?, pace: number?,
+    -- It takes `rise` seconds to get up as the fight begins, and nothing hurts it until then. So many parries bring it down
+    -- (`poise`, one of them for every tenth of its health as well), where it lies for `down` seconds.
+    rise: number?, poise: number?, down: number?,
+    -- What each break asks of the player.
+    trials: { Trial }?,
 }
+-- Nothing hurts the boss until its trial is over. Endure: it goes through `moves` once, and whoever still stands has it on
+-- the floor. Find: the same, but only a hit on the real one among its images brings it down. Helpers: it goes on with `moves`
+-- until its helpers are beaten, which brings it down, or until `seconds` have passed.
+export type Trial = { word: "Endure" | "Find" | "Helpers", moves: { string }, helpers: { kind: string, count: number }?, seconds: number? }
 
 local function fan(id: string, windup: number, reach: number, arc: number, damage: number, more: any?): Move
     local move: any = { id = id, shape = "Fan", windup = windup, minRange = 0, maxRange = reach - 1, reach = reach, arcDegrees = arc, damage = damage }

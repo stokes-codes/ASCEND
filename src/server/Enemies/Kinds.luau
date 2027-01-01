@@ -99,7 +99,7 @@ local sentinel: Kind = {
     end,
     new = HollowSentinel.new,
     step = HollowSentinel.step,
-    stagger = refuse,
+    stagger = HollowSentinel.stagger,
     damageTaken = HollowSentinel.damageTaken,
     damaged = HollowSentinel.setHealth,
 }

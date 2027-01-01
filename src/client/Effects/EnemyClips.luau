@@ -419,6 +419,10 @@ local HELD: { [string]: Pose } = {
     SentinelKneel = {
         pitch = -26, drop = 0.5, head = -24, leftArm = 40, leftSpread = -8, rightArm = 70, rightSpread = 6, leftLeg = 46, rightLeg = -50, wrist = -30,
     },
+    -- Brought down: the bar lies on the floor and both arms hang.
+    SentinelDown = {
+        pitch = -44, drop = 1.1, head = -30, leftArm = 52, leftSpread = 16, rightArm = 38, rightSpread = 26, leftLeg = 62, rightLeg = -58, wrist = -60,
+    },
 }
 
 -- How an enemy enters a floor. `at` is in seconds since it appeared. The server leaves it alone for as long.
@@ -469,6 +473,9 @@ end
 
 for name, pose in BossClips.HELD do
     HELD[name] = pose
+end
+for name, entrance in BossClips.ENTRANCES do
+    ENTRANCES[name] = entrance
 end
 
 local function get(name: string): Clip?

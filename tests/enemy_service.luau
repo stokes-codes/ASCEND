@@ -1048,6 +1048,7 @@ test("a boss has a part of its health for every player and loses it with them", 
     end
     local a = boss(4)
     local id = a.service.GetSnapshots("room")[1].enemyId
+    a.run(a.now + 5.2)
     equal(a.service.Enemies.damage(id, one.maxHealth * 2), "Hit")
     -- Some bosses soften a blow, so only the share that is left can be compared.
     local left = a.service.GetSnapshots("room")[1].health / (one.maxHealth * 4)
@@ -1111,7 +1112,7 @@ test("a boss does not take a teammate's fall or return for a blow", function()
         local a = arena()
         a.combat.hasTargetActed = function() return true end
         a.service.SpawnEncounter("room", 50, 7, { strength = 2 })
-        a.run(a.now + 1)
+        a.run(a.now + 5.2)
         local boss = a.service.GetSnapshots("room")[1]
         a.service.Enemies.damage(boss.enemyId, boss.maxHealth * 0.5)
         local deadline = a.now + 120
@@ -1130,7 +1131,7 @@ end)
 test("a boss that was withdrawn comes back with the part of those who are there, and in the phase it had", function()
     local a = arena()
     a.service.SpawnEncounter("room", 50, 7, { strength = 2 })
-    a.run(a.now + 1)
+    a.run(a.now + 5.2)
     local boss = a.service.GetSnapshots("room")[1]
     a.service.Enemies.damage(boss.enemyId, boss.maxHealth * 0.5)
     local hurt = a.service.GetSnapshots("room")[1]

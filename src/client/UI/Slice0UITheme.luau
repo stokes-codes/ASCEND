@@ -281,6 +281,8 @@ end
 
 -- The boss bar under the floor's name, and where a short message goes while it is there.
 local BOSS_BAR_HEIGHT, BOSS_GAP = 24, 4
+-- The lowest of it is a thin bar of its own: how near the boss is to the floor.
+local POISE_HEIGHT = 4
 -- Floor, boss and messages do not scale. Reserve the largest Settings size
 -- so their positions stay stable when the player changes the HUD.
 local MAX_HUD_SCALE = 1.15
@@ -308,7 +310,7 @@ function Theme.skipAt(card: number, button: number, isAside: boolean): number
 	return if isAside then (button - card) / 2 else 0
 end
 
-function Theme.bossRows(width: number, height: number): { boss: LayoutRect, message: LayoutRect }
+function Theme.bossRows(width: number, height: number): { boss: LayoutRect, poise: LayoutRect, message: LayoutRect }
 	local hud = Theme.sanctuaryHud(width, height, MAX_HUD_SCALE)
 	local top = math.max(hud.enemies.y, hud.floor.y + hud.floor.h + 3)
 	if hud.enemies.x + hud.enemies.w + BOSS_GAP > hud.progress.x then
@@ -316,7 +318,8 @@ function Theme.bossRows(width: number, height: number): { boss: LayoutRect, mess
 	end
 	local message = hud.reject
 	return {
-		boss = { x = hud.enemies.x, y = top, w = hud.enemies.w, h = BOSS_BAR_HEIGHT },
+		boss = { x = hud.enemies.x, y = top, w = hud.enemies.w, h = BOSS_BAR_HEIGHT - POISE_HEIGHT - 1 },
+		poise = { x = hud.enemies.x, y = top + BOSS_BAR_HEIGHT - POISE_HEIGHT, w = hud.enemies.w, h = POISE_HEIGHT },
 		message = { x = message.x, y = math.max(message.y, top + BOSS_BAR_HEIGHT + BOSS_GAP), w = message.w, h = message.h },
 	}
 end

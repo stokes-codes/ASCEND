@@ -44,6 +44,8 @@ export type World = {
     drop: (enemyId: string, ring: Reach.Ring?) -> (),
     -- Where helpers of an encounter are about to come up. Replaces the marks before, so an empty list removes them.
     mark: (encounterId: string, archetypeId: string, marks: { Reach.Ring }) -> (),
+    -- What the screen says about a boss: how near it is to the floor (Poise, 0 to 1) and what it asks for (Trial).
+    show: ((enemyId: string, name: string, value: any) -> ())?,
     now: () -> number,
     getSpawnPoints: (encounterId: string, floor: number) -> { vector },
     spawnBody: (enemyId: string, archetypeId: string, position: vector) -> (),
@@ -104,6 +106,9 @@ type Senses = {
     others: { Reach.Person }?,
     hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
     summon: (enemyId: string, archetypeId: string, count: number) -> (),
+    -- How many others of its encounter live or are on their way, and how many players a boss stands against.
+    helpersOf: (enemyId: string) -> number,
+    strengthOf: (enemyId: string) -> number,
     -- Whether another enemy near this one misses at least half of that share, and giving every hurt one the share back.
     isHurt: (enemyId: string, radius: number, share: number) -> boolean,
     mend: (enemyId: string, radius: number, share: number) -> (),
@@ -514,6 +519,15 @@ local function new(world: World, hooks: Hooks, pressures: { [number]: Tuning.Pre
                 if encounter then
                     summon(encounter, archetypeId, count)
                 end
+            end,
+            helpersOf = function(enemyId: string): number
+                local encounter = encounterOf[enemyId]
+                local coming = if encounter then encounter.coming else nil
+                return if encounter then #encounter.enemies - 1 + (if coming then #coming.points else 0) else 0
+            end,
+            strengthOf = function(enemyId: string): number
+                local encounter = encounterOf[enemyId]
+                return if encounter then encounter.strength else 1
             end,
             isHurt = function(enemyId: string, radius: number, share: number): boolean
                 for _, enemy in hurtNear(enemyId, radius) do

@@ -136,6 +136,12 @@ local poses: { [PoseId]: Pose } = {
         armsGlow = false, chestGlow = 0.15, chestScale = 0.7, blend = 0.35,
     },
 
+    SentinelDown = {
+        lean = -42, drop = 2, armRaise = 0, armSpread = 0, legSpread = 30,
+        left = { raise = 40, spread = 20 }, right = { raise = 30, spread = 30 },
+        armsGlow = false, chestGlow = 1, chestScale = 1.5, blend = 0.12,
+    },
+
     -- One arm straight up.
     ShardlingSwipe = {
         lean = 14, drop = 0, armRaise = 0, armSpread = 0, legSpread = 8,

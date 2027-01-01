@@ -96,10 +96,17 @@ local function create(deps: Dependencies)
     choosing.ChoosePower = function(player: Player, powerId: string)
         return stack.choosePower(player, powerId) or power.ChoosePower(player, powerId)
     end
+    local startRun: (Player, string) -> any = if places then places.startRun :: any else stack.tower.BeginRun :: any
     local requests = {
         ChoosePower = event("ChoosePower"), StartRun = event("StartRun"),
         RequestRejected = event("RequestRejected"), power = choosing,
-        startRun = if places then places.startRun else stack.tower.BeginRun, publish = stack.combat.publish,
+        startRun = (function(player: Player, modeId: string): any
+            -- No way to play, only where the next climb begins.
+            if modeId == "Fresh" or modeId == "Checkpoint" then
+                return { ok = stack.startFresh(player, modeId == "Fresh").ok }
+            end
+            return startRun(player, modeId)
+        end) :: any, publish = stack.combat.publish,
     }
     local requestSnapshot = event("RequestSnapshot")
 

@@ -205,7 +205,7 @@ local function new()
         elseif isInHall() and player:GetAttribute("Practice") ~= true then
             -- In practice the attacks are down there.
             local reason = player:GetAttribute("HallWait")
-            shown.showHall(if type(reason) == "string" then reason else nil)
+            shown.showHall(if type(reason) == "string" then reason else nil, tonumber(player:GetAttribute("Checkpoint")), player:GetAttribute("StartsFresh") == true)
         else
             shown.hideLobby()
         end
@@ -336,6 +336,9 @@ local function new()
                     busyUntil = os.clock() + BUSY_SECONDS
                     send("Revive")
                     refresh()
+                end,
+                startFresh = function(isFresh)
+                    choose(if isFresh then "Fresh" else "Checkpoint")
                 end,
                 leave = function()
                     if run then

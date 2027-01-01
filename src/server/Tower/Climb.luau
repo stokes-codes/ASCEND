@@ -22,4 +22,9 @@ local function isMilestone(floor: number): boolean
     return MILESTONES[floor] == true
 end
 
-return table.freeze({ TOP = TOP, LEVEL_CAP = LEVEL_CAP, BUILT = BUILT, fightOf = fightOf, extraWaves = extraWaves, isMilestone = isMilestone })
+-- Those with a boss are checkpoints.
+local function isBoss(floor: number): boolean
+    return floor ~= 1 and isMilestone(floor)
+end
+
+return table.freeze({ TOP = TOP, LEVEL_CAP = LEVEL_CAP, BUILT = BUILT, fightOf = fightOf, extraWaves = extraWaves, isMilestone = isMilestone, isBoss = isBoss })

@@ -197,6 +197,10 @@ local function create(deps: Dependencies)
             if deps.onReturned then deps.onReturned(player) end
         end,
         onEnding = deps.onEnding, teams = teams,
+        onCheckpoint = if teams then function(player: Player, floor: number?, isFresh: boolean)
+            player:SetAttribute("Checkpoint", floor)
+            player:SetAttribute("StartsFresh", if isFresh then true else nil)
+        end else nil,
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
@@ -307,6 +311,7 @@ local function create(deps: Dependencies)
         isShopOpen = tower.isShopOpen,
         browse = tower.browse,
         floorOf = tower.floorOf,
+        startFresh = tower.startFresh,
         skillsOf = getSkills,
         -- For a player in a Limitless run. Nil for everybody else, and then the altar decides.
         choosePower = function(player: Player, powerId: string): Services.Result?

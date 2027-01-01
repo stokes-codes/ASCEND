@@ -5,6 +5,31 @@ local fan, circle, line, wave = Moves.fan, Moves.circle, Moves.line, Moves.wave
 local beam, echo, blink, grid, ring = Moves.beam, Moves.echo, Moves.blink, Moves.grid, Moves.ring
 local rain, eclipse, haven = Moves.rain, Moves.eclipse, Moves.haven
 
+-- As long as the scene that shows it (client/Effects/EnemyClips).
+local RISE = 5
+-- What each break asks for.
+local TRIALS: { [string]: { Moves.Trial } } = {
+    -- The furnace runs over. Ring after ring, each with its gap somewhere else, until it has burnt out.
+    Cinderlock = {
+        { word = "Endure", moves = { "ForgeEmbers", "ForgeEmbers", "ForgeEmbers" } },
+        { word = "Endure", moves = { "ForgeEmbers", "ForgeCrescent", "ForgeEmbers" } },
+    },
+    -- All of her are glass but one.
+    Glasscrown = {
+        { word = "Find", moves = { "MirrorShades", "MirrorShades", "MirrorShades" } },
+        { word = "Find", moves = { "MirrorShades", "MirrorEcho", "MirrorShades", "MirrorShades" } },
+    },
+    -- First those who still build for him, while he pulls the floor away under everybody. Then the floor alone.
+    Riftmason = {
+        { word = "Helpers", moves = { "RiftGrid" }, helpers = { kind = "PlumblineCaster", count = 2 }, seconds = 24 },
+        { word = "Endure", moves = { "RiftWell", "RiftGrid", "RiftCrumble", "RiftWell" } },
+    },
+    -- His last two knights, under falling swords. Then everything the tower has left, and one place to stand.
+    Uncrowned = {
+        { word = "Helpers", moves = { "CrownBlades" }, helpers = { kind = "CrownlessScout", count = 2 }, seconds = 24 },
+        { word = "Endure", moves = { "CrownEclipse", "CrownJudgment" } },
+    },
+}
 local shades: any = blink("MirrorShades", 0.9, 34, 9, "MirrorReap", 14)
 shades.shades, shades.from, shades.opens, shades.recover = 3, 2, 1.6, 2.4
 shades.minRange = 0
@@ -17,6 +42,8 @@ local bosses: { [string]: Moves.Info } = {
     Cinderlock = {
         prefix = "Forge", maxHealth = 900, moveSpeed = 10, idle = { min = 0.7, max = 1.1 }, recover = 0.9, staggers = false,
         armor = 0.7, phases = { 0.66, 0.33 }, breaks = 1.8, pace = 0.75,
+        rise = RISE, poise = 5, down = 3.5,
+        trials = TRIALS.Cinderlock,
         moves = {
             fan("ForgeCrescent", 0.85, 13, 150, 20, { follow = "ForgeBackhand" }),
             fan("ForgeBackhand", 0.6, 13, 110, 16, { follows = true, from = 2 }),
@@ -31,6 +58,8 @@ local bosses: { [string]: Moves.Info } = {
     Glasscrown = {
         prefix = "Mirror", maxHealth = 850, moveSpeed = 12, idle = { min = 0.6, max = 1.0 }, recover = 0.8, staggers = false,
         armor = 0.75, phases = { 0.68, 0.34 }, breaks = 1.8, pace = 0.75,
+        rise = RISE, poise = 5, down = 3.5,
+        trials = TRIALS.Glasscrown,
         moves = {
             fan("MirrorSweep", 0.75, 14, 120, 18),
             line("MirrorThrust", 0.8, 10, 24, 0.32, 20, 5, { hitRadius = 2.5 }),
@@ -47,6 +76,8 @@ local bosses: { [string]: Moves.Info } = {
     Riftmason = {
         prefix = "Rift", maxHealth = 900, moveSpeed = 10, idle = { min = 0.6, max = 1.0 }, recover = 0.85, staggers = false,
         armor = 0.75, phases = { 0.68, 0.34 }, breaks = 1.8, pace = 0.75,
+        rise = RISE, poise = 5, down = 3.5,
+        trials = TRIALS.Riftmason,
         moves = {
             fan("RiftSwing", 0.8, 13, 130, 20),
             circle("RiftMaul", 1.2, 12, 32, 9, { recover = 2.2, opens = 1.6 }),
@@ -63,6 +94,8 @@ local bosses: { [string]: Moves.Info } = {
     Uncrowned = {
         prefix = "Crown", maxHealth = 1100, moveSpeed = 12, idle = { min = 0.55, max = 0.95 }, recover = 0.8, staggers = false,
         armor = 0.75, phases = { 0.7, 0.36 }, breaks = 2, pace = 0.75,
+        rise = RISE, poise = 6, down = 3.5,
+        trials = TRIALS.Uncrowned,
         moves = {
             fan("CrownCut", 0.8, 14, 130, 20, { follow = "CrownReturn" }),
             fan("CrownReturn", 0.55, 14, 120, 18, { follows = true, follow = "CrownFall" }),

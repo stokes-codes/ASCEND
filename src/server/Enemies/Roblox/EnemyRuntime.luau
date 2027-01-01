@@ -388,6 +388,12 @@ local function create(hooks: Hooks): Runtime
                     else {})
             end
         end,
+        show = function(enemyId: string, name: string, value: any)
+            local actor = actors[enemyId]
+            if actor then
+                actor.body.model:SetAttribute(name, value)
+            end
+        end,
         order = function(enemyId: string, order: number)
             local actor = actors[enemyId]
             if actor then

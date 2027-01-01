@@ -87,6 +87,9 @@ export type Dependencies = {
     -- The answer after the last floor of the whole tower. Without it that floor ends like the last of any shorter run.
     onEnding: ((player: Player, choice: string) -> ())?,
     teams: Teams?,
+    -- Where the player's next run begins, for the screen, and whether they want to begin at the bottom all the same. Nil
+    -- without a checkpoint. Without this there are none, and every run begins on the first floor.
+    onCheckpoint: ((player: Player, floor: number?, isFresh: boolean) -> ())?,
 }
 -- Outlives the run, so neither Skip, a new run nor leaving can lose it. Only a server shutdown can.
 type Reward = {
@@ -184,12 +187,46 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     local revisions: { [Player]: number } = {}
     -- Floors whose gate a player has been through, until they leave the server. The timer takes them up from there.
     local climbed: { [Player]: { [number]: boolean } } = {}
+    -- The boss a player stood in front of last, or the floor after one that they beat, and who begins at the bottom all the
+    -- same. Until they leave the server: nothing of it is saved.
+    local checkpoints: { [Player]: number } = {}
+    local fresh: { [Player]: boolean } = {}
     -- Rewards that are not granted yet, oldest first.
     local owed: { Reward } = {}
 
     -- Won, this floor asks whether to go home or to stay. There is nothing above it.
     local function asksForEnding(run: Run): boolean
         return deps.onEnding ~= nil and run.floor >= Climb.TOP
+    end
+
+    local function tellCheckpoint(player: Player)
+        if deps.onCheckpoint then
+            deps.onCheckpoint(player, checkpoints[player], fresh[player] == true)
+        end
+    end
+    -- It only ever goes up.
+    local function reach(player: Player, floor: number)
+        if deps.onCheckpoint and floor > (checkpoints[player] or 0) then
+            checkpoints[player], fresh[player] = floor, nil
+            tellCheckpoint(player)
+        end
+    end
+    -- A beaten boss stays beaten. Whoever beat the last one begins a new climb.
+    local function pastBoss(player: Player, floor: number)
+        if floor < top then
+            reach(player, floor + 1)
+        elseif checkpoints[player] then
+            checkpoints[player], fresh[player] = nil, nil
+            tellCheckpoint(player)
+        end
+    end
+    -- A team begins where all of them have been.
+    local function firstFor(players: { Player }): number
+        local lowest = math.huge
+        for _, player in players do
+            lowest = math.min(lowest, if fresh[player] then 0 else checkpoints[player] or 0)
+        end
+        return math.max(if lowest == math.huge then 0 else lowest, firstFloor or Tuning.firstFloor)
     end
 
     local function memberOf(player: Player): (Run?, Member?)
@@ -304,6 +341,9 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 }
                 member.reward = reward
                 table.insert(owed, reward)
+                if Climb.isBoss(run.floor) then
+                    pastBoss(member.player, run.floor)
+                end
             end
         end
         if isHeld then
@@ -450,6 +490,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         for _, member in table.clone(run.members) do
             if not table.find(inside, member) then
                 setState(member, "Down")
+            elseif Climb.isBoss(floor) then
+                reach(member.player, floor)
             end
         end
         return result, moved
@@ -607,7 +649,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
     end
 
     local function start(players: { Player }): Result
-        local floor = firstFloor or Tuning.firstFloor
+        local floor = firstFor(players)
         local id = world.newRunId()
         local encounterId = `{id}:{assert(Tuning.floorAt(floor), "no such floor").encounter}`
         local run: Run = {
@@ -670,7 +712,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             return if deps.gather then deps.gather(players) else start(players)
         end,
     })
-    -- Begins a run on the first floor for players who are ready. For the hall.
+    -- Begins a run for players who are ready, at the bottom or at their checkpoint. For the hall.
     service.Start = start
 
     -- "Solo" starts at once. "Duo", "Trio" and "Squad" wait in the Sanctuary until enough players chose the same, and
@@ -881,7 +923,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         gathering.Leave(player)
         local run, member = memberOf(player)
         revisions[player] = nil
-        climbed[player] = nil
+        climbed[player], checkpoints[player], fresh[player] = nil, nil, nil
         if not run or not member then
             return
         end
@@ -941,6 +983,26 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             end
         end
         return run.shopsUntil
+    end
+
+    function service.CheckpointOf(player: Player): number?
+        return checkpoints[player]
+    end
+
+    -- For whoever wants to climb from the bottom again. The checkpoint stays. `isFresh` comes from the client.
+    function service.StartFresh(player: Player, isFresh: any): Result
+        if type(isFresh) ~= "boolean" then
+            return fail("Invalid")
+        elseif not checkpoints[player] then
+            return fail("WrongPhase")
+        end
+        if isFresh == true then
+            fresh[player] = true
+        else
+            fresh[player] = nil
+        end
+        tellCheckpoint(player)
+        return { ok = true }
     end
 
     function service.FloorOf(player: Player): number?

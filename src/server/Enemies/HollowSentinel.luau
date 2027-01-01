@@ -8,7 +8,7 @@ local Tuning = require("./FutureTuning").HollowSentinel
 export type Pose = { position: vector, facing: vector }
 export type AttackId = "SentinelCleave" | "SentinelPulse" | "SentinelGlyph" | "SentinelRush"
 export type TellId = AttackId | "SentinelRecover"
-export type PoseId = TellId | "Idle" | "SentinelRise" | "SentinelKneel"
+export type PoseId = TellId | "Idle" | "SentinelRise" | "SentinelKneel" | "SentinelDown"
 export type Body = {
     isPathClear: (from: vector, to: vector) -> boolean,
     chase: (enemyId: string, position: vector, speed: number) -> (),
@@ -20,6 +20,8 @@ export type Body = {
     ring: (enemyId: string, ring: Reach.Ring?) -> (),
     -- Shows an attack go off around a point. For the eye only.
     burst: (enemyId: string, center: vector, radius: number) -> (),
+    -- What only the screen needs: how near it is to the floor, and what it asks for.
+    show: ((enemyId: string, name: string, value: any) -> ())?,
 }
 export type Senses = {
     body: Body,
@@ -35,11 +37,18 @@ export type Senses = {
     hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
     -- Asks for helpers. They come up after their marks, and only as far as there is room for them.
     summon: (enemyId: string, archetypeId: string, count: number) -> (),
+    -- How many of them live or are on their way, and how many players it stands against.
+    helpersOf: ((enemyId: string) -> number)?,
+    strengthOf: ((enemyId: string) -> number)?,
 }
 -- While it gets up it turns only for a player who is somewhere else entirely, as after coming through the gate.
 local TURNS_BELOW = 0.5
+-- Two parries count as one when they are nearer than this, and every tenth of its health counts like one.
+local PARRY_SPACE, BLOWS = 0.4, 10
+-- Helpers need this long to be there at all.
+local HELPERS_COME = 1.5
 
-type Stage = "Rising" | "Waiting" | "Hunting" | "Warning" | "Rushing" | "Recover" | "Kneel"
+type Stage = "Rising" | "Waiting" | "Hunting" | "Warning" | "Rushing" | "Recover" | "Kneel" | "Down"
 export type Sentinel = {
     id: string,
     -- 1 to 3. `duePhase` is the phase its health calls for, reached one kneel at a time.
@@ -54,6 +63,9 @@ export type Sentinel = {
     -- Where the rush was on the last step, and whom it already hit.
     sweepFrom: vector?,
     rushMet: { [any]: boolean },
+    -- As in Fighter: counted in parries.
+    poise: number, poiseShown: number, poiseAt: number, share: number,
+    shieldedUntil: number?,
 }
 
 local function new(id: string, senses: Senses, now: number): Sentinel
@@ -70,7 +82,19 @@ local function new(id: string, senses: Senses, now: number): Sentinel
         burstsAt = nil,
         sweepFrom = nil,
         rushMet = {},
+        poise = 0, poiseShown = -1, poiseAt = now, share = 1,
+        shieldedUntil = nil,
     }
+end
+
+local function stands(sentinel: Sentinel): boolean
+    return sentinel.stage ~= "Rising" and sentinel.stage ~= "Kneel" and sentinel.stage ~= "Down" and sentinel.duePhase <= sentinel.phase
+end
+
+local function show(sentinel: Sentinel, senses: Senses, name: string, value: any)
+    if senses.body.show then
+        senses.body.show(sentinel.id, name, value)
+    end
 end
 
 -- Call after every hit it takes. A phase never goes back down.
@@ -78,6 +102,11 @@ local function setHealth(sentinel: Sentinel, health: number)
     local share = health / Tuning.maxHealth
     local phase = if share <= Tuning.phaseAt[2] then 3 elseif share <= Tuning.phaseAt[1] then 2 else 1
     sentinel.duePhase = math.max(sentinel.duePhase, phase)
+    -- One blow never counts for more than a parry.
+    if stands(sentinel) then
+        sentinel.poise += math.clamp((sentinel.share - share) * BLOWS, 0, 1)
+    end
+    sentinel.share = share
 end
 
 local function phase(sentinel: Sentinel): number
@@ -85,30 +114,75 @@ local function phase(sentinel: Sentinel): number
 end
 
 -- The share of a hit that gets through. It takes nothing while it gets up, nor from the moment a kneel is due until the
--- kneel ends.
+-- kneel ends. On the floor it takes more.
 local function damageTaken(sentinel: Sentinel): number
+    if sentinel.stage == "Down" and sentinel.duePhase <= sentinel.phase then
+        return Tuning.downShare
+    end
     return if sentinel.stage == "Rising" or sentinel.stage == "Kneel" or sentinel.duePhase > sentinel.phase then 0 else 1
 end
 
--- Provisional: the docs do not say what a Parry does to it, so it is negated without a stagger, like a Warden hit.
-local function stagger(): boolean
+-- One parry never stops it, but so many bring it down.
+local function stagger(sentinel: Sentinel, _body: any, _seconds: number, now: number): boolean
+    if stands(sentinel) and now >= sentinel.poiseAt then
+        sentinel.poise += 1
+        sentinel.poiseAt = now + PARRY_SPACE
+    end
     return false
+end
+
+local function poiseNeeded(sentinel: Sentinel, senses: Senses): number
+    return Tuning.poise * (if senses.strengthOf then senses.strengthOf(sentinel.id) else 1)
+end
+
+-- Stops whatever it did.
+local function drop(sentinel: Sentinel, senses: Senses)
+    senses.body.halt(sentinel.id)
+    sentinel.attack = nil
+    if sentinel.glyph then
+        senses.body.ring(sentinel.id, nil)
+    end
+    sentinel.glyph, sentinel.burstsAt = nil, nil
+    sentinel.sweepFrom = nil
+end
+
+local function fall(sentinel: Sentinel, senses: Senses, now: number)
+    drop(sentinel, senses)
+    sentinel.poise = 0
+    show(sentinel, senses, "Poise", 0)
+    sentinel.stage = "Down"
+    sentinel.stageEndsAt = now + Tuning.down
+    senses.body.pose(sentinel.id, "SentinelDown")
 end
 
 local function kneel(sentinel: Sentinel, senses: Senses, now: number)
     local body = senses.body
-    body.halt(sentinel.id)
+    drop(sentinel, senses)
     sentinel.phase += 1
     sentinel.stage = "Kneel"
     sentinel.stageEndsAt = now + Tuning.kneel
-    sentinel.attack = nil
-    if sentinel.glyph then
-        body.ring(sentinel.id, nil)
-    end
-    sentinel.glyph, sentinel.burstsAt = nil, nil
-    sentinel.sweepFrom = nil
+    sentinel.shieldedUntil = now + Tuning.shielded
     body.pose(sentinel.id, "SentinelKneel")
     senses.summon(sentinel.id, Tuning.Summon.kind, Tuning.Summon.count)
+    show(sentinel, senses, "Trial", "Helpers")
+end
+
+-- Its shardlings hold it together: as long as they live it stays down there and nothing hurts it.
+local function endKneel(sentinel: Sentinel, senses: Senses, now: number): boolean
+    local till = sentinel.shieldedUntil
+    if not till or not senses.helpersOf then
+        return false
+    end
+    local isBroken = now >= till - Tuning.shielded + HELPERS_COME and senses.helpersOf(sentinel.id) == 0
+    if not isBroken and now < till then
+        return true
+    end
+    sentinel.shieldedUntil = nil
+    show(sentinel, senses, "Trial", nil)
+    if isBroken then
+        fall(sentinel, senses, now)
+    end
+    return isBroken
 end
 
 -- Attacks that reach the player from here. The same one never comes twice in a row while there is another.
@@ -273,6 +347,13 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     if sentinel.duePhase > sentinel.phase and sentinel.stage ~= "Kneel" then
         kneel(sentinel, senses, now)
         return
+    elseif stands(sentinel) and sentinel.poise >= poiseNeeded(sentinel, senses) then
+        fall(sentinel, senses, now)
+        return
+    end
+    if sentinel.poise ~= sentinel.poiseShown then
+        sentinel.poiseShown = sentinel.poise
+        show(sentinel, senses, "Poise", math.min(sentinel.poise / poiseNeeded(sentinel, senses), 1))
     end
     local people = Reach.everybody(senses)
     local isDue = now >= sentinel.stageEndsAt
@@ -294,7 +375,7 @@ local function step(sentinel: Sentinel, senses: Senses, pose: Pose, now: number)
     if isDue then
         if sentinel.stage == "Kneel" and sentinel.duePhase > sentinel.phase then
             kneel(sentinel, senses, now)
-        else
+        elseif sentinel.stage ~= "Kneel" or not endKneel(sentinel, senses, now) then
             advance(sentinel, senses, pose, now)
         end
     end
