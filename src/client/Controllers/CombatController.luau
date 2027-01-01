@@ -23,6 +23,7 @@ local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
 local DefeatMotion = require(script.Parent.Parent.Effects.DefeatMotion)
 local FinalBlow = require(script.Parent.Parent.Effects.FinalBlow)
 local LockedSkillPose = require(script.Parent.Parent.Effects.LockedSkillPose)
+local MotionMath = require(script.Parent.Parent.Effects.MotionMath)
 local MoveShow = require(script.Parent.Parent.Effects.MoveShow)
 local PlayerClips = require(script.Parent.Parent.Effects.PlayerClips)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
@@ -30,6 +31,7 @@ local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
 local ScreenEffects = require(script.Parent.Parent.Effects.ScreenEffects)
 local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
+local StrikeClips = require(script.Parent.Parent.Effects.StrikeClips)
 local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
@@ -210,6 +212,10 @@ function CombatController.new(): Controller
     }
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
+    -- How the joints stood when one attack took over from another, and when that was.
+    local carried: { [Instance]: CFrame }, carriedAt = {}, -math.huge
+    -- 1 for somebody who stands, 0 for somebody who walks. The legs of an attack go with it.
+    local standing = 1
     local wallParams = RaycastParams.new()
     wallParams.FilterType = Enum.RaycastFilterType.Exclude
     wallParams.RespectCanCollide = true
@@ -310,6 +316,13 @@ function CombatController.new(): Controller
     end
 
     local function play(name: string, seconds: number, holds: boolean?)
+        if playing then
+            table.clear(carried)
+            carriedAt = os.clock()
+            for joint, layer in layers do
+                carried[joint] = layer.written
+            end
+        end
         playing = { name = name, startedAt = os.clock(), seconds = seconds, holds = holds == true }
     end
 
@@ -367,6 +380,7 @@ function CombatController.new(): Controller
     local function writePose(
         character: Model, moved: { [string]: any }, limbs: { [string]: any }?, sink: number, pose: { [string]: any }, weight: number
     )
+        local blend = MotionMath.blend(os.clock() - carriedAt)
         for _, joint in poseJoints(character) do
             local motor = joint :: any
             local layer = layers[joint]
@@ -374,7 +388,8 @@ function CombatController.new(): Controller
             local animated: CFrame = motor.Transform
             -- A joint that no animation moved this frame still holds what was written last. Adding to that would pile up.
             local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
-            if not added and not target then
+            local before = if blend < 1 then carried[joint] else nil
+            if not added and not target and not before then
                 -- An arm or leg that a win has let go of.
                 if layer then
                     motor.Transform = base
@@ -385,10 +400,13 @@ function CombatController.new(): Controller
             local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
             if target then
                 -- Unlocked CombatPose joints have no roll, so this stays 0 and keeps Basic, Skill1, Dodge, Block and Parry unchanged.
-                result = result:Lerp(turned(target.pitch, target.yaw, target.roll or 0), weight)
+                result = result:Lerp(turned(target.pitch, target.yaw, target.roll or 0), weight * (target.share or 1))
             end
             if sink > 0 and joint.Name == "Root" then
                 result = CFrame.new(0, -sink, 0) * result
+            end
+            if before then
+                result = before:Lerp(result, blend)
             end
             motor.Transform = result
             if layer then
@@ -437,19 +455,19 @@ function CombatController.new(): Controller
             local attack = Timing.Basic.combo[index]
             local seconds = attack.windup + attack.active + FOLLOW_THROUGH
             face(aim, seconds)
-            play("Basic" .. index, seconds)
+            play(StrikeClips.pick("Basic" .. index, body.character:FindFirstChild("ASCENDSword") ~= nil), seconds)
             CombatEffects.swing(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active, index == 2)
             if index == 3 then
                 CombatEffects.slam(root, aim, attack.reach, attack.arcDegrees, attack.windup)
             end
         elseif id == "Skill1" and gate.skills.Skill1 and powerId ~= "Flame" then
-            -- Volt Dash and Frost Bolt borrow a pose and bring their own picture.
             local skill = Skills.get(powerId, "Skill1") :: Skills.Skill
             local dashing = skill.dash
+            local name = tostring(powerId) .. "Skill1"
             local seconds = if dashing then dashing.duration else skill.windup + 0.1 + FOLLOW_THROUGH
             face(aim, seconds)
-            play(if dashing then "Dodge" else "Skill1", seconds)
-            stopSkill[id] = SkillEffects.play(tostring(powerId) .. "Skill1", body.character, root, aim, getTargets(), function()
+            play(name, seconds)
+            stopSkill[id] = SkillEffects.play(name, body.character, root, aim, getTargets(), function()
                 return if dashing then aim else aimAlongCamera(body)
             end)
             if dashing then
@@ -773,8 +791,10 @@ function CombatController.new(): Controller
             humanoid.AutoRotate = true
         end
 
+        local isStanding = humanoid.MoveDirection.Magnitude < 0.1 and humanoid.FloorMaterial ~= Enum.Material.Air
+        standing = MotionMath.approach(standing, if isStanding then 1 else 0, deltaTime * 8)
         local action = playing
-        local pose: { [string]: any }, weight, dodging = {}, 0, nil :: number?
+        local pose: { [string]: any }, weight, sink, dodging = {}, 0, 0, nil :: number?
         local reduced = GuiService.ReducedMotionEnabled
         local lockedPlaying = false
         if action then
@@ -793,6 +813,9 @@ function CombatController.new(): Controller
                 else
                     pose, weight = LockedSkillPose.sample(action.name, progress, reduced, false)
                 end
+            elseif StrikeClips.owns(action.name) then
+                pose, weight, sink = StrikeClips.sample(action.name, progress, reduced, MotionMath.smooth(standing))
+                sink *= weight
             else
                 pose, weight = CombatPose.sample(action.name, progress)
             end
@@ -811,6 +834,7 @@ function CombatController.new(): Controller
         motionInput.busy = actionName == "Dodge"
             or actionName == "Skill1"
             or string.sub(actionName, 1, 5) == "Basic"
+            or StrikeClips.owns(actionName)
             or lockedPlaying
         motionInput.stunned = stunned
         motionInput.dead = snapshotHealth <= 0 or humanoid.Health <= 0
@@ -829,7 +853,7 @@ function CombatController.new(): Controller
                 layered.roll += joint.roll
             end
         end
-        writePose(body.character, moved, limbs, drop * humanoid.HipHeight, pose, weight)
+        writePose(body.character, moved, limbs, math.max(drop, sink) * humanoid.HipHeight, pose, weight)
     end
 
     -- The attacks that are open: by level, or in a Limitless run by the waves.

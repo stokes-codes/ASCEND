@@ -629,10 +629,10 @@ test("combat poses only name cached joints", function()
 end)
 
 test("the joint cache is complete only when every joint has arrived", function()
-    equal(PoseJoints.count, 13)
+    equal(PoseJoints.count, 14)
     for _, joint in {
         "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow",
-        "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle",
+        "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "RightWrist",
     } do
         equal(PoseJoints.wanted(joint), true, joint)
     end

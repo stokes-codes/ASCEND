@@ -11,8 +11,10 @@ local Timing = require(script.Parent.Parent.Combat.Timing)
 local CombatEffects = require(script.Parent.CombatEffects)
 local CombatPose = require(script.Parent.CombatPose)
 local LockedSkillPose = require(script.Parent.LockedSkillPose)
+local MotionMath = require(script.Parent.MotionMath)
 local OthersMoves = require(script.Parent.OthersMoves)
 local SkillEffects = require(script.Parent.SkillEffects)
+local StrikeClips = require(script.Parent.StrikeClips)
 local ASCEND = game:GetService("ReplicatedStorage").ASCEND
 local Moves = require(ASCEND.Moves)
 local Skills = require(ASCEND.Skills)
@@ -23,6 +25,8 @@ type Pose = {
     name: string, startedAt: number, seconds: number, holds: boolean, joints: { Instance },
     -- The normal animation under each joint, and what was written over it.
     layers: { [Instance]: { base: CFrame, written: CFrame } },
+    -- How the joints stood in the move before this one.
+    carried: { [Instance]: CFrame },
 }
 local poses: { [Model]: Pose } = {}
 
@@ -64,29 +68,56 @@ local function step()
         if pose.holds then
             progress = math.min(progress, 0.5)
         end
-        local angles: { [string]: any }, weight = {}, 0
+        local angles: { [string]: any }, weight, sink = {}, 0, 0
         if LockedSkillPose.owns(pose.name) then
             angles, weight = LockedSkillPose.sample(pose.name, progress, reduced, false)
+        elseif StrikeClips.owns(pose.name) then
+            -- How somebody else holds the movement keys is not known, but how fast they go is.
+            local root = humanoid.RootPart
+            local speed = if root then (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude else 0
+            angles, weight, sink = StrikeClips.sample(pose.name, progress, reduced, 1 - MotionMath.smooth((speed - 1) / 5))
+            sink *= weight * humanoid.HipHeight
         else
             angles, weight = CombatPose.sample(pose.name, progress)
         end
+        local blend = MotionMath.blend(now - pose.startedAt)
         for _, joint in pose.joints do
             local target: any = angles[joint.Name]
-            if target then
+            local before = if blend < 1 then pose.carried[joint] else nil
+            if target or before then
                 local base = baseOf(pose, joint)
-                local turned = CFrame.Angles(0, math.rad(target.yaw), 0) * CFrame.Angles(math.rad(target.pitch), 0, math.rad(target.roll or 0))
-                local written = base:Lerp(turned, weight);
+                local written = base
+                if target then
+                    local turned = CFrame.Angles(0, math.rad(target.yaw), 0) * CFrame.Angles(math.rad(target.pitch), 0, math.rad(target.roll or 0))
+                    written = base:Lerp(turned, weight * (target.share or 1))
+                end
+                if sink > 0 and joint.Name == "Root" then
+                    written = CFrame.new(0, -sink, 0) * written
+                end
+                if before then
+                    written = before:Lerp(written, blend)
+                end;
                 (joint :: any).Transform = written
                 pose.layers[joint] = { base = base, written = written }
+            elseif pose.layers[joint] then
+                -- Only the move before this one held it.
+                (joint :: any).Transform = baseOf(pose, joint)
+                pose.layers[joint] = nil
             end
         end
     end
 end
 
 local function play(character: Model, name: string, seconds: number, holds: boolean?)
+    local old, carried: { [Instance]: CFrame } = poses[character], {}
+    if old then
+        for joint, layer in old.layers do
+            carried[joint] = layer.written
+        end
+    end
     letGo(character)
     poses[character] = {
-        name = name, startedAt = os.clock(), seconds = seconds, holds = holds == true, joints = findJoints(character), layers = {},
+        name = name, startedAt = os.clock(), seconds = seconds, holds = holds == true, joints = findJoints(character), layers = {}, carried = carried,
     }
 end
 
@@ -114,7 +145,7 @@ local function show(character: Model, move: OthersMoves.Move): (ended: boolean) 
     local swing = if hit then Timing.Basic.combo[hit] else nil
     local power, slot = string.match(name, "^(%a-)(Skill%d)$")
     if swing then
-        play(character, name, swing.windup + swing.active + FOLLOW_THROUGH)
+        play(character, StrikeClips.pick(name, character:FindFirstChild("ASCENDSword") ~= nil), swing.windup + swing.active + FOLLOW_THROUGH)
         CombatEffects.swing(root, aim, swing.reach, swing.arcDegrees, swing.windup, swing.active, hit == 2)
         if hit == 3 then
             CombatEffects.slam(root, aim, swing.reach, swing.arcDegrees, swing.windup)
@@ -142,7 +173,7 @@ local function show(character: Model, move: OthersMoves.Move): (ended: boolean) 
         local skill = Skills.get(power, "Skill1")
         if skill then
             local dash = skill.dash
-            play(character, if dash then "Dodge" else "Skill1", if dash then dash.duration else skill.windup + 0.1 + FOLLOW_THROUGH)
+            play(character, name, if dash then dash.duration else skill.windup + 0.1 + FOLLOW_THROUGH)
             SkillEffects.play(name, character, root, aim, findTargets())
         end
     elseif LockedSkillPose.owns(name) then

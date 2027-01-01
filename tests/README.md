@@ -36,6 +36,7 @@ luau tests/first_run.luau
 luau tests/climb.luau
 luau tests/room_mix.luau
 luau tests/room_plans.luau
+luau tests/strike_clips.luau
 luau tests/random_fights.luau
 luau tests/random_server.luau
 luau tests/random_waves.luau
@@ -124,7 +125,7 @@ luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/LimbRig.luau tests/limb_rig.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau src/client/Effects/ScreenLook.luau tests/screen_look.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
+luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/LimbRig.luau src/client/Effects/StrikeClips.luau tests/strike_clips.luau tests/limb_rig.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau src/client/Effects/ScreenLook.luau tests/screen_look.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
 luau-analyze src/server/Enemies/Moves.luau src/server/Enemies/ShatteredTuning.luau src/server/Enemies/FallenTuning.luau tests/realm_mechanics.luau tests/realm_support.luau tests/realm_tells.luau tests/realm_waves.luau src/server/Enemies/RealmWaves.luau src/client/Effects/ShatteredClips.luau src/client/Effects/FallenClips.luau src/server/Enemies/ShatteredBodies.luau src/server/Enemies/FallenBodies.luau src/server/Enemies/ShatteredPoses.luau src/server/Enemies/FallenPoses.luau src/server/Enemies/CrimsonTuning.luau src/server/Enemies/CrimsonBodies.luau src/server/Enemies/CrimsonPoses.luau src/client/Effects/CrimsonClips.luau src/server/Enemies/DepthsPoses.luau src/client/Effects/DepthsClips.luau src/server/Enemies/DepthsBodies.luau tests/depths_bodies.luau src/server/Enemies/Fighter.luau src/server/Enemies/DepthsTuning.luau tests/fighter.luau tests/mending.luau src/server/Enemies/WaveMix.luau tests/wave_mix.luau src/client/Art/RoomDress.luau src/client/Art/RoomArrival.luau tests/room_dress.luau src/client/Art/RoomCamera.luau tests/room_camera.luau

@@ -51,35 +51,6 @@ local function clearPose(target: Pose)
     end
 end
 
--- The turning speed at a beat. It flows through when the joint keeps going the same way and rests when it turns back,
--- so a limb never stops halfway and never swings past an authored beat.
-local function flow(before: number, at: number, after: number, spanBefore: number, spanAfter: number): number
-    local a, b = (at - before) / spanBefore, (after - at) / spanAfter
-    if a * b <= 0 then
-        return 0
-    end
-    local weightA, weightB = 2 * spanAfter + spanBefore, spanAfter + 2 * spanBefore
-    return (weightA + weightB) / (weightA / a + weightB / b)
-end
-
--- One smooth curve through every beat of one axis. `index` is the beat the segment ends on.
-local function along(keys: { Key }, index: number, joint: string, axis: string, part: number): number
-    local from, to = keys[index - 1], keys[index]
-    local a, b = (from.pose[joint] :: any)[axis] :: number, (to.pose[joint] :: any)[axis] :: number
-    local span = to.at - from.at
-    local speedA, speedB = 0, 0
-    local before, after = keys[index - 2], keys[index + 1]
-    if before then
-        speedA = flow((before.pose[joint] :: any)[axis], a, b, from.at - before.at, span)
-    end
-    if after then
-        speedB = flow(a, b, (after.pose[joint] :: any)[axis], span, after.at - to.at)
-    end
-    local t = math.clamp((part - from.at) / span, 0, 1)
-    local t2, t3 = t * t, t * t * t
-    return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * span * speedA + (3 * t2 - 2 * t3) * b + (t3 - t2) * span * speedB
-end
-
 -- Rest, then the authored beats, then rest again so the clip hands the body back.
 local function clip(seconds: number, keys: { Key }): Clip
     return { seconds = seconds, keys = keys }
@@ -436,9 +407,9 @@ local function sample(name: string, progress: number, reduced: boolean?, suppres
         end
         writeJoint(
             scratch[name],
-            along(keys, index, name, "pitch", moment) * scale,
-            along(keys, index, name, "yaw", moment) * scale,
-            along(keys, index, name, "roll", moment) * scale
+            MotionMath.along(keys, index, name, "pitch", moment) * scale,
+            MotionMath.along(keys, index, name, "yaw", moment) * scale,
+            MotionMath.along(keys, index, name, "roll", moment) * scale
         )
     end
     return scratch, weight
