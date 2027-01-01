@@ -340,6 +340,7 @@ test("a shield comes straight and stays in front of the player", function()
         a.run(0.03)
         for id, body in a.bodies do
             check(body.goal == nil or vector.magnitude(body.goal - a.target) < 0.01, `{id} heads for {body.goal}`)
+            check(vector.magnitude(body.at - a.target) > 5, `{id} walks into the player while it waits`)
         end
     end
 end)
@@ -362,6 +363,70 @@ test("who waits for its turn walks around the player, and keeps its distance", f
     end
     local still, moving = walks(0), walks(1)
     check(moving > still + 15, `{moving} studs walked, {still} without`)
+end)
+
+test("on the way in the first goes right, the second left and the third straight", function()
+    local a = band({ "SootCleaver", "SootCleaver", "SootCleaver" }, 1)
+    a.run(1.5)
+    local sides: { number } = {}
+    for index = 1, 3 do
+        local body = a.bodies[`run1:{index}`]
+        local way = vector.normalize(a.target - body.at)
+        local off = body.goal - a.target
+        check(math.abs(vector.dot(off, way)) < 0.6, "beside the player, not behind or before")
+        table.insert(sides, math.round(off.z * way.x - off.x * way.z))
+    end
+    table.sort(sides)
+    check(sides[1] == -10 and sides[2] == 0 and sides[3] == 10, table.concat(sides, ", "))
+    -- Close by there is no detour left.
+    local near = band({ "SootCleaver" }, 1)
+    near.run(1)
+    for _ = 1, 20 do
+        near.bodies["run1:1"].at = vector.create(0, 3, -9.5)
+        near.run(FRAME)
+    end
+    local wide = math.abs(near.bodies["run1:1"].goal.x)
+    check(wide > 6 and wide < 8, `{wide} studs aside from 9.5 away`)
+end)
+
+test("in the pause after an attack it walks around a player who is near, and only then", function()
+    local function walked(far: number, craft: number): number
+        local a = band({ "SootCleaver" }, craft)
+        local way = 0
+        for _ = 1, 4 do
+            local before = #a.tells
+            check(a.run(20, function() return #a.tells > before end), "attacks")
+            -- The warning and the time it lies open.
+            a.run(a.tells[#a.tells].duration + 0.9 + 0.05)
+            local body = a.bodies["run1:1"]
+            a.target = body.at + vector.create(far, 0, 0)
+            local at = body.at
+            a.run(0.3)
+            way += vector.magnitude(body.at - at)
+            local now = vector.magnitude(vector.create(body.at.x - a.target.x, 0, body.at.z - a.target.z))
+            check(math.abs(now - far) < 1, `{now} studs away, {far} before`)
+            a.target = body.at + vector.create(7, 0, 0)
+        end
+        return way
+    end
+    check(walked(8, 1) > 5, "stands still beside the player")
+    check(walked(8, 0) == 0, "moves without craft")
+    check(walked(25, 1) < 1, "circles somebody far away")
+end)
+
+test("the one that waits walks away from its partner, on either side", function()
+    for _, x in { -3, 3 } do
+        local a = band({ "SootCleaver", "SootCleaver" }, 1)
+        a.target = vector.create(40, 3, 40)
+        a.bodies["run1:1"].at = a.target + vector.create(0, 0, -7)
+        a.bodies["run1:2"].at = a.target + vector.create(x, 0, -7)
+        a.run(3, function() return #a.tells > 0 end)
+        local waits = if a.tells[1].sourceId == "run1:1" then "run1:2" else "run1:1"
+        local other = a.bodies[a.tells[1].sourceId].at
+        local before = vector.magnitude(a.bodies[waits].at - other)
+        a.run(0.8)
+        check(vector.magnitude(a.bodies[waits].at - other) > before + 1, `partner at {x}: {before} studs apart before`)
+    end
 end)
 
 test("nobody walks around over an edge", function()

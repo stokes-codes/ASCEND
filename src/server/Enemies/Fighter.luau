@@ -311,6 +311,10 @@ local function rest(fighter: Fighter, senses: any, pose: Pose)
     local distance = if senses.target then vector.magnitude(senses.target - pose.position) else math.huge
     if fighter.restless and fighter.hunting and distance <= ORBIT_FAR then
         holdOn(fighter, senses, pose, distance)
+    elseif fighter.orbit then
+        -- The player ran off in the middle of it.
+        fighter.orbit = nil
+        senses.body.halt(fighter.id)
     end
 end
 
