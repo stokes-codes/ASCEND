@@ -3,6 +3,7 @@
 -- time, and arrows move along the shelf. A card has a picture, what it does and one button.
 -- It only draws and reports presses. GearState decides what a card says and GearLayout where everything goes.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Gear = require(ReplicatedStorage.ASCEND.Gear)
@@ -202,6 +203,7 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
     local function add(card: CardParts)
         table.insert(cards, card)
         card.button.Activated:Connect(function()
+            if not gui.Enabled or not shade.Visible or not panel.Visible or not card.frame.Visible then return end
             local action, id = card.action, card.id
             if id and action == "Buy" then
                 onAction("Buy", id)
@@ -531,6 +533,8 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
                 -- Now its pictures are worth drawing.
                 turnTo(page)
             else
+                local selected = GuiService.SelectedObject
+                if selected and selected:IsDescendantOf(panel) then GuiService.SelectedObject = nil end
                 Theme.playPanelClose(panel)
             end
         end,
