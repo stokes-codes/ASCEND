@@ -57,8 +57,15 @@ function Prompt.new(playerGui: Instance): Handle
     local Theme = require(script.Parent.Slice0UITheme)
     local gui: ScreenGui? = nil
 
+    local inputChanged: RBXScriptConnection? = nil
     local function hide()
+        if inputChanged then
+            inputChanged:Disconnect()
+            inputChanged = nil
+        end
         if gui then
+            local selected = GuiService.SelectedObject
+            if selected and selected:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
             gui:Destroy()
             gui = nil
         end
@@ -104,8 +111,15 @@ function Prompt.new(playerGui: Instance): Handle
         local function arm(on: boolean)
             ready = on
             for _, button in buttons do
-                button.Active = on
+                button.Active, button.Selectable = on, on
                 button.BackgroundTransparency = if on then 0 else 0.45
+            end
+            local selected = GuiService.SelectedObject
+            local owned = selected == buttons[1] or selected == buttons[2]
+            if on and string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
+                if not owned then GuiService.SelectedObject = buttons[1] end
+            elseif owned then
+                GuiService.SelectedObject = nil
             end
         end
         local function choice(id: string, title: string, body: string): TextButton
@@ -149,12 +163,12 @@ function Prompt.new(playerGui: Instance): Handle
         place()
         shown:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
         arm(false)
+        inputChanged = UserInputService.LastInputTypeChanged:Connect(function()
+            if gui == shown then arm(ready) end
+        end)
         task.delay(Prompt.ARM_SECONDS, function()
             if gui == shown then
                 arm(true)
-                if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
-                    GuiService.SelectedObject = home
-                end
             end
         end)
     end

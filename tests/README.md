@@ -102,6 +102,7 @@ python3 tests/check_gear_focus.py
 python3 tests/check_gear_visibility.py
 python3 tests/check_revive_focus.py
 python3 tests/check_wave_focus.py
+python3 tests/check_ending_focus.py
 python3 tests/check_lobby_focus.py
 python3 tests/check_camera_handover.py
 python3 tests/check_tutorial_input.py
