@@ -361,87 +361,6 @@ local roll = {
     } :: { Line },
 }
 
--- After Floor 100, from the middle of the Sanctuary's floor. The player stands at `pad`, walks between two times by
--- `pace` (a share of their speed, -z is towards the gate), and a sheet of light or dark covers the last shot for the card.
-export type Ending = {
-    pad: vector, shots: Scene, lines: { Line }, walk: { from: number, to: number, pace: number },
-    cover: { from: number, to: number }, card: { from: number, to: number }, isLight: boolean, words: { string },
-}
-local endings: { [string]: Ending } = {
-    -- Out through the gate, into the daylight.
-    Home = {
-        pad = vector.create(0, 0, -5),
-        shots = {
-            {
-                seconds = 5.2,
-                from = vector.create(3.2, 4.4, -11.4),
-                to = vector.create(2.4, 4.6, -10.4),
-                lookFrom = vector.create(0, 4.6, -5),
-                lookTo = vector.create(0, 4.8, -5),
-            },
-            {
-                seconds = 5.4,
-                from = vector.create(1.6, 5, 5.6),
-                to = vector.create(0.6, 5.4, 0.6),
-                lookFrom = vector.create(0, 4.4, -8),
-                lookTo = vector.create(0, 5, -19),
-            },
-            {
-                seconds = 5.4,
-                from = vector.create(0.6, 5.4, 0.6),
-                to = vector.create(0.6, 5.4, 0.6),
-                lookFrom = vector.create(0, 5, -19),
-                lookTo = vector.create(0, 5, -19),
-            },
-        },
-        lines = {
-            { at = 0.8, ends = 3.2, speaker = "Keeper", text = "The sky is yours again." },
-            { at = 5.4, ends = 7.6, speaker = "You", text = "I'm finally free." },
-        },
-        walk = { from = 5.6, to = 8.8, pace = -0.2 },
-        cover = { from = 7.8, to = 10.2 },
-        card = { from = 10.6, to = 15.6 },
-        isLight = true,
-        words = { "ASCEND", "You climbed all one hundred floors.", "Thank you for playing." },
-    },
-    -- At the open gate, and back to the others.
-    Stay = {
-        pad = vector.create(0, 0, -12),
-        shots = {
-            {
-                seconds = 5.2,
-                from = vector.create(2.8, 5.4, -3.4),
-                to = vector.create(2.2, 5, -5),
-                lookFrom = vector.create(0, 4.6, -14),
-                lookTo = vector.create(0, 5, -19),
-            },
-            {
-                seconds = 4.8,
-                from = vector.create(2.8, 4.8, 3.2),
-                to = vector.create(2.4, 4.9, 2.4),
-                lookFrom = vector.create(0, 4.6, -12),
-                lookTo = vector.create(0, 4.7, -5.6),
-            },
-            {
-                seconds = 5.6,
-                from = vector.create(2.4, 4.9, 2.4),
-                to = vector.create(2.4, 4.9, 2.4),
-                lookFrom = vector.create(0, 4.7, -5.6),
-                lookTo = vector.create(0, 4.7, -5.6),
-            },
-        },
-        lines = {
-            { at = 0.8, ends = 3.2, speaker = "Keeper", text = "Then no one climbs alone." },
-            { at = 5.6, ends = 7.8, speaker = "You", text = "Let's bring them home." },
-        },
-        walk = { from = 5.6, to = 7.6, pace = 0.2 },
-        cover = { from = 8, to = 10 },
-        card = { from = 10.4, to = 15.4 },
-        isLight = false,
-        words = { "ASCEND", "You reached the top, and turned back for the others.", "Thank you for playing." },
-    },
-}
-
 -- The Keeper's own place, and where they stop in front of the player.
 local HOME_X, HOME_Z, STOP_X, STOP_Z = -9, -8, -2.5, 4.5
 local WALK_FROM, WALK_SECONDS = 0.8, 4.2
@@ -505,16 +424,6 @@ local function keeperAt(time: number): (number, number)
     return HOME_X + (STOP_X - HOME_X) * along, HOME_Z + (STOP_Z - HOME_Z) * along
 end
 
--- How much of the picture the sheet hides, and how clearly the card stands on it.
-local function coverAt(ending: Ending, time: number): number
-    return ease(math.clamp((time - ending.cover.from) / (ending.cover.to - ending.cover.from), 0, 1))
-end
-local CARD_FADE = 0.7
-local function cardAt(ending: Ending, time: number): number
-    local card = ending.card
-    return ease(math.clamp(math.min(time - card.from, card.to - time) / CARD_FADE, 0, 1))
-end
-
 -- Reads the first StateChanged. There is no stored "has seen it", so somebody who left without playing sees it again.
 local function isNewcomer(update: any): boolean
     return type(update) == "table" and update.powerId == nil
@@ -522,8 +431,7 @@ local function isNewcomer(update: any): boolean
 end
 
 return table.freeze({
-    CinderLanding = cinderLanding, Bosses = bosses, Farewells = farewells, Opening = opening, Roll = roll, Endings = endings,
-    coverAt = coverAt, cardAt = cardAt,
+    CinderLanding = cinderLanding, Bosses = bosses, Farewells = farewells, Opening = opening, Roll = roll,
     duration = duration, sample = sample, during = during, walkAt = walkAt, lineAt = lineAt, darkness = darkness, keeperAt = keeperAt,
     isNewcomer = isNewcomer,
 })
