@@ -1,0 +1,55 @@
+{
+  "status": "proposal for Claude; not wired into Bootstrap",
+  "module": "src/client/Effects/PortalFX.luau",
+  "gates": {
+    "Campaign": {"world": "Tower", "at": [-40, 0, -28], "label": "Campaign", "look": "warm-ember"},
+    "Limitless": {"world": "Limitless", "at": [40, 0, -28], "label": "Limitless", "look": "cool-violet"}
+  },
+  "opening": {"width": 10, "height": 14, "triggerWidth": 8},
+  "collision": "none; lobby_collisions.json stays unchanged",
+  "labels": "overhead sign meshes; player counts stay on the existing bay billboards",
+  "presets": {
+    "High": {
+      "scrollStudsPerSecond": 0.35,
+      "veilTransparency": [0.28, 0.42, 0.55],
+      "emittersPerPortal": 2,
+      "particlesPerPortal": 10,
+      "particleRate": 5,
+      "lightBrightness": 0.85,
+      "lightRange": 16
+    },
+    "Low": {
+      "scrollStudsPerSecond": 0.18,
+      "veilTransparency": [0.4, 0.55, 0.68],
+      "emittersPerPortal": 1,
+      "particlesPerPortal": 3,
+      "particleRate": 3,
+      "lightBrightness": 0.45,
+      "lightRange": 12
+    }
+  },
+  "textures": {
+    "Campaign": "assets/blender/lobby_c/textures/lobby_c_portal_warm.png",
+    "Limitless": "assets/blender/lobby_c/textures/lobby_c_portal_cold.png",
+    "labelCampaign": "assets/blender/lobby_c/textures/lobby_c_label_campaign.png",
+    "labelLimitless": "assets/blender/lobby_c/textures/lobby_c_label_limitless.png",
+    "fallbackEngine": "rbxasset://textures/particles/smoke_main.dds"
+  },
+  "notes": [
+    "No neon-city styling and no strong god rays.",
+    "Portals must not hide enemy or player readability.",
+    "Do not edit LimitlessService, ModeScreen, WavePanel, StarterPower, Bastion.luau, or UI files to wire this.",
+    "Hide the old ModeGates SurfaceGui titles after PortalFX is running. Keep bay billboards.",
+    "Import campaign_portal, limitless_portal, campaign_label, and limitless_label at the gate anchors.",
+    "Then require PortalFX and call start. If the imported portal models are in Workspace, PortalFX scrolls those meshes and does not add a second veil stack.",
+    "Call handle.setPreset(\"Low\") on phones, or pass preset = \"Low\". Pass reduced = true to freeze scroll and skip particles.",
+    "Do not require PortalFX from Bootstrap until Claude wires the lobby show path."
+  ],
+  "claude": {
+    "require": "local PortalFX = require(script.Parent.Effects.PortalFX)",
+    "startHigh": "local handle = PortalFX.start({ preset = \"High\", campaignTexture = \"rbxassetid://WARM\", limitlessTexture = \"rbxassetid://COLD\" })",
+    "startLow": "local handle = PortalFX.start({ preset = \"Low\" })",
+    "stop": "handle.stop()",
+    "upload": "Upload lobby_c_portal_warm.png and lobby_c_portal_cold.png only after Joshua approves. Until then the engine smoke fallback is used."
+  }
+}

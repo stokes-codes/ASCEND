@@ -492,4 +492,9 @@ finished closed parts, 0 inward. Unique finished triangles: 28828.
 gates, the shop, back to spawn, overview, and a night concept angle.
 Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 No merge, upload, or spend.
+A later portal pass on `cursor/lobby-c-portals-a888` added recessed Campaign
+and Limitless portal meshes, overhead mode signs, and `PortalFX.luau` for
+Claude to wire. Unique finished triangles: 30268. Collision SHA is unchanged.
+`python3 tests/check_art12c.py` passed. Blender 5.2.6 before/after fast
+renders and portal animation previews exist. Not run: Roblox Studio.
 See [ART12C_LOBBY_BASTION.md](art/ART12C_LOBBY_BASTION.md).

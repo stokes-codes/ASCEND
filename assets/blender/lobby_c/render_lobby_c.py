@@ -228,14 +228,61 @@ def main() -> None:
             continue
         if mat.name.startswith("Glow") and "Emission Strength" in principled.inputs:
             principled.inputs["Emission Strength"].default_value = 6.5
+        if mat.name.startswith("Portal") and "Emission Strength" in principled.inputs:
+            principled.inputs["Emission Strength"].default_value = 0.62
+            if "Alpha" in principled.inputs:
+                principled.inputs["Alpha"].default_value = 0.38
         if mat.name == "Mist" and "Alpha" in principled.inputs:
             principled.inputs["Alpha"].default_value = 0.78
         if hasattr(mat, "use_backface_culling"):
-            mat.use_backface_culling = mat.name not in ("Mist", "BannerWarm", "BannerCold")
+            mat.use_backface_culling = mat.name not in ("Mist", "BannerWarm", "BannerCold", "PortalWarm", "PortalCold")
     diag = "--diag" in argv
-    out = HERE / "renders" / ("diag" if diag else out_name)
-    render_views(out, only, diag=diag)
+    anim = "--anim" in argv
+    out = HERE / "renders" / ("portals" if anim else ("diag" if diag else out_name))
+    if anim:
+        render_portal_anim(out)
+    else:
+        render_views(out, only, diag=diag)
     print(f"wrote renders to {out}")
+
+
+def _scroll_portals(offset: float) -> None:
+    for mat in bpy.data.materials:
+        if not mat.use_nodes or not mat.name.startswith("Portal"):
+            continue
+        nodes = mat.node_tree.nodes
+        mapping = nodes.get("PortalMapping")
+        tex = next((n for n in nodes if n.type == "TEX_IMAGE"), None)
+        if tex is None:
+            continue
+        if mapping is None:
+            mapping = nodes.new("ShaderNodeMapping")
+            mapping.name = "PortalMapping"
+            coord = nodes.new("ShaderNodeTexCoord")
+            mat.node_tree.links.new(coord.outputs["UV"], mapping.inputs["Vector"])
+            mat.node_tree.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+        mapping.inputs["Location"].default_value[0] = offset
+        mapping.inputs["Location"].default_value[1] = offset * 0.55
+
+
+def render_portal_anim(out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    views = {
+        "campaign": ((-40.0, 5.0, 2.0), (-40.0, 10.0, -28.0)),
+        "limitless": ((40.0, 5.0, 2.0), (40.0, 10.0, -28.0)),
+    }
+    cam_data = bpy.data.cameras.new("PortalEye")
+    cam_data.lens = 28
+    cam = bpy.data.objects.new("PortalEye", cam_data)
+    bpy.context.scene.collection.objects.link(cam)
+    bpy.context.scene.camera = cam
+    for name, (eye, target) in views.items():
+        cam.location = game_to_blender(*eye)
+        look_at(cam, game_to_blender(*target))
+        for frame in range(6):
+            _scroll_portals(frame / 6.0)
+            bpy.context.scene.render.filepath = str(out_dir / f"{name}_{frame:02d}.png")
+            bpy.ops.render.render(write_still=True)
 
 
 if __name__ == "__main__":

@@ -294,7 +294,59 @@
         "BannerWarm",
         "Iron"
       ]
+    },
+    "campaign_portal": {
+      "triangles": 648,
+      "meshes": [
+        "campaign_portal_TrimStone",
+        "campaign_portal_PortalWarm",
+        "campaign_portal_GlowWarm"
+      ],
+      "materials": [
+        "TrimStone",
+        "PortalWarm",
+        "GlowWarm"
+      ]
+    },
+    "limitless_portal": {
+      "triangles": 648,
+      "meshes": [
+        "limitless_portal_Iron",
+        "limitless_portal_PortalCold",
+        "limitless_portal_GlowCold"
+      ],
+      "materials": [
+        "Iron",
+        "PortalCold",
+        "GlowCold"
+      ]
+    },
+    "campaign_label": {
+      "triangles": 72,
+      "meshes": [
+        "campaign_label_TrimStone",
+        "campaign_label_LabelCampaign",
+        "campaign_label_GlowWarm"
+      ],
+      "materials": [
+        "TrimStone",
+        "LabelCampaign",
+        "GlowWarm"
+      ]
+    },
+    "limitless_label": {
+      "triangles": 72,
+      "meshes": [
+        "limitless_label_Iron",
+        "limitless_label_LabelLimitless",
+        "limitless_label_GlowCold"
+      ],
+      "materials": [
+        "Iron",
+        "LabelLimitless",
+        "GlowCold"
+      ]
     }
   },
-  "triangles": 28828
+  "triangles": 30268
 }

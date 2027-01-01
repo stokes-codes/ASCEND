@@ -28,6 +28,10 @@ Each GLB origin sits on the floor at its placement in `assets/blender/lobby_c/lo
 | `knight_statue_a..c` | plaza offsets | Look-only |
 | `bell_arch` | `(12, 0, 8)` | Keeper overlook |
 | `vista_tower` | `(0, 0, -92)` | No collision |
+| `campaign_portal` | `(-40, 0, -28)` | Recessed warm portal, no collision |
+| `limitless_portal` | `(40, 0, -28)` | Recessed cool portal, no collision |
+| `campaign_label` | `(-40, 0, -28)` | Overhead Campaign sign |
+| `limitless_label` | `(40, 0, -28)` | Overhead Limitless sign |
 
 Bay pads and the dummy-ring floor are at most `0.15` studs high. Gate openings are `10` wide and `14` high.
 
@@ -61,8 +65,19 @@ Shapes, in Claude's order:
 
 After the face fix, stone stayed readable at night. Texture averages out of 255: wall 74.6/73.4/83.0, floor 79.0/77.8/82.8, obsidian 74.6/73.2/84.6. Cliff rock was brightened to 119.2/119.8/127.2 so the outer peaks read against the night sky. Collision boxes were not changed. Unique finished triangles: 28828. Placed scene with two dummies: 28996.
 
+## Portal pass
+
+Joshua's owner directive asked for dimensional animated portals and separate overhead Campaign / Limitless labels. The empty 10 × 14 gate openings now hold recessed ring-and-veil portals. Campaign reads warm/ember. Limitless reads cool/violet. Overhead signs carry the mode names. Player counts stay on the bay billboards.
+
+Unique finished triangles: 30268. Portal assets add 1440 triangles. Collision boxes were not changed.
+
+Runtime motion is a proposal in `src/client/Effects/PortalFX.luau` and `assets/blender/lobby_c/portal_fx.json`. Claude wires it. This pass does not edit Bastion, LimitlessService, ModeScreen, WavePanel, StarterPower, or UI files.
+
+High preset: scroll 0.35 studs/s, 2 emitters, 10 particles per portal, light brightness 0.85 / range 16. Low/mobile preset: scroll 0.18 studs/s, 1 emitter, 3 particles per portal, light brightness 0.45 / range 12.
+
 ## Checks
 
 - `python3 tests/check_art12c.py`
 - Blender 5.2.6 renders in `assets/blender/lobby_c/renders/before_19daba5/` and `assets/blender/lobby_c/renders/finished/`. After views are 640×360 fast previews. These are Blender renders, not Studio captures.
+- Portal before/after: `assets/blender/lobby_c/renders/before_portals/` and `assets/blender/lobby_c/renders/portals/`. Animation previews are Blender frame strips and GIFs, not Studio captures.
 - Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload

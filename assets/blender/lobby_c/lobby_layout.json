@@ -207,6 +207,26 @@
       0.0,
       0.0,
       -92.0
+    ],
+    "campaign_portal": [
+      -40.0,
+      0.0,
+      -28.0
+    ],
+    "limitless_portal": [
+      40.0,
+      0.0,
+      -28.0
+    ],
+    "campaign_label": [
+      -40.0,
+      0.0,
+      -28.0
+    ],
+    "limitless_label": [
+      40.0,
+      0.0,
+      -28.0
     ]
   },
   "training_dummy_asset": "training_dummy",
@@ -216,5 +236,29 @@
     "height": 14.0
   },
   "bayReach": 3.5,
-  "bayHeight": 0.12
+  "bayHeight": 0.12,
+  "portals": {
+    "campaign_portal": [
+      -40.0,
+      0.0,
+      -28.0
+    ],
+    "limitless_portal": [
+      40.0,
+      0.0,
+      -28.0
+    ],
+    "campaign_label": [
+      -40.0,
+      0.0,
+      -28.0
+    ],
+    "limitless_label": [
+      40.0,
+      0.0,
+      -28.0
+    ],
+    "triggerWidth": 8.0,
+    "note": "Visual only. Collision stays in lobby_collisions.json. Player counts stay on bay billboards."
+  }
 }

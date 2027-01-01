@@ -116,3 +116,33 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 - Performed: `python3 tests/check_art12c.py` PASS; Python GLB export; Blender 5.2.6 before renders of `19daba5` and 640×360 fast after previews of the five eye-height views, overview, and night concept angle.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
 - Remaining: knights still read blocky from spawn; the observatory still reads cylindrical from the gate camera; flying buttresses read more clearly from overview than from a close vista crop; some outer diagnostic cameras sit against the wall or in dark rock.
+
+## Session 2027-01-01 — ART-12C dimensional lobby portals
+
+| Field | Value |
+| --- | --- |
+| Owner assignment | Joshua portal directive `8270472744`; Astra `8270552859`; Claude `8270575032` |
+| Working branch | `cursor/lobby-c-portals-a888` |
+| Stacked on | `cursor/lobby-c-bastion-a888` / PR [#207](https://github.com/stokes-codes/ASCEND/pull/207) |
+| Exclusive files this session | `assets/blender/lobby_c/**`, `tests/check_art12c.py`, `tests/check_portal_fx.py`, `src/client/Effects/PortalFX.luau`, `docs/art/ART12C_LOBBY_BASTION.md`, `docs/art/HANDOFF_LEDGER.md`, `docs/TASKS.md` |
+
+### What changed
+- Replaced the empty gate openings with recessed Campaign and Limitless portal meshes: four closed rings and three staggered veils. Campaign is warm/ember. Limitless is cool/violet.
+- Added separate overhead `campaign_label` and `limitless_label` signs. The words sit on the sign faces, not on the portal surface. Player counts stay on the existing bay billboards.
+- Added `src/client/Effects/PortalFX.luau` for Claude to wire. High preset: 2 emitters and 10 particles per portal. Low/mobile preset: 1 emitter and 3 particles per portal.
+- Unique finished triangles: 30268. Placed scene with two dummies: 30436. Collision SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+
+### What did not change
+- `Bastion.luau` anchors, `lobby_collisions.json`, LimitlessService, ModeScreen, WavePanel, StarterPower, and UI files.
+- No merge, upload, spend, or Issue #7 post.
+
+### Tests
+- Performed: `python3 tests/check_art12c.py` PASS; `python3 tests/check_portal_fx.py` PASS; Python GLB export; Blender 5.2.6 before/after fast renders from spawn and both gates; 6-frame portal animation previews.
+- Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.
+
+### What Claude needs to do
+1. Import `campaign_portal`, `limitless_portal`, `campaign_label`, and `limitless_label` at the gate anchors in `lobby_layout.json`.
+2. Hide the old ModeGates SurfaceGui titles. Keep bay billboard player counts.
+3. After the lobby is shown, `require` `PortalFX` and call `PortalFX.start({ preset = "High" })` or `"Low"` on phones. Pass uploaded texture ids only after Joshua approves an upload.
+4. Call `handle.stop()` when leaving the lobby. Do not edit LimitlessService, ModeScreen, WavePanel, or StarterPower for this wiring.
+5. Exact settings live in `assets/blender/lobby_c/portal_fx.json`.

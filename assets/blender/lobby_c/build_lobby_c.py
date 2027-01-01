@@ -81,6 +81,10 @@ PLACEMENTS = {
     "knight_statue_c": (-4.0, 0.0, 8.0),
     "bell_arch": ANCHORS["keeper_overlook"],
     "vista_tower": (0.0, 0.0, -92.0),
+    "campaign_portal": ANCHORS["tower.gate"],
+    "limitless_portal": ANCHORS["limitless.gate"],
+    "campaign_label": ANCHORS["tower.gate"],
+    "limitless_label": ANCHORS["limitless.gate"],
 }
 
 FLOOR_W, FLOOR_D, FLOOR_T = 144.0, 100.0, 2.0
@@ -112,6 +116,10 @@ ASSET_IDS = [
     "knight_statue_c",
     "bell_arch",
     "vista_tower",
+    "campaign_portal",
+    "limitless_portal",
+    "campaign_label",
+    "limitless_label",
 ]
 
 
@@ -294,6 +302,86 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
         alpha = int(max(0.0, min(1.0, fall * (0.55 + 0.3 * n))) * 190)
         return (_clamp(v - 10), _clamp(v - 4), _clamp(v + 12), alpha)
 
+    def portal_pix(warm: bool):
+        def pix(x, y, size):
+            nx = (x / size) * 2.0 - 1.0
+            ny = (y / size) * 2.0 - 1.0
+            r = math.hypot(nx, ny * 0.82)
+            ang = math.atan2(ny, nx)
+            rings = 0.5 + 0.5 * math.sin(r * 16.0)
+            flow = 0.5 + 0.5 * math.sin(ny * 7.0 + nx * 1.6 + r * 3.0)
+            n = _hash(x, y, 101 if warm else 103)
+            core = max(0.0, 1.0 - r * 1.15)
+            glow = core * (0.28 + 0.30 * rings + 0.18 * flow)
+            alpha = int(max(0.0, min(1.0, (0.08 + 0.42 * glow) * (1.0 if r < 0.98 else 0.0))) * 150)
+            if warm:
+                return (
+                    _clamp(int(92 + 140 * glow + 18 * n)),
+                    _clamp(int(38 + 78 * glow + 10 * n)),
+                    _clamp(int(18 + 22 * glow)),
+                    alpha,
+                )
+            return (
+                _clamp(int(42 + 70 * glow + 10 * n)),
+                _clamp(int(36 + 62 * glow + 8 * n)),
+                _clamp(int(88 + 130 * glow + 16 * n)),
+                alpha,
+            )
+
+        return pix
+
+    FONT = {
+        "A": ("01110", "10001", "10001", "11111", "10001", "10001", "10001"),
+        "C": ("01111", "10000", "10000", "10000", "10000", "10000", "01111"),
+        "E": ("11111", "10000", "10000", "11110", "10000", "10000", "11111"),
+        "G": ("01111", "10000", "10000", "10111", "10001", "10001", "01110"),
+        "I": ("11111", "00100", "00100", "00100", "00100", "00100", "11111"),
+        "L": ("10000", "10000", "10000", "10000", "10000", "10000", "11111"),
+        "M": ("10001", "11011", "10101", "10101", "10001", "10001", "10001"),
+        "N": ("10001", "11001", "10101", "10011", "10001", "10001", "10001"),
+        "P": ("11110", "10001", "10001", "11110", "10000", "10000", "10000"),
+        "S": ("01111", "10000", "10000", "01110", "00001", "00001", "11110"),
+        "T": ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
+    }
+
+    def label_pix(text: str, warm: bool):
+        # The sign face is wide and short. Stretch glyphs in V so they read after the face squash.
+        face_aspect = 8.5 / 1.72
+        margin_x = 16
+        gap_cells = 1
+        cols = len(text) * 5 + (len(text) - 1) * gap_cells
+        scale_x = (256 - 2 * margin_x) / cols
+        scale_y = scale_x * face_aspect
+        glyph_w = 5 * scale_x
+        glyph_h = 7 * scale_y
+        gap = gap_cells * scale_x
+        total_w = len(text) * glyph_w + (len(text) - 1) * gap
+        x0 = (256 - total_w) / 2
+        y0 = (256 - glyph_h) / 2
+
+        def pix(x, y, size):
+            n = _hash(x, y, 111 if warm else 113)
+            if warm:
+                base = (58 + int(8 * n), 38 + int(6 * n), 24 + int(4 * n))
+                ink = (255, 226, 150)
+            else:
+                base = (28 + int(6 * n), 26 + int(5 * n), 52 + int(8 * n))
+                ink = (232, 224, 255)
+            if x < 10 or y < 10 or x > size - 11 or y > size - 11:
+                return tuple(max(0, c - 18) for c in base)
+            lx = x - x0
+            ly = y - y0
+            if 0 <= ly < glyph_h and 0 <= lx < total_w:
+                gi = int(lx // (glyph_w + gap))
+                gx = lx % (glyph_w + gap)
+                if gi < len(text) and gx < glyph_w:
+                    row = FONT[text[gi]][min(6, int(ly // scale_y))]
+                    if row[min(4, int(gx // scale_x))] == "1":
+                        return ink
+            return base
+
+        return pix
+
     def banner_pix(base, seed):
         def pix(x, y, size):
             n = _hash(x, y, seed)
@@ -317,6 +405,10 @@ def generate_textures(tex_dir: Path) -> dict[str, bytes]:
         "lobby_c_mist.png": (256, mist_pix, True),
         "lobby_c_banner_warm.png": (256, banner_pix((128, 72, 36), 81), False),
         "lobby_c_banner_cold.png": (256, banner_pix((62, 58, 118), 83), False),
+        "lobby_c_portal_warm.png": (256, portal_pix(True), True),
+        "lobby_c_portal_cold.png": (256, portal_pix(False), True),
+        "lobby_c_label_campaign.png": (256, label_pix("CAMPAIGN", True), False),
+        "lobby_c_label_limitless.png": (256, label_pix("LIMITLESS", False), False),
     }
     out = {}
     for name, (size, fn, rgba) in specs.items():
@@ -356,6 +448,18 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "BlockDark": dark,
             "GlowWarm": glow_w,
             "GlowCold": glow_c,
+            "PortalWarm": {
+                "baseColorFactor": [1, 1, 1, 1],
+                "metallicFactor": 0.0,
+                "roughnessFactor": 0.35,
+                "emissiveFactor": [0.85, 0.42, 0.16],
+            },
+            "PortalCold": {
+                "baseColorFactor": [1, 1, 1, 1],
+                "metallicFactor": 0.0,
+                "roughnessFactor": 0.35,
+                "emissiveFactor": [0.42, 0.36, 0.82],
+            },
         }
     return {
         "FloorStone": {
@@ -453,6 +557,36 @@ def materials_for(mode: str) -> dict[str, dict[str, Any]]:
             "roughnessFactor": 0.35,
             "emissiveFactor": [0.52, 0.7, 1.0],
         },
+        "PortalWarm": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.28,
+            "texture": "lobby_c_portal_warm.png",
+            "emissiveFactor": [0.92, 0.48, 0.18],
+            "alphaMode": "BLEND",
+            "doubleSided": True,
+        },
+        "PortalCold": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.28,
+            "texture": "lobby_c_portal_cold.png",
+            "emissiveFactor": [0.46, 0.38, 0.88],
+            "alphaMode": "BLEND",
+            "doubleSided": True,
+        },
+        "LabelCampaign": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.72,
+            "texture": "lobby_c_label_campaign.png",
+        },
+        "LabelLimitless": {
+            "baseColorFactor": [1, 1, 1, 1],
+            "metallicFactor": 0.0,
+            "roughnessFactor": 0.72,
+            "texture": "lobby_c_label_limitless.png",
+        },
     }
 
 
@@ -472,6 +606,10 @@ def mats(mode: str) -> dict[str, str]:
             "banner_c": "BlockGray",
             "glow_w": "GlowWarm",
             "glow_c": "GlowCold",
+            "portal_w": "PortalWarm",
+            "portal_c": "PortalCold",
+            "label_w": "BlockGray",
+            "label_c": "BlockDark",
         }
     return {
         "floor": "FloorStone",
@@ -487,6 +625,10 @@ def mats(mode: str) -> dict[str, str]:
         "banner_c": "BannerCold",
         "glow_w": "GlowWarm",
         "glow_c": "GlowCold",
+        "portal_w": "PortalWarm",
+        "portal_c": "PortalCold",
+        "label_w": "LabelCampaign",
+        "label_c": "LabelLimitless",
     }
 
 
@@ -1256,6 +1398,117 @@ def build_vista_tower(mode: str) -> list[Mesh]:
     return [wall, trim, glow]
 
 
+def _portal_ring(mesh: Mesh, cy: float, cz: float, rx: float, ry: float, tube: float, depth: float, segs: int = 20) -> None:
+    """Closed vertical ring in the XY plane, facing the south opening."""
+    hz = depth * 0.5
+    for i in range(segs):
+        a0 = i / segs * math.tau
+        a1 = (i + 1) / segs * math.tau
+        outer0 = (math.cos(a0) * (rx + tube), cy + math.sin(a0) * (ry + tube), cz)
+        outer1 = (math.cos(a1) * (rx + tube), cy + math.sin(a1) * (ry + tube), cz)
+        inner0 = (math.cos(a0) * max(0.2, rx - tube), cy + math.sin(a0) * max(0.2, ry - tube), cz)
+        inner1 = (math.cos(a1) * max(0.2, rx - tube), cy + math.sin(a1) * max(0.2, ry - tube), cz)
+        of0 = (outer0[0], outer0[1], cz + hz)
+        of1 = (outer1[0], outer1[1], cz + hz)
+        ob0 = (outer0[0], outer0[1], cz - hz)
+        ob1 = (outer1[0], outer1[1], cz - hz)
+        inf0 = (inner0[0], inner0[1], cz + hz)
+        inf1 = (inner1[0], inner1[1], cz + hz)
+        ib0 = (inner0[0], inner0[1], cz - hz)
+        ib1 = (inner1[0], inner1[1], cz - hz)
+        mesh.add_quad(of0, ob0, ob1, of1)
+        mesh.add_quad(ib0, inf0, inf1, ib1)
+        mesh.add_quad(ob0, ib0, ib1, ob1)
+        mesh.add_quad(inf0, of0, of1, inf1)
+
+
+def _portal_veil(mesh: Mesh, cy: float, cz: float, width: float, height: float) -> None:
+    hw, hh = width * 0.5, height * 0.5
+    y0, y1 = cy - hh, cy + hh
+    mesh.add_quad((-hw, y1, cz), (hw, y1, cz), (hw, y0, cz), (-hw, y0, cz), uv_scale=0.12)
+    mesh.add_quad((-hw, y0, cz + 0.03), (hw, y0, cz + 0.03), (hw, y1, cz + 0.03), (-hw, y1, cz + 0.03), uv_scale=0.12)
+
+
+def _build_portal(mode: str, cold: bool, z_front: float) -> list[Mesh]:
+    m = mats(mode)
+    frame = _mesh("portal_frame", m["iron"] if cold else m["trim"])
+    veil = _mesh("portal_veil", m["portal_c"] if cold else m["portal_w"])
+    glow = _mesh("portal_glow", m["glow_c"] if cold else m["glow_w"])
+    # Recessed layered rings and veils inside the 10 x 14 opening. No collision.
+    layers = (
+        (z_front, 4.05, 5.45, 0.34, 0.24),
+        (z_front - 0.46, 3.58, 4.98, 0.28, 0.2),
+        (z_front - 0.92, 3.12, 4.48, 0.24, 0.18),
+        (z_front - 1.38, 2.62, 3.92, 0.2, 0.16),
+    )
+    cy = 6.35
+    for z, rx, ry, tube, depth in layers:
+        _portal_ring(frame, cy, z, rx, ry, tube, depth, segs=18 if mode == "finished" else 12)
+    if mode == "finished":
+        _portal_veil(veil, cy, z_front - 0.24, 6.4, 8.8)
+        _portal_veil(veil, cy, z_front - 0.70, 5.5, 7.8)
+        _portal_veil(veil, cy, z_front - 1.16, 4.6, 6.6)
+        add_box(glow, 0.0, cy, z_front - 1.58, 0.72, 0.95, 0.1)
+        for sx in (-4.35, 4.35):
+            add_box(glow, sx, 3.1, z_front + 0.28, 0.22, 0.55, 0.12)
+            add_box(glow, sx, 9.6, z_front + 0.28, 0.22, 0.55, 0.12)
+    else:
+        _portal_veil(veil, cy, z_front - 0.2, 7.4, 10.2)
+        add_box(glow, 0.0, cy, z_front - 1.2, 1.0, 1.4, 0.1)
+    return [frame, veil, glow]
+
+
+def build_campaign_portal(mode: str) -> list[Mesh]:
+    # Tower gate arch sits near local z 4.3..6.2.
+    return _build_portal(mode, cold=False, z_front=5.55)
+
+
+def build_limitless_portal(mode: str) -> list[Mesh]:
+    # Observatory south doorway sits near local z 8.3..9.5.
+    return _build_portal(mode, cold=True, z_front=8.85)
+
+
+def _label_face(mesh: Mesh, cy: float, cz: float, width: float, height: float, depth: float) -> None:
+    hw, hh, hd = width * 0.5, height * 0.5, depth * 0.5
+    x0, x1 = -hw, hw
+    y0, y1 = cy - hh, cy + hh
+    z0, z1 = cz - hd, cz + hd
+    # Front face uses 0-1 UVs so the word fills the sign. Winding matches add_box.
+    # South-facing camera: +X is screen-left, so U runs opposite local X.
+    mesh.add_quad((x1, y0, z1), (x1, y1, z1), (x0, y1, z1), (x0, y0, z1), uv_scale=1.0)
+    mesh.uvs[-6:] = [(1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (1.0, 0.0), (0.0, 1.0), (0.0, 0.0)]
+    mesh.add_quad((x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0))
+    mesh.add_quad((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))
+    mesh.add_quad((x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (x0, y0, z0))
+    mesh.add_quad((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0))
+    mesh.add_quad((x0, y0, z0), (x0, y0, z1), (x1, y0, z1), (x1, y0, z0))
+
+
+def _build_label(mode: str, cold: bool, z_face: float, y_sign: float) -> list[Mesh]:
+    m = mats(mode)
+    frame = _mesh("label_frame", m["iron"] if cold else m["trim"])
+    face = _mesh("label_face", m["label_c"] if cold else m["label_w"])
+    glow = _mesh("label_glow", m["glow_c"] if cold else m["glow_w"])
+    # Overhead sign, separate from the portal surface. No player counts.
+    add_box(frame, 0.0, y_sign, z_face, 9.2, 2.25, 0.28)
+    add_box(frame, -4.4, y_sign + 1.35, z_face - 0.05, 0.16, 1.7, 0.16)
+    add_box(frame, 4.4, y_sign + 1.35, z_face - 0.05, 0.16, 1.7, 0.16)
+    add_box(frame, 0.0, y_sign + 2.15, z_face - 0.05, 9.3, 0.16, 0.16)
+    # Face sits in front of the frame so the materials are not coplanar.
+    _label_face(face, y_sign, z_face + 0.28, 8.5, 1.72, 0.08)
+    if mode == "finished":
+        add_box(glow, 0.0, y_sign - 1.08, z_face + 0.28, 7.2, 0.08, 0.08)
+    return [frame, face, glow]
+
+
+def build_campaign_label(mode: str) -> list[Mesh]:
+    return _build_label(mode, cold=False, z_face=6.15, y_sign=16.45)
+
+
+def build_limitless_label(mode: str) -> list[Mesh]:
+    return _build_label(mode, cold=True, z_face=9.55, y_sign=15.85)
+
+
 BUILDERS = {
     "terrace_floor": build_terrace_floor,
     "terrace_parapet": build_terrace_parapet,
@@ -1279,6 +1532,10 @@ BUILDERS = {
     "knight_statue_c": lambda mode: _statue(mode, "c"),
     "bell_arch": build_bell_arch,
     "vista_tower": build_vista_tower,
+    "campaign_portal": build_campaign_portal,
+    "limitless_portal": build_limitless_portal,
+    "campaign_label": build_campaign_label,
+    "limitless_label": build_limitless_label,
 }
 
 
@@ -1356,6 +1613,14 @@ def layout_doc() -> dict[str, Any]:
         "doorway": {"width": DOOR_W, "height": DOOR_H},
         "bayReach": BAY_R,
         "bayHeight": BAY_H,
+        "portals": {
+            "campaign_portal": [-40.0, 0.0, -28.0],
+            "limitless_portal": [40.0, 0.0, -28.0],
+            "campaign_label": [-40.0, 0.0, -28.0],
+            "limitless_label": [40.0, 0.0, -28.0],
+            "triggerWidth": 8.0,
+            "note": "Visual only. Collision stays in lobby_collisions.json. Player counts stay on bay billboards.",
+        },
     }
 
 
