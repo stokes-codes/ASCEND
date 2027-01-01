@@ -1,6 +1,7 @@
 # How each boss ends (proposal)
 
-Status: **nothing of this is built.** It waits for Joshua's yes and for STORY-01 to check the words.
+Status: **Cinderlock is built** (Joshua's yes, 2027-01-01), 6.6 s so that both lines can be read. His later wins keep the
+usual final kill instead of a short fall. The others wait for a verdict on him, and for STORY-01 to check the words.
 Every line of text is a proposal. Boss names are final and unchanged.
 
 ## The thread

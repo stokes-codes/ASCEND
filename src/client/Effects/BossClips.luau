@@ -468,4 +468,24 @@ local ENTRANCES: { [string]: { seconds: number, lights: number, lifts: number, k
     },
 }
 
+-- How they leave it (CutsceneShots.Farewells). The last pose stays. Nothing lights up or lifts off.
+local KNEELING: Pose = {
+    pitch = -12, drop = 1.5, head = 6, rightArm = 20, rightSpread = 16, leftArm = 24, leftSpread = 12,
+    leftLeg = 66, rightLeg = -58, leftLegSpread = 8, rightLegSpread = 8,
+}
+ENTRANCES.ForgeFarewell = { seconds = 6.6, lights = math.huge, lifts = math.huge,
+    keys = {
+        -- Held up by the hammer alone. The chains go, and the weight is off his shoulders.
+        { at = 0.8, ease = "smooth", pose = with(STUCK, { pitch = -38, head = 30 }) },
+        { at = 1.15, ease = "out", pose = with(STUCK, { pitch = -24, drop = 1.1, head = 4, leftArm = 40, leftSpread = 30 }) },
+        { at = 2.4, ease = "smooth", pose = with(STUCK, { pitch = -34, drop = 1.3, head = 24, leftArm = 52, leftSpread = 4 }) },
+        -- Sets it down with both hands, and lets go.
+        { at = 3.5, ease = "smooth", pose = with(KNEELING, { pitch = -40, head = 20, rightArm = 66, rightSpread = -8, leftArm = 70, leftSpread = -16, wrist = -14 }) },
+        { at = 3.75, ease = "smooth", pose = with(KNEELING, { pitch = -38, head = 18, rightArm = 62, rightSpread = -6, leftArm = 66, leftSpread = -12 }) },
+        -- Looks up at the one who stayed on their feet.
+        { at = 4.5, ease = "smooth", pose = with(KNEELING, { pitch = 2, head = -12 }) },
+        { at = 6, ease = "smooth", pose = KNEELING },
+    },
+}
+
 return table.freeze({ STANCES = STANCES, GAITS = GAITS, CLIPS = CLIPS, HELD = HELD, ENTRANCES = ENTRANCES })

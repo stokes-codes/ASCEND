@@ -49,6 +49,8 @@ type Actor = {
 }
 
 local actors: { [Model]: Actor } = {}
+-- Bodies that only this screen has. Their roots are anchored because nobody else holds them, not because they are dead.
+local guests: { Model } = {}
 local seeds = 0
 local started = false
 
@@ -222,12 +224,21 @@ end
 local function step(deltaTime: number)
     local folder = Workspace:FindFirstChild("Enemies")
     local now, serverNow = os.clock(), Workspace:GetServerTimeNow()
+    for index = #guests, 1, -1 do
+        if not guests[index].Parent then
+            table.remove(guests, index)
+        end
+    end
     for model in actors do
-        if model.Parent ~= folder then
+        if model.Parent ~= folder and not table.find(guests, model) then
             actors[model] = nil
         end
     end
-    for _, model in if folder then folder:GetChildren() else {} do
+    local bodies: { Instance } = if folder then folder:GetChildren() else {}
+    for _, guest in guests do
+        table.insert(bodies, guest)
+    end
+    for _, model in bodies do
         if not model:IsA("Model") then
             continue
         end
@@ -236,7 +247,7 @@ local function step(deltaTime: number)
             continue
         end
         actors[model] = actor
-        if actor.root.Anchored then
+        if actor.root.Anchored and not table.find(guests, model) then
             fall(actor, model, now)
             StalkerSkin.follow(model, 0)
             continue
@@ -283,6 +294,11 @@ local function flinch(enemyId: string)
     end
 end
 
+-- Until it is destroyed.
+local function adopt(model: Model)
+    table.insert(guests, model)
+end
+
 local function start()
     if not started then
         started = true
@@ -291,4 +307,4 @@ local function start()
     end
 end
 
-return table.freeze({ start = start, flinch = flinch })
+return table.freeze({ start = start, flinch = flinch, adopt = adopt })

@@ -26,7 +26,7 @@ local DISPLAY_ORDER = -2
 type Piece = { part: BasePart, frame: CFrame, side: number, away: Vector3, out: Vector3, turn: Vector3, transparency: number }
 type Playing = {
     startedAt: number, reduced: boolean, at: Vector3, across: Vector3,
-    folder: Model, pieces: { Piece }, light: ColorCorrectionEffect, outline: Highlight?, gui: ScreenGui, lines: { { frame: Frame, height: number } },
+    folder: Model, pieces: { Piece }, whole: boolean, light: ColorCorrectionEffect, outline: Highlight?, gui: ScreenGui, lines: { { frame: Frame, height: number } },
     camera: Camera, field: number, written: number?,
 }
 local playing: Playing? = nil
@@ -123,8 +123,8 @@ local function cut(current: Playing)
 end
 
 -- `at` is where the last enemy stood. The models may already be gone, then only the light and the slash are left.
--- `victim` glows and is not cut.
-local function start(models: { Model }, at: Vector3, victim: Model?)
+-- `victim` glows and is not cut. `whole`: nor are the models, which stand as the blow met them until the light is over.
+local function start(models: { Model }, at: Vector3, victim: Model?, whole: boolean?)
     stop()
     local camera, playerGui = Workspace.CurrentCamera, Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
     if not camera or not playerGui then
@@ -148,7 +148,7 @@ local function start(models: { Model }, at: Vector3, victim: Model?)
         startedAt = os.clock(), reduced = GuiService.ReducedMotionEnabled, at = at,
         -- Straight up from the slash as the camera sees it. On the screen y points down.
         across = camera.CFrame.RightVector * math.sin(slope) + camera.CFrame.UpVector * math.cos(slope),
-        folder = folder, pieces = {}, light = light, outline = nil, gui = gui, lines = {},
+        folder = folder, pieces = {}, whole = whole == true, light = light, outline = nil, gui = gui, lines = {},
         camera = camera, field = camera.FieldOfView, written = nil,
     }
     playing = current
@@ -209,11 +209,13 @@ local function step(now: number): number
         outline.FillTransparency = 1 - (0.45 + 0.5 * look.slash) * glow
         outline.OutlineTransparency = 1 - glow
     end
-    for _, item in current.pieces do
-        local moved = FinishMotion.piece(look.clock, item.side)
-        local offset = item.away * moved.across + item.out * moved.out - Vector3.yAxis * moved.fall
-        item.part.CFrame = CFrame.new(offset) * item.frame * CFrame.fromAxisAngle(item.turn, math.rad(moved.turn))
-        item.part.Transparency = item.transparency + (1 - item.transparency) * moved.fade
+    if not current.whole then
+        for _, item in current.pieces do
+            local moved = FinishMotion.piece(look.clock, item.side)
+            local offset = item.away * moved.across + item.out * moved.out - Vector3.yAxis * moved.fall
+            item.part.CFrame = CFrame.new(offset) * item.frame * CFrame.fromAxisAngle(item.turn, math.rad(moved.turn))
+            item.part.Transparency = item.transparency + (1 - item.transparency) * moved.fade
+        end
     end
     return look.speed
 end

@@ -131,6 +131,41 @@ local bosses: { [number]: Boss } = {
     },
 }
 
+-- After the first win over a boss, where it entered the floor and from its feet again. The player stands at `pad`. In seconds
+-- since the scene began: its chains fall, it lays its weapon down, and it turns to ash. The lines are proposals.
+export type Farewell = {
+    kind: string, clip: string, pad: vector, shots: Scene, lines: { Line },
+    chains: number, lays: number, ash: { from: number, to: number },
+}
+local farewells: { [number]: Farewell } = {
+    [25] = {
+        kind = "Cinderlock", clip = "ForgeFarewell", pad = vector.create(-1, 0, -13.5),
+        shots = {
+            -- Low beside him while the chains fall and the fire gets small.
+            {
+                seconds = 3,
+                from = vector.create(-13, 2.6, -8.6),
+                to = vector.create(-12, 3.2, -6.6),
+                lookFrom = vector.create(0, 4.4, -1),
+                lookTo = vector.create(0, 4, -1.4),
+            },
+            -- Over the player's shoulder: the hammer between the two, then nobody behind it.
+            {
+                seconds = 3.6,
+                from = vector.create(7.4, 5.4, -17),
+                to = vector.create(6.2, 6, -15.4),
+                lookFrom = vector.create(0.2, 3, -2),
+                lookTo = vector.create(0.2, 2.8, -2.4),
+            },
+        },
+        lines = {
+            { at = 0.4, ends = 2.9, speaker = "Keeper", text = "He locked it so no one else would burn." },
+            { at = 3.9, ends = 6.2, speaker = "You", text = "He was a climber. Like me." },
+        },
+        chains = 0.9, lays = 3.5, ash = { from = 4.4, to = 6.1 },
+    },
+}
+
 -- From the middle of the Sanctuary's floor, -z towards the gate. The player is on the pad at z 10.
 local opening = {
     pad = vector.create(0, 0, 10),
@@ -366,7 +401,7 @@ local function isNewcomer(update: any): boolean
 end
 
 return table.freeze({
-    CinderLanding = cinderLanding, Bosses = bosses, Opening = opening, Roll = roll, Endings = endings,
+    CinderLanding = cinderLanding, Bosses = bosses, Farewells = farewells, Opening = opening, Roll = roll, Endings = endings,
     coverAt = coverAt, cardAt = cardAt,
     duration = duration, sample = sample, lineAt = lineAt, darkness = darkness, keeperAt = keeperAt,
     isNewcomer = isNewcomer,
