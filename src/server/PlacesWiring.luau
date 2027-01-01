@@ -10,6 +10,7 @@ local Travel = require(script.Parent.Places.Roblox.Travel)
 local Modes = require(root.Modes)
 local Places = require(root.Places)
 local Services = require(script.Parent.ServiceTypes)
+local WaitMarks = require(script.Parent.Tower.WaitMarks)
 
 export type Dependencies = {
     network: Folder,
@@ -53,11 +54,7 @@ local function create(deps: Dependencies): Wiring?
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         return player.Parent == Players and character ~= nil and character:IsDescendantOf(workspace) and humanoid ~= nil and humanoid.Health > 0
     end
-    local function onWaiting(player: Player, waiting: { mode: string, count: number, size: number }?)
-        player:SetAttribute("WaitMode", if waiting then waiting.mode else nil)
-        player:SetAttribute("WaitCount", if waiting then waiting.count else nil)
-        player:SetAttribute("WaitSize", if waiting then waiting.size else nil)
-    end
+    local onWaiting = WaitMarks.write :: (player: Player, waiting: any) -> ()
 
     local startRun: (player: Player, modeId: any) -> Services.Result
     local onReturned: (player: Player) -> () = function() end

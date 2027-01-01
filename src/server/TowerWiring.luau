@@ -13,6 +13,7 @@ local PlayerSpawn = require(script.Parent.PlayerSpawn)
 local ReviveWiring = require(script.Parent.ReviveWiring)
 local SkipAheadWiring = require(script.Parent.SkipAheadWiring)
 local Services = require(script.Parent.ServiceTypes)
+local WaitMarks = require(script.Parent.Tower.WaitMarks)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
@@ -146,11 +147,7 @@ local function create(deps: Dependencies)
             spawn = encounters.teams.spawn, hasBoss = encounters.teams.hasBoss, withdraw = encounters.teams.withdraw,
             giveBack = encounters.teams.giveBack, setStrength = encounters.teams.setStrength,
             join = combat.join, offersRevive = offers, onChanged = changed,
-            onWaiting = function(player: Player, waiting: { mode: string, count: number, size: number }?)
-                player:SetAttribute("WaitMode", if waiting then waiting.mode else nil)
-                player:SetAttribute("WaitCount", if waiting then waiting.count else nil)
-                player:SetAttribute("WaitSize", if waiting then waiting.size else nil)
-            end,
+            onWaiting = WaitMarks.write,
         }
     end
     -- Tower and Limitless count their snapshots on their own, and the HUD drops a number that it has passed.

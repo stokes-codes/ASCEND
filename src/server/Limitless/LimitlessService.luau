@@ -531,6 +531,8 @@ local function new(world: World, deps: Dependencies)
         local mode = if modeId == nil then "Limitless" else modeId
         if mode == "Cancel" then
             return if gathering.Leave(player) then { ok = true } else fail("WrongPhase")
+        elseif Gathering.isAct(mode) then
+            return gathering.Act(player, mode)
         elseif not isMode(mode) then
             return fail("Invalid")
         elseif runs[player] then

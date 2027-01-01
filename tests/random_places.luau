@@ -270,10 +270,14 @@ local function play(seed: number): (any, any)
         for _, mode in Modes.list do
             local line = lines[mode.id] or {}
             local fit = 0
+            local together: { [any]: number } = {}
+            for _, player in line do
+                together[player.waiting.owner] = (together[player.waiting.owner] or 0) + 1
+            end
             for _, player in line do
                 fit += if hasBody(player) then 1 else 0
-                if player.waiting.count ~= math.min(#line, mode.size) or player.waiting.size ~= mode.size then
-                    wrong(`{player.name} reads {player.waiting.count} of {player.waiting.size}, but {#line} wait for {mode.id}`)
+                if player.waiting.count ~= together[player.waiting.owner] or player.waiting.size ~= mode.size then
+                    wrong(`{player.name} reads {player.waiting.count} of {player.waiting.size}, but {together[player.waiting.owner]} are together for {mode.id}`)
                 end
             end
             blocked[mode.id] = if fit >= mode.size then (blocked[mode.id] or 0) + 1 else 0

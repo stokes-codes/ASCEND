@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local EnemyService = require("../../Enemies/EnemyService")
 local Greybox = require("../../Tower/Roblox/Greybox")
+local Gathering = require("../../Tower/Gathering")
 local LimitlessService = require("../LimitlessService")
 local RoomBuilder = require("../../Tower/Roblox/RoomBuilder")
 local ServiceTypes = require("../../ServiceTypes")
@@ -177,6 +178,11 @@ local function create(hooks: Hooks)
                         return { ok = false, reason = "Conflict" }
                     elseif isAway then
                         return begin(player, modeId)
+                    end
+                    -- The lock and the door of the team they wait with, wherever that is.
+                    if Gathering.isAct(modeId) then
+                        local result = limitless.BeginRun(player, modeId)
+                        return if result.ok then result else begin(player, modeId)
                     end
                     -- Nobody waits in two lines.
                     if LimitlessService.isMode(modeId) then

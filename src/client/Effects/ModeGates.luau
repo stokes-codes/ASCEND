@@ -24,6 +24,8 @@ export type Handle = {
     -- The way to play whose spot they stand on, and whether they are in the lobby at all.
     atBay: (character: Model?) -> (string?, boolean),
     -- How far the time on that spot is, 0 to 1.
+    -- What stands under the name of each spot.
+    setTeams: (lines: { [string]: string }) -> (),
     fill: (bay: string?, share: number) -> (),
 }
 
@@ -100,15 +102,20 @@ local function makeBay(mode: Mode, at: CFrame, parent: Instance): BasePart
     local gui = Instance.new("BillboardGui")
     gui.Name = "Sign"
     -- The offset turns with the plate, which lies on its side: its x points up.
-    gui.Size, gui.StudsOffsetWorldSpace = UDim2.fromScale(6, 1.3), Vector3.new(5.4, 0, 0)
+    gui.Size, gui.StudsOffsetWorldSpace = UDim2.fromScale(6, 2.2), Vector3.new(7, 0, 0)
     gui.LightInfluence, gui.MaxDistance = 0, 60
     gui.Parent = plate
     local label = Instance.new("TextLabel")
     label.Text = Gates.bayText(mode)
     Theme.styleLabel(label, 22, if mode.isOpen then "ivory" else "silver", true)
     label.TextXAlignment, label.TextScaled = Enum.TextXAlignment.Center, true
-    label.Size = UDim2.fromScale(1, 1)
+    label.Size = UDim2.fromScale(1, 0.58)
     label.Parent = gui
+    -- Who waits here: "1 of 2 · Open".
+    local team = label:Clone()
+    team.Name, team.Text = "Team", ""
+    team.Position, team.Size = UDim2.fromScale(0, 0.6), UDim2.fromScale(1, 0.4)
+    team.Parent = gui
     return plate
 end
 
@@ -191,6 +198,15 @@ function Gates.new(list: { Mode }, gateAt: (x: number, z: number) -> string?): H
                 return nil, false
             end
             return Bastion.bayAt(at.X, at.Z), true
+        end,
+        setTeams = function(lines)
+            for id, plate in bays do
+                local sign = plate:FindFirstChild("Sign")
+                local team = sign and sign:FindFirstChild("Team")
+                if team and team:IsA("TextLabel") then
+                    team.Text = lines[id] or ""
+                end
+            end
         end,
         fill = function(bay, share)
             for id, plate in bays do
