@@ -1,0 +1,246 @@
+{
+  "mode": "blockout",
+  "assets": {
+    "terrace_floor": {
+      "triangles": 12,
+      "meshes": [
+        "terrace_floor_BlockDark"
+      ],
+      "materials": [
+        "BlockDark"
+      ]
+    },
+    "terrace_parapet": {
+      "triangles": 96,
+      "meshes": [
+        "terrace_parapet_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "tower_gatehouse": {
+      "triangles": 1356,
+      "meshes": [
+        "tower_gatehouse_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "limitless_observatory": {
+      "triangles": 7440,
+      "meshes": [
+        "limitless_observatory_BlockDark",
+        "limitless_observatory_BlockGray",
+        "limitless_observatory_GlowCold"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowCold"
+      ]
+    },
+    "tower_bay_1": {
+      "triangles": 288,
+      "meshes": [
+        "tower_bay_1_BlockDark",
+        "tower_bay_1_BlockGray",
+        "tower_bay_1_GlowWarm"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowWarm"
+      ]
+    },
+    "tower_bay_2": {
+      "triangles": 512,
+      "meshes": [
+        "tower_bay_2_BlockDark",
+        "tower_bay_2_BlockGray",
+        "tower_bay_2_GlowWarm"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowWarm"
+      ]
+    },
+    "tower_bay_3": {
+      "triangles": 736,
+      "meshes": [
+        "tower_bay_3_BlockDark",
+        "tower_bay_3_BlockGray",
+        "tower_bay_3_GlowWarm"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowWarm"
+      ]
+    },
+    "tower_bay_4": {
+      "triangles": 960,
+      "meshes": [
+        "tower_bay_4_BlockDark",
+        "tower_bay_4_BlockGray",
+        "tower_bay_4_GlowWarm"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowWarm"
+      ]
+    },
+    "limitless_bay_1": {
+      "triangles": 164,
+      "meshes": [
+        "limitless_bay_1_BlockDark",
+        "limitless_bay_1_BlockGray",
+        "limitless_bay_1_GlowCold"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowCold"
+      ]
+    },
+    "limitless_bay_2": {
+      "triangles": 264,
+      "meshes": [
+        "limitless_bay_2_BlockDark",
+        "limitless_bay_2_BlockGray",
+        "limitless_bay_2_GlowCold"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowCold"
+      ]
+    },
+    "limitless_bay_3": {
+      "triangles": 364,
+      "meshes": [
+        "limitless_bay_3_BlockDark",
+        "limitless_bay_3_BlockGray",
+        "limitless_bay_3_GlowCold"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowCold"
+      ]
+    },
+    "limitless_bay_4": {
+      "triangles": 464,
+      "meshes": [
+        "limitless_bay_4_BlockDark",
+        "limitless_bay_4_BlockGray",
+        "limitless_bay_4_GlowCold"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray",
+        "GlowCold"
+      ]
+    },
+    "info_lectern": {
+      "triangles": 48,
+      "meshes": [
+        "info_lectern_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "info_stele": {
+      "triangles": 36,
+      "meshes": [
+        "info_stele_BlockDark",
+        "info_stele_BlockGray"
+      ],
+      "materials": [
+        "BlockDark",
+        "BlockGray"
+      ]
+    },
+    "shop_stall": {
+      "triangles": 96,
+      "meshes": [
+        "shop_stall_BlockGray",
+        "shop_stall_GlowWarm"
+      ],
+      "materials": [
+        "BlockGray",
+        "GlowWarm"
+      ]
+    },
+    "dummy_ring": {
+      "triangles": 336,
+      "meshes": [
+        "dummy_ring_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "training_dummy": {
+      "triangles": 120,
+      "meshes": [
+        "training_dummy_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "knight_statue_a": {
+      "triangles": 48,
+      "meshes": [
+        "knight_statue_a_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "knight_statue_b": {
+      "triangles": 48,
+      "meshes": [
+        "knight_statue_b_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "knight_statue_c": {
+      "triangles": 48,
+      "meshes": [
+        "knight_statue_c_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "bell_arch": {
+      "triangles": 100,
+      "meshes": [
+        "bell_arch_BlockGray"
+      ],
+      "materials": [
+        "BlockGray"
+      ]
+    },
+    "vista_tower": {
+      "triangles": 72,
+      "meshes": [
+        "vista_tower_BlockGray",
+        "vista_tower_GlowWarm"
+      ],
+      "materials": [
+        "BlockGray",
+        "GlowWarm"
+      ]
+    }
+  },
+  "triangles": 13608
+}

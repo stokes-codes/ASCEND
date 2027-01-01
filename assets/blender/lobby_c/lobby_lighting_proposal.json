@@ -1,0 +1,40 @@
+{
+  "status": "proposal for Claude; not runtime code",
+  "source": "Claude Issue #7 comments 8130551649 and 8159670465; owner request 8263162549",
+  "notes": [
+    "Runtime Lighting and Atmosphere stay with Claude.",
+    "Keep pale gold combat warnings readable.",
+    "No neon, rain, mirror floors, or strong god rays.",
+    "Blender preview lighting is not Studio evidence."
+  ],
+  "Lighting": {
+    "ClockTime": 0.0,
+    "Brightness": 1.4,
+    "Ambient": [48, 50, 62],
+    "OutdoorAmbient": [36, 40, 54],
+    "ColorShift_Top": [90, 100, 130],
+    "ColorShift_Bottom": [28, 24, 32],
+    "EnvironmentDiffuseScale": 0.45,
+    "EnvironmentSpecularScale": 0.2,
+    "GlobalShadows": true,
+    "ShadowSoftness": 0.35
+  },
+  "Atmosphere": {
+    "Density": 0.28,
+    "Offset": 0.1,
+    "Color": [92, 98, 118],
+    "Decay": [48, 46, 62],
+    "Glare": 0.12,
+    "Haze": 1.4
+  },
+  "lights": [
+    {"name": "TowerGateWarm", "kind": "PointLight", "at": [-40, 10, -24], "color": [242, 162, 74], "range": 28, "brightness": 1.3, "shadows": true},
+    {"name": "LimitlessCool", "kind": "PointLight", "at": [40, 12, -26], "color": [123, 91, 196], "range": 30, "brightness": 1.15, "shadows": false},
+    {"name": "ShopWarm", "kind": "PointLight", "at": [-50, 6, 26], "color": [232, 118, 58], "range": 18, "brightness": 1.0, "shadows": false},
+    {"name": "SpawnFill", "kind": "PointLight", "at": [0, 8, 32], "color": [180, 176, 190], "range": 22, "brightness": 0.7, "shadows": false}
+  ],
+  "particles": {
+    "mist": "restrained, beyond the low parapet and around the vista tower",
+    "ash": "very light, not over queue bays or training ground"
+  }
+}
