@@ -17,8 +17,8 @@ local LOOKS: { [string]: Look } = {
         top = 17.5, plate = Vector3.new(0, 19.8, 6.76),
     },
     Limitless = {
-        swirl = 115042002159347, deep = 124065077942943,
-        color = Color3.fromRGB(214, 42, 36), pale = Color3.fromRGB(255, 176, 140), dark = Color3.fromRGB(34, 8, 10),
+        swirl = 138255619419477, deep = 121684205873286,
+        color = Color3.fromRGB(190, 14, 24), pale = Color3.fromRGB(255, 96, 84), dark = Color3.fromRGB(26, 3, 6),
         top = 14, plate = Vector3.new(0, 15.8, 9.76),
     },
 }
