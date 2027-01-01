@@ -95,6 +95,7 @@ luau tests/others_gear.luau
 luau tests/moves.luau
 luau tests/limitless_waves.luau
 luau tests/limitless.luau
+python3 tests/check_power_focus.py
 luau tests/places.luau
 luau tests/wave_panel.luau
 luau tests/revives.luau

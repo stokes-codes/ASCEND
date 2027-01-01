@@ -540,3 +540,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - Reproduced hidden Play focus, unavailable revive and store selections, missing mode and Limitless focus on controller pickup, hidden equipment activations and disabled ending focus using real Luau callbacks with simulated input. Fixed each group on feature/astra-controller-check from fe60c3f. B now dismisses the Limitless summary. No default binding, red Skip or result screen appearance changes.
 - Passed 141 documented Python, Luau, analysis and compile commands, Rojo build and sourcemap, both Luau solvers for the changed sources and whitespace.
 - Studio pending with a physical controller. Traverse every tab and shelf, switch devices with a menu open, check B and A during menu handoffs, test queue start during shopping, hold A across the altar, chest, boss order, Skip and results, and verify no jump or combat action leaks through. Simulated callbacks do not reproduce engine navigation or action processing.
+
+### Limitless choice QA on d28755a · Original Astra · awaiting Claude review
+
+- Offline tests cover controller focus callbacks, input switches, repeated confirmation and one idle member in all nine duo, trio and squad positions. All 143 documented Python and Luau commands passed, plus Rojo build, sourcemap and both Luau LSP solvers.
+- Separate probes found a late pick can beat the next server Step and a simulated card activation after hide can select a hidden button. Claude owns both gameplay files.
+- Studio still needs real controller navigation, release during timeout, and a multi-client run with one idle teammate. Verify one Flame fallback, one opening wave and no hidden focus.

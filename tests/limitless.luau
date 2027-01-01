@@ -966,6 +966,37 @@ test("a team waits for everybody, but not forever once the first has chosen", fu
     g.play(4.1)
     equal(g.bodyCount() > 0, true)
 end)
+test("one idle teammate in any slot gets one fallback at the deadline", function()
+    for mode, size in SIZES do
+        for idle = 1, size do
+            local g = game({ chooses = true })
+            g.gather(mode, size)
+            local waiting = g.people[idle]
+            for index = size, 1, -1 do
+                if index ~= idle then
+                    equal(g.service.ChoosePower(g.people[index], "Frost").ok, true)
+                end
+            end
+            table.clear(g.told)
+            g.play(29.9)
+            equal(g.statusOf[waiting].isChoosing, true)
+            equal(g.bodyCount(), 0)
+            equal(#g.told, 0)
+            g.now = g.statusOf[waiting].chooseBy
+            g.service.Step()
+            g.service.Step()
+            equal(#g.told, 1)
+            equal(g.service.ChoosePower(waiting, "Lightning").ok, false)
+            for index = 1, size do
+                local who = g.people[index]
+                equal(g.statusOf[who].isChoosing, false)
+                equal(g.service.LoadoutOf(who).power, if index == idle then "Flame" else "Frost")
+            end
+            g.play(4.2)
+            equal(#g.lastOf[waiting].enemies, first() * size)
+        end
+    end
+end)
 test("nobody waits for a player who left while choosing", function()
     local g = game({ chooses = true })
     g.gather("LimitlessDuo", 2)
