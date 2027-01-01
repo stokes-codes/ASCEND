@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Farewell = require(script.Parent.Parent.Effects.Farewell)
 local EndingPrompt = require(script.Parent.Parent.UI.EndingPrompt)
 
 local REMOTE_TIMEOUT = 10
@@ -21,14 +22,24 @@ local function new(playEnding: (choice: string) -> ())
         elseif asked ~= update.runId then
             local runId: string = update.runId
             asked = runId
-            prompt.show(function(choice: string)
-                local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
-                local network = ascend and ascend:FindFirstChild("Network")
-                local remote = network and network:FindFirstChild("ChooseEnding")
-                if remote and remote:IsA("RemoteEvent") then
-                    remote:FireServer({ runId = runId, choice = choice })
+            local function ask()
+                -- Somebody can leave while the last farewell still plays.
+                if prompt and asked == runId then
+                    prompt.show(function(choice: string)
+                        local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
+                        local network = ascend and ascend:FindFirstChild("Network")
+                        local remote = network and network:FindFirstChild("ChooseEnding")
+                        if remote and remote:IsA("RemoteEvent") then
+                            remote:FireServer({ runId = runId, choice = choice })
+                        end
+                    end)
                 end
-            end)
+            end
+            if type(update.encounterId) == "string" then
+                Farewell.shared.after(update.encounterId, ask)
+            else
+                ask()
+            end
         end
     end
 

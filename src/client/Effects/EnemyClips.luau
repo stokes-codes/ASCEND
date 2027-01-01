@@ -460,6 +460,15 @@ local ENTRANCES: { [string]: { seconds: number, lights: number, lifts: number, k
             key(5, "smooth", EMPTY),
         },
     },
+    -- How it leaves the floor (CutsceneShots.Farewells): down where it woke up, and the chest goes out.
+    SentinelFarewell = { seconds = 2.5, lights = math.huge, lifts = math.huge,
+        keys = {
+            key(0.45, "smooth", kneeling({ pitch = -12, head = 10, rightArm = 96, wrist = -50, dim = 0 })),
+            key(0.7, "in", kneeling({ pitch = -24, head = 4, dim = 0 })),
+            key(1.3, "smooth", kneeling({ pitch = -20, head = 10, dim = 0 })),
+            key(2.1, "smooth", KNEELING),
+        },
+    },
 }
 
 for _, realm in { DepthsClips, CrimsonClips, ShatteredClips, FallenClips, BossClips } :: { any } do

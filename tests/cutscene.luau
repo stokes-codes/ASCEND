@@ -160,29 +160,119 @@ test("the camera of a boss stays in the room, off the walls and out of the body"
     end
 end)
 
--- Joshua, 2027-01-01: Cinderlock's defeat is the first example.
-test("a beaten boss has its farewell in the same room, and nobody stands in the picture", function()
-    check(CutsceneShots.Farewells[25] ~= nil, "Cinderlock has none")
-    for floor, farewell in CutsceneShots.Farewells do
+-- Joshua, 2027-01-01: Cinderlock's defeat first, then the other four.
+test("every beaten boss has a farewell of its own, in the same room, and nobody stands in the picture", function()
+    local clips: { [string]: boolean }, paths: { [string]: boolean } = {}, {}
+    for floor in SPAWN do
+        local farewell = CutsceneShots.Farewells[floor]
+        check(farewell ~= nil, `floor {floor} has no farewell`)
         check(farewell.kind == CutsceneShots.Bosses[floor].kind, `floor {floor} says goodbye to somebody else`)
-        checkRoom(floor, farewell.shots, 2.6)
-        local seconds, pad = CutsceneShots.duration(farewell.shots), farewell.pad
-        check(seconds <= 7, `{farewell.kind}: {seconds} s`)
-        check(vector.magnitude(pad) > 7, "the player stands inside the boss")
-        every(farewell.shots, function(at)
-            check(vector.magnitude(vector.create(at.x - pad.x, 0, at.z - pad.z)) > 3, "the camera is inside the player")
-        end)
+        local seconds, clip = farewell.seconds, EnemyClips.ENTRANCES[farewell.clip]
+        check(clip ~= nil and not clips[farewell.clip], `{farewell.clip} is no clip of its own`)
+        clips[farewell.clip] = true
+        check(math.abs(clip.seconds - seconds) < 1e-6 and clip.keys[#clip.keys].at <= seconds, `{farewell.clip} has another length`)
+        check(seconds <= 7.5, `{farewell.kind}: {seconds} s`)
         local ends = 0
         for _, line in farewell.lines do
             check(line.at >= ends and line.ends <= seconds, `"{line.text}" has no time of its own`)
             check((line.ends - line.at) * 17 >= #line.text, `"{line.text}" is too fast to read`)
             ends = line.ends
+            -- The lore bible: short lines, and nobody calls a boss he or she.
+            check(#line.text <= 48, `"{line.text}" is too long`)
+            for word in string.gmatch(string.lower(line.text), "%a+") do
+                check(not table.find({ "he", "she", "him", "her", "his", "hers" }, word), `"{line.text}" says {word}`)
+            end
         end
-        -- In this order, and all of it before the picture ends.
-        local last = farewell.ash.to
-        check(farewell.chains < farewell.lays and farewell.lays < farewell.ash.from and last <= seconds, "order of events")
-        check(EnemyClips.ENTRANCES[farewell.clip] ~= nil, `{farewell.clip} is not a clip`)
+        check(farewell.fire.from < farewell.fire.to and farewell.fire.to <= seconds, `{farewell.kind}: the light in the chest`)
+        local ash, lays = farewell.ash, farewell.lays
+        check((ash ~= nil) == (lays ~= nil), `{farewell.kind} leaves without its weapon`)
+        if ash then
+            check(lays < ash.from and ash.from < ash.to and ash.to <= seconds, `{farewell.kind}: order of events`)
+        end
+        local pad = farewell.pad
+        check((pad ~= nil) == (#farewell.shots > 0), `{farewell.kind}: the player is moved only for a camera`)
+        if pad then
+            check(math.abs(CutsceneShots.duration(farewell.shots) - seconds) < 1e-6, `{farewell.kind}: the camera stops early`)
+            -- The Uncrowned walks away, and the camera looks after him.
+            checkRoom(floor, farewell.shots, if floor == 100 then 4 else 2.6)
+            check(vector.magnitude(pad) > 7, "the player stands inside the boss")
+            every(farewell.shots, function(at)
+                check(vector.magnitude(vector.create(at.x - pad.x, 0, at.z - pad.z)) > 3, "the camera is inside the player")
+            end)
+            local first = tostring(farewell.shots[1].from)
+            check(not paths[first], `{farewell.kind} has the path of another`)
+            paths[first] = true
+        end
     end
+    -- The plan: the first one is short and leaves the camera to the player.
+    check(CutsceneShots.Farewells[5].seconds == 2.5 and #CutsceneShots.Farewells[5].shots == 0, "the Sentinel")
+end)
+
+test("the last reflection of Glasscrown bows a moment late, and all are dark before her crown breaks", function()
+    local times = CutsceneShots.Farewells[50].props
+    local bows = times.bows
+    check(#bows >= 3, "reflections")
+    local usual = bows[2] - bows[1]
+    for index = 2, #bows do
+        check(bows[index] > bows[index - 1], "one by one")
+    end
+    check(bows[#bows] - bows[#bows - 1] >= usual * 1.6, "the last one is not late")
+    check(bows[#bows] + times.bowSeconds <= times.breaks, "somebody still bows while the crown breaks")
+    check(times.lifts < times.breaks and times.breaks < CutsceneShots.Farewells[50].ash.from, "the crown")
+end)
+
+test("the plates are back in the floor before Riftmason sets the last stone, and the steps come as he goes", function()
+    local farewell = CutsceneShots.Farewells[75]
+    local times = farewell.props
+    check(times.closes.from < times.closes.to and times.closes.to <= times.sets.from, "the floor")
+    check(times.sets.from < times.sets.to and times.sets.to < farewell.ash.from, "the last stone")
+    check(times.steps.from >= farewell.ash.from and times.steps.to <= farewell.seconds, "the steps")
+end)
+
+test("The Uncrowned walks away from the player, stops before the seat, and the crown comes to rest near the player", function()
+    local farewell = CutsceneShots.Farewells[100]
+    local times = farewell.props
+    local x0, z0, turn0 = CutsceneShots.walkAt(times.walk, 0)
+    check(x0 == 0 and z0 == 0 and turn0 == 0, "starts where he entered")
+    local x1, z1, turn1 = CutsceneShots.walkAt(times.walk, farewell.seconds)
+    check(math.abs(turn1 - 180) < 1e-6, "faces the seat")
+    local gap = times.seat.z - 3.1 - z1
+    check(gap > 1.5 and gap < 6 and math.abs(x1 - times.seat.x) < 0.1, `{gap} studs before the seat: he neither sits nor stands in it`)
+    local last = 0
+    for frame = 0, 70 do
+        local _, z = CutsceneShots.walkAt(times.walk, frame / 10)
+        check(z >= last and z - last < 1, "walks, and does not slide")
+        last = z
+    end
+    check(times.slips >= times.walk.to, "the crown slips after he has stopped")
+    local rest, pad = times.crownRests, farewell.pad
+    local near = vector.magnitude(vector.create(rest.x - pad.x, 0, rest.z - pad.z))
+    check(near > 1.5 and near < 4.5, `the crown rests {near} studs from the player`)
+    check(times.daylight.from > times.slips and times.daylight.to <= farewell.seconds, "the daylight")
+    -- The seat has to fit in the room, in front of the wall.
+    local spawn = SPAWN[100]
+    for _, solid in SOLIDS[100] do
+        if solid.name == "Edge41" then
+            check(spawn[3] - times.seat.z - 3.1 > solid.at[3] + 1, "the seat is in the wall")
+        end
+    end
+end)
+
+test("the question after Floor 100 waits for the farewell", function()
+    local farewell = Farewell.new()
+    local asked = 0
+    local function ask()
+        asked += 1
+    end
+    farewell.after("x", ask)
+    check(asked == 1, "nothing plays: at once")
+    farewell.ready(100)
+    check(farewell.plays({ phase = "Cleared", encounterId = "x", floor = 100 }), "first win")
+    farewell.after("x", ask)
+    check(asked == 1, "asked over the scene")
+    farewell.finish("x")
+    farewell.finish("x")
+    check(asked == 2, "asked once when it is over")
 end)
 
 test("the farewell plays once per visit, and the victory waits exactly for it", function()

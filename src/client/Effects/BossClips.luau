@@ -488,4 +488,57 @@ ENTRANCES.ForgeFarewell = { seconds = 6.6, lights = math.huge, lifts = math.huge
     },
 }
 
+-- She waits behind her hand until only she is left. Then the hand that hid her takes the crown off.
+ENTRANCES.MirrorFarewell = { seconds = 5.8, lights = math.huge, lifts = math.huge,
+    keys = {
+        { at = 1.7, ease = "smooth", pose = VEILED },
+        { at = 2.3, ease = "smooth", pose = with(VEILED, { pitch = -14, leftArm = 104, leftSpread = 4, head = 4, headYaw = 0 }) },
+        { at = 2.65, ease = "smooth", pose = with(VEILED, { pitch = -6, leftArm = 166, leftSpread = -6, head = 12, headYaw = 0 }) },
+        { at = 3.2, ease = "smooth", pose = with(VEILED, { pitch = -16, leftArm = 84, leftSpread = -14, head = 20, headYaw = 8 }) },
+        { at = 3.4, ease = "smooth", pose = with(VEILED, { pitch = -16, leftArm = 82, leftSpread = -14, head = 22, headYaw = 8 }) },
+        -- It is gone, and she looks up with her own face.
+        { at = 3.75, ease = "out", pose = with(VEILED, { pitch = -8, leftArm = 50, leftSpread = 34, head = 0, headYaw = 0 }) },
+        { at = 4.9, ease = "smooth", pose = { pitch = 8, drop = 1, head = -22, leftArm = 24, leftSpread = 34, rightArm = 24, rightSpread = 34, leftLeg = 60, rightLeg = -44 } },
+    },
+}
+-- One of her reflections.
+ENTRANCES.MirrorBow = { seconds = 0.7, lights = math.huge, lifts = math.huge,
+    keys = {
+        { at = 0.4, ease = "smooth", pose = { pitch = -38, drop = 0.4, head = 30, leftArm = 74, leftSpread = -38, rightArm = 20, rightSpread = 20, leftLeg = 22, rightLeg = -22 } },
+        { at = 0.7, ease = "smooth", pose = { pitch = -42, drop = 0.5, head = 34, leftArm = 76, leftSpread = -40, rightArm = 20, rightSpread = 20, leftLeg = 24, rightLeg = -24 } },
+    },
+}
+-- Both hands call the floor back, press the last stone down, and then he may lean on his work.
+ENTRANCES.RiftFarewell = { seconds = 6.2, lights = math.huge, lifts = math.huge,
+    keys = {
+        { at = 0.5, ease = "smooth", pose = { pitch = -18, drop = 0.3, head = 18, leftArm = 50, leftSpread = 62, rightArm = 50, rightSpread = 62, leftLegSpread = 12, rightLegSpread = 12 } },
+        { at = 1.9, ease = "smooth", pose = { pitch = 4, head = 6, leftArm = 84, leftSpread = 46, rightArm = 84, rightSpread = 46, leftLegSpread = 12, rightLegSpread = 12 } },
+        { at = 2.3, ease = "smooth", pose = { pitch = 2, head = 10, leftArm = 98, leftSpread = -4, rightArm = 98, rightSpread = -4, leftLegSpread = 12, rightLegSpread = 12 } },
+        { at = 2.8, ease = "in", pose = { pitch = -50, drop = 1.4, fore = 0.4, head = 24, leftArm = 62, leftSpread = -8, rightArm = 62, rightSpread = -8, leftLeg = 58, rightLeg = -54 } },
+        { at = 3.1, ease = "smooth", pose = { pitch = -52, drop = 1.5, fore = 0.4, head = 26, leftArm = 62, leftSpread = -8, rightArm = 62, rightSpread = -8, leftLeg = 58, rightLeg = -54 } },
+        -- Looks at the one it was for.
+        { at = 4, ease = "smooth", pose = with(KNEELING, { pitch = -16, head = 0, leftArm = 50, leftSpread = 2 }) },
+        { at = 5.2, ease = "smooth", pose = with(KNEELING, { pitch = -24, head = 20, leftArm = 48, leftSpread = 2 }) },
+    },
+}
+-- Gets up without his sword and goes back to the seat. His feet go as far as FarewellStage moves him.
+local WEARY: Pose = { pitch = -10, drop = 0.1, head = 16, leftArm = 4, leftSpread = 10, rightArm = 4, rightSpread = 10 }
+local LEFT_STEP: Pose = with(WEARY, { leftLeg = 24, rightLeg = -22, leftArm = -8, rightArm = 14, roll = 2 })
+local RIGHT_STEP: Pose = with(WEARY, { leftLeg = -22, rightLeg = 24, leftArm = 14, rightArm = -8, roll = -2 })
+ENTRANCES.CrownFarewell = { seconds = 7.4, lights = math.huge, lifts = math.huge,
+    keys = {
+        { at = 0.2, ease = "smooth", pose = SWORN },
+        { at = 0.9, ease = "smooth", pose = WEARY },
+        { at = 1.4, ease = "smooth", pose = LEFT_STEP },
+        { at = 1.85, ease = "smooth", pose = RIGHT_STEP },
+        { at = 2.3, ease = "smooth", pose = LEFT_STEP },
+        { at = 2.75, ease = "smooth", pose = RIGHT_STEP },
+        { at = 3.2, ease = "smooth", pose = LEFT_STEP },
+        { at = 3.6, ease = "smooth", pose = with(WEARY, { pitch = -14, head = 26 }) },
+        -- The weight is off his head, and there is light in front of him.
+        { at = 4.6, ease = "smooth", pose = with(WEARY, { pitch = -4, head = 4 }) },
+        { at = 5.8, ease = "smooth", pose = { pitch = 8, rise = 0.1, head = -20, leftArm = 22, leftSpread = 40, rightArm = 22, rightSpread = 40 } },
+    },
+}
+
 return table.freeze({ STANCES = STANCES, GAITS = GAITS, CLIPS = CLIPS, HELD = HELD, ENTRANCES = ENTRANCES })
