@@ -7,9 +7,10 @@ local Modes = require("./Modes")
 -- Off until Joshua has seen the models and said yes. Then the server builds this one instead of the room of before.
 local OPEN = false
 
-local gates: { { world: Modes.World, at: { number } } } = {
-    { world = "Tower", at = { -40, -28 } },
-    { world = "Limitless", at = { 40, -28 } },
+-- `front` is how far before the middle of its gate the light of a portal stands (campaign_portal and limitless_portal of ART-12C).
+local gates: { { world: Modes.World, at: { number }, front: number } } = {
+    { world = "Tower", at = { -40, -28 }, front = 5.4 },
+    { world = "Limitless", at = { 40, -28 }, front = 8.7 },
 }
 local bays: { { mode: string, at: { number } } } = {
     { mode = "Solo", at = { -52, -8 } },
@@ -27,8 +28,8 @@ local DUMMIES: { { number } } = { { 44, 24 }, { 52, 24 } }
 local YARD, YARD_HALF = { 48, 24 }, { 14, 14 }
 -- The middle of a spot to its rim.
 local BAY_REACH = 3.5
--- Half of the way through a gate, and how far in front of it and behind it counts.
-local GATE_HALF, GATE_NEAR = 4, 2.5
+-- Half of the way through a gate, and how far behind its middle still counts.
+local GATE_HALF, GATE_BEHIND = 4, 2.5
 local SHOP_NEAR = { 8, 7 }
 
 local function isIn(at: { number }, x: number, z: number, wide: number, long: number): boolean
@@ -49,7 +50,8 @@ end
 local function gateAt(x: number, z: number): string?
     for _, gate in gates do
         local mode = Modes.of(gate.world, 1)
-        if mode and isIn(gate.at, x, z, GATE_HALF, GATE_NEAR) then
+        local before = z - gate.at[2]
+        if mode and math.abs(x - gate.at[1]) <= GATE_HALF and before <= gate.front and before >= -GATE_BEHIND then
             return mode.id
         end
     end

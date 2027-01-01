@@ -29,8 +29,8 @@ export type Handle = {
 -- TeamController tells the share this often.
 local FILL, FADE = TweenInfo.new(0.2, Enum.EasingStyle.Linear), TweenInfo.new(0.35)
 local VEIL = Vector3.new(7, 10.4, 0.1)
--- Before the gates of the lobby, and before the middle of a gate of the Bastion.
-local Z, BEFORE = -18.6, 0.4
+-- Before the gates of the lobby.
+local Z = -18.6
 
 function Gates.sizeText(mode: Mode): string
     if not mode.isOpen then
@@ -155,7 +155,7 @@ function Gates.new(list: { Mode }, gateAt: (x: number, z: number) -> string?): H
                     end
                     for _, gate in Bastion.gates do
                         if gate.world == mode.world and mode.size == 1 then
-                            makeVeil(mode, on({ gate.at[1], gate.at[2] + BEFORE }), made)
+                            makeVeil(mode, on({ gate.at[1], gate.at[2] + gate.front }), made)
                         end
                     end
                     for _, bay in Bastion.bays do

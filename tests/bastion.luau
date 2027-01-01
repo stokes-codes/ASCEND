@@ -55,6 +55,18 @@ end
 check(Bastion.gateAt(-40, -28) == "Solo" and Bastion.gateAt(40, -28) == "Limitless", "in the gates")
 check(Bastion.gateAt(-40, -20) == nil and Bastion.gateAt(-40, -38) == nil and Bastion.gateAt(0, -28) == nil, "not in a gate")
 check(Bastion.isAtShop(Bastion.shop[1] + 3, Bastion.shop[2]) and not Bastion.isAtShop(0, 36), "the shop")
+-- The light of a portal stands before the middle of its gate. Whoever steps into it is through, and nobody before that.
+for _, gate in Bastion.gates do
+    local x, surface = gate.at[1], gate.at[2] + gate.front
+    for _, side in { -3.9, 0, 3.9 } do
+        check(Bastion.gateAt(x + side, surface - 0.1) ~= nil, `{gate.world}: walks through the light and nothing happens`)
+        check(Bastion.gateAt(x + side, surface + 0.5) == nil, `{gate.world}: is taken before the light`)
+        for step = 0, 20 do
+            local z = surface - 0.1 - step * (gate.front - 0.1) / 20
+            check(Bastion.gateAt(x + side, z) ~= nil and Bastion.bayAt(x + side, z) == nil, `{gate.world}: a gap on the way in at {z}`)
+        end
+    end
+end
 check(Bastion.bayAt(0, 36) == nil and Bastion.gateAt(0, 36) == nil, "whoever arrives has picked nothing")
 -- Straight from the pad to a gate, nobody stands on a spot for long.
 for _, gate in Bastion.gates do
