@@ -19,6 +19,7 @@ export type Mute = { master: boolean, sfx: boolean, ui: boolean, ambience: boole
 
 export type Play = {
 	cueId: string,
+	family: string,
 	bus: Cues.Bus,
 	volume: number,
 	looped: boolean,
@@ -29,6 +30,11 @@ export type Play = {
 	generation: number,
 }
 
+export type Pending = {
+	cueId: string,
+	delay: number,
+}
+
 export type Drop = {
 	cueId: string,
 	reason: string,
@@ -37,6 +43,7 @@ export type Drop = {
 export type Result = {
 	plays: { Play },
 	drops: { Drop },
+	pending: { Pending },
 	ambient: AmbientId,
 	ambientChanged: boolean,
 	cleanup: boolean,
@@ -55,8 +62,12 @@ export type State = {
 	floor: number?,
 	enemies: { [string]: number },
 	most: { [string]: number },
+	enemyKind: { [string]: { archetypeId: string, isBoss: boolean } },
 	health: number?,
 	mana: number,
+	powerId: string?,
+	lastVariant: { [string]: string },
+	pickUnit: number?,
 	parryingSince: number?,
 	wasDodging: boolean,
 	wasParrying: boolean,
@@ -99,8 +110,12 @@ local function new(): State
 		floor = nil,
 		enemies = {},
 		most = {},
+		enemyKind = {},
 		health = nil,
 		mana = 0,
+		powerId = nil,
+		lastVariant = {},
+		pickUnit = nil,
 		parryingSince = nil,
 		wasDodging = false,
 		wasParrying = false,
@@ -213,6 +228,7 @@ local function emptyResult(state: State): Result
 	return {
 		plays = {},
 		drops = {},
+		pending = {},
 		ambient = state.ambient,
 		ambientChanged = false,
 		cleanup = false,
@@ -224,39 +240,44 @@ local function drop(result: Result, cueId: string, reason: string)
 	table.insert(result.drops, { cueId = cueId, reason = reason })
 end
 
-local function tryPlay(state: State, result: Result, cueId: string, now: number)
+local function tryPlay(state: State, result: Result, cueId: string, now: number, unit: number?)
 	if state.closed or state.tornDown then
 		drop(result, cueId, "torn-down")
 		return
 	end
-	local cue = Cues.get(cueId)
-	if cue == nil then
+	local family = Cues.familyOf(cueId)
+	local familyCue = Cues.get(family) or Cues.get(cueId)
+	if familyCue == nil then
 		drop(result, cueId, "unknown-cue")
 		return
 	end
+	local picked = Cues.pick(family, state.lastVariant[family], if unit ~= nil then unit else state.pickUnit)
+	local cue = Cues.get(picked) or familyCue
 	if not Cues.assetPlayable(cue.assetId) then
-		drop(result, cueId, if cue.assetId == "" then "empty-asset" else "invalid-asset")
+		drop(result, family, if cue.assetId == "" then "empty-asset" else "invalid-asset")
 		return
 	end
-	local volume = effectiveVolume(state, cueId)
+	local volume = effectiveVolume(state, cue.id)
 	if volume <= 0 then
-		drop(result, cueId, "muted")
+		drop(result, family, "muted")
 		return
 	end
-	local last = state.lastPlayedAt[cueId]
+	local last = state.lastPlayedAt[family]
 	-- Same-frame multi-hits share a timestamp and may stack up to maxVoices.
 	-- A later event inside minInterval is a rapid repeat and is dropped.
-	if last ~= nil and now ~= last and now - last < cue.minInterval then
-		drop(result, cueId, "rapid")
+	if last ~= nil and now ~= last and now - last < familyCue.minInterval then
+		drop(result, family, "rapid")
 		return
 	end
-	if not Pool.acquire(state.pool, cueId, cue.maxVoices) then
-		drop(result, cueId, "voice-cap")
+	if not Pool.acquire(state.pool, family, familyCue.maxVoices) then
+		drop(result, family, "voice-cap")
 		return
 	end
-	state.lastPlayedAt[cueId] = now
+	state.lastPlayedAt[family] = now
+	state.lastVariant[family] = cue.id
 	table.insert(result.plays, {
-		cueId = cueId,
+		cueId = cue.id,
+		family = family,
 		bus = cue.bus,
 		volume = volume,
 		looped = cue.looped,
@@ -298,6 +319,9 @@ local function onLocalAction(state: State, result: Result, event: any, now: numb
 		drop(result, tostring(event.actionId), "not-fighting")
 		return
 	end
+	if event.powerId == "Flame" or event.powerId == "Frost" or event.powerId == "Lightning" then
+		state.powerId = event.powerId
+	end
 	local actionId = event.actionId
 	if actionId == "Basic" then
 		if now - state.lastBasicAt > COMBO_RESET then
@@ -310,8 +334,13 @@ local function onLocalAction(state: State, result: Result, event: any, now: numb
 		tryPlay(state, result, "BasicSwing" .. tostring(step), now)
 		state.lastBasicAt = now
 		state.comboStep = if step >= 3 then 1 else step + 1
-	elseif actionId == "Skill1" then
-		tryPlay(state, result, "Skill1Swing", now)
+	elseif actionId == "Skill1" or actionId == "Skill2" or actionId == "Skill3" or actionId == "Ultimate" then
+		local cueId = Cues.skillCue(state.powerId, actionId)
+		if cueId ~= nil then
+			tryPlay(state, result, cueId, now)
+		else
+			drop(result, actionId, "unknown-skill")
+		end
 	elseif actionId == "Dodge" then
 		tryPlay(state, result, "DodgeWhoosh", now)
 		state.lastDodgeAt = now
@@ -331,6 +360,11 @@ local function onState(state: State, result: Result, snapshot: any, now: number)
 		return
 	end
 	state.stateRevision = snapshot.revision
+	if snapshot.powerId == "Flame" or snapshot.powerId == "Frost" or snapshot.powerId == "Lightning" then
+		state.powerId = snapshot.powerId
+	elseif snapshot.powerId == nil then
+		-- Keep the last known power; Limitless can clear it later.
+	end
 	local damage = math.max(0, (state.health or snapshot.health) - snapshot.health)
 	local since = state.parryingSince
 	local parried = since ~= nil
@@ -382,6 +416,7 @@ local function onRun(state: State, result: Result, snapshot: any, now: number, i
 	if newRun then
 		state.runId = snapshot.runId
 		table.clear(state.enemies)
+		table.clear(state.enemyKind)
 		table.clear(state.seenTells)
 		state.victoryRunId = nil
 		state.defeatRunId = nil
@@ -390,10 +425,15 @@ local function onRun(state: State, result: Result, snapshot: any, now: number, i
 
 	local known = state.enemies
 	local health: { [string]: number }, most: { [string]: number? } = {}, {}
+	local kinds: { [string]: { archetypeId: string, isBoss: boolean } } = {}
 	for _, enemy in snapshot.enemies do
 		if type(enemy) == "table" and type(enemy.enemyId) == "string" and type(enemy.health) == "number" then
 			health[enemy.enemyId] = enemy.health
 			most[enemy.enemyId] = if type(enemy.maxHealth) == "number" then enemy.maxHealth else nil
+			kinds[enemy.enemyId] = {
+				archetypeId = if type(enemy.archetypeId) == "string" then enemy.archetypeId else "",
+				isBoss = enemy.isBoss == true,
+			}
 		end
 	end
 	if snapshot.phase ~= "Defeat" then
@@ -401,16 +441,25 @@ local function onRun(state: State, result: Result, snapshot: any, now: number, i
 			local after = health[enemyId] or 0
 			local before = HitFeed.carried(had, after, state.most[enemyId], most[enemyId])
 			if after < before and not (after <= 0 and isGone and isGone(enemyId)) then
+				local kind = kinds[enemyId] or state.enemyKind[enemyId]
+				local archetypeId = if kind then kind.archetypeId else nil
 				tryPlay(state, result, "HitImpact", now)
+				local hurtId = Cues.hurtCue(archetypeId)
+				if hurtId ~= nil and after > 0 then
+					tryPlay(state, result, hurtId, now)
+				end
 				if after <= 0 then
 					tryPlay(state, result, "HitKill", now)
-					tryPlay(state, result, "StalkerDeath", now)
+					tryPlay(state, result, Cues.deathCue(archetypeId), now)
 				end
 			end
 		end
 	end
 	state.enemies = health
 	state.most = most :: any
+	for enemyId, kind in kinds do
+		state.enemyKind[enemyId] = kind
+	end
 	state.phase = snapshot.phase
 	state.floor = if type(snapshot.floor) == "number" then snapshot.floor else state.floor
 	state.fighting = snapshot.phase == "Combat" or snapshot.phase == "Boss"
@@ -452,9 +501,18 @@ local function onTell(state: State, result: Result, snapshot: any, now: number)
 		return
 	end
 	state.seenTells[key] = true
-	local cueId = Cues.tellCue(snapshot.tellId)
+	local kind = state.enemyKind[snapshot.sourceId]
+	local archetypeId = if kind then kind.archetypeId else nil
+	local isBoss = if kind then kind.isBoss else false
+	local cueId = Cues.tellCue(snapshot.tellId, archetypeId, isBoss)
 	if cueId ~= nil then
 		tryPlay(state, result, cueId, now)
+	end
+	if Cues.playsAttack(snapshot.tellId) then
+		table.insert(result.pending, {
+			cueId = Cues.attackCue(archetypeId),
+			delay = snapshot.duration,
+		})
 	end
 end
 
@@ -476,7 +534,9 @@ local function resetCombat(state: State)
 	state.parryingSince = nil
 	state.health = nil
 	table.clear(state.enemies)
+	table.clear(state.enemyKind)
 	table.clear(state.seenTells)
+	table.clear(state.lastVariant)
 	state.comboStep = 1
 	Pool.teardown(state.pool)
 	state.generation += 1
@@ -521,6 +581,7 @@ local function route(state: State, event: any, now: number): Result
 	if not isFinite(now) then
 		now = 0
 	end
+	state.pickUnit = if type(event.unit) == "number" then event.unit else nil
 	if event.kind == "PlayerLeave" or event.kind == "ArenaTeardown" or event.kind == "CharacterRespawn" then
 		return teardown(state, event.kind)
 	end
@@ -540,12 +601,14 @@ local function route(state: State, event: any, now: number): Result
 		tryPlay(state, result, "PortalEnter", now)
 	elseif event.kind == "Ui" then
 		onUi(state, result, event, now)
+	elseif event.kind == "Attack" and type(event.cueId) == "string" then
+		tryPlay(state, result, event.cueId, now, event.unit)
 	elseif event.kind == "VoiceEnded" and type(event.cueId) == "string" then
 		if event.generation == nil or event.generation == state.generation then
-			Pool.release(state.pool, event.cueId)
+			Pool.release(state.pool, event.family or Cues.familyOf(event.cueId))
 		end
 	elseif event.kind == "LoadFailed" and type(event.cueId) == "string" then
-		Pool.release(state.pool, event.cueId)
+		Pool.release(state.pool, event.family or Cues.familyOf(event.cueId))
 		drop(result, event.cueId, "load-failed")
 	end
 	result.generation = state.generation

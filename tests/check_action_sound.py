@@ -18,6 +18,7 @@ audio = (root / "src/client/Controllers/AudioController.luau").read_text()
 boot = (root / "src/client/Bootstrap.client.luau").read_text()
 assert "InputBegan" not in audio, "the sounds listen to keys again: taps and the dodge key would be silent"
 assert "combat.setOnAction(audio.act)" in boot, "nobody tells the sounds about an action"
+assert 'actionId = if string.sub(id, 1, 5) == "Skill"' not in audio, "skills still collapse to Skill1"
 
 case = """
 local function vec(x: number): any
@@ -64,10 +65,10 @@ runSkills = 1
 press("Basic")
 assert(fired == before + 1)
 runSkills, fired = nil, before
--- The other skills have no sound of their own yet.
+-- Skill identity now reaches AudioController instead of collapsing to Skill1.
 table.clear(heard)
 press("Skill2") press("Ultimate")
-assert(table.concat(heard, ",") == "Skill1,Skill1", "heard " .. table.concat(heard, ","))
+assert(table.concat(heard, ",") == "Skill2,Ultimate", "heard " .. table.concat(heard, ","))
 -- What does not go out makes no sound: too early, no server, no body.
 table.clear(heard)
 answer, reason = "Refused", "Mana"
