@@ -1,0 +1,191 @@
+--!strict
+-- Optional combined rehearsal. Overlay #45 ad5f574 Reward*.luau in a disposable copy.
+local Journal = require("../../src/server/Data/RewardJournal")
+local Unified = require("./Unified")
+local Chest = require("./Chest")
+local who = {UserId=17}
+local terms:Chest.Ticket = {owner=17, offer="fixed", revision=1, price=50,
+    cosmetic="fixture", unlock="fixture-flag"}
+local issued = {early=terms, later=terms}
+local offers = {fixed=terms}
+for _,lost in {"migration","refusal","payout","purchase","none"} do
+    local disk:any = nil
+    local writes, stage = 0, "setup"
+    local function update(key:string, edit:(any)->any):any
+        assert(key=="profile/17")
+        local out = edit(disk)
+        if out then
+            disk=out
+            writes+=1
+            if stage==lost then stage="retry"; error("lost reply") end
+        end
+        return out
+    end
+    local function boot()
+        return Unified.bind(Journal.new,17,issued,update)
+    end
+    local first = Journal.new(update)
+    assert(first.grantEncounterRewards(who,"one",48,40).ok)
+    assert(first.enqueue(17,"two",57,55).ok)
+    local old=disk
+    stage="migration"
+    assert(pcall(boot().migrate)==(lost~="migration"))
+    assert(boot().migrate()==nil and writes==4)
+    assert(disk.journal.profile.gold==40 and disk.inventory.gold==nil)
+    assert(not first.enqueue(17,"old-writer",10,10).ok and writes==4)
+    stage="refusal"
+    assert(pcall(boot().claim,"early",offers)==(lost~="refusal"))
+    assert(boot().claim("early",offers)=="InsufficientGold" and writes==5)
+    stage="payout"
+    assert(boot().journal.resume(17).ok==(lost~="payout"))
+    assert(boot().journal.resume(17).ok and writes==6)
+    assert(boot().claim("early",offers)=="InsufficientGold")
+    assert(disk.journal.profile.gold==95 and disk.journal.profile.level==3)
+    stage="purchase"
+    assert(pcall(boot().claim,"later",offers)==(lost~="purchase"))
+    assert(boot().claim("later",offers)=="Duplicate" and writes==7)
+    assert(disk.inventory.owned.fixture and disk.inventory.permanent["fixture-flag"])
+    assert(disk.journal.profile.gold==45 and disk.journal.profile.xp==10)
+    assert(old.profile.gold==40 and not old.encounters.two.goldDone)
+    assert(boot().journal.grantEncounterRewards(who,"one",48,40).reason=="Duplicate")
+    assert(boot().journal.grantEncounterRewards(who,"three",72,75).ok and writes==9)
+    assert(disk.journal.profile.gold==120 and disk.inventory.claims.early.result=="InsufficientGold")
+    assert(boot().claim("later",offers)=="Duplicate" and writes==9)
+    local good=disk
+    for _,field in {"owner","inventory","journal","schema"} do
+        disk=table.clone(good)
+        disk[field]=nil
+        assert(not pcall(boot().migrate) and writes==9)
+    end
+    disk=table.clone(good)
+    disk.inventory=table.clone(good.inventory)
+    disk.inventory.gold=500
+    assert(not pcall(boot().migrate) and writes==9)
+end
+print("Unified solo migration, closed refusals, pending settlement and claim replay passed")
+
+-- Discard an insufficient-funds candidate. A pending reward settled before CAS.
+do
+    local disk:any=nil
+    local writes=0
+    local function save(key:string,edit:(any)->any):any
+        assert(key=="profile/17")
+        local out=edit(disk)
+        if out then
+            disk=out
+            writes+=1
+        end
+        return out
+    end
+    local plain=Unified.bind(Journal.new,17,issued,save)
+    assert(plain.journal.enqueue(17,"fresh",57,55).ok)
+    local racer=Unified.bind(Journal.new,17,issued,function(key,edit)
+        local discarded=edit(disk)
+        assert(discarded.inventory.claims.later.result=="InsufficientGold")
+        assert(not disk.inventory.claims.later and plain.journal.resume(17).ok)
+        return save(key,edit)
+    end)
+    assert(racer.claim("later",offers)=="Granted")
+    assert(plain.claim("later",offers)=="Duplicate")
+    assert(writes==3 and disk.journal.profile.gold==5 and disk.journal.encounters.fresh.goldDone)
+    print("Contended confirmation recomputed from winning settlement")
+end
+
+-- Trusted issuance metadata must never leak into strict stored receipts.
+do
+    local ticket:any = {owner=17, offer="iron", cosmetic="iron", price=50, revision=1, issuedAt=123}
+    local trusted:Chest.Ticket = ticket
+    local failures = {}
+    for _,expected in {"Granted","Stale","InsufficientGold","Owned"} do
+        local disk:any=nil
+        local function boot()
+            return Unified.bind(Journal.new,17,{request=trusted,prior=trusted},function(_,edit)
+                local out=edit(disk)
+                if out then disk=out end
+                return out
+            end)
+        end
+        local current:{[string]:Chest.Ticket} = {iron=trusted}
+        local start=if expected=="InsufficientGold" then 40 else 80
+        assert(boot().journal.grantEncounterRewards(who,"start",48,start).ok)
+        if expected=="Owned" then assert(boot().claim("prior",current)=="Granted") end
+        local ok,answer=pcall(boot().claim,"request",if expected=="Stale" then {} else current)
+        local balance=if expected=="Granted" or expected=="Owned" then 30 else start
+        local loaded,profile=boot().journal.load(17)
+        local nextGrant=boot().journal.enqueue(17,"next",57,55)
+        if not ok or answer~=expected or not loaded.ok or not profile
+            or profile.gold~=balance or not nextGrant.ok then
+            table.insert(failures,expected)
+            continue
+        end
+        assert(ticket.issuedAt==123 and disk.inventory.claims.request.ticket.issuedAt==nil)
+        assert(boot().journal.resume(17).ok)
+        assert(boot().claim("request",current)==(if expected=="Granted" then "Duplicate" else expected))
+        assert(disk.journal.profile.gold==balance+55)
+        disk.inventory.claims.request.ticket.issuedAt=123
+        assert(not boot().journal.load(17).ok)
+    end
+    assert(#failures==0,"Metadata reload or next grant failed: "..table.concat(failures,", "))
+    print("Ticket metadata excluded across all four outcomes")
+end
+-- A reconnect may change the session without changing Gold or inventory.
+-- The fake backend issues one confirmation per session. The UI token can
+-- restart at 1. It is deliberately absent from every persisted identifier.
+for _,timing in {"before","discard","committed"} do
+    for _,opening in {40,80} do
+        local disk:any=nil
+        local session,writes=1,0
+        local function save(key:string,edit:(any)->any):any
+            assert(key=="profile/17")
+            local out=edit(disk)
+            if out then
+                disk=out
+                writes+=1
+            end
+            return out
+        end
+        local function boot()
+            return Unified.bind(Journal.new,17,issued,save)
+        end
+        local journal=boot().journal
+        assert(journal.grantEncounterRewards(who,"start",48,opening).ok)
+        assert(journal.enqueue(17,"pending",57,55).ok)
+        local original=session
+        local old=Unified.bind(Journal.new,17,issued,function(key,edit)
+            if timing=="before" then session+=1 end
+            if original~=session then return nil end
+            if timing=="discard" then
+                -- The first transform computed a result, but reconnect won
+                -- the compare-and-swap. Cancel without saving that candidate.
+                assert(edit(disk))
+                session+=1
+                if original~=session then return nil end
+            end
+            save(key,edit)
+            session+=1
+            error("lost confirmation reply")
+        end)
+        local ok,result=pcall(old.claim,"early",offers)
+        local committed=timing=="committed"
+        if committed then
+            assert(not ok and writes==4 and disk.inventory.claims.early)
+        else
+            assert(ok and result=="Unavailable",timing.." returned "..tostring(result))
+            assert(writes==3 and not disk.inventory.claims.early)
+        end
+        assert(session==2)
+        -- Background settlement of admitted debt survives session replacement.
+        assert(journal.resume(17).ok and boot().journal.resume(17).ok)
+        local paid=committed and opening>=terms.price
+        assert(disk.journal.profile.gold==opening+55-(if paid then terms.price else 0))
+        if committed then
+            assert(boot().claim("early",offers)==(if paid then "Duplicate" else "InsufficientGold"))
+        end
+        -- A new explicit confirmation has a different server ID.
+        assert(boot().claim("later",offers)==(if paid then "Owned" else "Granted"))
+        assert(boot().claim("later",offers)==(if paid then "Owned" else "Duplicate"))
+        assert(disk.journal.profile.gold==opening+55-terms.price)
+        assert(writes==(if committed then 6 else 5))
+    end
+end
+print("Six solo reconnect and confirmation boundaries passed")

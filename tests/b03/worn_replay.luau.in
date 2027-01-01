@@ -1,0 +1,151 @@
+--!strict
+-- Offline #147 compatibility experiment. Overlay #45 as in MIGRATION.md,
+-- plus #147 592bd3a src/shared/Gear.luau. Copy this file to worn_replay.luau.
+-- The fake disk atomically swaps a selection and the unmodified #129 record.
+-- No live schema, client request format or session protocol is defined here.
+local Gear = require("../../src/shared/Gear")
+local Journal = require("../../src/server/Data/RewardJournal")
+local Unified = require("./Unified")
+local Chest = require("./Chest")
+local issued:{[string]:Chest.Ticket} = {}
+local offers:{[string]:Chest.Ticket} = {}
+for i, offer in Gear.chests do
+    local t:Chest.Ticket = {owner=17, offer=offer.id, revision=1, price=offer.price,
+        cosmetic=offer.armorId}
+    issued[tostring(i)] = t
+    offers[t.offer] = t
+end
+local player = {UserId=17}
+local limit=9007199254740991
+type Disk = {record:any, worn:string?, revision:number}
+local function check(drop:number)
+    local disk:Disk = {record=nil, worn=nil, revision=0}
+    local function restore(saved:Disk):Disk
+        assert(saved.revision>=0 and saved.revision<=limit and saved.revision%1==0)
+        assert(saved.record.schema==2 and saved.record.owner==player.UserId)
+        -- Validate the complete saved record without touching the active disk.
+        local reader=Unified.bind(Journal.new,player.UserId,issued,function(key,edit)
+            assert(key=="profile/17" and edit(saved.record)==nil)
+            return nil
+        end)
+        local loaded,profile=reader.journal.load(player.UserId)
+        assert(loaded.ok and profile)
+        local id=saved.worn
+        if id~=nil then assert(type(id)=="string" and Gear.armor[id] and saved.record.inventory.owned[id]==true) end
+        return {record=saved.record, worn=id, revision=saved.revision}
+    end
+    local function commit(record:any, worn:string?)
+        assert(disk.revision<limit, "revision exhausted")
+        assert(worn==nil or (Gear.armor[worn] and record.inventory.owned[worn]==true))
+        disk = {record=record, worn=worn, revision=disk.revision+1}
+        if disk.revision == drop then error("lost reply") end
+    end
+    local function boot(claimId:string?)
+        return Unified.bind(Journal.new,17,issued,function(key,edit)
+            assert(key=="profile/17")
+            local nextRecord=edit(disk.record)
+            if not nextRecord then return nil end
+            local selected=disk.worn
+            if claimId then
+                local entry=nextRecord.inventory.claims[claimId]
+                if entry.result=="Granted" then selected=entry.ticket.cosmetic end
+            end
+            commit(nextRecord,selected)
+            return nextRecord
+        end)
+    end
+    local function wear(id:string, expected:number):string
+        if not Gear.armor[id] or disk.record.inventory.owned[id]~=true then return "Invalid" end
+        if disk.worn==id then return "Unchanged" end
+        if disk.revision~=expected then return "Stale" end
+        if disk.revision==limit then return "Unavailable" end
+        commit(disk.record,id)
+        return "Saved"
+    end
+    local function buy(id:string):string
+        return boot(id).claim(id,offers)
+    end
+    local a,b,c=issued["1"].cosmetic,issued["2"].cosmetic,issued["3"].cosmetic
+    assert(boot(nil).journal.grantEncounterRewards(player,"climb",407,365).ok)
+    assert(wear(a,2)=="Invalid")
+    assert(pcall(buy,"1")==(drop~=3))
+    disk=restore(disk)
+    assert(buy("1")=="Duplicate" and disk.worn==a and disk.revision==3)
+    assert(pcall(buy,"2")==(drop~=4))
+    disk=restore(disk)
+    assert(buy("2")=="Duplicate" and disk.worn==b and disk.revision==4)
+    assert(buy("1")=="Duplicate" and disk.worn==b)
+    assert(pcall(wear,a,4)==(drop~=5))
+    disk=restore(disk)
+    assert(wear(a,4)=="Unchanged" and disk.revision==5)
+    assert(buy("2")=="Duplicate" and disk.worn==a)
+    assert(buy("3")=="InsufficientGold" and disk.worn==a)
+    assert(wear(c,6)=="Invalid" and wear("missing",6)=="Invalid")
+    assert(boot(nil).journal.grantEncounterRewards(player,"again",407,365).ok)
+    assert(buy("3")=="InsufficientGold" and not disk.record.inventory.owned[c])
+    assert(wear(b,6)=="Stale" and disk.worn==a and disk.revision==8)
+    assert(wear(b,8)=="Saved" and disk.worn==b)
+    assert(wear(a,4)=="Stale" and disk.worn==b and disk.revision==9)
+    local broken=table.clone(disk)
+    broken.worn=c
+    assert(not pcall(restore,broken))
+    broken.worn="missing"
+    assert(not pcall(restore,broken))
+    disk=restore(disk)
+    local ok,profile=boot(nil).journal.load(17)
+    assert(ok.ok and profile and profile.gold==500)
+    assert(disk.record.inventory.owned[a] and disk.record.inventory.owned[b])
+    -- Only a fully validated account may expose its selected set.
+    local accepted = {}
+    local function reject(label:string, value:Disk)
+        if pcall(restore,value) then table.insert(accepted,label) end
+    end
+    local function damaged():Disk
+        local bad=table.clone(disk)
+        bad.record=table.clone(disk.record)
+        bad.record.inventory=table.clone(disk.record.inventory)
+        bad.record.inventory.owned=table.clone(disk.record.inventory.owned)
+        return bad
+    end
+    local noSet=damaged()
+    noSet.worn=nil
+    assert(restore(noSet).worn==nil)
+    local badSelection:any=damaged()
+    badSelection.worn=false
+    reject("non-string",badSelection)
+    local wrong=damaged()
+    wrong.record.owner=99
+    reject("owner",wrong)
+    wrong.worn=nil
+    reject("owner without selection",wrong)
+    local invalid=damaged()
+    invalid.record.inventory.owned[b]="false"
+    reject("truthy ownership",invalid)
+    invalid.record.inventory.owned[b]=false
+    reject("false ownership",invalid)
+    local malformed=damaged()
+    malformed.record.journal=table.clone(disk.record.journal)
+    malformed.record.journal.encounters=false
+    reject("journal",malformed)
+    for _,revision in {-1,0.5,limit+1,math.huge,0/0} do
+        local bad=damaged()
+        bad.revision=revision
+        reject("revision "..tostring(revision),bad)
+    end
+    local near=damaged()
+    near.revision=limit-1
+    disk=restore(near)
+    assert(wear(a,limit-1)=="Saved" and disk.revision==limit)
+    disk=restore(disk)
+    local capped=disk
+    local success,answer=pcall(wear,b,limit)
+    if success and answer=="Saved" then table.insert(accepted,"overflow") end
+    assert(#accepted==0,table.concat(accepted,", "))
+    assert(success and answer=="Unavailable")
+    assert(disk==capped and disk.worn==a and disk.revision==limit)
+    assert(wear(a,limit)=="Unchanged" and wear(b,limit-1)=="Stale")
+    assert(not boot(nil).journal.enqueue(17,"overflow",48,40).ok)
+    assert(disk==capped and not disk.record.journal.encounters.overflow)
+end
+for _,drop in {0,3,4,5} do check(drop) end
+print("Armor selection: lost replies, restore validation and revision limits passed")
