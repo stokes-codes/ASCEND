@@ -341,14 +341,36 @@ local function new()
         render()
     end
 
+    -- What listens to the limbs of the body the player has now.
+    local limbs: RBXScriptConnection? = nil
+
+    -- A new body arrives part by part, and Roblox can swap a limb later. Armor needs all of them, and the new ones.
     local function onCharacter(character: Model)
-        task.spawn(function()
-            -- A new body arrives part by part, and armor needs all of them.
-            local giveUp = os.clock() + LIMB_TIMEOUT
-            while player.Character == character and not GearModels.hasLimbs(character) and os.clock() < giveUp do
-                task.wait()
+        local isFitting = false
+        local function fit()
+            if isFitting then
+                return
             end
-            if player.Character == character then
+            isFitting = true
+            task.defer(function()
+                isFitting = false
+                if player.Character == character and GearModels.hasLimbs(character) then
+                    dressNow()
+                end
+            end)
+        end
+        if limbs then
+            limbs:Disconnect()
+        end
+        limbs = character.ChildAdded:Connect(function(child)
+            if child:IsA("BasePart") then
+                fit()
+            end
+        end)
+        fit()
+        task.delay(LIMB_TIMEOUT, function()
+            -- A body that never gets complete wears what fits on it.
+            if player.Character == character and not GearModels.hasLimbs(character) then
                 dressNow()
             end
         end)

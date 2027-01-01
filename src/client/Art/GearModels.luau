@@ -84,12 +84,10 @@ end
 
 -- False while the body parts of a new character are still arriving.
 local function hasLimbs(body: Instance): boolean
-    for name in R6 do
-        if not limbOf(body, name) then
-            return false
-        end
-    end
-    return true
+    return ArmorSlots.isWhole(function(name: string): boolean
+        local limb = body:FindFirstChild(name)
+        return limb ~= nil and limb:IsA("BasePart")
+    end)
 end
 
 -- One of the sets that were uploaded as models.
@@ -210,9 +208,9 @@ local function attach(piece: Piece)
     end
 end
 
--- Per character: the set it wears, and the look from the shop that covers whatever that is.
-local worn: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
-local covers: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
+-- On the character: the set it wears, and the look from the shop that covers whatever that is. A weak table would not do:
+-- Roblox drops an Instance from it while the character still stands there.
+local WORN, COVER = "ShownArmor", "ShownArmorLook"
 -- What somebody puts on while its model still loads.
 local wanted: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -279,7 +277,7 @@ local function undress(character: Instance)
 end
 
 local function draw(character: Model)
-    local armorId: string? = covers[character] or worn[character]
+    local armorId: string? = (character:GetAttribute(COVER) or character:GetAttribute(WORN)) :: any
     undress(character)
     if not armorId or not (GearBoxes.armor[armorId] or isModel(armorId)) then
         return
@@ -322,14 +320,14 @@ end
 
 -- Puts the whole set on a character at once. Nil takes it off.
 local function dress(character: Model, armorId: string?)
-    worn[character] = armorId :: any
+    character:SetAttribute(WORN, armorId)
     draw(character)
 end
 
 -- A look from the shop covers every armor, also none at all. Nil shows the real one again.
 local function cover(character: Model, asset: string?)
-    if covers[character] ~= asset then
-        covers[character] = asset :: any
+    if character:GetAttribute(COVER) ~= asset then
+        character:SetAttribute(COVER, asset)
         draw(character)
     end
 end

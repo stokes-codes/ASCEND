@@ -57,6 +57,21 @@ local function of(piece: string, isR15: boolean): Slot?
     local name = string.match(piece, "^(%a+)_")
     return if name then (if isR15 then r15 else r6)[name] else nil
 end
+-- False while the parts of a new body are still arriving. The head comes last, and a set that is built before it has no
+-- helmet. The hand is for the sword.
+local function isWhole(has: (limb: string) -> boolean): boolean
+    local isR15 = has("UpperTorso")
+    if not isR15 and not has("Torso") then
+        return false
+    end
+    local slots: { [string]: Slot } = if isR15 then r15 else r6
+    for _, place in slots do
+        if not has(place.limb) then
+            return false
+        end
+    end
+    return not isR15 or has("RightHand")
+end
 
 local function scale(slotOf: Slot, width: number, height: number, depth: number): (number, number, number)
     local body = slotOf.body
@@ -122,4 +137,4 @@ local function zone(kind: string, attachment: string?): string?
     return nil
 end
 
-return table.freeze({ of = of, scale = scale, ornament = ornamentScale, lean = lean, centre = centre, thickness = thickness, zone = zone })
+return table.freeze({ of = of, isWhole = isWhole, scale = scale, ornament = ornamentScale, lean = lean, centre = centre, thickness = thickness, zone = zone })

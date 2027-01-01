@@ -190,6 +190,34 @@ test("every piece has its time: nothing before the chest is open, all on when th
     end
 end)
 
+test("a new body after a revive gets its armor only when the head and the legs are there too", function()
+    -- The order in which a new body arrived in Studio on 2026-12-31. The head came last, up to 0.07 seconds later.
+    local order = {
+        "HumanoidRootPart", "LeftHand", "RightHand", "LeftLowerArm", "RightLowerArm", "LeftUpperArm", "RightUpperArm", "LeftFoot",
+        "LeftLowerLeg", "UpperTorso", "LeftUpperLeg", "RightFoot", "RightLowerLeg", "LowerTorso", "RightUpperLeg", "Head",
+    }
+    local here: { [string]: boolean } = {}
+    local function has(limb: string): boolean
+        return here[limb] == true
+    end
+    for index, limb in order do
+        assert(not ArmorSlots.isWhole(has), `dressed before {limb} came`)
+        here[limb] = true
+    end
+    assert(ArmorSlots.isWhole(has), "never dressed")
+    for _, limb in { "Head", "UpperTorso", "LeftLowerLeg", "RightLowerLeg", "LeftLowerArm", "RightUpperArm", "RightHand" } do
+        here[limb] = nil
+        assert(not ArmorSlots.isWhole(has), `dressed without {limb}`)
+        here[limb] = true
+    end
+    local old: { [string]: boolean } = {}
+    for _, limb in { "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg", "Head" } do
+        assert(not ArmorSlots.isWhole(function(name: string) return old[name] == true end), `R6 dressed before {limb} came`)
+        old[limb] = true
+    end
+    assert(ArmorSlots.isWhole(function(name: string) return old[name] == true end), "R6 never dressed")
+end)
+
 if #failures > 0 then
     error(`{#failures} of {count} armor body tests failed:\n` .. table.concat(failures, "\n"), 0)
 end

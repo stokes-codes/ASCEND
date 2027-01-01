@@ -13,9 +13,12 @@ local EDGE = CFrame.Angles(0, math.rad(90), 0)
 
 type Built = { part: BasePart, at: CFrame }
 
--- Per character: the weapon it carries, and the look from the shop that covers whatever that is.
-local carried: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
-local skins: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
+-- On the character, like the armor in GearModels: the weapon it carries, and the look from the shop that covers it.
+local CARRIED, SKIN = "ShownSword", "ShownSwordLook"
+
+local function shownOn(character: Model): string?
+    return (character:GetAttribute(SKIN) or character:GetAttribute(CARRIED)) :: any
+end
 
 local function build(swordId: string, parent: Instance): { Built }
     local built: { Built } = {}
@@ -51,14 +54,14 @@ end
 
 local function draw(character: Model)
     drop(character)
-    local shown = skins[character] or carried[character]
+    local shown = shownOn(character)
     local r15, r6 = character:FindFirstChild("RightHand"), character:FindFirstChild("Right Arm")
     local hand = r15 or r6
     if not shown or not hand or not hand:IsA("BasePart") then
         return
     elseif KitIndex.find(shown) and not KitLibrary.isReady(shown) then
         task.spawn(function()
-            if KitLibrary.load(shown) and (skins[character] or carried[character]) == shown and character.Parent then
+            if KitLibrary.load(shown) and shownOn(character) == shown and character.Parent then
                 draw(character)
             end
         end)
@@ -80,14 +83,14 @@ end
 
 -- Puts the weapon in the right hand. Nil, or one nobody knows, leaves the hand empty.
 local function hold(character: Model, swordId: string?)
-    carried[character] = if swordId and (SwordShapes.shapes[swordId] or KitIndex.find(swordId)) then swordId else nil :: any
+    character:SetAttribute(CARRIED, if swordId and (SwordShapes.shapes[swordId] or KitIndex.find(swordId)) then swordId else nil)
     draw(character)
 end
 
 -- A look from the shop covers every weapon, also the empty hand. Nil shows the real one again.
 local function skin(character: Model, asset: string?)
-    if skins[character] ~= asset then
-        skins[character] = asset :: any
+    if character:GetAttribute(SKIN) ~= asset then
+        character:SetAttribute(SKIN, asset)
         draw(character)
     end
 end

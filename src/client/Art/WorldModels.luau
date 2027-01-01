@@ -68,6 +68,8 @@ local function cover(model: Model, floor: BasePart)
 end
 
 local SCAN_SECONDS = 0.5
+-- On a room that has its models. A weak table forgets a room that is still there, and a second Keeper appears.
+local DRESSED = "HasModels"
 
 local started = false
 
@@ -123,15 +125,14 @@ local function start()
                 loaded[name] = load(room) and (KitRooms[name] == nil or KitRoom.load(name))
             end
         end)
-        local dressed: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
         while true do
             local tower = Workspace:FindFirstChild("Tower")
             for _, model in if tower then tower:GetChildren() else {} do
                 local floor = model:FindFirstChild("Floor")
                 if ModelLayout.world[model.Name] and model:IsA("Model") and floor and floor:IsA("BasePart") then
                     cover(model, floor)
-                    if loaded[model.Name] and not dressed[model] then
-                        dressed[model] = true
+                    if loaded[model.Name] and not model:GetAttribute(DRESSED) then
+                        model:SetAttribute(DRESSED, true)
                         dress(model, floor)
                     end
                 end
