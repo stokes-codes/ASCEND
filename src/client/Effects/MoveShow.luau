@@ -169,6 +169,7 @@ local function show(character: Model, move: OthersMoves.Move): (ended: boolean) 
         local sweep = Timing.Skill1
         play(character, "Skill1", sweep.windup + sweep.active + FOLLOW_THROUGH)
         CombatEffects.sweep(root, aim, sweep.reach, sweep.arcDegrees, sweep.windup, sweep.active)
+        SkillEffects.play(name, character, root, aim, findTargets())
     elseif slot == "Skill1" then
         local skill = Skills.get(power, "Skill1")
         if skill then

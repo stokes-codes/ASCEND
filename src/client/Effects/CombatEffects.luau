@@ -16,7 +16,9 @@ local ASH = Color3.fromRGB(96, 34, 22)
 local CHARCOAL = Color3.fromRGB(58, 52, 60)
 local GOLD = Color3.fromRGB(255, 214, 110)
 local HURT = Color3.fromRGB(190, 24, 24)
+local DUST = Color3.fromRGB(122, 112, 118)
 local SPARKS = "rbxasset://textures/particles/fire_sparks_main.dds"
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local FEET = 2.9
 local FAN_SLICES = 14
 
@@ -152,9 +154,33 @@ local function swing(root: BasePart, aim: Vector3, reach: number, degrees: numbe
     end)
 end
 
+-- Dust that a heavy swing lifts from the floor. Low, thin and short, so a warning stays readable through it.
+local function dust(position: Vector3)
+    local holder = addPart(Vector3.new(3, 0.1, 3), CFrame.new(position), DUST, 1)
+    local emitter = Instance.new("ParticleEmitter")
+    emitter.Texture = SMOKE
+    emitter.Color = ColorSequence.new(DUST)
+    emitter.LightEmission = 0.05
+    emitter.LightInfluence = 0
+    emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(0.4, 2.2), NumberSequenceKeypoint.new(1, 2.6) })
+    emitter.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.3, 0.6), NumberSequenceKeypoint.new(1, 1) })
+    emitter.Lifetime = NumberRange.new(0.35, 0.65)
+    emitter.Speed = NumberRange.new(3, 8)
+    emitter.SpreadAngle = Vector2.new(70, 70)
+    emitter.Drag = 4
+    emitter.Rotation = NumberRange.new(0, 360)
+    emitter.Rate = 0
+    emitter.Parent = holder
+    emitter:Emit(if GuiService.ReducedMotionEnabled then 4 else 9)
+    task.delay(0.7, function()
+        holder:Destroy()
+    end)
+end
+
 -- The third hit also bursts over its whole area.
 local function slam(root: BasePart, aim: Vector3, reach: number, degrees: number, windup: number)
     task.delay(windup, function()
+        dust(root.Position + aim * 5 - Vector3.yAxis * (FEET - 0.3))
         fadeAll(addFan(root, aim, reach, degrees, EMBER, 0.45), 0.25)
         burst(root.Position + aim * 5 - Vector3.yAxis, 26, 34, ColorSequence.new(HOT, ASH))
     end)

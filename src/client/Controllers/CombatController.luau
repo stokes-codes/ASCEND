@@ -485,6 +485,7 @@ function CombatController.new(): Controller
             face(aim, seconds)
             play("Skill1", seconds)
             CombatEffects.sweep(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active)
+            stopSkill[id] = SkillEffects.play("FlameSkill1", body.character, root, aim, getTargets())
             -- With the flames, not with the key.
             task.delay(attack.windup, function()
                 if lastAction == "Skill1" and fighting and root.Parent then

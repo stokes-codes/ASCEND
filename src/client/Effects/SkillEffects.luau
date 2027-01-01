@@ -1,6 +1,11 @@
 --!strict
--- Fire, lightning and ice for the locked Skill2, Skill3 and Ultimate. Built from parts and engine textures, so it
+-- Fire, lightning and ice for the attacks of the three powers. Each gathers at the hands, strikes, and leaves smoke, sparks
+-- or cold on the hands and a few marks on the floor for a moment. Built from parts and engine textures, so it
 -- needs no uploaded assets. It only draws: SkillLook says what, and the server decides what is hit.
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+
+local Aftermath = require(script.Parent.Aftermath)
 local EffectKit = require(script.Parent.EffectKit)
 local MotionMath = require(script.Parent.MotionMath)
 local SkillLook = require(script.Parent.SkillLook)
@@ -8,6 +13,14 @@ local SkillLook = require(script.Parent.SkillLook)
 local FIRE, SPARKS, SMOKE, GLINT = EffectKit.FIRE, EffectKit.SPARKS, EffectKit.SMOKE, EffectKit.GLINT
 local FEET = 2.9
 local FADE = 0.55
+-- The color of dust, as under the enemies' feet.
+local DUST = ColorSequence.new(Color3.fromRGB(122, 112, 118))
+-- A bolt touches whoever stands this close to its line.
+local LANE_WIDTH = 2.5
+-- Blows that lift dust, and how far from their middle.
+local HEAVY: { [string]: number } = { FlameSkill3 = 4, FlameUltimate = 7, LightningUltimate = 3, FrostUltimate = 5 }
+-- The last mark begins within half a second and is gone after four more.
+local LONGEST_MARK = 4.5
 local HANDS = { "LeftHand", "RightHand", "Left Arm", "Right Arm" }
 
 -- One use of a skill. Everything it makes goes in `folder`, so stopping it removes all of it.
@@ -35,21 +48,184 @@ local function floorUnder(cast: Cast, position: Vector3): Vector3
     return Vector3.new(position.X, cast.root.Position.Y - FEET, position.Z)
 end
 
--- Energy gathering at the hands until the strike.
-local function gather(cast: Cast, texture: string)
+-- Calls `act` with a part that follows each hand for `seconds`.
+local function atHands(cast: Cast, seconds: number, act: (holder: Part) -> ())
     for _, name in HANDS do
         local hand = cast.character:FindFirstChild(name)
         if hand and hand:IsA("BasePart") then
-            -- Attached to a part of its own, so nothing is left on the character.
+            -- A part of its own, so nothing is left on the character.
             local holder = addPart(cast, Vector3.one * 0.3, hand.CFrame, cast.main, 1)
             everyFrame(cast, function(age)
                 if hand.Parent then
                     holder.CFrame = hand.CFrame
                 end
-                return age > cast.look.strikeAt
+                return age > seconds
             end)
-            stream(cast, holder, cast.look.strikeAt, 70, { texture = texture, count = 0, size = 0.9, speed = 3, life = 0.25 })
+            act(holder)
         end
+    end
+end
+
+-- Energy gathering at the hands until the strike.
+local function gather(cast: Cast, texture: string)
+    atHands(cast, cast.look.strikeAt, function(holder)
+        stream(cast, holder, cast.look.strikeAt, 70, { texture = texture, count = 0, size = 0.9, speed = 3, life = 0.25 })
+    end)
+end
+
+-- What is still on the hands after the strike: smoke that rises, cold that sinks, or a last crackle.
+local function cool(cast: Cast, kind: Aftermath.Kind)
+    atHands(cast, 0.8, function(holder)
+        if kind == "Crack" then
+            stream(cast, holder, 0.4, 26, { texture = GLINT, count = 0, size = 0.5, speed = 7, life = 0.2 })
+        elseif kind == "Frost" then
+            stream(cast, holder, 0.5, 14, { texture = SMOKE, count = 0, size = 0.9, speed = 1, life = 0.6, rise = -5, glow = 0.3 })
+        else
+            stream(cast, holder, 0.5, 14, { texture = SMOKE, count = 0, size = 0.9, speed = 1, life = 0.6, rise = 6, glow = 0, colors = DUST })
+        end
+    end)
+end
+
+local function dropMark(mark: Folder)
+    mark:Destroy()
+end
+-- The marks of everybody on this screen.
+local marks: Aftermath.Shelf<Folder> = Aftermath.shelf(Aftermath.MOST, dropMark)
+
+-- The floor below a point, or nothing beside an edge. Nobody's body counts as floor.
+local function findFloor(ignored: { Instance }, position: Vector3): Vector3?
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    params.FilterDescendantsInstances = ignored
+    params.RespectCanCollide = true
+    local found = Workspace:Raycast(position + Vector3.yAxis, Vector3.yAxis * -7, params)
+    return if found and found.Normal.Y > 0.95 then found.Position else nil
+end
+
+local function bodies(cast: Cast): { Instance }
+    local ignored: { Instance } = { cast.folder, cast.character }
+    local enemies = Workspace:FindFirstChild("Enemies")
+    if enemies then
+        table.insert(ignored, enemies)
+    end
+    for _, player in Players:GetPlayers() do
+        if player.Character then
+            table.insert(ignored, player.Character)
+        end
+    end
+    return ignored
+end
+
+-- A flat piece of a mark. Its top is at Aftermath.TOP over the floor.
+local function flat(mark: Folder, cast: Cast, frame: CFrame, size: Vector3, color: Color3, transparency: number, round: boolean): Part
+    local thick = Aftermath.TOP - 0.005
+    local part = addPart(cast, if round then Vector3.new(thick, size.X, size.Z) else Vector3.new(size.X, thick, size.Z),
+        frame * CFrame.new(0, thick / 2 + 0.005, 0) * (if round then CFrame.Angles(0, 0, math.pi / 2) else CFrame.identity),
+        color, 1, Enum.Material.SmoothPlastic)
+    if round then
+        part.Shape = Enum.PartType.Cylinder
+    end
+    part.Parent = mark
+    tween(part, 0.15, { Transparency = transparency }, Enum.EasingStyle.Sine)
+    return part
+end
+
+local function drawMark(cast: Cast, trace: Aftermath.Trace, spot: Aftermath.Mark, ground: Vector3)
+    local mark = Instance.new("Folder")
+    mark.Name = trace.kind
+    mark.Parent = cast.folder
+    -- Also when the whole attack is taken away at once.
+    mark.Destroying:Connect(function()
+        marks.remove(mark)
+    end)
+    marks.add(mark)
+    local color, size, stays = rgb(Aftermath.COLORS[trace.kind]), spot.size, trace.stays
+    local frame = CFrame.new(ground) * CFrame.Angles(0, spot.turn, 0)
+    local parts: { Part } = {}
+    if trace.kind == "Scorch" then
+        -- Two uneven rounds, and an ember in the middle that goes out.
+        table.insert(parts, flat(mark, cast, frame, Vector3.new(size, 0, size), color, 0.62, true))
+        table.insert(parts, flat(mark, cast, frame * CFrame.new(size * 0.12, 0, 0), Vector3.new(size * 0.6, 0, size * 0.6), color, 0.45, true))
+        local ember = flat(mark, cast, frame, Vector3.new(size * 0.35, 0, size * 0.35), cast.main, 0.45, true)
+        ember.Material = Enum.Material.Neon
+        tween(ember, 0.9, { Color = color }, Enum.EasingStyle.Sine)
+        table.insert(parts, ember)
+        if not cast.reduced then
+            stream(cast, parts[1], stays * 0.6, 5, { texture = SPARKS, count = 0, size = 0.3, speed = 2.5, life = 1, rise = 2 })
+        end
+    elseif trace.kind == "Crack" then
+        -- One bent line with two branches. The light in it goes out first.
+        local function line(from: Vector3, to: Vector3)
+            local middle = frame * CFrame.lookAt(from:Lerp(to, 0.5), to)
+            local part = flat(mark, cast, middle, Vector3.new(0.16, 0, (to - from).Magnitude), cast.core, 0.25, false)
+            part.Material = Enum.Material.Neon
+            tween(part, 0.7, { Color = color }, Enum.EasingStyle.Sine)
+            table.insert(parts, part)
+        end
+        local half = size / 2
+        local a, b = Vector3.new(0.2 * half, 0, -0.35 * half), Vector3.new(-0.25 * half, 0, 0.3 * half)
+        line(Vector3.new(-0.1 * half, 0, -half), a)
+        line(a, b)
+        line(b, Vector3.new(0.1 * half, 0, half))
+        line(a, Vector3.new(0.85 * half, 0, -0.5 * half))
+        line(b, Vector3.new(-0.9 * half, 0, 0.4 * half))
+        if not cast.reduced then
+            stream(cast, parts[2], 0.5, 12, { texture = GLINT, count = 0, size = 0.4, speed = 5, life = 0.3 })
+        end
+    else
+        -- A thin patch with a star of ice on it.
+        table.insert(parts, flat(mark, cast, frame, Vector3.new(size, 0, size), cast.main, 0.75, true))
+        for arm = 0, 2 do
+            table.insert(parts, flat(mark, cast, frame * CFrame.Angles(0, arm * math.pi / 3, 0), Vector3.new(0.14, 0, size * 0.92), color, 0.35, false))
+        end
+        if not cast.reduced then
+            stream(cast, parts[1], stays * 0.6, 4, { texture = GLINT, count = 0, size = 0.35, speed = 1, life = 0.9, rise = 1 })
+        end
+    end
+    after(cast, stays - FADE, function()
+        fadeAll(parts, FADE)
+        after(cast, FADE, function()
+            mark:Destroy()
+        end)
+    end)
+end
+
+-- Lays the marks of an attack that struck now.
+local function leaveMarks(cast: Cast, name: string, center: Vector3, hops: { Vector3 })
+    local function level(position: Vector3): any
+        return floorUnder(cast, position)
+    end
+    local floors: { any } = {}
+    for _, hop in hops do
+        table.insert(floors, level(hop))
+    end
+    local trace = Aftermath.plan(name, level(cast.root.Position), cast.aim :: any, level(center), floors :: any, function(): number
+        return math.random()
+    end)
+    if not trace then
+        return
+    end
+    cool(cast, trace.kind)
+    local ignored = bodies(cast)
+    local wait = if trace.late then math.max(cast.look.lasts - 0.4, 0) else 0
+    for _, spot in trace.marks do
+        after(cast, wait + spot.delay, function()
+            local ground = findFloor(ignored, spot.at :: any)
+            if ground then
+                drawMark(cast, trace, spot, ground)
+            end
+        end)
+    end
+end
+
+-- Dust that a heavy blow lifts. Low, thin and short, so a warning stays readable through it.
+local function dust(cast: Cast, center: Vector3, radius: number)
+    for index = 1, 5 do
+        local angle = index / 5 * 2 * math.pi
+        local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
+        burst(cast, center + out * radius + Vector3.yAxis * 0.4, {
+            texture = SMOKE, count = 4, size = 2.4, speed = 9, life = 0.7, spread = 30, direction = out, colors = DUST, glow = 0.05,
+        })
     end
 end
 
@@ -176,6 +352,78 @@ local function ashenVerdict(cast: Cast, center: Vector3)
         end
         burst(cast, floor + Vector3.yAxis * 2, { texture = SPARKS, count = 70, size = 0.9, speed = 56, life = 1.1, rise = -20 })
         burst(cast, floor + Vector3.yAxis * 3, { texture = SMOKE, count = 14, size = 6, speed = 12, life = 1.4, rise = 6, glow = 0, colors = ColorSequence.new(Color3.fromRGB(70, 44, 40)) })
+    end)
+end
+
+-- A spear of ice that flies down the lane, and a puff of cold on everybody it passes.
+local function frostShard(cast: Cast, targets: { vector })
+    local seconds, reach = 0.17, cast.look.size
+    local function place(): CFrame
+        return CFrame.lookAlong(forward(cast, 0, 0.6), cast.aim)
+    end
+    local pieces: { { part: Part, frame: CFrame } } = {}
+    local function piece(size: Vector3, frame: CFrame, color: Color3, transparency: number)
+        local part = addPart(cast, size, place() * frame, color, transparency, Enum.Material.Glass)
+        table.insert(pieces, { part = part, frame = frame })
+    end
+    piece(Vector3.new(0.34, 0.34, 3.4), CFrame.Angles(0, 0, math.pi / 4), cast.core, 0.05)
+    piece(Vector3.new(0.62, 0.62, 1.7), CFrame.new(0, 0, 0.5), cast.main, 0.3)
+    piece(Vector3.new(0.2, 0.2, 1.3), CFrame.new(0.5, 0.15, 1.3) * CFrame.Angles(0, 0.2, 0.6), cast.core, 0.15)
+    piece(Vector3.new(0.2, 0.2, 1.1), CFrame.new(-0.45, -0.2, 1.5) * CFrame.Angles(0, -0.2, 0.3), cast.core, 0.15)
+    local function at(part: number): CFrame
+        return place() * CFrame.new(0, 0, -1.5 - (reach - 1.5) * part)
+    end
+    run(cast, seconds, function(part)
+        local frame = at(part) * CFrame.Angles(0, 0, part * 5)
+        for _, one in pieces do
+            one.part.CFrame = frame * one.frame
+        end
+    end, function()
+        for _, one in pieces do
+            one.part:Destroy()
+        end
+        local tip = at(1).Position
+        burst(cast, tip, { texture = GLINT, count = 18, size = 0.8, speed = 20, life = 0.45, rise = -12 })
+        burst(cast, tip, { texture = SMOKE, count = 6, size = 2, speed = 8, life = 0.6, glow = 0.3 })
+        flash(cast, tip, 12, 1.6, 0.25)
+    end)
+    runner(cast, seconds, 120, { texture = SMOKE, count = 0, size = 1.1, speed = 1.5, life = 0.5, rise = -2, glow = 0.3 }, function(part)
+        return at(part).Position
+    end)
+    runner(cast, seconds, 90, { texture = GLINT, count = 0, size = 0.6, speed = 3, life = 0.5, rise = -6 }, function(part)
+        return at(part).Position
+    end)
+    flash(cast, at(0).Position, 14, 1.8, 0.2)
+    for _, passed in SkillLook.inLane(cast.root.Position :: any, cast.aim :: any, targets, reach, LANE_WIDTH) do
+        after(cast, seconds * passed.share, function()
+            burst(cast, passed.at :: any, { texture = SMOKE, count = 8, size = 2.2, speed = 9, life = 0.5, glow = 0.3 })
+            burst(cast, passed.at :: any, { texture = GLINT, count = 14, size = 0.9, speed = 18, life = 0.45, rise = -14 })
+        end)
+    end
+end
+
+-- The way of the dash as a live bolt: it hangs between the start and the body, then thins away.
+local function voltDash(cast: Cast)
+    local start, aim = forward(cast, 0, 0), cast.aim
+    for index, height in { -0.6, 0.9 } do
+        local first = true
+        bolt(cast, function()
+            -- The bends are made for the whole way, because at first both ends are the same.
+            if first then
+                first = false
+                return start, start + aim * cast.look.size
+            end
+            return start + Vector3.yAxis * height, cast.root.Position + Vector3.yAxis * height
+        end, 0.3 - index * 0.06, 0.9, 0.46)
+    end
+    burst(cast, start, { texture = GLINT, count = 20, size = 1.2, speed = 18, life = 0.4 })
+    flash(cast, start, 16, 2.5, 0.2)
+    runner(cast, 0.3, 120, { texture = GLINT, count = 0, size = 0.9, speed = 6, life = 0.45 }, function()
+        return cast.root.Position
+    end)
+    after(cast, 0.28, function()
+        burst(cast, cast.root.Position, { texture = GLINT, count = 24, size = 1.3, speed = 24, life = 0.4 })
+        flash(cast, cast.root.Position, 16, 2.5, 0.25)
     end)
 end
 
@@ -473,32 +721,43 @@ local function play(
     local isFire, isIce = string.sub(name, 1, 5) == "Flame", string.sub(name, 1, 5) == "Frost"
     gather(cast, if isFire then FIRE elseif isIce then SMOKE else GLINT)
     local origin: any, pressed: any = root.Position, aim
+    local center: Vector3, hops: { Vector3 } = root.Position, {}
     if name == "FlameSkill3" then
         pyreRing(cast)
     elseif name == "FlameUltimate" then
-        ashenVerdict(cast, SkillLook.areaCenter(origin, pressed, targets, look.size) :: any)
-    else
-        after(cast, look.strikeAt, function()
-            local now: any, facing: any = root.Position, cast.aim
-            if name == "FlameSkill2" then
-                hearthstep(cast)
-            elseif name == "LightningSkill2" or name == "LightningSkill1" or name == "FrostSkill1" then
-                staticNeedle(cast)
-            elseif name == "LightningSkill3" then
-                chainFlash(cast, SkillLook.chain(now, facing, targets, 18, look.size) :: any)
-            elseif name == "LightningUltimate" then
-                stormstride(cast)
-            elseif name == "FrostSkill2" then
-                rimeField(cast, SkillLook.areaCenter(now, facing, targets, 18) :: any)
-            elseif name == "FrostSkill3" then
-                iceguard(cast)
-            else
-                stillheart(cast)
-            end
-        end)
+        center = SkillLook.areaCenter(origin, pressed, targets, look.size) :: any
+        ashenVerdict(cast, center)
     end
+    after(cast, look.strikeAt, function()
+        local now: any, facing: any = root.Position, cast.aim
+        if look.picture == "Shard" then
+            frostShard(cast, targets)
+        elseif look.picture == "Dash" then
+            voltDash(cast)
+        elseif look.picture == "Needle" then
+            staticNeedle(cast)
+        elseif name == "FlameSkill2" then
+            hearthstep(cast)
+        elseif name == "LightningSkill3" then
+            hops = SkillLook.chain(now, facing, targets, 18, look.size) :: any
+            chainFlash(cast, hops)
+        elseif name == "LightningUltimate" then
+            stormstride(cast)
+        elseif name == "FrostSkill2" then
+            center = SkillLook.areaCenter(now, facing, targets, 18) :: any
+            rimeField(cast, center)
+        elseif name == "FrostSkill3" then
+            iceguard(cast)
+        elseif name == "FrostUltimate" then
+            stillheart(cast)
+        end
+        leaveMarks(cast, name, center, hops)
+        if HEAVY[name] then
+            dust(cast, floorUnder(cast, if name == "FlameUltimate" then center else root.Position), HEAVY[name])
+        end
+    end)
     -- Long enough for the last particle, then nothing is left behind.
-    task.delay(look.strikeAt + look.lasts + 2, function()
+    task.delay(look.strikeAt + look.lasts + LONGEST_MARK, function()
         stop()
     end)
     return stop
