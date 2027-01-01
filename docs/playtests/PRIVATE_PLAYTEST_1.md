@@ -29,8 +29,7 @@ Only Joshua does this, and only when they want to. About five minutes.
 ## Tell the testers
 
 - Nothing is saved. Level, Gold, armor, swords and looks are gone when you leave.
-- Nothing costs Robux. In Studio the shop gives its looks away, so that you can try them. In a private place it only shows the looks that
-  climbing gives, and you get those by clearing the floor on the card.
+- Nothing costs Robux. In this test the shop gives its looks away, so that you can try them.
 - Names, prices and numbers are not final.
 
 ## Controls
@@ -55,7 +54,8 @@ Mark each line: works / does not work / did not try.
 2. At the dummies you can attack, dodge, block, parry and use your skill. Each hit shows a number.
 3. When you walk away from the dummies, attacking stops.
 4. Walking through a gate opens the menu for that mode.
-5. Standing on a spot with a number of players starts that team size.
+5. Two of you stand on the Duo spot, and it starts when both are there. Then again: the first one presses Make private, the second one asks,
+   and the first one lets them in. Nobody gets in without that yes.
 
 **Shop and looks**
 6. You put on a cape, a halo and a sword look, and see all three.

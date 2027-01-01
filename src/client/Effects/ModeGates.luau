@@ -102,7 +102,7 @@ local function makeBay(mode: Mode, at: CFrame, parent: Instance): BasePart
     local gui = Instance.new("BillboardGui")
     gui.Name = "Sign"
     -- The offset turns with the plate, which lies on its side: its x points up.
-    gui.Size, gui.StudsOffsetWorldSpace = UDim2.fromScale(6, 2.2), Vector3.new(5.4, 0, 0)
+    gui.Size, gui.StudsOffsetWorldSpace = UDim2.fromScale(6, 2.2), Vector3.new(7, 0, 0)
     gui.LightInfluence, gui.MaxDistance = 0, 60
     gui.Parent = plate
     local label = Instance.new("TextLabel")
