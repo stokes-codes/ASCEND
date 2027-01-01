@@ -124,6 +124,23 @@ test("no two marks of one attack lie on each other, and none looks the same twic
     end)
 end)
 
+-- Hearthstep and Shatterstep strike along the way, so their marks wait for the body to pass.
+test("the marks of a step come behind the player, and those of every other attack at once", function()
+    each(function(name, _, _, _, trace)
+        check(trace.late == (name == "FlameSkill2" or name == "FrostSkill2"), `{name}: late is {trace.late}`)
+    end)
+end)
+
+test("Ashen Verdict burns the middle of its area", function()
+    local trace = Aftermath.plan("FlameUltimate", origin, aim, center, hops, half)
+    local nearest = math.huge
+    for _, mark in trace.marks do
+        local at = mark.at
+        nearest = math.min(nearest, vector.magnitude(vector.create(at.x - center.x, 0, at.z - center.z)))
+    end
+    check(nearest < 0.5, `nothing within {nearest} studs of the middle`)
+end)
+
 test("the oldest marks go first when there are too many", function()
     local gone: { number } = {}
     local shelf = Aftermath.shelf(3, function(item: number)

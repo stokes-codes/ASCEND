@@ -40,7 +40,7 @@ local function instance(name, class)
     return made
 end
 local frame = (getfenv() :: any).setmetatable({}, { __mul = function(a) return a end })
-local CFrame = { new = function() return frame end }
+local CFrame = { new = function() return frame end, Angles = function() return frame end }
 local Color3 = { fromRGB = function() return {} end }
 local tower, room, floor, box = instance("Tower", "Model"), instance("Sanctuary", "Model"), instance("Floor", "Part"), instance("Keeper", "Part")
 floor.CFrame, floor.Size = frame, { X = 1, Y = 1, Z = 1 }

@@ -18,7 +18,7 @@ export type Dependencies = CombatWiring.CommonDependencies & {
     getPrey: ((string) -> Player?)?,
     getStanding: ((string) -> { Player })?,
     getRoom: ((string) -> string)?,
-    -- The training area of the lobby. Without it nobody fights outside a run.
+    -- The training area of the lobby and the practice corner of the Sanctuary. Without it nobody fights outside a run.
     yard: { places: { Vector3 }, mayPractise: (player: Player, isOn: boolean) -> boolean }?,
 }
 

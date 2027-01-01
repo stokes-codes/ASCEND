@@ -96,6 +96,7 @@ local function dress(model: Model, floor: BasePart)
             part.Anchored = true
             part.CFrame = origin
                 * CFrame.new(piece.at[1], piece.at[2], piece.at[3])
+                * CFrame.Angles(0, math.rad(piece.turn or 0), 0)
                 * CFrame.new(layout.center[1], layout.center[2], layout.center[3])
             part.Parent = model
         end

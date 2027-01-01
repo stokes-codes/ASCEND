@@ -40,7 +40,7 @@ local services = {
         FindFirstChild = function() return nil end,
         Raycast = function() return rayHit end,
     },
-    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills", Bastion = "../../../shared/Bastion", PracticeHits = "../../../shared/PracticeHits", Moves = "../../../shared/Moves"}},
+    ReplicatedStorage = {ASCEND = {Types = "../../../shared/Types", Skills = "../../../shared/Skills", Bastion = "../../../shared/Bastion", PracticeGround = "../../../shared/PracticeGround", PracticeHits = "../../../shared/PracticeHits", Moves = "../../../shared/Moves"}},
 }
 local game = {GetService = function(_, name) return assert(services[name], name) end}
 local delayed = {}
@@ -878,6 +878,7 @@ do
     local hero = player()
     hero.UserId = 77
     hero.SetAttribute = function(self, name, value) self[name] = value end
+    hero.GetAttribute = function(self, name) return self[name] end
     hero.Character.IsDescendantOf = function() return true end
     local stoodAt = nil
     hero.Character.PivotTo = function(_, place) stoodAt = place end
@@ -995,6 +996,7 @@ do
         local friend = player()
         friend.UserId = 78
         friend.SetAttribute = function(self, name, value) self[name] = value end
+        friend.GetAttribute = hero.GetAttribute
         track(friend)
         friend.RespawnLocation = lobbyPad
         profiles[friend] = {level = 21, xp = 0, gold = 0}
@@ -1084,9 +1086,25 @@ do
     assert(both.tower.BeginRun(hero, "Cancel").ok and hero.Room == "Lobby" and not both.isInHall(hero))
     now += 1
     assert(both.tower.BeginRun(hero, "Solo").ok)
+    -- The practice corner beside the altar: in by walking there, out by walking away or by leaving for the tower.
+    body.Position = vector.create(0, 103.5, 10)
+    heartbeat.fire()
+    assert(hero.Practice == nil and not both.combat.isFighting(hero), "practises at the way in")
+    body.Position = vector.create(9, 103.5, 0)
+    heartbeat.fire()
+    assert(hero.Practice == true and both.combat.isFighting(hero), "no practice beside the targets")
+    assert(not both.isInRun(hero), "practice is no run")
+    body.Position = vector.create(0, 103.5, 0)
+    heartbeat.fire()
+    assert(hero.Practice == nil and not both.combat.isFighting(hero), "practice does not end")
+    body.Position = vector.create(9, 103.5, 0)
+    heartbeat.fire()
+    assert(hero.Practice == true, "practice cannot be repeated")
     body.Position = vector.create(0, 103.5, -18)
     heartbeat.fire()
     assert(both.isInRun(hero) and lastRun().floor == 1 and hero.RunId == lastRun().runId)
+    heartbeat.fire()
+    assert(hero.Practice == nil, "still practises in the tower")
     local seen, count = 0, 0
     for _, message in sent do
         if message.owner == hero then

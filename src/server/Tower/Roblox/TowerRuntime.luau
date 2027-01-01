@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Bastion = require(game:GetService("ReplicatedStorage").ASCEND.Bastion)
+local PracticeGround = require(game:GetService("ReplicatedStorage").ASCEND.PracticeGround)
 local Foes = require("../Foes")
 local GateBuilder = require("./GateBuilder")
 local Gates = require("../Gates")
@@ -23,8 +24,12 @@ local SANCTUARY = Vector3.new(0, 100, 0)
 local LOBBY = Vector3.new(-160, 100, 0)
 -- Under an open sky, so nothing of the tower's rooms may be in sight.
 local BASTION = Vector3.new(-3000, 100, 0)
--- The dummies of the training area at the height of a body. None while the lobby of before is open.
+-- The practice targets at the height of a body: those of the Sanctuary, then those of the lobby's training area. The number
+-- of each is also on its model (Art/WorldBuilder, Art/LobbyBuilder).
 local DUMMIES: { Vector3 } = {}
+for _, at in PracticeGround.dummies do
+    table.insert(DUMMIES, SANCTUARY + Vector3.new(at[1], 3, at[2]))
+end
 if Bastion.isOpen then
     for _, at in Bastion.dummies do
         table.insert(DUMMIES, BASTION + Vector3.new(at[1], 3, at[2]))
@@ -79,7 +84,8 @@ export type Runtime = {
     isInRun: (player: Player) -> boolean,
     -- In the Sanctuary, between the lobby and the first floor.
     isInHall: (player: Player) -> boolean,
-    -- With a living body in the training area of the lobby. `isOn`: practising already.
+    -- With a living body in the training area of the lobby, or with a power in the practice corner of the Sanctuary.
+    -- `isOn`: practising already.
     isInYard: (player: Player, isOn: boolean) -> boolean,
     -- In the Sanctuary and between floors. `browse` holds the timer to the next floor.
     isShopOpen: (player: Player) -> boolean,
@@ -322,12 +328,23 @@ local function create(hooks: Hooks): Runtime
             return hall ~= nil and hall.IsIn(player)
         end,
         isInYard = function(player: Player, isOn: boolean): boolean
-            if player:GetAttribute("Room") ~= "Lobby" or hooks.isLoading(player) then
+            -- Without the hall there is no lobby either.
+            if not hall or hooks.isLoading(player) then
                 return false
             end
             local _, root = getLiving(player)
-            local at = if root then root.Position - BASTION else nil
-            return at ~= nil and math.abs(at.Y) < 20 and Bastion.isInYard(at.X, at.Z, if isOn then YARD_MARGIN else 0)
+            if not root then
+                return false
+            end
+            local isInside = hall.IsIn(player)
+            if player:GetAttribute("Room") == "Sanctuary" then
+                local at = root.Position - SANCTUARY
+                return isInside and hooks.getPower(player) ~= nil and math.abs(at.Y) < 20
+                    and PracticeGround.isInside(at.X, at.Z, if isOn then PracticeGround.margin else 0)
+            end
+            local at = root.Position - BASTION
+            return Bastion.isOpen and not isInside and player:GetAttribute("Room") == "Lobby" and math.abs(at.Y) < 20
+                and Bastion.isInYard(at.X, at.Z, if isOn then YARD_MARGIN else 0)
         end,
         isShopOpen = tower.IsShopOpen,
         browse = tower.Browse,

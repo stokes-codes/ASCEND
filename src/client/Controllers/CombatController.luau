@@ -234,12 +234,14 @@ function CombatController.new(): Controller
 
     local function findDummies(): { Model }
         local tower = Workspace:FindFirstChild("Tower")
-        local lobby = tower and tower:FindFirstChild("Bastion")
         local found: { Model } = {}
-        local models: { Instance } = if lobby then lobby:GetChildren() else {}
-        for _, model in models do
-            if model:IsA("Model") and model:GetAttribute("Dummy") then
-                table.insert(found, model)
+        for _, name in { "Sanctuary", "Bastion" } do
+            local room = tower and tower:FindFirstChild(name)
+            local models: { Instance } = if room then room:GetChildren() else {}
+            for _, model in models do
+                if model:IsA("Model") and model:GetAttribute("Dummy") then
+                    table.insert(found, model)
+                end
             end
         end
         return found

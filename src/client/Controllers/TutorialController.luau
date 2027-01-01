@@ -17,117 +17,20 @@ local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
 local Team = require(script.Parent.Team)
 local LessonPlan = require(script.Parent.Parent.Combat.LessonPlan)
 local GuideTrail = require(script.Parent.Parent.Effects.GuideTrail)
+local LessonCard = require(script.Parent.Parent.UI.LessonCard)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
 local REMOTE_TIMEOUT = 10
-local GUI, TINT = "ASCENDTutorial", "ASCENDLesson"
-local CARD = Vector2.new(430, 80)
+local TINT = "ASCENDLesson"
 local PRAISE_SECONDS, END_SECONDS = 0.8, 3
 -- A hit this long after the own swing was accepted can be its work. Everybody in a team gets the health of the same enemies.
 local SWING_COUNTS = 0.9
 local TINT_SECONDS = 0.25
 
-local SKIP_KEY = Enum.KeyCode.DPadDown
-
-type Card = {
-    skip: TextLabel, panel: Frame,
-    gui: ScreenGui, scale: UIScale, key: TextLabel, text: TextLabel, note: TextLabel, bar: Frame, fill: Frame,
-}
+local SKIP_KEY = LessonCard.SKIP_KEY
 
 local function ink(name: string): Color3
     return assert(Theme.color(name))
-end
-
-local function buildCard(onSkip: () -> ()): Card
-    local gui = Instance.new("ScreenGui")
-    gui.Name = GUI
-    gui.ResetOnSpawn = false
-    gui.DisplayOrder = 5
-    gui.Enabled = false
-    local panel = Instance.new("Frame")
-    panel.Name = "Card"
-    panel.AnchorPoint = Vector2.new(0.5, 0)
-    panel.Size = UDim2.fromOffset(CARD.X, CARD.Y)
-    Theme.stylePanel(panel)
-    panel.Parent = gui
-    local scale = Instance.new("UIScale")
-    scale.Parent = panel
-
-    local function label(name: string, size: number, color: string, title: boolean): TextLabel
-        local item = Instance.new("TextLabel")
-        item.Name = name
-        Theme.styleLabel(item, size, color, title)
-        item.TextXAlignment = Enum.TextXAlignment.Left
-        item.Parent = panel
-        return item
-    end
-    local key = label("Key", 17, "obsidian", false)
-    key.AnchorPoint = Vector2.new(0, 0.5)
-    key.Position = UDim2.new(0, 16, 0, 36)
-    key.Size = UDim2.fromOffset(0, 36)
-    key.AutomaticSize = Enum.AutomaticSize.X
-    key.BackgroundTransparency = 0
-    key.BackgroundColor3 = ink("ivory")
-    key.TextStrokeTransparency = 1
-    key.TextXAlignment = Enum.TextXAlignment.Center
-    Theme.applyCorner(key, 3)
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
-    pad.Parent = key
-    local text = label("Text", 18, "ivory", false)
-    text.TextWrapped = true
-    local note = label("Note", 13, "silver", false)
-
-    local bar = Instance.new("Frame")
-    bar.Name = "Time"
-    bar.AnchorPoint = Vector2.new(0.5, 1)
-    bar.Position = UDim2.new(0.5, 0, 1, -10)
-    bar.Size = UDim2.new(1, -32, 0, 6)
-    bar.BorderSizePixel = 0
-    bar.BackgroundColor3 = ink("recess")
-    bar.Parent = panel
-    Theme.applyCorner(bar, 3)
-    local fill = Instance.new("Frame")
-    fill.Name = "Left"
-    fill.BorderSizePixel = 0
-    fill.Size = UDim2.fromScale(1, 1)
-    fill.BackgroundColor3 = ink("ember")
-    fill.Parent = bar
-    Theme.applyCorner(fill, 3)
-
-    -- Big enough for a thumb.
-    local skip = Instance.new("TextButton")
-    skip.Name = "SkipTips"
-    skip.AnchorPoint = Vector2.new(0.5, 0)
-    skip.Position = UDim2.new(0.5, 0, 1, 4)
-    skip.Size = UDim2.fromOffset(180, 44)
-    skip.BackgroundTransparency = 1
-    skip.Text = ""
-    -- On its own dark ground: the monster and its name are often right behind it.
-    local skipText = Instance.new("TextLabel")
-    skipText.Name = "Label"
-    skipText.AnchorPoint = Vector2.new(0.5, 0)
-    skipText.Position = UDim2.fromScale(0.5, 0)
-    skipText.Size = UDim2.fromOffset(0, 28)
-    skipText.AutomaticSize = Enum.AutomaticSize.X
-    skipText.BackgroundColor3 = panel.BackgroundColor3
-    skipText.BackgroundTransparency = panel.BackgroundTransparency
-    skipText.BorderSizePixel = 0
-    skipText.Text = "Skip tips"
-    skipText.Font = Enum.Font.BuilderSansMedium
-    skipText.TextSize = 16
-    skipText.TextColor3 = ink("silver")
-    local skipPadding = Instance.new("UIPadding")
-    skipPadding.PaddingLeft, skipPadding.PaddingRight = UDim.new(0, 12), UDim.new(0, 12)
-    skipPadding.Parent = skipText
-    skipText.Parent = skip
-    skip.Selectable = false
-    skip.Activated:Connect(function()
-        onSkip()
-    end)
-    skip.Parent = panel
-    gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
-    return { skip = skipText, panel = panel, gui = gui, scale = scale, key = key, text = text, note = note, bar = bar, fill = fill }
 end
 
 local function getTint(): ColorCorrectionEffect
@@ -145,7 +48,7 @@ local function new()
     local plan = LessonPlan.new()
     local trail = GuideTrail.new()
     local feed = HitFeed.new()
-    local card: Card? = nil
+    local card: LessonCard.Card? = nil
     local profile: { level: number, xp: number }? = nil
     local mana, skillReadyAt = 0, 0
     -- Of the player's own first attack.
@@ -205,13 +108,13 @@ local function new()
         return best, least
     end
 
-    local function draw(shown: Card, hint: LessonPlan.Hint, now: number)
+    local function draw(shown: LessonCard.Card, hint: LessonPlan.Hint, now: number)
         local kind = Theme.inputKind(UserInputService:GetLastInputType().Name) :: any
         local text, key = LessonPlan.words(hint.id, kind, Theme :: any, skillName, not hint.isDefence)
         local isPraise = now < praisedUntil and not hint.isDefence
         shown.text.Text = if hint.id == "Parry" and hint.isNow then "NOW!" else text
         shown.key.Text = key
-        shown.skip.Text = if kind == "gamepad" then "Skip tips: D-pad down" else "Skip tips"
+        shown.skip.Text = LessonCard.skipText(kind)
         shown.key.BackgroundColor3 = ink(if hint.isDefence and hint.isNow then "ember" else "ivory")
         shown.note.Text = if isPraise then "Good." elseif hint.id == "Basic" then `{hint.count} of {hint.of}` else ""
         shown.bar.Visible = hint.isDefence
@@ -219,21 +122,9 @@ local function new()
         shown.key.Visible = true
     end
 
-    local function say(shown: Card, text: string)
+    local function say(shown: LessonCard.Card, text: string)
         shown.key.Visible, shown.bar.Visible = false, false
         shown.text.Text, shown.note.Text = text, ""
-    end
-
-    local function arrange(shown: Card)
-        local width = if shown.key.Visible then shown.key.AbsoluteSize.X / shown.scale.Scale + 14 else 0
-        shown.text.Position = UDim2.fromOffset(16 + width, 12)
-        shown.text.Size = UDim2.new(1, -32 - width, 0, 48)
-        shown.note.Position = UDim2.new(0, 16 + width, 0, 53)
-        shown.note.Size = UDim2.new(1, -32 - width, 0, 16)
-        -- Under the floor's name and the Gold, on every screen.
-        local view = shown.gui.AbsoluteSize
-        shown.panel.Position = UDim2.new(0.5, 0, 0, Theme.tutorialTop(view.Y))
-        shown.scale.Scale = math.clamp(math.min(view.X / 900, view.Y / 560), 0.72, 1.15)
     end
 
     local function step()
@@ -291,7 +182,7 @@ local function new()
         else
             say(shown, "Keep striking. Watch for its next attack.")
         end
-        arrange(shown)
+        LessonCard.arrange(shown)
         shown.gui.Enabled = true
     end
 
@@ -312,7 +203,7 @@ local function new()
             over = true
             stop()
         end
-        card = buildCard(skipAll)
+        card = LessonCard.build("ASCENDTutorial", skipAll)
         -- A controller has no pointer for the button. This key does nothing in a fight.
         skipKey = UserInputService.InputBegan:Connect(function(input, processed)
             local shown = card

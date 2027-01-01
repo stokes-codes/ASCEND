@@ -13,6 +13,9 @@ settings = "\n".join(line for line in source.splitlines() if line.startswith("lo
 key = next(line for line in source.splitlines() if line.startswith("local SKIP_KEY = "))
 case = """
 local Enum = { KeyCode = { DPadDown = 1 }, CameraType = { Scriptable = 2 } }
+local LessonCard = {
+    SKIP_KEY = Enum.KeyCode.DPadDown, build = function() return { gui = { Enabled = false } } end,
+}
 KEY_BINDING
 KEY_SETTINGS
 local Players = { LocalPlayer = { Character = {
@@ -43,7 +46,6 @@ local alive, feed, Team, HitFeed = {}, {}, {}, {
     run = function() return table.create(landed, {}) end, state = function() return { damage = 0, parried = false } end,
 }
 local function stop() running = false end
-local function buildCard() return { gui = { Enabled = false } } end
 local UserInputService = { InputBegan = { Connect = function(_, fn) return fn end } }
 local RunService = { RenderStepped = UserInputService.InputBegan }
 HIDDEN_PATH

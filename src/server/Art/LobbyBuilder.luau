@@ -5,6 +5,7 @@
 
 local Bastion = require(game:GetService("ReplicatedStorage").ASCEND.Bastion)
 local Modes = require(game:GetService("ReplicatedStorage").ASCEND.Modes)
+local PracticeGround = require(game:GetService("ReplicatedStorage").ASCEND.PracticeGround)
 local GothicKit = require("./GothicKit")
 local Layout = require("./Layout")
 local Theme = require("./Theme")
@@ -136,11 +137,11 @@ end
 -- The dummies, and what is only there to look at, as tall as it will be.
 local function addExtras(model: Model, origin: Vector3)
 	local stone = GothicKit.colorOf(Theme.palette.slateMid)
-	-- The client finds a dummy by its number, to show what a hit did.
+	-- The client finds a dummy by its number, to show what a hit did. Those of the Sanctuary come first.
 	for index, at in Bastion.dummies do
 		local dummy = Instance.new("Model")
 		dummy.Name = "Dummy"
-		dummy:SetAttribute("Dummy", index)
+		dummy:SetAttribute("Dummy", #PracticeGround.dummies + index)
 		dummy.PrimaryPart = GothicKit.solid("Body", Vector3.new(2, 5.5, 1.2), origin + Vector3.new(at[1], 2.75, at[2]), stone, Enum.Material.Basalt, dummy)
 		dummy.Parent = model
 	end

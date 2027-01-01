@@ -138,11 +138,21 @@ local kinds: { [string]: { Part } } = {
         { mesh = "Brazier_Iron", center = { 0, 2.266, 0 }, look = "Iron" },
         { mesh = "Brazier_Coals", center = { 0.014, 2.675, 0 }, look = "Coals" },
     },
+    -- A Hollow Stalker of stone, to practise on. Filled below.
+    Effigy = {},
 }
+for name, piece in stalker do
+    local rest = limbRest[piece.limb]
+    table.insert(kinds.Effigy, {
+        mesh = "Stalker_" .. name, look = if name == "Eyes" or name == "Chest" then "Lantern" else "Trim",
+        center = { rest[1] + piece.offset[1], rootHeight + rest[2] + piece.offset[2], rest[3] + piece.offset[3] },
+    })
+end
 
 -- `at` is the middle of the model's foot, from the middle of the room's floor. The braziers are the only new places.
 -- `replaces` names the parts to hide, those of the greybox and those of ART-02.
-export type Room = { pieces: { { kind: string, at: { number } } }, replaces: { [string]: boolean } }
+-- `turn` is in degrees around the up axis.
+export type Room = { pieces: { { kind: string, at: { number }, turn: number? } }, replaces: { [string]: boolean } }
 local world: { [string]: Room } = {
     Sanctuary = {
         pieces = {
@@ -150,9 +160,12 @@ local world: { [string]: Room } = {
             { kind = "Keeper", at = { -9, 0, -8 } },
             { kind = "Brazier", at = { -8.5, 0, -17 } },
             { kind = "Brazier", at = { 8.5, 0, -17 } },
+            -- On PracticeGround.dummies, looking at the altar.
+            { kind = "Effigy", at = { 13, 0, -3 }, turn = 90 },
+            { kind = "Effigy", at = { 13, 0, 4 }, turn = 90 },
         },
         replaces = {
-            TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
+            EffigyBody = true, TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
         },
     },
     -- The room to pick a way to play in (server/Art/LobbyBuilder). KitRooms has the rest of it.

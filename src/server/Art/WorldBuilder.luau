@@ -1,6 +1,7 @@
 --!strict
 -- Polished Sanctuary and Floor 1 Cinder Landing. Collision proxies match the greybox contract exactly.
 
+local PracticeGround = require(game:GetService("ReplicatedStorage").ASCEND.PracticeGround)
 local GothicKit = require("./GothicKit")
 local Layout = require("./Layout")
 local LobbyBuilder = require("./LobbyBuilder")
@@ -154,6 +155,18 @@ local function dressSanctuary(model: Model, origin: Vector3)
 	)
 end
 
+-- Two targets to try a power on. Each screen puts a stone Stalker over the block (client/Art/ModelLayout, "Effigy").
+local function addTargets(model: Model, origin: Vector3)
+	for index, at in PracticeGround.dummies do
+		local target = Instance.new("Model")
+		target.Name = "Dummy"
+		target:SetAttribute("Dummy", index)
+		target.PrimaryPart = GothicKit.solid("EffigyBody", Vector3.new(1.6, 5.4, 2), origin + Vector3.new(at[1], 2.7, at[2]),
+			colorOf(Theme.palette.slateMid), Enum.Material.Basalt, target)
+		target.Parent = model
+	end
+end
+
 local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 	local model = Instance.new("Model")
 	model.Name = "Sanctuary"
@@ -198,6 +211,7 @@ local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 
 	dressSanctuary(model, origin)
 	dressKeeper(model, origin, keeper)
+	addTargets(model, origin)
 	addSanctuaryLights(model, origin, keeper)
 	model.Parent = parent
 

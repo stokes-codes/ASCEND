@@ -99,7 +99,7 @@ local function create(deps: Dependencies)
         yard = if deps.Revive and #TowerRuntime.dummies > 0 then {
             places = TowerRuntime.dummies,
             mayPractise = function(player: Player, isOn: boolean): boolean
-                return not tower.isInRun(player) and not tower.isInHall(player) and tower.isInYard(player, isOn)
+                return not tower.isInRun(player) and tower.isInYard(player, isOn)
             end,
         } else nil,
     })

@@ -1,5 +1,5 @@
 --!strict
--- The training area of the lobby. Whoever stands in it is in an encounter of their own against two dummies, so swords and
+-- The training area of the lobby and the practice corner of the Sanctuary. Whoever stands in one is in an encounter of their own against two dummies, so swords and
 -- skills follow the rules of a real fight. A dummy never falls and never hits back, and nothing is paid for it.
 -- A real encounter takes a player out at any time, see CombatService.
 
@@ -25,7 +25,7 @@ export type World = {
     hits: Hits,
     -- Where the dummies stand.
     places: { vector },
-    -- In the yard with a living body, and in no run. `isOn`: practising already.
+    -- In one of the two with a living body, and in no run. `isOn`: practising already.
     mayPractise: (player: Player, isOn: boolean) -> boolean,
     join: (player: Player, encounterId: string) -> { ok: boolean, reason: string? },
     leave: (player: Player, encounterId: string) -> any,
