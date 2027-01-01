@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local ArmorFlight = require(script.Parent.Parent.Art.ArmorFlight)
 local ChestMotion = require(script.Parent.ChestMotion)
 local EffectKit = require(script.Parent.EffectKit)
 local Gear = require(ReplicatedStorage.ASCEND.Gear)
@@ -21,6 +22,16 @@ local REACH, ROOM = 5, 13
 local GRACE = 0.5
 local CORE, MAIN = Color3.fromRGB(236, 220, 255), Color3.fromRGB(150, 96, 232)
 local SPARK = EffectKit.GLINT
+
+-- From the feet to the top of the head, for which the camera was set.
+local USUAL_HEIGHT = 5.2
+
+-- A piece on its way: it moves and grows as one, around its own middle.
+type Flyer = {
+    piece: GearModels.Piece, middle: Vector3, places: { CFrame }, sizes: { Vector3 }, turn: number,
+    path: (part: number) -> vector,
+    landedAt: number?,
+}
 
 export type Handle = { finish: () -> () }
 
@@ -99,15 +110,47 @@ local function play(character: Model, armorId: string, screen: Instance, onDone:
     local scene = EffectKit.open("ASCENDChest", CORE, MAIN)
     local box = GearModels.chest(scene.folder)
     local pieces = GearModels.build(character, armorId, scene.folder)
-    local sizes: { { Vector3 } } = {}
-    for index, piece in pieces do
-        sizes[index] = {}
+    -- How wide and tall this body is. Every way around it starts from that.
+    local half, top = 1, 2
+    for _, limb in character:GetChildren() do
+        if limb:IsA("BasePart") and limb ~= root then
+            local at = root.CFrame:PointToObjectSpace(limb.Position)
+            half = math.max(half, math.abs(at.X) + limb.Size.X / 2)
+            top = if limb.Name == "Head" then at.Y + limb.Size.Y / 2 else top
+        end
+    end
+    local flyers: { Flyer } = {}
+    local stages: { number } = {}
+    local mouth = root.CFrame:PointToObjectSpace(spot + Vector3.yAxis * 0.9)
+    for _, piece in pieces do
+        local middle = Vector3.zero
+        for _, offset in piece.offsets do
+            middle += offset.Position / #piece.offsets
+        end
+        local places: { CFrame }, sizes: { Vector3 } = {}, {}
         for slot, part in piece.parts do
             part.Anchored = true
             part.Transparency = 1
-            sizes[index][slot] = part.Size
+            places[slot] = CFrame.new(-middle) * piece.offsets[slot]
+            sizes[slot] = part.Size
         end
+        local stage = ArmorFlight.stage(piece.limb.Name, piece.isBack)
+        if not table.find(stages, stage) then
+            table.insert(stages, stage)
+        end
+        local goal = root.CFrame:PointToObjectSpace(piece.limb.CFrame * middle)
+        table.insert(flyers, {
+            piece = piece, middle = middle, places = places, sizes = sizes, turn = stage,
+            path = ArmorFlight.path(piece.limb.Name, piece.isBack, goal :: any, mouth :: any, half, top), landedAt = nil,
+        })
     end
+    table.sort(stages)
+    for _, flyer in flyers do
+        -- The right one of a pair is a moment ahead.
+        local ahead = if string.find(flyer.piece.limb.Name, "Right", 1, true) then 0.15 else 0
+        flyer.turn = math.max(1, (table.find(stages, flyer.turn) :: number) - ahead)
+    end
+    local tall = math.clamp((root.Position.Y + top - ground) / USUAL_HEIGHT, 0.85, 1.6)
     local lightHolder = EffectKit.addPart(scene, Vector3.one * 0.2, floor * CFrame.new(0, 1.4, 0), MAIN, 1)
     local light = Instance.new("PointLight")
     light.Color = MAIN
@@ -120,7 +163,6 @@ local function play(character: Model, armorId: string, screen: Instance, onDone:
 
     local startedAt = os.clock()
     local opened, worn = false, false
-    local landed: { [number]: boolean } = {}
     local pressed: RBXScriptConnection? = nil
     local over = false
 
@@ -158,24 +200,33 @@ local function play(character: Model, armorId: string, screen: Instance, onDone:
         light.Brightness = look.glow * 3.2
         if not opened and age >= ChestMotion.OPENS then
             opened = true
-            local mouth = (floor * CFrame.new(0, 1.2, 0)).Position
-            EffectKit.burst(scene, mouth, { texture = SPARK, count = 60, size = 0.5, speed = 13, life = 1.1, spread = 50, rise = -6, direction = Vector3.yAxis })
+            EffectKit.burst(scene, (floor * CFrame.new(0, 1.2, 0)).Position, { texture = SPARK, count = 60, size = 0.5, speed = 13, life = 1.1, spread = 50, rise = -6, direction = Vector3.yAxis })
             EffectKit.growRing(EffectKit.floorRing(scene, spot, 3.2, 18, 0.12, MAIN, 0.2), spot, 0.2, 0.6)
         end
-        for index, piece in pieces do
-            local flown = ChestMotion.piece(index, #pieces, age)
+        for _, flyer in flyers do
+            local piece = flyer.piece
+            local limb = piece.limb
+            local flown = ChestMotion.flight(flyer.turn, #stages, age)
+            if flown >= 1 and not flyer.landedAt then
+                flyer.landedAt = age
+                EffectKit.burst(scene, limb.Position, { texture = SPARK, count = 14, size = 0.35, speed = 7, life = 0.5 })
+            end
+            local goal = limb.CFrame * CFrame.new(flyer.middle)
+            -- The body breathes meanwhile. The nearer a piece is, the more it moves along.
+            local at = root.CFrame * (flyer.path(flown) :: any)
+            local still = root.CFrame * (flyer.path(1) :: any)
+            local frame = CFrame.new(at + (goal.Position - still) * flown) * goal.Rotation * CFrame.Angles(0, ArmorFlight.turn(flown, scene.reduced), 0)
+            local size = ArmorFlight.size(flown, age - (flyer.landedAt or age), scene.reduced)
             for slot, part in piece.parts do
-                local goal = piece.limb.CFrame * piece.offsets[slot]
-                local from = floor * CFrame.new(0, 0.9, 0) * CFrame.Angles(0, flown * 6, 0)
-                -- Up out of the chest in an arc, small at first.
-                local arc = Vector3.yAxis * math.sin(flown * math.pi) * 2.4
-                part.CFrame = CFrame.new(from.Position:Lerp(goal.Position, flown) + arc) * from.Rotation:Lerp(goal.Rotation, flown)
-                part.Size = sizes[index][slot] * (0.25 + 0.75 * flown)
+                local place = flyer.places[slot]
+                part.CFrame = frame * CFrame.new(place.Position * size) * place.Rotation
+                part.Size = flyer.sizes[slot] * size
                 part.Transparency = if flown <= 0 then 1 else 0
             end
-            if flown >= 1 and not landed[index] then
-                landed[index] = true
-                EffectKit.burst(scene, piece.limb.Position, { texture = SPARK, count = 14, size = 0.35, speed = 7, life = 0.5 })
+            -- Hair and a jacket go as the piece over them closes.
+            local closed = math.clamp((flown - ArmorFlight.HOVER) / (1 - ArmorFlight.HOVER), 0, 1)
+            if closed > 0 and not piece.isBack and (limb.Name == "Head" or limb.Name == "UpperTorso" or limb.Name == "Torso") then
+                GearModels.fade(character, armorId, if limb.Name == "Head" then "Head" else "Body", closed)
             end
         end
         if not worn and age >= ChestMotion.WORN then
@@ -191,8 +242,8 @@ local function play(character: Model, armorId: string, screen: Instance, onDone:
         -- Ends low, so the words have the floor behind them and not the player.
         local turn = MotionMath.smooth(look.camera)
         local angle = math.rad(72 - 50 * turn)
-        local away = 11.5 - 3 * turn
-        local target = stand + way * REACH * 0.5 * (1 - turn) + Vector3.yAxis * (0.1 - 1.2 * turn)
+        local away = (11.5 - 3 * turn) * tall
+        local target = stand + way * REACH * 0.5 * (1 - turn) + Vector3.yAxis * (0.1 - 1.2 * turn) * tall
         local eye = target + (way * math.cos(angle) + side * math.sin(angle)) * away + Vector3.yAxis * (2.6 - 0.4 * turn)
         camera.CFrame = CFrame.lookAt(eye, target)
         camera.FieldOfView = 55

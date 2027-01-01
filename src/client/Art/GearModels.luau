@@ -9,7 +9,8 @@ local KitLibrary = require(script.Parent.KitLibrary)
 
 type Paint = { color: Color3, material: Enum.Material }
 type Look = { primary: Paint, dark: Paint, trim: Paint, light: Color3 }
-export type Piece = { limb: BasePart, parts: { BasePart }, offsets: { CFrame } }
+-- The back of a set is a piece of its own, because it closes from the other side.
+export type Piece = { limb: BasePart, isBack: boolean, parts: { BasePart }, offsets: { CFrame } }
 type Placed = { part: BasePart, at: CFrame, size: Vector3, lid: boolean, glow: boolean, light: boolean, style: Paint }
 export type Chest = {
     model: Model,
@@ -55,9 +56,10 @@ local R6: { [string]: string } = {
     RightUpperArm = "Right Arm", RightLowerArm = "Right Arm",
 }
 local TURN = CFrame.Angles(0, math.pi, 0)
--- A helmet covers these.
-local ON_BODY = { Enum.AccessoryType.Back, Enum.AccessoryType.Front, Enum.AccessoryType.Shoulder, Enum.AccessoryType.Neck, Enum.AccessoryType.Waist }
-local ON_HEAD = { Enum.AccessoryType.Hat, Enum.AccessoryType.Hair }
+-- The joints at both ends of a limb.
+local JOINTS: { [string]: { string } } = {
+    UpperArm = { "Shoulder", "Elbow" }, LowerArm = { "Elbow", "Wrist" }, LowerLeg = { "Knee", "Ankle" },
+}
 
 local function newPart(size: Vector3, color: Color3, material: Enum.Material, parent: Instance): Part
     local part = Instance.new("Part")
@@ -95,21 +97,67 @@ local function isModel(armorId: string): boolean
     return KitIndex.find(armorId) ~= nil
 end
 
+-- How a limb lies in its own part, and how thick it really is. A piece of armor is turned and sized like that.
+local function lieOf(limb: BasePart): (CFrame, Vector3)
+    local side, kind = string.match(limb.Name, "^(%a-)(%u%l+%u%l+)$")
+    local joints = if side and kind then JOINTS[kind] else nil
+    local upper = if joints then limb:FindFirstChild(`{side}{joints[1]}RigAttachment`) else nil
+    local lower = if joints then limb:FindFirstChild(`{side}{joints[2]}RigAttachment`) else nil
+    if not upper or not upper:IsA("Attachment") or not lower or not lower:IsA("Attachment") then
+        return CFrame.identity, limb.Size
+    elseif kind == "UpperArm" and math.abs(upper.Position.X) > limb.Size.X * 0.4 then
+        -- A square arm turns around its inner edge. That says nothing about the way it points.
+        return CFrame.identity, limb.Size
+    end
+    local way = ArmorSlots.lean(upper.Position :: any, lower.Position :: any) :: any
+    local x, z, width, depth = 0, 0, limb.Size.X, limb.Size.Z
+    if kind == "LowerArm" then
+        -- Legs fill their parts, wherever their joints are.
+        x, z, width, depth = ArmorSlots.centre(upper.Position :: any, lower.Position :: any, limb.Size.X, limb.Size.Z)
+    end
+    return CFrame.new(x, 0, z) * CFrame.fromRotationBetweenVectors(Vector3.yAxis, way), Vector3.new(ArmorSlots.thickness(width, limb.Size.Y, depth, way))
+end
+
 local function buildModel(body: Instance, armorId: string, parent: Instance): { Piece }
     local isR15 = body:FindFirstChild("UpperTorso") ~= nil
-    local pieces: { [BasePart]: Piece } = {}
+    local pieces: { [string]: Piece } = {}
     local list: { Piece } = {}
-    for _, part in KitLibrary.place(armorId, CFrame.identity, parent) do
+    local parts = KitLibrary.place(armorId, CFrame.identity, parent)
+    -- The middle of the sign on the chest. Its parts keep their places around it.
+    local middle, signs = Vector3.zero, 0
+    for _, part in parts do
+        local slot = ArmorSlots.of(part.Name, isR15)
+        if slot and slot.isOrnament then
+            middle += part.Position
+            signs += 1
+        end
+    end
+    middle /= math.max(signs, 1)
+    for _, part in parts do
         local slot = ArmorSlots.of(part.Name, isR15)
         local limb = if slot then body:FindFirstChild(slot.limb) else nil
         if slot and limb and limb:IsA("BasePart") then
-            local scale = Vector3.new(ArmorSlots.scale(slot, limb.Size.X, limb.Size.Y, limb.Size.Z))
-            local offset = CFrame.new(Vector3.new(slot.at[1], slot.at[2], slot.at[3]) * scale) * TURN * CFrame.new(part.Position * scale)
-            part.Size *= scale
-            local known: Piece? = pieces[limb]
-            local piece: Piece = known or { limb = limb, parts = {}, offsets = {} }
+            local lie, size = CFrame.identity, limb.Size
+            if slot.limb ~= "LeftUpperArm" and slot.limb ~= "RightUpperArm" then
+                -- A shoulder plate lies on the shoulder, wherever the arm points.
+                lie, size = lieOf(limb)
+            end
+            local scale = Vector3.new(ArmorSlots.scale(slot, size.X, size.Y, size.Z))
+            local place = part.Position * scale
+            if slot.isOrnament then
+                local even = Vector3.new(ArmorSlots.ornament(slot, size.X, size.Y, size.Z))
+                place = middle * scale + (part.Position - middle) * even
+                part.Size *= even
+            else
+                part.Size *= scale
+            end
+            local offset = lie * CFrame.new(Vector3.new(slot.at[1], slot.at[2], slot.at[3]) * scale) * TURN * CFrame.new(place)
+            local isBack = slot.isBack == true
+            local key = limb.Name .. (if isBack then "Back" else "")
+            local known: Piece? = pieces[key]
+            local piece: Piece = known or { limb = limb, isBack = isBack, parts = {}, offsets = {} }
             if not known then
-                pieces[limb] = piece
+                pieces[key] = piece
                 table.insert(list, piece)
             end
             table.insert(piece.parts, part)
@@ -132,16 +180,17 @@ local function build(body: Instance, armorId: string, parent: Instance): { Piece
     for _, source in sources do
         local limb = limbOf(body, source.limb)
         if limb and look then
-            local piece: Piece = { limb = limb, parts = {}, offsets = {} }
+            local piece: Piece = { limb = limb, isBack = false, parts = {}, offsets = {} }
+            local lie, size = lieOf(limb)
             local order = if source.limb == "UpperTorso" then BODY else LIMB
             for index, box in source.boxes do
-                local at = ArmorFit.place(limb.Name, box, limb.Size.X, limb.Size.Y, limb.Size.Z)
+                local at = ArmorFit.place(limb.Name, box, size.X, size.Y, size.Z)
                 local style: Paint = if source.look == "Light"
                     then { color = look.light, material = Enum.Material.Neon }
                     else (look :: any)[order[(index - 1) % #order + 1]]
                 table.insert(piece.parts, newPart(Vector3.new(at.w, at.h, at.d), style.color, style.material, parent))
                 table.insert(piece.offsets,
-                    CFrame.new(at.x, at.y, at.z) * CFrame.Angles(math.rad(at.tiltX), 0, math.rad(at.tiltZ)))
+                    lie * CFrame.new(at.x, at.y, at.z) * CFrame.Angles(math.rad(at.tiltX), 0, math.rad(at.tiltZ)))
             end
             table.insert(pieces, piece)
         end
@@ -167,24 +216,61 @@ local covers: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
 -- What somebody puts on while its model still loads.
 local wanted: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
 
--- Hair and hats would stick out of a helmet, a backpack out of a breastplate or a cape.
-local function tidy(character: Instance)
-    local set = character:FindFirstChild(ARMOR)
-    local isArmored = set ~= nil and set:GetAttribute("IsModel") == true
-    local hasCape = character:GetAttribute("HasCape") == true
+-- What the player brought that this set replaces: "Head", "Body" or nil. The first three sets are only a few plates, so
+-- there just the thick clothes go.
+local function zoneOf(accessory: Accessory, handle: BasePart, isWhole: boolean): string?
+    local hook = handle:FindFirstChildOfClass("Attachment")
+    local zone = ArmorSlots.zone(accessory.AccessoryType.Name, if hook then hook.Name else nil)
+    local isCloth = handle:FindFirstChildOfClass("WrapLayer") ~= nil
+    return if isWhole or (zone == "Body" and isCloth) then zone else nil
+end
+
+local function eachAccessory(character: Instance, act: (accessory: Accessory, handle: BasePart) -> ())
     for _, accessory in character:GetChildren() do
         local handle = accessory:FindFirstChild("Handle")
         if accessory:IsA("Accessory") and handle and handle:IsA("BasePart") then
-            local kind = accessory.AccessoryType
-            local isHidden = isArmored and (table.find(ON_HEAD, kind) ~= nil or table.find(ON_BODY, kind) ~= nil)
-                or hasCape and kind == Enum.AccessoryType.Back
-            handle.Transparency = if isHidden then 1 else 0
+            act(accessory, handle)
         end
     end
 end
 
+-- Hair and hats would stick out of a helmet, a backpack or a jacket out of a breastplate or a cape.
+local function tidy(character: Instance)
+    local set = character:FindFirstChild(ARMOR)
+    local isWhole = set ~= nil and set:GetAttribute("IsModel") == true
+    local hasCape = character:GetAttribute("HasCape") == true
+    eachAccessory(character, function(accessory, handle)
+        local isHidden = set ~= nil and zoneOf(accessory, handle, isWhole) ~= nil
+            or hasCape and accessory.AccessoryType == Enum.AccessoryType.Back
+        handle.Transparency = if isHidden then 1 else 0
+    end)
+end
+
+-- The same while a set is still on its way: lets what belongs to one zone fade, from 0 to 1. `tidy` ends it.
+local function fade(character: Instance, armorId: string, zone: string, amount: number)
+    eachAccessory(character, function(accessory, handle)
+        if zoneOf(accessory, handle, isModel(armorId)) == zone then
+            handle.Transparency = math.max(handle.Transparency, amount)
+        end
+    end)
+end
+
+-- The own look of a player can arrive, or grow, after the armor is on.
+local watched: { [Instance]: { RBXScriptConnection } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function unwatch(character: Instance)
+    local links: { RBXScriptConnection }? = watched[character]
+    if links then
+        for _, link in links do
+            link:Disconnect()
+        end
+    end
+    watched[character] = nil :: any
+end
+
 local function undress(character: Instance)
     wanted[character] = nil
+    unwatch(character)
     local old = character:FindFirstChild(ARMOR)
     if old then
         old:Destroy()
@@ -208,9 +294,23 @@ local function draw(character: Model)
     end
     local set = Instance.new("Model")
     set.Name = ARMOR
+    local links: { RBXScriptConnection } = {}
+    local isAsked = false
     for _, piece in build(character, armorId, set) do
         attach(piece)
+        table.insert(links, piece.limb:GetPropertyChangedSignal("Size"):Connect(function()
+            -- All limbs change at once. One new fit is enough.
+            if not isAsked then
+                isAsked = true
+                task.defer(function()
+                    if set.Parent == character then
+                        draw(character)
+                    end
+                end)
+            end
+        end))
     end
+    watched[character] = links
     set:SetAttribute("IsModel", isModel(armorId))
     set.Parent = character
     tidy(character)
@@ -326,6 +426,6 @@ local function chest(parent: Instance): Chest
 end
 
 return table.freeze({
-    hasLimbs = hasLimbs, build = build, attach = attach, dress = dress, cover = cover, tidy = tidy, isReady = isReady, undress = undress,
+    hasLimbs = hasLimbs, build = build, attach = attach, dress = dress, cover = cover, tidy = tidy, fade = fade, isReady = isReady, undress = undress,
     mannequin = mannequin, dressFigure = dressFigure, chest = chest,
 })

@@ -7,7 +7,7 @@ local LANDS = 0.3
 -- The lid starts to move.
 local OPENS = 1.05
 local LID = 0.45
-local FLIGHT = 0.55
+local FLIGHT = 0.7
 -- The last piece is on.
 local WORN = 2.6
 -- Then the player can look at it for a while.
@@ -50,12 +50,12 @@ local function sample(age: number, reduced: boolean): Look
     }
 end
 
--- How far piece `index` of `total` has flown. They leave one after another.
-local function piece(index: number, total: number, age: number): number
+-- How much of its time in the air group `index` of `total` has behind it. They leave one after another.
+local function flight(index: number, total: number, age: number): number
     local first = OPENS + 0.15
     local last = WORN - FLIGHT
     local leaves = if total > 1 then first + (last - first) * (index - 1) / (total - 1) else first
-    return smooth((age - leaves) / FLIGHT)
+    return math.clamp((age - leaves) / FLIGHT, 0, 1)
 end
 
-return table.freeze({ LANDS = LANDS, OPENS = OPENS, WORN = WORN, SECONDS = SECONDS, sample = sample, piece = piece })
+return table.freeze({ LANDS = LANDS, OPENS = OPENS, WORN = WORN, SECONDS = SECONDS, FLIGHT = FLIGHT, sample = sample, flight = flight })
