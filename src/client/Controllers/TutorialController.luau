@@ -1,6 +1,7 @@
 --!strict
 -- Teaches the game on the first floor: arrows to the enemy, what to press, and a calmer picture while an attack is on its
 -- way. The server makes those attacks slow (Enemies/Tuning.firstRun). LessonPlan decides what is taught when.
+-- A first run of Limitless gets the keys only, while monsters are there.
 -- Shown to players who have not cleared a floor, on this screen only. It never presses anything for them.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -11,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local FirstRun = require(ReplicatedStorage.ASCEND.FirstRun)
+local Skills = require(ReplicatedStorage.ASCEND.Skills)
 local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
 local Team = require(script.Parent.Team)
 local LessonPlan = require(script.Parent.Parent.Combat.LessonPlan)
@@ -145,8 +147,9 @@ local function new()
     local card: Card? = nil
     local profile: { level: number, xp: number }? = nil
     local mana, skillReadyAt = 0, 0
+    local skillName: string? = nil
     local alive: { [string]: boolean } = {}
-    -- `over` lasts for the visit: whoever finished or skipped the hints does not get them again.
+    -- `over` lasts for the visit: whoever skipped the hints does not get them again. A plan that is done stays done.
     local running, over = false, false
     local endsAt: number? = nil
     local praisedUntil = 0
@@ -200,7 +203,7 @@ local function new()
 
     local function draw(shown: Card, hint: LessonPlan.Hint, now: number)
         local kind = Theme.inputKind(UserInputService:GetLastInputType().Name) :: any
-        local text, key = LessonPlan.words(hint.id, kind, Theme :: any)
+        local text, key = LessonPlan.words(hint.id, kind, Theme :: any, skillName, not hint.isDefence)
         local isPraise = now < praisedUntil and not hint.isDefence
         shown.text.Text = if hint.id == "Parry" and hint.isNow then "NOW!" else text
         shown.key.Text = key
@@ -247,6 +250,12 @@ local function new()
         end
         local now = os.clock()
         local enemy, distance = nearest(root)
+        if plan.isShort and not enemy and not endsAt then
+            -- Between two waves, and while a power is being picked.
+            trail.hide()
+            shown.gui.Enabled = false
+            return
+        end
         local hint = LessonPlan.hint(plan, Workspace:GetServerTimeNow(), distance, mana >= SKILL_MANA and now >= skillReadyAt)
         local known = 0
         for _ in plan.learned do
@@ -259,7 +268,6 @@ local function new()
         if LessonPlan.isOver(plan) then
             endsAt = endsAt or now + END_SECONDS
             if now >= (endsAt :: number) then
-                over = true
                 stop()
                 return
             end
@@ -271,7 +279,7 @@ local function new()
             trail.hide()
         end
         if endsAt then
-            say(shown, "You are ready. Clear the floor.")
+            say(shown, if plan.isShort then "You are ready." else "You are ready. Clear the floor.")
         elseif hint then
             draw(shown, hint, now)
         elseif now < praisedUntil then
@@ -283,9 +291,17 @@ local function new()
         shown.gui.Enabled = true
     end
 
-    local function begin()
+    local function begin(isShort: boolean)
         if running or over then
             return
+        end
+        plan = LessonPlan.follow(plan, isShort)
+        if LessonPlan.isOver(plan) then
+            return
+        end
+        endsAt, learned = nil, 0
+        for _ in plan.learned do
+            learned += 1
         end
         running = true
         local function skipAll()
@@ -310,6 +326,8 @@ local function new()
         end
         profile = { level = update.level, xp = update.xp }
         mana = update.mana
+        local first = Skills.get(update.powerId, "Skill1")
+        skillName = if first then first.name else nil
         local readyAt = tonumber((update.cooldownEndsAt or {}).Skill1)
         local left = if readyAt then readyAt - Workspace:GetServerTimeNow() else 0
         skillReadyAt = os.clock() + math.max(left, 0)
@@ -336,8 +354,10 @@ local function new()
             end
         end
         local hits = HitFeed.run(feed, update, Team.isGone)
-        if update.phase == "Combat" and FirstRun.isLearning(profile, update.floor) then
-            begin()
+        -- Limitless has no floors.
+        local isShort = update.floor == 0
+        if update.phase == "Combat" and (FirstRun.isLearning(profile, update.floor) or isShort and FirstRun.isNew(profile)) then
+            begin(isShort)
             LessonPlan.noteAlive(plan, alive)
             LessonPlan.noteHits(plan, #hits)
         elseif running then

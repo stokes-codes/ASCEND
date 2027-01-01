@@ -1,9 +1,11 @@
 --!strict
--- What the hints of the first floor say next. It follows the fight instead of a script: an attack teaches how to defend,
+-- What the hints of the first floor, and of a first run of Limitless, say next. It follows the fight instead of a script: an attack teaches how to defend,
 -- the time between two attacks how to strike. Plain data, no Roblox instances. TutorialController draws it.
 -- In the order they are taught.
 local DEFENCES = table.freeze({ "Dodge", "Block", "Parry" })
 local LESSONS = table.freeze({ "Approach", "Basic", "Skill1", "Dodge", "Block", "Parry" })
+-- Limitless has no slow attacks to practise a defence on. There it is the keys, once each.
+local SHORT = table.freeze({ "Approach", "Basic", "Skill1", "Dodge" })
 local NEAR = 9
 local STRIKES = 3
 -- A warning shorter than this leaves no time to read.
@@ -32,6 +34,7 @@ export type Hint = {
     count: number, of: number,
 }
 export type Plan = {
+    isShort: boolean,
     learned: { [string]: boolean },
     strikes: number,
     tries: { [string]: number },
@@ -42,15 +45,31 @@ export type Plan = {
 local WORDS: { [string]: string } = {
     Approach = "Move toward the monster",
     Basic = "Get close and strike",
-    Skill1 = "Use your power: Cinder Sweep",
+    Skill1 = "Use your power",
     Dodge = "It is about to strike. Dodge!",
     Block = "Hold Block until the blow lands",
     Parry = "Parry just before the blow lands",
 }
+local CALM_DODGE = "Dodge to get out of the way of an attack"
 local WALK = { keyboard = "W A S D", gamepad = "LEFT STICK", touch = "DRAG LEFT" }
 
-local function new(): Plan
-    return { learned = {}, strikes = 0, tries = {}, attack = nil, isBlocking = false }
+local function new(isShort: boolean?): Plan
+    return { isShort = isShort == true, learned = {}, strikes = 0, tries = {}, attack = nil, isBlocking = false }
+end
+
+-- The plan for the other mode. Nobody is taught the same twice, but a dodge in time is more than knowing the key.
+local function follow(plan: Plan, isShort: boolean): Plan
+    if plan.isShort == isShort then
+        return plan
+    end
+    local after: Plan = new(isShort)
+    for id in plan.learned do
+        if isShort or id ~= "Dodge" then
+            after.learned[id] = true
+        end
+    end
+    after.strikes = plan.strikes
+    return after
 end
 
 local function learn(plan: Plan, id: string)
@@ -62,7 +81,8 @@ local function learn(plan: Plan, id: string)
 end
 
 local function isOver(plan: Plan): boolean
-    for _, id in LESSONS do
+    local lessons: { string } = if plan.isShort then SHORT :: any else LESSONS :: any
+    for _, id in lessons do
         if not plan.learned[id] then
             return false
         end
@@ -71,7 +91,7 @@ local function isOver(plan: Plan): boolean
 end
 
 local function noteTell(plan: Plan, tell: Tell, now: number)
-    if plan.attack or not ATTACKS[tell.tellId] or tell.duration < READABLE or tell.startedAt + tell.duration <= now then
+    if plan.isShort or plan.attack or not ATTACKS[tell.tellId] or tell.duration < READABLE or tell.startedAt + tell.duration <= now then
         return
     end
     for _, id in DEFENCES do
@@ -111,6 +131,9 @@ local function noteState(plan: Plan, state: State, now: number)
     end
     local attack = plan.attack
     if attack and attack.lesson == "Dodge" and state.isDodging and now <= attack.landsAt + NEWS then
+        learn(plan, "Dodge")
+    end
+    if plan.isShort and state.isDodging then
         learn(plan, "Dodge")
     end
     plan.isBlocking = state.isBlocking
@@ -160,20 +183,25 @@ local function hint(plan: Plan, now: number, distance: number, canUseSkill: bool
         return say("Basic")
     elseif not plan.learned.Skill1 and canUseSkill then
         return say("Skill1")
+    elseif plan.isShort and not plan.learned.Dodge then
+        return say("Dodge")
     end
     return nil
 end
 
--- The sentence, and what to press.
-local function words(id: string, kind: InputKind, names: Names): (string, string)
+-- The sentence, and what to press. `skillName` is the player's own first attack, and `isCalm` a hint without a blow coming.
+local function words(id: string, kind: InputKind, names: Names, skillName: string?, isCalm: boolean?): (string, string)
     local key = if id == "Approach" then WALK[kind]
         elseif kind == "touch" then names.actionNames[id]
         elseif kind == "gamepad" then names.controllerKeybinds[id]
         else names.keybinds[id]
-    return WORDS[id], if key == "LMB" then "CLICK" elseif id == "Block" then `HOLD {string.upper(key)}` else string.upper(key)
+    local text = if id == "Skill1" and skillName then `{WORDS.Skill1}: {skillName}`
+        elseif id == "Dodge" and isCalm then CALM_DODGE
+        else WORDS[id]
+    return text, if key == "LMB" then "CLICK" elseif id == "Block" then `HOLD {string.upper(key)}` else string.upper(key)
 end
 
 return table.freeze({
-    LESSONS = LESSONS, NEAR = NEAR, new = new, learn = learn, isOver = isOver, noteTell = noteTell, noteAlive = noteAlive,
+    LESSONS = LESSONS, NEAR = NEAR, new = new, follow = follow, learn = learn, isOver = isOver, noteTell = noteTell, noteAlive = noteAlive,
     noteState = noteState, noteParried = noteParried, noteHits = noteHits, hint = hint, words = words,
 })

@@ -304,6 +304,60 @@ test("it ends when everything is learned or skipped", function()
     end
     check(LessonPlan.isOver(plan) and LessonPlan.hint(plan, 1, 30, true) == nil, "over")
 end)
+test("the short lesson of Limitless: walk, strike, the picked power, one dodge, and no slow attacks", function()
+    local plan = LessonPlan.new(true)
+    check(LessonPlan.hint(plan, 0, 25, true).id == "Approach", "walk")
+    check(LessonPlan.hint(plan, 1, 8, true).id == "Basic", "strike")
+    -- However long an attack warns, here it teaches nothing by itself.
+    swipe(plan, 1)
+    check(LessonPlan.hint(plan, 1.1, 8, true).id == "Basic", "no defence in the middle of it")
+    LessonPlan.noteHits(plan, 3)
+    check(LessonPlan.hint(plan, 2, 8, true).id == "Skill1", "power")
+    LessonPlan.noteState(plan, { isDodging = false, isBlocking = false, isParrying = false, skillUsed = true }, 3)
+    local dodge = LessonPlan.hint(plan, 4, 8, true)
+    check(dodge.id == "Dodge" and not dodge.isDefence, "the dodge waits without a clock")
+    check(not LessonPlan.isOver(plan), "one is left")
+    LessonPlan.noteState(plan, { isDodging = true, isBlocking = false, isParrying = false, skillUsed = false }, 5)
+    check(LessonPlan.isOver(plan) and LessonPlan.hint(plan, 6, 8, true) == nil, "over")
+    -- A dodge before its turn counts too.
+    local quick = LessonPlan.new(true)
+    LessonPlan.noteState(quick, { isDodging = true, isBlocking = false, isParrying = false, skillUsed = true }, 0)
+    LessonPlan.hint(quick, 0, 5, true)
+    LessonPlan.noteHits(quick, 3)
+    check(LessonPlan.isOver(quick), "knows it all")
+end)
+
+test("whoever learned in Limitless starts the tower with what is left, and nobody is taught twice", function()
+    local short = LessonPlan.new(true)
+    LessonPlan.noteHits(short, 3)
+    LessonPlan.noteState(short, { isDodging = true, isBlocking = false, isParrying = false, skillUsed = false }, 0)
+    local full = LessonPlan.follow(short, false)
+    check(full.learned.Basic and not full.learned.Skill1, "keeps what was learned")
+    check(not full.learned.Dodge, "a dodge in time is another lesson")
+    check(not LessonPlan.isOver(full), "the defences come")
+    for _, id in LessonPlan.LESSONS do
+        LessonPlan.learn(full, id)
+    end
+    check(LessonPlan.isOver(LessonPlan.follow(full, true)), "the tower teaches all of Limitless")
+    check(LessonPlan.follow(full, false) == full, "the same plan goes on")
+end)
+
+test("the power hint names the attack that this player has", function()
+    check(LessonPlan.words("Skill1", "keyboard", Theme, "Frost Bolt") == "Use your power: Frost Bolt", "Frost")
+    check(LessonPlan.words("Skill1", "keyboard", Theme) == "Use your power", "unknown yet")
+end)
+
+test("a dodge without a clock does not say that a blow is coming", function()
+    local calm, key = LessonPlan.words("Dodge", "keyboard", Theme, nil, true)
+    check(calm ~= LessonPlan.words("Dodge", "keyboard", Theme) and not string.find(calm, "about to"), calm)
+    check(key ~= "", "a key")
+end)
+
+test("somebody without XP is new everywhere", function()
+    check(FirstRun.isNew({ level = 1, xp = 0 }), "new")
+    check(not FirstRun.isNew({ level = 1, xp = 3 }) and not FirstRun.isNew({ level = 2, xp = 0 }) and not FirstRun.isNew(nil), "not new")
+end)
+
 test("every hint has words for keyboard, controller and touch", function()
     for _, id in LessonPlan.LESSONS do
         for _, kind in { "keyboard", "gamepad", "touch" } do
