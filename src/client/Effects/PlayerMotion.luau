@@ -267,6 +267,7 @@ local function readyUp(state: State)
 end
 
 -- Sanctuary power bind. The first snapshot only records powerId; a later change plays the attune.
+-- The power of a run counts for nothing here: a Limitless run has its own, and after it the old one is back.
 local function watchState(state: State, update: any, sanctuary: boolean)
     if type(update) ~= "table" then
         return
@@ -285,7 +286,7 @@ local function watchState(state: State, update: any, sanctuary: boolean)
             clearAttune(state)
         end
     end
-    if update.powerId == nil or power ~= nil then
+    if sanctuary and (update.powerId == nil or power ~= nil) then
         state.powerId = power
         state.seenPower = true
     end

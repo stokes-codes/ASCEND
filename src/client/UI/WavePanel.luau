@@ -5,15 +5,22 @@ local Panel = {}
 
 export type Rect = { x: number, y: number, w: number, h: number }
 -- What the server writes on the player. `nextAt` is when the wave comes, while it is not here yet.
-export type Status = { number: number, kind: string, nextAt: number?, kills: number, startedAt: number, isBreak: boolean? }
+export type Status = { number: number, kind: string, nextAt: number?, kills: number, startedAt: number, isBreak: boolean?,
+    -- Before the first wave, and how many attacks of the power are open: 0 before it is picked.
+    isChoosing: boolean?, skills: number?, power: string?,
+}
+-- `key` is empty on a touch screen.
+export type Attack = { name: string, line: string, key: string }
 export type Summary = { runId: string, cleared: number, kills: number, seconds: number }
-export type Layout = { chip: Rect, banner: Rect, card: Rect, title: Rect, rows: { Rect }, again: Rect, close: Rect, shop: Rect, goOn: Rect }
+export type Layout = { chip: Rect, banner: Rect, hint: Rect, card: Rect, title: Rect, rows: { Rect }, again: Rect, close: Rect, shop: Rect, goOn: Rect }
 export type Handle = {
     show: (chip: string, banner: string?, isSpecial: boolean) -> (),
     -- The two buttons between waves. `isReady`: the player wants to go on already.
     showBreak: (isReady: boolean) -> (),
     hideBreak: () -> (),
     hide: () -> (),
+    -- About the attacks, below the announcement.
+    showHint: (text: string?) -> (),
     showSummary: (summary: Summary) -> (),
     hideSummary: () -> (),
 }
@@ -37,12 +44,13 @@ function Panel.measure(floor: Rect, message: Rect, width: number, height: number
         rows[index] = { x = pad, y = rowsY + (index - 1) * ROW, w = inner, h = ROW }
     end
     local bannerW = math.min(width - EDGE * 2, 420)
-    local banner = { x = (width - bannerW) / 2, y = message.y + message.h + 4, w = bannerW, h = if height < 300 then 26 else 40 }
+    local banner = { x = (width - bannerW) / 2, y = message.y + message.h + 4, w = bannerW, h = if height < 300 then 20 else 40 }
     local restW = math.min(width - EDGE * 2, 320)
     local restX, restY, one = (width - restW) / 2, math.max(EDGE, banner.y - 4 - REST), (restW - GAP) / 2
     return {
         chip = floor,
         banner = banner,
+        hint = { x = banner.x, y = banner.y + banner.h + 1, w = bannerW, h = if height < 300 then 14 else 40 },
         shop = { x = restX, y = restY, w = one, h = REST },
         goOn = { x = restX + one + GAP, y = restY, w = one, h = REST },
         card = { x = (width - w) / 2, y = (height - h) / 2, w = w, h = h },
@@ -59,11 +67,18 @@ function Panel.clock(seconds: number): string
 end
 
 function Panel.chipText(status: Status, now: number): string
+    if status.isChoosing then
+        return `Wave {status.number}`
+    end
     return `Wave {status.number} · {Panel.clock(now - status.startedAt)} · {status.kills}`
 end
 
 -- Counts down to a wave, then names it for a moment. `cameAt` is when it was first seen in the arena.
 function Panel.bannerText(status: Status, now: number, cameAt: number?): string?
+    if status.isChoosing then
+        -- Nothing is announced over the screen with the powers.
+        return if (status.skills or 0) > 0 then "Waiting for your team" else nil
+    end
     local name = if status.kind == "Boss" then `Boss wave {status.number}`
         elseif status.kind == "Elite" then `Elite wave {status.number}`
         else `Wave {status.number}`
@@ -74,6 +89,20 @@ function Panel.bannerText(status: Status, now: number, cameAt: number?): string?
         return `{name} in {math.max(1, math.ceil(status.nextAt - now))}`
     end
     return if cameAt and now - cameAt < SHOWN_SECONDS then name else nil
+end
+
+-- A new attack and how to use it, or between two waves the one that comes next. `every` is how many waves open one more.
+function Panel.hintText(status: Status, attacks: { Attack }, every: number, isFresh: boolean): string?
+    local open = status.skills or 0
+    local attack = attacks[open]
+    if not attack then
+        return nil
+    elseif isFresh then
+        local key = if attack.key == "" then "" else ` [{attack.key}]`
+        return `{if open == 1 then "Your attack" else "New attack"}: {attack.name}{key}\n{attack.line}`
+    end
+    local after = attacks[open + 1]
+    return if after and status.nextAt then `Next attack after wave {open * every}: {after.name}` else nil
 end
 
 -- The server writes "run|waves cleared|kills|seconds".
@@ -141,6 +170,10 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
     local banner = label(hud, "Banner", 28, "ivory", true)
     banner.TextXAlignment, banner.Visible = Enum.TextXAlignment.Center, false
     Theme.liftLabel(banner)
+    local hint = label(hud, "Hint", 15, "ivory", false)
+    hint.TextXAlignment, hint.TextYAlignment = Enum.TextXAlignment.Center, Enum.TextYAlignment.Top
+    hint.TextWrapped, hint.Visible = true, false
+    Theme.liftLabel(hint)
 
     local shop = button(hud, "Shop", Panel.copy.shop, "violet", actions.shop)
     local goOn = button(hud, "NextWave", Panel.copy.goOn, nil, actions.goOn)
@@ -160,6 +193,13 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
     local again = button(card, "Again", Panel.copy.again, "violet", actions.again)
     local close = button(card, "Close", Panel.copy.close, nil, actions.close)
 
+    local hintNow: string? = nil
+    local function drawHint()
+        -- A very low screen has room for the first line.
+        local isLow = hint.Size.Y.Offset < 40
+        hint.Visible = hintNow ~= nil
+        hint.Text = if not hintNow then "" elseif isLow then string.split(hintNow, "\n")[1] else hintNow
+    end
     local function place()
         local width, height = hud.AbsoluteSize.X, hud.AbsoluteSize.Y
         if width <= 1 or height <= 1 then
@@ -170,6 +210,10 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
         )
         put(chip, layout.chip)
         put(banner, layout.banner)
+        Theme.resizeLabel(banner, if layout.banner.h < 40 then 18 else 28, true)
+        put(hint, layout.hint)
+        Theme.resizeLabel(hint, if layout.hint.h < 40 then 11 else 15, false)
+        drawHint()
         put(card, layout.card)
         put(title, layout.title)
         for index, row in rows do
@@ -229,6 +273,14 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
         end,
         hide = function()
             chip.Visible, banner.Visible = false, false
+            hintNow = nil
+            drawHint()
+        end,
+        showHint = function(text)
+            if hintNow ~= text then
+                hintNow = text
+                drawHint()
+            end
         end,
         showSummary = function(summary)
             place()

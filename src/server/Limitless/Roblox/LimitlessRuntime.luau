@@ -22,7 +22,7 @@ local PART_STEP = 4
 -- The old character still stands in the arena while its replacement loads.
 local LINGER = 5
 -- What the player's screen shows (Controllers/Limitless).
-local STATUS = { "Wave", "WaveKind", "WaveAt", "WaveCleared", "WaveKills", "WaveStart", "WaveFloor", "WaveBreak" }
+local STATUS = { "Wave", "WaveKind", "WaveAt", "WaveCleared", "WaveKills", "WaveStart", "WaveFloor", "WaveBreak", "WaveChoosing", "WaveChooseBy", "WavePower", "WaveSkills" }
 
 export type Hooks = {
     combat: ServiceTypes.CombatService,
@@ -43,6 +43,9 @@ export type Hooks = {
     onWaiting: (player: Player, waiting: TowerService.Waiting?) -> (),
     onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot, state: string?, parts: string?) -> (),
     onReturned: (player: Player) -> (),
+    -- What to pick from before the first wave, and who has another power now.
+    powers: { string }?,
+    onPower: ((player: Player) -> ())?,
 }
 type Slot = { index: number, arena: Greybox.Arena }
 
@@ -128,7 +131,7 @@ local function create(hooks: Hooks)
         countAlive = hooks.enemies.GetAliveCount,
         getSnapshots = hooks.getSnapshots,
         withdraw = hooks.withdraw, giveBack = hooks.giveBack, offersRevive = hooks.offersRevive, onChanged = hooks.onChanged,
-        pay = hooks.pay,
+        pay = hooks.pay, powers = hooks.powers, onPower = hooks.onPower,
         getLevel = hooks.getLevel or function(): number
             return 1
         end,
@@ -149,6 +152,10 @@ local function create(hooks: Hooks)
             player:SetAttribute("WaveKind", status.kind)
             player:SetAttribute("WaveBreak", status.isBreak)
             player:SetAttribute("WaveAt", status.nextAt)
+            player:SetAttribute("WaveChoosing", status.isChoosing or nil)
+            player:SetAttribute("WaveChooseBy", status.chooseBy)
+            player:SetAttribute("WavePower", status.power)
+            player:SetAttribute("WaveSkills", status.skills)
             player:SetAttribute("Wave", status.number)
         end,
         onReturned = function(player: Player, summary: LimitlessService.Summary)
@@ -158,6 +165,7 @@ local function create(hooks: Hooks)
     })
 
     return {
+        loadoutOf = limitless.LoadoutOf, choosePower = limitless.ChoosePower,
         -- The tower's runtime with Limitless in front of it.
         over = function(tower: TowerRuntime.Runtime): TowerRuntime.Runtime
             local both = table.clone(tower)

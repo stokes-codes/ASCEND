@@ -60,6 +60,7 @@ local function create(deps: Dependencies)
         getSkills = if deps.skills then function(player: Player)
             return Skills.open(power.GetPower(player), levelOf(player))
         end else nil,
+        picks = if deps.skills then { powers = Skills.powers :: any, open = Skills.first } else nil,
         onDeed = if deps.skills then power.Deed else nil,
         getLevel = if deps.skills then levelOf else nil,
         grantEncounterRewards = deps.grantEncounterRewards,
@@ -88,9 +89,14 @@ local function create(deps: Dependencies)
         end,
     }) else nil
     onReturned = if places then places.onReturned else nil
+    -- The same request picks the power of a Limitless run.
+    local choosing = table.clone(power)
+    choosing.ChoosePower = function(player: Player, powerId: string)
+        return stack.choosePower(player, powerId) or power.ChoosePower(player, powerId)
+    end
     local requests = {
         ChoosePower = event("ChoosePower"), StartRun = event("StartRun"),
-        RequestRejected = event("RequestRejected"), power = power,
+        RequestRejected = event("RequestRejected"), power = choosing,
         startRun = if places then places.startRun else stack.tower.BeginRun, publish = stack.combat.publish,
     }
     local requestSnapshot = event("RequestSnapshot")

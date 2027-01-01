@@ -42,6 +42,8 @@ export type Kit = { [string]: Skill }
 local ORDER = table.freeze({ "Skill1", "Skill2", "Skill3", "Ultimate" })
 -- From this level the Sanctuary offers every power.
 local CHANGE_LEVEL = 5
+-- In Limitless one more attack opens after this many waves each, whatever the level. tests/limitless.luau compares.
+local EVERY_WAVES = 5
 local POWERS = table.freeze({ "Flame", "Lightning", "Frost" })
 
 local flame: Kit = {
@@ -134,6 +136,23 @@ local function open(powerId: string?, level: number): Kit
     return result
 end
 
+-- The first skills of a power, whatever the level. A Limitless run opens them one after the other.
+local function first(powerId: string?, count: number): Kit
+    local result: Kit = {}
+    for index, actionId in ORDER do
+        local skill = get(powerId, actionId)
+        if skill and index <= count then
+            result[actionId] = skill
+        end
+    end
+    return result
+end
+
+-- What a player can use now. `runSkills` is the player attribute WaveSkills, which only a Limitless run sets.
+local function usable(powerId: string?, level: number, runSkills: any): Kit
+    return if type(runSkills) == "number" then first(powerId, runSkills) else open(powerId, level)
+end
+
 -- The next skill that is still closed, for the menu.
 local function nextUp(powerId: string?, level: number): Skill?
     for _, actionId in ORDER do
@@ -146,6 +165,6 @@ local function nextUp(powerId: string?, level: number): Skill?
 end
 
 return table.freeze({
-    kits = table.freeze(kits), order = ORDER, powers = POWERS, changeLevel = CHANGE_LEVEL, get = get, open = open, nextUp = nextUp,
+    kits = table.freeze(kits), order = ORDER, powers = POWERS, changeLevel = CHANGE_LEVEL, get = get, open = open, first = first, usable = usable, everyWaves = EVERY_WAVES, nextUp = nextUp,
     basicChill = basicChill,
 })

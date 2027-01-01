@@ -763,11 +763,13 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         return Theme.inputKind(last.Name)
     end
 
+    -- The wave after which a Limitless run opens an attack, as its slot shows it.
+    local lockedTill: { [string]: string? } = {}
     local function showAction(actionId: string, powerId: string?, cooling: boolean, stunned: boolean)
         local icons = PowerIcons.of(powerId, actionId)
         local asset = if not icons then nil
             elseif cooling then icons.cooldown
-            elseif stunned then icons.locked
+            elseif stunned or lockedTill[actionId] then icons.locked
             else icons.ready
         pictures[actionId].show(asset)
     end
@@ -775,7 +777,10 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     -- Which buttons are on the bar: the skills the player opened, and only if they want a bar at all.
     local function paintActions()
         local state = latestState
-        local opened = if skillsOn() and state ~= nil then Skills.open(state.powerId, state.level) else {}
+        local runSkills = player:GetAttribute("WaveSkills")
+        local opened = if skillsOn() and state ~= nil then Skills.usable(state.powerId, state.level, runSkills) else {}
+        -- A Limitless run shows from the start what it will open.
+        local showsLocked = skillsOn() and state ~= nil and state.powerId ~= nil and type(runSkills) == "number"
         if state and fetched ~= (state.powerId or "") then
             fetched = state.powerId or ""
             PowerPicture.want(PowerIcons.forPower(state.powerId))
@@ -783,7 +788,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         local now = Workspace:GetServerTimeNow()
         for actionId, button in pairs(actionButtons) do
             local wanted = Settings.hud().skillBar or currentInputKind() == "touch"
-            button.Visible = wanted and (LATER[actionId] ~= true or opened[actionId] ~= nil)
+            local isLocked = LATER[actionId] == true and opened[actionId] == nil
+            lockedTill[actionId] = if isLocked and showsLocked then `W{(table.find(Skills.order, actionId) :: number - 1) * Skills.everyWaves}` else nil
+            button.Visible = wanted and (not isLocked or showsLocked)
             if button.Visible and state then
                 showAction(actionId, state.powerId, UIState.cooldownRemaining(now, state.cooldownEndsAt, actionId) > 0, state.isStunned)
             end
@@ -1491,7 +1498,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         paintVitals(state, previousState ~= nil)
         paintStun(state.isStunned)
         local powerChosen = state.powerId ~= nil
-        if powerChosen and previousState ~= nil and previousState.powerId == nil then
+        -- The power of a Limitless run is picked in the arena and is no gift of the altar.
+        if powerChosen and latestRun == nil and previousState ~= nil and previousState.powerId == nil then
             boundAt = os.clock()
         end
         if powerChosen and GuiService.SelectedObject == flame then
@@ -1805,6 +1813,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
         end)
 
+        player:GetAttributeChangedSignal("WaveSkills"):Connect(paintActions)
         player:GetAttributeChangedSignal("Practice"):Connect(function()
             if latestRun ~= nil then
                 return
@@ -2163,7 +2172,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                         else
                             cooldownPeaks[actionId] = nil
                             if cooldownLabel ~= nil then
-                                cooldownLabel.Text = ""
+                                cooldownLabel.Text = lockedTill[actionId] or ""
                             end
                             if glyph ~= nil and glyph:IsA("GuiObject") then
                                 Theme.setActionIconFade(glyph, if state.isStunned then 0.5 else 0)

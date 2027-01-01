@@ -4,6 +4,7 @@ local CombatService = require("../src/server/Combat/CombatService") :: any
 local EnemyService = require("../src/server/Enemies/EnemyService") :: any
 local LimitlessService = require("../src/server/Limitless/LimitlessService") :: any
 local Waves = require("../src/server/Limitless/Waves") :: any
+local Skills = require("../src/shared/Skills") :: any
 local UIState = require("../src/client/UI/Slice0UIState") :: any
 
 local failures: { string } = {}
@@ -30,7 +31,7 @@ local FRAME = 1 / 30
 local function game(options: any?): any
     local g: any = {
         now = 100, level = 1, power = "Flame", hurts = false, loaded = true, seed = 11, takes = true,
-        revives = false, paid = {}, changes = {}, bodies = {}, arenas = {}, sent = {}, homes = 0, peak = 0, summaries = {}, foes = {}, spawnedAt = {},
+        revives = false, chooses = false, told = {}, paid = {}, changes = {}, bodies = {}, arenas = {}, sent = {}, homes = 0, peak = 0, summaries = {}, foes = {}, spawnedAt = {},
     }
     for key, value in options or {} :: any do
         g[key] = value
@@ -131,6 +132,8 @@ local function game(options: any?): any
             g.paid[key] = gold
         end,
         withdraw = enemies.Withdraw, giveBack = enemies.Return,
+        powers = if g.chooses then { "Flame", "Lightning", "Frost" } else nil,
+        onPower = function(who: any) table.insert(g.told, who.name) end,
         onStatus = function(who: any, status: any) g.status, g.statusOf[who] = status, status end,
         onReturned = function(who: any, summary: any)
             summary.who = who
@@ -885,6 +888,128 @@ test("a team that is ready goes on when the one it waits for is gone", function(
             equal(g.status.isBreak, true)
         end
     end
+end)
+
+-- Issues 211 and 212: a power for every run, and its attacks one after the other.
+test("no wave comes before the power is chosen, and then the countdown starts", function()
+    local g = game({ chooses = true })
+    local room = g.start()
+    equal(g.status.isChoosing, true)
+    equal(Skills.everyWaves, LimitlessService.SKILL_EVERY, "the screen and the server")
+    equal(#Skills.order, 4)
+    equal(g.status.power, nil)
+    equal(g.status.skills, 0)
+    equal(g.status.nextAt, nil)
+    equal(g.status.chooseBy, nil, "alone there is no hurry")
+    equal(g.service.LoadoutOf(g.player).power, nil)
+    equal(table.concat(g.told, ","), "Ada", "the old power is gone from the screen")
+    g.play(300)
+    equal(g.bodyCount(), 0, "nobody is pushed into a fight")
+    refused(g.service.ChoosePower(g.player, "Shadow"), "Invalid")
+    refused(g.service.ChoosePower(g.player, nil), "Invalid")
+    refused(g.service.ChoosePower(g.player, { "Flame" }), "Invalid")
+    refused(g.service.ChoosePower(g.other, "Flame"), "WrongPhase")
+    equal(g.service.ChoosePower(g.player, "Lightning").ok, true)
+    equal(g.status.isChoosing, false)
+    equal(g.status.skills, 1)
+    equal(g.status.nextAt, g.now + 4)
+    equal(g.status.startedAt, g.now + 4, "choosing is no time in the fight")
+    equal(g.service.LoadoutOf(g.player).power, "Lightning")
+    refused(g.service.ChoosePower(g.player, "Frost"), "Conflict")
+    g.play(4.1)
+    equal(#g.last.enemies > 0, true)
+    equal(g.service.LoadoutOf(g.player).power, "Lightning")
+    equal(LimitlessService.owns(room), true)
+end)
+test("an attack opens after waves 5, 10 and 15, and the next run starts over", function()
+    local g = game({ chooses = true, level = 40 })
+    local room = g.start()
+    g.service.ChoosePower(g.player, "Frost")
+    for waves = 1, 21 do
+        g.clear(room, waves)
+        local expected = if waves >= 15 then 4 elseif waves >= 10 then 3 elseif waves >= 5 then 2 else 1
+        equal(g.service.LoadoutOf(g.player).skills, expected, `after wave {waves}`)
+        equal(g.status.skills, expected)
+        equal(g.status.power, "Frost")
+    end
+    g.combat.HandleCharacterLost(g.player)
+    g.play(3)
+    equal(g.service.LoadoutOf(g.player), nil, "the power of the campaign is back")
+    refused(g.service.ChoosePower(g.player, "Flame"), "WrongPhase")
+    g.play(2)
+    g.start()
+    equal(g.service.LoadoutOf(g.player).power, nil)
+    equal(g.service.LoadoutOf(g.player).skills, 0)
+    equal(g.status.isChoosing, true)
+end)
+test("a team waits for everybody, but not forever once the first has chosen", function()
+    local g = game({ chooses = true })
+    g.gather("LimitlessTrio", 3)
+    g.play(120)
+    equal(g.bodyCount(), 0)
+    equal(g.statusOf[g.people[1]].chooseBy, nil)
+    equal(g.service.ChoosePower(g.people[2], "Frost").ok, true)
+    local limit = g.statusOf[g.people[1]].chooseBy
+    equal(limit, g.now + 30)
+    equal(g.statusOf[g.people[2]].skills, 1)
+    equal(g.statusOf[g.people[1]].skills, 0, "everybody sees their own")
+    g.play(10)
+    g.service.ChoosePower(g.people[3], "Lightning")
+    equal(g.statusOf[g.people[1]].chooseBy, limit, "the second one gives no more time")
+    table.clear(g.told)
+    g.play(20.1)
+    equal(g.service.LoadoutOf(g.people[1]).power, "Flame", "whoever does nothing gets the first")
+    equal(table.concat(g.told, ","), "Ada")
+    equal(g.service.LoadoutOf(g.people[2]).power, "Frost")
+    equal(g.statusOf[g.people[1]].isChoosing, false)
+    equal(g.bodyCount(), 0)
+    g.play(4.1)
+    equal(g.bodyCount() > 0, true)
+end)
+test("nobody waits for a player who left while choosing", function()
+    local g = game({ chooses = true })
+    g.gather("LimitlessDuo", 2)
+    g.service.ChoosePower(g.player, "Flame")
+    g.play(1)
+    g.service.HandlePlayerLeaving(g.other)
+    g.play(4.2)
+    equal(g.bodyCount() > 0, true)
+end)
+test("a fall keeps the power and the attacks, and a fall while choosing breaks nothing", function()
+    local g = game({ chooses = true })
+    local room = g.gather("LimitlessDuo", 2)
+    g.combat.HandleCharacterLost(g.other)
+    g.play(6)
+    equal(g.service.StateOf(g.other), "Fighting", "back in the empty arena")
+    g.service.ChoosePower(g.player, "Flame")
+    g.service.ChoosePower(g.other, "Lightning")
+    g.clear(room, 5)
+    g.play(33)
+    g.combat.HandleCharacterLost(g.other)
+    equal(g.service.LoadoutOf(g.other).power, "Lightning")
+    equal(g.service.LoadoutOf(g.other).skills, 2)
+    equal(g.service.Revive(g.other).ok, true)
+    g.play(2)
+    equal(g.service.StateOf(g.other), "Fighting")
+    equal(g.service.LoadoutOf(g.other).power, "Lightning")
+    equal(g.service.LoadoutOf(g.other).skills, 2)
+end)
+test("choosing long and falling then counts no time", function()
+    local g = game({ chooses = true })
+    g.start()
+    g.play(60)
+    g.combat.HandleCharacterLost(g.player)
+    g.play(3)
+    equal(g.summaries[1].seconds, 0)
+    equal(g.summaries[1].cleared, 0)
+end)
+test("without powers to choose everything is as before", function()
+    local g = game()
+    g.start()
+    equal(g.service.LoadoutOf(g.player), nil)
+    refused(g.service.ChoosePower(g.player, "Flame"), "WrongPhase")
+    equal(g.status.isChoosing, false)
+    equal(g.status.skills, nil)
 end)
 
 if #failures > 0 then

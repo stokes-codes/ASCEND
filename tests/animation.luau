@@ -1488,6 +1488,25 @@ test("a power picked in the Sanctuary leaves the motion to the attune", function
     check(PowerFlourish.kindOf(state) == "None", "and none when the run starts")
 end)
 
+test("the power of a Limitless run surges in the arena and leaves no trace in the lobby", function()
+    local motion, flourish = PlayerMotion.new(), PowerFlourish.new()
+    local function see(power: string?, isQuiet: boolean): (boolean, string)
+        PlayerMotion.watchState(motion, stateSnapshot(100, { powerId = power }), isQuiet)
+        PowerFlourish.watchState(flourish, { health = 100, powerId = power, isStunned = false, activeStatuses = {} }, isQuiet)
+        local isAttuning, kind = motion.attunePower ~= nil and motion.attuneAge ~= nil, PowerFlourish.kindOf(flourish)
+        playFlourish(flourish, PowerFlourish.SURGE_SECONDS + 0.3, {})
+        return isAttuning, kind
+    end
+    see("Flame", true)
+    for _, pick in { "Lightning", "Flame" } do
+        see(nil, false)
+        local _, kind = see(pick, false)
+        check(kind == pick .. "Surge", `{pick} in the arena shows {kind}`)
+        local attunes, after = see("Flame", true)
+        check(not attunes and after == "None", `back in the lobby after {pick}: {attunes} {after}`)
+    end
+end)
+
 test("empowerment follows powerId and new statuses without replaying", function()
     local state = PowerFlourish.new()
     PowerFlourish.watchState(state, { health = 100, powerId = "Flame", isStunned = false, activeStatuses = {} })

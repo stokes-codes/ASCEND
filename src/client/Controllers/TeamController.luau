@@ -274,7 +274,7 @@ local function new()
             return true
         end,
         hasScreen = function(): boolean
-            return (modes ~= nil and modes.isOpen()) or (store ~= nil and store.isOpen()) or (limitless ~= nil and limitless.hasResult())
+            return (modes ~= nil and modes.isOpen()) or (store ~= nil and store.isOpen()) or (limitless ~= nil and (limitless.hasResult() or limitless.isChoosing()))
         end,
         init = function() end,
         start = function()
@@ -286,6 +286,9 @@ local function new()
                 again = function()
                     local last = Modes.get(lastLimitless or player:GetAttribute("WaveMode"))
                     choose(if last and last.world == "Limitless" then last.id else "Limitless")
+                end,
+                choosePower = function(powerId)
+                    send("ChoosePower", { powerId = powerId })
                 end,
                 shop = function()
                     if openShop then

@@ -26,6 +26,9 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     network: Folder?,
     -- After a run, once the player is back and has a new snapshot.
     onReturned: ((Player) -> ())?,
+    -- The powers to pick from at the start of a Limitless run, and the attacks that so many waves opened. Without it
+    -- everybody fights there with the power and the attacks of the campaign.
+    picks: { powers: { string }, open: (powerId: string?, count: number) -> { [string]: any } }?,
 }
 -- How often teammates see each other's health.
 local VITALS_SECONDS = 0.2
@@ -47,9 +50,24 @@ local function create(deps: Dependencies)
     -- Runtime constructors never invoke their hooks before registration.
     local tower: TowerRuntime.Runtime
     local isFighting: (Player) -> boolean
+    -- In a Limitless run a player has the power of that run. Everywhere else the power of the campaign.
+    local picks = deps.picks
+    local limitlessRun: typeof(LimitlessRuntime.create({} :: LimitlessRuntime.Hooks))? = nil
+    local function loadoutOf(player: Player): { power: string?, skills: number }?
+        return if limitlessRun then limitlessRun.loadoutOf(player) else nil
+    end
+    local function getPower(player: Player): Types.PowerId?
+        local loadout = loadoutOf(player)
+        return if loadout then loadout.power :: any else deps.getPower(player)
+    end
+    local campaignSkills = deps.getSkills
+    local getSkills = if campaignSkills then function(player: Player): { [string]: any }
+        local loadout = loadoutOf(player)
+        return if loadout and picks then picks.open(loadout.power, loadout.skills) else campaignSkills(player)
+    end else nil
     local encounters = EncounterWiring.create({
-        data = deps.data, progression = deps.progression, getPower = deps.getPower, getBoost = deps.getBoost,
-        getSkills = deps.getSkills, onDeed = deps.onDeed,
+        data = deps.data, progression = deps.progression, getPower = getPower, getBoost = deps.getBoost,
+        getSkills = getSkills, onDeed = deps.onDeed,
         CombatAction = deps.CombatAction, ActionRejected = deps.ActionRejected,
         StateChanged = deps.StateChanged,
         getSpawnPoints = function(id, floor) return tower.getSpawnPoints(id, floor) end,
@@ -138,7 +156,7 @@ local function create(deps: Dependencies)
     end
     tower = TowerRuntime.create({
         combat = combat.service, isLoading = combat.isLoading, enemies = encounters.enemies,
-        getSnapshots = encounters.getSnapshots, getPower = deps.getPower, getLevel = deps.getLevel,
+        getSnapshots = encounters.getSnapshots, getPower = getPower, getLevel = deps.getLevel,
         grantEncounterRewards = grant,
         onRunChanged = function(player, snapshot: Types.RunChanged)
             if player.Parent == Players then
@@ -171,6 +189,10 @@ local function create(deps: Dependencies)
             join = teams.join, setStrength = teams.setStrength, onWaiting = teams.onWaiting,
             combat = combat.service, isLoading = combat.isLoading, mend = combat.mend, enemies = encounters.enemies, spawn = encounters.teams.spawn,
             getSnapshots = encounters.getSnapshots, getLevel = deps.getLevel,
+            powers = if picks then picks.powers else nil,
+            onPower = function(player)
+                combat.publish(player)
+            end,
             withdraw = teams.withdraw, giveBack = teams.giveBack, offersRevive = teams.offersRevive, onChanged = teams.onChanged,
             pay = function(player, id, gold)
                 local paid = grant(player, id, 0, gold)
@@ -193,6 +215,7 @@ local function create(deps: Dependencies)
                 if deps.onReturned then deps.onReturned(player) end
             end,
         })
+        limitlessRun = limitless
         tower = limitless.over(tower)
         table.insert(components, limitless.component)
     end
@@ -251,6 +274,12 @@ local function create(deps: Dependencies)
         isShopOpen = tower.isShopOpen,
         browse = tower.browse,
         floorOf = tower.floorOf,
+        skillsOf = getSkills,
+        -- For a player in a Limitless run. Nil for everybody else, and then the altar decides.
+        choosePower = function(player: Player, powerId: string): Services.Result?
+            local limitless = limitlessRun
+            return if limitless and limitless.loadoutOf(player) then limitless.choosePower(player, powerId) else nil
+        end,
         disconnectNetwork = function()
             if disconnectSkip then disconnectSkip() end
             if disconnectEnding then disconnectEnding() end

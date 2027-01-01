@@ -545,4 +545,4 @@ local function new(gui: ScreenGui, onAction: (action: "Buy" | "Wear" | "Power", 
     }
 end
 
-return table.freeze({ new = new })
+return table.freeze({ new = new, powerColors = POWER_COLORS })

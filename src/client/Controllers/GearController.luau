@@ -164,10 +164,11 @@ local function new()
                 (view :: any)[key] = state[key]
             end
         end
-        if type(state) == "table" and type(state.powerId) == "string" then
-            view.powerId = state.powerId
+        if type(state) == "table" then
+            -- Somebody without a power gets one for a Limitless run and has none again after it.
+            view.powerId = if type(state.powerId) == "string" then state.powerId else nil
             -- The server took the change of power.
-            if view.pending == state.powerId then
+            if view.pending ~= nil and view.pending == state.powerId then
                 view.pending = nil
             end
         end

@@ -30,11 +30,15 @@ for _, size in SCREENS do
         local layout = WavePanel.measure(hud.floor, boss.message, width, height)
         inside(layout.chip, width, height, `{at}: chip`)
         inside(layout.banner, width, height, `{at}: banner`)
+        inside(layout.hint, width, height, `{at}: hint`)
+        check(layout.hint.h >= (if height < 300 then 14 else 40), `{at}: room for a hint`)
         inside(layout.card, width, height, `{at}: card`)
         apart(layout.chip, boss.boss, `{at}: the wave is over the boss bar`)
         for name, rect in { boss = boss.boss, message = boss.message, chip = layout.chip, actions = fight.actions, skills = fight.skills, vitals = fight.vitals } :: { [string]: any } do
             apart(layout.banner, rect, `{at}: the banner is over the {name}`)
+            apart(layout.hint, rect, `{at}: the hint is over the {name}`)
         end
+        apart(layout.hint, layout.banner, `{at}: hint and banner`)
         -- They take the place of the boss bar, which no break has.
         for name, rect in { banner = layout.banner, chip = layout.chip, actions = fight.actions, skills = fight.skills, vitals = fight.vitals } :: { [string]: any } do
             apart(layout.shop, rect, `{at}: the way to the shop is over the {name}`)
@@ -69,6 +73,27 @@ check(WavePanel.bannerText({ number = 2, kind = "Wave", nextAt = 9, kills = 0, s
 local rest = { number = 6, kind = "Wave", nextAt = 130, kills = 12, startedAt = 40, isBreak = true }
 check(WavePanel.bannerText(rest, 101.2, nil) == "Shop open. Wave 6 in 29", tostring(WavePanel.bannerText(rest, 101.2, nil)))
 check(WavePanel.bannerText(rest, 131, nil) == "Shop open. Waiting for your team", "somebody is still in the shop")
+
+-- Before the first wave, and the attacks one after the other --
+local choosing = { number = 1, kind = "Wave", kills = 0, startedAt = 104, isChoosing = true, skills = 0 }
+check(WavePanel.chipText(choosing, 101) == "Wave 1", "no time and no kills yet")
+check(WavePanel.bannerText(choosing, 101, 90) == nil, "the screen with the powers is open")
+choosing.skills = 1
+check(WavePanel.bannerText(choosing, 101, 90) == "Waiting for your team", "chosen before the others")
+local attacks = {
+    { name = "Cinder Sweep", line = "Burns.", key = "E" }, { name = "Hearthstep", line = "Keeps burning.", key = "R" },
+    { name = "Pyre Ring", line = "All around.", key = "" }, { name = "Ashen Verdict", line = "Falls.", key = "G" },
+}
+local function hint(skills: number?, nextAt: number?, isFresh: boolean): string?
+    return WavePanel.hintText({ number = 2, kind = "Wave", kills = 0, startedAt = 0, skills = skills, nextAt = nextAt }, attacks, 5, isFresh)
+end
+check(hint(1, 9, true) == "Your attack: Cinder Sweep [E]\nBurns.", tostring(hint(1, 9, true)))
+check(hint(2, 9, true) == "New attack: Hearthstep [R]\nKeeps burning.", tostring(hint(2, 9, true)))
+check(hint(3, nil, true) == "New attack: Pyre Ring\nAll around.", "a thumb needs no key")
+check(hint(1, 9, false) == "Next attack after wave 5: Hearthstep", tostring(hint(1, 9, false)))
+check(hint(3, 9, false) == "Next attack after wave 15: Ashen Verdict", tostring(hint(3, 9, false)))
+check(hint(3, nil, false) == nil, "nothing to read in a fight")
+check(hint(4, 9, false) == nil and hint(nil, 9, true) == nil and hint(0, 9, true) == nil, "nothing to say")
 
 -- The result, as the server writes it --
 local result = WavePanel.parse("0b9f6d64-6a5e-4e33-9b46-3f3a3a0f7a11|6|41|312")

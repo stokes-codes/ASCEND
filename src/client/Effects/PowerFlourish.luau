@@ -217,6 +217,10 @@ local function watchState(state: State, update: any, sanctuary: boolean?)
         return
     end
     local powerId = update.powerId
+    if powerId == nil then
+        -- Before the choice of a Limitless run. The same power may be picked again.
+        state.powerId = nil
+    end
     if type(powerId) == "string" and (powerId == "Flame" or powerId == "Lightning" or powerId == "Frost") then
         if state.powerId ~= powerId then
             state.powerId = powerId

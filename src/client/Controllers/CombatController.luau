@@ -543,7 +543,9 @@ function CombatController.new(): Controller
     end
 
     local function press(id: string)
-        if not fighting or (id == "Block" and blockHeld) then
+        -- Nothing to fight yet: the screen with the powers of a Limitless run is open.
+        local isChoosing = Players.LocalPlayer:GetAttribute("WaveSkills") == 0
+        if not fighting or isChoosing or (id == "Block" and blockHeld) then
             return
         end
         local answer, reason = ActionGate.press(gate, id, os.clock())
@@ -830,6 +832,13 @@ function CombatController.new(): Controller
         writePose(body.character, moved, limbs, drop * humanoid.HipHeight, pose, weight)
     end
 
+    -- The attacks that are open: by level, or in a Limitless run by the waves.
+    local function learn()
+        if skillsOn then
+            ActionGate.learn(gate, Skills.usable(powerId, level, Players.LocalPlayer:GetAttribute("WaveSkills")) :: any)
+        end
+    end
+
     local function onState(update: any)
         if type(update) ~= "table" or type(update.health) ~= "number" or type(update.mana) ~= "number" then
             return
@@ -853,15 +862,15 @@ function CombatController.new(): Controller
         if update.health <= 0 then
             PlayerMotion.noteDead(motion, true)
         end
-        if type(update.powerId) == "string" then
-            powerId = update.powerId
-        end
+        -- A Limitless run has a power of its own, so it can also be gone again.
+        powerId = if type(update.powerId) == "string" then update.powerId else nil
         if skillsOn and type(update.level) == "number" then
             level = update.level
-            ActionGate.learn(gate, Skills.open(powerId, level) :: any)
         end
+        learn()
         snapshotDead = update.health <= 0
-        PowerFlourish.watchState(flourish, update, sanctuary)
+        -- On the way home the old power comes back without a show.
+        PowerFlourish.watchState(flourish, update, sanctuary or motion.phase == "Defeat")
         if (stunned or snapshotDead) and playing and LockedSkillPose.owns(playing.name) then
             playing = nil
         end
@@ -1044,6 +1053,7 @@ function CombatController.new(): Controller
             end)
         end
         Players.LocalPlayer:GetAttributeChangedSignal("Practice"):Connect(onPractice)
+        Players.LocalPlayer:GetAttributeChangedSignal("WaveSkills"):Connect(learn)
         Players.LocalPlayer:GetAttributeChangedSignal("PracticeHits"):Connect(onPracticeHits)
         onPractice()
         local function onDodge(_: string, state: Enum.UserInputState): Enum.ContextActionResult

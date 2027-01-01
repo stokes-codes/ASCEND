@@ -135,7 +135,10 @@ local function play(seed: number): (any, any)
             poses[player], player.place, player.bodyAt = nil, "home", now + (if chance(0.03) then random(9, 12) else random(0, 1.5))
         end,
         getLevel = levelOf, getBoost = function(player: any) return gear.GetBoost(player) end,
-        getSkills = function(player: any) return Skills.open(player.power, levelOf(player)) end,
+        getSkills = function(player: any)
+            local loadout = limitless.LoadoutOf(player)
+            return if loadout then Skills.first(loadout.power, loadout.skills) else Skills.open(player.power, levelOf(player))
+        end,
         onDeed = function() end,
     }, {
         getTargets = enemies.Enemies.getTargets, stagger = enemies.Enemies.stagger, slow = enemies.Enemies.slow,
@@ -218,6 +221,7 @@ local function play(seed: number): (any, any)
             end
             shown[player] = snapshot
         end,
+        powers = Skills.powers, onPower = function() note("power") end,
         onStatus = function(player: any, now_: any) status[player] = now_ end,
         offersRevive = function(player: any) return offers and player.pays end,
         onChanged = function(player: any, state: string)
@@ -332,6 +336,16 @@ local function play(seed: number): (any, any)
                 end
             end
         end
+        if chance(0.03) then
+            local before = limitless.LoadoutOf(player)
+            local choice: any = pick({ "Flame", "Lightning", "Frost", "Shadow", 5 })
+            if limitless.ChoosePower(player, choice).ok then
+                note("picked")
+                if not before or before.power or type(choice) ~= "string" or choice == "Shadow" then
+                    wrong(`{player.name} picked {choice} with {before and before.power}`)
+                end
+            end
+        end
         if chance(0.01) then
             limitless.HoldRevive(player)
         end
@@ -360,6 +374,7 @@ local function play(seed: number): (any, any)
         end
     end
 
+    local picked: { [any]: { run: string, power: string?, skills: number } } = {}
     local since: { [string]: { key: string, at: number } } = {}
     -- Seconds that `what` has been the same.
     local function age(what: string, key: string): number
@@ -384,6 +399,23 @@ local function play(seed: number): (any, any)
                 wrong(`{name} waits for a team in a run`)
             elseif not inRun and (status[player] or combat.IsFighting(player)) then
                 wrong(`{name} is at home and still counts or fights`)
+            end
+            -- The power of a run stays, its attacks only get more, and the arena is empty until everybody has one.
+            local loadout, last = limitless.LoadoutOf(player), picked[player]
+            if inRun ~= (loadout ~= nil) then
+                wrong(`{name}: in a run {inRun}, with a power for it: {loadout ~= nil}`)
+            elseif loadout and snapshot then
+                if last and last.run == snapshot.runId and ((last.power and last.power ~= loadout.power) or loadout.skills < last.skills) then
+                    wrong(`{name} had {last.power} with {last.skills} and has {loadout.power} with {loadout.skills}`)
+                elseif (loadout.power == nil) ~= (loadout.skills == 0) or loadout.skills > 4 then
+                    wrong(`{name} has {loadout.skills} attacks of {loadout.power}`)
+                elseif not loadout.power and #snapshot.enemies > 0 then
+                    wrong(`{name} is in a fight without a power`)
+                end
+                if loadout.skills == 4 then
+                    note("all attacks")
+                end
+                picked[player] = { run = snapshot.runId, power = loadout.power, skills = loadout.skills }
             end
             if snapshot then
                 local id, where = snapshot.encounterId, limitless.StateOf(player)

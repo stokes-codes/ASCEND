@@ -41,6 +41,8 @@ local RemoteGate: any = { missing = function() return false end }
 local gate: any, remoteGate: any = { comboStep = 1, skills = {} }, {}
 local GUARD_RANGE, powerId, fighting, blockHeld = 1, "Flame", true, false
 local lastAction, lastAttackAt = "", 0
+local runSkills: number? = nil
+local Players: any = { LocalPlayer = { GetAttribute = function(_, name) return if name == "WaveSkills" then runSkills else nil end } }
 local function getBody(): any return body end
 local function flat(v: any): any return v end
 local function stopGuard() end
@@ -52,6 +54,16 @@ SEND
 
 for _, id in { "Basic", "Dodge", "Parry", "Block", "Skill1" } do press(id) end
 assert(table.concat(heard, ",") == "Basic,Dodge,Parry,Block,Skill1", "heard " .. table.concat(heard, ","))
+-- No key reaches the arena while the powers of a Limitless run are on the screen.
+table.clear(heard)
+local before = fired
+runSkills = 0
+for _, id in { "Basic", "Dodge", "Skill1" } do press(id) end
+assert(#heard == 0 and fired == before and refused == 0, "fought before the power was picked")
+runSkills = 1
+press("Basic")
+assert(fired == before + 1)
+runSkills, fired = nil, before
 -- The other skills have no sound of their own yet.
 table.clear(heard)
 press("Skill2") press("Ultimate")

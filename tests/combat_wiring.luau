@@ -911,12 +911,17 @@ do
         table.insert(grants, {p, id, xp, gold})
         return {ok = true}
     end
+    local Skills = require("../../../shared/Skills")
+    full.getPower = function() return "Lightning" end
+    full.getSkills = function() return Skills.open("Lightning", 21) end
+    full.picks = {powers = Skills.powers, open = Skills.first}
     local both = TowerWiring.create(full)
     Lifecycle.boot(both.components)
     local sent = full.RunChanged.messages
     local function lastRun() return sent[#sent].value end
     assert(both.tower.BeginRun(hero, "Duo").ok and hero.WaitMode == "Duo")
     assert(both.tower.BeginRun(hero, "Limitless").ok and not hero.WaitMode, "still waits for a team")
+    assert(both.choosePower(hero, "Flame").ok)
     local run = lastRun()
     assert(run.floor == 0 and run.phase == "Combat" and #run.runId == 36 and run.encounterId == "Limitless:" .. run.runId)
     assert(#arenas == 1 and arenas[1].EncounterId == run.encounterId and arenas[1].Room == 0 and #arenas[1].Foes > 0 and stoodAt)
@@ -1007,6 +1012,8 @@ do
         assert(both.tower.BeginRun(hero, "LimitlessDuo").ok)
         local joined = both.tower.BeginRun(friend, "LimitlessDuo")
         assert(joined.ok, joined.reason)
+        assert(both.choosePower(hero, "Flame").ok and hero.WaveChoosing and hero.WaveChooseBy == now + 30 and friend.WaveSkills == 0)
+        assert(both.choosePower(friend, "Frost").ok and not hero.WaveChoosing and not hero.WaveChooseBy)
         local id = hero.RunId
         assert(id and friend.RunId == id and hero.Fallen == false and not hero.WaitMode and #arenas == 2)
         now += 4.1
@@ -1032,6 +1039,36 @@ do
         assert(not both.isInRun(hero) and not hero.RunId and not arenas[2].isOpen)
         players.PlayerRemoving.fire(friend)
         players.GetPlayers = function() return {hero} end
+    end
+    -- A power for the run: the campaign's waits outside, and both ends of the run reach the HUD.
+    do
+        hero.Character.IsDescendantOf = function() return true end
+        hero.Character.PivotTo = function() end
+        local states = full.StateChanged.messages
+        local function shownPower() return states[#states].value.powerId end
+        assert(both.choosePower(hero, "Frost") == nil, "the altar is asked outside of Limitless")
+        assert(both.tower.BeginRun(hero, "Limitless").ok)
+        assert(hero.WaveChoosing and hero.WaveSkills == 0 and not hero.WaveAt and not hero.WaveChooseBy)
+        assert(shownPower() == nil, "the power of the campaign came along")
+        assert(both.choosePower(hero, "Shadow").reason == "Invalid")
+        assert(both.choosePower(hero, "Frost").ok and shownPower() == "Frost")
+        assert(not hero.WaveChoosing and hero.WaveSkills == 1 and hero.WavePower == "Frost" and hero.WaveAt == now + 4)
+        local opened = both.skillsOf(hero)
+        assert(opened.Skill1 and not opened.Skill2, "the level of the campaign opens attacks here")
+        assert(both.choosePower(hero, "Flame").reason == "Conflict")
+        now += 4.1
+        heartbeat.fire()
+        now += 5
+        heartbeat.fire()
+        hooks.hitPlayer(hero, 1e6, "enemy1")
+        now += 0.5
+        heartbeat.fire()
+        now += 15.1
+        heartbeat.fire()
+        now += 2.1
+        heartbeat.fire()
+        assert(not both.isInRun(hero) and hero.WaveSkills == nil and hero.WavePower == nil and hero.WaveChoosing == nil)
+        assert(shownPower() == "Lightning" and both.skillsOf(hero).Ultimate, "the campaign lost its power")
     end
     -- The tower after it. The HUD must not take its messages for old ones.
     hero.Character.IsDescendantOf = function() return true end
@@ -1059,7 +1096,7 @@ do
         end
     end
     assert(count > 5 and lastRun().revision == seen, `{count} messages, the last is {seen}`)
-    assert(both.tower.BeginRun(hero, "Limitless").reason == "Conflict" and #arenas == 2)
+    assert(both.tower.BeginRun(hero, "Limitless").reason == "Conflict" and #arenas == 3)
     players.PlayerRemoving.fire(hero)
     both.disconnectNetwork()
     enemyWorld.create = plain

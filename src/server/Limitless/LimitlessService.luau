@@ -3,7 +3,8 @@
 -- it: no floors, no XP and nothing saved. The enemies are those of the tower, and so are the rules for a team: a wave comes
 -- once for every player who stands, as an encounter of its own, and goes with them when they fall. A boss is one enemy with
 -- health for all. The fallen are back when the arena is empty, or at once with a revive. When nobody stands, the wave is kept
--- for as long as a revive is on offer. After every fifth wave there is a break with the shop. Every number is provisional.
+-- for as long as a revive is on offer. After every fifth wave there is a break with the shop. Everybody picks a power for the
+-- run before the first wave, and its attacks open one after the other. Every number is provisional.
 local EnemyService = require("../Enemies/EnemyService")
 local Gathering = require("../Tower/Gathering")
 local TowerService = require("../Tower/TowerService")
@@ -16,7 +17,12 @@ type Result = TowerService.Result
 export type Status = {
     number: number, kind: string, nextAt: number?, cleared: number, kills: number, startedAt: number, strength: number,
     isBreak: boolean,
+    -- Somebody in the team still picks a power, and until when they may. `skills` is how many attacks of the own power are
+    -- open: 0 before it is picked, and nil where there is nothing to pick.
+    isChoosing: boolean, chooseBy: number?, power: string?, skills: number?,
 }
+-- What a player fights with in a run, whatever they have in the campaign.
+export type Loadout = { power: string?, skills: number }
 export type Summary = { runId: string, cleared: number, kills: number, seconds: number }
 export type World = {
     now: () -> number,
@@ -61,6 +67,10 @@ export type Dependencies = {
     getLevel: (player: Player) -> number,
     onRunChanged: (player: Player, snapshot: TowerService.RunSnapshot) -> (),
     onStatus: (player: Player, status: Status?) -> (),
+    -- What there is to pick from. Without it nobody picks and everybody keeps the power they came with.
+    powers: { string }?,
+    -- `LoadoutOf` has another power for this player.
+    onPower: ((player: Player) -> ())?,
     -- The run is over and the player is on the way back to the Sanctuary.
     onReturned: (player: Player, summary: Summary) -> (),
 }
@@ -74,6 +84,7 @@ type Member = {
     state: "Fighting" | "Down" | "Arriving",
     fellAt: number,
     arriveBy: number,
+    power: string?,
 }
 type Run = {
     id: string, encounterId: string, members: { Member }, level: number, seed: number, phase: "Combat" | "Held" | "Defeat",
@@ -84,6 +95,8 @@ type Run = {
     idleSince: number?, heldUntil: number, holdsUntil: number,
     -- In a break: who is in the shop, who wants to go on, and how long a team waits for the shop at most.
     browsing: { [Player]: boolean }, ready: { [Player]: boolean }, shopsUntil: number,
+    -- Before the first wave, until everybody has a power.
+    isChoosing: boolean, chooseBy: number?,
 }
 
 local PREFIX = "Limitless:"
@@ -96,6 +109,10 @@ local FIRST_WAIT, WAIT = 4, 5
 local BREAK_EVERY, BREAK_SECONDS, SHOP_SECONDS = 5, 30, 30
 -- Once everybody wants to go on, or the shop closes.
 local READY_SECONDS = 3
+-- How long a team waits for the last ones to pick a power, once the first one has. Alone there is no limit.
+local CHOOSE_SECONDS = 30
+-- One attack from the start, one more after this many waves each, and how many there are.
+local SKILL_EVERY, SKILLS = 5, 4
 -- For everybody who stands when a wave is beaten. Five waves pay for one chest.
 local GOLD: { [string]: number } = { Wave = 10, Elite = 25, Boss = 60 }
 -- After this long the next wave comes into the one that is still there. Never next to a boss or before a break.
@@ -141,7 +158,12 @@ local function isBreak(run: Run): boolean
     return run.phase == "Combat" and isLast(run) and next(run.parts) == nil
 end
 
+local function skillsOf(run: Run, member: Member): number
+    return if member.power then math.min(SKILLS, 1 + run.cleared // SKILL_EVERY) else 0
+end
+
 local function new(world: World, deps: Dependencies)
+    local powers = deps.powers
     local runs: { [Player]: Run } = {}
     local rooms: { [string]: Run } = {}
 
@@ -203,8 +225,10 @@ local function new(world: World, deps: Dependencies)
                 number = if shown then run.number + 1 else run.number,
                 kind = kind,
                 strength = if shown then shown.strength else run.strength,
-                nextAt = if isEmpty then run.waveAt else nil,
+                nextAt = if isEmpty and not run.isChoosing then run.waveAt else nil,
                 cleared = run.cleared, kills = run.kills, startedAt = run.startedAt, isBreak = isBreak(run),
+                isChoosing = run.isChoosing, chooseBy = if run.isChoosing and #run.members > 1 then run.chooseBy else nil,
+                power = member.power, skills = if powers then skillsOf(run, member) else nil,
             })
         end
     end
@@ -231,6 +255,35 @@ local function new(world: World, deps: Dependencies)
         for _, member in run.members do
             deps.onStatus(member.player, nil)
         end
+    end
+
+    local function setPower(member: Member, power: string)
+        member.power = power
+        if deps.onPower then
+            deps.onPower(member.player)
+        end
+    end
+
+    -- The countdown starts once everybody has a power. True while it has to wait.
+    local function stepChoice(run: Run): boolean
+        local list = powers
+        if not run.isChoosing or not list then
+            return false
+        end
+        local now = world.now()
+        local isLate = run.chooseBy ~= nil and now >= run.chooseBy and #run.members > 1
+        for _, member in run.members do
+            if not member.power then
+                if not isLate then
+                    return true
+                end
+                setPower(member, list[1])
+            end
+        end
+        run.isChoosing = false
+        run.waveAt, run.startedAt = now + FIRST_WAIT, now + FIRST_WAIT
+        tell(run)
+        return false
     end
 
     -- Ends a break early once everybody wants that.
@@ -275,7 +328,8 @@ local function new(world: World, deps: Dependencies)
             deps.onStatus(player, nil)
         end
         deps.onReturned(player, {
-            runId = run.id, cleared = run.cleared, kills = run.kills, seconds = math.max(0, endedAt - run.startedAt),
+            runId = run.id, cleared = run.cleared, kills = run.kills,
+            seconds = if run.isChoosing then 0 else math.max(0, endedAt - run.startedAt),
         })
     end
 
@@ -333,6 +387,7 @@ local function new(world: World, deps: Dependencies)
             run.waveAt += away
             run.startedAt += away
             run.shopsUntil += away
+            run.chooseBy = if run.chooseBy then run.chooseBy + away else nil
         end
         for id, part in run.parts do
             if not part.owner then
@@ -425,7 +480,7 @@ local function new(world: World, deps: Dependencies)
             id = id, encounterId = PREFIX .. id, members = {}, level = math.max(1, math.floor(level / #players)), seed = world.newSeed(),
             phase = "Combat", number = 0, serial = 0, kind = "Wave", strength = 0, waveAt = now + FIRST_WAIT, startedAt = now + FIRST_WAIT,
             endedAt = 0, cleared = 0, kills = 0, parts = {}, enemies = {}, revision = 0, idleSince = nil, heldUntil = 0, holdsUntil = 0, browsing = {}, ready = {},
-            shopsUntil = 0,
+            shopsUntil = 0, isChoosing = powers ~= nil, chooseBy = nil,
         }
         world.openArena(run.encounterId, foesOf(run, 1))
         local refusal: Result = fail("Unavailable")
@@ -434,7 +489,7 @@ local function new(world: World, deps: Dependencies)
             if world.enterArena(player, run.encounterId, place) then
                 local bound = if #players > 1 then deps.join(player, run.encounterId) else deps.combat.BindEncounter(player, run.encounterId)
                 if bound.ok then
-                    table.insert(run.members, { player = player, place = place, state = "Fighting", fellAt = 0, arriveBy = 0 } :: Member)
+                    table.insert(run.members, { player = player, place = place, state = "Fighting", fellAt = 0, arriveBy = 0, power = nil } :: Member)
                     runs[player] = run
                 else
                     refusal = bound
@@ -449,10 +504,16 @@ local function new(world: World, deps: Dependencies)
         rooms[run.encounterId] = run
         publish(run)
         tell(run)
+        if powers and deps.onPower then
+            -- The power of the campaign stays outside. Last, so the screen knows already that this is a run.
+            for _, member in run.members do
+                deps.onPower(member.player)
+            end
+        end
         return { ok = true }
     end
 
-    -- A power is not needed: it waits at the altar of the campaign, and a sword is enough here.
+    -- A power is not needed to come in: everybody picks one in the arena.
     local function isReady(player: Player): boolean
         return deps.combat.GetCombatState(player) ~= nil
     end
@@ -478,6 +539,30 @@ local function new(world: World, deps: Dependencies)
             return fail("Unavailable")
         end
         return gathering.Join(player, mode)
+    end
+
+    -- For this run only. `power` comes from the client and may be anything.
+    function service.ChoosePower(player: Player, power: any): Result
+        local run, member = memberOf(player)
+        if not run or not member or not powers or run.phase ~= "Combat" then
+            return fail("WrongPhase")
+        elseif member.power then
+            return fail("Conflict")
+        elseif not table.find(powers, power) then
+            return fail("Invalid")
+        end
+        setPower(member, power)
+        run.chooseBy = run.chooseBy or world.now() + CHOOSE_SECONDS
+        if stepChoice(run) then
+            tell(run)
+        end
+        return { ok = true }
+    end
+
+    -- nil outside of Limitless, and where nobody picks.
+    function service.LoadoutOf(player: Player): Loadout?
+        local run, member = memberOf(player)
+        return if run and member and powers then { power = member.power, skills = skillsOf(run, member) } else nil
     end
 
     function service.OnEncounterCleared(encounterId: string)
@@ -714,7 +799,7 @@ local function new(world: World, deps: Dependencies)
             return
         end
         local isWaiting = stepFallen(run)
-        if #run.members == 0 or run.phase ~= "Combat" then
+        if #run.members == 0 or run.phase ~= "Combat" or stepChoice(run) then
             return
         end
         local enemies = deps.getSnapshots(run.encounterId)
@@ -747,5 +832,6 @@ local function new(world: World, deps: Dependencies)
 end
 
 return table.freeze({ new = new, owns = owns, isMode = isMode, SIZES = table.freeze(SIZES), FIELD = FIELD, BREAK_SECONDS = BREAK_SECONDS, SHOP_SECONDS = SHOP_SECONDS,
+    SKILL_EVERY = SKILL_EVERY,
     GOLD = table.freeze(GOLD),
 })
