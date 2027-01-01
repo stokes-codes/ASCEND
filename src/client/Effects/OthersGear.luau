@@ -43,6 +43,10 @@ local function start(players: Players, me: Player, body: Body)
     end
 
     local function onCharacter(player: Player, character: Model)
+        -- Late news of a body that is already replaced.
+        if player.Character ~= character then
+            return
+        end
         unlink(player)
         -- A new body arrives part by part. Armor and swords are models, so they do not start this again.
         links[player] = character.ChildAdded:Connect(function(child)

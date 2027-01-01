@@ -346,6 +346,10 @@ local function new()
 
     -- A new body arrives part by part, and Roblox can swap a limb later. Armor needs all of them, and the new ones.
     local function onCharacter(character: Model)
+        -- Late news of a body that is already replaced.
+        if player.Character ~= character then
+            return
+        end
         local isFitting = false
         local function fit()
             if isFitting then

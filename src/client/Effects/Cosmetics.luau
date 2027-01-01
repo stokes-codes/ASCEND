@@ -274,6 +274,10 @@ function Cosmetics.start(looks: { [string]: Look }, slots: { string })
     end
 
     local function onCharacter(player: Player, character: Model)
+        -- Late news of a body that is already replaced.
+        if player.Character ~= character then
+            return
+        end
         if swords[player] then
             swords[player]:Disconnect()
         end

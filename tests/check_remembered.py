@@ -122,8 +122,11 @@ assert(#dressed == 3 and dressed[3] == "second", "the new body was forgotten")
 first.add(true) flush(later)
 assert(#dressed == 3, "the old body still listens")
 flush(slow) assert(#dressed == 3, "a whole body is dressed again after the wait")
+-- News of the first body can come after the second one stands there.
+onCharacter(first) flush(later) second.add(true) flush(later)
+assert(#dressed == 4 and dressed[4] == "second", "late news of an old body took the armor's ear off the new one")
 local odd = body("odd") player.Character = odd onCharacter(odd) flush(later) flush(slow)
-assert(dressed[4] == "odd", "a body that is never whole stays bare")
+assert(dressed[5] == "odd", "a body that is never whole stays bare")
 """
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "body.luau"
