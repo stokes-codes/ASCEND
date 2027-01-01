@@ -102,10 +102,10 @@ test("a learner meets one Stalker first, and nobody else comes until it is dead"
     a.run(60)
     check(size(a) == 1, `{size(a)} enemies after a minute`)
 end)
-test("the first Stalker warns long enough to read a hint, and stands up to some practice", function()
+-- Joshua, 2027-01-01: "why does on of them have 240 health". One weak Stalker for each way to defend instead.
+test("the first Stalker warns long enough to read a hint, and is no stronger than any other", function()
     local a = arena(1, true)
-    local normal = arena(1, false)
-    check(a.health() >= normal.health() * 3, `{a.health()} health`)
+    check(a.health() <= Tuning.HollowStalker.maxHealth, `{a.health()} health`)
     a.run(30)
     local attacks = a.attacks(1)
     check(#attacks >= 4, `only {#attacks} attacks in 30 seconds`)
@@ -113,6 +113,19 @@ test("the first Stalker warns long enough to read a hint, and stands up to some 
         check(tell.duration >= 2, `{tell.tellId} warns {tell.duration} seconds`)
         local before = attacks[index - 1]
         check(not before or tell.startedAt - (before.startedAt + before.duration) > 1, "no time to breathe between two attacks")
+    end
+end)
+test("three of them come alone with an attack slow enough to learn from, soon after they arrive", function()
+    local a = arena(1, true)
+    for try = 1, 3 do
+        check(size(a) == 1, `{size(a)} at once`)
+        local from, at = #a.tells + 1, a.now
+        a.run(4)
+        local first = a.attacks(from)[1]
+        check(first ~= nil and first.duration >= 1, `Stalker {try} teaches nothing`)
+        check(first.startedAt - at < 3, `Stalker {try} waits {first.startedAt - at} seconds`)
+        a.killAll()
+        a.run(FRAME)
     end
 end)
 test("it speeds up group by group to the normal warnings, with as many Stalkers in all", function()
@@ -135,7 +148,7 @@ test("it speeds up group by group to the normal warnings, with as many Stalkers 
         total += size(a)
     end
     check(math.abs(last - Tuning.HollowStalker.Swipe.windup) < 1e-6, `ends with {last}`)
-    check(groups == 3, `{groups} groups`)
+    check(groups == 4, `{groups} groups`)
     check(total == 5, `{total} Stalkers in all`)
 end)
 test("everybody else gets the floor as it was", function()

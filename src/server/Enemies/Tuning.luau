@@ -33,9 +33,10 @@ export type Wave = { count: number, spawnAfter: number, slots: { Slot }?, pressu
 export type Encounter = { waves: { Wave } }
 
 -- A wave arrives spawnAfter seconds into the encounter, or as soon as every earlier enemy is dead.
--- The enemies of Floors 2 and 3 have this share of their health. On Floor 1 a Stalker falls after four blows instead of five.
+-- The enemies of Floors 2 and 3 have this share of their health. Floor 1 only teaches:
+-- a Stalker falls after three blows (Joshua, 2027-01-01: "make level one super easy and just the tutiorial type stage").
 local START_HEALTH = 0.9
-local FIRST_HEALTH = 0.8
+local FIRST_HEALTH = 0.5
 -- Floor 4 brings every kind at once, and was a steep step after Floor 3. Joshua, 2027-01-01: "Make it easier".
 local FOURTH_HEALTH = 0.8
 local floorOne: Encounter = {
@@ -89,7 +90,7 @@ local function pressure(idleMin: number, idleMax: number, chain: number, lead: n
     }) :: any
 end
 local pressures: { [number]: Pressure } = {
-    [1] = pressure(0.45, 0.80, 0.15, 0.4, 1.0, 2, 16, 5.5),
+    [1] = pressure(0.90, 1.40, 0, 0, 0, 1, 14, 8),
     [2] = pressure(0.55, 0.90, 0.20, 0.5, 1.0, 2, 16, 5.5),
     [3] = pressure(0.50, 0.85, 0.20, 0.6, 1.0, 2, 16, 5.5),
     [4] = pressure(0.65, 1.05, 0.20, 0.6, 1.0, 2, 16, 5.5),
@@ -145,8 +146,9 @@ local function pressureAt(floor: number): Pressure?
     return table.freeze(now) :: any
 end
 
--- The first floor of somebody who has never cleared one: one Stalker to learn on, in slow motion, then two groups at
--- a time that work up to the normal speed. Each comes when the one before is dead. Provisional numbers.
+-- The first floor of somebody who has never cleared one: three Stalkers one by one in slow motion, each there for one way to
+-- defend, then two at the normal speed. Each comes when the one before is dead. They are weak on purpose: the first used to
+-- have four times its health, and only took long. Provisional numbers.
 local function lesson(count: number, warning: number, idle: number, health: number): Wave
     return table.freeze({
         count = count, spawnAfter = math.huge, health = health,
@@ -159,7 +161,7 @@ end
 
 return table.freeze({
     firstRun = table.freeze({
-        waves = table.freeze({ lesson(1, 4, 1, 4), lesson(2, 2, 0.9, 1), lesson(2, 1, 0.7, 1) }) :: any,
+        waves = table.freeze({ lesson(1, 4, 0.6, 1), lesson(1, 3, 0.6, 0.8), lesson(1, 2, 0.6, 0.8), lesson(2, 1, 0.8, 0.6) }) :: any,
     }) :: any,
     pressure = table.freeze(pressures),
     pressureAt = function(floor: number): Pressure

@@ -177,7 +177,7 @@ test("health follows the floor, and the Sentinel's does not", function()
     three.run(8.1)
     equal(health(three).VaultWarden, 157)
     equal(health(arena(5)).HollowSentinel, 900)
-    equal(health(arena(1, { points = { FAR, FAR, FAR, FAR } })).HollowStalker, 48)
+    equal(health(arena(1, { points = { FAR, FAR, FAR, FAR } })).HollowStalker, 30)
 end)
 
 test("a Stalker hits harder higher up, and just as before on Floor 1", function()

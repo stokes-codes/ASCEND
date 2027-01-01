@@ -271,7 +271,8 @@ test("there are never more attacks in the air than the floor allows", function()
             a.run(40)
             local most = Tuning.pressure[floor].together
             check(a.most <= most, `floor {floor}: {a.most} attacks at once, not {most}`)
-            check(a.most >= 2, `floor {floor}: attacks overlap`)
+            -- Floor 1 only teaches: one attack at a time.
+            check(a.most >= (if floor == 1 then 1 else 2), `floor {floor}: attacks overlap`)
         end
     end
 end)
