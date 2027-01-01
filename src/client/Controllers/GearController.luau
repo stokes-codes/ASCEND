@@ -142,6 +142,8 @@ local function new()
             settings.focus()
         elseif opened and not opening and gui and gui.Enabled then
             selectFirst()
+        elseif not opened and not opening and gui and gui.Enabled then
+            GuiService.SelectedObject = if entry and entry.Visible then entry else nil
         end
     end
 

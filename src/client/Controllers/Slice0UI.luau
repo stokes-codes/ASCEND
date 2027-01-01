@@ -1056,6 +1056,21 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         showReject(Theme.copy.gateOpen)
     end
 
+    local function focusEntry()
+        if not gui.Enabled or currentInputKind() ~= "gamepad" then
+            return
+        end
+        if entryShown == "Choose" and flame.Visible then
+            GuiService.SelectedObject = flame
+        elseif playButton.Visible then
+            GuiService.SelectedObject = playButton
+        elseif gear and not isPractising() then
+            gear.focus()
+        else
+            GuiService.SelectedObject = nil
+        end
+    end
+
     local function setSanctuary()
         defeatScreen.hide()
         hideVictoryCinematic()
@@ -1068,9 +1083,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         vitals.Visible = true
         clearEnemyBars()
         refreshSanctuaryChrome()
-        if currentInputKind() == "gamepad" then
-            GuiService.SelectedObject = if entryShown == "Choose" then flame elseif playButton.Visible then playButton else nil
-        end
+        focusEntry()
     end
 
     local function finishVictoryReturn()
@@ -1418,8 +1431,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         end
         Theme.playPanelClose(shopPanel)
         refreshSanctuaryChrome()
-        if latestRun == nil and currentInputKind() == "gamepad" then
-            GuiService.SelectedObject = if entryShown == "Choose" then flame else playButton
+        if latestRun == nil then
+            focusEntry()
         end
     end
 
@@ -2099,10 +2112,11 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             elseif shopOpen and gear and gear.ready() then
                 gear.focus()
             elseif latestRun == nil and currentInputKind() == "gamepad" then
-                GuiService.SelectedObject = if shopOpen
-                    then shopClose
-                    elseif entryShown == "Choose" then flame
-                    else playButton
+                if shopOpen then
+                    GuiService.SelectedObject = shopClose
+                else
+                    focusEntry()
+                end
             end
         end)
 

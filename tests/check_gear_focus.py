@@ -27,6 +27,7 @@ local cards: any = {
 }
 local panel: any = { cards = function() return cards end }
 local gui: any = { Enabled = true }
+local entry = button("entry")
 local opened, opening = false, nil :: any
 -- The settings lie over everything else while they are open.
 local inSettings = false
@@ -39,6 +40,8 @@ local function currentInputKind() return if string.find(input, "Gamepad") then "
 local function refreshKeybinds() end
 local painted = 0
 local function paintActions() painted += 1 end
+local function isPractising() return false end
+ENTRY_FOCUS
 local function switch()
 SWITCHED
 end
@@ -50,6 +53,13 @@ assert(painted == 1, "the skill buttons follow the input: a finger needs them")
 entryShown = nil
 switch()
 assert(selected() == "play", "with a power it starts on Play")
+playButton.Visible = false
+switch()
+assert(selected() == "entry", "hidden Play took selection in the hall")
+entry.Visible = false
+switch()
+assert(selected() == nil, "hidden entry retained focus")
+entry.Visible, playButton.Visible = true, true
 inSettings = true
 switch()
 assert(selected() == "settings", "the settings are open, but the controller is on " .. tostring(selected()))
@@ -84,6 +94,7 @@ switch()
 assert(selected() == "shopClose")
 print("Controller focus on the chest screen passed")
 """
+case = case.replace("ENTRY_FOCUS", "local function focusEntry()" + cut(ui, "    local function focusEntry()", "    local function setSanctuary()"))
 with tempfile.TemporaryDirectory() as temp:
     script = Path(temp) / "focus.luau"
     script.write_text(case.replace("SELECTING", selecting).replace("SWITCHED", switched))
