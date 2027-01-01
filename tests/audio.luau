@@ -2,8 +2,10 @@
 -- Headless SFX-01 checks: cue table, routing, volume/mute, rapid triggers, teardown.
 -- No Roblox Instances. Live playback still needs Studio.
 local Cues = require("../src/client/Audio/Cues") :: any
+local Licenses = require("../src/client/Audio/Licenses") :: any
 local Pool = require("../src/client/Audio/Pool") :: any
 local Router = require("../src/client/Audio/Router") :: any
+local Skills = require("../src/shared/Skills") :: any
 
 local failures: { string } = {}
 local count = 0
@@ -32,7 +34,7 @@ end
 
 local function hasPlay(result: any, cueId: string): boolean
 	for _, play in result.plays do
-		if play.cueId == cueId then
+		if play.cueId == cueId or play.family == cueId then
 			return true
 		end
 	end
@@ -104,7 +106,8 @@ test("the cue table contains every SFX-01 cue and labels placeholders", function
 	equal(Cues.tellCue("StalkerSwipe"), "StalkerSwipeTell")
 	equal(Cues.tellCue("StalkerLunge"), "StalkerLungeTell")
 	equal(Cues.tellCue("StalkerRecover"), "StalkerRecoverTell")
-	equal(Cues.tellCue("Unknown"), nil)
+	equal(Cues.tellCue("Unknown"), "EnemyTellMelee")
+	equal(Cues.tellCue("UnknownBossMove", "MysteryBoss", true), "EnemyTellBoss")
 end)
 
 test("empty and invalid asset IDs are not playable", function()
@@ -116,15 +119,17 @@ test("empty and invalid asset IDs are not playable", function()
 	equal(Cues.assetPlayable("rbxasset://sounds/button.wav"), true)
 end)
 
-test("Sanctuary stays silent and Floor 1 uses the rumbling ambience loop", function()
-	equal(Cues.get("SanctuaryAmbience").assetId, "")
+test("Sanctuary uses the interim hearth bed and Floor 1 uses the rumbling ambience loop", function()
+	equal(Cues.get("SanctuaryAmbience").assetId, "rbxassetid://9112780462")
+	equal(Cues.get("SanctuaryAmbience").placeholder, true)
+	equal(Cues.get("SanctuaryAmbience").looped, true)
 	equal(Cues.get("Floor1Ambience").assetId, "rbxassetid://9125351901")
 	near(Cues.get("Floor1Ambience").volume, 0.18)
 	equal(Cues.get("Floor1Ambience").looped, true)
 	local state = Router.new()
 	local result = Router.route(state, { kind = "Ui", action = "click" }, 1)
 	check(hasPlay(result, "UiClick"), "click should play with its UI clip")
-	equal(Cues.assetPlayable(Cues.get("SanctuaryAmbience").assetId), false)
+	equal(Cues.assetPlayable(Cues.get("SanctuaryAmbience").assetId), true)
 	equal(Cues.assetPlayable(Cues.get("Floor1Ambience").assetId), true)
 end)
 
@@ -143,11 +148,13 @@ test("combat, stingers and ambience reject the old engine placeholder clips", fu
 	end
 	equal(Cues.get("HitImpact").assetId, "rbxassetid://9119746759")
 	equal(Cues.get("BasicSwing1").assetId, "rbxassetid://9119749498")
-	equal(Cues.get("ParryClang").assetId, "rbxassetid://9119747736")
+	equal(Cues.get("ParryClang").assetId, "rbxassetid://9119072660")
 	equal(Cues.get("DodgeWhoosh").assetId, "rbxassetid://9120701845")
 	equal(Cues.get("UiHover").assetId, "rbxasset://sounds/clickfast.wav")
-	equal(Cues.get("UiClick").assetId, "rbxasset://sounds/button.wav")
+	equal(Cues.get("UiClick").assetId, "rbxassetid://9118608925")
 	equal(Cues.get("UiClose").assetId, "rbxasset://sounds/switch.wav")
+	equal(Cues.get("PortalEnter").placeholder, true)
+	check(Cues.get("PortalEnter").assetId ~= "rbxassetid://9120701845", "portal is no longer a slowed dodge")
 end)
 
 test("playbackSpeed and pitchJitter stay bounded and deterministic", function()
@@ -165,7 +172,7 @@ test("playbackSpeed and pitchJitter stay bounded and deterministic", function()
 	end
 	check(Cues.get("BasicSwing1").pitchJitter >= 0.04 and Cues.get("BasicSwing1").pitchJitter <= 0.06, "swing jitter")
 	check(Cues.get("HitImpact").pitchJitter >= 0.04 and Cues.get("HitImpact").pitchJitter <= 0.06, "hit jitter")
-	near(Cues.get("StalkerRecoverTell").playbackSpeed, 0.85)
+	near(Cues.get("StalkerRecoverTell").playbackSpeed, 1)
 	check(Cues.get("BasicSwing3").playbackSpeed <= 0.95, "finisher sits heavier")
 	check(Cues.get("DefeatStinger").playbackSpeed <= 0.95, "defeat sits heavier")
 	equal(Cues.get("UiClick").pitchJitter, 0)
@@ -189,7 +196,8 @@ test("local combat actions route to swing, dodge, parry and block cues", functio
 	local block = Router.route(state, { kind = "LocalAction", actionId = "Block" }, 1.6)
 	check(hasPlay(block, "BlockRaise"), "block raise")
 	local skill = Router.route(state, { kind = "LocalAction", actionId = "Skill1" }, 1.7)
-	check(hasPlay(skill, "Skill1Swing"), "cinder sweep")
+	check(hasPlay(skill, "FlameCinderSweep"), "cinder sweep")
+	check(not hasPlay(skill, "Skill1Swing"), "Flame Skill1 no longer uses the legacy whoosh")
 end)
 
 test("local actions stay quiet outside a fight", function()
@@ -221,7 +229,7 @@ test("run health loss routes hit, kill and Stalker death; misses stay quiet", fu
 		{ enemyId = "s2", health = 60 },
 	}) }, 0.6)
 	check(hasPlay(kill, "HitImpact"), "kill still ticks a hit")
-	check(hasPlay(kill, "StalkerDeath"), "removed Stalker plays death")
+	check(hasPlay(kill, "StalkerDeath"), "unknown enemy keeps the fallback death")
 end)
 
 test("block and parry confirms use snapshot flags, not guessed damage", function()
@@ -383,7 +391,7 @@ test("voice caps stop one-shots from stacking", function()
 	}) }, 0.3)
 	local hitPlays = 0
 	for _, play in hits.plays do
-		if play.cueId == "HitImpact" then
+		if play.family == "HitImpact" or play.cueId == "HitImpact" then
 			hitPlays += 1
 		end
 	end
@@ -494,6 +502,131 @@ test("combo resets after the presentation window", function()
 	releaseAll(state, first, 1)
 	local reset = Router.route(state, { kind = "LocalAction", actionId = "Basic" }, 1.8)
 	check(hasPlay(reset, "BasicSwing1"), "late basic restarts the combo")
+end)
+
+test("every skill maps to its own cue and Frost or Lightning never fall back to Skill1Swing", function()
+	for _, powerId in Skills.powers do
+		for _, actionId in Skills.order do
+			local cueId = Cues.skillCue(powerId, actionId)
+			check(type(cueId) == "string" and Cues.get(cueId) ~= nil, powerId .. " " .. actionId .. " has no cue")
+			check(cueId ~= "Skill1Swing", powerId .. " " .. actionId .. " still maps to Skill1Swing")
+			if powerId ~= "Flame" then
+				check(string.sub(cueId, 1, 5) ~= "Flame", powerId .. " " .. actionId .. " used a Flame cue")
+			end
+		end
+	end
+	local state = Router.new()
+	Router.route(state, { kind = "State", snapshot = {
+		version = 1, revision = 1, health = 100, mana = 40, powerId = "Frost",
+		isDodging = false, isParrying = false, isBlocking = false, isStunned = false,
+	} }, 0)
+	Router.route(state, { kind = "Run", snapshot = runSnap(1, "Combat", {
+		{ enemyId = "s1", health = 60, maxHealth = 60, archetypeId = "HollowStalker", isBoss = false },
+	}) }, 0)
+	local bolt = Router.route(state, { kind = "LocalAction", actionId = "Skill1" }, 1)
+	check(hasPlay(bolt, "FrostBolt"), "Frost Skill1 is Frost Bolt")
+	check(not hasPlay(bolt, "Skill1Swing"), "Frost does not play Skill1Swing")
+	releaseAll(state, bolt, 1)
+	local needle = Router.route(state, { kind = "LocalAction", actionId = "Skill2", powerId = "Lightning" }, 1.3)
+	check(hasPlay(needle, "LightningStaticNeedle"), "Lightning Skill2 is Static Needle")
+	check(not hasPlay(needle, "Skill1Swing"), "Lightning does not play Skill1Swing")
+end)
+
+test("every named enemy type has tell, attack, hurt and death cues, with a generic fallback", function()
+	for _, archetypeId in Cues.knownEnemies() do
+		check(Cues.get(Cues.attackCue(archetypeId)) ~= nil, archetypeId .. " attack")
+		check(Cues.get(Cues.hurtCue(archetypeId)) ~= nil, archetypeId .. " hurt")
+		check(Cues.get(Cues.deathCue(archetypeId)) ~= nil, archetypeId .. " death")
+		check(Cues.deathCue(archetypeId) ~= "StalkerDeath" or archetypeId == "HollowStalker", archetypeId .. " should not share the unknown fallback")
+	end
+	equal(Cues.deathCue("CinderHound"), "StalkerDeath")
+	equal(Cues.attackCue("CinderHound"), "HitImpact")
+	equal(Cues.hurtCue("CinderHound"), nil)
+	equal(Cues.tellCue("CantorBolt", "AshCantor", false), "CantorBoltTell")
+	equal(Cues.tellCue("WardenSlam", "VaultWarden", false), "WardenSlamTell")
+	equal(Cues.tellCue("ShardlingSwipe", "SentinelShardling", false), "ShardlingSwipeTell")
+	equal(Cues.tellCue("SentinelCleave", "HollowSentinel", true), "SentinelCleaveTell")
+	equal(Cues.tellCue("ForgeCrescent", "Cinderlock", true), "CinderlockTellMelee")
+	equal(Cues.tellCue("MirrorBeam", "Glasscrown", true), "GlasscrownTellMirror")
+	equal(Cues.tellCue("RiftGrid", "Riftmason", true), "RiftmasonTellRift")
+	equal(Cues.tellCue("CrownJudgment", "Uncrowned", true), "UncrownedTellJudgment")
+	equal(Cues.tellCue("HoundPounce", "CinderHound", false), "EnemyTellMelee")
+	equal(Cues.tellCue("AcolyteCoals", "BrazierAcolyte", false), "EnemyTellArea")
+end)
+
+test("named enemies play their own hurt and death, and tells schedule the matching attack", function()
+	local state = Router.new()
+	Router.route(state, { kind = "Run", snapshot = runSnap(1, "Combat", {
+		{ enemyId = "c1", health = 80, maxHealth = 80, archetypeId = "AshCantor", isBoss = false },
+	}) }, 0)
+	local tell = Router.route(state, {
+		kind = "Tell",
+		snapshot = { sourceId = "c1", tellId = "CantorBolt", duration = 0.6, startedAt = 4 },
+	}, 4)
+	check(hasPlay(tell, "CantorBoltTell"), "cantor bolt tell")
+	equal(#tell.pending, 1)
+	equal(tell.pending[1].cueId, "AshCantorAttack")
+	local hit = Router.route(state, { kind = "Run", snapshot = runSnap(2, "Combat", {
+		{ enemyId = "c1", health = 50, maxHealth = 80, archetypeId = "AshCantor", isBoss = false },
+	}) }, 4.2)
+	check(hasPlay(hit, "HitImpact"), "generic hit still ticks")
+	check(hasPlay(hit, "AshCantorHurt"), "cantor hurt")
+	releaseAll(state, hit, 4.2)
+	local kill = Router.route(state, { kind = "Run", snapshot = runSnap(3, "Combat", {}) }, 4.5)
+	check(hasPlay(kill, "AshCantorDeath"), "cantor death")
+	check(not hasPlay(kill, "StalkerDeath"), "named death replaces the fallback")
+end)
+
+test("HitImpact and UiClick pick a new variation and skip an immediate repeat", function()
+	local first = Cues.pick("HitImpact", nil, 0)
+	local second = Cues.pick("HitImpact", first, 0)
+	check(first ~= second, "hit variation repeated immediately")
+	local click = Cues.pick("UiClick", "UiClick", 0)
+	check(click ~= "UiClick", "click variation repeated immediately")
+	local state = Router.new()
+	local a = Router.route(state, { kind = "Ui", action = "click", unit = 0 }, 1)
+	local firstClick = a.plays[1].cueId
+	releaseAll(state, a, 1)
+	local b = Router.route(state, { kind = "Ui", action = "click", unit = 0 }, 1.2)
+	check(b.plays[1].cueId ~= firstClick, "second click reused the same variation")
+end)
+
+test("every playable cue has a license entry", function()
+	for _, id in Cues.ids() do
+		local cue = Cues.get(id)
+		if Cues.assetPlayable(cue.assetId) then
+			local entry = Licenses.get(id)
+			check(entry ~= nil, id .. " is playable without a license entry")
+			equal(entry.assetId, cue.assetId, id .. " license asset")
+		end
+	end
+end)
+
+test("Round 2 metadata cues are present in the table", function()
+	local needed = {
+		"FlameCinderSweep", "FlameHearthstep", "FlamePyreRing", "FlameAshenVerdict",
+		"FrostBolt", "FrostRimeField", "FrostIceguard", "FrostStillheart",
+		"LightningVoltDash", "LightningStaticNeedle", "LightningChainFlash", "LightningStormstride",
+		"HitImpact", "ParryClang", "EnemyTellMelee", "EnemyTellRanged", "EnemyTellArea", "EnemyTellBoss",
+		"UiClick", "PortalEnter", "SanctuaryAmbience",
+		"StalkerSwipeTell", "StalkerLungeTell", "StalkerRecoverTell",
+		"HollowStalkerAttack", "HollowStalkerHurt", "HollowStalkerDeath",
+		"CantorBoltTell", "CantorHymnTell", "CantorRetreatTell",
+		"AshCantorAttack", "AshCantorHurt", "AshCantorDeath",
+		"WardenSlamTell", "WardenSweepTell", "WardenGuardTell",
+		"VaultWardenAttack", "VaultWardenHurt", "VaultWardenDeath",
+		"ShardlingSwipeTell", "SentinelShardlingAttack", "SentinelShardlingHurt", "SentinelShardlingDeath",
+		"SentinelCleaveTell", "SentinelPulseTell", "SentinelGlyphTell", "SentinelRushTell",
+		"HollowSentinelAttack", "HollowSentinelHurt", "HollowSentinelDeath",
+		"CinderlockTellMelee", "CinderlockTellBreaker", "CinderlockAttack", "CinderlockHurt", "CinderlockDeath",
+		"GlasscrownTellBlade", "GlasscrownTellMirror", "GlasscrownAttack", "GlasscrownHurt", "GlasscrownDeath",
+		"RiftmasonTellStone", "RiftmasonTellRift", "RiftmasonAttack", "RiftmasonHurt", "RiftmasonDeath",
+		"UncrownedTellBlade", "UncrownedTellJudgment", "UncrownedAttack", "UncrownedHurt", "UncrownedDeath",
+	}
+	equal(#needed, 70, "Round 2 cue count")
+	for _, id in needed do
+		check(Cues.get(id) ~= nil, "missing Round 2 cue " .. id)
+	end
 end)
 
 if #failures > 0 then
