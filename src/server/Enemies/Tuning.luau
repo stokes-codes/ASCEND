@@ -30,10 +30,13 @@ export type Wave = { count: number, spawnAfter: number, slots: { Slot }?, pressu
 export type Encounter = { waves: { Wave } }
 
 -- A wave arrives spawnAfter seconds into the encounter, or as soon as every earlier enemy is dead.
+-- The enemies of Floors 2 to 4 have this share of their health. On Floor 1 a Stalker falls after four blows instead of five.
+local START_HEALTH = 0.9
+local FIRST_HEALTH = 0.8
 local floorOne: Encounter = {
     waves = table.freeze({
-        table.freeze({ count = 2, spawnAfter = 0 }),
-        table.freeze({ count = 3, spawnAfter = 5 }),
+        table.freeze({ count = 2, spawnAfter = 0, health = FIRST_HEALTH }),
+        table.freeze({ count = 3, spawnAfter = 5, health = FIRST_HEALTH }),
     }) :: any,
 }
 local function slot(kind: string, ...: number): Slot
@@ -41,38 +44,39 @@ local function slot(kind: string, ...: number): Slot
 end
 -- The enemies come from docs/MILESTONE_1_FIVE_FLOOR.md, their split into waves from tests/solo/Catalog.
 -- `after` is when the second wave comes.
-local function mixed(after: number, ...: { Slot }): Encounter
+local function mixed(after: number, health: number?, ...: { Slot }): Encounter
     local waves: { Wave } = {}
     for index, slots in { ... } do
-        table.insert(waves, table.freeze({ count = #slots, spawnAfter = after * (index - 1), slots = table.freeze(slots) }) :: any)
+        table.insert(waves, table.freeze({ count = #slots, spawnAfter = after * (index - 1), slots = table.freeze(slots), health = health }) :: any)
     end
     return table.freeze({ waves = table.freeze(waves) }) :: any
 end
 local encounters: { [number]: Encounter } = {
     [1] = table.freeze(floorOne) :: any,
     [2] = mixed(
-        8,
+        8, START_HEALTH,
         { slot("HollowStalker", 2, 3, 4, 5), slot("HollowStalker", 2, 3, 4, 5), slot("HollowStalker", 2, 3, 4, 5) },
         { slot("HollowStalker", 2, 3, 4, 5), slot("HollowStalker", 2, 3, 4, 5), slot("AshCantor", 1) }
     ),
     -- The Cantors stand on the side arms and shoot across the gaps.
     [3] = mixed(
-        8,
+        8, START_HEALTH,
         { slot("AshCantor", 4), slot("AshCantor", 5), slot("HollowStalker", 2, 3) },
         { slot("VaultWarden", 1), slot("HollowStalker", 2, 3) }
     ),
     -- The Cantors stand on the galleries.
     [4] = mixed(
-        12,
+        12, START_HEALTH,
         { slot("HollowStalker", 1, 2, 3, 4, 5), slot("HollowStalker", 1, 2, 3, 4, 5), slot("HollowStalker", 1, 2, 3, 4, 5) },
         { slot("AshCantor", 6), slot("AshCantor", 7), slot("VaultWarden", 1, 2, 3) }
     ),
-    [5] = mixed(0, { slot("HollowSentinel", 1) }),
+    [5] = mixed(0, nil, { slot("HollowSentinel", 1) }),
 }
 
 -- For a floor without its own: the documented numbers and nothing extra.
 local calm: Pressure = table.freeze({ chain = 0, lead = 0, flank = 0, together = math.huge }) :: any
--- Provisional: every number here. Joshua found Floors 1 to 4 too easy with the documented ones.
+-- Provisional: every number here. Joshua found Floors 1 to 4 too easy with the documented ones, and later wanted them slightly
+-- easier than what came of that: fewer second blows, longer waits and less health, but nobody walks slower (tests/tempo).
 local function pressure(idleMin: number, idleMax: number, chain: number, lead: number, flank: number, together: number, stalkerSpeed: number, lungeCooldown: number): Pressure
     return table.freeze({
         idle = table.freeze({ min = idleMin, max = idleMax }) :: any,
@@ -80,11 +84,13 @@ local function pressure(idleMin: number, idleMax: number, chain: number, lead: n
     }) :: any
 end
 local pressures: { [number]: Pressure } = {
-    [1] = pressure(0.35, 0.65, 0.35, 0.5, 1.0, 2, 16, 4.5),
-    [2] = pressure(0.45, 0.75, 0.35, 0.6, 1.0, 2, 16, 5),
-    [3] = pressure(0.40, 0.70, 0.35, 0.7, 1.0, 2, 16, 5),
-    [4] = pressure(0.40, 0.70, 0.35, 0.8, 1.0, 2, 16, 5),
+    [1] = pressure(0.45, 0.80, 0.15, 0.4, 1.0, 2, 16, 5.5),
+    [2] = pressure(0.55, 0.90, 0.20, 0.5, 1.0, 2, 16, 5.5),
+    [3] = pressure(0.50, 0.85, 0.20, 0.6, 1.0, 2, 16, 5.5),
+    [4] = pressure(0.50, 0.85, 0.25, 0.7, 1.0, 2, 16, 5.5),
 }
+-- Where the climb above Floor 5 begins. An easier start does not make it easier.
+local CLIMB_PRESSURE = pressure(0.40, 0.70, 0.35, 0.8, 1.0, 2, 16, 5)
 
 -- Floors above 5 --
 -- The first two waves as on Floors 2 to 4, then the extra ones. They come by the clock, so a slow fight gets crowded.
@@ -96,7 +102,7 @@ local function encounterAt(floor: number): Encounter?
         return encounters[floor]
     end
     if BOSSES[floor] then
-        return mixed(0, { { kind = BOSSES[floor] } })
+        return mixed(0, nil, { { kind = BOSSES[floor] } })
     end
     local waves: { Wave } = {}
     for index, kinds in WaveMix.of(floor, Climb.extraWaves(floor)) do
@@ -110,7 +116,7 @@ local function encounterAt(floor: number): Encounter?
     return { waves = waves }
 end
 
--- From Floor 4's pressure to the hardest at Floor 70. Warnings keep their length on every floor: the design documents
+-- From the pressure of the climb to the hardest at Floor 70. Warnings keep their length on every floor: the design documents
 -- say a higher floor must not be harder to read.
 local PEAK = 70
 local PEAK_PRESSURE = pressure(0.25, 0.45, 0.60, 1.0, 1.0, 3, 17, 3.5)
@@ -118,7 +124,7 @@ local function pressureAt(floor: number): Pressure?
     if floor <= Climb.BUILT or floor > Climb.TOP then
         return pressures[floor]
     end
-    local from, to = pressures[4], PEAK_PRESSURE
+    local from, to = CLIMB_PRESSURE, PEAK_PRESSURE
     local part = math.clamp((floor - Climb.BUILT) / (PEAK - Climb.BUILT), 0, 1)
     local function mix(low: any, high: any): number
         return low + (high - low) * part

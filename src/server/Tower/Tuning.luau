@@ -49,8 +49,8 @@ return table.freeze({
     firstFloor = 1,
     -- A win on this floor ends the run. 1 is Slice 0: Floors 2 to 5 wait for the owner's go.
     lastFloor = 1,
-    -- From a win to the next floor. Not approved yet.
-    nextFloorDelay = 4.0,
+    -- From a win to the next floor, or to its gate the first time. Joshua wants little waiting. Provisional.
+    nextFloorDelay = 3.0,
     -- The shop holds that timer. This long is left at least when it closes.
     afterShop = 1.5,
     -- A team waits this long at most after a win for somebody in the shop. Provisional. Alone there is no limit.

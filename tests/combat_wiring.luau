@@ -925,7 +925,7 @@ do
     local run = lastRun()
     assert(run.floor == 0 and run.phase == "Combat" and #run.runId == 36 and run.encounterId == "Limitless:" .. run.runId)
     assert(#arenas == 1 and arenas[1].EncounterId == run.encounterId and arenas[1].Room == 0 and #arenas[1].Foes > 0 and stoodAt)
-    assert(hero.Wave == 1 and hero.WaveAt == now + 4 and hero.RunId == run.runId and hero.Fallen == false, "no revive could be offered")
+    assert(hero.Wave == 1 and hero.WaveAt == now + 3 and hero.RunId == run.runId and hero.Fallen == false, "no revive could be offered")
     assert(both.isInRun(hero) and not both.isShopOpen(hero) and both.floorOf(hero) == 1)
     for _, mode in {"Solo", "Duo", "Limitless"} do
         assert(both.tower.BeginRun(hero, mode).reason == "Conflict", mode)
@@ -944,7 +944,7 @@ do
     heartbeat.fire()
     local hurt = both.combat.service.GetCombatState(hero).health
     hooks.onCleared(wave.id)
-    assert(cleared[wave.id] and hero.WaveCleared == 1 and hero.Wave == 2 and hero.WaveAt == now + 5 and not hero.WaveBreak)
+    assert(cleared[wave.id] and hero.WaveCleared == 1 and hero.Wave == 2 and hero.WaveAt == now + 3 and not hero.WaveBreak)
     assert(#grants == paidBefore + 1 and grants[#grants][3] == 0 and grants[#grants][4] == 10, "a wave pays Gold")
     assert(both.combat.service.GetCombatState(hero).health > hurt, "no health back")
     assert(both.publishRun(hero))
@@ -1052,7 +1052,7 @@ do
         assert(shownPower() == nil, "the power of the campaign came along")
         assert(both.choosePower(hero, "Shadow").reason == "Invalid")
         assert(both.choosePower(hero, "Frost").ok and shownPower() == "Frost")
-        assert(not hero.WaveChoosing and hero.WaveSkills == 1 and hero.WavePower == "Frost" and hero.WaveAt == now + 4)
+        assert(not hero.WaveChoosing and hero.WaveSkills == 1 and hero.WavePower == "Frost" and hero.WaveAt == now + 3)
         local opened = both.skillsOf(hero)
         assert(opened.Skill1 and not opened.Skill2, "the level of the campaign opens attacks here")
         assert(both.choosePower(hero, "Flame").reason == "Conflict")

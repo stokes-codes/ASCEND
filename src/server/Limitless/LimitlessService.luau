@@ -103,8 +103,8 @@ local PREFIX = "Limitless:"
 local SIZES: { [string]: number } = { Limitless = 1, LimitlessDuo = 2, LimitlessTrio = 3, LimitlessSquad = 4 }
 -- The most enemies in the arena for each player who stands. A wave that does not fit waits.
 local FIELD = 8
--- Before the first wave and between two waves.
-local FIRST_WAIT, WAIT = 4, 5
+-- Before the first wave and between two waves. Joshua wants little waiting. Provisional.
+local FIRST_WAIT, WAIT = 3, 3
 -- The break after every fifth wave, so after every elite and every boss, and how much longer a team waits for an open shop.
 local BREAK_EVERY, BREAK_SECONDS, SHOP_SECONDS = 5, 30, 30
 -- Once everybody wants to go on, or the shop closes.

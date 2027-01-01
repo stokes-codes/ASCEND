@@ -285,6 +285,15 @@ test("no floor up to the boss pushes less than the one before", function()
     check(Tuning.pressure[5] == nil, "the boss floor keeps its own rules")
 end)
 
+test("an easier start leaves Floors 6 and up as they were", function()
+    for floor, want in { [6] = { 0.3977, 0.6962, 0.3538, 0.8031, 2, 16.0154, 4.9769 }, [70] = { 0.25, 0.45, 0.6, 1, 3, 17, 3.5 } } :: { [number]: { number } } do
+        local now = Tuning.pressureAt(floor)
+        for index, value in { now.idle.min, now.idle.max, now.chain, now.lead, now.together, now.stalkerSpeed, now.lungeCooldown } do
+            check(math.abs(value - want[index]) < 0.001, `floor {floor}, number {index}: {value}, not {want[index]}`)
+        end
+    end
+end)
+
 if #failures > 0 then
     error("\n" .. table.concat(failures, "\n"))
 end
