@@ -37,7 +37,10 @@ local function turned(direction: vector, degrees: number): vector
     return vector.create(direction.x * cos - direction.z * sin, 0, direction.x * sin + direction.z * cos)
 end
 
-local function fight(info: any, start: vector, floor: number?): any
+-- The attacks alone. How a boss rises and falls and its trials are in boss_trials.luau.
+local function fight(whole: any, start: vector, floor: number?): any
+    local info = table.clone(whole)
+    info.rise, info.poise, info.trials = nil, nil, nil
     local f: any = { now = 0, at = vector.zero, facing = vector.create(0, 0, -1), tells = {}, hits = {}, poses = {}, bursts = 0, drops = {} }
     local state = 7919
     f.senses = {

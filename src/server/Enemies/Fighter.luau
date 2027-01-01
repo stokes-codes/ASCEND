@@ -4,11 +4,12 @@
 local Depths = require("./DepthsTuning")
 local FloorScaling = require("./FloorScaling")
 local HitShape = require("../Combat/HitShape")
+local Moves = require("./Moves")
 local Reach = require("./Reach")
 local Tuning = require("./Tuning")
 
 export type Pose = { position: vector, facing: vector }
-type Stage = "Waiting" | "Hunting" | "Warning" | "Dashing" | "Between" | "Recover" | "Staggered" | "Breaking"
+type Stage = "Waiting" | "Hunting" | "Warning" | "Dashing" | "Between" | "Recover" | "Staggered" | "Breaking" | "Rising" | "Down"
 export type Fighter = {
     id: string, info: Depths.Info, floor: number, stage: Stage, stageEndsAt: number, aim: vector, hunting: boolean,
     move: Depths.Move?, readyAt: { [string]: number },
@@ -33,6 +34,11 @@ export type Fighter = {
     waves: { { met: { [any]: boolean }, center: vector, gap: vector, from: number, move: Depths.Move, color: number?, landsAt: number? } },
     -- The order of the thirds, and the Blink whose images stand around the player.
     order: { number }, masked: Depths.Move?, unmasked: boolean,
+    -- How near a boss is to the floor, in parries, what share of its health it had at the last hit, and the next time a parry
+    -- counts.
+    poise: number, share: number, poiseAt: number, poiseShown: number,
+    -- The trial it is in, which of its attacks comes next, when it ends at the latest, and when it began.
+    trial: Moves.Trial?, act: number, trialEndsAt: number, trialFrom: number,
 }
 
 local AGGRO_RANGE = 40
@@ -64,6 +70,16 @@ local HAVEN_SIDES = 8
 local THIRD = 120
 -- A Blink aims at where the player will be after this part of the warning, but never further than this: a dodge is over soon.
 local BLINK_LEAD, BLINK_FAR = 0.8, 9
+-- While it gets up it turns only for somebody who is somewhere else entirely.
+local TURNS_BELOW = 0.5
+-- Nothing brings it down while it lies or breaks loose.
+local STANDS_UP: { [string]: boolean } = { Waiting = true, Hunting = true, Warning = true, Dashing = true, Between = true, Recover = true }
+-- A boss on the floor takes this share of a hit. Two parries count as one when they are nearer than this.
+local DOWN_SHARE, PARRY_SPACE = 1.6, 0.4
+-- Every tenth of its health counts like a parry.
+local BLOWS = 10
+-- Helpers need this long to be there at all, and no trial lasts longer than this, whatever holds it up.
+local HELPERS_COME, LONGEST_TRIAL = 1.5, 40
 -- Where it may come up around that place, straight behind the player first.
 local SIDES = { 0, math.pi / 2, -math.pi / 2, math.pi }
 
@@ -546,6 +562,69 @@ local function sweeps(fighter: Fighter, senses: any, now: number, before: number
     return damage
 end
 
+-- What only the screen of the player needs of a boss.
+local function show(fighter: Fighter, body: any, name: string, value: any)
+    local tell = body.show :: ((string, string, any) -> ())?
+    if tell then
+        tell(fighter.id, name, value)
+    end
+end
+
+local function poiseNeeded(fighter: Fighter, senses: any): number
+    local strengthOf = senses.strengthOf :: ((string) -> number)?
+    return (fighter.info.poise or math.huge) * (if strengthOf then strengthOf(fighter.id) else 1)
+end
+
+-- On the floor, and open. What already goes over the floor by itself goes on.
+local function fall(fighter: Fighter, senses: any, now: number)
+    senses.body.halt(fighter.id)
+    if fighter.spot then
+        senses.body.ring(fighter.id, nil)
+    end
+    unmask(fighter, senses)
+    fighter.move, fighter.spot, fighter.dashFrom, fighter.spacingUntil = nil, nil, nil, nil
+    fighter.poise = 0
+    show(fighter, senses.body, "Poise", 0)
+    enter(fighter, "Down", now + (fighter.info.down or 0))
+    senses.body.pose(fighter.id, fighter.info.prefix .. "Down")
+end
+
+local function endTrial(fighter: Fighter, senses: any, now: number, isWon: boolean)
+    fighter.trial = nil
+    show(fighter, senses.body, "Trial", nil)
+    if isWon then
+        fall(fighter, senses, now)
+    else
+        unmask(fighter, senses)
+        wait(fighter, senses, now)
+    end
+end
+
+-- The next attack of a trial, or its end.
+local function goOn(fighter: Fighter, senses: any, pose: Pose, trial: Moves.Trial, now: number)
+    if now >= fighter.trialEndsAt then
+        endTrial(fighter, senses, now, false)
+        return
+    elseif trial.helpers then
+        if now >= fighter.trialFrom + HELPERS_COME and senses.helpersOf(fighter.id) == 0 then
+            endTrial(fighter, senses, now, true)
+            return
+        end
+    elseif fighter.act >= #trial.moves then
+        endTrial(fighter, senses, now, trial.word == "Endure")
+        return
+    end
+    local id = trial.moves[fighter.act % #trial.moves + 1]
+    for _, move in fighter.info.moves do
+        if move.id == id and senses.target and senses.canTell(id, fighter.id, landsIn(move)) then
+            fighter.act += 1
+            fighter.aim = Reach.flatDirection(pose.position, senses.target, fighter.aim)
+            begin(fighter, senses, pose, now, move)
+            return
+        end
+    end
+end
+
 -- A boss gets its next phase: it stops whatever it did, and nothing it began goes off any more.
 local function breakLoose(fighter: Fighter, senses: any, now: number)
     local body = senses.body
@@ -565,6 +644,12 @@ local function breakLoose(fighter: Fighter, senses: any, now: number)
     unmask(fighter, senses)
     enter(fighter, "Breaking", now + (fighter.info.breaks or 0))
     body.pose(fighter.id, fighter.info.prefix .. "Break")
+    local trial = if fighter.info.trials then fighter.info.trials[fighter.phase - 1] else nil
+    fighter.trial, fighter.act, fighter.trialFrom, fighter.trialEndsAt = trial, 0, now, now + (if trial and trial.seconds then trial.seconds else LONGEST_TRIAL)
+    show(fighter, body, "Trial", if trial then trial.word else nil)
+    if trial and trial.helpers then
+        senses.summon(fighter.id, trial.helpers.kind, trial.helpers.count)
+    end
 end
 
 -- One phase after the other, however hard the hit was.
@@ -581,6 +666,21 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     if fighter.duePhase > fighter.phase and isFreeToBreak(fighter, now) then
         breakLoose(fighter, senses, now)
         return
+    elseif fighter.stage == "Rising" and now < fighter.stageEndsAt then
+        if senses.target then
+            fighter.aim = Reach.flatDirection(pose.position, senses.target, fighter.aim)
+            if vector.dot(fighter.aim, pose.facing) < TURNS_BELOW then
+                body.face(fighter.id, fighter.aim)
+            end
+        end
+        return
+    elseif fighter.poise >= poiseNeeded(fighter, senses) and not fighter.trial and STANDS_UP[fighter.stage] then
+        fall(fighter, senses, now)
+        return
+    end
+    if fighter.info.poise and fighter.poise ~= fighter.poiseShown then
+        fighter.poiseShown = fighter.poise
+        show(fighter, body, "Poise", math.min(fighter.poise / poiseNeeded(fighter, senses), 1))
     end
     local swept = if #fighter.waves > 0 then sweeps(fighter, senses, now, before) else nil
     local crack = fighter.crack
@@ -602,6 +702,11 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
     local answer = if fighter.struck and isGuarding(fighter) and target then followOf(fighter) else nil
     if fighter.masked and fighter.unmasked then
         -- Somebody saw through the trick: nothing comes of it, and it stands there open.
+        local trial = fighter.trial
+        if trial and trial.word == "Find" then
+            endTrial(fighter, senses, now, true)
+            return
+        end
         fighter.move = fighter.masked
         unmask(fighter, senses)
         body.halt(fighter.id)
@@ -644,7 +749,9 @@ local function step(fighter: Fighter, senses: any, pose: Pose, now: number)
         else
             recover(fighter, senses, now)
         end
-    elseif fighter.stage == "Recover" or fighter.stage == "Staggered" or fighter.stage == "Breaking" then
+    elseif fighter.trial then
+        goOn(fighter, senses, pose, fighter.trial, now)
+    elseif fighter.stage == "Recover" or fighter.stage == "Staggered" or fighter.stage == "Breaking" or fighter.stage == "Down" or fighter.stage == "Rising" then
         wait(fighter, senses, now)
     else
         fighter.stage = "Hunting"
@@ -667,6 +774,11 @@ end
 
 local function stagger(fighter: Fighter, body: any, seconds: number, now: number): boolean
     if not fighter.info.staggers then
+        -- A parry does not stop it, but so many bring it down.
+        if fighter.info.poise and now >= fighter.poiseAt and not fighter.trial and STANDS_UP[fighter.stage] then
+            fighter.poise += 1
+            fighter.poiseAt = now + PARRY_SPACE
+        end
         return false
     end
     body.halt(fighter.id)
@@ -685,8 +797,10 @@ local function damageTaken(fighter: Fighter, position: vector, from: vector?): n
         return if HitShape.inArc(position, fighter.aim, from, math.huge, 180) then fighter.move.share :: number else 1
     end
     if fighter.info.phases then
-        if fighter.stage == "Breaking" or fighter.duePhase > fighter.phase then
+        if fighter.stage == "Breaking" or fighter.stage == "Rising" or fighter.trial or fighter.duePhase > fighter.phase then
             return 0
+        elseif fighter.stage == "Down" then
+            return DOWN_SHARE
         end
         local opens = if fighter.stage == "Recover" and fighter.move then fighter.move.opens else nil
         return opens or fighter.info.armor or 1
@@ -706,6 +820,17 @@ local function damaged(fighter: Fighter, health: number)
         if health <= FloorScaling.health(fighter.info.maxHealth, fighter.floor) * share then
             fighter.duePhase = math.max(fighter.duePhase, index + 1)
         end
+    end
+    if fighter.info.poise then
+        local share = health / FloorScaling.health(fighter.info.maxHealth, fighter.floor)
+        if fighter.stage == "Rising" and share < 1 then
+            -- It was here before and comes back with its player.
+            fighter.stageEndsAt = fighter.steppedAt
+        elseif STANDS_UP[fighter.stage] and not fighter.trial and fighter.duePhase <= fighter.phase then
+            -- One blow never counts for more than a parry.
+            fighter.poise += math.clamp((fighter.share - share) * BLOWS, 0, 1)
+        end
+        fighter.share = share
     end
 end
 
@@ -728,8 +853,14 @@ local function from(info: Depths.Info)
                 route = nil, routeUntil = now, orbit = nil, restless = false,
                 mends = 0, struck = false, crack = nil, bondEndsAt = nil, wounded = false,
                 phase = 1, duePhase = 1, waves = {}, order = { 1, 2, 3 }, masked = nil, unmasked = false,
+                poise = 0, share = 1, poiseAt = now, poiseShown = -1, trial = nil, act = 0, trialEndsAt = now, trialFrom = now,
             }
-            wait(fighter, senses, now)
+            if info.rise then
+                enter(fighter, "Rising", now + info.rise)
+                senses.body.pose(id, info.prefix .. "Rise")
+            else
+                wait(fighter, senses, now)
+            end
             return fighter
         end,
         step = step, stagger = stagger, damageTaken = damageTaken, damaged = damaged, phase = phaseOf,

@@ -104,6 +104,8 @@ luau tests/places.luau
 luau tests/wave_panel.luau
 luau tests/floor_panel.luau
 luau tests/skips.luau
+luau tests/checkpoints.luau
+luau tests/boss_trials.luau
 luau tests/admins.luau
 luau tests/revives.luau
 python3 tests/check_solo.py
