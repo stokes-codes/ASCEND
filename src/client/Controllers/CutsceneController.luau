@@ -33,7 +33,7 @@ local PORTAL = "ASCENDPortal"
 local LATEST = 2
 -- A light of its own for a boss, in studs from its feet: a room is still dark while the player arrives.
 local LAMP = CFrame.new(3, 9, -11)
-local LAMP_COLOR, LAMP_RANGE, LAMP_BRIGHTNESS = Color3.fromRGB(255, 226, 196), 34, 2.4
+local LAMP_COLOR, LAMP_RANGE, LAMP_BRIGHTNESS = Color3.fromRGB(255, 226, 196), 34, 1.5
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
 local ASK_SECONDS, ASK_TIMES = 2.2, 6
