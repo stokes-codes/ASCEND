@@ -3,6 +3,8 @@
 -- The server's parts stay for collision and are hidden here. A room keeps its greybox look until its models loaded.
 local Workspace = game:GetService("Workspace")
 
+local KitRoom = require(script.Parent.KitRoom)
+local KitRooms = require(script.Parent.KitRooms)
 local ModelLayout = require(script.Parent.ModelLayout)
 local ModelLibrary = require(script.Parent.ModelLibrary)
 
@@ -66,6 +68,8 @@ local function cover(model: Model, floor: BasePart)
 end
 
 local SCAN_SECONDS = 0.5
+-- On a room that has its models. A weak table forgets a room that is still there, and a second Keeper appears.
+local DRESSED = "HasModels"
 
 local started = false
 
@@ -81,19 +85,24 @@ local function load(room: ModelLayout.Room): boolean
 end
 
 local function dress(model: Model, floor: BasePart)
+    local room = model.Name
     local origin = floor.CFrame * CFrame.new(0, floor.Size.Y / 2, 0)
-    for _, piece in ModelLayout.world[model.Name].pieces do
+    if KitRooms[room] then
+        KitRoom.show(room, origin, model)
+    end
+    for _, piece in ModelLayout.world[room].pieces do
         for _, layout in ModelLayout.kinds[piece.kind] do
-            local part = ModelLibrary.copy(layout.mesh)
+            local part = ModelLibrary.copy(layout.mesh, layout.look)
             part.Anchored = true
             part.CFrame = origin
                 * CFrame.new(piece.at[1], piece.at[2], piece.at[3])
+                * CFrame.Angles(0, math.rad(piece.turn or 0), 0)
                 * CFrame.new(layout.center[1], layout.center[2], layout.center[3])
             part.Parent = model
         end
     end
     local function hide(instance: Instance)
-        if instance:IsA("BasePart") and ModelLayout.isReplaced(model.Name, instance.Name) then
+        if instance:IsA("BasePart") and ModelLayout.isReplaced(room, instance.Name) then
             instance.LocalTransparencyModifier = 1
         end
     end
@@ -114,18 +123,17 @@ local function start()
         -- Keep room discovery responsive while optional meshes preload.
         task.spawn(function()
             for name, room in ModelLayout.world do
-                loaded[name] = load(room)
+                loaded[name] = load(room) and (KitRooms[name] == nil or KitRoom.load(name))
             end
         end)
-        local dressed: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
         while true do
             local tower = Workspace:FindFirstChild("Tower")
             for _, model in if tower then tower:GetChildren() else {} do
                 local floor = model:FindFirstChild("Floor")
                 if ModelLayout.world[model.Name] and model:IsA("Model") and floor and floor:IsA("BasePart") then
                     cover(model, floor)
-                    if loaded[model.Name] and not dressed[model] then
-                        dressed[model] = true
+                    if loaded[model.Name] and not model:GetAttribute(DRESSED) then
+                        model:SetAttribute(DRESSED, true)
                         dress(model, floor)
                     end
                 end

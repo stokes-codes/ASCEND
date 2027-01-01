@@ -1,31 +1,81 @@
 --!strict
--- Puts the Hollow Stalker model over the server's body parts, on this screen only. The server's parts keep their
+-- Puts the uploaded enemy models over the server's body parts, on this screen only. The server's parts keep their
 -- size, place and timing. They are hidden, and each model piece copies the glow, size and fade of the part under it.
+local Workspace = game:GetService("Workspace")
+
 local ModelLayout = require(script.Parent.ModelLayout)
 local ModelLibrary = require(script.Parent.ModelLibrary)
+local ModelQueue = require(script.Parent.ModelQueue)
 
 type Piece = {
-    part: MeshPart, limb: BasePart, glows: boolean, isChest: boolean, size: Vector3, limbSize: Vector3,
+    part: MeshPart, limb: BasePart, glows: boolean, isChest: boolean, size: Vector3,
     surface: SurfaceAppearance?, white: Color3, material: Enum.Material, glowing: boolean,
 }
-type Skin = { pieces: { Piece }, hidden: { BasePart } }
-
--- StalkerBody's chest at rest. A tell makes it larger.
-local CHEST_SIZE = Vector3.new(0.7, 0.7, 0.2)
+type Skin = { pieces: { Piece }, hidden: { BasePart }, chestHeight: number }
 
 local skins: { [Model]: Skin } = {}
-local ready = false
+-- All pieces of an enemy load at once, and this many enemies next to each other.
+local AT_ONCE = 2
+local TOWER_TIMEOUT = 20
+local queue = ModelQueue.new()
+local busy = 0
 local started = false
 
-local function look(name: string): string
-    return if name == "Eyes" or name == "Chest" then name else "Stalker"
+-- Yields. True when every piece is here.
+local function loadPieces(enemy: ModelLayout.Enemy): boolean
+    local left, whole = 0, true
+    for piece in enemy.pieces do
+        left += 1
+        task.spawn(function()
+            local ok, loaded = pcall(ModelLibrary.load, enemy.prefix .. piece, enemy.looks[piece] or enemy.look)
+            whole = whole and ok and loaded
+            left -= 1
+        end)
+    end
+    while left > 0 do
+        task.wait()
+    end
+    return whole
 end
 
-local function dress(model: Model): Skin
+-- Yields until nobody waits any more.
+local function work()
+    local name = queue.take()
+    while name do
+        -- Nil for an enemy that has no model yet and stays as the server built it.
+        local enemy: ModelLayout.Enemy? = ModelLayout.enemies[name]
+        queue.done(name, enemy ~= nil and loadPieces(enemy))
+        name = queue.take()
+    end
+    busy -= 1
+end
+
+local function hire()
+    for _ = busy + 1, AT_ONCE do
+        busy += 1
+        task.spawn(work)
+    end
+end
+
+-- `foes` is what the server says about a floor and the next ones: names in the order they come, with commas.
+local function expect(foes: any)
+    if type(foes) == "string" then
+        queue.want(string.split(foes, ","))
+        hire()
+    end
+end
+
+-- Nil until every part the pieces hang on has arrived from the server.
+local function dress(model: Model, enemy: ModelLayout.Enemy): Skin?
+    for _, layout in enemy.pieces do
+        if not model:FindFirstChild(layout.limb) then
+            return nil
+        end
+    end
     local pieces: { Piece } = {}
-    for name, layout in ModelLayout.stalker do
+    for name, layout in enemy.pieces do
         local limb = model:FindFirstChild(layout.limb) :: BasePart
-        local part = ModelLibrary.copy("Stalker_" .. name)
+        local part = ModelLibrary.copy(enemy.prefix .. name, enemy.looks[name] or enemy.look)
         local weld = Instance.new("Weld")
         weld.Part0 = limb
         weld.Part1 = part
@@ -35,7 +85,7 @@ local function dress(model: Model): Skin
         part.Parent = limb
         table.insert(pieces, {
             part = part, limb = limb, glows = layout.glows, isChest = name == "Chest", size = part.Size,
-            limbSize = CHEST_SIZE, surface = part:FindFirstChildOfClass("SurfaceAppearance"),
+            surface = part:FindFirstChildOfClass("SurfaceAppearance"),
             white = part.Color, material = part.Material, glowing = false,
         })
     end
@@ -50,7 +100,7 @@ local function dress(model: Model): Skin
     for _, child in model:GetChildren() do
         hide(child)
     end
-    local skin = { pieces = pieces, hidden = hidden }
+    local skin = { pieces = pieces, hidden = hidden, chestHeight = enemy.chestHeight }
     skins[model] = skin
     model.Destroying:Once(function()
         skins[model] = nil
@@ -60,10 +110,16 @@ end
 
 -- Called every frame, after the limbs were moved. `dim` is how far the chest has gone out, from 0 to 1.
 local function follow(model: Model, dim: number)
-    if not ready then
+    if not queue.isReady(model.Name) then
+        if queue.need(model.Name) then
+            hire()
+        end
         return
     end
-    local skin = skins[model] or dress(model)
+    local skin = skins[model] or dress(model, ModelLayout.enemies[model.Name])
+    if not skin then
+        return
+    end
     for _, part in skin.hidden do
         part.LocalTransparencyModifier = 1
     end
@@ -72,7 +128,7 @@ local function follow(model: Model, dim: number)
         part.Transparency = limb.Transparency
         if piece.isChest then
             part.Color = limb.Color
-            part.Size = piece.size * (limb.Size.Y / piece.limbSize.Y)
+            part.Size = piece.size * (limb.Size.Y / skin.chestHeight)
             part.LocalTransparencyModifier = dim
         elseif piece.glows then
             local glowing = limb.Material == Enum.Material.Neon
@@ -95,13 +151,9 @@ local function start()
     end
     started = true
     task.spawn(function()
-        for name in ModelLayout.stalker do
-            if not ModelLibrary.load("Stalker_" .. name, look(name)) then
-                return
-            end
-        end
-        ready = true
+        local tower = Workspace:WaitForChild("Tower", TOWER_TIMEOUT)
+        expect(tower and tower:GetAttribute("Foes"))
     end)
 end
 
-return table.freeze({ start = start, follow = follow })
+return table.freeze({ start = start, follow = follow, expect = expect })

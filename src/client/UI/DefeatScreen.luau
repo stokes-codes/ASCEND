@@ -16,7 +16,7 @@ local GLOW_LAYERS = 12
 -- If nothing calls hide, the screen still goes away.
 local LONGEST = 4
 
-export type DefeatScreen = { show: () -> (), hide: () -> () }
+export type DefeatScreen = { show: (isReturning: boolean?) -> (), hide: () -> () }
 
 type Edge = { frame: Frame, strength: number }
 type Mote = { frame: Frame, x: number, y: number, speed: number, sway: number, phase: number }
@@ -39,7 +39,7 @@ local function text(parent: Instance, name: string, words: string, size: number,
     local label = Instance.new("TextLabel")
     label.Name = name
     label.Text = words
-    Theme.styleLabel(label, size, color, isTitle)
+    Theme.sceneLabel(label, size, color, isTitle)
     label.TextStrokeTransparency = 1
     label.TextTransparency = 1
     label.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -59,7 +59,7 @@ local function new(): DefeatScreen
     gui.Name = "ASCENDDefeat"
     gui.ResetOnSpawn = false
     gui.IgnoreGuiInset = true
-    -- Over the HUD and under the impact frame.
+    -- Over the HUD and the light of the killing hit.
     gui.DisplayOrder = 50
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     gui.Enabled = false
@@ -159,7 +159,7 @@ local function new(): DefeatScreen
         local shown = look.title * (1 - look.close) * lift
         title.Position = middle(layout.title)
         title.Size = UDim2.fromOffset(TITLE_SIZE * 10, TITLE_SIZE * 1.25)
-        titleScale.Scale = layout.title.h * 0.8 / TITLE_SIZE * look.titleScale
+        titleScale.Scale = Theme.resultTitleSize(width, #words, layout.title.h * 0.8, look.titleScale) / TITLE_SIZE
         title.TextTransparency = 1 - shown
         for index, glow in glows do
             local spread = index / GLOW_LAYERS
@@ -206,8 +206,10 @@ local function new(): DefeatScreen
         end
     end
 
-    local function show()
+    -- `isReturning` false leaves out the line that says where the player goes.
+    local function show(isReturning: boolean?)
         stop()
+        note.Visible = isReturning ~= false
         gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
         reduced = Theme.reducedMotionEnabled()
         shownAt = os.clock()

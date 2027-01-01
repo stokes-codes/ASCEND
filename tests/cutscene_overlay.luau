@@ -10,25 +10,21 @@ local function brightness(rgb: Theme.Rgb): number
 	return 0.2126 * channel(rgb[1]) + 0.7152 * channel(rgb[2]) + 0.0722 * channel(rgb[3])
 end
 
--- DisplayOrder sits above the combat HUD and under DefeatScreen / the impact frame.
+-- DisplayOrder sits above the combat HUD and under DefeatScreen.
 assert(CutsceneOverlay.displayOrder() > 0)
 assert(CutsceneOverlay.displayOrder() < 50)
 assert(CutsceneOverlay.displayOrder() < 100)
 
--- Skip chrome is unmistakably red, with a light border and a 48px touch target.
+-- Skip is unmistakably red, as Joshua asked for, one flat color like every other button, and has a 48px touch target.
 local style = CutsceneOverlay.skipStyle()
 assert(style.fill[1] > style.fill[2] and style.fill[1] > style.fill[3], "skip fill is not red")
-assert(style.fillDeep[1] > style.fillDeep[2] and style.fillDeep[1] > style.fillDeep[3], "skip deep fill is not red")
 assert(style.hover[1] > style.hover[2] and style.hover[1] > style.hover[3], "skip hover is not red")
-assert(style.stroke[1] > 180 and style.stroke[2] > 180 and style.stroke[3] > 180, "skip border is not light")
 assert(style.anchorX == 1 and style.anchorY == 1)
 assert(style.minWidth >= 48 and style.minHeight >= 48)
 local skipMinW, skipMinH = CutsceneOverlay.skipMinSize()
 assert(skipMinW >= 48 and skipMinH >= 48)
 assert(brightness(style.text) > brightness(style.fill), "skip label contrast is too low")
-assert(CutsceneOverlay.copy.skip == "SKIP  >>")
-assert(string.find(CutsceneOverlay.copy.skip, "SKIP", 1, true) ~= nil)
-assert(string.find(CutsceneOverlay.copy.skip, ">>", 1, true) ~= nil)
+assert(CutsceneOverlay.copy.skip == "Skip")
 
 -- Keyboard skip is Return only. Space (Jump) and ButtonB (Dodge) must not skip.
 -- ButtonA reaches Skip through Activated when the button is focused.
@@ -68,6 +64,10 @@ local function assertOverlayLayout(width: number, height: number, insetRight: nu
 	assert(not Theme.rectsOverlap(layout.skip, layout.title), "title collides with Skip at " .. width)
 	assert(layout.topBar.y == 0 and layout.topBar.w == width, "top letterbox missing")
 	assert(layout.bottomBar.y + layout.bottomBar.h == height, "bottom letterbox missing")
+	local shownTop = height + CutsceneOverlay.bottomOffset(true, layout.bottomBar.h) - layout.bottomBar.h
+	local hiddenTop = height + CutsceneOverlay.bottomOffset(false, layout.bottomBar.h) - layout.bottomBar.h
+	assert(shownTop == layout.bottomBar.y and hiddenTop == height)
+	assert(layout.subtitle.y >= shownTop and layout.subtitle.y + layout.subtitle.h <= height)
 	assert(layout.subtitle.y > height * 0.55, "subtitle stays on the bottom band")
 	assert(layout.title.y < height * 0.3, "title stays on the top band")
 end
@@ -82,6 +82,20 @@ assertOverlayLayout(390, 844)
 assertOverlayLayout(800, 450, 0, 20)
 assertOverlayLayout(1280, 720, 12, 18)
 
+assert(CutsceneOverlay.revealDuration(0, false) == 0)
+assert(CutsceneOverlay.revealDuration(45, true) == 0)
+assert(CutsceneOverlay.revealDuration(10, false) < CutsceneOverlay.revealDuration(30, false))
+assert(CutsceneOverlay.revealDuration(200, false) <= 0.8)
+for w = 320, 1440, 16 do
+	for h = 320, 960, 16 do
+		local l = CutsceneOverlay.layout(w, h, 0, 24)
+		assert(CutsceneOverlay.layoutFits(w, h, 0, 24))
+		assert(l.subtitle.w >= 240 and l.subtitle.h >= 44)
+		assert(l.subtitle.y >= l.bottomBar.y + 24)
+		assert(l.subtitle.y + l.subtitle.h <= h - 24)
+	end
+end
+
 -- Mounting stays hidden. Show/hide, title, and subtitle follow the public API.
 local overlay = CutsceneOverlay.new(nil)
 assert(not overlay.isVisible())
@@ -90,7 +104,7 @@ assert(mounted.visible == false)
 assert(mounted.destroyed == false)
 assert(mounted.displayOrder == CutsceneOverlay.displayOrder())
 assert(mounted.skipAnchorX == 1 and mounted.skipAnchorY == 1)
-assert(mounted.skipLabel == "SKIP  >>")
+assert(mounted.skipLabel == "Skip")
 assert(mounted.inputBound == false)
 
 overlay.show({
@@ -115,6 +129,12 @@ assert(updated.speaker == "Cinderlock")
 assert(updated.title == "FLOOR 25 · CINDERLOCK")
 overlay.setSubtitle("", nil)
 assert(overlay.inspect().subtitle == "")
+local empty = overlay.inspect().layout
+assert(empty.bottomBar.h == empty.topBar.h)
+overlay.setSubtitle("Stay close.", "Keeper")
+local talking = overlay.inspect().layout
+assert(talking.bottomBar.h >= talking.subtitle.h + 24)
+overlay.setSubtitle("", nil)
 assert(CutsceneOverlay.formatSubtitle(overlay.inspect().subtitle, overlay.inspect().speaker) == "")
 
 overlay.hide()

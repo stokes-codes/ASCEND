@@ -7,30 +7,22 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
-local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Cues = require(script.Parent.Parent.Audio.Cues)
 local Router = require(script.Parent.Parent.Audio.Router)
+local Team = require(script.Parent.Team)
 
 local REMOTE_TIMEOUT = 60
 local GUI_NAME = "ASCENDSlice0"
 local FOLDER_NAME = "ASCENDAudio"
 
-local KEYS: { [Enum.KeyCode]: string } = {
-	[Enum.KeyCode.ButtonR2] = "Basic",
-	[Enum.KeyCode.ButtonB] = "Dodge",
-	[Enum.KeyCode.F] = "Parry",
-	[Enum.KeyCode.ButtonX] = "Parry",
-	[Enum.KeyCode.Q] = "Block",
-	[Enum.KeyCode.ButtonL1] = "Block",
-	[Enum.KeyCode.E] = "Skill1",
-	[Enum.KeyCode.ButtonY] = "Skill1",
-}
-
 export type Controller = {
 	init: () -> (),
 	start: () -> (),
+	enterPortal: () -> (),
+	-- An action the player starts. CombatController calls it, so a tap, a held button and a changed key all sound.
+	act: (actionId: string) -> (),
 	setMasterVolume: (value: number) -> number,
 	setSfxVolume: (value: number) -> number,
 	setUiVolume: (value: number) -> number,
@@ -56,9 +48,9 @@ function AudioController.new(): Controller
 	local idle: { [string]: { Sound } } = {}
 	local ambientSounds: { [string]: Sound } = {}
 	local connections: { RBXScriptConnection } = {}
-	local boundButtons: { [GuiButton]: boolean } = {}
+	-- With their listeners. A button that is destroyed takes them along.
+	local boundButtons: { [GuiButton]: { RBXScriptConnection } } = {}
 	local boundPanels: { [GuiObject]: boolean } = {}
-	local fighting = false
 	local fade: { fromId: string?, toId: string?, startedAt: number }? = nil
 	local started = false
 	local closed = false
@@ -306,7 +298,6 @@ function AudioController.new(): Controller
 			return
 		end
 		local result = Router.route(state, event, os.clock())
-		fighting = state.fighting
 		if result.cleanup then
 			cleanupInstances()
 			if state.closed then
@@ -326,20 +317,29 @@ function AudioController.new(): Controller
 		applyVolumes()
 	end
 
+	local function act(id: string)
+		-- The other skills have no sound of their own yet.
+		dispatch({ kind = "LocalAction", actionId = if string.sub(id, 1, 5) == "Skill" or id == "Ultimate" then "Skill1" else id })
+	end
+
 	local function bindButton(button: GuiButton)
 		if boundButtons[button] then
 			return
 		end
-		boundButtons[button] = true
-		track(button.MouseEnter:Connect(function()
-			dispatch({ kind = "Ui", action = "hover" })
-		end))
-		track(button.SelectionGained:Connect(function()
-			dispatch({ kind = "Ui", action = "hover" })
-		end))
-		track(button.Activated:Connect(function()
-			dispatch({ kind = "Ui", action = "click" })
-		end))
+		boundButtons[button] = {
+			button.MouseEnter:Connect(function()
+				dispatch({ kind = "Ui", action = "hover" })
+			end),
+			button.SelectionGained:Connect(function()
+				dispatch({ kind = "Ui", action = "hover" })
+			end),
+			button.Activated:Connect(function()
+				dispatch({ kind = "Ui", action = "click" })
+			end),
+			button.Destroying:Connect(function()
+				boundButtons[button] = nil
+			end),
+		}
 	end
 
 	local function bindPanel(panel: GuiObject)
@@ -409,7 +409,7 @@ function AudioController.new(): Controller
 		end)
 		withRemote("RunChanged", function(event)
 			track(event.OnClientEvent:Connect(function(snapshot: any)
-				dispatch({ kind = "Run", snapshot = snapshot })
+				dispatch({ kind = "Run", snapshot = snapshot, isGone = Team.isGone })
 			end))
 		end)
 		withRemote("CombatTell", function(event)
@@ -417,16 +417,6 @@ function AudioController.new(): Controller
 				dispatch({ kind = "Tell", snapshot = snapshot })
 			end))
 		end)
-
-		track(UserInputService.InputBegan:Connect(function(input, processed)
-			if processed or not fighting or UserInputService:GetFocusedTextBox() then
-				return
-			end
-			local actionId = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
-			if actionId then
-				dispatch({ kind = "LocalAction", actionId = actionId })
-			end
-		end))
 
 		local function attachGui(playerGui: Instance)
 			for _, child in playerGui:GetChildren() do
@@ -456,7 +446,7 @@ function AudioController.new(): Controller
 		end))
 
 		currentCharacter = player.Character
-		track(player.CharacterAdded:Connect(function(character)
+		track(player.CharacterAdded:Connect(function(character: Model)
 			if currentCharacter ~= nil and character ~= currentCharacter then
 				dispatch({ kind = "CharacterRespawn" })
 			end
@@ -475,6 +465,10 @@ function AudioController.new(): Controller
 	local controller: Controller = {
 		init = init,
 		start = start,
+		act = act,
+		enterPortal = function()
+			dispatch({ kind = "Portal" })
+		end,
 		setMasterVolume = function(value: number): number
 			local nextValue = Router.setVolume(state, "master", value)
 			applyVolumes()
@@ -514,6 +508,12 @@ function AudioController.new(): Controller
 				connection:Disconnect()
 			end
 			table.clear(connections)
+			for _, listeners in boundButtons do
+				for _, listener in listeners do
+					listener:Disconnect()
+				end
+			end
+			table.clear(boundButtons)
 			cleanupInstances()
 			closed = true
 		end,

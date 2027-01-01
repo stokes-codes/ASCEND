@@ -1,27 +1,38 @@
 --!strict
--- The timing and the throw of a defeat: the killing hit holds for an instant, then the body goes limp.
--- Plain numbers, no Roblox instances. ImpactFrame draws the hit and Ragdoll moves the body.
-local WHITE_SECONDS = 0.08
+-- The timing and the throw of a defeat. It has the timing of the final kill in FinishMotion: the hit holds, the body
+-- staggers in slow motion and goes limp when the speed is back. Plain numbers, no Roblox instances. FinalBlow draws
+-- the light and the slash, PlayerClips has the stagger and Ragdoll drops the body.
+local FinishMotion = require("./FinishMotion")
+
+-- How long the hit holds with reduced motion.
 local IMPACT = 0.16
--- The kill that clears the floor stays on screen longer. Nobody has to fall, and it is the last thing seen.
-local FINISH = 0.32
+-- As long as the falls in PlayerClips.
+local STAGGER = 0.42
 -- Studs per second, over the floor and upwards.
 local PUSH = 20
 local LIFT = 12
+-- Upwards as the staggering body goes limp. The knees have already given way.
+local DROP_LIFT = 3
 -- With reduced motion the body sinks where it stands.
 local REDUCED_PUSH = 6
 
-export type Stage = "White" | "Black" | "Hold" | "Limp"
+export type Stage = "Hold" | "Stagger" | "Limp"
 
--- One white and one black frame are a single flash. With reduced motion the hit only holds still.
--- `seconds` is how long all of it lasts. Only the black part grows, because a long white screen is hard on the eyes.
-local function stage(age: number, reduced: boolean, seconds: number?): Stage
-    if age >= (seconds or IMPACT) then
-        return "Limp"
-    elseif reduced then
-        return "Hold"
+-- The stage of a defeat, and how much time has passed for the body. With reduced motion it sinks without the stagger.
+local function fall(age: number, reduced: boolean): (Stage, number)
+    local clock = FinishMotion.sample(age, reduced).clock
+    if reduced then
+        return if age < IMPACT then "Hold" else "Limp", clock
+    elseif age < FinishMotion.HOLD then
+        return "Hold", clock
     end
-    return if age < WHITE_SECONDS then "White" else "Black"
+    return if clock < STAGGER then "Stagger" else "Limp", clock
+end
+
+-- The part of the throw that is left while the body staggers. Fast off the blow, slow at the knees.
+local function slide(age: number): number
+    local left = 1 - math.clamp(age / STAGGER, 0, 1)
+    return 0.3 + 0.7 * left * left
 end
 
 -- `awayX` and `awayZ` point from the attacker to the player. Without them the body falls backwards.
@@ -36,4 +47,6 @@ local function push(awayX: number, awayZ: number, lookX: number, lookZ: number, 
     return x / length * speed, if reduced then 0 else LIFT, z / length * speed
 end
 
-return table.freeze({ IMPACT = IMPACT, FINISH = FINISH, PUSH = PUSH, stage = stage, push = push })
+return table.freeze({
+    IMPACT = IMPACT, STAGGER = STAGGER, PUSH = PUSH, DROP_LIFT = DROP_LIFT, fall = fall, push = push, slide = slide,
+})

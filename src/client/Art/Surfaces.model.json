@@ -30,6 +30,1020 @@
         "RoughnessMap": "rbxassetid://124758905635489",
         "MetalnessMap": "rbxassetid://87642914009387"
       }
+    },
+    {
+      "name": "CinderHound_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://114814843732832",
+        "RoughnessMap": "rbxassetid://112217891470893"
+      }
+    },
+    {
+      "name": "CinderHound_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://110967726147419",
+        "RoughnessMap": "rbxassetid://109002222274134"
+      }
+    },
+    {
+      "name": "IroncladFlayer_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://120549987408083",
+        "RoughnessMap": "rbxassetid://115876038288736"
+      }
+    },
+    {
+      "name": "IroncladFlayer_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://118629054539295",
+        "RoughnessMap": "rbxassetid://139961168317577"
+      }
+    },
+    {
+      "name": "AshBellCantor_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://121234696311858",
+        "RoughnessMap": "rbxassetid://75135000463512"
+      }
+    },
+    {
+      "name": "AshBellCantor_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://135289805086005",
+        "RoughnessMap": "rbxassetid://106123770310974"
+      }
+    },
+    {
+      "name": "BrazierAcolyte_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://138606065983386",
+        "RoughnessMap": "rbxassetid://122219365475981"
+      }
+    },
+    {
+      "name": "BrazierAcolyte_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://88938617677823",
+        "RoughnessMap": "rbxassetid://97861083713282"
+      }
+    },
+    {
+      "name": "GrateBulwark_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://80822811338283",
+        "RoughnessMap": "rbxassetid://115955757993562"
+      }
+    },
+    {
+      "name": "GrateBulwark_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://82229301535110",
+        "RoughnessMap": "rbxassetid://85705680621184"
+      }
+    },
+    {
+      "name": "SlagSower_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://94402751973104",
+        "RoughnessMap": "rbxassetid://78271920661355"
+      }
+    },
+    {
+      "name": "SlagSower_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://133928940387862",
+        "RoughnessMap": "rbxassetid://80098842632108"
+      }
+    },
+    {
+      "name": "SootCleaver_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://83308966787607",
+        "RoughnessMap": "rbxassetid://135880095895053"
+      }
+    },
+    {
+      "name": "SootCleaver_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://124414796267610",
+        "RoughnessMap": "rbxassetid://108059364591371"
+      }
+    },
+    {
+      "name": "CenserWarden_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://128798809554016",
+        "RoughnessMap": "rbxassetid://118717547026196"
+      }
+    },
+    {
+      "name": "CenserWarden_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://98813146043929",
+        "RoughnessMap": "rbxassetid://126941557449836"
+      }
+    },
+    {
+      "name": "ChoirMender_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://129640341910941",
+        "RoughnessMap": "rbxassetid://87778952755119"
+      }
+    },
+    {
+      "name": "ChoirMender_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://86930128290975",
+        "RoughnessMap": "rbxassetid://106152000330033"
+      }
+    },
+    {
+      "name": "CinderScribe_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://95690443077035",
+        "RoughnessMap": "rbxassetid://130586880048387"
+      }
+    },
+    {
+      "name": "CinderScribe_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://114104252977108",
+        "RoughnessMap": "rbxassetid://90213918187458"
+      }
+    },
+    {
+      "name": "FurnacePrecentor_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://129252294039581",
+        "RoughnessMap": "rbxassetid://74981448465564"
+      }
+    },
+    {
+      "name": "FurnacePrecentor_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://91242979990664",
+        "RoughnessMap": "rbxassetid://86771427687954"
+      }
+    },
+    {
+      "name": "KilnReaver_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://110963042714048",
+        "RoughnessMap": "rbxassetid://80732928877178"
+      }
+    },
+    {
+      "name": "KilnReaver_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://99597754372551",
+        "RoughnessMap": "rbxassetid://134983752160381"
+      }
+    },
+    {
+      "name": "MothVesper_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://110484934674995",
+        "RoughnessMap": "rbxassetid://137186183868068"
+      }
+    },
+    {
+      "name": "MothVesper_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://95620937112623",
+        "RoughnessMap": "rbxassetid://76060786659853"
+      }
+    },
+    {
+      "name": "RelicPhalanx_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://138712591460407",
+        "RoughnessMap": "rbxassetid://134971248254786"
+      }
+    },
+    {
+      "name": "RelicPhalanx_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://87775707794867",
+        "RoughnessMap": "rbxassetid://115221492212019"
+      }
+    },
+    {
+      "name": "CrimsonVeil_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://71575911571344",
+        "RoughnessMap": "rbxassetid://138459109537553"
+      }
+    },
+    {
+      "name": "CrimsonVeil_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://71174689994822",
+        "RoughnessMap": "rbxassetid://120652319735848"
+      }
+    },
+    {
+      "name": "EchoCantor_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://139051810412324",
+        "RoughnessMap": "rbxassetid://86203820429472"
+      }
+    },
+    {
+      "name": "EchoCantor_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://99878491781434",
+        "RoughnessMap": "rbxassetid://127753918419203"
+      }
+    },
+    {
+      "name": "GlassTribune_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://123727756591939",
+        "RoughnessMap": "rbxassetid://126382880706268"
+      }
+    },
+    {
+      "name": "GlassTribune_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://121967917733113",
+        "RoughnessMap": "rbxassetid://88136201315681"
+      }
+    },
+    {
+      "name": "MirrorDuelist_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://100231212248867",
+        "RoughnessMap": "rbxassetid://119117759250221"
+      }
+    },
+    {
+      "name": "MirrorDuelist_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://108544607127747",
+        "RoughnessMap": "rbxassetid://122374922570204"
+      }
+    },
+    {
+      "name": "PaneShatterer_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://83103576595067",
+        "RoughnessMap": "rbxassetid://93891127753105"
+      }
+    },
+    {
+      "name": "PaneShatterer_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://74124151670732",
+        "RoughnessMap": "rbxassetid://121202189874177"
+      }
+    },
+    {
+      "name": "PrismAegis_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://75643896329899",
+        "RoughnessMap": "rbxassetid://121533856447011"
+      }
+    },
+    {
+      "name": "PrismAegis_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://130311009686039",
+        "RoughnessMap": "rbxassetid://129724025533066"
+      }
+    },
+    {
+      "name": "ShardLancer_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://120661123576645",
+        "RoughnessMap": "rbxassetid://135323833153608"
+      }
+    },
+    {
+      "name": "ShardLancer_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://114222294665515",
+        "RoughnessMap": "rbxassetid://132605879458065"
+      }
+    },
+    {
+      "name": "KeystoneGuard_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://114047880802187",
+        "RoughnessMap": "rbxassetid://74311676863095"
+      }
+    },
+    {
+      "name": "KeystoneGuard_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://79834566974084",
+        "RoughnessMap": "rbxassetid://83182352520272"
+      }
+    },
+    {
+      "name": "MortarBinder_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://127867934001642",
+        "RoughnessMap": "rbxassetid://86452446845964"
+      }
+    },
+    {
+      "name": "MortarBinder_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://91079453112429",
+        "RoughnessMap": "rbxassetid://85524093700061"
+      }
+    },
+    {
+      "name": "PlumblineCaster_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://83210614424006",
+        "RoughnessMap": "rbxassetid://76934121102238"
+      }
+    },
+    {
+      "name": "PlumblineCaster_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://111913901457314",
+        "RoughnessMap": "rbxassetid://108916326517950"
+      }
+    },
+    {
+      "name": "RiftTiller_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://129880553103380",
+        "RoughnessMap": "rbxassetid://138844839387036"
+      }
+    },
+    {
+      "name": "RiftTiller_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://113729120182338",
+        "RoughnessMap": "rbxassetid://138008666968526"
+      }
+    },
+    {
+      "name": "SeamCutter_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://78644885387484",
+        "RoughnessMap": "rbxassetid://86981896181300"
+      }
+    },
+    {
+      "name": "SeamCutter_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://117474678774125",
+        "RoughnessMap": "rbxassetid://71203095325677"
+      }
+    },
+    {
+      "name": "ShardStrider_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://74007559953162",
+        "RoughnessMap": "rbxassetid://83235619275956"
+      }
+    },
+    {
+      "name": "ShardStrider_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://73369652896589",
+        "RoughnessMap": "rbxassetid://137400355204221"
+      }
+    },
+    {
+      "name": "SurveyorArchon_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://110184331086353",
+        "RoughnessMap": "rbxassetid://76613194824978"
+      }
+    },
+    {
+      "name": "SurveyorArchon_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://132173919630053",
+        "RoughnessMap": "rbxassetid://89845132011034"
+      }
+    },
+    {
+      "name": "BannerSquire_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://74185529540442",
+        "RoughnessMap": "rbxassetid://109174640382965"
+      }
+    },
+    {
+      "name": "BannerSquire_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://101662798043705",
+        "RoughnessMap": "rbxassetid://82122972221955"
+      }
+    },
+    {
+      "name": "CenserSeneschal_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://129692705103192",
+        "RoughnessMap": "rbxassetid://93029512028238"
+      }
+    },
+    {
+      "name": "CenserSeneschal_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://128890467862445",
+        "RoughnessMap": "rbxassetid://105124599411160"
+      }
+    },
+    {
+      "name": "CrownlessScout_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://127327249064317",
+        "RoughnessMap": "rbxassetid://101828670453105"
+      }
+    },
+    {
+      "name": "CrownlessScout_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://109495748305025",
+        "RoughnessMap": "rbxassetid://88211410192825"
+      }
+    },
+    {
+      "name": "DecreeHerald_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://134734732147045",
+        "RoughnessMap": "rbxassetid://80175569276001"
+      }
+    },
+    {
+      "name": "DecreeHerald_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://136946579471668",
+        "RoughnessMap": "rbxassetid://71129878344566"
+      }
+    },
+    {
+      "name": "OathbreakerKnight_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://134984681626669",
+        "RoughnessMap": "rbxassetid://91679768025774"
+      }
+    },
+    {
+      "name": "OathbreakerKnight_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://125313548206217",
+        "RoughnessMap": "rbxassetid://122416580388170"
+      }
+    },
+    {
+      "name": "RegentHollow_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://111196856320324",
+        "RoughnessMap": "rbxassetid://107353767311752"
+      }
+    },
+    {
+      "name": "RegentHollow_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://120510094727174",
+        "RoughnessMap": "rbxassetid://121588599365719"
+      }
+    },
+    {
+      "name": "ThroneWarden_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://90892810303866",
+        "RoughnessMap": "rbxassetid://101746832740925"
+      }
+    },
+    {
+      "name": "ThroneWarden_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://86375835801372",
+        "RoughnessMap": "rbxassetid://104170141612217"
+      }
+    },
+    {
+      "name": "Cinderlock_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://131418964734214",
+        "RoughnessMap": "rbxassetid://120117385551237"
+      }
+    },
+    {
+      "name": "Cinderlock_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://91763526839574",
+        "RoughnessMap": "rbxassetid://135626632553068"
+      }
+    },
+    {
+      "name": "Glasscrown_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://119744486723885",
+        "RoughnessMap": "rbxassetid://107589942555880"
+      }
+    },
+    {
+      "name": "Glasscrown_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://121410934515209",
+        "RoughnessMap": "rbxassetid://72137931347229"
+      }
+    },
+    {
+      "name": "Riftmason_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://76617927878865",
+        "RoughnessMap": "rbxassetid://106248755553293"
+      }
+    },
+    {
+      "name": "Riftmason_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://133292967655500",
+        "RoughnessMap": "rbxassetid://135039365469819"
+      }
+    },
+    {
+      "name": "Uncrowned_Main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.55,
+          0.55,
+          0.55
+        ],
+        "ColorMap": "rbxassetid://129635834453929",
+        "RoughnessMap": "rbxassetid://132964896411621"
+      }
+    },
+    {
+      "name": "Uncrowned_Trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "Color": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "ColorMap": "rbxassetid://76881322929128",
+        "RoughnessMap": "rbxassetid://126870915126739"
+      }
     }
   ]
 }

@@ -1,0 +1,1201 @@
+{
+  "className": "Folder",
+  "children": [
+    {
+      "name": "art10_ashen_entry",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://124719788967226",
+        "RoughnessMap": "rbxassetid://95723181785841"
+      }
+    },
+    {
+      "name": "art10_crimson_abyss",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://87255430389780",
+        "RoughnessMap": "rbxassetid://81141545235323"
+      }
+    },
+    {
+      "name": "art10_fallen_kingdom",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://100400137489047",
+        "RoughnessMap": "rbxassetid://72762550197548"
+      }
+    },
+    {
+      "name": "art10_forgotten_depths",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125351732137920",
+        "RoughnessMap": "rbxassetid://72412024221542"
+      }
+    },
+    {
+      "name": "art10_shattered_realm",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://86156995902110",
+        "RoughnessMap": "rbxassetid://77875694852080"
+      }
+    },
+    {
+      "name": "art11a_sanctuary_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://78657079589998",
+        "RoughnessMap": "rbxassetid://131799823958275"
+      }
+    },
+    {
+      "name": "art11a_sanctuary_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://97959018196228",
+        "RoughnessMap": "rbxassetid://96728178305617"
+      }
+    },
+    {
+      "name": "art11d_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://105646146669270",
+        "RoughnessMap": "rbxassetid://75593114973727"
+      }
+    },
+    {
+      "name": "art11d_wall",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125073923238481",
+        "RoughnessMap": "rbxassetid://98201595141185"
+      }
+    },
+    {
+      "name": "cape_cinder_tatter_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119801157973449",
+        "RoughnessMap": "rbxassetid://124834653015133"
+      }
+    },
+    {
+      "name": "cape_lantern_veil_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119663317768032",
+        "RoughnessMap": "rbxassetid://125622943411833"
+      }
+    },
+    {
+      "name": "cape_mirror_shroud_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://131282819037452",
+        "RoughnessMap": "rbxassetid://130861925657946"
+      }
+    },
+    {
+      "name": "cape_oath_pennant_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://89375191883236",
+        "RoughnessMap": "rbxassetid://101224332976071"
+      }
+    },
+    {
+      "name": "cape_rift_surveyor_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://131017505042052",
+        "RoughnessMap": "rbxassetid://135002510610380"
+      }
+    },
+    {
+      "name": "crimson_abyss_lm_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119407916155176",
+        "RoughnessMap": "rbxassetid://129278287365668"
+      }
+    },
+    {
+      "name": "crimson_abyss_lm_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://116486970463196",
+        "RoughnessMap": "rbxassetid://129278287365668"
+      }
+    },
+    {
+      "name": "crimson_abyss_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://113561407835802",
+        "RoughnessMap": "rbxassetid://72071200084683"
+      }
+    },
+    {
+      "name": "crimson_abyss_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://96459877368608",
+        "RoughnessMap": "rbxassetid://72071200084683"
+      }
+    },
+    {
+      "name": "f100_uncrowned_colonnade_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://80161106668494",
+        "RoughnessMap": "rbxassetid://74716611103588"
+      }
+    },
+    {
+      "name": "f100_uncrowned_colonnade_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://117064656960608",
+        "RoughnessMap": "rbxassetid://137809784917008"
+      }
+    },
+    {
+      "name": "f100_uncrowned_colonnade_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://71428552208608",
+        "RoughnessMap": "rbxassetid://101340214973008"
+      }
+    },
+    {
+      "name": "f100_uncrowned_colonnade_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://103696419061273",
+        "RoughnessMap": "rbxassetid://112903937605827"
+      }
+    },
+    {
+      "name": "f25_cinderlock_foundry_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://135400660196877",
+        "RoughnessMap": "rbxassetid://101241981185277"
+      }
+    },
+    {
+      "name": "f25_cinderlock_foundry_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://139684091799981",
+        "RoughnessMap": "rbxassetid://129622709754969"
+      }
+    },
+    {
+      "name": "f25_cinderlock_foundry_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://106408528343481",
+        "RoughnessMap": "rbxassetid://119618664125025"
+      }
+    },
+    {
+      "name": "f25_cinderlock_foundry_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104161200399539",
+        "RoughnessMap": "rbxassetid://127207808824901"
+      }
+    },
+    {
+      "name": "f26_50_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://85751765197284"
+      }
+    },
+    {
+      "name": "f26_50_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://114184381520700",
+        "RoughnessMap": "rbxassetid://103480332398274"
+      }
+    },
+    {
+      "name": "f26_50_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://99249891323749",
+        "RoughnessMap": "rbxassetid://103480332398274"
+      }
+    },
+    {
+      "name": "f26_50_marble",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://72320664264707",
+        "RoughnessMap": "rbxassetid://89631076245833"
+      }
+    },
+    {
+      "name": "f26_50_mirror_gallery_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://135308895335619",
+        "RoughnessMap": "rbxassetid://119013551106719"
+      }
+    },
+    {
+      "name": "f26_50_mirror_gallery_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://128548916928850",
+        "RoughnessMap": "rbxassetid://110124658199363"
+      }
+    },
+    {
+      "name": "f26_50_mirror_gallery_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://78672209280573",
+        "RoughnessMap": "rbxassetid://81928426200406"
+      }
+    },
+    {
+      "name": "f26_50_mirror_gallery_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://113515373856886",
+        "RoughnessMap": "rbxassetid://99654678695465"
+      }
+    },
+    {
+      "name": "f26_50_prism_cistern_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://123322185764845",
+        "RoughnessMap": "rbxassetid://133032087553827"
+      }
+    },
+    {
+      "name": "f26_50_prism_cistern_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://96943341511759",
+        "RoughnessMap": "rbxassetid://110932412223872"
+      }
+    },
+    {
+      "name": "f26_50_prism_cistern_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://87811515992629",
+        "RoughnessMap": "rbxassetid://98870507554543"
+      }
+    },
+    {
+      "name": "f26_50_prism_cistern_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://79907648109717",
+        "RoughnessMap": "rbxassetid://107609258555823"
+      }
+    },
+    {
+      "name": "f26_50_shard_amphitheater_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127266488375394",
+        "RoughnessMap": "rbxassetid://73405204077967"
+      }
+    },
+    {
+      "name": "f26_50_shard_amphitheater_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://126694860019413",
+        "RoughnessMap": "rbxassetid://104768112175235"
+      }
+    },
+    {
+      "name": "f26_50_shard_amphitheater_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://94025728784696",
+        "RoughnessMap": "rbxassetid://112732178547896"
+      }
+    },
+    {
+      "name": "f26_50_shard_amphitheater_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://80767356952299",
+        "RoughnessMap": "rbxassetid://129162138452704"
+      }
+    },
+    {
+      "name": "f26_50_stained_transept_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://124523265435430",
+        "RoughnessMap": "rbxassetid://91993707368898"
+      }
+    },
+    {
+      "name": "f26_50_stained_transept_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://116883077244041",
+        "RoughnessMap": "rbxassetid://77443633818052"
+      }
+    },
+    {
+      "name": "f26_50_stained_transept_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91006591900214",
+        "RoughnessMap": "rbxassetid://122513709702026"
+      }
+    },
+    {
+      "name": "f26_50_stained_transept_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119243943480638",
+        "RoughnessMap": "rbxassetid://101442863266119"
+      }
+    },
+    {
+      "name": "f26_50_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90022284308508",
+        "RoughnessMap": "rbxassetid://99344465691061"
+      }
+    },
+    {
+      "name": "f50_glasscrown_rotunda_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://80813135019391",
+        "RoughnessMap": "rbxassetid://127155960367596"
+      }
+    },
+    {
+      "name": "f50_glasscrown_rotunda_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://96345055887047",
+        "RoughnessMap": "rbxassetid://100069549702401"
+      }
+    },
+    {
+      "name": "f50_glasscrown_rotunda_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://98199262703393",
+        "RoughnessMap": "rbxassetid://84332527501435"
+      }
+    },
+    {
+      "name": "f50_glasscrown_rotunda_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://130876020704192",
+        "RoughnessMap": "rbxassetid://118389446947861"
+      }
+    },
+    {
+      "name": "f51_75_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://136257609848898"
+      }
+    },
+    {
+      "name": "f51_75_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://132346542111623",
+        "RoughnessMap": "rbxassetid://88783901781847"
+      }
+    },
+    {
+      "name": "f51_75_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://138833769194680",
+        "RoughnessMap": "rbxassetid://88783901781847"
+      }
+    },
+    {
+      "name": "f51_75_astrolabe_well_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://87281648894679",
+        "RoughnessMap": "rbxassetid://128830152541937"
+      }
+    },
+    {
+      "name": "f51_75_astrolabe_well_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://102568623005093",
+        "RoughnessMap": "rbxassetid://119628884951793"
+      }
+    },
+    {
+      "name": "f51_75_astrolabe_well_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108164093627818",
+        "RoughnessMap": "rbxassetid://94745474776751"
+      }
+    },
+    {
+      "name": "f51_75_astrolabe_well_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://96767818422050",
+        "RoughnessMap": "rbxassetid://94499883416704"
+      }
+    },
+    {
+      "name": "f51_75_pewter",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://76973620744776",
+        "RoughnessMap": "rbxassetid://105382247899921"
+      }
+    },
+    {
+      "name": "f51_75_rift_causeway_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://131881501213338",
+        "RoughnessMap": "rbxassetid://120757829497882"
+      }
+    },
+    {
+      "name": "f51_75_rift_causeway_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://98468765415570",
+        "RoughnessMap": "rbxassetid://101075497268926"
+      }
+    },
+    {
+      "name": "f51_75_rift_causeway_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://138270265119944",
+        "RoughnessMap": "rbxassetid://72319269513025"
+      }
+    },
+    {
+      "name": "f51_75_rift_causeway_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://125788514405571",
+        "RoughnessMap": "rbxassetid://118775022613315"
+      }
+    },
+    {
+      "name": "f51_75_shattered_cloister_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://109163405052909",
+        "RoughnessMap": "rbxassetid://123315443456602"
+      }
+    },
+    {
+      "name": "f51_75_shattered_cloister_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://107489495239532",
+        "RoughnessMap": "rbxassetid://84515411747813"
+      }
+    },
+    {
+      "name": "f51_75_shattered_cloister_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://121550119664747",
+        "RoughnessMap": "rbxassetid://94293751788152"
+      }
+    },
+    {
+      "name": "f51_75_shattered_cloister_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://77472571475433",
+        "RoughnessMap": "rbxassetid://115297892844062"
+      }
+    },
+    {
+      "name": "f51_75_slate",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://107325290874633",
+        "RoughnessMap": "rbxassetid://105278324392552"
+      }
+    },
+    {
+      "name": "f51_75_surveyor_nave_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://131128913471549",
+        "RoughnessMap": "rbxassetid://132845519285359"
+      }
+    },
+    {
+      "name": "f51_75_surveyor_nave_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://126689477101126",
+        "RoughnessMap": "rbxassetid://103145485102003"
+      }
+    },
+    {
+      "name": "f51_75_surveyor_nave_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://100479470314056",
+        "RoughnessMap": "rbxassetid://79762681533824"
+      }
+    },
+    {
+      "name": "f51_75_surveyor_nave_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://111300346509841",
+        "RoughnessMap": "rbxassetid://117803986590963"
+      }
+    },
+    {
+      "name": "f6_25_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://119689175582084"
+      }
+    },
+    {
+      "name": "f6_25_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://116774950689840",
+        "RoughnessMap": "rbxassetid://107647817388722"
+      }
+    },
+    {
+      "name": "f6_25_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://78659752399820",
+        "RoughnessMap": "rbxassetid://107647817388722"
+      }
+    },
+    {
+      "name": "f6_25_ash_well_rotunda_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108334589384321",
+        "RoughnessMap": "rbxassetid://137820122338833"
+      }
+    },
+    {
+      "name": "f6_25_ash_well_rotunda_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://81545915214531",
+        "RoughnessMap": "rbxassetid://120360390556473"
+      }
+    },
+    {
+      "name": "f6_25_ash_well_rotunda_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127049841841860",
+        "RoughnessMap": "rbxassetid://125456030170116"
+      }
+    },
+    {
+      "name": "f6_25_ash_well_rotunda_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://105550691567560",
+        "RoughnessMap": "rbxassetid://107347022664731"
+      }
+    },
+    {
+      "name": "f6_25_broken_kiln_roof_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://126561198524259",
+        "RoughnessMap": "rbxassetid://122228366728992"
+      }
+    },
+    {
+      "name": "f6_25_broken_kiln_roof_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://94734901747143",
+        "RoughnessMap": "rbxassetid://133172833004134"
+      }
+    },
+    {
+      "name": "f6_25_broken_kiln_roof_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://121534747854376",
+        "RoughnessMap": "rbxassetid://88860606775497"
+      }
+    },
+    {
+      "name": "f6_25_broken_kiln_roof_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://118070854815720",
+        "RoughnessMap": "rbxassetid://101286756004596"
+      }
+    },
+    {
+      "name": "f6_25_iron",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://113305890166606",
+        "RoughnessMap": "rbxassetid://84259718008740"
+      }
+    },
+    {
+      "name": "f6_25_kiln_stair_hall_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://98433999865309",
+        "RoughnessMap": "rbxassetid://94190905232122"
+      }
+    },
+    {
+      "name": "f6_25_kiln_stair_hall_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://118746191092252",
+        "RoughnessMap": "rbxassetid://95028965209420"
+      }
+    },
+    {
+      "name": "f6_25_kiln_stair_hall_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://111069440642990",
+        "RoughnessMap": "rbxassetid://139079195408237"
+      }
+    },
+    {
+      "name": "f6_25_kiln_stair_hall_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://113485720896670",
+        "RoughnessMap": "rbxassetid://100495921603057"
+      }
+    },
+    {
+      "name": "f6_25_slag_bridge_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://131517727280887",
+        "RoughnessMap": "rbxassetid://73648520461686"
+      }
+    },
+    {
+      "name": "f6_25_slag_bridge_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://110905425231920",
+        "RoughnessMap": "rbxassetid://93371089626368"
+      }
+    },
+    {
+      "name": "f6_25_slag_bridge_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://136694446930495",
+        "RoughnessMap": "rbxassetid://131398625713364"
+      }
+    },
+    {
+      "name": "f6_25_slag_bridge_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://82822012898114",
+        "RoughnessMap": "rbxassetid://118301080412455"
+      }
+    },
+    {
+      "name": "f6_25_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://71130448192045",
+        "RoughnessMap": "rbxassetid://113347291731986"
+      }
+    },
+    {
+      "name": "f75_riftmason_orrery_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://115372450244607",
+        "RoughnessMap": "rbxassetid://73603404035152"
+      }
+    },
+    {
+      "name": "f75_riftmason_orrery_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://74031432079753",
+        "RoughnessMap": "rbxassetid://82160387685296"
+      }
+    },
+    {
+      "name": "f75_riftmason_orrery_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://138034543603702",
+        "RoughnessMap": "rbxassetid://107211466112088"
+      }
+    },
+    {
+      "name": "f75_riftmason_orrery_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://102593504022332",
+        "RoughnessMap": "rbxassetid://99425013180655"
+      }
+    },
+    {
+      "name": "f76_100_armor_cloth",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://133200409598150"
+      }
+    },
+    {
+      "name": "f76_100_armor_metal",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://78789164506784",
+        "RoughnessMap": "rbxassetid://75181401672680"
+      }
+    },
+    {
+      "name": "f76_100_armor_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://140065208179105",
+        "RoughnessMap": "rbxassetid://75181401672680"
+      }
+    },
+    {
+      "name": "f76_100_bell_tribunal_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://138584358140277",
+        "RoughnessMap": "rbxassetid://86329854356732"
+      }
+    },
+    {
+      "name": "f76_100_bell_tribunal_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://111238451886972",
+        "RoughnessMap": "rbxassetid://80072114688323"
+      }
+    },
+    {
+      "name": "f76_100_bell_tribunal_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://120945082717901",
+        "RoughnessMap": "rbxassetid://80199989745350"
+      }
+    },
+    {
+      "name": "f76_100_bell_tribunal_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://79174636041687",
+        "RoughnessMap": "rbxassetid://103081230915023"
+      }
+    },
+    {
+      "name": "f76_100_crownless_cloister_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://92621647656101",
+        "RoughnessMap": "rbxassetid://102650746125452"
+      }
+    },
+    {
+      "name": "f76_100_crownless_cloister_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://79970446365182",
+        "RoughnessMap": "rbxassetid://128915103348663"
+      }
+    },
+    {
+      "name": "f76_100_crownless_cloister_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104066949328289",
+        "RoughnessMap": "rbxassetid://90621786571513"
+      }
+    },
+    {
+      "name": "f76_100_crownless_cloister_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://71991586061944",
+        "RoughnessMap": "rbxassetid://75015084750738"
+      }
+    },
+    {
+      "name": "f76_100_empty_sepulcher_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://112010830824643",
+        "RoughnessMap": "rbxassetid://92066652449338"
+      }
+    },
+    {
+      "name": "f76_100_empty_sepulcher_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://75596967751478",
+        "RoughnessMap": "rbxassetid://109621707276453"
+      }
+    },
+    {
+      "name": "f76_100_empty_sepulcher_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://70381691685945",
+        "RoughnessMap": "rbxassetid://81097473185422"
+      }
+    },
+    {
+      "name": "f76_100_empty_sepulcher_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://79430054514228",
+        "RoughnessMap": "rbxassetid://88796082569467"
+      }
+    },
+    {
+      "name": "f76_100_iron",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90687737940271",
+        "RoughnessMap": "rbxassetid://89048143229874"
+      }
+    },
+    {
+      "name": "f76_100_marble",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://99951425968214",
+        "RoughnessMap": "rbxassetid://121411025832464"
+      }
+    },
+    {
+      "name": "f76_100_royal_processional_floor",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://77209702360015",
+        "RoughnessMap": "rbxassetid://115272475567006"
+      }
+    },
+    {
+      "name": "f76_100_royal_processional_main",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://132962898324958",
+        "RoughnessMap": "rbxassetid://79159668008575"
+      }
+    },
+    {
+      "name": "f76_100_royal_processional_roof",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://116382508074303",
+        "RoughnessMap": "rbxassetid://72494939019390"
+      }
+    },
+    {
+      "name": "f76_100_royal_processional_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://135488621006010",
+        "RoughnessMap": "rbxassetid://93950336849761"
+      }
+    },
+    {
+      "name": "fallen_kingdom_lm_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127355596476865",
+        "RoughnessMap": "rbxassetid://129398999657877"
+      }
+    },
+    {
+      "name": "fallen_kingdom_lm_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://132115581114567",
+        "RoughnessMap": "rbxassetid://129398999657877"
+      }
+    },
+    {
+      "name": "fallen_kingdom_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://93480588799244",
+        "RoughnessMap": "rbxassetid://85294021423725"
+      }
+    },
+    {
+      "name": "fallen_kingdom_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://82763983053755",
+        "RoughnessMap": "rbxassetid://85294021423725"
+      }
+    },
+    {
+      "name": "forgotten_depths_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://121211378836694",
+        "RoughnessMap": "rbxassetid://123410070165989"
+      }
+    },
+    {
+      "name": "forgotten_depths_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://99794481854812",
+        "RoughnessMap": "rbxassetid://123410070165989"
+      }
+    },
+    {
+      "name": "halo_ashen_eclipse_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://124216957178752",
+        "RoughnessMap": "rbxassetid://131554224603791"
+      }
+    },
+    {
+      "name": "halo_broken_diadem_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104919486694463",
+        "RoughnessMap": "rbxassetid://79941595787758"
+      }
+    },
+    {
+      "name": "halo_plumb_orrery_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://123582717043905",
+        "RoughnessMap": "rbxassetid://100606897062195"
+      }
+    },
+    {
+      "name": "halo_prism_crown_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://118150387341226",
+        "RoughnessMap": "rbxassetid://90988540758982"
+      }
+    },
+    {
+      "name": "halo_smelter_ring_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90307189595032",
+        "RoughnessMap": "rbxassetid://94373218312199"
+      }
+    },
+    {
+      "name": "rbx_abyssal_pyre_cape_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://73619015294154",
+        "RoughnessMap": "rbxassetid://93786556168581"
+      }
+    },
+    {
+      "name": "rbx_abyssal_pyre_sword_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://127367660986780",
+        "RoughnessMap": "rbxassetid://72970714358343"
+      }
+    },
+    {
+      "name": "rbx_eclipse_seraph_cape_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://94868628181312",
+        "RoughnessMap": "rbxassetid://124158548285456"
+      }
+    },
+    {
+      "name": "rbx_eclipse_seraph_sword_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://84146272420021",
+        "RoughnessMap": "rbxassetid://96085304536852"
+      }
+    },
+    {
+      "name": "rbx_vip_sovereign_cape_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://104020107424394",
+        "RoughnessMap": "rbxassetid://94314836834367"
+      }
+    },
+    {
+      "name": "rbx_vip_sovereign_halo_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91543503289940",
+        "RoughnessMap": "rbxassetid://87582119842725"
+      }
+    },
+    {
+      "name": "rbx_vip_sovereign_sword_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91032974281877",
+        "RoughnessMap": "rbxassetid://85970123306394"
+      }
+    },
+    {
+      "name": "shattered_realm_lm_stone",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108554474102566",
+        "RoughnessMap": "rbxassetid://111406685749098"
+      }
+    },
+    {
+      "name": "shattered_realm_lm_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://92546678020823",
+        "RoughnessMap": "rbxassetid://111406685749098"
+      }
+    },
+    {
+      "name": "shattered_realm_weapon_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108602838256022",
+        "RoughnessMap": "rbxassetid://79660081676684"
+      }
+    },
+    {
+      "name": "shattered_realm_weapon_trim",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://126001448572391",
+        "RoughnessMap": "rbxassetid://79660081676684"
+      }
+    },
+    {
+      "name": "skin_armor_astrolabe_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://70533702196714",
+        "RoughnessMap": "rbxassetid://106822037631507"
+      }
+    },
+    {
+      "name": "skin_armor_emberforged_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://108751870551966",
+        "RoughnessMap": "rbxassetid://74100530626070"
+      }
+    },
+    {
+      "name": "skin_armor_keeper_ward_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://124842237265506",
+        "RoughnessMap": "rbxassetid://100538591362703"
+      }
+    },
+    {
+      "name": "skin_armor_regent_marble_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90080260405037",
+        "RoughnessMap": "rbxassetid://100947444306587"
+      }
+    },
+    {
+      "name": "skin_armor_roseglass_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://80984130636420",
+        "RoughnessMap": "rbxassetid://77201644204618"
+      }
+    },
+    {
+      "name": "skin_sword_bellows_falchion_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://72555694463437",
+        "RoughnessMap": "rbxassetid://132937596285933"
+      }
+    },
+    {
+      "name": "skin_sword_facet_rapier_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://87544898994269",
+        "RoughnessMap": "rbxassetid://140027094777499"
+      }
+    },
+    {
+      "name": "skin_sword_keystone_edge_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://91181834529402",
+        "RoughnessMap": "rbxassetid://140114518238898"
+      }
+    },
+    {
+      "name": "skin_sword_lantern_sabre_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://101591587250391",
+        "RoughnessMap": "rbxassetid://114225058515867"
+      }
+    },
+    {
+      "name": "skin_sword_oath_claymore_body",
+      "className": "SurfaceAppearance",
+      "properties": {
+        "ColorMap": "rbxassetid://90913146705790",
+        "RoughnessMap": "rbxassetid://103100801121078"
+      }
+    }
+  ]
+}

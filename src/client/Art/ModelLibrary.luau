@@ -11,12 +11,17 @@ type Plain = { color: Color3, material: Enum.Material }
 -- Neon only where the artist's notes ask for it. The lantern and coals stay away from the tell gold.
 local PLAIN: { [string]: Plain } = {
     Slate = { color = Color3.fromRGB(42, 40, 51), material = Enum.Material.Slate },
+    -- The practice targets: pale enough to stand out from the walls.
+    Effigy = { color = Color3.fromRGB(112, 108, 120), material = Enum.Material.Slate },
     Trim = { color = Color3.fromRGB(62, 59, 72), material = Enum.Material.Slate },
     Iron = { color = Color3.fromRGB(43, 38, 36), material = Enum.Material.CorrodedMetal },
     Coals = { color = Color3.fromRGB(168, 52, 26), material = Enum.Material.Neon },
     Lantern = { color = Color3.fromRGB(150, 122, 190), material = Enum.Material.Neon },
     Eyes = { color = Color3.fromRGB(255, 179, 71), material = Enum.Material.Neon },
     Chest = { color = Color3.fromRGB(235, 200, 110), material = Enum.Material.Neon },
+    Painted = { color = Color3.fromRGB(255, 255, 255), material = Enum.Material.SmoothPlastic },
+    ColdLight = { color = Color3.fromRGB(167, 180, 194), material = Enum.Material.Neon },
+    Unlit = { color = Color3.fromRGB(58, 54, 66), material = Enum.Material.SmoothPlastic },
 }
 local ATTEMPTS = 3
 
@@ -62,9 +67,20 @@ local function surface(set: string): SurfaceAppearance?
     return surfaces[set]
 end
 
--- Yields. True when the mesh is ready to copy.
+-- What every copy of a mesh is called.
+local function nameOf(mesh: string): string
+    return "Model_" .. mesh
+end
+
+-- The same shape can be worn in two looks: a living Stalker and a stone one.
+local function keyOf(mesh: string, look: string): string
+    return mesh .. "/" .. look
+end
+
+-- Yields. True when the mesh is ready to copy in this look.
 local function load(mesh: string, look: string): boolean
-    if templates[mesh] then
+    local key = keyOf(mesh, look)
+    if templates[key] then
         return true
     end
     local plain = PLAIN[look]
@@ -78,7 +94,7 @@ local function load(mesh: string, look: string): boolean
     if not part then
         return false
     end
-    part.Name = "Model_" .. mesh
+    part.Name = nameOf(mesh)
     part.CanCollide = false
     part.CanQuery = false
     part.CanTouch = false
@@ -89,12 +105,12 @@ local function load(mesh: string, look: string): boolean
     if skin then
         skin:Clone().Parent = part
     end
-    templates[mesh] = part
+    templates[key] = part
     return true
 end
 
-local function copy(mesh: string): MeshPart
-    return templates[mesh]:Clone()
+local function copy(mesh: string, look: string): MeshPart
+    return templates[keyOf(mesh, look)]:Clone()
 end
 
-return table.freeze({ load = load, copy = copy })
+return table.freeze({ load = load, copy = copy, nameOf = nameOf })

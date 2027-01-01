@@ -209,7 +209,7 @@ function VictoryScreen.new(parent: any?): VictoryScreenHandle
 			title.TextTransparency = 1 - shown
 		end
 		if titleScale ~= nil then
-			titleScale.Scale = layout.title.h * 0.78 / TITLE_SIZE * look.titleScale
+			titleScale.Scale = Theme.resultTitleSize(viewW, #titleText, layout.title.h * 0.78, look.titleScale) / TITLE_SIZE
 		end
 		if floorCaption ~= nil then
 			floorCaption.Position = middle(layout.floor)
@@ -379,7 +379,7 @@ function VictoryScreen.new(parent: any?): VictoryScreenHandle
 		words.Name = "Title"
 		words.BackgroundTransparency = 1
 		words.Text = titleText
-		Theme.styleLabel(words, TITLE_SIZE, "pearl", true)
+		Theme.sceneLabel(words, TITLE_SIZE, "pearl", true)
 		words.TextStrokeTransparency = 1
 		words.TextTransparency = 1
 		words.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -398,7 +398,7 @@ function VictoryScreen.new(parent: any?): VictoryScreenHandle
 		caption.Name = "FloorCaption"
 		caption.BackgroundTransparency = 1
 		caption.Text = floorLabel
-		Theme.styleLabel(caption, 16, "silver", true)
+		Theme.sceneLabel(caption, 16, "silver", true)
 		caption.TextStrokeTransparency = 1
 		caption.TextTransparency = 1
 		caption.AnchorPoint = Vector2.new(0.5, 0.5)

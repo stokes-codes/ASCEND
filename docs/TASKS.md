@@ -14,6 +14,8 @@
 | A02 | Astra | Blocked by G01/B01/U01 | Five-floor integrated Studio playtest. [Floor proposal and asset checks](M1_FLOOR_ARCHITECTURE.md) pending review. |
 | O01 | GPT-6.2 | In review | ASCEND DevOps inbox and opt-in digest; owner review and manual workflow validation |
 | ART-02 | Art & World Builder | In review | Sanctuary and Floor 1 gothic prototype; Studio screenshots remain |
+| C18 shop timer | Original Astra | In review | Show the server deadline in the gear panel on repeat team floors. Rojo build, both Luau solvers and 16 clock cases passed. Studio still needs two clients, narrow screens, reopening and teammate departure. |
+| U01 power icons | Original Astra | In review | PR #197 art on action buttons, starter and gear power cards. Rojo, both Luau solvers, icon and simulated input checks passed. Studio still needs cold loads, altar swaps and phone/controller readability. |
 
 Owner approves each milestone.
 
@@ -62,6 +64,16 @@ Recorded from [Joshua, Issue #7](https://github.com/stokes-codes/ASCEND/issues/7
 Details and U01 acceptance: [SLICE_0_VERTICAL_SLICE.md](SLICE_0_VERTICAL_SLICE.md#approved-owner-decisions-27-dec-2026), [U01_HUD_AND_ONBOARDING_HANDOFF.md](U01_HUD_AND_ONBOARDING_HANDOFF.md), [SLICE_0_PLAYTEST_MATRIX.md](SLICE_0_PLAYTEST_MATRIX.md). Astra owns the shared Skip contract. This docs change does not add remotes or change G01 / B01 / U01 / A02 assignments.
 
 Checks for this docs change: `git diff --check`. Not run: Luau tests, Rojo build, Roblox Studio.
+
+### Sanctuary redesign for floors 1–5
+
+Original Astra owns the UI on `feature/ui-f1-5-redesign` from `27e93ea` while U01 is away. Flame selection and solo entry share one button position. A server snapshot switches the action. Lightning and Frost stay locked. Spencer owns persistence. The [inventory proposal](F1_5_INVENTORY_PROPOSAL.md) awaits Spencer and Joshua. Shop and equipment remain previews.
+
+- Passed the 41 existing commands, 80 viewport checks and action cases, Rojo build and Roblox-aware Luau analysis with solver V2. Legacy analysis reports the same three audio diagnostics as main. Disposable copies of #134 and #136 passed slow-save, U01, layout and build checks.
+- Confirmed level gains briefly tint the existing XP track and level number. Pure Luau tests cover initial sync, repeated and stale revisions, multi-level jumps and deferred display. In Studio check a single gain, a multi-level reward behind a hidden HUD and reduced motion (static highlight).
+- In the C13 Studio preview at 0500f74, desktop Enter selected Flame, empty chat Enter left it unselected, and the emulated phone shop returned to Flame bound. Portrait exposed collisions between the level and shop button and between preview text and controls.
+- Follow-up separates level and XP from the shop button, scrolls shop details, aligns the subtitle background with the bottom edge and gates entry while the HUD is disabled. Passed 28 extra HUD layouts, subtitle checks and disposable builds with #143 and #146. The updated Studio pass was blocked by window timeouts.
+- Remaining Studio checks include phone rotation and scrolling after the fix, controller focus, opening scene subtitles and Skip, reduced motion and level gains behind results, collapse/reopen, Floor 1 entry and return after defeat.
 
 ### Copilot U01 victory-return UI follow-up
 
@@ -473,3 +485,72 @@ playtest remain open. Live Bootstrap stays inactive.
 - Pending [Studio rerun](../tests/README.md#sanctuary-and-cinder-landing-roofs)
   for late bars, reset, camera zoom, wall dash, aiming and animation polish.
   Keep live Bootstrap unchanged.
+
+### Original Astra · MAX level display · local draft on v39 (2026-12-29)
+
+- HUD hides the XP track at MAX. Victory keeps MAX during reward counting and settlement. Gear drops the next-level promise while preserving transaction messages.
+- Pending G01 confirmation of the proposed signal `level > 1 and xpToNextLevel == 0`. v39 still produces positive targets. No server, storage or contract changes. Hold integration until the signal is agreed.
+- Passed Luau max_level, slice0_ui, sanctuary, gear_ui and gear, Python check_gear (wiring harness), check_gear_focus and check_u01, both analyzers on the pure helper module and test, changed Luau compilation and Rojo build.
+- Studio pending on the integrated copy. Check the last level-up and a repeat victory at cap, Gold and shop feedback, phone layout and controller focus. Return to a below-cap profile and verify the XP bar and next-level text return.
+
+### Original Astra · Cutscene Skip readability · local draft on 7fb8e4c
+
+- Centered the 18px ivory caption and arrows together above the button gradient. Kept the original hit area, focus and activation.
+- Passed check_u01, cutscene_overlay, cutscene, first_run, sanctuary, max_level, gear_ui, check_gear_focus, simulated boot, overlay compilation and Rojo build.
+- Studio pending for readability at rest, hover and focus, 844×390 touch and physical controller activation. Claude owns the separate tutorial timing follow-up.
+
+### Original Astra · Dialogue on 7fb8e4c · local draft
+
+- Added a gold speaker plate, ivory Skip caption and capped per-grapheme reveal for spoken lines. Reduced motion and unvoiced titles show immediately. Empty lines free space for the altar prompt. Existing overlay calls are unchanged.
+- Passed cutscene_overlay (including 2,911 inset layout combinations), cutscene, first_run, sanctuary, slice0_ui, screen_look, U01, simulated boot, Luau LSP with Roblox definitions, compilation, whitespace and Rojo build.
+- Studio pending for text wrapping, speaker changes, fast Skip during reveal, reduced motion, the altar prompt at 844×390, portrait rotation, touch and controller focus. No publishing or merge.
+
+### C18 client input review — Original Astra
+
+- D-pad Down now skips lessons only when the tutorial card is enabled. The new input regression failed during the hidden frame before the fix and passed afterward, including processed input and normal Skip.
+- Passed camera handover, first run, cutscene, cutscene overlay, test listing, both Luau solver checks on TutorialController and Rojo build.
+- Studio pending with a controller. Press D-pad Down during Cinder Landing, confirm hints appear afterward, then press again to skip. Also check replacing the character during the opening before the altar roll.
+
+### C18 input review — Original Astra
+
+- Kept the first finger as the owner of HUD Block. Leaving combat clears the HUD hold so the next floor accepts a fresh press even if the previous release arrives late.
+- Reproduced both failures in check_block_input before fixing them. Passed the new test, tutorial input, gate shortcut, settings panel, roll body, U01, camera handover, test listing, combat input, settings, Slice 0 UI, first run, cutscene, overlay, both Luau solvers on Slice0UI and Rojo build.
+- Studio pending for two-finger Block, holding across a floor transition, the lobby Store/Return interaction and combat input during Cinder Landing.
+
+### C18 randomized request checks — Original Astra
+
+- Added seeded offline coverage of eight server modules and ten incoming events. The harness tracks handler dispatch, simulated state, reply caps, isolation, departures and retained player references. No production code changes.
+- Seeds 1–1000 passed (1,200,000 events). Six deliberate regressions in temporary copies failed on seed 1. Existing adapter, gear and test listing checks passed.
+- Service doubles model state changes. Studio still needs real replication, simultaneous clients, disconnects during callbacks and cooldown timing. No live services exercised.
+
+### C18 player text review — Original Astra
+
+- Updated team cards to account for shared bosses, clarified that level 5 starts power trials and added Iceguard's four-second window. Power cards follow the input device and current key labels. No tuning, victory or defeat changes.
+- Added player_text comparisons for mode sizes, chest and weapon prices, armor effects, weapon sharpness, earned looks, trial progress, skill descriptions and key labels. All 132 documented Luau/Python test, analysis and compile commands passed, plus Rojo build, sourcemap and both Luau solver checks on the changed modules and test.
+- Static review cannot verify every runtime string. Studio pending for mixed-input switching on the open Powers tab, rebinding, small-screen wrapping, live shop prices, revive offers and team countdowns.
+
+### C18 unused code review — Original Astra
+
+- Removed permanently hidden run, flag, enemy title and action name widgets, their update paths, unused theme helpers, legacy glyphs, two palette entries and 15 unused copy entries. Updated checks to follow the live Play button and icons. Kept the panel motion assertions in a typed helper so Luau checks each phase independently.
+- Left staged wiring, reward integration, WorldPresentation, externally observable attributes and fallback shop paths intact. All 16 named remote events had client references. Static searches cannot rule out external or dynamic consumers.
+- Passed 132 documented test/analysis/compile commands, Rojo build and sourcemap, both Luau solvers on the changed modules and UI test, and whitespace. Studio pending for HUD layout, floor and boss labels, cooldowns and stun indicators.
+
+### C18 controller review — Original Astra
+
+- Reproduced hidden Play focus, unavailable revive and store selections, missing mode and Limitless focus on controller pickup, hidden equipment activations and disabled ending focus using real Luau callbacks with simulated input. Fixed each group on feature/astra-controller-check from fe60c3f. B now dismisses the Limitless summary. No default binding, red Skip or result screen appearance changes.
+- Passed 141 documented Python, Luau, analysis and compile commands, Rojo build and sourcemap, both Luau solvers for the changed sources and whitespace.
+- Studio pending with a physical controller. Traverse every tab and shelf, switch devices with a menu open, check B and A during menu handoffs, test queue start during shopping, hold A across the altar, chest, boss order, Skip and results, and verify no jump or combat action leaks through. Simulated callbacks do not reproduce engine navigation or action processing.
+
+### Limitless choice QA on d28755a · Original Astra · awaiting Claude review
+
+- Offline tests cover controller focus callbacks, input switches, repeated confirmation and one idle member in all nine duo, trio and squad positions. All 143 documented Python and Luau commands passed, plus Rojo build, sourcemap and both Luau LSP solvers.
+- Separate probes found a late pick can beat the next server Step and a simulated card activation after hide can select a hidden button. Claude owns both gameplay files.
+- Studio still needs real controller navigation, release during timeout, and a multi-client run with one idle teammate. Verify one Flame fallback, one opening wave and no hidden focus.
+
+### COS-01 cosmetics art review fixes — draft
+
+Stacked on PR #195. Cape cloth, armor fit on the R15 reference body, and offline checks were revised. `python3 tests/check_cos01.py` passed. Blender 5.2.6 export and fit renders were run. Blender 5.3.1 and Roblox Studio were not run. No merge, upload, or spend.
+
+### COS-01 cuirass corners and presentation — draft
+
+Stacked on PR #208. Cuirass shells are rounded boxes that cover the torso corners, including the top corners after the ArmorSlots `-0.2` attach. Helmet faces stay closed, matching Gemini. The generator accepts `--seed`. Worn PBR and a preview-lighting proposal were added. `python3 tests/check_cos01.py` passed. Blender 5.2.6 export and labeled R15 before/after renders were run. Blender 5.3.1 and Roblox Studio were not run. No merge, upload, or spend.

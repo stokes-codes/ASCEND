@@ -31,7 +31,7 @@ local BEHIND = vector.create(0, 0, 5)
 local function arena(options: any?): any
     local a: any = {
         now = 100, ping = if options and options.ping then options.ping else 0, player = { name = "Ada" },
-        pose = { position = vector.zero, facing = FORWARD }, enemies = {}, order = {}, staggers = {}, dashes = {},
+        pose = { position = vector.zero, facing = FORWARD }, enemies = {}, order = {}, staggers = {}, dashes = {}, origins = {}, safe = {},
         speeds = {}, spawns = 0, defeats = {}, goneCalls = 0, onDamage = function() end, onDefeat = function() end,
     }
     local world = {
@@ -43,6 +43,9 @@ local function arena(options: any?): any
         end,
         setMoveMultiplier = function(_player: any, multiplier: number) table.insert(a.speeds, multiplier) end,
         spawnCharacter = function(_player: any) a.spawns += 1 end,
+        getLevel = if options and options.level then function(_player: any) return options.level end else nil,
+        getBoost = if options and options.boost then function(_player: any) return options.boost end else nil,
+        onSafe = function(_player: any, seconds: number) table.insert(a.safe, seconds) end,
     }
     local enemies = {
         getTargets = function(encounterId: string)
@@ -55,7 +58,8 @@ local function arena(options: any?): any
             end
             return list
         end,
-        damage = function(enemyId: string, amount: number)
+        damage = function(enemyId: string, amount: number, from: vector?)
+            table.insert(a.origins, from or "nowhere")
             local enemy = a.enemies[enemyId]
             if not enemy or enemy.health <= 0 then
                 a.goneCalls += 1
@@ -417,6 +421,34 @@ test("a parry negates the hit and staggers its source for 0.80 s", function()
     equal(a.staggers[1].id, "e1")
     equal(a.staggers[1].seconds, 0.8)
 end)
+test("an attack that cannot be parried goes through a perfect parry, but not a Block or a dodge", function()
+    local function healthAfter(actionId: string): (number, number)
+        local a = arena()
+        a.enemy("e1", vector.create(0, 0, -5))
+        accepted(a.act(actionId))
+        a.run(100.1)
+        accepted(a.service.ApplyIncomingDamage(a.player, 20, "e1", false))
+        a.run(100.2)
+        return a.state().health, #a.staggers
+    end
+    local health, staggers = healthAfter("Parry")
+    equal(health, 80, "after a parry")
+    equal(staggers, 0, "staggers")
+    equal((healthAfter("Block")), 90, "after a Block")
+    equal((healthAfter("Dodge")), 100, "after a dodge")
+end)
+test("an enemy hears where a strike came from, and Burn comes from nowhere", function()
+    local a = arena()
+    a.pose.position = vector.create(1, 0, 2)
+    a.enemy("e1", vector.create(1, 0, -3)).health = 1000
+    accepted(a.act("Skill1"))
+    a.run(106)
+    equal(#a.origins > 1, true, "Skill1 burns")
+    equal(a.origins[1], vector.create(1, 0, 2), "strike")
+    for index = 2, #a.origins do
+        equal(a.origins[index], "nowhere", "Burn")
+    end
+end)
 test("a parry facing away from the enemy fails and does not stagger it", function()
     local a = arena()
     a.enemy("e1", BEHIND)
@@ -628,6 +660,159 @@ test("a player is fighting from the start of an encounter until it ends", functi
     a.service.BindEncounter(a.player, "floor-2")
     a.service.HandleCharacterLost(a.player)
     equal(a.service.IsFighting(a.player), false, "after dying")
+end)
+
+test("every encounter starts at full health and mana, and keeps running cooldowns", function()
+    local a = arena()
+    accepted(a.act("Skill1"))
+    a.service.ApplyIncomingDamage(a.player, 30, "s1")
+    a.run(100.5)
+    equal(a.state().health, 70)
+    equal(a.state().mana < 100, true)
+    local ready = a.service.GetCooldownEndsAt(a.player).Skill1
+    accepted(a.service.UnbindEncounter(a.player, "run1"))
+    equal(a.state().health, 70, "after the fight")
+    accepted(a.service.BindEncounter(a.player, "run2"))
+    equal(a.state().health, 100)
+    equal(a.state().mana, 100)
+    equal(a.service.GetCooldownEndsAt(a.player).Skill1, ready)
+end)
+
+---- Levels and armor
+
+test("a boost makes every blow and the burn stronger, in whole points", function()
+    local a = arena({ boost = { dealt = 1.15, taken = 1 } })
+    local enemy = a.enemy("e1", vector.create(0, 0, -5), 500)
+    accepted(a.act("Basic"))
+    a.run(a.now + 0.35)
+    accepted(a.act("Basic"))
+    a.run(a.now + 0.35)
+    accepted(a.act("Basic"))
+    a.run(a.now + 0.6)
+    accepted(a.act("Skill1"))
+    a.run(a.now + 4)
+    -- 10, 12, 18, 22 and three times 4, each by 1.15 and rounded.
+    equal(table.concat(enemy.hits, " "), "12 14 21 25 5 5 5")
+end)
+test("a dull sword cuts less, but skills and the burn keep their strength", function()
+    local a = arena({ boost = { dealt = 1, taken = 1, blade = 0.5 } })
+    local enemy = a.enemy("e1", vector.create(0, 0, -5), 500)
+    accepted(a.act("Basic"))
+    a.run(a.now + 0.6)
+    accepted(a.act("Skill1"))
+    a.run(a.now + 4)
+    equal(table.concat(enemy.hits, " "), "5 22 4 4 4")
+end)
+test("protection takes a share off a hit before Block does", function()
+    local a = arena({ boost = { dealt = 1, taken = 0.85 } })
+    a.enemy("e1", vector.create(0, 0, -5))
+    accepted(a.service.ApplyIncomingDamage(a.player, 20, "e1"))
+    a.run(a.now + 0.5)
+    equal(a.state().health, 83)
+    accepted(a.act("Block"))
+    a.run(a.now + 0.1)
+    accepted(a.service.ApplyIncomingDamage(a.player, 20, "e1"))
+    a.run(a.now + 0.2)
+    equal(a.state().health, 74.5)
+end)
+test("armor never makes a real hit harmless", function()
+    local a = arena({ boost = { dealt = 1, taken = 0.1 } })
+    a.enemy("e1", vector.create(0, 0, -5))
+    accepted(a.service.ApplyIncomingDamage(a.player, 2, "e1"))
+    a.run(a.now + 0.2)
+    equal(a.state().health, 99)
+end)
+
+test("the first level fights with 50 mana, and the next level raises it from the next frame on", function()
+    local options = { level = 1 }
+    local a = arena(options)
+    a.service.BindEncounter(a.player, "run1")
+    equal(a.state().maxMana, 50)
+    near(a.state().mana, 50)
+    equal(a.act("Dodge").ok, true)
+    near(a.state().mana, 40)
+    options.level = 2
+    a.run(a.now + 1 / 60)
+    equal(a.state().maxMana, 60)
+    near(a.state().mana, 50, "with the ten of the new level")
+    a.run(a.now + 10)
+    near(a.state().mana, 60)
+end)
+-- The reward and the message about it come in the same frame, after the last step.
+test("the state read right after a level gain already has the new maximum", function()
+    local options = { level = 1 }
+    local a = arena(options)
+    options.level = 2
+    equal(a.state().maxMana, 60)
+    near(a.state().mana, 60)
+end)
+test("a level gained in a fight gives its health at once, on top of what is left", function()
+    local options = { level = 10 }
+    local a = arena(options)
+    a.service.BindEncounter(a.player, "run1")
+    local before = a.state()
+    a.service.ApplyIncomingDamage(a.player, 30, "one")
+    a.run(a.now + 0.2)
+    near(a.state().health, before.maxHealth - 30)
+    options.level = 11
+    a.run(a.now + 1 / 60)
+    local more = a.state().maxHealth - before.maxHealth
+    equal(more > 0, true)
+    near(a.state().health, before.maxHealth - 30 + more)
+end)
+test("an enemy wakes for the whole team as soon as one living teammate acts", function()
+    local a = arena({ unbound = true })
+    local other = { name = "Bo" }
+    a.service.SpawnPlayer(other)
+    a.service.JoinEncounter(a.player, "run1")
+    a.service.JoinEncounter(other, "run1")
+    equal(a.service.HasActed("run1"), false)
+    equal(a.act("Dodge").ok, true)
+    equal(a.service.HasActed("run1"), true)
+    equal(a.service.HasActed("run2"), false, "another fight sleeps on")
+    a.service.HandleCharacterLost(a.player)
+    equal(a.service.HasActed("run1"), false, "the other one did nothing yet")
+    equal(a.service.GetEncounterPlayer("run1"), other)
+end)
+test("a new body and a new fight keep the mana of the level", function()
+    local options = { level = 3 }
+    local a = arena(options)
+    equal(a.state().maxMana, 70)
+    options.level = 4
+    a.service.BindEncounter(a.player, "run1")
+    near(a.state().mana, 80, "a fight starts full")
+    a.service.SpawnPlayer(a.player)
+    near(a.state().mana, 80)
+end)
+test("a player whose level is not known yet starts like the first level", function()
+    local options: any = { level = 1 }
+    local a = arena(options)
+    options.level = nil
+    a.service.SpawnPlayer(a.player)
+    equal(a.state().maxMana, 50)
+end)
+
+test("whoever got up again is safe for a moment, counted from being back in the fight", function()
+    local a = arena()
+    a.service.SpawnPlayer(a.player)
+    a.service.Protect(a.player, 3)
+    -- The new body takes its time to load.
+    a.run(a.now + 5)
+    equal(#a.safe, 0)
+    equal(a.service.JoinEncounter(a.player, "run1").ok, true)
+    equal(a.safe[1], 3)
+    local back = a.now
+    a.run(back + 2.9)
+    a.service.ApplyIncomingDamage(a.player, 30, "stalker")
+    a.run(back + 3.1)
+    near(a.state().health, 100)
+    a.service.ApplyIncomingDamage(a.player, 30, "stalker")
+    a.run(back + 3.5)
+    near(a.state().health, 70)
+    -- Once for each time they get up.
+    a.service.UnbindEncounter(a.player, "run1")
+    a.service.BindEncounter(a.player, "run2")
+    equal(#a.safe, 1)
 end)
 
 if #failures > 0 then

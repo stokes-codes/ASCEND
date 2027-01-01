@@ -19,10 +19,24 @@ local Layout = {
 		gatePostX = 4,
 		gatePostY = 5.5,
 		gatePostZ = -19,
+		-- The way in behind the gate, through the north wall: half its width, its height, and how far it goes from the wall's face.
+		passage = table.freeze({ half = 3.3, height = 11, depth = 10 }) :: { half: number, height: number, depth: number },
 		gateLintelSize = table.freeze({ x = 9.5, y = 1.5, z = 1.5 }),
 		gateLintelY = 11.7,
 		trimHeight = 0.4,
 		trimInset = 19.8,
+	}),
+	-- The room to pick a way to play in, away from the tower. As large as the shell of Gemini's ART-11A.
+	-- shared/Modes says whose gate is where.
+	lobby = table.freeze({
+		width = 80,
+		depth = 40,
+		wallHeight = 20,
+		gateX = table.freeze({ -14, 14 }),
+		gateZ = -19,
+		spawnPadOffset = table.freeze({ x = 0, y = 0.2, z = 10 }),
+		-- The shop stands against the east wall.
+		shop = table.freeze({ x = 37, z = 4 }),
 	}),
 	arena = table.freeze({
 		name = "CinderLanding",

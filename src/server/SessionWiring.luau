@@ -6,12 +6,23 @@ local TowerWiring = require(script.Parent.TowerWiring)
 local StarterPower = require(script.Parent.Powers.StarterPower)
 local SessionRequestAdapter = require(script.Parent.Network.SessionRequestAdapter)
 local SnapshotRequestAdapter = require(script.Parent.Network.SnapshotRequestAdapter)
+local Skills = require(root.Skills)
+local Trials = require(root.Trials)
 local Services = require(script.Parent.ServiceTypes)
 
 type Dependencies = {
     data: Services.DataService,
     progression: Services.ProgressionService,
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
+    -- Level and armor. Optional: only the play copy has armor.
+    getBoost: ((Player) -> { dealt: number, taken: number, blade: number? })?,
+    -- Skills that open with levels, and changing the power. Optional: only the play copy has them.
+    skills: boolean?,
+    -- Brings progress from one place to the next. Without it the lobby, the tower and the arena are one place.
+    carry: {
+        leave: (player: Player) -> boolean,
+        arrive: (player: Player) -> boolean,
+    }?,
 }
 
 local function create(deps: Dependencies)
@@ -25,18 +36,68 @@ local function create(deps: Dependencies)
         return remote
     end
 
-    local power = StarterPower.new()
-    local stack = TowerWiring.create({
+    local stack: typeof(TowerWiring.create({} :: TowerWiring.Dependencies))
+    local function levelOf(player: Player): number
+        local profile = deps.data.GetProfile(player)
+        return if profile then profile.level else 1
+    end
+    local power = StarterPower.new(if deps.skills then {
+        level = levelOf,
+        isInRun = function(player: Player): boolean
+            return stack.isInRun(player)
+        end,
+        trials = Trials :: any,
+        onTrial = function(player: Player, powerId: string, done: number)
+            player:SetAttribute(Trials[powerId].attribute, done)
+        end,
+    } else nil)
+    -- The client shows skills and the change of power only when the server has them.
+    network:SetAttribute("Skills", deps.skills == true)
+    local onReturned: ((Player) -> ())? = nil
+    stack = TowerWiring.create({
         data = deps.data, progression = deps.progression, getPower = power.GetPower,
+        getBoost = deps.getBoost,
+        getSkills = if deps.skills then function(player: Player)
+            return Skills.open(power.GetPower(player), levelOf(player))
+        end else nil,
+        picks = if deps.skills then { powers = Skills.powers :: any, open = Skills.first } else nil,
+        onDeed = if deps.skills then power.Deed else nil,
+        getLevel = if deps.skills then levelOf else nil,
         grantEncounterRewards = deps.grantEncounterRewards,
         CombatAction = event("CombatAction"), CombatTell = event("CombatTell"),
         StateChanged = event("StateChanged"), ActionRejected = event("ActionRejected"),
         RunChanged = event("RunChanged"), SkipReturn = event("SkipReturn"),
+        ChooseEnding = if deps.skills then event("ChooseEnding") else nil,
+        Revive = if deps.skills then event("Revive") else nil,
+        network = network,
+        onReturned = function(player: Player)
+            if onReturned then onReturned(player) end
+        end,
+        -- For the closing scene and the Keeper. The count tells two equal answers apart. Not saved.
+        onEnding = if deps.skills then function(player: Player, choice: string)
+            player:SetAttribute("Ending", choice)
+            player:SetAttribute("Endings", (tonumber(player:GetAttribute("Endings")) or 0) + 1)
+        end else nil,
     })
+    local places = if deps.skills then require(script.Parent.PlacesWiring).create({
+        network = network, begin = stack.tower.BeginRun, carry = deps.carry,
+        isReady = function(player: Player): boolean
+            return stack.combat.service.GetCombatState(player) ~= nil
+        end,
+        isAway = function(player: Player): boolean
+            return stack.isInRun(player) or stack.isInHall(player)
+        end,
+    }) else nil
+    onReturned = if places then places.onReturned else nil
+    -- The same request picks the power of a Limitless run.
+    local choosing = table.clone(power)
+    choosing.ChoosePower = function(player: Player, powerId: string)
+        return stack.choosePower(player, powerId) or power.ChoosePower(player, powerId)
+    end
     local requests = {
         ChoosePower = event("ChoosePower"), StartRun = event("StartRun"),
-        RequestRejected = event("RequestRejected"), power = power,
-        startRun = stack.tower.BeginRun, publish = stack.combat.publish,
+        RequestRejected = event("RequestRejected"), power = choosing,
+        startRun = if places then places.startRun else stack.tower.BeginRun, publish = stack.combat.publish,
     }
     local requestSnapshot = event("RequestSnapshot")
 
@@ -44,6 +105,14 @@ local function create(deps: Dependencies)
     local disconnectSnapshots: (() -> ())? = nil
     local joined: RBXScriptConnection? = nil
     local components = table.clone(stack.components)
+    -- The Robux shop. Its remote has to be in the folder before that is published.
+    local shop = if deps.skills then require(script.Parent.StoreWiring).create({ network = network }) else nil
+    if shop then
+        table.insert(components, shop.component)
+    end
+    if places then
+        table.insert(components, places.component)
+    end
     table.insert(components, {
         name = "SessionRequests",
         init = function()
@@ -67,6 +136,16 @@ local function create(deps: Dependencies)
 
     return {
         components = components,
+        -- For GearWiring, which adds its remotes before the folder is published.
+        network = network,
+        isInRun = stack.isInRun,
+        -- For GearService and GearWiring.
+        isShopOpen = stack.isShopOpen,
+        browse = stack.browse,
+        floorOf = stack.floorOf,
+        publish = stack.combat.publish,
+        -- For CrateWiring.
+        looks = if shop then { give = shop.give, keep = shop.keep } else nil,
         disconnectNetwork = function()
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end

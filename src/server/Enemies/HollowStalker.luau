@@ -2,13 +2,17 @@
 -- HollowStalker behavior: hunt, tell, attack, recover, wait. Decides only; EnemyService owns health and waves.
 -- An attack keeps the direction it had when its tell started, so the fan or line shown to the player stays true.
 local HitShape = require("../Combat/HitShape")
+local Reach = require("./Reach")
 local StalkerPose = require("./StalkerPose")
-local Tuning = require("./Tuning").HollowStalker
+local EnemyTuning = require("./Tuning")
+local Tuning = EnemyTuning.HollowStalker
 
 export type Pose = { position: vector, facing: vector }
 export type Body = {
     getPose: (enemyId: string) -> Pose?,
     isPathClear: (from: vector, to: vector) -> boolean,
+    -- Whether the ground goes on all the way. Without it there are no edges.
+    hasFloor: ((from: vector, to: vector) -> boolean)?,
     -- Walk toward a point until told otherwise. Called every step while hunting.
     chase: (enemyId: string, position: vector, speed: number) -> (),
     -- Stops walking and any lunge in progress.
@@ -23,15 +27,24 @@ export type Senses = {
     body: Body,
     -- nil when the encounter has no living player.
     target: vector?,
+    -- How the player walks, level. Without it nothing aims ahead.
+    velocity: vector?,
+    pressure: EnemyTuning.Pressure?,
+    -- The side this enemy swings out to: 1 or -1.
+    sideOf: ((enemyId: string) -> number)?,
     -- The player walked or acted in this encounter, so distance no longer matters.
     awake: boolean,
     random: (min: number, max: number) -> number,
     -- False while another enemy started the same tell too recently.
     canTell: (tellId: TellId) -> boolean,
     tell: (enemyId: string, tellId: TellId, duration: number) -> (),
-    hit: (enemyId: string, amount: number) -> (),
+    -- Teammates in the same room. An attack hits everybody who stands in it.
+    who: any?,
+    others: { Reach.Person }?,
+    -- `who` is nil for the player it is after.
+    hit: (enemyId: string, amount: number, canParry: boolean, who: any?) -> (),
 }
-type Phase = "Idle" | "Hunting" | "Swipe" | "Lunge" | "Lunging" | "Recover" | "Staggered"
+type Phase = "Idle" | "Hunting" | "Swipe" | "Lunge" | "Lunging" | "Between" | "Recover" | "Staggered"
 export type Stalker = {
     id: string,
     phase: Phase,
@@ -39,13 +52,26 @@ export type Stalker = {
     hunting: boolean,
     aim: vector,
     lungeReadyAt: number,
+    -- The next swipe is the second of a chain.
+    chained: boolean,
+    -- Where it walks to swing out, looked up again after `routeUntil`.
+    route: vector?,
+    routeUntil: number,
     -- Where the lunge was on the last step, until it hits.
     sweepFrom: vector?,
+    lungeMet: { [any]: boolean },
 }
 
+local ROUTE_SECONDS = 0.25
+
+local function pressureOf(senses: Senses): EnemyTuning.Pressure
+    return senses.pressure or EnemyTuning.calm
+end
+
 local function waitBeforeTell(stalker: Stalker, senses: Senses, now: number)
+    local idle = pressureOf(senses).idle or Tuning.idle
     stalker.phase = "Idle"
-    stalker.phaseEndsAt = now + senses.random(Tuning.idle.min, Tuning.idle.max)
+    stalker.phaseEndsAt = now + senses.random(idle.min, idle.max)
     senses.body.pose(stalker.id, "Idle")
 end
 
@@ -57,7 +83,11 @@ local function new(id: string, senses: Senses, now: number): Stalker
         hunting = false,
         aim = vector.create(0, 0, -1),
         lungeReadyAt = -math.huge,
+        chained = false,
+        route = nil,
+        routeUntil = -math.huge,
         sweepFrom = nil,
+        lungeMet = {},
     }
     waitBeforeTell(stalker, senses, now)
     return stalker
@@ -66,6 +96,7 @@ end
 local function stagger(stalker: Stalker, body: Body, seconds: number, now: number)
     body.halt(stalker.id)
     stalker.phase = "Staggered"
+    stalker.chained = false
     stalker.phaseEndsAt = now + seconds
     body.pose(stalker.id, "Stagger")
 end
@@ -78,7 +109,12 @@ local function beginTell(stalker: Stalker, senses: Senses, phase: Phase, tellId:
 end
 
 local function beginAttack(stalker: Stalker, senses: Senses, pose: Pose, target: vector, isLunge: boolean, now: number)
-    local offset = target - pose.position
+    local lunge = Tuning.Lunge
+    local warning = pressureOf(senses).warning or 1
+    local aimed = if isLunge
+        then Reach.ahead(target, senses.velocity, lunge.windup * warning + lunge.duration / 2, pressureOf(senses).lead)
+        else target
+    local offset = aimed - pose.position
     local flat = vector.create(offset.x, 0, offset.z)
     if vector.magnitude(flat) < 1e-3 then
         flat = vector.create(pose.facing.x, 0, pose.facing.z)
@@ -90,11 +126,24 @@ local function beginAttack(stalker: Stalker, senses: Senses, pose: Pose, target:
     senses.body.halt(stalker.id)
     senses.body.face(stalker.id, stalker.aim)
     if isLunge then
-        stalker.lungeReadyAt = now + Tuning.Lunge.cooldown
-        beginTell(stalker, senses, "Lunge", "StalkerLunge", Tuning.Lunge.windup, now)
+        stalker.lungeReadyAt = now + (pressureOf(senses).lungeCooldown or lunge.cooldown)
+        beginTell(stalker, senses, "Lunge", "StalkerLunge", lunge.windup * warning, now)
     else
-        beginTell(stalker, senses, "Swipe", "StalkerSwipe", Tuning.Swipe.windup, now)
+        beginTell(stalker, senses, "Swipe", "StalkerSwipe", Tuning.Swipe.windup * warning, now)
     end
+end
+
+-- Swings out to its own side on the way in, so two Stalkers do not both stand in front of the player.
+local function routeTo(stalker: Stalker, senses: Senses, pose: Pose, target: vector, distance: number, now: number): vector
+    local flank = pressureOf(senses).flank
+    if flank == 0 or not senses.sideOf or distance <= EnemyTuning.flankFrom then
+        return target
+    elseif now >= stalker.routeUntil then
+        local width = math.min(distance * 0.8, EnemyTuning.flankWidth) * flank * senses.sideOf(stalker.id)
+        stalker.route = Reach.beside(senses.body, pose.position, target, stalker.aim, width)
+        stalker.routeUntil = now + ROUTE_SECONDS
+    end
+    return stalker.route or target
 end
 
 local function hunt(stalker: Stalker, senses: Senses, pose: Pose, now: number)
@@ -113,7 +162,8 @@ local function hunt(stalker: Stalker, senses: Senses, pose: Pose, now: number)
         and now >= stalker.lungeReadyAt
         and senses.body.isPathClear(pose.position, target)
     if not canSwipe and not canLunge then
-        senses.body.chase(stalker.id, target, Tuning.moveSpeed)
+        local speed = pressureOf(senses).stalkerSpeed or Tuning.moveSpeed
+        senses.body.chase(stalker.id, routeTo(stalker, senses, pose, target, distance, now), speed)
     elseif senses.canTell(if canLunge then "StalkerLunge" else "StalkerSwipe") then
         beginAttack(stalker, senses, pose, target, canLunge, now)
     else
@@ -121,39 +171,51 @@ local function hunt(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     end
 end
 
--- Whether the lunge reached the player since the last step. Checks the whole path, so a slow frame cannot
+-- Whether the lunge reached somebody since the last step. Checks the whole path, so a slow frame cannot
 -- skip past them, and counts once per lunge.
-local function lungeHits(stalker: Stalker, target: vector?, position: vector): boolean
-    local from = stalker.sweepFrom
-    if not from then
+local function lungeHits(stalker: Stalker, one: Reach.Person, from: vector, position: vector): boolean
+    if stalker.lungeMet[one.who] or not Reach.passes(from, position, one.position, Tuning.Lunge.hitRadius) then
         return false
     end
-    stalker.sweepFrom = position
-    if not target then
-        return false
-    end
-    local path = position - from
-    local lengthSquared = vector.dot(path, path)
-    local along = if lengthSquared > 0 then math.clamp(vector.dot(target - from, path) / lengthSquared, 0, 1) else 0
-    if vector.magnitude(target - (from + path * along)) > Tuning.Lunge.hitRadius then
-        return false
-    end
-    stalker.sweepFrom = nil
+    stalker.lungeMet[one.who] = true
     return true
 end
 
-local function swipeHits(stalker: Stalker, target: vector?, position: vector): boolean
+local function swipeHits(stalker: Stalker, one: Reach.Person, position: vector): boolean
     local swipe = Tuning.Swipe
-    return target ~= nil and HitShape.inArc(position, stalker.aim, target, swipe.reach, swipe.arcDegrees)
+    return HitShape.inArc(position, stalker.aim, one.position, swipe.reach, swipe.arcDegrees)
+end
+
+-- Only while the player is still near enough for a second swipe to make sense.
+local function chainsOn(senses: Senses, pose: Pose): boolean
+    local chance, target = pressureOf(senses).chain, senses.target
+    return chance > 0
+        and target ~= nil
+        and vector.magnitude(target - pose.position) <= Tuning.Swipe.reach + EnemyTuning.chainReach
+        and senses.random(0, 1) < chance
 end
 
 local function advance(stalker: Stalker, senses: Senses, pose: Pose, now: number)
-    if stalker.phase == "Swipe" then
+    if stalker.phase == "Swipe" and not stalker.chained and chainsOn(senses, pose) then
+        -- The body keeps the end of the first swipe until the second warning.
+        stalker.chained = true
+        stalker.phase = "Between"
+        stalker.phaseEndsAt = now + EnemyTuning.chainGap
+    elseif stalker.phase == "Between" then
+        local target = senses.target
+        if target and senses.canTell("StalkerSwipe") then
+            beginAttack(stalker, senses, pose, target, false, now)
+        else
+            stalker.chained = false
+            beginTell(stalker, senses, "Recover", "StalkerRecover", Tuning.recover, now)
+        end
+    elseif stalker.phase == "Swipe" then
+        stalker.chained = false
         beginTell(stalker, senses, "Recover", "StalkerRecover", Tuning.recover, now)
     elseif stalker.phase == "Lunge" then
         stalker.phase = "Lunging"
         stalker.phaseEndsAt = now + Tuning.Lunge.duration
-        stalker.sweepFrom = pose.position
+        stalker.sweepFrom, stalker.lungeMet = pose.position, {}
         senses.body.lunge(stalker.id, stalker.aim, Tuning.Lunge.distance, Tuning.Lunge.duration)
     elseif stalker.phase == "Lunging" then
         senses.body.halt(stalker.id)
@@ -170,18 +232,25 @@ end
 local function step(stalker: Stalker, senses: Senses, pose: Pose, now: number)
     -- Hunting has no end time of its own, so it is due on every step.
     local isDue = now >= stalker.phaseEndsAt
-    local damage: number? = nil
-    if stalker.phase == "Lunging" and lungeHits(stalker, senses.target, pose.position) then
-        damage = Tuning.Lunge.damage
-    elseif stalker.phase == "Swipe" and isDue and swipeHits(stalker, senses.target, pose.position) then
-        damage = Tuning.Swipe.damage
+    local hits: { Reach.Person } = {}
+    local damage = if stalker.phase == "Lunging" then Tuning.Lunge.damage else Tuning.Swipe.damage
+    local from = stalker.sweepFrom
+    if (stalker.phase == "Lunging" and from) or (stalker.phase == "Swipe" and isDue) then
+        for _, one in Reach.everybody(senses) do
+            if if stalker.phase == "Swipe" then swipeHits(stalker, one, pose.position) else lungeHits(stalker, one, from :: vector, pose.position) then
+                table.insert(hits, one)
+            end
+        end
+    end
+    if stalker.phase == "Lunging" and from then
+        stalker.sweepFrom = pose.position
     end
     if isDue then
         advance(stalker, senses, pose, now)
     end
     -- Last, because a hit can end the encounter and remove this Stalker.
-    if damage then
-        senses.hit(stalker.id, damage)
+    for _, one in hits do
+        senses.hit(stalker.id, damage, true, one.who)
     end
 end
 

@@ -1,30 +1,18 @@
 --!strict
--- How bodies move on the player's own screen. Angles in degrees, distances in studs, no Roblox instances.
+-- How the player's body moves on the player's own screen. Angles in degrees, distances in studs, no Roblox instances.
 -- The server's poses, tells and timing stay in charge: these tests fail when an animation would hide or bend one.
 local PlayerMotion = require("../src/client/Effects/PlayerMotion") :: any
 local CombatPose = require("../src/client/Effects/CombatPose") :: any
 local LockedSkillPose = require("../src/client/Effects/LockedSkillPose") :: any
 local PowerFlourish = require("../src/client/Effects/PowerFlourish") :: any
-local StalkerMotion = require("../src/client/Effects/StalkerMotion") :: any
 local DefeatMotion = require("../src/client/Effects/DefeatMotion") :: any
+local FinishMotion = require("../src/client/Effects/FinishMotion") :: any
+local PlayerClips = require("../src/client/Effects/PlayerClips") :: any
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
-local StalkerPose = require("../src/server/Enemies/StalkerPose") :: any
-local EnemyTuning = require("../src/server/Enemies/Tuning") :: any
 local CombatTiming = require("../src/client/Combat/Timing") :: any
 local Config = require("../src/shared/Config") :: any
 
 local FRAME = 1 / 60
-local SPEED = EnemyTuning.HollowStalker.moveSpeed
-local STALKER_PARTS = {
-    "pitch", "roll", "yaw", "drop", "head", "headYaw", "headRoll",
-    "leftArm", "rightArm", "leftArmYaw", "rightArmYaw", "leftArmRoll", "rightArmRoll",
-    "leftLeg", "rightLeg",
-}
-local MOTION_KEYS = {
-    "pitch", "roll", "yaw", "drop", "rise", "head", "headYaw", "headRoll",
-    "leftArm", "rightArm", "leftArmYaw", "rightArmYaw", "leftArmRoll", "rightArmRoll",
-    "leftLeg", "rightLeg", "dim",
-}
 
 local failures: { string } = {}
 local count = 0
@@ -43,318 +31,6 @@ end
 local function near(actual: number, expected: number, tolerance: number, label: string)
     check(math.abs(actual - expected) <= tolerance, `{label}: expected {expected} within {tolerance}, got {actual}`)
 end
-
-local function copyMotion(frame: any): any
-    local copy = {}
-    for _, key in MOTION_KEYS do
-        copy[key] = frame[key]
-    end
-    return copy
-end
-
--- Plays frames and returns every one of them. Each frame is copied, because StalkerMotion reuses its motion table.
-local function play(state: any, seconds: number, input: any): { any }
-    local frames: { any } = {}
-    for _ = 1, math.round(seconds / FRAME) do
-        local full = { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false }
-        for key, value in input do
-            (full :: any)[key] = value
-        end
-        table.insert(frames, copyMotion(StalkerMotion.step(state, full)))
-    end
-    return frames
-end
-local function range(frames: { any }, key: string): number
-    local low: number, high: number = math.huge, -math.huge
-    for _, frame in frames do
-        low, high = math.min(low, frame[key]) :: number, math.max(high, frame[key]) :: number
-    end
-    return high - low
-end
-local function peak(frames: { any }, key: string): number
-    local most = 0
-    for _, frame in frames do
-        most = math.max(most, math.abs(frame[key]))
-    end
-    return most
-end
-
-test("a Stalker that stands still breathes and keeps its feet planted", function()
-    local frames = play(StalkerMotion.new(1), 6, {})
-    check(range(frames, "pitch") > 0.5 and range(frames, "pitch") < 6, `breathing moved {range(frames, "pitch")} degrees`)
-    check(frames[#frames].head < -5, "the head hangs low")
-    check(peak(frames, "leftLeg") == 0 and peak(frames, "rightLeg") == 0, "the legs stay still")
-    check(range(frames, "dim") > 0.05, "the chest light breathes")
-end)
-
-test("a chasing Stalker swings its legs in turn, with a long uneven stride", function()
-    local state = StalkerMotion.new(1)
-    play(state, 1, { speed = SPEED })
-    local frames = play(state, 3, { speed = SPEED })
-    check(range(frames, "leftLeg") > 40 and range(frames, "rightLeg") > 40, "both legs take long steps")
-    check(math.abs(range(frames, "leftLeg") - range(frames, "rightLeg")) > 4, "the stride is uneven")
-    for index, frame in frames do
-        check(frame.leftLeg * frame.rightLeg <= 1e-6, `legs swing the same way in frame {index}`)
-        check(frame.leftArm * frame.leftLeg <= 1e-6, `an arm swings with its own leg in frame {index}`)
-    end
-    check(frames[#frames].head > -3, "the head is up")
-end)
-
-test("steps follow the distance covered, so feet do not skate at another speed or frame rate", function()
-    local function crossings(speed: number, frame: number): number
-        local state = StalkerMotion.new(1)
-        local total, last = 0, 0
-        for _ = 1, math.round(280 / speed / frame) do
-            local pose = StalkerMotion.step(state, {
-                deltaTime = frame, speed = speed, pose = "Idle", age = 100, reduced = false,
-            })
-            if last * pose.leftLeg < 0 then
-                total += 1
-            end
-            last = pose.leftLeg
-        end
-        return total
-    end
-    local steps = crossings(SPEED, FRAME)
-    check(steps >= 40 and steps <= 80, `{steps} steps in 280 studs`)
-    near(crossings(SPEED / 2, FRAME), steps, 2, "steps at half speed")
-    near(crossings(SPEED, 1 / 30), steps, 2, "steps at 30 frames a second")
-end)
-
-test("a tell shows exactly the server's pose, from well before it lands", function()
-    for _, tell in { "StalkerSwipe", "StalkerLunge" } do
-        for _, reduced in { false, true } do
-            local state = StalkerMotion.new(1)
-            play(state, 1, { speed = SPEED, reduced = reduced })
-            local settled = StalkerPose[tell].blend
-            play(state, settled, { pose = tell, reduced = reduced })
-            for _, frame in play(state, 0.6, { pose = tell, speed = 50, reduced = reduced }) do
-                for _, part in STALKER_PARTS do
-                    near(frame[part], 0, 1e-6, `{tell} {part}`)
-                end
-                near(frame.dim, 0, 1e-6, `{tell} chest light`)
-            end
-        end
-    end
-end)
-
-test("arms follow through after a swipe, then the Stalker slowly stands up", function()
-    local state = StalkerMotion.new(1)
-    play(state, 0.55, { pose = "StalkerSwipe" })
-    local frames = play(state, EnemyTuning.HollowStalker.recover, { pose = "StalkerRecover" })
-    check(peak({ table.unpack(frames, 1, 12) }, "yaw") > 10, "the body turns through the swipe")
-    check(frames[#frames].pitch > frames[8].pitch + 5, "it is standing up by the end")
-    for _, frame in frames do
-        local lean = StalkerPose.StalkerRecover.lean + frame.pitch
-        check(lean <= -20, `the opening must stay readable, but it leaned {lean}`)
-    end
-end)
-
-test("a swipe recover is a cross-body claw slash, distinct from a lunge slam", function()
-    local swipeState, lungeState = StalkerMotion.new(1), StalkerMotion.new(1)
-    play(swipeState, 0.55, { pose = "StalkerSwipe" })
-    play(lungeState, 0.8, { pose = "StalkerLunge" })
-    local swipe = play(swipeState, EnemyTuning.HollowStalker.recover, { pose = "StalkerRecover" })
-    local lunge = play(lungeState, EnemyTuning.HollowStalker.recover, { pose = "StalkerRecover" })
-    check(peak(swipe, "yaw") > 28, `swipe yaw of {peak(swipe, "yaw")}`)
-    check(peak(lunge, "yaw") < 10, `lunge yaw of {peak(lunge, "yaw")} should stay small`)
-    check(peak(swipe, "rightArmYaw") > 35, "the right claw cuts across")
-    check(peak(swipe, "leftArmYaw") > 12, "the left arm counters")
-    check(swipe[8].rightArmYaw * swipe[8].leftArmYaw < 0, "the arms yaw opposite ways")
-    check(peak(swipe, "headYaw") > 10, "the head tracks the slash")
-    check(range(swipe, "leftLeg") > 8 and range(swipe, "rightLeg") > 8, "the feet plant through the slash")
-    local deepest = 0
-    for _, frame in lunge do
-        deepest = math.min(deepest, frame.pitch)
-    end
-    check(deepest < -16, `lunge slammed to {deepest}`)
-    check(peak(lunge, "drop") > 0.4, "the lunge drops its weight")
-    check(peak(lunge, "leftArm") > 20 and peak(lunge, "rightArm") > 20, "both arms rake")
-    check(lunge[8].leftArmYaw * lunge[8].rightArmYaw < 0, "the lunge arms spread")
-    check(peak(swipe, "yaw") > peak(lunge, "yaw") + 18, "swipe and lunge stay visually distinct")
-    check(math.abs(deepest) > peak(swipe, "pitch") + 4, "the lunge pitches farther than the swipe")
-end)
-
-test("a tell stays the server pose, with no leftover slash or slam", function()
-    for _, tell in { "StalkerSwipe", "StalkerLunge" } do
-        local state = StalkerMotion.new(1)
-        play(state, 1, { speed = SPEED })
-        play(state, StalkerPose[tell].blend, { pose = tell })
-        for _, frame in play(state, 0.5, { pose = tell, speed = 40 }) do
-            for _, part in STALKER_PARTS do
-                near(frame[part], 0, 1e-6, `{tell} leftover {part}`)
-            end
-        end
-    end
-end)
-
-test("reduced motion halves the swipe and lunge follow-through", function()
-    local function recover(tell: string, reduced: boolean): { any }
-        local state = StalkerMotion.new(1)
-        play(state, 0.6, { pose = tell, reduced = reduced })
-        return play(state, EnemyTuning.HollowStalker.recover, { pose = "StalkerRecover", reduced = reduced })
-    end
-    local swipe, swipeSoft = recover("StalkerSwipe", false), recover("StalkerSwipe", true)
-    local lunge, lungeSoft = recover("StalkerLunge", false), recover("StalkerLunge", true)
-    near(peak(swipeSoft, "yaw"), peak(swipe, "yaw") / 2, 0.6, "reduced swipe yaw")
-    near(peak(swipeSoft, "rightArmYaw"), peak(swipe, "rightArmYaw") / 2, 0.6, "reduced swipe claw")
-    near(peak(lungeSoft, "drop"), peak(lunge, "drop") / 2, 0.05, "reduced lunge drop")
-    check(peak(swipeSoft, "yaw") > 10, "reduced swipe is still readable")
-end)
-
-test("a recover interrupted by stagger or a new tell never snaps", function()
-    local state = StalkerMotion.new(1)
-    play(state, 0.55, { pose = "StalkerSwipe" })
-    local frames = play(state, 0.08, { pose = "StalkerRecover" })
-    for _, frame in play(state, 0.3, { pose = "Stagger" }) do
-        table.insert(frames, frame)
-    end
-    play(state, 0.8, { pose = "StalkerLunge" })
-    for _, frame in play(state, 0.08, { pose = "StalkerRecover" }) do
-        table.insert(frames, frame)
-    end
-    for _, frame in play(state, 0.3, { pose = "StalkerSwipe" }) do
-        table.insert(frames, frame)
-    end
-    for index = 2, #frames do
-        for _, part in STALKER_PARTS do
-            local change = math.abs(frames[index][part] - frames[index - 1][part])
-            check(change <= 14, `{part} jumped {change} at interrupt frame {index}`)
-        end
-    end
-end)
-
-test("StalkerMotion reuses its motion table and a new actor starts clean", function()
-    local state = StalkerMotion.new(1)
-    local first = StalkerMotion.step(state, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
-    local second = StalkerMotion.step(state, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
-    check(first == second, "step reuses the same motion table")
-    play(state, 0.55, { pose = "StalkerSwipe" })
-    play(state, 0.2, { pose = "StalkerRecover" })
-    check(state.recover > 0 and state.attack == "StalkerSwipe", "recover remembers the swipe")
-    local fresh = StalkerMotion.new(2)
-    check(fresh.recover == 0 and fresh.stagger == 0 and fresh.attack == "" and fresh.pose == "Idle", "new actor is idle")
-    local other = StalkerMotion.step(fresh, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 100, reduced = false })
-    check(other ~= first, "a new actor has its own motion table")
-    near(other.yaw, 0, 8, "a new actor is not mid-slash")
-    local fallen = StalkerMotion.collapse(0.5)
-    local again = StalkerMotion.collapse(1)
-    check(fallen == again, "collapse reuses its motion table")
-end)
-
-test("a parried Stalker hitches once and then holds a swaying stagger", function()
-    local state = StalkerMotion.new(1)
-    play(state, 0.55, { pose = "StalkerSwipe" })
-    local frames = play(state, 0.8, { pose = "Stagger" })
-    local early = peak({ table.unpack(frames, 1, 15) }, "roll")
-    local late = peak({ table.unpack(frames, 31) }, "roll")
-    check(early > 6, `hitch of {early} degrees`)
-    check(late > 0.3 and late < early / 2, `held sway of {late} degrees`)
-    check(peak(frames, "leftLeg") == 0 and peak(frames, "rightLeg") == 0, "the wide feet stay planted")
-end)
-
-test("a hit jolts the Stalker for a moment and never bends a tell", function()
-    for _, tell in { "StalkerSwipe", "StalkerLunge" } do
-        local hit, quiet = StalkerMotion.new(1), StalkerMotion.new(1)
-        play(hit, 1, { speed = SPEED })
-        play(quiet, 1, { speed = SPEED })
-        StalkerMotion.flinch(hit)
-        local hitOpen = play(hit, 0.1, { pose = tell, speed = SPEED })
-        local quietOpen = play(quiet, 0.1, { pose = tell, speed = SPEED })
-        for index, frame in hitOpen do
-            near(frame.pitch, quietOpen[index].pitch, 1e-6, `{tell} opening pitch after a hit`)
-        end
-        play(hit, 0.3, { pose = tell })
-        local inTell = play(hit, 0.4, { pose = tell })
-        for _, frame in inTell do
-            for _, part in STALKER_PARTS do
-                near(frame[part], 0, 1e-6, `{tell} {part} during a hit`)
-            end
-            near(frame.dim, 0, 1e-6, `{tell} chest light during a hit`)
-        end
-    end
-
-    local calm = StalkerMotion.new(1)
-    local before = play(calm, 1, {})
-    StalkerMotion.flinch(calm)
-    local jolt = play(calm, 0.1, {})
-    check(peak(jolt, "pitch") > 8 + peak(before, "pitch"), "a clear jolt outside a tell")
-    play(calm, 0.4, {})
-    local after = play(calm, 1, {})
-    check(peak(after, "pitch") < 4, "the jolt ends")
-end)
-
-test("reduced motion halves a Stalker hit flinch", function()
-    local open, gentle = StalkerMotion.new(1), StalkerMotion.new(1)
-    play(open, 1, {})
-    play(gentle, 1, { reduced = true })
-    StalkerMotion.flinch(open)
-    StalkerMotion.flinch(gentle)
-    local full = peak(play(open, 0.1, {}), "pitch")
-    local half = peak(play(gentle, 0.1, { reduced = true }), "pitch")
-    check(full > 8, `full flinch of {full}`)
-    check(half < full * 0.7 and half > full * 0.3, `reduced flinch of {half} against {full}`)
-end)
-
-test("a new Stalker rises out of the floor and is up before it can attack", function()
-    local state = StalkerMotion.new(1)
-    local function riseAt(age: number, pose: string): number
-        return StalkerMotion.step(state, { deltaTime = FRAME, speed = 0, pose = pose, age = age, reduced = false }).rise
-    end
-    check(riseAt(0, "Idle") < -2, "starts below the floor")
-    check(riseAt(0.2, "Idle") > riseAt(0.1, "Idle"), "comes up")
-    near(riseAt(EnemyTuning.HollowStalker.idle.min, "Idle"), 0, 1e-6, "up by the earliest tell")
-    near(riseAt(0.1, "StalkerSwipe"), 0, 1e-6, "a tell is never shown from under the floor")
-end)
-
-test("a dead Stalker folds forward and sinks", function()
-    local start = copyMotion(StalkerMotion.collapse(0))
-    local middle = copyMotion(StalkerMotion.collapse(0.5))
-    local finish = copyMotion(StalkerMotion.collapse(1))
-    for _, part in STALKER_PARTS do
-        near(start[part], 0, 1e-6, `start {part}`)
-    end
-    check(finish.pitch < middle.pitch and middle.pitch < -5, "folds forward")
-    check(finish.drop > middle.drop and finish.drop > 1 and finish.drop < 2.5, "sinks without falling through the floor")
-end)
-
-test("Stalkers do not move in step with each other", function()
-    local one = play(StalkerMotion.new(1), 1, { speed = SPEED })
-    local two = play(StalkerMotion.new(2), 1, { speed = SPEED })
-    local apart = 0
-    for index, frame in one do
-        apart = math.max(apart, math.abs(frame.leftLeg - two[index].leftLeg))
-    end
-    check(apart > 5, `only {apart} degrees apart`)
-end)
-
-test("reduced motion keeps the walk and drops the swaying and shaking", function()
-    local state = StalkerMotion.new(1)
-    local walk = play(state, 2, { speed = SPEED, reduced = true })
-    check(range(walk, "leftLeg") > 40, "still walks")
-    check(peak(walk, "roll") == 0, "no sway")
-    check(peak(play(state, 0.8, { pose = "Stagger", reduced = true }), "roll") == 0, "no hitch")
-end)
-
-test("no Stalker motion jumps between two frames", function()
-    local state = StalkerMotion.new(3)
-    local frames: { any } = {}
-    for _, part in {
-        { 0.8, "Idle", 0 }, { 1, "Idle", SPEED }, { 0.55, "StalkerSwipe", 0 }, { 0.45, "StalkerRecover", 0 }, { 0.7, "Idle", SPEED },
-        { 0.8, "StalkerLunge", 0 }, { 0.28, "StalkerLunge", 50 }, { 0.45, "StalkerRecover", 0 }, { 0.3, "StalkerSwipe", 0 },
-        { 0.8, "Stagger", 0 }, { 1, "Idle", SPEED },
-    } :: { { any } } do
-        for _, frame in play(state, part[1], { pose = part[2], speed = part[3] }) do
-            table.insert(frames, frame)
-        end
-    end
-    for index = 2, #frames do
-        for _, part in STALKER_PARTS do
-            local change = math.abs(frames[index][part] - frames[index - 1][part])
-            check(change <= 14, `{part} jumped {change} at frame {index}`)
-        end
-    end
-end)
 
 -- Player
 local function copyPoseEarly(pose: any): any
@@ -826,6 +502,307 @@ test("reduced motion keeps floor and checkpoint readable with smaller angles", f
     check(low > 40 and low < high, `reduced checkpoint arms of {low} against {high}`)
 end)
 
+-- Whole-body moves: the stagger of a defeat, the legs of a floor clear and the win that ends a run.
+local FALLS = { "Back", "Front", "Left", "Right" }
+
+local function limits(pose: any, label: string)
+    for _, side in { "Left", "Right" } do
+        check(pose[side .. "Knee"].pitch <= 0.01, `{label}: {side} knee bends forward {pose[side .. "Knee"].pitch}`)
+        check(pose[side .. "Knee"].pitch >= -135, `{label}: {side} knee folds too far`)
+        check(pose[side .. "Elbow"].pitch >= -0.01, `{label}: {side} elbow bends backward {pose[side .. "Elbow"].pitch}`)
+    end
+end
+
+local function copyBody(pose: any): any
+    local copy: { [string]: any } = {}
+    for name, joint in pose do
+        copy[name] = { pitch = joint.pitch, yaw = joint.yaw, roll = joint.roll }
+    end
+    return copy
+end
+
+local function bodyDistance(a: any, b: any): number
+    local total = 0
+    for name, joint in a do
+        for _, axis in PLAYER_AXES do
+            total += math.abs(joint[axis] - b[name][axis])
+        end
+    end
+    return total
+end
+
+-- How deep the lowest foot or knee is under the hip, in parts of the hip height. Worked out here on its own.
+local function lowest(pose: any): number
+    local deepest = 0
+    for _, side in { "Left", "Right" } do
+        local thigh = math.rad(pose.Root.pitch + pose[side .. "Hip"].pitch)
+        local shin = thigh + math.rad(pose[side .. "Knee"].pitch)
+        local knee = 0.42 * math.cos(thigh)
+        deepest = math.max(deepest, knee + 0.08, knee + 0.42 * math.cos(shin) + 0.16)
+    end
+    return deepest
+end
+
+test("every whole-body move bends like a body, stays on the floor and never snaps", function()
+    for _, name in { "Back", "Front", "Left", "Right", "Victory", "Calm" } do
+        local pose, previous = PlayerClips.new(), nil
+        local seconds = PlayerClips.seconds(name)
+        for frame = 0, math.ceil(seconds / FRAME) + 5 do
+            local drop = PlayerClips.sample(pose, name, frame * FRAME)
+            limits(pose, `{name} at {frame * FRAME}`)
+            near(lowest(pose) + drop, 1, 1e-6, `{name} at {frame * FRAME} leaves the floor`)
+            if frame == 0 then
+                check(bodyDistance(pose, PlayerClips.new()) < 1e-6, `{name} starts from the normal pose`)
+            end
+            if previous then
+                for joint, now in pose do
+                    for _, axis in PLAYER_AXES do
+                        local step = math.abs(now[axis] - previous[joint][axis])
+                        -- A killing blow may be sharp. A celebration may not.
+                        check(step <= (if name == "Victory" or name == "Calm" then 14 else 34), `{name} {joint} {axis} jumps {step}`)
+                    end
+                end
+            end
+            previous = copyBody(pose)
+        end
+    end
+end)
+
+test("a foot lies flat under a standing leg and its toes point back under a kneeling one", function()
+    local pose = PlayerClips.new()
+    pose.RightHip.pitch, pose.RightKnee.pitch = 20, -40
+    PlayerClips.plant(pose)
+    near(pose.RightAnkle.pitch, 20, 1e-6, "the sole stays level")
+    pose.RightHip.pitch, pose.RightKnee.pitch = 0, -92
+    PlayerClips.plant(pose)
+    check(pose.RightAnkle.pitch < -30, `the toes point into the floor: {pose.RightAnkle.pitch}`)
+end)
+
+test("the four ways to fall look different and follow the blow", function()
+    local mid: { [string]: any }, last: { [string]: any } = {}, {}
+    for _, name in FALLS do
+        local pose = PlayerClips.new()
+        PlayerClips.sample(pose, name, DefeatMotion.STAGGER * 0.35)
+        mid[name] = copyBody(pose)
+        local drop = PlayerClips.sample(pose, name, DefeatMotion.STAGGER)
+        last[name] = copyBody(pose)
+        check(drop > 0.2, `{name} does not give way at the knees: {drop}`)
+        near(PlayerClips.seconds(name), DefeatMotion.STAGGER, 1e-9, `{name} fills the stagger`)
+    end
+    for i, a in FALLS do
+        for j = i + 1, #FALLS do
+            local b = FALLS[j]
+            check(bodyDistance(mid[a], mid[b]) > 120, `{a} and {b} look alike in the middle`)
+            check(bodyDistance(last[a], last[b]) > 90, `{a} and {b} look alike at the end`)
+        end
+    end
+    check(last.Back.Waist.pitch > 10 and last.Front.Waist.pitch < -10, "a blow from the front bends back, one from behind bends forward")
+    check(mid.Right.Waist.roll < -10 and mid.Left.Waist.roll > 10, "a blow from the side tips the body away from it")
+
+    -- Looking along -Z. The first two numbers are where the blow pushes the body.
+    check(PlayerClips.fall(0, 1, 0, -1) == "Back", "pushed backwards")
+    check(PlayerClips.fall(0, -1, 0, -1) == "Front", "pushed forwards")
+    check(PlayerClips.fall(1, 0, 0, -1) == "Right", "pushed to the right")
+    check(PlayerClips.fall(-1, 0, 0, -1) == "Left", "pushed to the left")
+    check(PlayerClips.fall(0, 1, 1, 0) == "Right", "the side counts from where the body looks")
+    check(PlayerClips.fall(0, 0, 0, -1) == "Back", "an unknown blow falls backwards")
+end)
+
+-- Joshua, 2026-12-29: "Make the final death animation look like the final kill animation".
+test("a defeat is timed like the final kill: held, a stagger in slow motion, then limp at full speed", function()
+    local order: { string }, limpAt, before = {}, 0, -1
+    for frame = 0, math.ceil(TowerTuning.defeatDelay / FRAME) do
+        local age = frame * FRAME
+        local stage, clock = DefeatMotion.fall(age, false)
+        if order[#order] ~= stage then
+            table.insert(order, stage)
+            limpAt = if stage == "Limp" then age else limpAt
+        end
+        near(clock, FinishMotion.sample(age, false).clock, 1e-9, "one clock for the light and the body")
+        check(clock >= before, "time runs back")
+        before = clock
+    end
+    check(table.concat(order, " ") == "Hold Stagger Limp", table.concat(order, " "))
+    check(limpAt > FinishMotion.SLOW, `limp in the middle of the slow motion, at {limpAt}`)
+    check(FinishMotion.sample(limpAt, false).speed == 1, "the limp body falls at its own speed")
+    check(TowerTuning.defeatDelay - limpAt >= 0.9, `only {TowerTuning.defeatDelay - limpAt} s to land`)
+    check(DefeatMotion.STAGGER >= 0.3 and DefeatMotion.STAGGER <= 0.5, `staggers for {DefeatMotion.STAGGER}`)
+    local last = math.huge
+    for frame = 0, math.ceil(DefeatMotion.STAGGER / FRAME) do
+        local slide = DefeatMotion.slide(frame * FRAME)
+        check(slide <= last and slide > 0 and slide <= 1, "the stagger only slows down")
+        last = slide
+    end
+end)
+
+test("the win that ends a run kneels, rises, lifts a fist and stands, before the way home", function()
+    local pose = PlayerClips.new()
+    local deepest, deepestAt, highest, highestAt, drop = 0, 0, 0, 0, 0
+    local seconds = PlayerClips.seconds("Victory")
+    for frame = 0, math.ceil(seconds / FRAME) do
+        local age = frame * FRAME
+        drop = PlayerClips.sample(pose, "Victory", age)
+        if drop > deepest then
+            deepest, deepestAt = drop, age
+        end
+        if pose.RightShoulder.pitch > highest then
+            highest, highestAt = pose.RightShoulder.pitch, age
+        end
+    end
+    check(deepest > 0.38, `only sinks {deepest}`)
+    -- The win starts frozen with the final kill and runs on its clock.
+    local slow = FinishMotion.sample(FinishMotion.SLOW, false).clock
+    check(deepestAt > slow, "the kneel comes after the slow motion of the final kill")
+    check(highest > 150, `the fist only reaches {highest}`)
+    check(highestAt > deepestAt + 0.8, "the fist comes after the kneel")
+    check(drop < 0.04, `ends {drop} too low`)
+    check(seconds <= TowerTuning.victoryDelay - 1, `lasts {seconds}`)
+    check(pose.RightShoulder.pitch < 60, "the arm comes down again")
+
+    local calm = PlayerClips.new()
+    for frame = 0, 120 do
+        check(PlayerClips.sample(calm, "Calm", frame * FRAME) < 0.06, "reduced motion does not kneel")
+        check(calm.RightShoulder.pitch < 60, "reduced motion does not throw the arm up")
+    end
+end)
+
+local function winSnapshot(floor: number, phase: string, goesHome: boolean): any
+    return { version = 1, runId = "run-win", floor = floor, phase = phase, returnsAt = if goesHome then 100 else nil, enemies = {} }
+end
+
+local function won(floor: number, goesHome: boolean): any
+    local state = PlayerMotion.new()
+    PlayerMotion.watchRun(state, winSnapshot(floor, "Combat", false))
+    PlayerMotion.watchRun(state, winSnapshot(floor, "Cleared", goesHome))
+    return state
+end
+
+-- Plays `seconds` and returns the last limbs and drop, copied.
+local function live(state: any, seconds: number, input: any): (any, number)
+    local limbs, drop = nil, 0
+    for _ = 1, math.round(seconds / FRAME) do
+        local full = { deltaTime = FRAME, forward = 0, side = 0, fighting = false, reduced = false }
+        for key, value in input do
+            (full :: any)[key] = value
+        end
+        local _
+        _, limbs, drop = PlayerMotion.step(state, full)
+    end
+    return if limbs then copyBody(limbs) else nil, drop
+end
+
+test("the opening begins on both knees, gets up like a body and ends on its feet", function()
+    local pose, previous = PlayerClips.new(), nil
+    local seconds = PlayerClips.seconds("Arise")
+    local before = 1
+    for frame = 0, math.ceil(seconds / FRAME) + 5 do
+        local age = frame * FRAME
+        local drop = PlayerClips.sample(pose, "Arise", age)
+        limits(pose, `Arise at {age}`)
+        near(lowest(pose) + drop, 1, 1e-6, `Arise at {age} leaves the floor`)
+        if frame == 0 then
+            check(drop > 0.35 and pose.LeftKnee.pitch < -80 and pose.RightKnee.pitch < -80, "starts on both knees")
+            check(pose.Neck.pitch < -15, "the head hangs")
+        end
+        if previous then
+            for joint, now in pose do
+                for _, axis in PLAYER_AXES do
+                    local step = math.abs(now[axis] - previous[joint][axis])
+                    check(step <= 8, `Arise {joint} {axis} jumps {step}`)
+                end
+            end
+            check(drop - before < 0.02, `sinks again at {age}`)
+        end
+        previous, before = copyBody(pose), drop
+    end
+    check(before < 0.04, `ends {before} too low`)
+end)
+
+test("the opening pose only starts on a living body at home, and fades when it is told to stop", function()
+    local state = PlayerMotion.new()
+    check(PlayerMotion.arise(state), "starts at home")
+    local limbs, drop = live(state, FRAME * 2, {})
+    check(limbs ~= nil and drop > 0.35, "is on its knees at once")
+    PlayerMotion.settle(state)
+    local _, partly = live(state, 0.1, {})
+    check(partly > 0.02 and partly < 0.35, `does not snap up, {partly}`)
+    limbs = live(state, 0.5, {})
+    check(limbs == nil and PlayerMotion.cueKind(state) == "None", "lets go")
+
+    local fighting = PlayerMotion.new()
+    PlayerMotion.watchRun(fighting, winSnapshot(1, "Combat", false))
+    check(not PlayerMotion.arise(fighting), "not in a fight")
+    local dead = PlayerMotion.new()
+    PlayerMotion.noteDead(dead, true)
+    check(not PlayerMotion.arise(dead), "not on a dead body")
+
+    local calm = PlayerMotion.new()
+    PlayerMotion.arise(calm)
+    local _, low = live(calm, 0.5, { reduced = true })
+    check(low < 0.06, "reduced motion stands")
+    -- Stopping something else does nothing.
+    local win = won(5, true)
+    PlayerMotion.settle(win)
+    live(win, 0.5, {})
+    check(PlayerMotion.cueKind(win) == "Victory", "a win is left alone")
+end)
+
+test("only the win that ends a run uses the long move, and a floor clear now uses the legs", function()
+    check(PlayerMotion.cueKind(won(5, true)) == "Victory", "the last floor plays the long win")
+    check(PlayerMotion.cueKind(won(1, true)) == "Victory", "so does Floor 1 while it is the last floor")
+    check(PlayerMotion.cueKind(won(3, false)) == "Floor", "a floor with a gate keeps the short one")
+    check(PlayerMotion.cueKind(won(25, true)) == "Checkpoint", "a checkpoint keeps its own")
+
+    local limbs, drop = live(won(3, false), PlayerMotion.FLOOR_BRACE, {})
+    check(limbs ~= nil and limbs.LeftKnee.pitch < -25, "the knees take the weight in the brace")
+    check(drop > 0.04, `the body sinks only {drop}`)
+    limbs, drop = live(won(3, false), PlayerMotion.FLOOR_BRACE + PlayerMotion.FLOOR_SURGE, {})
+    check(limbs.LeftKnee.pitch > -14 and drop < 0.05, "the legs drive up in the surge")
+    local kneel, low = live(won(5, true), 0.9, {})
+    check(low > 0.35 and kneel.RightKnee.pitch < -60, "the long win kneels")
+    local _, calm = live(won(5, true), 0.9, { reduced = true })
+    check(calm < 0.06, "reduced motion stays on its feet")
+end)
+
+test("walking or jumping lets go of a win smoothly, and it does not come back", function()
+    for _, input in { { forward = 1 }, { side = -1 }, { airborne = true } } do
+        local state = won(5, true)
+        local _, before = live(state, 0.9, {})
+        local previous = before
+        for _ = 1, 30 do
+            local _, now = live(state, FRAME, input)
+            check(math.abs(now - previous) < 0.08, `jumps from {previous} to {now}`)
+            previous = now
+        end
+        check(PlayerMotion.cueKind(state) == "None", "still posing half a second later")
+        local limbs = live(state, 0.5, {})
+        check(limbs == nil, "the pose came back after walking")
+    end
+end)
+
+test("a player who is still running at the last blow poses when they stop, but not much later", function()
+    local state = won(5, true)
+    local _, running = live(state, 1, { forward = 1 })
+    check(running < 0.03, `kneels while running: {running}`)
+    local _, stopped = live(state, 0.9, {})
+    check(stopped > 0.35, "the win plays after a short run")
+
+    local late = won(5, true)
+    live(late, PlayerMotion.WAIT_SECONDS + 0.2, { forward = 1 })
+    check(PlayerMotion.cueKind(late) == "None", "the win waits forever")
+end)
+
+test("death and a new fight drop the limbs of a win at once", function()
+    local state = won(5, true)
+    live(state, 0.9, {})
+    local limbs = live(state, FRAME, { dead = true })
+    check(limbs == nil, "a dead body keeps kneeling")
+    local again = won(3, false)
+    live(again, 0.3, {})
+    PlayerMotion.watchRun(again, winSnapshot(4, "Combat", false))
+    check(live(again, FRAME, { fighting = true }) == nil, "the next fight starts in a win pose")
+end)
+
 test("pose and cue tables are reused every frame", function()
     local state = PlayerMotion.new()
     local input = { deltaTime = FRAME, forward = 0, side = 0, fighting = false, dodge = nil, reduced = false }
@@ -840,15 +817,6 @@ test("pose and cue tables are reused every frame", function()
     local cuePose = state.cuePose
     PlayerMotion.step(state, input)
     check(state.cuePose == cuePose, "cue sampling reuses the same table")
-end)
-
-test("Stalker death collapse is unchanged by the player sequences", function()
-    local startPose = StalkerMotion.collapse(0)
-    local startPitch, startDrop = startPose.pitch, startPose.drop
-    local finish = StalkerMotion.collapse(1)
-    near(startPitch, 0, 1e-6, "Stalker collapse still starts at rest")
-    near(startDrop, 0, 1e-6, "Stalker collapse still starts on the floor")
-    check(finish.pitch < -50 and finish.drop > 1, "Stalker still folds forward and sinks")
 end)
 
 test("each defeat is shown once, also when it is reported again to a new body", function()
@@ -866,45 +834,97 @@ test("each defeat is shown once, also when it is reported again to a new body", 
     check(PlayerMotion.watchRun(state, nil) == false, "a broken report")
 end)
 
--- Defeat: an impact frame, then a limp body
-test("the impact frame flashes white and then black before the body goes limp", function()
-    local order, last = {}, nil
-    for frame = 0, 60 do
+-- Joshua, 2026-12-29: "i still dont like the final kill frame". It cut away to a drawing. Now the fight itself stays on screen.
+test("the kill that clears the floor freezes, runs slowly and comes back to full speed", function()
+    check(FinishMotion.HOLD >= 4 / 30 - 0.02 and FinishMotion.HOLD <= 0.2, `holds for {FinishMotion.HOLD}`)
+    check(FinishMotion.SECONDS >= 1 and FinishMotion.SECONDS <= 1.6, `lasts {FinishMotion.SECONDS}`)
+    check(FinishMotion.SECONDS < TowerTuning.victoryDelay - 3, "over long before the way home")
+    local clock, last = 0, FinishMotion.sample(0, false)
+    check(last.speed == 0 and last.clock == 0, "starts frozen")
+    for frame = 1, math.ceil(FinishMotion.SECONDS / FRAME) do
+        local now = FinishMotion.sample(frame * FRAME, false)
+        check(now.speed >= last.speed - 1e-9 and now.speed <= 1, "it only gets faster")
+        clock += (now.speed + last.speed) / 2 * FRAME
+        near(now.clock, clock, 0.02, "the clock of the pieces follows the speed")
+        last = now
+    end
+    check(last.speed == 1, "ends at full speed")
+    local middle = FinishMotion.sample((FinishMotion.HOLD + FinishMotion.SLOW) / 2, false)
+    check(middle.speed > 0.05 and middle.speed < 0.35, `slow motion at {middle.speed}`)
+end)
+
+test("the world goes dark at once and comes back gently, and nothing is left at the end", function()
+    local last = FinishMotion.sample(0, false)
+    for frame = 1, math.ceil(FinishMotion.SECONDS / FRAME) do
         local age = frame * FRAME
-        local stage = DefeatMotion.stage(age, false)
-        if stage ~= last then
-            table.insert(order, stage)
-            last = stage
-        end
+        local now = FinishMotion.sample(age, false)
+        check(last.dark - now.dark < 0.12, `the light jumps at {age}`)
+        -- In like a punch, out gently.
+        check(now.zoom - last.zoom < 0.2 and last.zoom - now.zoom < 0.06, `the view jumps at {age}`)
+        last = now
     end
-    check(table.concat(order, " ") == "White Black Limp", table.concat(order, " "))
-    -- Long enough to see at 30 frames a second, short enough to feel like a hit and leave time to fall.
-    check(DefeatMotion.IMPACT >= 4 / 30 and DefeatMotion.IMPACT <= 0.25, `lasts {DefeatMotion.IMPACT}`)
-    check(DefeatMotion.IMPACT < TowerTuning.defeatDelay - 1.5, "over a second and a half left to fall")
+    check(FinishMotion.sample(FinishMotion.HOLD, false).dark == 1, "dark while it holds")
+    check(FinishMotion.sample(FinishMotion.SLOW, false).dark == 1, "and through the slow motion")
+    for _, age in { FinishMotion.SECONDS, 60 } do
+        local over = FinishMotion.sample(age, false)
+        check(over.dark == 0 and over.zoom == 0 and over.slash == 0 and over.speed == 1, `something is left after {age}`)
+    end
 end)
 
-test("the kill that clears the floor holds its frame longer than a defeat", function()
-    local finish = DefeatMotion.FINISH
-    check(finish >= DefeatMotion.IMPACT * 1.5 and finish <= 0.4, `lasts {finish}`)
-    local order, last = {}, nil
-    for frame = 0, 60 do
-        local stage = DefeatMotion.stage(frame * FRAME, false, finish)
-        if stage ~= last then
-            table.insert(order, stage)
-            last = stage
+test("one slash crosses the screen while everything holds, and is gone before the color returns", function()
+    check(FinishMotion.sample(0, false).reach < 0.5, "it has to grow to be seen moving")
+    local held = FinishMotion.sample(FinishMotion.HOLD, false)
+    check(held.reach == 1 and held.slash > 0.9, "all the way across at the end of the hold")
+    local seen, flashes = false, 0
+    for frame = 0, 120 do
+        local isBright = FinishMotion.sample(frame * FRAME, false).slash > 0.5
+        if isBright and not seen then
+            flashes += 1
         end
+        seen = isBright
     end
-    check(table.concat(order, " ") == "White Black Limp", table.concat(order, " "))
-    check(DefeatMotion.stage(finish - 0.01, false, finish) == "Black", "still on screen just before the end")
-    check(DefeatMotion.stage(finish, false, finish) == "Limp", "over at the end")
-    -- The white part does not grow: a longer white screen is harder on the eyes.
-    check(DefeatMotion.stage(DefeatMotion.IMPACT / 2, false, finish) == "Black", "the white part stays short")
-    check(DefeatMotion.stage(0, true, finish) == "Hold", "reduced motion still shows no flash")
+    check(flashes == 1, `{flashes} flashes`)
+    check(FinishMotion.sample(FinishMotion.SLOW, false).slash == 0, "gone before the color returns")
 end)
 
-test("reduced motion shows no flash and still holds the hit", function()
+test("the halves of the enemy part along the slash, fall and fade", function()
+    local up, down = FinishMotion.piece(0.3, 1), FinishMotion.piece(0.3, -1)
+    check(up.across > 0.5 and down.across < -0.5, "to their own sides of the slash")
+    check(FinishMotion.piece(0, 1).across == 0 and FinishMotion.piece(0, 1).fade == 0, "whole until the slash is through")
+    check(FinishMotion.piece(0.6, 1).fall > FinishMotion.piece(0.3, 1).fall, "faster and faster down")
+    local finish = FinishMotion.sample(FinishMotion.SECONDS, false).clock
+    check(FinishMotion.piece(finish, 1).fade == 1, "gone at the end")
+    local slow = FinishMotion.sample(FinishMotion.SLOW, false).clock
+    check(FinishMotion.piece(slow, 1).fade < 0.2, "still there in the slow motion")
+    check(FinishMotion.piece(slow, 1).across > 1.4, "and visibly apart")
+    -- Roblox stops drawing the glow of a part that turns see-through, so it has to be gone by then.
+    for step = 0, 100 do
+        local now = FinishMotion.piece(finish * step / 100, 1)
+        check(now.fade == 0 or now.glow == 0, "the glow is cut off")
+    end
+    check(FinishMotion.piece(slow, 1).glow > 0.6 and FinishMotion.piece(0, 1).glow == 1, "glows through the slow motion")
+    local early = FinishMotion.sample(0.3, false).clock
+    check(FinishMotion.piece(early, 1).across > 0.7, "already apart while the slash is still there")
+end)
+
+test("with reduced motion the final kill only dims the light softly", function()
+    local last = FinishMotion.sample(0, true)
+    check(last.dark == 0, "starts from the normal light")
+    local most = 0
+    for frame = 1, math.ceil(FinishMotion.SECONDS / FRAME) do
+        local now = FinishMotion.sample(frame * FRAME, true)
+        check(math.abs(now.dark - last.dark) < 0.08, "no jump in the light")
+        check(now.speed == 1 and now.zoom == 0 and now.slash == 0, "no slow motion, zoom or slash")
+        most = math.max(most, now.dark)
+        last = now
+    end
+    check(most > 0.2 and most <= 0.6, `dims to {most}`)
+    check(last.dark == 0, "and is over")
+end)
+
+test("reduced motion holds the hit and has no stagger", function()
     for frame = 0, 60 do
-        local stage = DefeatMotion.stage(frame * FRAME, true)
+        local stage = DefeatMotion.fall(frame * FRAME, true)
         check(stage == (if frame * FRAME < DefeatMotion.IMPACT then "Hold" else "Limp"), stage)
     end
 end)
@@ -1104,51 +1124,6 @@ test("reduced motion halves stun, guard-break, ready-up and attune angles and re
     near(halfAttune, fullAttune * 0.5, 1.2, "reduced attune yaw")
 end)
 
-test("a Stalker that leaves stationary idle for a hunt plays a crouch and head-snap alert", function()
-    local state = StalkerMotion.new(1)
-    play(state, 1.2, { age = 2 })
-    local frames = play(state, 0.4, { speed = SPEED, age = 2 })
-    check(peak(frames, "headYaw") > 8, `alert head snap of {peak(frames, "headYaw")}`)
-    local deepest = 0
-    local drop = 0
-    for _, frame in frames do
-        deepest = math.min(deepest, frame.pitch)
-        drop = math.max(drop, frame.drop)
-    end
-    check(deepest < -4, `alert crouch pitch of {deepest}`)
-    check(drop > 0.08, `alert crouch drop of {drop}`)
-    local later = play(state, 0.6, { speed = SPEED, age = 3 })
-    check(peak(later, "headYaw") < 3, "the alert ends once the hunt is underway")
-end)
-
-test("the Stalker alert fades out during swipe and lunge tells", function()
-    for _, tell in { "StalkerSwipe", "StalkerLunge" } do
-        local state = StalkerMotion.new(1)
-        play(state, 1, { age = 2 })
-        play(state, 0.06, { speed = SPEED, age = 2 })
-        play(state, StalkerPose[tell].blend, { pose = tell, age = 2 })
-        for _, frame in play(state, 0.4, { pose = tell, speed = SPEED, age = 2 }) do
-            for _, part in STALKER_PARTS do
-                near(frame[part], 0, 1e-6, `{tell} alert leftover {part}`)
-            end
-        end
-    end
-end)
-
-test("reduced motion halves the Stalker alert and a still Stalker never alerts", function()
-    local full, soft = StalkerMotion.new(1), StalkerMotion.new(1)
-    play(full, 1, { age = 2 })
-    play(soft, 1, { age = 2, reduced = true })
-    local loud = peak(play(full, 0.35, { speed = SPEED, age = 2 }), "headYaw")
-    local quiet = peak(play(soft, 0.35, { speed = SPEED, age = 2, reduced = true }), "headYaw")
-    near(quiet, loud / 2, 1.2, "reduced alert head snap")
-    check(quiet > 3, "reduced alert is still readable")
-
-    local still = StalkerMotion.new(1)
-    local frames = play(still, 2, { age = 2 })
-    check(peak(frames, "headYaw") < 0.2, "standing idle does not alert")
-end)
-
 test("the floor-cleared flourish never plays or persists on a dead player", function()
     local health = PlayerMotion.new()
     PlayerMotion.watchRun(health, runSnapshot("run-dead", 1, "Combat"))
@@ -1189,7 +1164,7 @@ test("the floor-cleared flourish never plays or persists on a dead player", func
     check(PlayerMotion.cueKind(stale) == "None", "a stale Cleared after a dead clear does not replay")
 end)
 
-test("new player and Stalker tables stay reused through the polish beats", function()
+test("new player tables stay reused through the polish beats", function()
     local player = PlayerMotion.new()
     local input = {
         deltaTime = FRAME, forward = 0, side = 0, fighting = true, reduced = false, stunned = true, dead = false,
@@ -1205,11 +1180,6 @@ test("new player and Stalker tables stay reused through the polish beats", funct
     PlayerMotion.watchState(player, stateSnapshot(100, { powerId = "Frost" }), true)
     PlayerMotion.step(player, { deltaTime = FRAME, forward = 0, side = 0, fighting = false, reduced = false })
     check(player.attunePose == attunePose, "attune sampling reuses the same table")
-
-    local stalker = StalkerMotion.new(4)
-    local a = StalkerMotion.step(stalker, { deltaTime = FRAME, speed = 0, pose = "Idle", age = 2, reduced = false })
-    local b = StalkerMotion.step(stalker, { deltaTime = FRAME, speed = SPEED, pose = "Idle", age = 2, reduced = false })
-    check(a == b, "the alert still writes into the reused motion table")
 end)
 
 -- Locked Skill2 / Skill3 / Ultimate poses, power-up flourishes, and unlocked-pose regression.
@@ -1516,6 +1486,25 @@ test("a power picked in the Sanctuary leaves the motion to the attune", function
     check(PowerFlourish.kindOf(state) == "None", "no surge on top of the attune")
     PowerFlourish.watchState(state, flame, false)
     check(PowerFlourish.kindOf(state) == "None", "and none when the run starts")
+end)
+
+test("the power of a Limitless run surges in the arena and leaves no trace in the lobby", function()
+    local motion, flourish = PlayerMotion.new(), PowerFlourish.new()
+    local function see(power: string?, isQuiet: boolean): (boolean, string)
+        PlayerMotion.watchState(motion, stateSnapshot(100, { powerId = power }), isQuiet)
+        PowerFlourish.watchState(flourish, { health = 100, powerId = power, isStunned = false, activeStatuses = {} }, isQuiet)
+        local isAttuning, kind = motion.attunePower ~= nil and motion.attuneAge ~= nil, PowerFlourish.kindOf(flourish)
+        playFlourish(flourish, PowerFlourish.SURGE_SECONDS + 0.3, {})
+        return isAttuning, kind
+    end
+    see("Flame", true)
+    for _, pick in { "Lightning", "Flame" } do
+        see(nil, false)
+        local _, kind = see(pick, false)
+        check(kind == pick .. "Surge", `{pick} in the arena shows {kind}`)
+        local attunes, after = see("Flame", true)
+        check(not attunes and after == "None", `back in the lobby after {pick}: {attunes} {after}`)
+    end
 end)
 
 test("empowerment follows powerId and new statuses without replaying", function()

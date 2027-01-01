@@ -7,34 +7,36 @@ local Theme = {}
 
 export type Rgb = { number }
 
+-- The look of every menu (2026-12-31): flat ink and bone, nearly square, no outlines, bevels, gradients or gloss. Size and
+-- brightness say what matters. Ember is for the one thing to press; gold is for coins and VIP only.
 local PALETTE_RGB = table.freeze({
-	obsidian = table.freeze({ 10, 9, 12 }),
-	charcoal = table.freeze({ 22, 20, 24 }),
-	slate = table.freeze({ 36, 33, 40 }),
+	obsidian = table.freeze({ 12, 10, 16 }),
+	charcoal = table.freeze({ 23, 20, 29 }),
+	slate = table.freeze({ 46, 41, 56 }),
+	lifted = table.freeze({ 68, 61, 82 }),
 	panel = table.freeze({ 18, 16, 20 }),
-	panelRaised = table.freeze({ 32, 28, 36 }),
 	gold = table.freeze({ 206, 168, 78 }),
-	ember = table.freeze({ 232, 122, 48 }),
+	ember = table.freeze({ 240, 110, 46 }),
+	emberHot = table.freeze({ 255, 146, 82 }),
 	parchment = table.freeze({ 238, 232, 220 }),
-	ivory = table.freeze({ 246, 240, 228 }),
-	muted = table.freeze({ 156, 152, 160 }),
-	crimson = table.freeze({ 168, 36, 44 }),
+	ivory = table.freeze({ 240, 234, 220 }),
+	muted = table.freeze({ 164, 158, 172 }),
+	crimson = table.freeze({ 196, 44, 48 }),
 	crimsonDeep = table.freeze({ 92, 18, 26 }),
 	crimsonSheen = table.freeze({ 214, 86, 88 }),
-	sapphire = table.freeze({ 46, 92, 172 }),
+	sapphire = table.freeze({ 62, 112, 200 }),
 	sapphireDeep = table.freeze({ 20, 44, 92 }),
 	sapphireSheen = table.freeze({ 96, 150, 214 }),
 	xp = table.freeze({ 214, 216, 220 }),
 	xpDeep = table.freeze({ 148, 152, 160 }),
 	xpSheen = table.freeze({ 246, 246, 248 }),
 	purple = table.freeze({ 135, 92, 170 }),
-	locked = table.freeze({ 86, 80, 96 }),
+	locked = table.freeze({ 34, 31, 41 }),
 	stroke = table.freeze({ 196, 200, 208 }),
 	shadow = table.freeze({ 8, 6, 10 }),
-	silver = table.freeze({ 186, 190, 198 }),
+	silver = table.freeze({ 182, 176, 190 }),
 	silverDeep = table.freeze({ 92, 96, 108 }),
 	inset = table.freeze({ 12, 11, 14 }),
-	bevel = table.freeze({ 210, 214, 220 }),
 	-- Defeat-screen tokens stay intact for DefeatScreen.luau.
 	void = table.freeze({ 12, 6, 20 }),
 	violetDeep = table.freeze({ 38, 15, 68 }),
@@ -50,45 +52,37 @@ local PALETTE_RGB = table.freeze({
 Theme.paletteRgb = PALETTE_RGB
 
 Theme.copy = table.freeze({
-	awakening = "The Sanctuary stirs...",
 	chooseFlame = "Choose Flame",
-	chooseStarter = "Choose a starter power",
 	flameSelected = "Flame bound",
-	starter = "Starter",
-	enterTower = "Enter the tower",
 	sanctuary = "Sanctuary",
 	floorClear = "Floor Cleared",
 	fallen = "You fell",
 	conquest = "Conquest",
 	returning = "Returning to Sanctuary...",
-	waitingDeadline = "Awaiting the tower's return",
+	waitingDeadline = "The tower opens the way",
+	gateOpen = "The way up is open",
 	rewardsSettling = "Spoils settling...",
 	levelUp = "Level up",
-	locked = "Locked",
 	flameTitle = "Flame",
-	flameBody = "Area damage. Sweep and burn.",
-	lightningTitle = "Lightning",
-	lightningBody = "A later climb unlocks this path.",
-	frostTitle = "Frost",
-	frostBody = "A later climb unlocks this path.",
-	enemies = "Foes",
-	skip = "SKIP",
+	skip = "Skip",
 	shop = "Shop",
-	menu = "Menu",
-	floorPrefix = "FLOOR",
-	coins = "Coins",
-	level = "LEVEL",
-	buyCoinsTitle = "Buy Coins",
-	previewOnly = "Preview only. Purchases stay server-owned and are not wired.",
+	play = "Play",
+	lobby = "Lobby",
+	floorPrefix = "Floor",
+	level = "Level",
 })
 
-Theme.keybinds = table.freeze({
+-- Not frozen: SettingsController writes the keys the player chose in here, and every hint reads them from here.
+Theme.keybinds = {
 	Basic = "LMB",
 	Dodge = "Shift",
 	Parry = "F",
 	Block = "Q",
 	Skill1 = "E",
-} :: { [string]: string })
+	Skill2 = "R",
+	Skill3 = "T",
+	Ultimate = "G",
+} :: { [string]: string }
 
 Theme.controllerKeybinds = table.freeze({
 	Basic = "R2",
@@ -96,22 +90,20 @@ Theme.controllerKeybinds = table.freeze({
 	Parry = "X",
 	Block = "L1",
 	Skill1 = "Y",
+	Skill2 = "R1",
+	Skill3 = "L2",
+	Ultimate = "D-UP",
 } :: { [string]: string })
 
 Theme.actionNames = table.freeze({
-	Basic = "BASIC",
-	Dodge = "DODGE",
-	Parry = "PARRY",
-	Block = "BLOCK",
-	Skill1 = "SWEEP",
-} :: { [string]: string })
-
-Theme.actionGlyphs = table.freeze({
-	Basic = "*",
-	Dodge = ">",
-	Parry = "O",
-	Block = "#",
-	Skill1 = "+",
+	Basic = "Attack",
+	Dodge = "Dodge",
+	Parry = "Parry",
+	Block = "Block",
+	Skill1 = "Sweep",
+	Skill2 = "Skill 2",
+	Skill3 = "Skill 3",
+	Ultimate = "Ultimate",
 } :: { [string]: string })
 
 Theme.actionIconKinds = table.freeze({
@@ -120,12 +112,9 @@ Theme.actionIconKinds = table.freeze({
 	Parry = "ring",
 	Block = "shield",
 	Skill1 = "cross",
-} :: { [string]: string })
-
-Theme.powerGlyphs = table.freeze({
-	Flame = "*",
-	Lightning = "/",
-	Frost = "+",
+	Skill2 = "lane",
+	Skill3 = "burst",
+	Ultimate = "crown",
 } :: { [string]: string })
 
 local DEVELOPER_STRINGS = table.freeze({
@@ -135,10 +124,6 @@ local DEVELOPER_STRINGS = table.freeze({
 	"READY",
 	"No active tell",
 })
-
-function Theme.developerFacingStrings(): { string }
-	return DEVELOPER_STRINGS
-end
 
 function Theme.isDeveloperFacingCopy(text: string): boolean
 	for _, banned in ipairs(DEVELOPER_STRINGS) do
@@ -218,15 +203,7 @@ function Theme.floorLabel(floor: number?): string
 end
 
 function Theme.floorChipText(floor: number?): string
-	local label = Theme.floorLabel(floor)
-	local spaced = ""
-	for index = 1, #label do
-		if index > 1 then
-			spaced ..= " "
-		end
-		spaced ..= string.sub(label, index, index)
-	end
-	return spaced
+	return Theme.floorLabel(floor)
 end
 
 function Theme.vitalReadout(current: number, maximum: number): string
@@ -252,6 +229,81 @@ function Theme.rectsOverlap(a: LayoutRect, b: LayoutRect): boolean
 	return a.x < b.x + b.w and a.x + a.w > b.x and a.y < b.y + b.h and a.y + a.h > b.y
 end
 
+-- `hudLayout` as it is drawn in the Sanctuary: with the limits of the two boxes from Slice0UI and the size the player chose.
+-- The Gold box grows from the upper right corner, the bars from the lower left.
+function Theme.sanctuaryHud(width: number, height: number, scale: number): { [string]: LayoutRect }
+	local hud = Theme.hudLayout(width, height)
+	local gold, bars = hud.progress, hud.vitals
+	local goldW, goldH = math.clamp(gold.w, 132, 260) * scale, math.clamp(gold.h, 44, 80) * scale
+	local barsW, barsH = math.clamp(bars.w, 148, 340) * scale, math.clamp(bars.h, 44, 72) * scale
+	hud.progress = { x = gold.x + gold.w - goldW, y = gold.y, w = goldW, h = goldH }
+	hud.vitals = { x = bars.x, y = bars.y + bars.h - barsH, w = barsW, h = barsH }
+	return hud
+end
+
+-- Where the two rows of buttons and the health bar really are in a fight, after the size the player chose (`scale`).
+-- A row holds buttons of 58 (or 50) with gaps of 8, all times the `scale` in the answer.
+function Theme.fightRows(
+	width: number,
+	height: number,
+	scale: number
+): { scale: number, actions: LayoutRect, skills: LayoutRect, vitals: LayoutRect }
+	local hud = Theme.hudLayout(width, height)
+	local margin = hud.vitals.x
+	local full, later = 5 * 58 + 4 * 8, 3 * 50 + 2 * 8
+	-- The limits of the bar itself, from Slice0UI.
+	local vitalsW, vitalsH = math.clamp(hud.vitals.w, 148, 340) * scale, math.clamp(hud.vitals.h, 44, 72) * scale
+	local bottom = height - margin
+	if height > width or width < 560 then
+		-- One over the other: the row, the health bar, the later skills.
+		local k = math.min(scale, (width - margin * 2) / full)
+		local actionsY = bottom - 58 * k
+		local vitalsY = actionsY - 6 - vitalsH
+		return {
+			scale = k,
+			actions = { x = (width - full * k) / 2, y = actionsY, w = full * k, h = 58 * k },
+			vitals = { x = margin, y = vitalsY, w = vitalsW, h = vitalsH },
+			skills = { x = (width - later * k) / 2, y = vitalsY - 6 - 50 * k, w = later * k, h = 50 * k },
+		}
+	end
+	-- Side by side. The row stays in the middle unless the health bar needs the room.
+	local left, right = margin + vitalsW + 8, width - margin - hud.menu.w
+	local k = math.min(scale, (right - left) / full)
+	local x = math.max(left, (width - full * k) / 2)
+	local actionsY = bottom - 58 * k
+	return {
+		scale = k,
+		actions = { x = x, y = actionsY, w = full * k, h = 58 * k },
+		vitals = { x = margin, y = bottom - vitalsH, w = vitalsW, h = vitalsH },
+		skills = { x = x + (full - later) * k / 2, y = actionsY - 6 - 50 * k, w = later * k, h = 50 * k },
+	}
+end
+
+-- The boss bar under the floor's name, and where a short message goes while it is there.
+local BOSS_BAR_HEIGHT, BOSS_GAP = 24, 4
+-- Floor, boss and messages do not scale. Reserve the largest Settings size
+-- so their positions stay stable when the player changes the HUD.
+local MAX_HUD_SCALE = 1.15
+
+-- TutorialController can use this inset-relative offset when the view resizes.
+-- Even the smallest Gold panel is 44 pixels high before HUD scaling.
+function Theme.tutorialTop(height: number): number
+	return math.max(height * 0.165, math.ceil(44 * MAX_HUD_SCALE) + 2)
+end
+
+function Theme.bossRows(width: number, height: number): { boss: LayoutRect, message: LayoutRect }
+	local hud = Theme.sanctuaryHud(width, height, MAX_HUD_SCALE)
+	local top = math.max(hud.enemies.y, hud.floor.y + hud.floor.h + 3)
+	if hud.enemies.x + hud.enemies.w + BOSS_GAP > hud.progress.x then
+		top = math.max(top, math.ceil(hud.progress.y + hud.progress.h) + BOSS_GAP)
+	end
+	local message = hud.reject
+	return {
+		boss = { x = hud.enemies.x, y = top, w = hud.enemies.w, h = BOSS_BAR_HEIGHT },
+		message = { x = message.x, y = math.max(message.y, top + BOSS_BAR_HEIGHT + BOSS_GAP), w = message.w, h = message.h },
+	}
+end
+
 function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect }
 	local viewW = if type(width) == "number" and width > 0 then width else 1280
 	local viewH = if type(height) == "number" and height > 0 then height else 720
@@ -266,20 +318,21 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		progressH = math.max(40, math.floor(topBand - margin))
 	end
 	local progressX = viewW - margin - progressW
-	local progressY = margin
+	-- TutorialController starts the first-floor card at 16.5% of the inset view.
+	local tipsTop = math.floor(viewH * 0.165)
+	local tallGold = math.ceil(math.max(44, progressH) * MAX_HUD_SCALE)
+	local progressY = math.clamp(tipsTop - tallGold - 2, 0, margin)
+	local textRight = progressX + progressW - math.ceil(math.max(progressW, 132) * MAX_HUD_SCALE) - 4
 
-	local floorW = math.min(if compact then 128 else 156, math.floor(viewW * 0.22))
-	local floorH = if compact then 22 else 28
-	local floorX = math.floor((viewW - floorW) / 2)
-	local floorY = margin
-
-	local rejectW = math.min(if compact then 200 else 240, math.floor(viewW * 0.28))
+	local floorW = if compact then 128 else 156
+	local floorH = if tipsTop < 50 then 18 elseif compact then 22 else 28
+	local floorX = math.max(0, math.min(math.floor((viewW - floorW) / 2), textRight - floorW))
 	local rejectH = if compact then 22 else 28
-	local rejectX = math.floor((viewW - rejectW) / 2)
-	local rejectY = floorY + floorH + 4
-	if rejectY + rejectH > topBand then
-		rejectY = math.max(margin, math.floor(topBand - rejectH))
-	end
+	local floorY = math.clamp(tipsTop - floorH - rejectH - 6, 0, margin)
+
+	local rejectW = math.min(if compact then 200 else 240, math.max(144, math.floor(viewW * 0.28)))
+	local rejectX = math.max(0, math.min(math.floor((viewW - rejectW) / 2), textRight - rejectW))
+	local rejectY = floorY + floorH + (if tipsTop < 50 then 2 else 4)
 
 	local vitalsW = math.min(if compact then 228 else 332, math.floor(viewW * 0.36))
 	local vitalsH = if compact then 48 else 68
@@ -315,7 +368,7 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		actionsH = math.max(40, viewH - margin - actionsY)
 	end
 	if menuY < bottomBandTop then
-		menuY = math.ceil(bottomBandTop)
+		menuY = math.min(viewH - menuH, math.ceil(bottomBandTop))
 	end
 
 	if viewH > viewW or viewW < 560 then
@@ -353,8 +406,6 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		end
 	end
 
-	local runW = floorW
-	local runH = floorH
 	local bossW = math.min(if compact then 240 else 360, math.floor(viewW * 0.42))
 	local bossH = if compact then 28 else 36
 	local bossY = floorY + floorH + 4
@@ -366,6 +417,14 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 	local bottomReserve = viewH - math.min(vitalsY, actionsY, menuY) + margin
 	local sanctW = math.min(math.floor(viewW * 0.88), 640)
 	local sanctTop = topReserve
+	-- If the floor chip consumes the left corner, allow GearLayout.entry
+	-- to place Shop below it and Settings below the Gold panel on tall phones.
+	if floorX < margin + 112 then
+		sanctTop = math.max(sanctTop, floorY + floorH + 6 + 44 + 4)
+		if viewH >= 480 then
+			sanctTop = math.max(sanctTop, progressY + tallGold + 8 + 44 + 4)
+		end
+	end
 	local sanctBottom = viewH - bottomReserve
 	local availableH = math.max(160, sanctBottom - sanctTop)
 	local sanctH = math.min(if compact then 280 else 360, availableH)
@@ -398,7 +457,6 @@ function Theme.hudLayout(width: number, height: number): { [string]: LayoutRect 
 		floor = { x = floorX, y = floorY, w = floorW, h = floorH },
 		reject = { x = rejectX, y = rejectY, w = rejectW, h = rejectH },
 		vitals = { x = vitalsX, y = vitalsY, w = vitalsW, h = vitalsH },
-		run = { x = floorX, y = floorY, w = runW, h = runH },
 		enemies = { x = math.floor((viewW - bossW) / 2), y = bossY, w = bossW, h = bossH },
 		sanctuary = { x = math.floor((viewW - sanctW) / 2), y = sanctY, w = sanctW, h = sanctH },
 		shop = { x = math.floor((viewW - shopW) / 2), y = shopY, w = shopW, h = shopH },
@@ -427,16 +485,17 @@ local function smooth(value: number): number
 	return t * t * (3 - 2 * t)
 end
 
--- What the defeat screen shows, in seconds after the defeat. The first 0.16 s are under the impact frame.
+-- What the defeat screen shows, in seconds after the defeat. The slash and the slow motion of the hit come first.
 -- It is dark after 1.95 s, just before the server brings the new body (C14, 2 s).
 function Theme.defeatLook(age: number, reduced: boolean): DefeatLook
-	local title = smooth((age - 0.2) / 0.5)
-	local settle = 1 - math.clamp((age - 0.2) / 1.1, 0, 1)
+	-- The slash and the slow motion of the killing hit come first.
+	local title = smooth((age - 0.65) / 0.4)
+	local settle = 1 - math.clamp((age - 0.65) / 0.9, 0, 1)
 	return {
-		shade = smooth(age / 0.45),
+		shade = smooth((age - 0.35) / 0.5),
 		title = title,
 		titleScale = if reduced then 1 else 1 + 0.22 * settle * settle * settle,
-		rule = if reduced then 1 else smooth((age - 0.35) / 0.6),
+		rule = if reduced then 1 else smooth((age - 0.75) / 0.5),
 		close = smooth((age - 1.6) / 0.35),
 		ash = not reduced,
 	}
@@ -445,6 +504,12 @@ end
 -- How much of the defeat screen is left, in seconds after the return to the Sanctuary.
 function Theme.defeatLift(age: number): number
 	return 1 - smooth(age / 0.45)
+end
+
+-- Keep the settled size and limit only entrance zoom. Use victoryLayout's capital width estimate.
+function Theme.resultTitleSize(width: number, letters: number, base: number, zoom: number): number
+	local fit = (width - 12) / (math.max(1, letters) * 0.72)
+	return math.min(base * zoom, math.max(base, fit))
 end
 
 -- Title and line sit above the middle and the note below it, so the body is never covered.
@@ -482,9 +547,15 @@ export type VictoryLayout = {
 	skip: LayoutRect,
 }
 
+-- Seconds the final kill has the screen for itself (FinishMotion). Reduced motion has no slow motion to wait for.
+Theme.VICTORY_WAIT = 0.75
+
 -- What the floor-cleared screen shows, in seconds after Cleared. Skip stays reachable
 -- from the first frame; the title, rule and spoils fade in after it.
 function Theme.victoryLook(age: number, reduced: boolean): VictoryLook
+	if not reduced then
+		age -= Theme.VICTORY_WAIT
+	end
 	local title = smooth((age - 0.16) / 0.48)
 	local settle = 1 - math.clamp((age - 0.16) / 1.05, 0, 1)
 	return {
@@ -508,9 +579,9 @@ end
 
 function Theme.victoryFloorCaption(floor: number?): string
 	if type(floor) ~= "number" or floor ~= floor then
-		return Theme.copy.floorPrefix
+		return string.upper(Theme.copy.floorPrefix)
 	end
-	return Theme.floorLabel(floor)
+	return string.upper(Theme.floorLabel(floor))
 end
 
 -- Full-screen cinematic layout. Rewards sit in a centered strip; countdown and Skip
@@ -698,13 +769,6 @@ function Theme.tellCue(tellId: string, narrow: boolean): string
 	return "[!]"
 end
 
-function Theme.foeTitle(count: number): string
-	if type(count) ~= "number" or count ~= count then
-		return "Foes 0"
-	end
-	return "Foes " .. tostring(math.max(0, math.floor(count)))
-end
-
 function Theme.inputKind(lastInputName: string): string
 	if type(lastInputName) ~= "string" then
 		return "keyboard"
@@ -728,14 +792,19 @@ function Theme.keybindLabel(actionId: string, kind: string): string
 	return Theme.keybinds[actionId] or ""
 end
 
+function Theme.skillLine(actionId: string, name: string, inputName: string): string
+	local key = Theme.keybindLabel(actionId, Theme.inputKind(inputName))
+	return if key == "" then `<b>{name}</b>` else `<b>{name}</b>  [{key}]`
+end
+
+-- Names that are more than their id.
+local TITLES: { [string]: string } = { Uncrowned = "The Uncrowned" }
 function Theme.enemyDisplayName(archetypeId: string): string
-	if archetypeId == "HollowStalker" then
-		return "Hollow Stalker"
-	end
 	if type(archetypeId) ~= "string" or archetypeId == "" then
 		return "Foe"
 	end
-	return archetypeId
+	-- HollowSentinel reads as Hollow Sentinel.
+	return TITLES[archetypeId] or (string.gsub(archetypeId, "(%l)(%u)", "%1 %2"))
 end
 
 function Theme.fallbackEnemyLabel(archetypeId: string, index: number, healthText: string, maxHealthText: string): string
@@ -1040,12 +1109,13 @@ function Theme.panelMotionIsHidden(state: PanelMotionState): boolean
 	return (not state.visible) and state.phase == "closed"
 end
 
+-- One corner for everything. 99 and more is a circle.
 function Theme.applyCorner(parent: Instance, radius: number)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
+	corner.CornerRadius = if radius >= 99 then UDim.new(0.5, 0) else UDim.new(0, math.min(radius, Theme.panelCornerRadius()))
 	corner.Parent = parent
 end
 
@@ -1063,36 +1133,17 @@ function Theme.applyStroke(parent: Instance, colorName: string, thickness: numbe
 	stroke.Parent = parent
 end
 
-function Theme.applyPadding(parent: Instance, pixels: number)
-	if not Theme.hasRobloxVisuals() then
-		return
-	end
-	local padding = Instance.new("UIPadding")
-	padding.PaddingTop = UDim.new(0, pixels)
-	padding.PaddingBottom = UDim.new(0, pixels)
-	padding.PaddingLeft = UDim.new(0, pixels)
-	padding.PaddingRight = UDim.new(0, pixels)
-	padding.Parent = parent
+-- The carved letters need room, so a small title is set in the plain face.
+function Theme.titleFont(size: number): Enum.Font
+	return if size >= 18 then Enum.Font.GrenzeGotisch else Enum.Font.BuilderSansBold
 end
 
-function Theme.applyVerticalGradient(parent: Instance, topName: string, bottomName: string)
-	if not Theme.hasRobloxVisuals() then
-		return
+-- Both faces are drawn smaller than their size says.
+function Theme.textSize(size: number, title: boolean?): number
+	if title and size >= 18 then
+		return math.floor(size * 1.25 + 0.5)
 	end
-	local top = Theme.color(topName)
-	local bottom = Theme.color(bottomName)
-	if top == nil or bottom == nil then
-		return
-	end
-	for _, child in ipairs(parent:GetChildren()) do
-		if child:IsA("UIGradient") then
-			child:Destroy()
-		end
-	end
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	gradient.Color = ColorSequence.new(top, bottom)
-	gradient.Parent = parent
+	return if size < 14 then math.min(14, size + 2) else math.floor(size * 1.1 + 0.5)
 end
 
 function Theme.styleLabel(label: TextLabel, size: number, colorName: string, title: boolean?)
@@ -1100,13 +1151,40 @@ function Theme.styleLabel(label: TextLabel, size: number, colorName: string, tit
 		return
 	end
 	label.BackgroundTransparency = 1
-	label.Font = if title then Enum.Font.Merriweather else Enum.Font.GothamMedium
-	label.TextSize = size
+	label.Font = if title then Theme.titleFont(size) else Enum.Font.BuilderSansMedium
+	label.TextSize = Theme.textSize(size, title)
 	local color = Theme.color(colorName)
 	if color ~= nil then
 		label.TextColor3 = color
 	end
-	label.TextStrokeTransparency = 0.45
+	label.TextStrokeTransparency = 1
+end
+
+-- For a label whose size depends on the screen.
+function Theme.resizeLabel(label: TextLabel, size: number, title: boolean?)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	label.Font = if title then Theme.titleFont(size) else Enum.Font.BuilderSansMedium
+	label.TextSize = Theme.textSize(size, title)
+end
+
+-- The letters of the fall and the win, which Joshua approved.
+function Theme.sceneLabel(label: TextLabel, size: number, colorName: string, title: boolean?)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	Theme.styleLabel(label, size, colorName, title)
+	label.Font = if title then Enum.Font.Merriweather else Enum.Font.GothamMedium
+	label.TextSize = size
+end
+
+-- For words that stand in the open, over the fight.
+function Theme.liftLabel(label: TextLabel)
+	if not Theme.hasRobloxVisuals() then
+		return
+	end
+	label.TextStrokeTransparency = 0.55
 	local shadow = Theme.color("shadow")
 	if shadow ~= nil then
 		label.TextStrokeColor3 = shadow
@@ -1114,49 +1192,30 @@ function Theme.styleLabel(label: TextLabel, size: number, colorName: string, tit
 end
 
 function Theme.panelCornerRadius(): number
-	return 16
+	return 4
 end
 
 function Theme.buttonCornerRadius(): number
-	return 12
+	return 3
 end
 
 function Theme.tabCornerRadius(): number
-	return 18
+	return 3
 end
 
-function Theme.applyBevel(panel: GuiObject)
+-- `topName` and `bottomName` were a gloss once. A bar is one color now, a little brighter along its upper edge.
+function Theme.applyBarSheen(fill: Frame, topName: string, _bottomName: string)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	Theme.applyStroke(panel, "edge", 1.1)
-	local inner = Instance.new("Frame")
-	inner.Name = "BevelInset"
-	inner.BackgroundTransparency = 1
-	inner.BorderSizePixel = 0
-	inner.Position = UDim2.fromOffset(3, 3)
-	inner.Size = UDim2.new(1, -6, 1, -6)
-	inner.Active = false
-	inner.Parent = panel
-	Theme.applyCorner(inner, 12)
-	Theme.applyStroke(inner, "recess", 1)
-end
-
-function Theme.applyBarSheen(fill: Frame, topName: string, bottomName: string)
-	if not Theme.hasRobloxVisuals() then
-		return
-	end
-	Theme.applyVerticalGradient(fill, topName, bottomName)
-	local gloss = Instance.new("Frame")
-	gloss.Name = "Sheen"
-	gloss.BackgroundColor3 = Theme.color("pearl") or Color3.fromRGB(236, 234, 228)
-	gloss.BackgroundTransparency = 0.72
-	gloss.BorderSizePixel = 0
-	gloss.Size = UDim2.new(1, 0, 0.38, 0)
-	gloss.Active = false
-	gloss.ZIndex = fill.ZIndex + 1
-	gloss.Parent = fill
-	Theme.applyCorner(gloss, 6)
+	local light = Instance.new("Frame")
+	light.Name = "Light"
+	light.BackgroundColor3 = Theme.color(topName) or Color3.fromRGB(236, 234, 228)
+	light.BorderSizePixel = 0
+	light.Size = UDim2.new(1, 0, 0, 2)
+	light.Active = false
+	light.ZIndex = fill.ZIndex + 1
+	light.Parent = fill
 end
 
 function Theme.styleBarHousing(track: Frame)
@@ -1167,10 +1226,9 @@ function Theme.styleBarHousing(track: Frame)
 	if fill ~= nil then
 		track.BackgroundColor3 = fill
 	end
+	track.BackgroundTransparency = 0.25
 	track.BorderSizePixel = 0
-	Theme.applyCorner(track, 8)
-	Theme.applyStroke(track, "shadow", 1.2)
-	Theme.applyVerticalGradient(track, "inset", "recess")
+	Theme.applyCorner(track, 2)
 end
 
 function Theme.stylePanel(panel: Frame)
@@ -1181,13 +1239,12 @@ function Theme.stylePanel(panel: Frame)
 	if fill ~= nil then
 		panel.BackgroundColor3 = fill
 	end
-	panel.BackgroundTransparency = 0.06
+	panel.BackgroundTransparency = 0.03
 	panel.BorderSizePixel = 0
 	Theme.applyCorner(panel, Theme.panelCornerRadius())
-	Theme.applyBevel(panel)
-	Theme.applyVerticalGradient(panel, "slate", "obsidian")
 end
 
+-- A whole screen: darker than a panel, so its cards stand out without lines.
 function Theme.styleMistPanel(panel: Frame)
 	if not Theme.hasRobloxVisuals() then
 		return
@@ -1196,47 +1253,17 @@ function Theme.styleMistPanel(panel: Frame)
 	if fill ~= nil then
 		panel.BackgroundColor3 = fill
 	end
-	panel.BackgroundTransparency = 0.04
-	Theme.applyVerticalGradient(panel, "plum", "obsidian")
-	local mist = Instance.new("Frame")
-	mist.Name = "MistWash"
-	mist.BackgroundColor3 = Theme.color("mist") or Color3.fromRGB(26, 18, 32)
-	mist.BackgroundTransparency = 0.55
-	mist.BorderSizePixel = 0
-	mist.Size = UDim2.fromScale(1, 1)
-	mist.Active = false
-	mist.ZIndex = 0
-	mist.Parent = panel
-	Theme.applyCorner(mist, Theme.panelCornerRadius())
-	Theme.applyVerticalGradient(mist, "plum", "obsidian")
+	panel.BackgroundTransparency = 0.02
+	panel.BorderSizePixel = 0
 end
 
+-- A line of words over the fight needs no box.
 function Theme.styleGlassPill(panel: Frame)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("obsidian")
-	if fill ~= nil then
-		panel.BackgroundColor3 = fill
-	end
-	panel.BackgroundTransparency = 0.18
+	panel.BackgroundTransparency = 1
 	panel.BorderSizePixel = 0
-	Theme.applyCorner(panel, 14)
-	local stroke = panel:FindFirstChildOfClass("UIStroke")
-	if stroke ~= nil then
-		local color = Theme.color("edge")
-		if color ~= nil then
-			stroke.Color = color
-		end
-		stroke.Thickness = 1
-	else
-		Theme.applyStroke(panel, "edge", 1)
-	end
-	local bevel = panel:FindFirstChild("BevelInset")
-	if bevel ~= nil and bevel:IsA("GuiObject") then
-		bevel.Visible = false
-	end
-	Theme.applyVerticalGradient(panel, "charcoal", "obsidian")
 end
 
 local function paintIconPart(
@@ -1341,6 +1368,23 @@ function Theme.paintActionIcon(parent: any, actionId: string)
 		end
 		paintIconPart(icon, "Hole", UDim2.fromScale(0.42, 0.42), UDim2.fromScale(0.50, 0.50), 0, "obsidian", 99)
 		paintIconPart(icon, "Inner", UDim2.fromScale(0.18, 0.18), UDim2.fromScale(0.50, 0.50), 0, "pearl", 99)
+	elseif kind == "lane" then
+		paintIconPart(icon, "Lane", UDim2.fromScale(0.16, 0.80), UDim2.fromScale(0.46, 0.52), 45, "ivory", 3)
+		paintIconPart(icon, "Head", UDim2.fromScale(0.26, 0.26), UDim2.fromScale(0.74, 0.24), 45, "pearl", 2)
+		paintIconPart(icon, "Trail", UDim2.fromScale(0.08, 0.40), UDim2.fromScale(0.26, 0.42), 45, "silver", 3)
+	elseif kind == "burst" then
+		for index = 0, 3 do
+			paintIconPart(icon, "Ray" .. index, UDim2.fromScale(0.10, 0.84), UDim2.fromScale(0.50, 0.50), index * 45, "ivory", 2)
+		end
+		paintIconPart(icon, "Heart", UDim2.fromScale(0.40, 0.40), UDim2.fromScale(0.50, 0.50), 0, "obsidian", 99)
+		paintIconPart(icon, "Core", UDim2.fromScale(0.20, 0.20), UDim2.fromScale(0.50, 0.50), 0, "pearl", 99)
+	elseif kind == "crown" then
+		paintIconPart(icon, "Band", UDim2.fromScale(0.72, 0.18), UDim2.fromScale(0.50, 0.80), 0, "ivory", 2)
+		for index = 0, 2 do
+			paintIconPart(icon, "Point" .. index, UDim2.fromScale(0.24, 0.24),
+				UDim2.fromScale(0.22 + index * 0.28, if index == 1 then 0.30 else 0.46), 45, "pearl", 2)
+			paintIconPart(icon, "Stem" .. index, UDim2.fromScale(0.12, 0.40), UDim2.fromScale(0.22 + index * 0.28, 0.60), 0, "ivory", 1)
+		end
 	else
 		paintIconPart(icon, "Vertical", UDim2.fromScale(0.12, 0.72), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
 		paintIconPart(icon, "Horizontal", UDim2.fromScale(0.72, 0.12), UDim2.fromScale(0.50, 0.50), 0, "ivory", 2)
@@ -1392,59 +1436,38 @@ function Theme.styleOrnateSlot(slot: GuiObject)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("obsidian")
+	local fill = Theme.color("charcoal")
 	if fill ~= nil then
 		slot.BackgroundColor3 = fill
 	end
-	slot.BackgroundTransparency = 0.02
+	slot.BackgroundTransparency = 0.12
 	slot.BorderSizePixel = 0
-	Theme.applyCorner(slot, 12)
-	Theme.applyBevel(slot)
-	Theme.applyVerticalGradient(slot, "charcoal", "recess")
-	local shade = Instance.new("Frame")
-	shade.Name = "InnerShadow"
-	shade.BackgroundColor3 = Theme.color("recess") or Color3.fromRGB(6, 5, 8)
-	shade.BackgroundTransparency = 0.45
-	shade.BorderSizePixel = 0
-	shade.Position = UDim2.fromOffset(4, 4)
-	shade.Size = UDim2.new(1, -8, 1, -8)
-	shade.Active = false
-	shade.ZIndex = 1
-	shade.Parent = slot
-	Theme.applyCorner(shade, 8)
 end
 
+-- "violet" and "ember" are the one thing to press on a screen. "locked" cannot be pressed.
 function Theme.styleButton(button: TextButton, accentName: string?)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
 	local primary = accentName == "violet" or accentName == "ember"
 	local locked = accentName == "locked"
-	local fill = Theme.color(if locked then "locked" elseif primary then "pearl" else "charcoal")
+	local fill = Theme.color(if locked then "locked" elseif primary then "ember" else "slate")
 	if fill ~= nil then
 		button.BackgroundColor3 = fill
 	end
 	button.BorderSizePixel = 0
 	button.AutoButtonColor = false
-	button.Font = Enum.Font.GothamBold
-	button.TextSize = 14
-	local text = Theme.color(if primary then "obsidian" else "ivory")
+	button.Font = Enum.Font.BuilderSansBold
+	button.TextSize = 16
+	local text = Theme.color(if primary then "obsidian" elseif locked then "muted" else "ivory")
 	if text ~= nil then
 		button.TextColor3 = text
 	end
 	Theme.applyCorner(button, Theme.buttonCornerRadius())
-	Theme.applyStroke(button, if locked then "locked" elseif primary then "edge" else "silverDeep", 1.2)
 end
 
 function Theme.styleTab(button: TextButton)
 	Theme.styleButton(button, "lilac")
-	if not Theme.hasRobloxVisuals() then
-		return
-	end
-	local corner = button:FindFirstChildOfClass("UICorner")
-	if corner ~= nil then
-		corner.CornerRadius = UDim.new(0, Theme.tabCornerRadius())
-	end
 end
 
 local function ensureScale(target: GuiObject): UIScale?
@@ -1926,10 +1949,6 @@ function Theme.playTabSwap(panel: any)
 	end
 	scale.Scale = 0.96
 	Theme.tween(scale, 0.14, { Scale = Theme.panelRestScale() })
-end
-
-function Theme.playEntrance(panel: any)
-	Theme.playPanelOpen(panel)
 end
 
 function Theme.playPulse(target: any)

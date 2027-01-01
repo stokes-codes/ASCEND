@@ -3,6 +3,12 @@
 -- The meshes come from assets/blender, are centered on their own middle and use studs. The Stalker is turned to
 -- face -Z, which swaps its sides: the artist's LeftArm is the RightArm here.
 
+local BossModels = require("./BossModels")
+local CrimsonModels = require("./CrimsonModels")
+local DepthsModels = require("./DepthsModels")
+local FallenModels = require("./FallenModels")
+local ShatteredModels = require("./ShatteredModels")
+
 -- Roblox asset ids. A changed model is a new upload with a new id. The textures are in Surfaces.model.json.
 local meshes: { [string]: number } = {
     Brazier_Coals = 95328122614286,
@@ -24,6 +30,17 @@ local meshes: { [string]: number } = {
     Stalker_RightForearm = 86885841387682,
     Stalker_RightLeg = 74252152613415,
     Stalker_Torso = 92560675224764,
+    Warden_Chest = 77440651162493,
+    Warden_Head = 118299772627195,
+    Warden_LeftArm = 105675205834376,
+    Warden_LeftLeg = 74759972572124,
+    Warden_RightArm = 114881272327538,
+    Warden_RightLeg = 97309920059234,
+    Warden_ShieldGlow = 130133275018498,
+    Warden_Torso = 70926380247435,
+    Warden_VaultMaul = 113077306521638,
+    Warden_VaultShield = 79668890388472,
+    Warden_WeaponGlow = 120607656880089,
 }
 
 -- The rest places from StalkerBody, from its root, which is `rootHeight` above the floor.
@@ -53,6 +70,54 @@ local stalker: { [string]: StalkerPiece } = {
     RightLeg = { limb = "RightLeg", offset = { -0.03, 0.185, -0.051 }, glows = false },
 }
 
+-- The artist's sides are swapped here as well: the maul is in the right hand and the shield on the left arm.
+-- `limb` names a part of BodyPlans, which may be a piece that hangs on a limb.
+local warden: { [string]: StalkerPiece } = {
+    Torso = { limb = "Torso", offset = { 0.005, -0.165, 0.041 }, glows = false },
+    Head = { limb = "Head", offset = { 0.002, 0, -0.057 }, glows = false },
+    Chest = { limb = "Chest", offset = { 0, 0, 0 }, glows = false },
+    LeftArm = { limb = "RightArm", offset = { 0.09, 0.25, 0.003 }, glows = false },
+    RightArm = { limb = "LeftArm", offset = { -0.088, 0.25, 0.001 }, glows = false },
+    LeftLeg = { limb = "RightLeg", offset = { 0.003, 0.061, -0.088 }, glows = false },
+    RightLeg = { limb = "LeftLeg", offset = { -0.001, 0.061, -0.089 }, glows = false },
+    VaultMaul = { limb = "Weapon", offset = { 0, -0.375, -0.004 }, glows = false },
+    VaultShield = { limb = "Shield", offset = { 0.005, 0, -0.001 }, glows = false },
+    WeaponGlow = { limb = "WeaponGlow", offset = { 0, 0, 0.01 }, glows = true },
+    ShieldGlow = { limb = "ShieldGlow", offset = { -0.08, 0, 0 }, glows = true },
+}
+
+-- Every enemy with a model, by archetype. The others show the parts from BodyPlans.
+-- `prefix` starts the mesh names. `looks` names the pieces that do not have the look of `look`.
+-- `chestHeight` is the chest light at rest, which a tell makes larger.
+export type Enemy = { prefix: string, look: string, looks: { [string]: string }, chestHeight: number, pieces: { [string]: StalkerPiece } }
+local enemies: { [string]: Enemy } = {
+    HollowStalker = {
+        prefix = "Stalker_", look = "Stalker", looks = { Eyes = "Eyes", Chest = "Chest" }, chestHeight = 0.7, pieces = stalker,
+    },
+    -- Its colors are in the mesh.
+    VaultWarden = {
+        prefix = "Warden_", look = "Painted", looks = { Chest = "ColdLight", WeaponGlow = "Unlit", ShieldGlow = "Unlit" },
+        chestHeight = 0.94, pieces = warden,
+    },
+}
+
+-- Those of Floors 6 to 50. Their textures come in pairs, for the body and for the bone or metal on it.
+for _, realm in { DepthsModels, CrimsonModels, ShatteredModels, FallenModels, BossModels } :: { any } do
+    for name, pieces in realm do
+        local prefix = name .. "_"
+        local looks: { [string]: string } = { Chest = "ColdLight" }
+        for pieceName, piece in pieces do
+            meshes[prefix .. pieceName] = piece.mesh
+            if piece.glows then
+                looks[pieceName] = "Unlit"
+            elseif string.find(pieceName, "_Trim", 1, true) then
+                looks[pieceName] = prefix .. "Trim"
+            end
+        end
+        enemies[name] = { prefix = prefix, look = prefix .. "Main", looks = looks, chestHeight = pieces.Chest.size[2], pieces = pieces }
+    end
+end
+
 -- `look` is a set of textures or one of the plain materials in ModelLibrary.
 export type Part = { mesh: string, center: { number }, look: string }
 local kinds: { [string]: { Part } } = {
@@ -73,11 +138,21 @@ local kinds: { [string]: { Part } } = {
         { mesh = "Brazier_Iron", center = { 0, 2.266, 0 }, look = "Iron" },
         { mesh = "Brazier_Coals", center = { 0.014, 2.675, 0 }, look = "Coals" },
     },
+    -- A Hollow Stalker of stone, to practise on. Filled below.
+    Effigy = {},
 }
+for name, piece in stalker do
+    local rest = limbRest[piece.limb]
+    table.insert(kinds.Effigy, {
+        mesh = "Stalker_" .. name, look = if name == "Eyes" or name == "Chest" then "Lantern" else "Effigy",
+        center = { rest[1] + piece.offset[1], rootHeight + rest[2] + piece.offset[2], rest[3] + piece.offset[3] },
+    })
+end
 
 -- `at` is the middle of the model's foot, from the middle of the room's floor. The braziers are the only new places.
 -- `replaces` names the parts to hide, those of the greybox and those of ART-02.
-export type Room = { pieces: { { kind: string, at: { number } } }, replaces: { [string]: boolean } }
+-- `turn` is in degrees around the up axis.
+export type Room = { pieces: { { kind: string, at: { number }, turn: number? } }, replaces: { [string]: boolean } }
 local world: { [string]: Room } = {
     Sanctuary = {
         pieces = {
@@ -85,10 +160,26 @@ local world: { [string]: Room } = {
             { kind = "Keeper", at = { -9, 0, -8 } },
             { kind = "Brazier", at = { -8.5, 0, -17 } },
             { kind = "Brazier", at = { 8.5, 0, -17 } },
+            -- On PracticeGround.dummies, looking at the altar.
+            { kind = "Effigy", at = { 13, 0, -3 }, turn = 90 },
+            { kind = "Effigy", at = { 13, 0, 4 }, turn = 90 },
         },
         replaces = {
-            TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
+            EffigyBody = true, TowerGate = true, Keeper = true, HeroTowerGate = true, KeeperRobe = true, KeeperHood = true, KeeperHearth = true,
+            -- They would stand in the way into the gate.
+            HeroRunicHearth = true, HeroRunicFlame = true, HeroRunicRing = true,
         },
+    },
+    -- The room to pick a way to play in (server/Art/LobbyBuilder). KitRooms has the rest of it.
+    Lobby = {
+        pieces = {
+            { kind = "Brazier", at = { -26, 0, -15 } },
+            { kind = "Brazier", at = { 0, 0, -16 } },
+            { kind = "Brazier", at = { 26, 0, -15 } },
+            { kind = "Brazier", at = { -36, 0, 16 } },
+            { kind = "Brazier", at = { 36, 0, 16 } },
+        },
+        replaces = { ModeGate = true, ShopStep = true, ShopBack = true, ShopCrown = true, ShopPlinth = true, ShopPlinthRim = true },
     },
     CinderLanding = {
         pieces = {
@@ -105,5 +196,5 @@ end
 
 return table.freeze({
     meshes = meshes, rootHeight = rootHeight, limbRest = limbRest,
-    stalker = stalker, kinds = kinds, world = world, isReplaced = isReplaced,
+    stalker = stalker, enemies = enemies, kinds = kinds, world = world, isReplaced = isReplaced,
 })

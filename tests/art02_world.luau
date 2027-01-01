@@ -2,6 +2,7 @@
 local Greybox = Modules.Greybox
 local Theme = Modules.Theme
 local Layout = Modules.Layout
+local Bastion = Modules.Bastion
 
 local failures: { string } = {}
 local count = 0
@@ -134,6 +135,118 @@ test("Sanctuary keeps the greybox floor, pad, keeper and gate", function()
 	equal(lintel, true)
 end)
 
+test("the lobby is a closed room of its own with two gates, the shop and a pad, and nothing of the campaign", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local pad = Greybox.createLobby(Vector3.new(0, 100, 0), folder)
+	local lobby = folder:FindFirstChild("Lobby")
+	local size = Layout.lobby
+	near(pad.Position.Z, 10, "pad z")
+	equal(#partsNamed(lobby, "Keeper") + #partsNamed(lobby, "TowerGate"), 0, "the altar's room is in the campaign")
+	equal(#partsNamed(lobby, "ModeGate"), 6)
+	local floors = partsNamed(lobby, "Floor")
+	equal(#floors, 1)
+	equal(floors[1].Size.X, size.width)
+	equal(floors[1].Size.Z, size.depth)
+	near(floors[1].Position.Y + floors[1].Size.Y / 2, 100, "floor top")
+	-- Nobody can fall out.
+	local sides = {}
+	-- A little behind the model's walls, so the two never flicker.
+	local function isClose(gap: number): boolean
+		return gap > 0.1 and gap < 0.3
+	end
+	for _, wall in partsNamed(lobby, "Wall") do
+		if wall.Size.X == 2 then
+			sides[`x{math.sign(wall.Position.X)}`] = wall.Size.Z >= size.depth and isClose(math.abs(wall.Position.X) - 1 - size.width / 2)
+		else
+			sides[`z{math.sign(wall.Position.Z)}`] = wall.Size.X >= size.width and isClose(math.abs(wall.Position.Z) - 1 - size.depth / 2)
+		end
+	end
+	for _, side in { "x-1", "x1", "z-1", "z1" } do
+		equal(sides[side], true, `wall {side}`)
+	end
+	-- No solid part stands on the way from the pad to a gate.
+	for _, part in lobby:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide and part.Position.Y > 100.5 and part.Position.Y < 106 then
+			for _, x in size.gateX do
+				if math.abs(part.Position.X - x) < 3 + part.Size.X / 2 and part.Position.Z < 12 and part.Position.Z > -20 then
+					error(`{part.Name} stands in the gate at {x}`)
+				end
+			end
+		end
+	end
+	local parts = countClass(lobby, "BasePart")
+	if parts > 60 then
+		error(`the lobby has {parts} parts`)
+	end
+	local shadowed, unshadowed = countLights(lobby)
+	if shadowed > 1 or unshadowed > 5 then
+		error(`lobby lights shadowed={shadowed} unshadowed={unshadowed}`)
+	end
+	print(`Lobby: {parts} parts, {shadowed} + {unshadowed} lights`)
+end)
+
+test("the bastion is an open terrace nobody can fall off, with every place where the numbers say", function()
+	Theme.resetOptions()
+	local folder = Instance.new("Folder")
+	local pad = Greybox.createBastion(Vector3.new(0, 100, 0), folder)
+	-- The client reads from the name which of the two lobbies this is.
+	local room = folder:FindFirstChild("Bastion")
+	local size = Bastion
+	near(pad.Position.X, size.spawn[1], "pad x")
+	near(pad.Position.Z, size.spawn[2], "pad z")
+	local floor = partsNamed(room, "Floor")[1]
+	equal(floor.Size.X, size.width)
+	equal(floor.Size.Z, size.depth)
+	near(floor.Position.Y + floor.Size.Y / 2, 100, "floor top")
+	equal(#partsNamed(room, "Roof"), 0, "the sky is open")
+	local sides = {}
+	for _, guard in partsNamed(room, "Guard") do
+		equal(guard.CanCollide, true)
+		-- Seen through, so the camera may look back in from outside.
+		equal(guard.Transparency, 1)
+		equal(guard.Size.Y >= 40, true, "a jump goes over it")
+		near(guard.Position.Y - guard.Size.Y / 2, 100, "a gap under the guard")
+		if guard.Size.X == 2 then
+			sides[`x{math.sign(guard.Position.X)}`] = guard.Size.Z >= size.depth and math.abs(math.abs(guard.Position.X) - 1 - size.width / 2) < 0.01
+		else
+			sides[`z{math.sign(guard.Position.Z)}`] = guard.Size.X >= size.width and math.abs(math.abs(guard.Position.Z) - 1 - size.depth / 2) < 0.01
+		end
+	end
+	for _, side in { "x-1", "x1", "z-1", "z1" } do
+		equal(sides[side], true, `guard {side}`)
+	end
+	equal(#partsNamed(room, "ModeGate"), 3 * #size.gates)
+	equal(#partsNamed(room, "Bay"), #size.bays)
+	-- As many posts at a spot as go together.
+	equal(#partsNamed(room, "BayPost"), 2 * (1 + 2 + 3 + 4))
+	-- Nothing solid stands on a spot, in a gate or on the pad.
+	for _, part in room:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide and part.Position.Y + part.Size.Y / 2 > 100.5 and part.Name ~= "Guard" then
+			local function isFree(at, reach, label)
+				local x = math.max(0, math.abs(part.Position.X - at[1]) - part.Size.X / 2)
+				local z = math.max(0, math.abs(part.Position.Z - at[2]) - part.Size.Z / 2)
+				if part.Position.Y - part.Size.Y / 2 < 106 and math.sqrt(x * x + z * z) < reach then
+					error(`{part.Name} stands on {label}`)
+				end
+			end
+			isFree(size.spawn, 6, "the pad")
+			for _, gate in size.gates do
+				isFree(gate.at, 3, "the way through a gate")
+			end
+			for _, bay in size.bays do
+				isFree(bay.at, size.bayReach, bay.mode)
+			end
+		end
+	end
+	local parts = countClass(room, "BasePart")
+	local shadowed, unshadowed = countLights(room)
+	if parts > 110 or shadowed > 0 or unshadowed > 8 then
+		error(`the bastion has {parts} parts, {shadowed} + {unshadowed} lights`)
+	end
+	print(`Bastion: {parts} parts, {shadowed} + {unshadowed} lights`)
+end)
+
 test("Floor 1 keeps pillars, south gate, entrance and five spawns", function()
 	Theme.resetOptions()
 	local folder = Instance.new("Folder")
@@ -191,6 +304,51 @@ test("decorative parts never collide, query or touch", function()
 			end
 		end
 	end
+end)
+
+test("the gate of the Sanctuary is a way in, closed at its end", function()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local room = folder:FindFirstChild("Sanctuary")
+	-- The solid part at a point, if there is one.
+	local function at(x: number, y: number, z: number): string?
+		for _, part in room:GetDescendants() do
+			if part:IsA("BasePart") and part.CanCollide and math.abs(part.Position.X - x) < part.Size.X / 2
+				and math.abs(part.Position.Y - 100 - y) < part.Size.Y / 2 and math.abs(part.Position.Z - z) < part.Size.Z / 2 then
+				return part.Name
+			end
+		end
+		return nil
+	end
+	for z = -18, -29 do
+		for x = -3, 3 do
+			assert(at(x, 1, z) == nil and at(x, 6, z) == nil and at(x, 10, z) == nil, `{at(x, 1, z) or at(x, 6, z) or at(x, 10, z)} in the way at {x}, {z}`)
+			assert(at(x, -0.5, z), `no floor at {x}, {z}`)
+		end
+		if z < -20 then
+			assert(at(-3.8, 5, z) and at(3.8, 5, z) and at(0, 11.5, z), `a hole in the passage at {z}`)
+		end
+	end
+	assert(at(0, 5, -30.5) == "PassageEnd", "the passage has no end")
+	assert(at(10, 5, -21) == "Wall" and at(-10, 5, -21) == "Wall" and at(0, 15, -21) == "Wall", "a hole in the wall")
+end)
+
+test("the practice targets stand in their own light", function()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local room = folder:FindFirstChild("Sanctuary")
+	local lamp = room:FindFirstChild("PracticeLight")
+	assert(lamp, "no light over the targets")
+	local targets = 0
+	for _, child in room:GetChildren() do
+		if child.Name == "Dummy" then
+			targets += 1
+			local from, to = child.PrimaryPart.Position, lamp.Position
+			local away = math.sqrt((from.X - to.X) ^ 2 + (from.Y - to.Y) ^ 2 + (from.Z - to.Z) ^ 2)
+			assert(away < 10, `a target is {away} studs from its light`)
+		end
+	end
+	equal(targets, 2)
 end)
 
 test("Sanctuary and Floor 1 stay inside mobile budgets", function()

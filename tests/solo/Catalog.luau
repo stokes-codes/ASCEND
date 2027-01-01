@@ -4,10 +4,10 @@
 local stalker, cantor, warden = "HollowStalker", "AshCantor", "VaultWarden"
 export type Floor = { name: string, waves: {{string}}, temporaryBoss: boolean? }
 local floors: {Floor} = {
-    {name = "Cinder Landing", waves = {{stalker, stalker}, {stalker, stalker}}},
-    {name = "Muted Nave", waves = {{stalker, stalker}, {stalker, cantor}}},
-    {name = "Reliquary Span", waves = {{cantor, cantor, warden}}},
-    {name = "Hollow Choir", waves = {{stalker, stalker}, {cantor, cantor, warden}}},
+    {name = "Cinder Landing", waves = {{stalker, stalker}, {stalker, stalker, stalker}}},
+    {name = "Muted Nave", waves = {{stalker, stalker, stalker}, {stalker, stalker, cantor}}},
+    {name = "Reliquary Span", waves = {{cantor, cantor, stalker}, {warden, stalker}}},
+    {name = "Hollow Choir", waves = {{stalker, stalker, stalker}, {cantor, cantor, warden}}},
     {name = "Sentinel Well", waves = {{"HollowSentinel"}}, temporaryBoss = true},
 }
 local milestones = table.freeze({
@@ -45,4 +45,4 @@ for _, room in floors do
     table.freeze(room.waves)
     table.freeze(room)
 end
-return table.freeze({floors = table.freeze(floors), milestones = milestones, validate = validate, secondWaveAt = 8})
+return table.freeze({floors = table.freeze(floors), milestones = milestones, validate = validate, secondWaveAt = 5})

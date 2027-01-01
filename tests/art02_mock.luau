@@ -96,6 +96,7 @@ Enum = {
 			return key
 		end,
 	}),
+	PartType = { Cylinder = "Cylinder" },
 	SurfaceType = { Smooth = "Smooth" },
 	Technology = { Future = "Future", ShadowMap = "ShadowMap" },
 	HighlightDepthMode = { Occluded = "Occluded" },

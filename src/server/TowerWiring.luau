@@ -5,16 +5,33 @@ local Types = require(game:GetService("ReplicatedStorage").ASCEND.Types)
 local CombatWiring = require(script.Parent.CombatWiring)
 local EncounterWiring = require(script.Parent.EncounterWiring)
 local TowerRuntime = require(script.Parent.Tower.Roblox.TowerRuntime)
+local LimitlessRuntime = require(script.Parent.Limitless.Roblox.LimitlessRuntime)
 local SkipReturnAdapter = require(script.Parent.Network.SkipReturnAdapter)
+local EndingAdapter = require(script.Parent.Network.EndingAdapter)
 local PlayerSpawn = require(script.Parent.PlayerSpawn)
+local ReviveWiring = require(script.Parent.ReviveWiring)
 local Services = require(script.Parent.ServiceTypes)
 
 export type Dependencies = CombatWiring.PlayerDependencies & {
     grantEncounterRewards: (Player, string, number, number) -> Services.Result,
+    getLevel: ((Player) -> number)?,
     CombatTell: RemoteEvent,
     RunChanged: RemoteEvent,
     SkipReturn: RemoteEvent,
+    -- Both or neither. Without them Floor 100 ends like the last floor of a shorter run.
+    ChooseEnding: RemoteEvent?,
+    onEnding: ((Player, string) -> ())?,
+    -- Teams and revives, with the folder that holds the remotes. Without them everybody climbs alone.
+    Revive: RemoteEvent?,
+    network: Folder?,
+    -- After a run, once the player is back and has a new snapshot.
+    onReturned: ((Player) -> ())?,
+    -- The powers to pick from at the start of a Limitless run, and the attacks that so many waves opened. Without it
+    -- everybody fights there with the power and the attacks of the campaign.
+    picks: { powers: { string }, open: (powerId: string?, count: number) -> { [string]: any } }?,
 }
+-- How often teammates see each other's health.
+local VITALS_SECONDS = 0.2
 
 local function create(deps: Dependencies)
     assert(type(deps.grantEncounterRewards) == "function", "Missing C11 grant adapter")
@@ -24,54 +41,184 @@ local function create(deps: Dependencies)
     checkRemote(deps.CombatTell, "CombatTell")
     checkRemote(deps.RunChanged, "RunChanged")
     checkRemote(deps.SkipReturn, "SkipReturn")
+    local chooseEnding = deps.ChooseEnding
+    assert((chooseEnding ~= nil) == (deps.onEnding ~= nil), "An ending needs its remote and its handler")
+    if chooseEnding then
+        checkRemote(chooseEnding, "ChooseEnding")
+    end
 
     -- Runtime constructors never invoke their hooks before registration.
     local tower: TowerRuntime.Runtime
-    local lookup: (string) -> Player?
+    local isFighting: (Player) -> boolean
+    -- In a Limitless run a player has the power of that run. Everywhere else the power of the campaign.
+    local picks = deps.picks
+    local limitlessRun: typeof(LimitlessRuntime.create({} :: LimitlessRuntime.Hooks))? = nil
+    local function loadoutOf(player: Player): { power: string?, skills: number }?
+        return if limitlessRun then limitlessRun.loadoutOf(player) else nil
+    end
+    local function getPower(player: Player): Types.PowerId?
+        local loadout = loadoutOf(player)
+        return if loadout then loadout.power :: any else deps.getPower(player)
+    end
+    local campaignSkills = deps.getSkills
+    local getSkills = if campaignSkills then function(player: Player): { [string]: any }
+        local loadout = loadoutOf(player)
+        return if loadout and picks then picks.open(loadout.power, loadout.skills) else campaignSkills(player)
+    end else nil
     local encounters = EncounterWiring.create({
-        data = deps.data, progression = deps.progression, getPower = deps.getPower,
+        data = deps.data, progression = deps.progression, getPower = getPower, getBoost = deps.getBoost,
+        getSkills = getSkills, onDeed = deps.onDeed,
         CombatAction = deps.CombatAction, ActionRejected = deps.ActionRejected,
         StateChanged = deps.StateChanged,
         getSpawnPoints = function(id, floor) return tower.getSpawnPoints(id, floor) end,
         onPlayerDefeated = function(player, id) tower.onPlayerDefeated(player, id) end,
         onCleared = function(id) tower.onEncounterCleared(id) end,
         onTell = function(id, tell)
-            local owner = lookup(id)
-            if owner and owner.Parent == Players then
-                local message: Types.CombatTell = {
-                    sourceId = tell.sourceId, tellId = tell.tellId,
-                    duration = tell.duration, startedAt = tell.startedAt,
-                }
-                deps.CombatTell:FireClient(owner, message)
+            local message: Types.CombatTell = {
+                sourceId = tell.sourceId, tellId = tell.tellId,
+                duration = tell.duration, startedAt = tell.startedAt,
+            }
+            -- Teammates see every warning, also when they only watch.
+            for _, player in tower.getMembers(id) do
+                if player.Parent == Players then
+                    deps.CombatTell:FireClient(player, message)
+                end
             end
         end,
+        getPrey = function(id) return tower.getPrey(id, isFighting) end,
+        getStanding = if deps.Revive then function(id: string): { Player }
+            local standing: { Player } = {}
+            for _, player in tower.getStanding(id) do
+                if isFighting(player) then
+                    table.insert(standing, player)
+                end
+            end
+            return standing
+        end else nil,
+        getRoom = function(id) return tower.getRoom(id) end,
+        yard = if deps.Revive and #TowerRuntime.dummies > 0 then {
+            places = TowerRuntime.dummies,
+            mayPractise = function(player: Player, isOn: boolean): boolean
+                return not tower.isInRun(player) and tower.isInYard(player, isOn)
+            end,
+        } else nil,
     })
     local combat = encounters.combat
-    lookup = combat.getEncounterPlayer
+    isFighting = combat.isFighting
+    local revive: typeof(ReviveWiring.create({} :: ReviveWiring.Dependencies))? = nil
+    if deps.Revive and deps.network then
+        revive = ReviveWiring.create({
+            Revive = deps.Revive, network = deps.network,
+            stateOf = function(player) return tower.stateOf(player) end,
+            revive = function(player) return { ok = tower.revive(player).ok } end,
+            protect = combat.protect,
+            hold = function(player) tower.holdRevive(player) end,
+        })
+    end
+    -- For the HUD: who climbs together, who is down and who still waits. Attributes, so a late client sees them too.
+    local function forgetTeam(player: Player)
+        player:SetAttribute("RunId", nil)
+        player:SetAttribute("Fallen", nil)
+        player:SetAttribute("Part", nil)
+        player:SetAttribute("Health", nil)
+        player:SetAttribute("MaxHealth", nil)
+    end
+    local teams: TowerRuntime.Teams? = nil
+    if revive then
+        local offers, changed = revive.offers, revive.changed
+        teams = {
+            spawn = encounters.teams.spawn, hasBoss = encounters.teams.hasBoss, withdraw = encounters.teams.withdraw,
+            giveBack = encounters.teams.giveBack, setStrength = encounters.teams.setStrength,
+            join = combat.join, offersRevive = offers, onChanged = changed,
+            onWaiting = function(player: Player, waiting: { mode: string, count: number, size: number }?)
+                player:SetAttribute("WaitMode", if waiting then waiting.mode else nil)
+                player:SetAttribute("WaitCount", if waiting then waiting.count else nil)
+                player:SetAttribute("WaitSize", if waiting then waiting.size else nil)
+            end,
+        }
+    end
+    -- Tower and Limitless count their snapshots on their own, and the HUD drops a number that it has passed.
+    local revisions: { [Player]: number } = {}
+    local function sendRun(player: Player, snapshot: Types.RunChanged)
+        local message = table.clone(snapshot)
+        message.revision = (revisions[player] or 0) + 1
+        revisions[player] = message.revision
+        deps.RunChanged:FireClient(player, message)
+    end
+    local function grant(player: Player, id: string, xp: number, gold: number): Services.Result
+        local result = deps.grantEncounterRewards(player, id, xp, gold)
+        -- Match Tower's settled outcomes. A HUD error must never retry a payment.
+        if result.ok or result.reason == "Duplicate" then
+            local sent = pcall(combat.publish, player)
+            if not sent then warn("[ASCEND] Reward snapshot failed") end
+        end
+        return result
+    end
     tower = TowerRuntime.create({
-        combat = combat.service, enemies = encounters.enemies,
-        getSnapshots = encounters.getSnapshots, getPower = deps.getPower,
-        grantEncounterRewards = function(player, id, xp, gold)
-            local result = deps.grantEncounterRewards(player, id, xp, gold)
-            -- Match Tower's settled outcomes. A HUD error must never retry a payment.
-            if result.ok or result.reason == "Duplicate" then
-                local sent = pcall(combat.publish, player)
-                if not sent then warn("[ASCEND] Reward snapshot failed") end
-            end
-            return result
-        end,
+        combat = combat.service, isLoading = combat.isLoading, enemies = encounters.enemies,
+        getSnapshots = encounters.getSnapshots, getPower = getPower, getLevel = deps.getLevel,
+        grantEncounterRewards = grant,
         onRunChanged = function(player, snapshot: Types.RunChanged)
             if player.Parent == Players then
                 if snapshot.phase == "Cleared" then
                     combat.holdVictoryCharacter(player)
+                    if teams then
+                        local best = player:GetAttribute("ClearedFloor")
+                        player:SetAttribute("ClearedFloor", math.max(snapshot.floor, if type(best) == "number" then best else 0))
+                    end
                 end
-                deps.RunChanged:FireClient(player, snapshot)
+                if teams then
+                    player:SetAttribute("RunId", snapshot.runId)
+                    player:SetAttribute("Part", tower.partOf(player))
+                    player:SetAttribute("Fallen", tower.stateOf(player) ~= "Fighting")
+                end
+                sendRun(player, snapshot)
             end
         end,
-        onReturned = function(player) combat.publish(player) end,
+        onReturned = function(player)
+            if teams then forgetTeam(player) end
+            combat.publish(player)
+            if deps.onReturned then deps.onReturned(player) end
+        end,
+        onEnding = deps.onEnding, teams = teams,
     })
     local components = table.clone(encounters.components)
     table.insert(components, tower.component)
+    if teams then
+        local limitless = LimitlessRuntime.create({
+            join = teams.join, setStrength = teams.setStrength, onWaiting = teams.onWaiting,
+            combat = combat.service, isLoading = combat.isLoading, mend = combat.mend, enemies = encounters.enemies, spawn = encounters.teams.spawn,
+            getSnapshots = encounters.getSnapshots, getLevel = deps.getLevel,
+            powers = if picks then picks.powers else nil,
+            onPower = function(player)
+                combat.publish(player)
+            end,
+            withdraw = teams.withdraw, giveBack = teams.giveBack, offersRevive = teams.offersRevive, onChanged = teams.onChanged,
+            pay = function(player, id, gold)
+                local paid = grant(player, id, 0, gold)
+                if not paid.ok and paid.reason ~= "Duplicate" then
+                    warn(`[ASCEND] Gold for a wave was not paid: {id}`)
+                end
+            end,
+            onRunChanged = function(player, snapshot, state, parts)
+                player:SetAttribute("RunId", snapshot.runId)
+                player:SetAttribute("Fallen", state ~= "Fighting")
+                -- What left with somebody was not killed, so their screen keeps the last parts.
+                if state == "Fighting" then
+                    player:SetAttribute("Part", parts)
+                end
+                sendRun(player, snapshot)
+            end,
+            onReturned = function(player)
+                forgetTeam(player)
+                combat.publish(player)
+                if deps.onReturned then deps.onReturned(player) end
+            end,
+        })
+        limitlessRun = limitless
+        tower = limitless.over(tower)
+        table.insert(components, limitless.component)
+    end
     local disconnectSkip: (() -> ())? = nil
     table.insert(components, {
         name = "SkipReturn",
@@ -81,16 +228,62 @@ local function create(deps: Dependencies)
         start = function()
             assert(not disconnectSkip, "SkipReturn already bound")
             disconnectSkip = SkipReturnAdapter.bind(deps.SkipReturn, tower.skipReturn)
+            Players.PlayerRemoving:Connect(function(player) revisions[player] = nil end)
         end,
     })
+    local disconnectEnding: (() -> ())? = nil
+    if chooseEnding then
+        table.insert(components, {
+            name = "Ending",
+            init = function() end,
+            start = function()
+                assert(not disconnectEnding, "ChooseEnding already bound")
+                disconnectEnding = EndingAdapter.bind(chooseEnding, tower.chooseEnding)
+            end,
+        })
+    end
+    if revive then
+        table.insert(components, revive.component)
+        table.insert(components, {
+            name = "TeamVitals",
+            init = function() end,
+            start = function()
+                task.spawn(function()
+                    while true do
+                        task.wait(VITALS_SECONDS)
+                        for _, player in Players:GetPlayers() do
+                            local state = if tower.isInRun(player) then combat.service.GetCombatState(player) else nil
+                            if state then
+                                player:SetAttribute("Health", math.ceil(state.health))
+                                player:SetAttribute("MaxHealth", state.maxHealth)
+                            end
+                        end
+                    end
+                end)
+            end,
+        })
+    end
     table.insert(components, PlayerSpawn.create(combat.service))
     return {
         components = components,
         combat = combat,
         tower = tower.service,
         publishRun = tower.publish,
+        isInRun = tower.isInRun,
+        isInHall = tower.isInHall,
+        isShopOpen = tower.isShopOpen,
+        browse = tower.browse,
+        floorOf = tower.floorOf,
+        skillsOf = getSkills,
+        -- For a player in a Limitless run. Nil for everybody else, and then the altar decides.
+        choosePower = function(player: Player, powerId: string): Services.Result?
+            local limitless = limitlessRun
+            return if limitless and limitless.loadoutOf(player) then limitless.choosePower(player, powerId) else nil
+        end,
         disconnectNetwork = function()
             if disconnectSkip then disconnectSkip() end
+            if disconnectEnding then disconnectEnding() end
+            if revive then revive.disconnectNetwork() end
             combat.disconnectNetwork()
         end,
     }

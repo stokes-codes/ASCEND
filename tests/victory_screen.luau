@@ -2,6 +2,7 @@
 local VictoryScreen = require("../src/client/UI/VictoryScreen")
 local Theme = require("../src/client/UI/Slice0UITheme")
 local TowerTuning = require("../src/server/Tower/Tuning") :: any
+local FinishMotion = require("../src/client/Effects/FinishMotion") :: any
 
 local function brightness(rgb: Theme.Rgb): number
 	local function channel(value: number): number
@@ -17,9 +18,9 @@ assert(VictoryScreen.displayOrder() < 50)
 
 assert(Theme.victoryTitle(1) == "FLOOR CLEARED")
 assert(Theme.victoryFloorCaption(1) == "FLOOR 1")
-assert(Theme.victoryFloorCaption(nil) == Theme.copy.floorPrefix)
+assert(Theme.victoryFloorCaption(nil) == "FLOOR")
 assert(Theme.copy.floorClear == "Floor Cleared")
-assert(Theme.copy.skip == "SKIP")
+assert(Theme.copy.skip == "Skip")
 
 -- Reveal starts from nothing, shows the title, and settles before the return deadline.
 local function victoryLook(age: number, reduced: boolean?): Theme.VictoryLook
@@ -28,6 +29,14 @@ end
 do
 	local start = victoryLook(0)
 	assert(start.shade == 0 and start.title == 0 and start.rewards == 0, "nothing at the first moment")
+	-- The final kill is slow and dark for a moment first. The screen comes in as it ends, without a gap of full light.
+	local wait = Theme.VICTORY_WAIT
+	assert(victoryLook(wait).shade == 0 and victoryLook(wait).title == 0, "the final kill is not covered")
+	assert(FinishMotion.sample(wait, false).slash == 0 and wait >= FinishMotion.SLOW, "it starts after the slow motion")
+	for step = 0, 40 do
+		local age = wait + step / 40
+		assert(FinishMotion.sample(age, false).dark + victoryLook(age).shade > 0.7, "the light jumps back at " .. age)
+	end
 	for step = 0, 50 do
 		local age = step / 50 * TowerTuning.victoryDelay
 		local look = victoryLook(age)
@@ -35,10 +44,10 @@ do
 			local value = (look :: any)[name]
 			assert(value >= 0 and value <= 1, name .. " leaves 0 to 1")
 		end
-		assert(age < 0.7 or look.title == 1, "title late at " .. age)
-		assert(age < 1.1 or look.rewards == 1, "spoils late at " .. age)
+		assert(age < 0.7 + Theme.VICTORY_WAIT or look.title == 1, "title late at " .. age)
+		assert(age < 1.1 + Theme.VICTORY_WAIT or look.rewards == 1, "spoils late at " .. age)
 	end
-	assert(victoryLook(0.28).titleScale > 1 and math.abs(victoryLook(1.4).titleScale - 1) < 0.02, "the title settles")
+	assert(victoryLook(Theme.VICTORY_WAIT + 0.28).titleScale > 1 and math.abs(victoryLook(Theme.VICTORY_WAIT + 1.4).titleScale - 1) < 0.02, "the title settles")
 	assert(victoryLook(0.6).motes == true)
 	assert(victoryLook(TowerTuning.victoryDelay).title == 1)
 	assert(victoryLook(TowerTuning.victoryDelay).rewards == 1)

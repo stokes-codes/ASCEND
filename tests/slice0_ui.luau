@@ -138,10 +138,30 @@ assert(Theme.countUpValue(0, 40, 0.4, 0.8) == 20)
 assert(Theme.countUpValue(0, 40, 1, 0.8) == 40)
 assert(Theme.vitalsTopOffset() >= 8)
 assert(Theme.vitalsTopOffset(390) >= 8)
-assert(Theme.floorLabel(1) == "FLOOR 1")
+assert(Theme.floorLabel(1) == "Floor 1")
 assert(Theme.floorLabel(nil) == Theme.copy.sanctuary)
-assert(Theme.floorChipText(1) == "F L O O R   1")
+assert(Theme.floorChipText(1) == "Floor 1")
 assert(Theme.vitalReadout(78, 100) == "78 / 100")
+
+-- Slice0UI and the tutorial use inset coordinates. Cutscenes hide the HUD and
+-- draw in full-screen coordinates. Model a 200x44 Roblox menu/chat strip there.
+local Overlay = require("../src/client/UI/CutsceneOverlay")
+for _, screen in {{320,568}, {568,320}, {430,932}, {932,430}, {768,1024}, {1024,768}, {1366,768}} do
+    local width, height = screen[1], screen[2]
+    local scene = Overlay.layout(width, height, 0, 0)
+    local items: { [string]: Theme.LayoutRect } = {
+        roblox = { x = 0, y = 0, w = 200, h = 44 },
+        title = scene.title, subtitle = scene.subtitle, skip = scene.skip,
+    }
+    for name, rect in items do
+        assert(Theme.rectInside(rect, width, height), name)
+        for other, box in items do
+            assert(name >= other or not Theme.rectsOverlap(rect, box), `{width}x{height} {name}/{other}`)
+        end
+    end
+    local hud = Theme.hudLayout(width, height)
+    assert(not Theme.rectsOverlap(hud.floor, hud.reject), `{width}x{height} floor/message`)
+end
 
 local function assertLayoutFits(width: number, height: number)
     local layout = Theme.hudLayout(width, height)
@@ -149,7 +169,6 @@ local function assertLayoutFits(width: number, height: number)
         "progress",
         "floor",
         "vitals",
-        "run",
         "enemies",
         "sanctuary",
         "shop",
@@ -169,6 +188,15 @@ local function assertLayoutFits(width: number, height: number)
     assert(not Theme.rectsOverlap(layout.actions, layout.vitals), "Actions overlap vitals")
     assert(not Theme.rectsOverlap(layout.actions, layout.menu), "Actions overlap the menu chip")
     assert(not Theme.rectsOverlap(layout.progress, layout.floor), "Progress overlaps the floor label")
+    -- In a boss fight the floor's name, the boss and a short message stand under each other.
+    local rows = Theme.bossRows(width, height)
+    local place = ` at {width} x {height}`
+    assert(not Theme.rectsOverlap(rows.boss, layout.floor), "The boss bar covers the floor label" .. place)
+    assert(not Theme.rectsOverlap(rows.message, rows.boss), "A message covers the boss bar" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.floor), "A message covers the floor label" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.vitals), "A message covers the health bar" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.actions), "A message covers the buttons" .. place)
+    assert(not Theme.rectsOverlap(rows.message, layout.progress), "A message covers the Gold" .. place)
     assert(layout.actions.h >= 40, "Ability slots stay touch-sized")
     assert(not Theme.rectsOverlap(layout.result, layout.vitals), "Result overlaps vitals")
     assert(layout.result.h >= Theme.resultPanelMinHeight(), "Result panel is shorter than countdown and Skip")
@@ -193,7 +221,7 @@ assertLayoutFits(390, 844)
 local skipWidth, skipHeight = Theme.skipMinSize()
 assert(skipWidth >= 48 and skipHeight >= 48)
 assert(Theme.copy.chooseFlame == "Choose Flame")
-assert(Theme.copy.enterTower == "Enter the tower")
+assert(Theme.copy.play == "Play")
 assert(Theme.copy.sanctuary == "Sanctuary")
 assert(Theme.isDeveloperFacingCopy("Snapshot ready"))
 assert(Theme.isDeveloperFacingCopy("Waiting for snapshot"))
@@ -205,8 +233,7 @@ assert(not Theme.hasRobloxVisuals())
 assert(Theme.getTweenService() == nil)
 assert(Theme.keybinds.Basic == "LMB")
 assert(Theme.controllerKeybinds.Basic == "R2")
-assert(Theme.actionNames.Skill1 == "SWEEP")
-assert(Theme.foeTitle(2) == "Foes 2")
+assert(Theme.actionNames.Skill1 == "Sweep")
 assert(Theme.tellCue("StalkerRecover", false) == "[PUNISH WINDOW]")
 assert(Theme.tellCue("StalkerRecover", true) == "[PUNISH]")
 assert(Theme.tellCue("StalkerSwipe", true) == "[!]")
@@ -219,20 +246,18 @@ assert(Theme.keybindLabel("Dodge", "touch") == "")
 assert(Theme.needsEnemyFallback(2, 2) == false)
 assert(Theme.needsEnemyFallback(2, 1) == true)
 assert(Theme.enemyDisplayName("HollowStalker") == "Hollow Stalker")
+assert(Theme.enemyDisplayName("AshCantor") == "Ash Cantor" and Theme.enemyDisplayName("VaultWarden") == "Vault Warden")
+assert(Theme.enemyDisplayName("HollowSentinel") == "Hollow Sentinel" and Theme.enemyDisplayName("") == "Foe")
 assert(Theme.fallbackEnemyLabel("HollowStalker", 2, "30", "60") == "Hollow Stalker 2  30/60")
 assert(Theme.needsEnemyFallback(0, 0) == false)
-assert(Theme.actionGlyphs.Basic == "*")
 assert(Theme.actionIconKinds.Basic == "sword")
 assert(Theme.actionIconKinds.Dodge == "dash")
 assert(Theme.actionIconKinds.Parry == "ring")
 assert(Theme.actionIconKinds.Block == "shield")
 assert(Theme.actionIconKinds.Skill1 == "cross")
-assert(Theme.actionGlyphs.Parry == "O")
-assert(Theme.actionGlyphs.Block == "#")
 assert(Theme.shopTabsTop(260) >= 64)
 assert(Theme.shopTabsTop(460) >= 64)
 assert(Theme.shopBodyTop(260) > Theme.shopTabsTop(260))
-assert(Theme.powerGlyphs.Lightning == "/")
 
 -- Click and panel motion helpers stay engine-free and keep rest/press scales readable.
 assert(Theme.clickPressScale() < Theme.clickRestScale())
@@ -246,22 +271,25 @@ local closeMinW, closeMinH = Theme.closeButtonMinSize()
 assert(closeMinW >= 48 and closeMinH >= 48)
 
 -- Rapid open/close must ignore stale completions so a panel never sticks hidden or half-scaled.
+local function checkVisiblePhase(panel: Theme.PanelMotionState, phase: Theme.PanelMotionPhase, message: string?)
+    assert(panel.visible and panel.phase == phase, message or phase)
+end
 local motion = Theme.createPanelMotion(false)
 assert(Theme.panelMotionIsHidden(motion))
 motion = Theme.requestPanelOpen(motion)
 local firstOpen = motion.generation
-assert(motion.visible and motion.phase == "opening")
+checkVisiblePhase(motion, "opening")
 motion = Theme.requestPanelClose(motion)
 local firstClose = motion.generation
 assert(firstClose ~= firstOpen)
-assert(motion.visible and motion.phase == "closing")
+checkVisiblePhase(motion, "closing")
 motion = Theme.completePanelMotion(motion, firstOpen, "opening")
-assert(motion.visible and motion.phase == "closing", "stale open must not settle during close")
+checkVisiblePhase(motion, "closing", "stale open must not settle during close")
 motion = Theme.requestPanelOpen(motion)
 local secondOpen = motion.generation
-assert(motion.visible and motion.phase == "opening")
+checkVisiblePhase(motion, "opening")
 motion = Theme.completePanelMotion(motion, firstClose, "closing")
-assert(motion.visible and motion.phase == "opening", "stale close must not hide a reopened panel")
+checkVisiblePhase(motion, "opening", "stale close must not hide a reopened panel")
 assert(motion.scale == Theme.panelOpenFromScale())
 motion = Theme.completePanelMotion(motion, secondOpen, "opening")
 assert(motion.visible and motion.phase == "open" and motion.scale == Theme.panelRestScale())
@@ -307,10 +335,13 @@ do
         end
         -- The body has to stay in view while it falls and lies still.
         assert(age > 1.5 or look.close == 0, "closes too early at " .. age)
-        assert(age < 0.8 or look.title == 1, "title late at " .. age)
+        assert(age < 1.1 or look.title == 1, "title late at " .. age)
+        -- The slash and the slow motion of the hit come first.
+        assert(age > 0.6 or look.title == 0, "words over the slash at " .. age)
+        assert(age > 0.3 or look.shade == 0, "darkens the slash at " .. age)
     end
     assert(defeatLook(TowerTuning.defeatDelay).close == 1, "dark when the new body arrives")
-    assert(defeatLook(0.3).titleScale > 1 and math.abs(defeatLook(1.5).titleScale - 1) < 0.01, "the title settles")
+    assert(defeatLook(0.75).titleScale > 1 and math.abs(defeatLook(1.5).titleScale - 1) < 0.01, "the title settles")
     assert(defeatLook(0.6).ash == true)
 end
 
@@ -320,7 +351,7 @@ for step = 0, 40 do
     assert(look.titleScale == 1 and look.ash == false, "moves with reduced motion")
     assert(look.title == 0 or look.rule == 1, "the line does not grow")
 end
-assert(defeatLook(1, true).title == 1 and defeatLook(2, true).close == 1)
+assert(defeatLook(1.1, true).title == 1 and defeatLook(2, true).close == 1)
 
 -- The way out starts dark and ends clear.
 assert(Theme.defeatLift(0) == 1 and Theme.defeatLift(10) == 0)
@@ -401,8 +432,123 @@ assert(Theme.paletteRgb.void[1] == 12 and Theme.paletteRgb.violet[2] == 112)
 assert(Theme.paletteRgb.lilac[3] == 248)
 assert(Theme.paletteRgb.xp[1] > 180 and Theme.paletteRgb.xp[2] > 180)
 assert(Theme.paletteRgb.pearl[1] > 220)
-assert(Theme.panelCornerRadius() >= 16)
-assert(Theme.buttonCornerRadius() >= 12)
-assert(Theme.tabCornerRadius() >= 18)
+-- One small corner on everything.
+assert(Theme.panelCornerRadius() == 4)
+assert(Theme.buttonCornerRadius() == 3)
+assert(Theme.tabCornerRadius() == 3)
+
+-- A win without a time of return clears its own screen, so the gate behind it can be seen.
+assert(not UIState.victoryScreenLapsed(nil, 0))
+assert(not UIState.victoryScreenLapsed(nil, 4.2))
+assert(UIState.victoryScreenLapsed(nil, 4.5))
+assert(not UIState.victoryScreenLapsed(105, 60), "a counted return keeps its screen")
+assert(Theme.copy.gateOpen == "The way up is open")
+
+-- Names above enemies and on the boss bar.
+assert(Theme.enemyDisplayName("HollowSentinel") == "Hollow Sentinel")
+assert(Theme.enemyDisplayName("Uncrowned") == "The Uncrowned", "Joshua's final name")
+
+-- A message with one broken part is never drawn: a screen that stops halfway shows nothing at all.
+local NAN, HUGE = 0 / 0, math.huge
+local BROKEN: { [string]: { any } } = {
+    number = { "missing", "12", true, {}, NAN, HUGE, -HUGE },
+    string = { "missing", 12, true, {} },
+    boolean = { "missing", 1, "true", {} },
+    table = { "missing", 12, "list", true },
+}
+local function breakEach(name: string, accepts: (any) -> boolean, whole: () -> any, optional: { [string]: boolean }?)
+    assert(accepts(whole()), `{name}: a whole message is refused`)
+    for _, nothing in { 12, "text", true, false } :: { any } do
+        assert(not accepts(nothing), `{name}: takes {nothing}`)
+    end
+    assert(not accepts(nil), `{name}: takes nothing`)
+    for field, value in whole() do
+        for _, bad in BROKEN[type(value)] do
+            local message = whole()
+            local isMissing = bad == "missing"
+            message[field] = if isMissing then nil else bad
+            local isFine = isMissing and optional ~= nil and optional[field] == true
+            assert(accepts(message) == isFine, `{name}: {field} = {tostring(bad)}`)
+        end
+    end
+end
+local function enemy(): any
+    return { enemyId = "run1:1", archetypeId = "HollowStalker", health = 30, maxHealth = 60, isBoss = false }
+end
+local function boss(): any
+    return { name = "HollowSentinel", health = 400, maxHealth = 900 }
+end
+local function stats(): any
+    return {
+        version = 1, level = 3, xp = 20, xpToNextLevel = 90, gold = 15, health = 80, maxHealth = 100, mana = 40, maxMana = 100,
+        cooldownEndsAt = { Dodge = 12.5 }, activeStatuses = {}, powerId = "Flame",
+        isDodging = false, isParrying = false, isBlocking = true, isStunned = false,
+    }
+end
+local function floorRun(): any
+    return { version = 1, runId = "run1", floor = 3, phase = "Cleared", enemies = { enemy(), enemy() }, returnsAt = 100, boss = boss() }
+end
+breakEach("tell", UIState.isTellSnapshot, function()
+    return { sourceId = "run1:1", tellId = "StalkerSwipe", duration = 0.55, startedAt = 100 }
+end)
+breakEach("enemy", UIState.isEnemySnapshot, enemy)
+breakEach("state", UIState.isStateSnapshot, stats, { powerId = true })
+breakEach("run", UIState.isRunSnapshot, floorRun, { returnsAt = true, boss = true })
+breakEach("boss", function(message)
+    local run = floorRun()
+    -- No boss at all is a floor without one.
+    run.boss = if message == nil then false else message
+    return UIState.isRunSnapshot(run)
+end, boss)
+breakEach("second enemy", function(message)
+    local run = floorRun()
+    run.enemies[2] = if message == nil then false else message
+    return UIState.isRunSnapshot(run)
+end, enemy)
+breakEach("refusal", UIState.isRejectSnapshot, function() return { reason = "Cooldown" } end)
+for _, powerId in { "Flame", "Lightning", "Frost" } do
+    local message = stats()
+    message.powerId = powerId
+    assert(UIState.isStateSnapshot(message), powerId)
+end
+for _, cooldowns in { { Dodge = "soon" }, { Dodge = NAN }, { 12 } } :: { any } do
+    local message = stats()
+    message.cooldownEndsAt = cooldowns
+    assert(not UIState.isStateSnapshot(message), "a broken cooldown")
+end
+for phase, mayReturn in { Combat = false, Boss = false, Conquest = false, Cleared = true, Defeat = true } do
+    local message = floorRun()
+    message.phase = phase
+    assert(UIState.isRunSnapshot(message) == mayReturn, `{phase} with a time of return`)
+    message.returnsAt = nil
+    assert(UIState.isRunSnapshot(message), phase)
+end
+-- An older message never replaces a newer one, and a broken one does not count as news.
+local seen: { [string]: number } = {}
+assert(UIState.isCurrent(seen, "state", { version = 1, revision = 4 }))
+for _, old in { { version = 1, revision = 3 }, { version = 2, revision = 9 }, { version = 1 }, { version = 1, revision = -1 },
+    { version = 1, revision = NAN }, { version = 1, revision = HUGE }, { version = 1, revision = "9" }, "text" } :: { any } do
+    assert(not UIState.isCurrent(seen, "state", old), "took an old or broken message")
+end
+assert(seen.state == 4 and UIState.isCurrent(seen, "run", { version = 1, revision = 0 }), "each kind counts for itself")
+
+-- A payment is told apart from everything else by what changed.
+for _, field in { "level", "xp", "gold", "health", "maxHealth", "mana", "maxMana" } do
+    local before = state(5, 90, 80, 10, 20)
+    local after: any = state(6, 90, 80, 10, 20)
+    assert(UIState.isIdenticalHudSnapshot(before, after) and not UIState.isRewardSettlementSnapshot(before, after))
+    after[field] += 1
+    local isReward = field == "level" or field == "xp" or field == "gold"
+    assert(not UIState.isIdenticalHudSnapshot(before, after), field)
+    assert(UIState.isRewardSettlementSnapshot(before, after) == isReward, field)
+    assert(UIState.clearedRewardBaseline(after, before) == (if isReward then before else after), field)
+    after.xp += 1
+    assert(UIState.isRewardSettlementSnapshot(before, after) == isReward, `{field} and XP`)
+end
+assert(not UIState.isIdenticalHudSnapshot(nil, combatFull) and not UIState.isRewardSettlementSnapshot(nil, combatFull))
+
+-- The shop: in the Sanctuary, and in a run only between two floors or waves.
+assert(not UIState.mayOpenShop("Lobby", false, false) and UIState.mayOpenShop("Sanctuary", false, false))
+assert(UIState.mayOpenShop("Lobby", true, true) and not UIState.mayOpenShop("Sanctuary", true, false))
 
 print("Slice 0 UI checks passed")

@@ -291,6 +291,60 @@ test("parry mana is capped at the maximum", function()
     hit(state, 12, 100.1)
     near(state.mana, 100)
 end)
+-- Joshua, 2026-12-29: the bar is too high for the first run of the tower. The numbers are provisional.
+test("mana starts small and grows with each level, up to 100", function()
+    for _, case in { { 1, 50 }, { 2, 60 }, { 5, 90 }, { 6, 100 }, { 7, 100 }, { 100, 100 } } do
+        equal(PlayerCombat.maxManaAt(case[1]), case[2], `level {case[1]}`)
+    end
+end)
+test("regeneration and a parry stop at the player's own maximum", function()
+    local state = PlayerCombat.new(100, 50)
+    near(state.mana, 50)
+    accept(state, "Dodge", 100)
+    near(manaAt(state, 120), 50)
+    accept(state, "Parry", 120)
+    hit(state, 12, 120.1)
+    near(state.mana, 50)
+end)
+test("a level gained mid-run adds its mana at once and never takes any away", function()
+    local state = PlayerCombat.new(100, 50)
+    state.mana = 20
+    PlayerCombat.setMaxMana(state, 60)
+    near(state.mana, 30)
+    PlayerCombat.setMaxMana(state, 60)
+    near(state.mana, 30, "the same level again")
+    PlayerCombat.setMaxMana(state, 50)
+    near(state.mana, 30, "a smaller maximum")
+    PlayerCombat.setMaxMana(state, 25)
+    near(state.mana, 25, "never above the maximum")
+    PlayerCombat.refill(state)
+    near(state.mana, 25)
+end)
+test("health grows by 8 with every level above 5, up to level 100", function()
+    for level, health in { [1] = 100, [5] = 100, [6] = 108, [50] = 460, [100] = 860, [500] = 860 } do
+        equal(PlayerCombat.maxHealthAt(level), health, `level {level}`)
+    end
+end)
+test("a cleared wave gives back a share of the whole health, never too much and never to the dead", function()
+    local state = PlayerCombat.new(0, nil, 460)
+    state.health = 100
+    PlayerCombat.mend(state, 0.25)
+    equal(state.health, 215)
+    PlayerCombat.mend(state, 1)
+    equal(state.health, 460)
+    PlayerCombat.kill(state)
+    PlayerCombat.mend(state, 1)
+    equal(state.health, 0)
+end)
+test("the end of a fight stops the attack and the parry, so the next one starts free", function()
+    for _, id in { "Basic", "Parry" } do
+        local state = PlayerCombat.new(0)
+        equal(PlayerCombat.tryAction(state, { actionId = id, aim = FORWARD, released = false }, 1).ok, true, id)
+        PlayerCombat.stop(state, 1.01)
+        equal(PlayerCombat.flags(state, 1.01).isParrying, false)
+        equal(PlayerCombat.tryAction(state, { actionId = "Skill1", aim = FORWARD, released = false }, 1.02).ok, true, `after {id}`)
+    end
+end)
 test("latency grace lets a late parry count, capped at 0.10 s", function()
     local function late(by: number, grace: number): string
         local state = PlayerCombat.new(99)
@@ -608,6 +662,12 @@ end)
 
 ---- DodgeLimit
 
+test("a dash that starts before the last one is checked adds its ground", function()
+    local dashes = { { at = 9.9, distance = 16 }, { at = 10, distance = 12 }, { at = 10.3, distance = 16 } }
+    equal(DodgeLimit.ground(dashes, 10), 28)
+    equal(DodgeLimit.ground(dashes, 10.3), 16)
+    equal(DodgeLimit.ground({}, 10), 0)
+end)
 test("a dodge with walking around it is left alone", function()
     equal(DodgeLimit.clamp(vector.zero, vector.create(12, 0, 0), 0.53), nil)
     equal(DodgeLimit.clamp(vector.zero, vector.create(16, 0, 0), 0.53), nil, "12 studs and a quarter second of walking")

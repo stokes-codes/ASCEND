@@ -36,6 +36,88 @@ for _, side in { "Left", "Right" } do
     assert(forearm.offset[1] * sign > 0 and forearm.offset[3] < 0, side .. " claws point backwards or inwards")
 end
 
+-- The same for the Vault Warden, against the parts the server moves.
+local BodyPlans = require("../src/server/Enemies/BodyPlans") :: any
+local WARDEN: { [string]: { number } } = {
+    Torso = { 0.005, 3.985, 0.041 },
+    Head = { 0.002, 6.440, -0.107 },
+    Chest = { 0.000, 4.350, -0.780 },
+    LeftArm = { 1.710, 3.620, 0.003 },
+    RightArm = { -1.708, 3.620, 0.001 },
+    LeftLeg = { 0.783, 1.386, -0.088 },
+    RightLeg = { -0.781, 1.386, -0.089 },
+    VaultMaul = { 2.180, 2.325, -0.074 },
+    VaultShield = { -2.405, 2.830, -0.281 },
+    WeaponGlow = { 2.180, 1.340, -0.060 },
+    ShieldGlow = { -2.760, 2.950, -0.280 },
+}
+for kind, enemy in Layout.enemies do
+    local plan = BodyPlans[kind]
+    local places: { [string]: { number } } = {}
+    for name, limb in plan.limbs do
+        places[name] = limb.at
+    end
+    for _, piece in plan.decor do
+        places[piece.name] = piece.at
+    end
+    assert(math.abs(plan.limbs.Chest.size[2] - enemy.chestHeight) < 0.006, kind .. " chest light has another size")
+    for name, piece in enemy.pieces do
+        assert(places[piece.limb], `{kind} {name} hangs on nothing`)
+        assert(Layout.meshes[enemy.prefix .. name], `no mesh for {kind} {name}`)
+    end
+    if kind == "VaultWarden" then
+        for name, center in WARDEN do
+            local piece = enemy.pieces[name]
+            local rest = places[piece.limb]
+            near({ rest[1] + piece.offset[1], rest[2] + piece.offset[2] + plan.height, rest[3] + piece.offset[3] }, center, name)
+        end
+        assert(enemy.pieces.WeaponGlow.glows and enemy.pieces.ShieldGlow.glows, "the maul and shield light up for their warnings")
+    end
+end
+
+-- Gemini's enemies of Floors 6 to 100: all the pieces of a limb together fill the part that the server moves. Joshua,
+-- 2026-12-30: "why are they just blobs and bricks instead of what gemini sent". So nobody who has attacks goes without.
+local fighters: { string } = {}
+for _, realm in {
+    require("../src/server/Enemies/DepthsTuning") :: any, require("../src/server/Enemies/ShatteredTuning") :: any,
+    require("../src/server/Enemies/FallenTuning") :: any, require("../src/server/Enemies/BossTuning") :: any,
+} do
+    for kind in realm do
+        table.insert(fighters, kind)
+    end
+end
+assert(#fighters == 39, `{#fighters} kinds with attacks`)
+for _, kind in fighters do
+    local enemy, plan = Layout.enemies[kind], BodyPlans[kind]
+    assert(enemy, kind .. " has no model")
+    local boxes: { [string]: { low: { number }, high: { number } } } = {}
+    for name, piece in enemy.pieces do
+        local box = boxes[piece.limb] or { low = { 99, 99, 99 }, high = { -99, -99, -99 } }
+        boxes[piece.limb] = box
+        for axis = 1, 3 do
+            box.low[axis] = math.min(box.low[axis], piece.offset[axis] - piece.size[axis] / 2)
+            box.high[axis] = math.max(box.high[axis], piece.offset[axis] + piece.size[axis] / 2)
+        end
+        local glow = string.find(piece.limb, "Glow$") ~= nil
+        assert(piece.glows == glow, `{kind} {name}: only what strikes lights up`)
+        assert(enemy.looks[name] or enemy.look, `{kind} {name} has no look`)
+    end
+    local parts: { [string]: { number } } = {}
+    for name, limb in plan.limbs do
+        parts[name] = limb.size
+    end
+    for _, piece in plan.decor do
+        parts[piece.name] = piece.size
+    end
+    for name, size in parts do
+        local box = boxes[name]
+        assert(box, `{kind} {name} has no model`)
+        for axis = 1, 3 do
+            assert(math.abs(box.low[axis] + size[axis] / 2) < 0.03 and math.abs(box.high[axis] - size[axis] / 2) < 0.03, `{kind} {name}: the model sticks out along axis {axis}`)
+        end
+    end
+end
+
 -- The gate and the Keeper stand on their greybox parts. The way through the gate stays open.
 near(Layout.world.Sanctuary.pieces[1].at, { 0, 0, -19 }, "gate")
 for _, piece in Layout.world.Sanctuary.pieces do

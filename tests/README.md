@@ -14,42 +14,154 @@ python3 tests/check_place.py
 python3 tests/check_isolation.py
 python3 tests/check_boot.py
 python3 tests/check_adapter.py
+python3 tests/check_random_requests.py
 rojo sourcemap -o sourcemap.json
 luau tests/foundation.luau
 luau tests/slice0_ui.luau
+luau tests/sanctuary.luau
 luau tests/cutscene_overlay.luau
 luau tests/cutscene.luau
+luau tests/ending.luau
 luau tests/victory_screen.luau
 python3 tests/check_u01.py
 luau tests/combat.luau
 luau tests/combat_input.luau
 luau tests/combat_service.luau
 luau tests/enemy_service.luau
+luau tests/future_enemies.luau
+luau tests/mixed_enemies.luau
+luau tests/turns.luau
+luau tests/floor_pressure.luau
+luau tests/tempo.luau
+luau tests/first_run.luau
+luau tests/climb.luau
+luau tests/room_mix.luau
+luau tests/room_plans.luau
+luau tests/strike_clips.luau
+luau tests/random_fights.luau
+luau tests/random_server.luau
+luau tests/random_waves.luau
+luau tests/random_places.luau
+luau tests/random_purchases.luau
+luau tests/random_screens.luau
+luau tests/model_queue.luau
+luau tests/room_dress.luau
+luau tests/wave_mix.luau
+luau tests/fighter.luau
+luau tests/mending.luau
+luau tests/realm_mechanics.luau
+luau tests/realm_support.luau
+luau tests/realm_tells.luau
+luau tests/realm_waves.luau
+luau tests/boss_fights.luau
+luau tests/boss_gaits.luau
+luau tests/realm_polish.luau
+luau tests/collection.luau
+luau tests/gate_shop.luau
+luau tests/depths_bodies.luau
+luau tests/screen_look.luau
+luau tests/enemy_bodies.luau
 luau tests/animation.luau
+luau tests/enemy_motion.luau
+luau tests/limb_rig.luau
 luau tests/skill_look.luau
+luau tests/aftermath.luau
 luau tests/hero_models.luau
+luau tests/floor_rooms.luau
+luau tests/room_camera.luau
+luau tests/see_through.luau
+luau tests/menu_layout.luau
+luau tests/c13/waves.luau
+luau tests/portal_look.luau
+luau tests/gate_layout.luau
 luau tests/vault.luau
 luau-analyze src/client/Art/VaultLayout.luau tests/vault.luau
 luau tests/audio.luau
 luau tests/tower_service.luau
+luau tests/teams.luau
+luau tests/hall.luau
+luau tests/bystanders.luau
+luau tests/team_panel.luau
+luau tests/mode_screen.luau
+luau tests/power_choice.luau
+luau tests/player_text.luau
+luau tests/travel_screen.luau
+luau tests/loading_screen.luau
+luau tests/lobby.luau
+luau tests/bastion.luau
+luau tests/practice.luau
+luau tests/skill_drill.luau
+luau tests/kits.luau
+python3 tests/check_kits.py
+luau tests/store.luau
+luau tests/crates.luau
+luau tests/others_gear.luau
+luau tests/moves.luau
+luau tests/limitless_waves.luau
+luau tests/limitless.luau
+python3 tests/check_power_focus.py
+luau tests/places.luau
+luau tests/wave_panel.luau
+luau tests/revives.luau
 python3 tests/check_solo.py
+python3 tests/check_gear.py
+python3 tests/check_gear_focus.py
+python3 tests/check_gear_visibility.py
+python3 tests/check_remembered.py
+python3 tests/check_model_looks.py
+python3 tests/check_revive_focus.py
+python3 tests/check_wave_focus.py
+python3 tests/check_ending_focus.py
+python3 tests/check_lobby_focus.py
+python3 tests/check_camera_handover.py
+python3 tests/check_tutorial_input.py
+python3 tests/check_block_input.py
+python3 tests/check_store_pick.py
+python3 tests/check_roll_body.py
+python3 tests/check_entry_panel.py
+python3 tests/check_places.py
+python3 tests/check_gate_input.py
+python3 tests/collection_view.py
+python3 tests/check_settings_panel.py
+python3 tests/check_art_manifest.py
+python3 tests/check_cos01.py
+python3 tests/check_wiring.py
+python3 tests/check_listed.py
+python3 tests/check_leftovers.py
+python3 tests/check_action_sound.py
 luau tests/progression.luau
-luau-analyze src/shared/Config.luau src/shared/Lifecycle.luau tests/foundation.luau
+luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/*Motion*.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau tests/animation.luau tests/skill_look.luau
+luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/LimbRig.luau src/client/Effects/StrikeClips.luau tests/strike_clips.luau tests/limb_rig.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau src/client/Effects/Aftermath.luau tests/aftermath.luau src/shared/PracticeGround.luau src/client/Combat/SkillDrill.luau tests/skill_drill.luau src/client/Effects/ScreenLook.luau tests/screen_look.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
+luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
+luau-analyze src/server/Enemies/Moves.luau src/server/Enemies/ShatteredTuning.luau src/server/Enemies/FallenTuning.luau tests/realm_mechanics.luau tests/realm_support.luau tests/realm_tells.luau tests/realm_waves.luau src/server/Enemies/RealmWaves.luau src/client/Effects/ShatteredClips.luau src/client/Effects/FallenClips.luau src/server/Enemies/ShatteredBodies.luau src/server/Enemies/FallenBodies.luau src/server/Enemies/ShatteredPoses.luau src/server/Enemies/FallenPoses.luau src/server/Enemies/CrimsonTuning.luau src/server/Enemies/CrimsonBodies.luau src/server/Enemies/CrimsonPoses.luau src/client/Effects/CrimsonClips.luau src/server/Enemies/DepthsPoses.luau src/client/Effects/DepthsClips.luau src/server/Enemies/DepthsBodies.luau tests/depths_bodies.luau src/server/Enemies/Fighter.luau src/server/Enemies/DepthsTuning.luau tests/fighter.luau tests/mending.luau src/server/Enemies/WaveMix.luau tests/wave_mix.luau src/client/Art/RoomDress.luau src/client/Art/RoomArrival.luau tests/room_dress.luau src/client/Art/RoomCamera.luau tests/room_camera.luau
+luau-analyze src/client/Effects/PortalLook.luau tests/portal_look.luau
+luau-analyze src/server/Tower/GateLayout.luau tests/gate_layout.luau
+luau tests/gate_layout.luau
 luau-analyze src/client/Effects/CutsceneShots.luau tests/cutscene.luau
 luau-analyze src/client/Audio/*.luau tests/audio.luau
-luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau
-luau-analyze src/server/Tower/*.luau tests/tower_service.luau
+luau-analyze src/server/Enemies/*.luau tests/enemy_service.luau tests/turns.luau tests/future_enemies.luau tests/mixed_enemies.luau tests/floor_pressure.luau tests/tempo.luau tests/enemy_bodies.luau
+luau-analyze src/shared/Places.luau src/server/Places/*.luau tests/places.luau
+luau-analyze src/server/Limitless/*.luau tests/limitless_waves.luau tests/limitless.luau tests/wave_panel.luau
+luau-analyze src/server/Tower/*.luau src/shared/Modes.luau src/shared/Store.luau src/shared/Crates.luau src/server/Store/*.luau src/client/Effects/CrateMotion.luau src/client/Art/Finishes.luau tests/crates.luau src/shared/PracticeHits.luau src/shared/Moves.luau tests/practice.luau tests/store.luau tests/mode_screen.luau tests/power_choice.luau tests/travel_screen.luau src/first/LoadingLook.luau src/first/LoadingTower.luau tests/loading_screen.luau tests/random_places.luau tests/random_purchases.luau tests/lobby.luau src/shared/Bastion.luau src/client/Effects/BayStep.luau tests/bastion.luau tests/random_fights.luau tests/random_server.luau tests/random_waves.luau tests/random_screens.luau tests/model_queue.luau tests/tower_service.luau tests/teams.luau tests/hall.luau tests/bystanders.luau tests/revives.luau tests/team_panel.luau tests/climb.luau tests/room_mix.luau tests/room_plans.luau
 luau-analyze src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau tests/progression.luau
 luau-analyze src/server/Powers/*.luau
 luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
 luau tests/art02.luau
+luau tests/gear.luau
+luau tests/gear_ui.luau
+luau tests/armor_bodies.luau
+luau tests/power_pictures.luau
+luau tests/skills.luau
+luau tests/settings.luau
+luau tests/max_level.luau
 python3 tests/check_art02.py
 luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
+luau-analyze src/shared/Skills.luau src/shared/Trials.luau src/server/Combat/SkillAim.luau src/client/UI/Settings.luau src/client/Combat/ActionGate.luau tests/skills.luau tests/settings.luau
+luau-analyze src/shared/Gear.luau src/client/Art/SwordShapes.luau src/client/Art/ArmorFit.luau src/client/Art/ArmorFlight.luau src/client/Art/ArmorSlots.luau tests/armor_bodies.luau src/client/Art/GearBoxes.luau src/client/Effects/ChestMotion.luau src/client/UI/GearLayout.luau src/client/UI/GearState.luau tests/gear_ui.luau
 luau-compile --null src/*/*.luau src/client/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau src/server/Art/*.luau tests/*.luau
 ```
 
@@ -320,16 +432,29 @@ CharacterAdded events separately from attempts. Remove the fault after testing.
 4. Sustain the fault through the 30-second backoff cap. Record what the
    player sees and whether controls recover after removing the fault.
 
-The animation check covers the plain numbers behind Stalker and player movement: a Stalker's added movement fades
-to 0 during a tell, a hit flinch stops as soon as the tell starts, swipe and lunge recovers draw distinct slash and
-slam follow-through, reduced motion halves those angles, recover interruptions stay continuous, steps follow the
-distance covered, reactions are short and nothing jumps between frames. Motion tables are reused. Player checks
+The room camera check covers the height on Floor 1, and on Floors 2 to 5: from every place a fight starts at, at any angle and up to a zoom of 400, the
+camera stays below the wall tops, above the floor and within the end walls. It only moves along the line of sight, and
+the normal fight view does not change. Studio is still needed for walls, the gate, cutscenes and going home.
+
+The mixed enemy check runs EnemyService with the real enemies of Floors 2 to 5. For the shardlings that the Hollow
+Sentinel calls at its two kneels it covers their marks a second before, never more than two alive and four in a fight,
+places clear of the player, the Sentinel and each other, one win when the Sentinel falls, no bodies or marks left after
+a win or on leaving, and at least 0.4 s between blows of different enemies over 30 seeded fights. Bodies stand still in
+it, so walking, collisions and the look need Studio.
+
+The enemy motion check covers how all five enemies stand, walk and attack: every attack has its own clip, a wind-up is
+a clear pose held until just before the blow, the blow falls when the server lands it for any length of warning, no two
+attacks look alike, a hit never bends a warning, a guard is held, and nothing jumps between frames. Each enemy walks in
+its own way and steps follow the distance covered. Reduced motion keeps the walk and the blow and drops the shaking.
+
+The animation check covers the plain numbers behind player movement: reactions are short, nothing jumps between frames
+and pose tables are reused. Player checks
 cover the fight-ready guard, a held Block brace, a blocked-hit absorb against the held guard, a Parry window and
 successful deflection, an open hit flinch, Reduced Motion, pose-table reuse and a clean reset. It also covers the
 three-beat floor-cleared flourish, distinct 25-floor checkpoint poses, waiting for `Cleared` / `Conquest`, no replay
 after a Sanctuary reset, reduced-motion scaling and reused player pose tables. It also covers stunned sway and
 slumped shoulders, a held-Block guard-break recoil, idle breathing, combat-enter ready-up, Sanctuary power-attune
-silhouettes, a Stalker idle-to-hunt alert that fades out during swipe and lunge tells, and suppression of the
+silhouettes, and suppression of the
 floor-cleared flourish on a dead player.
 Locked `Skill2`, `Skill3` and
 `Ultimate` clips for Flame, Lightning and Frost are distinct, smooth, halved by Reduced Motion, and suppressed
@@ -339,6 +464,11 @@ and `Parry` poses and PlayerMotion signatures unchanged. A defeat is shown once:
 an impact frame, then a limp body thrown away from the attacker. It does not cover joints, welds or how the result
 looks. Those need Studio. Studio should also confirm a Basic or Cinder Sweep hit still reads during
 a `StalkerSwipe` wind-up, and that Block and Parry stay visually distinct, including with Reduced Motion.
+
+It also covers the player's whole-body moves: four falls that follow the blow, the legs of a floor clear and the win that
+ends a run. Knees and elbows bend one way only, a foot or knee is always on the floor, nothing snaps, the limp body keeps
+at least 1.3 s before the way home, and walking or jumping lets go of a win. Reduced motion has no stagger and no kneel.
+How a fall lands, the hand-over to the limp body and the look need Studio.
 
 The audio check covers the client cue table, event-to-cue routing, volume and mute math, rapid-trigger
 suppression, voice caps, playbackSpeed/pitchJitter bounds and teardown. It also fails if combat cues
@@ -435,3 +565,32 @@ The test exercises CutsceneOverlay without a GUI and inspects Result wiring
 in source. When VictoryScreen exists it also runs the cinematic checks.
 A base-only result does not verify the cinematic. Real phase timing, wave
 spawns, display order, input, and return still need an integrated Studio run.
+
+## Floors 2 to 5 in one run
+
+`src/server/Tower/Tuning.luau` has `lastFloor`. At 1 the game is Slice 0: a win on Floor 1 returns to the Sanctuary.
+At 5 a win leads to the next floor. The first time, a gate opens after `nextFloorDelay` and waits until the player walks
+through it. Once they have been through a floor's gate, the timer alone takes them up, until they leave the server. Only
+Floor 5 has the countdown and Skip.
+
+In Studio, on a copy with `lastFloor = 5`, check that:
+
+- every room appears on arrival, and the plain blocks underneath are hidden but solid;
+- the win screen clears itself and the gate can be seen and reached on Floors 1 to 4;
+- stepping into a gate draws the player in, covers the screen with light and shows them forming in the next room, and the
+  camera, HUD and body are normal again after it;
+- the gate has torches, dust, mist and sparks that fly into the light, more of them while the player goes through, and
+  only the torches with reduced motion;
+- a second climb uses the timer and shows no gate;
+- a character that dies at a gate goes to the Sanctuary, keeps the paid reward and can start again;
+- a death on a later floor is a defeat;
+- a Stalker takes the ramp to a player on the Floor 4 gallery;
+- the Sanctuary has its own light again after the run.
+
+### Request handler replay
+
+Run `python3 tests/check_random_requests.py 1 42` to replay seed 42. The default runs 40 seeds.
+The runner inserts eight server modules into a temporary Luau harness. It uses local signals,
+a simulated clock, real parsers and free revive logic. Game state is a test ledger at the service
+boundary. Bursts test per-player caps and cleanup, not exact cooldown durations, live transport,
+persistence or real purchases.

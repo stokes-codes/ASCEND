@@ -7,5 +7,7 @@ export type Arena = WorldBuilder.Arena
 
 return table.freeze({
 	createSanctuary = WorldBuilder.createSanctuary,
+	createLobby = WorldBuilder.createLobby,
+	createBastion = WorldBuilder.createBastion,
 	createArena = WorldBuilder.createArena,
 })

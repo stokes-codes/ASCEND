@@ -20,8 +20,16 @@ export type Runtime = {
     getCooldownEndsAt: (player: Player) -> { [string]: number }?,
     -- The living player bound to an encounter, for EnemyRuntime.
     getEncounterPlayer: (encounterId: string) -> Player?,
+    -- For EnemyRuntime only. ApplyIncomingDamage of the approved contract cannot say that a hit cannot be parried.
+    hitPlayer: (player: Player, amount: number, sourceId: string, canParry: boolean) -> CombatService.Result,
     hasActed: (encounterId: string) -> boolean,
     isFighting: (player: Player) -> boolean,
+    -- A new body is on its way. Roblox still moves it to the pad after it is in the world.
+    isLoading: (player: Player) -> boolean,
+    -- BindEncounter for a room that teammates are in already.
+    join: (player: Player, encounterId: string) -> CombatService.Result,
+    mend: (player: Player, share: number) -> (),
+    protect: (player: Player, seconds: number) -> (),
     holdVictoryCharacter: (player: Player) -> (),
     -- Register with Lifecycle.boot.
     component: { name: string, init: () -> (), start: () -> () },
@@ -36,9 +44,19 @@ local function create(
     enemies: CombatService.Enemies,
     onPlayerDefeated: (player: Player, encounterId: string) -> (),
     -- Runs once per frame, right after the combat rules.
-    afterStep: () -> ()
+    afterStep: () -> (),
+    -- Nil while the profile is loading.
+    getLevel: (player: Player) -> number?,
+    -- Level and armor. Without it everybody fights at plain strength.
+    getBoost: ((player: Player) -> CombatService.Boost)?,
+    getSkills: ((player: Player) -> { [string]: any })?,
+    getBasicChill: ((player: Player) -> number)?,
+    onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?,
+    onMove: ((player: Player, name: string, aim: vector) -> ())?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
+    -- The dashes that are still to be checked.
+    local dashes: { [Player]: { DodgeLimit.Dash } } = {}
     local characterConnections: { [Player]: RBXScriptConnection } = {}
     -- One active load per session. Cleanup invalidates work suspended in Roblox.
     local loading: { [Player]: {} } = {}
@@ -63,8 +81,8 @@ local function create(
         end
         applyMoveSpeed(player)
         humanoid.Died:Once(function()
-            -- Tower alone returns this character on Skip or timeout.
-            if victoryCharacter[player] == character then return end
+            -- Tower alone returns this character on Skip or timeout. On the next floor it can die like any other.
+            if victoryCharacter[player] == character and not isFighting(player) then return end
             -- A replaced character must not defeat the player who already respawned.
             if player.Character == character and characterConnections[player] then
                 onCharacterLost(player)
@@ -73,6 +91,16 @@ local function create(
     end
 
     local combat = CombatService.new({
+        getLevel = getLevel,
+        getBoost = getBoost,
+        getSkills = getSkills,
+        getBasicChill = getBasicChill,
+        onDeed = onDeed,
+        onMove = onMove,
+        onSafe = function(player: Player, seconds: number)
+            -- For the glow on their screen.
+            player:SetAttribute("SafeUntil", Workspace:GetServerTimeNow() + seconds)
+        end,
         now = function(): number
             return Workspace:GetServerTimeNow()
         end,
@@ -87,19 +115,30 @@ local function create(
         end,
         -- The owning client simulates its character and starts the dash itself, so it answers the key at once.
         -- The rules above already decided mana, cooldown and i-frames. This only checks the ground it covered.
-        dash = function(player: Player, _direction: vector, _distance: number, duration: number)
+        dash = function(player: Player, _direction: vector, distance: number, duration: number)
             local root = getRoot(player)
             if not root then
                 return
             end
             local from, startedAt = root.Position, Workspace:GetServerTimeNow()
+            local before: { DodgeLimit.Dash } = dashes[player] or {}
+            local recent: { DodgeLimit.Dash } = {}
+            for _, earlier in before do
+                if startedAt - earlier.at < 1 then
+                    table.insert(recent, earlier)
+                end
+            end
+            table.insert(recent, { at = startedAt, distance = distance })
+            dashes[player] = recent
             task.delay(duration + DODGE_SETTLE, function()
                 -- A new character or the end of the fight moves the player for other reasons.
                 if getRoot(player) ~= root or not isFighting(player) then
                     return
                 end
                 local elapsed = Workspace:GetServerTimeNow() - startedAt
-                local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed)
+                local since: { DodgeLimit.Dash } = dashes[player] or {}
+                local covered = math.max(distance, DodgeLimit.ground(since, startedAt))
+                local allowed = DodgeLimit.clamp(from :: any, root.Position :: any, elapsed, covered)
                 if allowed then
                     -- Stay on the dodge-start side of any wall, and never farther from `from` than `allowed`.
                     local fromAny: any = from
@@ -108,10 +147,10 @@ local function create(
                     local travel = math.sqrt(dx * dx + dz * dz)
                     -- Playtests should show whether an honest player ever gets here, and whether lag explains it.
                     local now: any = root.Position
-                    local covered = math.sqrt((now.x - fromAny.x) ^ 2 + (now.z - fromAny.z) ^ 2)
+                    local went = math.sqrt((now.x - fromAny.x) ^ 2 + (now.z - fromAny.z) ^ 2)
                     warn(string.format(
                         "[ASCEND] Pulled back a dodge that covered %.1f studs (limit %.1f, ping %d ms)",
-                        covered, travel, math.round(player:GetNetworkPing() * 1000)
+                        went, travel, math.round(player:GetNetworkPing() * 1000)
                     ))
                     local destination: any = allowed
                     if travel > 1e-3 then
@@ -185,7 +224,9 @@ local function create(
         HandleAction = combat.HandleAction,
         ApplyDamage = combat.ApplyDamage,
         GetCombatState = combat.GetCombatState,
-        ApplyIncomingDamage = combat.ApplyIncomingDamage,
+        ApplyIncomingDamage = function(player: Player, amount: number, sourceId: string)
+            return combat.ApplyIncomingDamage(player, amount, sourceId)
+        end,
         BindEncounter = combat.BindEncounter,
         UnbindEncounter = combat.UnbindEncounter,
         SpawnPlayer = function(player: Player)
@@ -199,6 +240,7 @@ local function create(
             victoryCharacter[player] = nil
             loading[player] = nil
             moveMultipliers[player] = nil
+            dashes[player] = nil
             local connection = characterConnections[player]
             if connection then
                 connection:Disconnect()
@@ -214,8 +256,15 @@ local function create(
         end,
         getCooldownEndsAt = combat.GetCooldownEndsAt,
         getEncounterPlayer = combat.GetEncounterPlayer,
+        hitPlayer = combat.ApplyIncomingDamage,
         hasActed = combat.HasActed,
         isFighting = combat.IsFighting,
+        isLoading = function(player: Player): boolean
+            return loading[player] ~= nil
+        end,
+        join = combat.JoinEncounter,
+        mend = combat.Mend,
+        protect = combat.Protect,
         component = {
             name = "Combat",
             init = function() end,

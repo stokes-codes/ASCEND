@@ -104,6 +104,7 @@ local LIST: { Cue } = {
 	cue("ParryClang", "sfx", 0.82, false, 0.10, 1, SFX.parryClang, false, 0.96, 0.03, false, "ProSoundEffects resonant steel parry ring"),
 	cue("ParryFail", "sfx", 0.40, false, 0.12, 1, SFX.sheathe, false, 0.92, 0.02, false, "ProSoundEffects sword slide into scabbard"),
 	cue("DodgeWhoosh", "sfx", 0.60, false, 0.16, 1, SFX.dodge, false, 1.00, 0.04, false, "ProSoundEffects fast passing whoosh"),
+	cue("PortalEnter", "sfx", 0.72, false, 1.00, 1, SFX.dodge, false, 0.58, 0.00, true, "DodgeWhoosh slowed down, stand-in until SFX-01 picks one"),
 	cue("StalkerSwipeTell", "sfx", 0.68, false, 0.20, 3, SFX.swipeTell, true, 0.94, 0.03, false, "ProSoundEffects Sword Scrape 402, rising hollow scrape"),
 	cue("StalkerLungeTell", "sfx", 0.70, false, 0.20, 3, SFX.lungeTell, true, 0.88, 0.03, false, "ProSoundEffects creature roar / gate creak"),
 	cue("StalkerRecoverTell", "sfx", 0.38, false, 0.20, 2, SFX.sheathe, true, 0.85, 0.02, false, "ProSoundEffects scabbard slide, lowered for recover"),

@@ -241,6 +241,58 @@ test("a parry happens when you press it or not at all", function()
     equal(#run(gate, 103.05, 105), 0, "tried again by itself")
 end)
 
+-- Holds attack after one action and says when the first swing goes out.
+local function swingAfter(gate: any, id: string): number
+    equal(press(gate, id, 100), "Send", id)
+    ActionGate.hold(gate, true)
+    return run(gate, 100, 103)[1].at - 100
+end
+test("after an attack the next swing waits exactly until it is over", function()
+    local function between(at: number, from: number, label: string)
+        equal(at >= from - 1e-6 and at < from + 0.02, true, `{label}: next swing after {at} s, not {from} s`)
+    end
+    -- 0.18 windup + 0.10 active + 0.03 margin, from the Slice 0 numbers.
+    between(swingAfter(ActionGate.new(), "Skill1"), 0.31, "Cinder Sweep")
+    local gate = ActionGate.new()
+    ActionGate.learn(gate, {
+        Skill2 = { mana = 30, cooldown = 9, windup = 0.40, shape = "zone" },
+        Skill3 = { mana = 30, cooldown = 9, windup = 0.10, shape = "line", dash = { duration = 0.50 } },
+    })
+    between(swingAfter(gate, "Skill2"), 0.53, "a skill")
+    gate = ActionGate.new()
+    ActionGate.learn(gate, { Skill3 = { mana = 30, cooldown = 9, windup = 0.10, shape = "line", dash = { duration = 0.50 } } })
+    between(swingAfter(gate, "Skill3"), 0.53, "a skill with a dash")
+    -- And a skill waits for a swing: 0.08 + 0.12.
+    gate = ActionGate.new()
+    ActionGate.learn(gate, { Skill2 = { mana = 30, cooldown = 9, windup = 0.40, shape = "zone" } })
+    press(gate, "Basic", 100)
+    equal(press(gate, "Skill2", 100.02), "Queued")
+    between(run(gate, 100.02, 101)[1].at - 100, 0.20, "a skill after a swing")
+    -- Nothing pressed or held: nothing goes out later.
+    equal(#run(gate, 102, 104), 0)
+end)
+test("a skill that is not open stays shut, and says so", function()
+    for _, id in { "Skill2", "Skill3", "Ultimate" } do
+        local answer, why = ActionGate.press(ActionGate.new(), id, 100)
+        equal(answer, "Refused", id)
+        equal(why, "Unavailable", id)
+    end
+end)
+test("Stormstride shortens the wait between dodges only while it lasts", function()
+    local function secondDodge(first: number): number
+        local gate = ActionGate.new()
+        ActionGate.learn(gate, { Ultimate = { mana = 50, cooldown = 40, windup = 0.20, shape = "self", storm = { seconds = 6, dodge = 0.5 } } })
+        equal(press(gate, "Ultimate", 100), "Send")
+        equal(press(gate, "Dodge", first), "Send")
+        local now = first
+        while ActionGate.press(gate, "Dodge", now) ~= "Send" do
+            now += 0.01
+        end
+        return now - first
+    end
+    near(secondDodge(106.1), 0.58, "in the storm")
+    near(secondDodge(106.3), 1.13, "after it")
+end)
 test("a refused dodge can be pressed again unless the server says it is cooling down", function()
     local gate = ActionGate.new()
     press(gate, "Dodge", 100)
@@ -300,6 +352,13 @@ test("the Stalker you point at beats a closer one beside you", function()
     aimedAt(degreesTo(AimAssist.pick(ORIGIN, NORTH, { close, pointed }, 8), pointed), 0)
 end)
 
+test("of two Stalkers in the same direction from the pointer the closer one is hit", function()
+    local far, close = at(10, 9), at(-10, 3)
+    for _, order in { { far, close }, { close, far } } do
+        local aim = AimAssist.pick(ORIGIN, NORTH, order, 8)
+        aimedAt(degreesTo(aim, close), 0)
+    end
+end)
 test("a Stalker that is out of reach does not steal the aim", function()
     local aim = AimAssist.pick(ORIGIN, NORTH, { at(90, 9), at(30, 25) }, 8)
     near(aim.x, 0)
@@ -337,7 +396,7 @@ test("a dodge starts fast and eases out near running speed", function()
 end)
 
 -- A dodge from the origin against flat walls. Each wall is a point on it and the direction it faces.
-local function dashAgainst(direction: vector, walls: { { at: vector, normal: vector } }): vector
+local function dashAgainst(direction: vector, walls: { { at: vector, normal: vector } }, rate: number?): vector
     local function cast(from: vector, move: vector): (number?, vector?)
         local nearest, normal = nil, nil
         for _, wall in walls do
@@ -352,9 +411,10 @@ local function dashAgainst(direction: vector, walls: { { at: vector, normal: vec
         return nearest, normal
     end
     local position, elapsed = vector.zero, 0
+    local frame = 1 / (rate or 60)
     while elapsed < 0.28 do
-        position += DashCurve.step(position, 0, direction, elapsed, 1 / 60, cast)
-        elapsed += 1 / 60
+        position += DashCurve.step(position, 0, direction, elapsed, frame, cast)
+        elapsed += frame
     end
     return position
 end
@@ -406,6 +466,22 @@ test("a dodge against a slanted wall slides along it", function()
     end
 end)
 
+test("a dodge slides as far along a wall at any frame rate", function()
+    -- 4 studs to the wall, and of the 8 that are left what points along it: 4 to the side and 4 on.
+    local normal = vector.normalize(vector.create(-1, 0, 1))
+    for _, rate in { 15, 30, 60, 144, 240 } do
+        local position = dashAgainst(EAST, { { at = vector.create(4, 0, 0), normal = normal } }, rate)
+        if math.abs(position.x - 8) > 0.1 or math.abs(position.z - 4) > 0.1 then
+            error(`{rate} frames: ended at {position.x}, {position.z}`)
+        end
+    end
+end)
+test("a dodge onto something flat on top is not thrown aside", function()
+    -- The ray meets a face that looks straight up: there is no wall to slide along.
+    local moved = DashCurve.step(vector.zero, 0, EAST, 0, 1 / 60, function() return 0.5, vector.create(0, 1, 0) end)
+    near(moved.z, 0)
+    equal(moved.x > 0 and moved.x <= 0.5, true, "stops before it")
+end)
 test("a dodge into a corner stops without going through", function()
     local direction = vector.normalize(vector.create(1, 0, 1))
     local position = dashAgainst(direction, {
@@ -445,6 +521,26 @@ test("a kill is shown when the enemy reaches zero or leaves the list, never twic
     equal(#last, 1)
     equal(last[1].enemyId, "b")
     equal(last[1].killed, true)
+end)
+
+test("what falls along with a boss was not hit", function()
+    local function view(phase: string, health: { [string]: number }): any
+        local update = runView(phase, health)
+        for _, enemy in update.enemies do
+            enemy.isBoss = enemy.enemyId == "boss"
+        end
+        return update
+    end
+    local feed = HitFeed.new()
+    HitFeed.run(feed, view("Boss", { boss = 40, one = 20, two = 20 }))
+    local killed = HitFeed.run(feed, view("Boss", { boss = 40, two = 20 }))
+    equal(#killed, 1, "a helper that is killed on its own")
+    equal(killed[1].damage, 20)
+    local cleared = view("Cleared", {})
+    local last = HitFeed.finalKills(cleared, HitFeed.run(feed, cleared))
+    equal(#last, 1, "final kills")
+    equal(last[1].enemyId, "boss")
+    equal(last[1].damage, 40)
 end)
 
 test("only the kill that clears the floor is a final kill, and only once", function()
@@ -521,7 +617,8 @@ test("combat poses only name cached joints", function()
     equal(PoseJoints.usable("Waist", "Motor6D", true), true)
     equal(PoseJoints.usable("Root", "Motor6D", true), true)
     equal(PoseJoints.usable("Neck", "Motor6D", true), true)
-    equal(PoseJoints.usable("LeftHip", "Motor6D", true), false)
+    equal(PoseJoints.usable("LeftHip", "Motor6D", true), true)
+    equal(PoseJoints.usable("LeftWrist", "Motor6D", true), false)
     equal(PoseJoints.usable("RightShoulder", "Part", false), false)
     for _, name in { "Basic1", "Basic2", "Basic3", "Skill1", "Dodge", "Parry", "Block" } do
         local pose = CombatPose.sample(name, 0.5)
@@ -532,8 +629,11 @@ test("combat poses only name cached joints", function()
 end)
 
 test("the joint cache is complete only when every joint has arrived", function()
-    equal(PoseJoints.count, 5)
-    for _, joint in { "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder" } do
+    equal(PoseJoints.count, 14)
+    for _, joint in {
+        "Root", "Waist", "Neck", "LeftShoulder", "RightShoulder", "LeftElbow", "RightElbow",
+        "LeftHip", "RightHip", "LeftKnee", "RightKnee", "LeftAnkle", "RightAnkle", "RightWrist",
+    } do
         equal(PoseJoints.wanted(joint), true, joint)
     end
 end)
@@ -551,6 +651,27 @@ test("a missing combat remote warns once and then stays quiet", function()
     equal(RemoteGate.loadFailed(gate, "CombatAction"), true)
     equal(RemoteGate.loadFailed(gate, "CombatAction"), false)
     equal(RemoteGate.loadFailed(gate, "StateChanged"), true)
+end)
+
+-- Teams: what leaves with a fallen player was not hit by anybody.
+test("a boss that gets smaller with the team was not hit, and a real hit in the same update still counts", function()
+    local feed = HitFeed.new()
+    local function boss(health: number, most: number): any
+        return { runId = "run", phase = "Boss", enemies = { { enemyId = "b", health = health, maxHealth = most, isBoss = true } } }
+    end
+    HitFeed.run(feed, boss(3000, 4000))
+    equal(#HitFeed.run(feed, boss(2250, 3000)), 0, "one player less")
+    equal(#HitFeed.run(feed, boss(3000, 4000)), 0, "and back")
+    local hits = HitFeed.run(feed, boss(2200, 3000))
+    equal(#hits, 1)
+    equal(hits[1].damage, 50)
+end)
+test("the enemies of a fallen teammate were not killed", function()
+    local feed = HitFeed.new()
+    HitFeed.run(feed, runView("Combat", { ["r:1"] = 60, ["r#2:1"] = 60 }))
+    local hits = HitFeed.run(feed, runView("Combat", { ["r:1"] = 40 }), function(id: string) return id == "r#2:1" end)
+    equal(#hits, 1)
+    equal(hits[1].enemyId, "r:1")
 end)
 
 if #failures > 0 then

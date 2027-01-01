@@ -28,6 +28,7 @@ for module in ("Config", "Lifecycle", "Types"):
     check("ReplicatedStorage/ASCEND/" + module, "ModuleScript")
 check("ServerScriptService/ASCEND/ServiceTypes", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/SkipReturnAdapter", "ModuleScript")
+check("ServerScriptService/ASCEND/Network/EndingAdapter", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/BlockRelease", "ModuleScript")
 check("ServerScriptService/ASCEND/Network/CombatActionAdapter", "ModuleScript")
 check("ServerScriptService/ASCEND/PlayerSpawn", "ModuleScript")
@@ -47,7 +48,7 @@ def scripts(node, path=()):
 
 
 # Inspect every descendant, including copies that did not come from src/server.
-allowed = {("ReplicatedStorage", "ASCEND", name) for name in ("Config", "Lifecycle", "Types")}
+allowed = {("ReplicatedStorage", "ASCEND", name) for name in ("Bastion", "Config", "Crates", "FirstRun", "Gear", "Lifecycle", "Modes", "Moves", "Places", "PracticeGround", "PracticeHits", "Skills", "Store", "Trials", "Types")}
 # Names alone miss a server file copied over a permitted shared module.
 server_sources = {
     file.read_text(encoding="utf-8").strip(): file.relative_to(root)

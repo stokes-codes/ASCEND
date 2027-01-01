@@ -1,8 +1,10 @@
 """Static U01 client checks that the Luau CLI cannot execute without Roblox."""
+import re
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 ui = (root / "src/client/Controllers/Slice0UI.luau").read_text()
+entry = (root / "src/client/UI/SanctuaryView.luau").read_text()
 state = (root / "src/client/UI/Slice0UIState.luau").read_text()
 theme = (root / "src/client/UI/Slice0UITheme.luau").read_text()
 shop = (root / "src/client/UI/Slice0Shop.luau").read_text()
@@ -29,17 +31,23 @@ assert "UIState.victoryRecoveryReturned" in ui
 assert "UIState.isVictoryRecoveryState" in ui
 assert "finishVictoryReturn" in ui
 assert "Choose a starter power first" in state
-assert "chooseFlamePromptVisible" in ui
+assert "SanctuaryLayout.entry" in ui
 
 # G01 owns combat keys in CombatController. Polish must keep the button bridge.
-assert "function Slice0UI.new(combat: CombatInput?)" in ui
+assert "function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?)" in ui
 assert "local function sendAction(actionId: string, released: boolean?)" in ui
 assert "local function beginBlock()" in ui
 assert "local function endBlock()" in ui
 assert "controls.press(actionId)" in ui
 assert "controls.release(actionId)" in ui
 assert "onPressRefused" in ui
-assert "UserInputService.InputBegan:Connect(function(input, processed)" not in ui
+# The Sanctuary owns Enter only. Combat bindings remain in CombatController.
+assert ui.count("UserInputService.InputBegan:Connect") == 1
+keyboard = ui.split("UserInputService.InputBegan:Connect", 1)[1].split("end)", 1)[0]
+assert "processed or UserInputService:GetFocusedTextBox()" in keyboard
+assert re.findall(r"Enum.KeyCode\.(\w+)", keyboard) == ["Return", "KeypadEnter"]
+assert "if not gui.Enabled or shopOpen or latestRun ~= nil" in ui
+assert "choosePower()" in keyboard and "play()" in keyboard and "sendAction(" not in keyboard
 assert "beginBlock()" in ui
 assert "endBlock()" in ui
 assert "levelUpLabel.Visible = false" in ui
@@ -63,9 +71,11 @@ assert "applyHudLayout" in ui
 assert "gui.AbsoluteSize" in ui
 assert 'run.phase == "Boss"' in ui
 assert "progressLabel" in ui
-assert "Emblem" in ui
-assert "StarterBadge" in ui
-assert 'Theme.styleButton(gate, "violet")' in ui
+assert "Emblem" in entry
+assert "StarterBadge" in entry
+assert 'Theme.styleButton(flame, "ember")' in entry
+assert 'flame.Visible = not bound' in entry
+assert 'label("LockedBadge"' in entry
 assert "void" in theme and "violetDeep" in theme and "lilac" in theme
 assert "pearl" in theme and "edge" in theme and "mist" in theme
 assert 'xp = table.freeze({ 214, 216, 220 })' in theme
@@ -84,7 +94,7 @@ assert "function Theme.rememberActionIconFadeTargets" in theme
 assert "Theme.rememberActionIconFadeTargets(icon)" in theme
 assert "icon:GetDescendants()" not in theme.split("function Theme.setActionIconFade", 1)[1].split("function Theme.shopTabsTop", 1)[0]
 assert 'Theme.applyStroke(track, "silverDeep", 1)' not in ui
-assert "trackStroke.Color = silver" in ui
+assert "UIStroke" not in theme.split("function Theme.styleButton", 1)[1].split("function Theme.bindHoverPress", 1)[0]
 assert "function UIState.shouldRequestInitialSnapshot" in state
 assert "function UIState.shouldKeepInitialSnapshotRetry" in state
 assert "UIState.shouldRequestInitialSnapshot" in ui
@@ -108,16 +118,16 @@ assert 'Name = "EnemyFallback"' not in ui
 assert "tellLabel" not in ui
 assert "Theme.tellCue" in theme
 assert "enemyDisplayName" in theme
-assert "card.Selectable = false" in ui
+assert "flame.Activated:Connect" in ui
 assert "refreshEnemyFallback" in ui
-assert "Theme.foeTitle" in ui
+assert '"ActionName"' not in ui and "enemiesTitle" not in ui
 assert "actions.BackgroundTransparency = 1" in ui
 assert "actionsConstraint.MaxSize = Vector2.new(340, 64)" in ui
-assert "flags.Visible = false" in ui
+assert '"FlagsLabel"' not in ui
 assert "paintStun(state.isStunned)" in ui
 assert "enemyPanel.Visible = inCombat and bossLabel.Visible" in ui
 assert 'parent.Name == "CombatTell"' not in ui
-assert "runPanel.Visible = false" in ui
+assert '"RunLabel"' not in ui
 assert "CooldownRadial" in ui
 assert 'shopPlus.Name = "ShopPlus"' in ui
 assert 'shopPanel.Name = "Shop"' not in ui
@@ -132,7 +142,9 @@ assert "reject.Visible = true" not in ui
 assert "selectShopOffer" in ui
 assert "restyleShopCards" in ui
 assert "shopOfferCards[offer.id] = card" in ui
-assert "if latestRun ~= nil or isActiveCombat() then" in ui
+# Joshua, 2026-12-30: the shop is open between floors too, and nowhere else in a run.
+assert 'if shopOpen or not UIState.mayOpenShop(player:GetAttribute("Room"), latestRun ~= nil, between or isWaveBreak()) then' in ui
+assert "UIState.betweenFloors(run.phase, run.returnsAt)" in ui
 assert "function Shop.canOpenDuringCombat" in shop
 assert "shopPlus.Visible = inSanctuary" in ui
 assert "table.freeze(OFFERS)" in shop
@@ -140,22 +152,20 @@ assert "Nothing is random." in shop
 assert "The shop is not open yet." in shop
 assert "MouseButton1Down:Connect" not in theme
 assert "MouseButton1Up:Connect" not in theme
-assert "GuiService.SelectedObject = if powerChosen then gate else flame" in ui
 assert "layout.menu" in ui
-assert "Theme.sanctuaryCardBand" in ui
-assert "FLOOR" in theme
+assert "entry.resize(layout.sanctuary.w, layout.sanctuary.h)" in ui
+assert 'floorPrefix = "Floor"' in theme
 assert "LastInputTypeChanged" in ui
 assert "Theme.keybindLabel" in ui
 assert "CooldownSweep" in ui
 assert "Keybind" in ui
-assert 'Theme.copy.enterTower' in ui
-assert 'Theme.copy.chooseFlame' in ui
-assert "createPowerCard" in ui
-assert "PowerCards" in ui
+assert 'Theme.copy.chooseFlame' in entry
+assert "SanctuaryView.new(gui)" in ui
+assert "playButton.Visible = (powerChosen or isLobby) and not isInRoom(\"Sanctuary\") and inSanctuary" in ui
 assert "clearedRewardBaseline" in ui
 assert "clearedRewardBaseline" in state
 assert "enteringResult" in ui
-assert "LockedBadge" in ui
+assert "LockedBadge" in entry
 assert "RewardXP" in ui and "RewardGold" in ui
 assert "LevelUp" in ui
 assert "require(script.Parent.Parent.UI.Slice0UITheme)" in ui
@@ -169,7 +179,7 @@ assert "function Theme.hudLayout" in theme
 assert "function Theme.rectsOverlap" in theme
 assert "function Theme.rectInside" in theme
 assert "Choose Flame" in theme
-assert "Enter the tower" in theme
+assert "playButton.Text = Theme.copy.play" in ui
 
 # Click, open, and shrink-close motion stay on the client UI helpers.
 assert "function Theme.bindClickMotion" in theme
@@ -192,10 +202,8 @@ assert "Theme.bindClickMotion(button)" in ui
 assert "Theme.playPanelOpen(sanctuary)" in ui
 assert "Theme.playPanelClose(sanctuary)" in ui
 assert "Theme.playPanelClose(resultPanel)" in ui
-assert 'sanctuaryClose.Name = "Close"' in ui
-assert 'sanctuaryClose.Text = "X"' in ui
-assert "sanctuaryCloseConstraint.MinSize = Vector2.new(48, 48)" in ui
-assert 'sanctuaryReopen.Name = "SanctuaryReopen"' in ui
+assert "Enum.KeyCode.KeypadEnter" in ui
+assert 'playButton.Name = "Play"' in ui
 assert "skipButton.Visible = hasReturnDeadline" in ui
 
 # Passive cutscene overlay: bottom-right red Skip, no boot auto-play.
@@ -206,8 +214,9 @@ assert 'skip.Name = "Skip"' in cutscene
 assert "skip.AnchorPoint = Vector2.new(1, 1)" in cutscene
 assert "UDim2.new(1, -layout.pad, 1, -layout.pad)" in cutscene
 assert 'paint("crimson")' in cutscene
-assert 'Theme.applyVerticalGradient(skip, "crimson", "crimsonDeep")' in cutscene
-assert 'Theme.applyStroke(skip, "edge", 1.4)' in cutscene
+assert "skip.Text = CutsceneOverlay.copy.skip" in cutscene
+# Flat like the other screens: no gradients, no outlines.
+assert "applyVerticalGradient" not in cutscene and "applyStroke" not in cutscene
 assert "constraint.MinSize = Vector2.new(48, 48)" in cutscene
 assert 'created.Name = "ASCENDCutscene"' in cutscene
 assert "created.DisplayOrder = DISPLAY_ORDER" in cutscene

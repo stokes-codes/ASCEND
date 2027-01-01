@@ -4,12 +4,25 @@
 local ActionRequest = require("./ActionRequest")
 local Tuning = require("./Tuning")
 
-export type LiveAttack = Tuning.Attack & { serial: number }
+-- The numbers of one skill from src/shared/Skills.luau, as far as these rules need them.
+export type Skill = {
+    mana: number, cooldown: number, windup: number, shape: string, reach: number, width: number, damage: number,
+    placed: boolean?, falloff: { number }?, burn: Tuning.Burn?,
+    field: { damage: number, interval: number, ticks: number, chill: number }?,
+    stagger: number?, chill: number?, freeze: number?,
+    dash: { distance: number, duration: number, invulnerability: number }?,
+    ward: { seconds: number, share: number }?,
+    storm: { seconds: number, speed: number, bonus: number, dodge: number }?,
+}
+-- `isBlow`: made with the sword, so a dull one does less.
+export type LiveAttack = Tuning.Attack & { serial: number, skill: Skill?, isBlow: boolean? }
 export type Dash = { direction: vector, distance: number, duration: number }
 export type State = {
     clock: number,
     health: number,
     mana: number,
+    maxMana: number,
+    maxHealth: number,
     dead: boolean,
     regenAt: number,
     blocking: boolean,
@@ -19,6 +32,8 @@ export type State = {
     parriedAt: number,
     parryOpen: boolean,
     invulnerableUntil: number,
+    wardUntil: number,
+    wardShare: number,
     comboStep: number,
     lastBasicAt: number,
     attackSerial: number,
@@ -31,15 +46,22 @@ export type Reason = "Unavailable" | "Conflict" | "Cooldown" | "InsufficientMana
 export type ActionResult =
     { ok: true, attack: LiveAttack?, dash: Dash?, ignored: boolean? }
     | { ok: false, reason: Reason }
-export type Hit = { amount: number, hitAt: number, frontal: boolean }
+-- canParry is false for an attack that only a Block, a dodge or distance helps against.
+export type Hit = { amount: number, hitAt: number, frontal: boolean, canParry: boolean? }
 export type Flags = { isDodging: boolean, isParrying: boolean, isBlocking: boolean, hasIFrames: boolean }
 export type HitResult = {
     outcome: "Hit" | "Blocked" | "Parried" | "Evaded" | "Ignored",
+    -- Evaded by a dodge, not by a dash skill or the short safety after a hit.
+    dodged: boolean?,
     damage: number,
     killed: boolean,
     stagger: number?,
+    -- Iceguard took a part of it.
+    warded: boolean?,
 }
 
+-- How long a skill counts as striking.
+local SKILL_ACTIVE = 0.10
 local MANA_COST: { [string]: number } = table.freeze({
     Dodge = Tuning.Dodge.manaCost,
     Skill1 = Tuning.Skill1.manaCost,
@@ -53,11 +75,24 @@ local COOLDOWN: { [string]: number } = table.freeze({
 local SLICE_ACTIONS: { [string]: boolean } =
     table.freeze({ Basic = true, Dodge = true, Parry = true, Block = true, Skill1 = true } :: { [string]: boolean })
 
-local function new(now: number): State
+-- What a player of this level can hold.
+local function maxManaAt(level: number): number
+    local rules = Tuning.Player
+    return math.min(rules.maxMana, rules.maxManaAtFirstLevel + rules.maxManaPerLevel * math.max(level - 1, 0))
+end
+
+local function maxHealthAt(level: number): number
+    local rules = Tuning.Player
+    return rules.maxHealth + rules.maxHealthPerLevel * math.clamp(level - rules.healthGrowsFrom, 0, rules.lastLevel - rules.healthGrowsFrom)
+end
+
+local function new(now: number, maxMana: number?, maxHealth: number?): State
     return {
         clock = now,
-        health = Tuning.Player.maxHealth,
-        mana = Tuning.Player.maxMana,
+        health = maxHealth or Tuning.Player.maxHealth,
+        maxHealth = maxHealth or Tuning.Player.maxHealth,
+        mana = maxMana or Tuning.Player.maxMana,
+        maxMana = maxMana or Tuning.Player.maxMana,
         dead = false,
         regenAt = now,
         blocking = false,
@@ -67,6 +102,8 @@ local function new(now: number): State
         parriedAt = -math.huge,
         parryOpen = false,
         invulnerableUntil = -math.huge,
+        wardUntil = -math.huge,
+        wardShare = 1,
         comboStep = 0,
         lastBasicAt = -math.huge,
         attackSerial = 0,
@@ -105,7 +142,7 @@ local function advance(state: State, now: number)
         endBlock(state, emptyAt)
     end
     local regenTime = math.max(0, now - math.max(from, state.regenAt))
-    state.mana = math.min(Tuning.Player.maxMana, state.mana + regenTime * Tuning.Player.manaRegenPerSecond)
+    state.mana = math.min(state.maxMana, state.mana + regenTime * Tuning.Player.manaRegenPerSecond)
 end
 
 local function isAttackLive(state: State, serial: number, now: number): boolean
@@ -148,6 +185,23 @@ local function beginAttack(state: State, attack: Tuning.Attack, now: number): Li
     }
 end
 
+local function beginSkill(state: State, skill: Skill, now: number): LiveAttack
+    local dash = skill.dash
+    local attack = beginAttack(state, {
+        damage = skill.damage, reach = skill.reach, arcDegrees = 360, windup = skill.windup,
+        active = if dash then math.max(SKILL_ACTIVE, dash.duration - skill.windup) else SKILL_ACTIVE, burn = skill.burn,
+    }, now)
+    attack.skill = skill
+    if dash then
+        state.invulnerableUntil = math.max(state.invulnerableUntil, now + dash.invulnerability)
+    end
+    return attack
+end
+
+local function ward(state: State, share: number, untilTime: number)
+    state.wardShare, state.wardUntil = share, untilTime
+end
+
 local function nextComboAttack(state: State, now: number): Tuning.Attack
     local combo = Tuning.Basic.combo
     local expired = now - state.lastBasicAt > Tuning.Basic.comboReset
@@ -162,6 +216,40 @@ local function stop(state: State, now: number)
     endBlock(state, state.clock)
     state.attackLive = false
     state.parryOpen = false
+    state.wardUntil = -math.huge
+end
+
+-- For the start of a fight. Cooldowns keep running.
+local function refill(state: State)
+    state.health = state.maxHealth
+    state.mana = state.maxMana
+end
+
+-- No attack does anything until then. It is no dodge, so it counts for no power.
+local function protect(state: State, untilTime: number)
+    state.invulnerableUntil = math.max(state.invulnerableUntil, untilTime)
+end
+
+-- `share` of the whole health, 0 to 1. Nobody comes back from a defeat by it.
+local function mend(state: State, share: number)
+    if not state.dead then
+        state.health = math.min(state.maxHealth, state.health + math.round(state.maxHealth * share))
+    end
+end
+
+-- A new level gives its extra mana at once. The rest of the bar stays as it is.
+local function setMaxMana(state: State, maxMana: number)
+    if not state.dead then
+        state.mana = math.min(maxMana, state.mana + math.max(0, maxMana - state.maxMana))
+    end
+    state.maxMana = maxMana
+end
+
+local function setMaxHealth(state: State, maxHealth: number)
+    if not state.dead then
+        state.health = math.min(maxHealth, state.health + math.max(0, maxHealth - state.maxHealth))
+    end
+    state.maxHealth = maxHealth
 end
 
 local function kill(state: State)
@@ -173,10 +261,14 @@ local function kill(state: State)
 end
 
 -- Offense waits for the current attack or dodge dash to finish. Dodge, Parry and Block cancel an attack instead.
-local function tryAction(state: State, request: ActionRequest.Request, now: number): ActionResult
+-- `skills` are the ones this player opened. Without it there is only the Slice 0 set.
+local function tryAction(state: State, request: ActionRequest.Request, now: number, skills: { [string]: Skill }?): ActionResult
     advance(state, now)
     now = state.clock
     local id = request.actionId
+    local open = if skills then skills[id] else nil
+    -- Cinder Sweep keeps its own rules.
+    local skill = if open and open.shape ~= "arc" then open else nil
     if not takeActionSlot(state, now) then
         return { ok = false, reason = "RateLimited" }
     end
@@ -189,14 +281,15 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
 
     if state.dead then
         return { ok = false, reason = "Dead" }
-    elseif not SLICE_ACTIONS[id] then
+    elseif not (SLICE_ACTIONS[id] or skill) then
         return { ok = false, reason = "Unavailable" }
     elseif id == "Block" and state.blocking then
         return { ok = true, ignored = true }
     end
 
-    local offense = id == "Basic" or id == "Skill1"
-    local cost = MANA_COST[id] or 0
+    local offense = id == "Basic" or id == "Skill1" or skill ~= nil
+    local cost = if skill then skill.mana else MANA_COST[id] or 0
+    local cooldown = if skill then skill.cooldown else COOLDOWN[id]
     if now < (state.cooldownEndsAt[id] or -math.huge) then
         return { ok = false, reason = "Cooldown" }
     elseif
@@ -211,8 +304,8 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     endBlock(state, now)
     state.attackLive = false
     state.parryOpen = false
-    if COOLDOWN[id] then
-        state.cooldownEndsAt[id] = now + COOLDOWN[id]
+    if cooldown then
+        state.cooldownEndsAt[id] = now + cooldown
     end
     if cost > 0 then
         state.mana -= cost
@@ -220,7 +313,16 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     end
 
     if id == "Basic" then
-        return { ok = true, attack = beginAttack(state, nextComboAttack(state, now), now) }
+        local blow = beginAttack(state, nextComboAttack(state, now), now)
+        blow.isBlow = true
+        return { ok = true, attack = blow }
+    elseif skill then
+        local dash = skill.dash
+        return {
+            ok = true,
+            attack = beginSkill(state, skill, now),
+            dash = if dash then { direction = request.aim, distance = dash.distance, duration = dash.duration } else nil,
+        }
     elseif id == "Skill1" then
         return { ok = true, attack = beginAttack(state, Tuning.Skill1.attack, now) }
     elseif id == "Dodge" then
@@ -239,10 +341,13 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     return { ok = true }
 end
 
-local function isInvulnerable(state: State, at: number): boolean
+local function dodges(state: State, at: number): boolean
     local dodgeStart = state.dodgedAt + Tuning.Dodge.invulnerabilityDelay
-    return at < state.invulnerableUntil
-        or (at >= dodgeStart and at < dodgeStart + Tuning.Dodge.invulnerability)
+    return at >= dodgeStart and at < dodgeStart + Tuning.Dodge.invulnerability
+end
+
+local function isInvulnerable(state: State, at: number): boolean
+    return at < state.invulnerableUntil or dodges(state, at)
 end
 
 -- latencyGrace comes from server data only. It lets a parry accepted just after the hit still count, so the
@@ -259,10 +364,10 @@ local function resolveHit(state: State, hit: Hit, latencyGrace: number): HitResu
     if state.dead then
         return { outcome = "Ignored", damage = 0, killed = false }
     elseif isInvulnerable(state, hit.hitAt) then
-        return { outcome = "Evaded", damage = 0, killed = false }
-    elseif hit.frontal and parryCovers(state, hit.hitAt, latencyGrace) then
+        return { outcome = "Evaded", damage = 0, killed = false, dodged = dodges(state, hit.hitAt) }
+    elseif hit.canParry ~= false and hit.frontal and parryCovers(state, hit.hitAt, latencyGrace) then
         state.parryOpen = false
-        state.mana = math.min(Tuning.Player.maxMana, state.mana + Tuning.Parry.manaRestored)
+        state.mana = math.min(state.maxMana, state.mana + Tuning.Parry.manaRestored)
         return { outcome = "Parried", damage = 0, killed = false, stagger = Tuning.Parry.stagger }
     end
 
@@ -270,12 +375,17 @@ local function resolveHit(state: State, hit: Hit, latencyGrace: number): HitResu
     local guarding = hit.hitAt >= state.blockedAt and (state.blocking or hit.hitAt < state.blockEndedAt)
     local blocked = guarding and hit.frontal
     local damage = if blocked then amount * Tuning.Block.damageMultiplier else amount
+    local warded = hit.hitAt < state.wardUntil
+    if warded then
+        damage *= state.wardShare
+        state.wardUntil = -math.huge
+    end
     state.health = math.max(0, state.health - damage)
     state.invulnerableUntil = hit.hitAt + Tuning.Player.hitInvulnerability
     if state.health == 0 then
         kill(state)
     end
-    return { outcome = if blocked then "Blocked" else "Hit", damage = damage, killed = state.dead }
+    return { outcome = if blocked then "Blocked" else "Hit", damage = damage, killed = state.dead, warded = warded }
 end
 
 local function flags(state: State, now: number): Flags
@@ -291,10 +401,18 @@ end
 
 return table.freeze({
     new = new,
+    maxManaAt = maxManaAt,
+    maxHealthAt = maxHealthAt,
+    setMaxHealth = setMaxHealth,
+    setMaxMana = setMaxMana,
+    refill = refill,
+    protect = protect,
+    mend = mend,
     advance = advance,
     tryAction = tryAction,
     stop = stop,
     kill = kill,
+    ward = ward,
     isAttackLive = isAttackLive,
     resolveHit = resolveHit,
     flags = flags,

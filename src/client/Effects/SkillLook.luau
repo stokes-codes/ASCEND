@@ -1,7 +1,7 @@
 --!strict
 -- What each locked skill draws: shape, size, timing and color. Plain numbers, no Roblox instances.
 -- Sizes and durations are the documented ones in docs/MILESTONE_1_FIVE_FLOOR.md. Nothing here decides a hit.
-export type Shape = "lane" | "circle" | "chain" | "aura"
+export type Shape = "arc" | "lane" | "circle" | "chain" | "aura"
 export type Rgb = { number }
 export type Look = {
     shape: Shape,
@@ -13,6 +13,8 @@ export type Look = {
     lasts: number,
     core: Rgb,
     main: Rgb,
+    -- How a straight attack is drawn.
+    picture: ("Shard" | "Dash" | "Needle")?,
 }
 
 -- With no enemy in reach, an aimed area lands this far ahead.
@@ -20,8 +22,8 @@ local AHEAD = 12
 -- An enemy counts as aimed at inside this half angle.
 local AIM_COSINE = math.cos(math.rad(60))
 
-local function look(shape: Shape, size: number, strikeAt: number, lasts: number, core: Rgb, main: Rgb): Look
-    return table.freeze({ shape = shape, size = size, strikeAt = strikeAt, lasts = lasts, core = core, main = main }) :: any
+local function look(shape: Shape, size: number, strikeAt: number, lasts: number, core: Rgb, main: Rgb, picture: string?): Look
+    return table.freeze({ shape = shape, size = size, strikeAt = strikeAt, lasts = lasts, core = core, main = main, picture = picture }) :: any
 end
 
 local FIRE_CORE: Rgb, FIRE: Rgb = { 255, 176, 128 }, { 255, 92, 28 }
@@ -29,10 +31,15 @@ local BOLT_CORE: Rgb, BOLT: Rgb = { 244, 238, 255 }, { 156, 120, 255 }
 local ICE_CORE: Rgb, ICE: Rgb = { 236, 250, 255 }, { 120, 206, 255 }
 
 local LOOKS: { [string]: Look } = {
+    -- Not in the pose set: Cinder Sweep from Combat/Timing.luau, Volt Dash and Frost Bolt from src/shared/Skills.luau.
+    -- CombatEffects draws the burning cone of Cinder Sweep.
+    FlameSkill1 = look("arc", 16, 0.18, 0, FIRE_CORE, FIRE),
+    LightningSkill1 = look("lane", 16, 0.05, 0, BOLT_CORE, BOLT, "Dash"),
+    FrostSkill1 = look("lane", 26, 0.18, 0, ICE_CORE, ICE, "Shard"),
     FlameSkill2 = look("lane", 10, 0.28, 3, FIRE_CORE, FIRE),
     FlameSkill3 = look("circle", 12, 0.42, 0, FIRE_CORE, FIRE),
     FlameUltimate = look("circle", 18, 1, 0, FIRE_CORE, FIRE),
-    LightningSkill2 = look("lane", 28, 0.31, 0, BOLT_CORE, BOLT),
+    LightningSkill2 = look("lane", 28, 0.31, 0, BOLT_CORE, BOLT, "Needle"),
     LightningSkill3 = look("chain", 10, 0.35, 0, BOLT_CORE, BOLT),
     LightningUltimate = look("aura", 0, 0.34, 4, BOLT_CORE, BOLT),
     FrostSkill2 = look("circle", 10, 0.39, 4, ICE_CORE, ICE),
@@ -91,6 +98,22 @@ local function chain(origin: vector, aim: vector, targets: { vector }, reach: nu
     return hops
 end
 
+-- Those in a straight lane, nearest first, each with the share of the way at which they are reached.
+local function inLane(origin: vector, aim: vector, targets: { vector }, reach: number, width: number): { { at: vector, share: number } }
+    local found: { { at: vector, share: number } } = {}
+    for _, target in targets do
+        local offset = level(origin, target)
+        local ahead = vector.dot(offset, aim)
+        if ahead > 0 and ahead <= reach and vector.magnitude(offset - aim * ahead) <= width then
+            table.insert(found, { at = target, share = ahead / reach })
+        end
+    end
+    table.sort(found, function(a: { at: vector, share: number }, b: { at: vector, share: number }): boolean
+        return a.share < b.share
+    end)
+    return found
+end
+
 -- Points along a lightning bolt. `random` gives 0 to 1. The ends stay where they are.
 local function jagged(from: vector, to: vector, segments: number, bend: number, random: () -> number): { vector }
     local points: { vector } = { from }
@@ -106,4 +129,4 @@ local function jagged(from: vector, to: vector, segments: number, bend: number, 
     return points
 end
 
-return table.freeze({ get = get, areaCenter = areaCenter, chain = chain, jagged = jagged })
+return table.freeze({ get = get, areaCenter = areaCenter, chain = chain, inLane = inLane, jagged = jagged })

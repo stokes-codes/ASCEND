@@ -1,8 +1,10 @@
 --!strict
 -- Polished Sanctuary and Floor 1 Cinder Landing. Collision proxies match the greybox contract exactly.
 
+local PracticeGround = require(game:GetService("ReplicatedStorage").ASCEND.PracticeGround)
 local GothicKit = require("./GothicKit")
 local Layout = require("./Layout")
+local LobbyBuilder = require("./LobbyBuilder")
 local LightingPresets = require("./LightingPresets")
 local Theme = require("./Theme")
 local VfxPool = require("./VfxPool")
@@ -153,6 +155,27 @@ local function dressSanctuary(model: Model, origin: Vector3)
 	)
 end
 
+-- Two targets to try a power on. Each screen puts a stone Stalker over the block (client/Art/ModelLayout, "Effigy").
+local function addTargets(model: Model, origin: Vector3)
+	for index, at in PracticeGround.dummies do
+		local target = Instance.new("Model")
+		target.Name = "Dummy"
+		target:SetAttribute("Dummy", index)
+		target.PrimaryPart = GothicKit.solid("EffigyBody", Vector3.new(1.6, 5.4, 2), origin + Vector3.new(at[1], 2.7, at[2]),
+			colorOf(Theme.palette.slateMid), Enum.Material.Basalt, target)
+		target.Parent = model
+	end
+	local lamp = GothicKit.decor("PracticeLight", Vector3.new(0.4, 0.4, 0.4), CFrame.new(origin + Vector3.new(9, 9, 0.5)),
+		colorOf(Theme.palette.emberLight), Enum.Material.SmoothPlastic, model)
+	lamp.Transparency = 1
+	local light = Instance.new("PointLight")
+	light.Color = colorOf(Theme.palette.emberLight)
+	light.Range = 20
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = lamp
+end
+
 local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 	local model = Instance.new("Model")
 	model.Name = "Sanctuary"
@@ -162,16 +185,21 @@ local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 		Layout.sanctuary.width,
 		Layout.sanctuary.depth,
 		colorOf(Theme.palette.sanctuaryFloor),
-		GothicKit.materialOf(Theme.materials.sanctuaryFloor)
+		GothicKit.materialOf(Theme.materials.sanctuaryFloor),
+		Layout.sanctuary.passage
 	)
 
 	local gold = colorOf(Theme.palette.sanctuaryGold)
 	for _, side in { -1, 1 } do
-		GothicKit.solid("Trim", Vector3.new(40, 0.4, 0.4), origin + Vector3.new(0, 0.2, side * 19.8), gold, Enum.Material.Metal, model)
+		-- Not across the way in.
+		local opening = Layout.sanctuary.passage.half
+		GothicKit.solid("Trim", Vector3.new(20 - opening, 0.4, 0.4), origin + Vector3.new(side * (20 + opening) / 2, 0.2, -19.8), gold, Enum.Material.Metal, model)
 		GothicKit.solid("Trim", Vector3.new(0.4, 0.4, 40), origin + Vector3.new(side * 19.8, 0.2, 0), gold, Enum.Material.Metal, model)
 		GothicKit.solid("TowerGate", Vector3.new(1.5, 11, 1.5), origin + Vector3.new(side * 4, 5.5, -19), gold, Enum.Material.Metal, model)
 	end
 	GothicKit.solid("TowerGate", Vector3.new(9.5, 1.5, 1.5), origin + Vector3.new(0, 11.7, -19), gold, Enum.Material.Metal, model)
+
+	GothicKit.solid("Trim", Vector3.new(40, 0.4, 0.4), origin + Vector3.new(0, 0.2, 19.8), gold, Enum.Material.Metal, model)
 
 	local keeper = GothicKit.solid(
 		"Keeper",
@@ -197,6 +225,7 @@ local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation
 
 	dressSanctuary(model, origin)
 	dressKeeper(model, origin, keeper)
+	addTargets(model, origin)
 	addSanctuaryLights(model, origin, keeper)
 	model.Parent = parent
 
@@ -373,6 +402,8 @@ end
 
 return table.freeze({
 	createSanctuary = createSanctuary,
+	createLobby = LobbyBuilder.build,
+	createBastion = LobbyBuilder.buildBastion,
 	createArena = createArena,
 	getSanctuaryPool = getSanctuaryPool,
 	getArenaPool = getArenaPool,

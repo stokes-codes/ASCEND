@@ -14,20 +14,30 @@ local ActionGate = require(script.Parent.Parent.Combat.ActionGate)
 local AimAssist = require(script.Parent.Parent.Combat.AimAssist)
 local DashCurve = require(script.Parent.Parent.Combat.DashCurve)
 local HitFeed = require(script.Parent.Parent.Combat.HitFeed)
+local Team = require(script.Parent.Team)
 local PoseJoints = require(script.Parent.Parent.Combat.PoseJoints)
 local RemoteGate = require(script.Parent.Parent.Combat.RemoteGate)
 local Timing = require(script.Parent.Parent.Combat.Timing)
 local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
 local DefeatMotion = require(script.Parent.Parent.Effects.DefeatMotion)
-local ImpactFrame = require(script.Parent.Parent.Effects.ImpactFrame)
+local FinalBlow = require(script.Parent.Parent.Effects.FinalBlow)
 local LockedSkillPose = require(script.Parent.Parent.Effects.LockedSkillPose)
+local MotionMath = require(script.Parent.Parent.Effects.MotionMath)
+local MoveShow = require(script.Parent.Parent.Effects.MoveShow)
+local PlayerClips = require(script.Parent.Parent.Effects.PlayerClips)
 local PlayerMotion = require(script.Parent.Parent.Effects.PlayerMotion)
 local PowerFlourish = require(script.Parent.Parent.Effects.PowerFlourish)
 local Ragdoll = require(script.Parent.Parent.Effects.Ragdoll)
+local ScreenEffects = require(script.Parent.Parent.Effects.ScreenEffects)
 local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
+local StrikeClips = require(script.Parent.Parent.Effects.StrikeClips)
+local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
+local Settings = require(script.Parent.Parent.UI.Settings)
+local PracticeHits = require(ReplicatedStorage.ASCEND.PracticeHits)
+local Skills = require(ReplicatedStorage.ASCEND.Skills)
 
 local REMOTE_TIMEOUT = 60
 -- Above the default camera and shift lock bindings, so Left Shift always dodges during a fight.
@@ -52,25 +62,46 @@ export type Controller = {
     release: (actionId: string) -> (),
     -- Called when a press cannot work yet, so the HUD can say why.
     setOnRefused: (callback: (actionId: string, reason: string) -> ()) -> (),
+    -- Called for every action that goes out, for its sound.
+    setOnAction: (callback: (actionId: string) -> ()) -> (),
+    -- For the opening scene: the body is on its knees and gets up. False while there is no body to show it on.
+    arise: () -> boolean,
+    settle: () -> (),
 }
 type Body = { character: Model, root: BasePart, humanoid: Humanoid }
-type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number }
--- The kill that cleared the floor, while its impact frame is on screen.
-type Finish = { root: BasePart, blocks: { ImpactFrame.Block }, from: CFrame, startedAt: number, stage: string }
-type Threat = { position: Vector3, blocks: { ImpactFrame.Block }, notedAt: number }
-type Defeat = { character: Model, startedAt: number, stage: string }
+type Dash = { root: BasePart, direction: vector, position: vector, elapsed: number, stretch: number? }
+type Threat = { position: Vector3, notedAt: number }
+type Defeat = {
+    character: Model, startedAt: number, stage: string,
+    -- Which way the body staggers, and the hip as the stagger left it.
+    throw: Vector3, fall: string, hip: Instance?, sunk: CFrame,
+    -- What the camera follows. The lying body would pull it under the floor.
+    watched: Part, height: number,
+}
 type Playing = { name: string, startedAt: number, seconds: number, holds: boolean }
+
+-- Studs over the middle of the body, where the normal camera looks.
+local WATCH_HEIGHT = 1.5
 
 local KEYS: { [Enum.KeyCode]: string } = {
     [Enum.KeyCode.ButtonR2] = "Basic",
     [Enum.KeyCode.ButtonB] = "Dodge",
-    [Enum.KeyCode.F] = "Parry",
     [Enum.KeyCode.ButtonX] = "Parry",
-    [Enum.KeyCode.Q] = "Block",
     [Enum.KeyCode.ButtonL1] = "Block",
-    [Enum.KeyCode.E] = "Skill1",
     [Enum.KeyCode.ButtonY] = "Skill1",
+    [Enum.KeyCode.ButtonR1] = "Skill2",
+    [Enum.KeyCode.ButtonL2] = "Skill3",
+    [Enum.KeyCode.DPadUp] = "Ultimate",
 }
+
+-- The keyboard follows the settings of the player. Dodge has its own way in, because of shift lock.
+local function actionFor(input: InputObject): string?
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        return "Basic"
+    end
+    local id = KEYS[input.KeyCode] or Settings.actionOf(input.KeyCode.Name)
+    return if id == "Dodge" and input.UserInputType == Enum.UserInputType.Keyboard then nil else id
+end
 
 local function flat(value: Vector3): Vector3
     return Vector3.new(value.X, 0, value.Z)
@@ -90,6 +121,31 @@ local function getBody(): Body?
     return nil
 end
 
+-- An invisible point for the camera, as high as it was over the standing body.
+local function watch(root: BasePart): Part
+    local point = Instance.new("Part")
+    point.Name = "ASCENDFallenView"
+    point.Anchored, point.Transparency, point.Size = true, 1, Vector3.one * 0.2
+    point.CanCollide, point.CanQuery, point.CanTouch = false, false, false
+    point.Position = root.Position + Vector3.yAxis * WATCH_HEIGHT
+    point.Parent = Workspace
+    local camera = Workspace.CurrentCamera
+    if camera then
+        camera.CameraSubject = point
+    end
+    return point
+end
+
+-- The new body gets the camera by itself. This is for a defeat that ends any other way.
+local function unwatch(point: Part)
+    local camera, character = Workspace.CurrentCamera, Players.LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if camera and humanoid and camera.CameraSubject == point then
+        camera.CameraSubject = humanoid
+    end
+    point:Destroy()
+end
+
 local CombatController = {}
 
 function CombatController.new(): Controller
@@ -97,29 +153,40 @@ function CombatController.new(): Controller
     local feed = HitFeed.new()
     local remote: RemoteEvent? = nil
     local runId: string? = nil
-    local fighting = false
+    -- In a run, in the training area of the lobby, or either.
+    local inRun, practising, fighting = false, false, false
     local living: { [string]: boolean } = {}
     local dash: Dash? = nil
     local facing: { direction: Vector3, endsAt: number }? = nil
     local playing: Playing? = nil
     -- Stops the last effect of each skill, when the server refuses it or a stun breaks it.
     local stopSkill: { [string]: (onlyWindup: boolean?) -> () } = {}
+    -- The stops go too: each holds the body it was cast with.
+    local function endSkills()
+        SkillEffects.stopAll()
+        table.clear(stopSkill)
+    end
     local lowerGuard: (() -> ())? = nil
     local blockHeld = false
     local serverBlocking = false
     local lastAction = ""
     local lastAttackAt = -math.huge
     local onRefused: (string, string) -> () = function() end
+    local onAction: (string) -> () = function() end
     local remoteGate = RemoteGate.new()
     local poseCache: { character: Model, joints: { Instance }, scannedAt: number }? = nil
     local motion = PlayerMotion.new()
     local flourish = PowerFlourish.new()
     local threat: Threat? = nil
+    local fallPose = PlayerClips.new()
     local defeat: Defeat? = nil
-    local finish: Finish? = nil
+    -- The body that made the kill that cleared the floor.
+    local finish: BasePart? = nil
     local posedCharacter: Model? = nil
     local snapshotHealth = math.huge
     local powerId: string? = nil
+    -- Whether this server has skills that open with levels, and the player's level.
+    local skillsOn, level = false, 1
     local stunned = false
     local snapshotDead = false
     -- Reused every pose frame so the flourish does not allocate a new input table.
@@ -135,6 +202,7 @@ function CombatController.new(): Controller
         busy = false :: boolean?,
         stunned = false :: boolean?,
         dead = false :: boolean?,
+        airborne = false :: boolean?,
     }
     local flourishInput: PowerFlourish.Input = {
         deltaTime = 0,
@@ -144,6 +212,10 @@ function CombatController.new(): Controller
     }
     -- The normal animation under each joint, and what was written over it.
     local layers: { [Instance]: { base: CFrame, written: CFrame } } = {}
+    -- How the joints stood when one attack took over from another, and when that was.
+    local carried: { [Instance]: CFrame }, carriedAt = {}, -math.huge
+    -- 1 for somebody who stands, 0 for somebody who walks. The legs of an attack go with it.
+    local standing = 1
     local wallParams = RaycastParams.new()
     wallParams.FilterType = Enum.RaycastFilterType.Exclude
     wallParams.RespectCanCollide = true
@@ -160,8 +232,30 @@ function CombatController.new(): Controller
         return nil
     end
 
+    local function findDummies(): { Model }
+        local tower = Workspace:FindFirstChild("Tower")
+        local found: { Model } = {}
+        for _, name in { "Sanctuary", "Bastion" } do
+            local room = tower and tower:FindFirstChild(name)
+            local models: { Instance } = if room then room:GetChildren() else {}
+            for _, model in models do
+                if model:IsA("Model") and model:GetAttribute("Dummy") then
+                    table.insert(found, model)
+                end
+            end
+        end
+        return found
+    end
+
     local function getTargets(): { vector }
         local targets: { vector } = {}
+        local dummies: { Model } = if practising then findDummies() else {}
+        for _, dummy in dummies do
+            local root = dummy.PrimaryPart
+            if root then
+                table.insert(targets, root.Position :: any)
+            end
+        end
         for enemyId in living do
             local model = findEnemy(enemyId)
             local root = model and model.PrimaryPart
@@ -224,6 +318,13 @@ function CombatController.new(): Controller
     end
 
     local function play(name: string, seconds: number, holds: boolean?)
+        if playing then
+            table.clear(carried)
+            carriedAt = os.clock()
+            for joint, layer in layers do
+                carried[joint] = layer.written
+            end
+        end
         playing = { name = name, startedAt = os.clock(), seconds = seconds, holds = holds == true }
     end
 
@@ -276,6 +377,49 @@ function CombatController.new(): Controller
         return joints
     end
 
+    -- Runs after the normal animation, so `moved` and `limbs` lean on top of it. `pose` then replaces the joints it names.
+    -- `sink` is how many studs the hips go down.
+    local function writePose(
+        character: Model, moved: { [string]: any }, limbs: { [string]: any }?, sink: number, pose: { [string]: any }, weight: number
+    )
+        local blend = MotionMath.blend(os.clock() - carriedAt)
+        for _, joint in poseJoints(character) do
+            local motor = joint :: any
+            local layer = layers[joint]
+            local added, target = moved[joint.Name] or (limbs and limbs[joint.Name]), pose[joint.Name]
+            local animated: CFrame = motor.Transform
+            -- A joint that no animation moved this frame still holds what was written last. Adding to that would pile up.
+            local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
+            local before = if blend < 1 then carried[joint] else nil
+            if not added and not target and not before then
+                -- An arm or leg that a win has let go of.
+                if layer then
+                    motor.Transform = base
+                    layers[joint] = nil
+                end
+                continue
+            end
+            local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
+            if target then
+                -- Unlocked CombatPose joints have no roll, so this stays 0 and keeps Basic, Skill1, Dodge, Block and Parry unchanged.
+                result = result:Lerp(turned(target.pitch, target.yaw, target.roll or 0), weight * (target.share or 1))
+            end
+            if sink > 0 and joint.Name == "Root" then
+                result = CFrame.new(0, -sink, 0) * result
+            end
+            if before then
+                result = before:Lerp(result, blend)
+            end
+            motor.Transform = result
+            if layer then
+                layer.base = base
+                layer.written = result
+            else
+                layers[joint] = { base = base, written = result }
+            end
+        end
+    end
+
     local function refreshWallFilter(character: Model)
         -- A streamed vault can change even when the character and enemies do not.
         local excluded = collection:GetTagged("ASCENDCameraVault")
@@ -313,10 +457,29 @@ function CombatController.new(): Controller
             local attack = Timing.Basic.combo[index]
             local seconds = attack.windup + attack.active + FOLLOW_THROUGH
             face(aim, seconds)
-            play("Basic" .. index, seconds)
+            play(StrikeClips.pick("Basic" .. index, body.character:FindFirstChild("ASCENDSword") ~= nil), seconds)
             CombatEffects.swing(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active, index == 2)
             if index == 3 then
                 CombatEffects.slam(root, aim, attack.reach, attack.arcDegrees, attack.windup)
+            end
+        elseif id == "Skill1" and gate.skills.Skill1 and powerId ~= "Flame" then
+            local skill = Skills.get(powerId, "Skill1") :: Skills.Skill
+            local dashing = skill.dash
+            local name = tostring(powerId) .. "Skill1"
+            local seconds = if dashing then dashing.duration else skill.windup + 0.1 + FOLLOW_THROUGH
+            face(aim, seconds)
+            play(name, seconds)
+            stopSkill[id] = SkillEffects.play(name, body.character, root, aim, getTargets(), function()
+                return if dashing then aim else aimAlongCamera(body)
+            end)
+            if dashing then
+                body.humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+                body.humanoid:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+                dash = {
+                    root = root, direction = aim :: any, position = root.Position :: any, elapsed = 0,
+                    stretch = dashing.distance / Timing.Dodge.distance,
+                }
+                ScreenEffects.play("Dash", aim)
             end
         elseif id == "Skill1" then
             local attack = Timing.Skill1
@@ -324,8 +487,15 @@ function CombatController.new(): Controller
             face(aim, seconds)
             play("Skill1", seconds)
             CombatEffects.sweep(root, aim, attack.reach, attack.arcDegrees, attack.windup, attack.active)
+            stopSkill[id] = SkillEffects.play("FlameSkill1", body.character, root, aim, getTargets())
+            -- With the flames, not with the key.
+            task.delay(attack.windup, function()
+                if lastAction == "Skill1" and fighting and root.Parent then
+                    ScreenEffects.play("Power", aim)
+                end
+            end)
         elseif LockedSkillPose.locked(id) then
-            -- Slice 0 still rejects these actions. The pose is ready for Milestone 1 and stays off while stunned or dead.
+            -- Only skills the player opened get this far. The pose stays off while stunned or dead.
             if stunned or snapshotDead then
                 return
             end
@@ -346,6 +516,7 @@ function CombatController.new(): Controller
             face(aim, Timing.Dodge.duration)
             play("Dodge", Timing.Dodge.duration)
             CombatEffects.dodge(body.character, Timing.Dodge.duration)
+            ScreenEffects.play("Dash", aim)
         elseif id == "Parry" then
             face(aim, Timing.Parry.window)
             play("Parry", Timing.Parry.window + FOLLOW_THROUGH)
@@ -377,22 +548,25 @@ function CombatController.new(): Controller
             local direction = if move.Magnitude >= 1e-3 then move else flat(body.root.CFrame.LookVector)
             aim = if direction.Magnitude >= 1e-3 then direction.Unit else -Vector3.zAxis
         else
-            local lockedClip = LockedSkillPose.clipName(powerId, id)
-            aim = if lockedClip then aimAlongCamera(body)
+            local ownWay = id == "Skill1" and gate.skills.Skill1 ~= nil and powerId ~= "Flame"
+            aim = if ownWay or LockedSkillPose.clipName(powerId, id) then aimAlongCamera(body)
                 else aimAt(body, if id == "Basic" then Timing.Basic.combo[gate.comboStep].reach
                 elseif id == "Skill1" then Timing.Skill1.reach
                 else GUARD_RANGE, id == "Skill1" and hasFreeMouse())
         end
         combatAction:FireServer({ actionId = id, aim = aim, released = if id == "Block" then false else nil })
         lastAction = id
-        if id == "Basic" or id == "Skill1" then
+        if id == "Basic" or id == "Skill1" or LockedSkillPose.locked(id) then
             lastAttackAt = os.clock()
         end
         perform(body, id, aim)
+        onAction(id)
     end
 
     local function press(id: string)
-        if not fighting or (id == "Block" and blockHeld) then
+        -- Nothing to fight yet: the screen with the powers of a Limitless run is open.
+        local isChoosing = Players.LocalPlayer:GetAttribute("WaveSkills") == 0
+        if not fighting or isChoosing or (id == "Block" and blockHeld) then
             return
         end
         local answer, reason = ActionGate.press(gate, id, os.clock())
@@ -425,14 +599,6 @@ function CombatController.new(): Controller
         release("Block")
     end
 
-    local function addBlocks(blocks: { ImpactFrame.Block }, model: Model)
-        for _, part in model:GetChildren() do
-            if part:IsA("BasePart") and part.Transparency < 1 then
-                table.insert(blocks, { size = part.Size, frame = part.CFrame })
-            end
-        end
-    end
-
     -- Before each physics step: the next part of a dodge, the turn toward the aim and the pose.
     local function noteThreat(body: Body, now: number)
         if threat and now - threat.notedAt < THREAT_SECONDS then
@@ -451,73 +617,75 @@ function CombatController.new(): Controller
         if not nearest or not root then
             return
         end
-        local blocks: { ImpactFrame.Block } = {}
-        addBlocks(blocks, nearest)
-        threat = { position = root.Position, blocks = blocks, notedAt = now }
+        threat = { position = root.Position, notedAt = now }
     end
 
-    -- The kill that clears the floor gets the same drawn frame as a defeat, over the game as it plays on.
+    -- The kill that clears the floor: slow and dark for a moment, over the game as it plays on.
     local function noteFinish(kills: { HitFeed.Hit }, body: Body?)
         if #kills == 0 or not body or defeat then
             return
         end
-        local blocks: { ImpactFrame.Block } = {}
-        local at: Vector3? = nil
+        local models: { Model } = {}
+        -- The enemy can be gone before the news arrives. Its last known place is close enough.
+        local at = if threat then threat.position else body.root.Position + body.root.CFrame.LookVector * 5
         for _, kill in kills do
             local model = findEnemy(kill.enemyId)
             if model then
-                addBlocks(blocks, model)
+                table.insert(models, model)
                 at = if model.PrimaryPart then model.PrimaryPart.Position else at
             end
         end
-        -- The body can be gone before the news arrives. Its last known place is close enough for one frame.
-        if #blocks == 0 and threat then
-            blocks, at = threat.blocks, threat.position
-        end
-        local eye = Workspace.CurrentCamera
-        if not eye then
-            return
-        end
-        local hero = body.root.Position
-        local from = ImpactFrame.sideView(hero, at or hero, eye.CFrame)
-        finish = { root = body.root, blocks = blocks, from = from, startedAt = os.clock(), stage = "" }
+        finish = body.root
+        ScreenEffects.stop()
+        FinalBlow.start(models, at)
     end
 
-    local function showFinish(body: Body?, now: number)
-        local current = finish
-        if not current then
-            return
-        end
-        local stage = DefeatMotion.stage(now - current.startedAt, GuiService.ReducedMotionEnabled, DefeatMotion.FINISH)
-        -- A reset or a new body ends it early: the drawing shows the old one.
-        local isGone = not body or body.root ~= current.root
-        if stage == "Limp" or defeat or isGone then
+    -- How fast the player's body moves while the final kill is on screen.
+    local function showFinish(body: Body?, now: number): number
+        if not finish then
+            return 1
+        elseif defeat or not body or body.root ~= finish then
+            -- A reset or a new body ends it early.
+            FinalBlow.stop()
             finish = nil
-            if not defeat then
-                ImpactFrame.hide()
-            end
-        elseif stage ~= "Hold" and stage ~= current.stage then
-            ImpactFrame.show(stage, current.root, current.blocks, current.from)
+            return 1
         end
-        current.stage = stage
+        return FinalBlow.step(now)
     end
 
-    -- Holds the killing hit for an instant and then lets the body drop. True while a defeat is on screen.
+    -- The killing hit looks like the final kill: held, then slow and violet, then the body drops. True while a defeat is on screen.
     local function showDefeat(body: Body?, now: number): boolean
         local current = defeat
         if not current then
             return false
         end
         if not body or body.character ~= current.character then
-            ImpactFrame.hide()
+            FinalBlow.stop()
+            unwatch(current.watched)
             defeat, threat = nil, nil
             return false
         end
         local root, humanoid = body.root, body.humanoid
-        local stage = DefeatMotion.stage(now - current.startedAt, GuiService.ReducedMotionEnabled)
+        local reduced = GuiService.ReducedMotionEnabled
+        local speed = FinalBlow.step(now)
+        local stage, age = DefeatMotion.fall(now - current.startedAt, reduced)
+        current.watched.Position = Vector3.new(root.Position.X, current.height, root.Position.Z)
         local isNew = stage ~= current.stage
         current.stage = stage
-        if stage ~= "Limp" then
+        -- After a long frame the stagger can be over before it was seen.
+        if (stage == "Stagger" or stage == "Limp") and current.throw == Vector3.zero then
+            local away = if threat then root.Position - threat.position else Vector3.zero
+            local look = root.CFrame.LookVector
+            current.throw = Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z, reduced))
+            current.fall = PlayerClips.fall(away.X, away.Z, look.X, look.Z)
+            humanoid.AutoRotate = false
+        end
+        if stage == "Stagger" then
+            local drop = PlayerClips.sample(fallPose, current.fall, age)
+            writePose(body.character, fallPose, nil, drop * humanoid.HipHeight, {}, 0)
+            local slide = flat(current.throw) * DefeatMotion.slide(age) * speed
+            root.AssemblyLinearVelocity = slide + Vector3.yAxis * math.min(root.AssemblyLinearVelocity.Y, 0)
+        elseif stage ~= "Limp" then
             root.AssemblyLinearVelocity = Vector3.zero
             if isNew then
                 local animator = humanoid:FindFirstChildOfClass("Animator")
@@ -525,16 +693,23 @@ function CombatController.new(): Controller
                 for _, track in tracks do
                     track:AdjustSpeed(0)
                 end
-                if stage ~= "Hold" then
-                    ImpactFrame.show(stage, root, if threat then threat.blocks else {})
-                end
             end
         elseif isNew then
-            ImpactFrame.hide()
-            local away = if threat then root.Position - threat.position else Vector3.zero
-            local look = root.CFrame.LookVector
-            local throw = Vector3.new(DefeatMotion.push(away.X, away.Z, look.X, look.Z, GuiService.ReducedMotionEnabled))
+            -- The hip keeps its place, or the body would jump up as it goes limp.
+            for joint, layer in layers do
+                if joint.Name == "Root" and not reduced then
+                    current.hip, current.sunk = joint, layer.written
+                end
+            end
+            local throw = current.throw
+            if not reduced then
+                throw = flat(throw) * DefeatMotion.slide(DefeatMotion.STAGGER) + Vector3.yAxis * DefeatMotion.DROP_LIFT
+            end
             Ragdoll.drop(body.character, root, humanoid, throw)
+        end
+        local hip = current.hip
+        if hip then
+            (hip :: any).Transform = current.sunk
         end
         return true
     end
@@ -546,7 +721,7 @@ function CombatController.new(): Controller
             send(due)
         end
         local body = getBody()
-        showFinish(body, now)
+        local bodySpeed = showFinish(body, now)
         if showDefeat(body, now) then
             dash, facing, playing = nil, nil, nil
             PowerFlourish.leave(flourish)
@@ -589,7 +764,7 @@ function CombatController.new(): Controller
             stopDash()
         elseif current then
             current.position += DashCurve.step(
-                current.position, root.Position.Y, current.direction, current.elapsed, deltaTime, castWalls(body)
+                current.position, root.Position.Y, current.direction * (current.stretch or 1), current.elapsed, deltaTime, castWalls(body)
             )
             current.elapsed += deltaTime
             -- Aiming for a position and not for a speed keeps the distance right at any frame rate.
@@ -619,11 +794,14 @@ function CombatController.new(): Controller
             humanoid.AutoRotate = true
         end
 
+        local isStanding = humanoid.MoveDirection.Magnitude < 0.1 and humanoid.FloorMaterial ~= Enum.Material.Air
+        standing = MotionMath.approach(standing, if isStanding then 1 else 0, deltaTime * 8)
         local action = playing
-        local pose: { [string]: any }, weight, dodging = {}, 0, nil :: number?
+        local pose: { [string]: any }, weight, sink, dodging = {}, 0, 0, nil :: number?
         local reduced = GuiService.ReducedMotionEnabled
         local lockedPlaying = false
         if action then
+            action.startedAt += deltaTime * (1 - bodySpeed)
             local progress = (now - action.startedAt) / action.seconds
             if action.holds then
                 progress = math.min(progress, 0.5)
@@ -638,6 +816,9 @@ function CombatController.new(): Controller
                 else
                     pose, weight = LockedSkillPose.sample(action.name, progress, reduced, false)
                 end
+            elseif StrikeClips.owns(action.name) then
+                pose, weight, sink = StrikeClips.sample(action.name, progress, reduced, MotionMath.smooth(standing))
+                sink *= weight
             else
                 pose, weight = CombatPose.sample(action.name, progress)
             end
@@ -645,7 +826,7 @@ function CombatController.new(): Controller
         end
         local walk = root.CFrame:VectorToObjectSpace(flat(humanoid.MoveDirection))
         local actionName = if playing then playing.name else ""
-        motionInput.deltaTime = deltaTime
+        motionInput.deltaTime = deltaTime * bodySpeed
         motionInput.forward = -walk.Z
         motionInput.side = walk.X
         motionInput.fighting = fighting
@@ -656,10 +837,12 @@ function CombatController.new(): Controller
         motionInput.busy = actionName == "Dodge"
             or actionName == "Skill1"
             or string.sub(actionName, 1, 5) == "Basic"
+            or StrikeClips.owns(actionName)
             or lockedPlaying
         motionInput.stunned = stunned
         motionInput.dead = snapshotHealth <= 0 or humanoid.Health <= 0
-        local moved = PlayerMotion.step(motion, motionInput)
+        motionInput.airborne = humanoid.FloorMaterial == Enum.Material.Air
+        local moved, limbs, drop = PlayerMotion.step(motion, motionInput)
         flourishInput.deltaTime = deltaTime
         flourishInput.reduced = reduced
         flourishInput.busy = motionInput.busy
@@ -673,26 +856,13 @@ function CombatController.new(): Controller
                 layered.roll += joint.roll
             end
         end
-        -- Runs after the normal animation, so it leans on top of it. An action then replaces the joints it names.
-        for _, joint in poseJoints(body.character) do
-            local motor = joint :: any
-            local animated: CFrame = motor.Transform
-            local layer = layers[joint]
-            -- A joint that no animation moved this frame still holds what was written last. Adding to that would pile up.
-            local base = if layer and animated:FuzzyEq(layer.written) then layer.base else animated
-            local added, target = moved[joint.Name], pose[joint.Name]
-            local result = if added then turned(added.pitch, added.yaw, added.roll) * base else base
-            if target then
-                -- Unlocked CombatPose joints have no roll, so this stays 0 and keeps Basic, Skill1, Dodge, Block and Parry unchanged.
-                result = result:Lerp(turned(target.pitch, target.yaw, target.roll or 0), weight)
-            end
-            motor.Transform = result
-            if layer then
-                layer.base = base
-                layer.written = result
-            else
-                layers[joint] = { base = base, written = result }
-            end
+        writePose(body.character, moved, limbs, math.max(drop, sink) * humanoid.HipHeight, pose, weight)
+    end
+
+    -- The attacks that are open: by level, or in a Limitless run by the waves.
+    local function learn()
+        if skillsOn then
+            ActionGate.learn(gate, Skills.usable(powerId, level, Players.LocalPlayer:GetAttribute("WaveSkills")) :: any)
         end
     end
 
@@ -719,16 +889,20 @@ function CombatController.new(): Controller
         if update.health <= 0 then
             PlayerMotion.noteDead(motion, true)
         end
-        if type(update.powerId) == "string" then
-            powerId = update.powerId
+        -- A Limitless run has a power of its own, so it can also be gone again.
+        powerId = if type(update.powerId) == "string" then update.powerId else nil
+        if skillsOn and type(update.level) == "number" then
+            level = update.level
         end
+        learn()
         snapshotDead = update.health <= 0
-        PowerFlourish.watchState(flourish, update, sanctuary)
+        -- On the way home the old power comes back without a show.
+        PowerFlourish.watchState(flourish, update, sanctuary or motion.phase == "Defeat")
         if (stunned or snapshotDead) and playing and LockedSkillPose.owns(playing.name) then
             playing = nil
         end
         if snapshotDead then
-            SkillEffects.stopAll()
+            endSkills()
         elseif stunned then
             for _, stop in stopSkill do
                 stop(true)
@@ -746,6 +920,7 @@ function CombatController.new(): Controller
                 PlayerMotion.hurt(motion, serverBlocking or update.isBlocking == true)
             elseif result.parried and lastAction == "Parry" then
                 CombatEffects.parried(body.root, body.humanoid)
+                ScreenEffects.play("Parry")
                 PlayerMotion.parried(motion)
             end
         end
@@ -772,7 +947,17 @@ function CombatController.new(): Controller
         local isNewDefeat = PlayerMotion.watchRun(motion, update)
         local fallen = if isNewDefeat then getBody() else nil
         if fallen then
-            defeat = { character = fallen.character, startedAt = os.clock(), stage = "" }
+            if defeat then
+                unwatch(defeat.watched)
+            end
+            defeat = {
+                character = fallen.character, startedAt = os.clock(), stage = "",
+                throw = Vector3.zero, fall = "Back", hip = nil, sunk = CFrame.identity,
+                watched = watch(fallen.root), height = fallen.root.Position.Y + WATCH_HEIGHT,
+            }
+            finish = nil
+            ScreenEffects.stop()
+            FinalBlow.start({}, fallen.root.Position, fallen.character)
         end
         if update.runId ~= runId then
             runId = update.runId
@@ -786,25 +971,63 @@ function CombatController.new(): Controller
         end
         local body = getBody()
         local attacked = os.clock() - lastAttackAt < 0.7
-        local hits = HitFeed.run(feed, update)
-        noteFinish(HitFeed.finalKills(update, hits), body)
+        local hits = HitFeed.run(feed, update, Team.isGone)
         for _, hit in hits do
             StalkerAnimator.flinch(hit.enemyId)
             CombatEffects.hit(findEnemy(hit.enemyId), hit.damage, hit.killed, if body and attacked then body.humanoid else nil)
         end
-        fighting = update.phase == "Combat" or update.phase == "Boss"
+        -- After the hits: it takes the body of the enemy away.
+        local kills = HitFeed.finalKills(update, hits)
+        noteFinish(kills, body)
+        inRun = update.phase == "Combat" or update.phase == "Boss"
+        fighting = inRun or practising
         if fighting and not wasFighting then
             PlayerMotion.readyUp(motion)
         end
         if fighting and body then
             CombatEffects.prepare(body.character)
-            ImpactFrame.prepare(body.character)
         elseif not fighting then
             letGo()
-            SkillEffects.stopAll()
+            endSkills()
             gate.queued = nil
             -- A leftover attack pose would sit on top of the floor-cleared flourish.
+            -- The blow that made the final kill is held with everything else, and runs out by itself.
+            if #kills == 0 then
+                playing = nil
+            end
+        end
+    end
+
+    -- The server says when somebody is in the training area. No run comes with it.
+    local function onPractice()
+        practising = Players.LocalPlayer:GetAttribute("Practice") == true
+        local wasFighting = fighting
+        fighting = inRun or practising
+        if fighting and not wasFighting then
+            PlayerMotion.readyUp(motion)
+            local body = getBody()
+            if body then
+                CombatEffects.prepare(body.character)
+            end
+        elseif wasFighting and not fighting then
+            letGo()
+            endSkills()
+            gate.queued = nil
             playing = nil
+        end
+    end
+
+    local lastPracticeHit = 0
+    local function onPracticeHits()
+        local hits, last = PracticeHits.fresh(Players.LocalPlayer:GetAttribute("PracticeHits"), lastPracticeHit)
+        lastPracticeHit = last
+        local body, attacked = getBody(), os.clock() - lastAttackAt < 0.7
+        for _, hit in hits do
+            for _, dummy in findDummies() do
+                if dummy:GetAttribute("Dummy") == hit.dummy then
+                    CombatEffects.hit(dummy, hit.damage, false, if body and attacked then body.humanoid else nil)
+                end
+            end
         end
     end
 
@@ -833,6 +1056,7 @@ function CombatController.new(): Controller
             while true do
                 local ascend = ReplicatedStorage:WaitForChild("ASCEND", REMOTE_TIMEOUT)
                 local network = ascend and ascend:WaitForChild("Network", REMOTE_TIMEOUT)
+                skillsOn = skillsOn or (network ~= nil and network:GetAttribute("Skills") == true)
                 local event = network and network:WaitForChild(name, REMOTE_TIMEOUT)
                 if event and event:IsA("RemoteEvent") then
                     handle(event)
@@ -855,7 +1079,11 @@ function CombatController.new(): Controller
                 event.OnClientEvent:Connect(handle)
             end)
         end
-        ContextActionService:BindActionAtPriority("ASCENDDodge", function(_, state: Enum.UserInputState)
+        Players.LocalPlayer:GetAttributeChangedSignal("Practice"):Connect(onPractice)
+        Players.LocalPlayer:GetAttributeChangedSignal("WaveSkills"):Connect(learn)
+        Players.LocalPlayer:GetAttributeChangedSignal("PracticeHits"):Connect(onPracticeHits)
+        onPractice()
+        local function onDodge(_: string, state: Enum.UserInputState): Enum.ContextActionResult
             if not fighting or UserInputService:GetFocusedTextBox() then
                 return Enum.ContextActionResult.Pass
             end
@@ -863,12 +1091,23 @@ function CombatController.new(): Controller
                 press("Dodge")
             end
             return Enum.ContextActionResult.Sink
-        end, false, DODGE_PRIORITY, Enum.KeyCode.LeftShift)
+        end
+        local dodgeKey: string? = nil
+        local function bindDodge()
+            local key = Settings.keyOf("Dodge") or "LeftShift"
+            if key ~= dodgeKey then
+                dodgeKey = key
+                ContextActionService:UnbindAction("ASCENDDodge")
+                ContextActionService:BindActionAtPriority("ASCENDDodge", onDodge, false, DODGE_PRIORITY, (Enum.KeyCode :: any)[key])
+            end
+        end
+        bindDodge()
+        Settings.onChanged(bindDodge)
         UserInputService.InputBegan:Connect(function(input, processed)
             if processed or not fighting then
                 return
             end
-            local id = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
+            local id = actionFor(input)
             if id then
                 press(id)
                 if id == "Basic" then
@@ -877,14 +1116,16 @@ function CombatController.new(): Controller
             end
         end)
         UserInputService.InputEnded:Connect(function(input)
-            local id = if input.UserInputType == Enum.UserInputType.MouseButton1 then "Basic" else KEYS[input.KeyCode]
+            local id = actionFor(input)
             if id then
                 release(id)
             end
         end)
         UserInputService.WindowFocusReleased:Connect(letGo)
         RunService.PreSimulation:Connect(step)
+        MoveShow.start()
         StalkerAnimator.start()
+        EnemyTells.start()
         WorldModels.start()
     end
 
@@ -895,6 +1136,17 @@ function CombatController.new(): Controller
         release = release,
         setOnRefused = function(callback: (string, string) -> ())
             onRefused = callback
+        end,
+        setOnAction = function(callback: (string) -> ())
+            onAction = callback
+        end,
+        arise = function(): boolean
+            local character = Players.LocalPlayer.Character
+            -- A new body forgets every pose the first time it is seen here.
+            return character ~= nil and posedCharacter == character and not fighting and PlayerMotion.arise(motion)
+        end,
+        settle = function()
+            PlayerMotion.settle(motion)
         end,
     }
     return controller

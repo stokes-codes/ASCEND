@@ -7,7 +7,7 @@ local theme = require("../src/client/UI/Slice0UITheme")
 local overlay = require("../src/client/UI/CutsceneOverlay").new(nil)
 
 local expected = {
-    "SS/SS", "SS/SC", "CCW", "SS/CCW", "B",
+    "SS/SSS", "SSS/SSC", "CCS/WS", "SSS/CCW", "B",
 }
 local codes: {[string]: string} = {HollowStalker = "S", AshCantor = "C", VaultWarden = "W", HollowSentinel = "B"}
 for i, room in catalog.floors do
@@ -87,22 +87,13 @@ assert(not pcall(validate, events))
 print("Solo QA passed: defeat on each floor, five full retries, stale and incomplete trace rejection")
 
 -- Offline reference only. B01 confirmed these totals in #7, comment 8136176687.
-local base: {[string]: {number}} = {
-    HollowStalker = {12, 10}, AshCantor = {16, 25}, VaultWarden = {28, 25}, HollowSentinel = {120, 100},
-}
+-- A floor pays the documented amount, however many enemies are on it.
+local floors = (require("../src/server/Tower/Tuning") :: any).floors
 local totals = {{48,40}, {57,55}, {72,75}, {110,95}, {120,100}}
 local xp, gold = 0, 0
-for i, room in catalog.floors do
-    local scale = if room.temporaryBoss then 1 else 1 + (i - 1) / 10
-    local earned, coins = 0, 0
-    for _, wave in room.waves do
-        for _, enemy in wave do
-            earned += math.round(base[enemy][1] * scale)
-            coins += base[enemy][2]
-        end
-    end
-    assert(earned == totals[i][1] and coins == totals[i][2])
-    xp += earned
-    gold += coins
+for i in catalog.floors do
+    assert(floors[i].xp == totals[i][1] and floors[i].gold == totals[i][2])
+    xp += floors[i].xp
+    gold += floors[i].gold
 end
 assert(xp == 407 and gold == 365)

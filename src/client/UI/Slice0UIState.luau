@@ -131,11 +131,14 @@ function UIState.isRunSnapshot(snapshot: any): boolean
         return false
     end
     if snapshot.returnsAt ~= nil
-        and (type(snapshot.returnsAt) ~= "number" or not isFinite(snapshot.returnsAt) or snapshot.phase ~= "Cleared")
+        -- A win has one, and a defeat after which the player can still get up.
+        and (type(snapshot.returnsAt) ~= "number" or not isFinite(snapshot.returnsAt)
+            or (snapshot.phase ~= "Cleared" and snapshot.phase ~= "Defeat"))
     then
         return false
     end
-    for _, enemy in ipairs(snapshot.enemies) do
+    -- Every entry, as whoever reads the list goes through all of it.
+    for _, enemy in snapshot.enemies do
         if not UIState.isEnemySnapshot(enemy) then
             return false
         end
@@ -173,6 +176,22 @@ function UIState.victoryCountdownRemaining(returnsAt: number?, serverTime: numbe
         return nil
     end
     return math.clamp(returnsAt - serverTime, 0, 5)
+end
+
+-- A win without a time of return either goes up by itself after 4 seconds or waits at a gate. This is just past that
+-- moment, so only a waiting gate is ever uncovered by it.
+local GATE_SCREEN_SECONDS = 4.5
+
+-- A floor is won and the run goes on. A win that ends the run has a time of return.
+function UIState.betweenFloors(phase: RunPhase, returnsAt: number?): boolean
+    return phase == "Cleared" and returnsAt == nil
+end
+
+-- The top of the tower. Its win leads to a question, not to another floor.
+UIState.LAST_FLOOR = 100
+
+function UIState.victoryScreenLapsed(returnsAt: number?, secondsSinceClear: number): boolean
+    return returnsAt == nil and secondsSinceClear >= GATE_SCREEN_SECONDS
 end
 
 function UIState.isRewardSettlementSnapshot(previous: VictoryStateView?, state: VictoryStateView): boolean
@@ -377,6 +396,19 @@ function UIState.formatNumber(value: number, fallback: string?): string
     return tostring(math.max(0, math.floor(value)))
 end
 
+-- Draft signal for the play copy. Gear starts at level 1 with no target before the first snapshot.
+function UIState.isMaxLevel(level: number, target: number): boolean
+    return level > 1 and target == 0
+end
+
+function UIState.rewardProgress(level: number, xp: number, target: number, leveledUp: boolean): string
+    if UIState.isMaxLevel(level, target) then
+        return "Level " .. UIState.formatNumber(level) .. "  ·  highest"
+    end
+    local amount = "XP  " .. UIState.formatNumber(xp)
+    return if leveledUp then amount .. "/" .. UIState.formatNumber(target) else amount
+end
+
 function UIState.formatBar(label: string, current: number, maximum: number): string
     local currentText = UIState.formatNumber(current)
     local maximumText = UIState.formatNumber(maximum)
@@ -452,6 +484,11 @@ function UIState.clearedRewardBaseline(
         return before
     end
     return latest
+end
+
+-- `room` is the player's attribute, which stays "Lobby" during Limitless. `isPause`: between two floors or two waves.
+function UIState.mayOpenShop(room: any, hasRun: boolean, isPause: boolean): boolean
+    return if hasRun then isPause else room ~= "Lobby"
 end
 
 function UIState.levelUpBannerVisible(

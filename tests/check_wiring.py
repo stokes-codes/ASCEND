@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as temp:
         "RUNTIME": "Combat/Roblox/CombatRuntime.luau",
         "ADAPTER": "Network/CombatActionAdapter.luau",
         "TOWER_RUNTIME": "Tower/Roblox/TowerRuntime.luau",
+        "LIMITLESS": "Limitless/Roblox/LimitlessRuntime.luau",
         "TOWER_WIRING": "TowerWiring.luau",
         "ENCOUNTERS": "EncounterWiring.luau",
         "SPAWN": "PlayerSpawn.luau",
@@ -23,6 +24,8 @@ with tempfile.TemporaryDirectory() as temp:
         "SNAPSHOT_ADAPTER": "Network/SnapshotRequestAdapter.luau",
         "SESSION_WIRING": "SessionWiring.luau",
         "SKIP": "Network/SkipReturnAdapter.luau",
+        "ENDING": "Network/EndingAdapter.luau",
+        "REVIVE": "ReviveWiring.luau",
         "WIRING": "CombatWiring.luau",
     }.items():
         marker = "-- INSERT " + key

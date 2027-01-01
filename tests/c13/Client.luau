@@ -34,7 +34,7 @@ diagnoseJoin = function()
 end
 waitFor("join recovery", function()
     return player:GetAttribute("QAJoinRecovered") and gui.Sanctuary.Visible
-        and progress.Visible and level.Text == "LEVEL 1" and coins.Text == "0"
+        and progress.Visible and level.Text == "Level 1" and coins.Text == "0"
         and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 end)
 print("[C13 QA] PASS join recovery", player.UserId)
@@ -56,7 +56,7 @@ assert(workspace:GetServerTimeNow() < clear.returnsAt, "[C13 QA] Payment after d
 local paidRevision = state.revision
 waitFor("recovered Sanctuary", function()
     return player:GetAttribute("QAReturnRecovered") and state.revision > paidRevision
-        and progress.Visible and level.Text == "LEVEL 2" and coins.Text == "40" and xp.Text == "8/55"
+        and progress.Visible and level.Text == "Level 2" and coins.Text == "40" and xp.Text == "8/55"
         and gui.Sanctuary.Visible and not gui.Result.Visible and player.Character and player.Character ~= original
 end)
 assert(state.gold == 40 and state.xp == 8 and state.level == 2, "[C13 QA] Incorrect reward")

@@ -1,0 +1,156 @@
+--!strict
+-- Gemini's models: the fine details of walls and pillars (ART-10). Written by tools/kits/gen.py, like FloorLayout.
+-- Studs, Y up, as the artist made them. `mesh` is a Roblox asset id, the textures are in KitSurfaces.model.json.
+local looks = {
+    high_ashen_entry_cornice_crown_trim_stone = { surface = "art10_ashen_entry" },
+    high_ashen_entry_cornice_crown_trim_trim = { color = { 168, 131, 107 }, metal = true },
+    high_ashen_entry_pillar_filigree_collar_accent = { color = { 232, 90, 58 }, glow = true },
+    high_ashen_entry_pillar_filigree_collar_stone = { surface = "art10_ashen_entry" },
+    high_ashen_entry_pillar_filigree_collar_trim = { color = { 168, 131, 107 }, metal = true },
+    high_ashen_entry_sconce_bracket_accent_accent = { color = { 232, 90, 58 }, glow = true },
+    high_ashen_entry_sconce_bracket_accent_trim = { color = { 168, 131, 107 }, metal = true },
+    high_ashen_entry_wall_relief_panel_accent = { color = { 232, 90, 58 }, glow = true },
+    high_ashen_entry_wall_relief_panel_stone = { surface = "art10_ashen_entry" },
+    high_ashen_entry_wall_relief_panel_trim = { color = { 168, 131, 107 }, metal = true },
+    high_crimson_abyss_cornice_crown_trim_accent = { color = { 224, 74, 122 }, glow = true },
+    high_crimson_abyss_cornice_crown_trim_stone = { surface = "art10_crimson_abyss" },
+    high_crimson_abyss_cornice_crown_trim_trim = { color = { 210, 220, 235 }, metal = true },
+    high_crimson_abyss_pillar_filigree_collar_accent = { color = { 224, 74, 122 }, glow = true },
+    high_crimson_abyss_pillar_filigree_collar_stone = { surface = "art10_crimson_abyss" },
+    high_crimson_abyss_pillar_filigree_collar_trim = { color = { 210, 220, 235 }, metal = true },
+    high_crimson_abyss_sconce_bracket_accent_accent = { color = { 224, 74, 122 }, glow = true },
+    high_crimson_abyss_sconce_bracket_accent_trim = { color = { 210, 220, 235 }, metal = true },
+    high_crimson_abyss_wall_relief_panel_accent = { color = { 224, 74, 122 }, glow = true },
+    high_crimson_abyss_wall_relief_panel_stone = { surface = "art10_crimson_abyss" },
+    high_crimson_abyss_wall_relief_panel_trim = { color = { 210, 220, 235 }, metal = true },
+    high_fallen_kingdom_cornice_crown_trim_stone = { surface = "art10_fallen_kingdom" },
+    high_fallen_kingdom_cornice_crown_trim_trim = { color = { 91, 100, 120 }, metal = true },
+    high_fallen_kingdom_pillar_filigree_collar_accent = { color = { 184, 212, 255 }, glow = true },
+    high_fallen_kingdom_pillar_filigree_collar_stone = { surface = "art10_fallen_kingdom" },
+    high_fallen_kingdom_pillar_filigree_collar_trim = { color = { 91, 100, 120 }, metal = true },
+    high_fallen_kingdom_sconce_bracket_accent_accent = { color = { 184, 212, 255 }, glow = true },
+    high_fallen_kingdom_sconce_bracket_accent_trim = { color = { 91, 100, 120 }, metal = true },
+    high_fallen_kingdom_wall_relief_panel_accent = { color = { 184, 212, 255 }, glow = true },
+    high_fallen_kingdom_wall_relief_panel_stone = { surface = "art10_fallen_kingdom" },
+    high_fallen_kingdom_wall_relief_panel_trim = { color = { 91, 100, 120 }, metal = true },
+    high_forgotten_depths_cornice_crown_trim_accent = { color = { 242, 106, 54 }, glow = true },
+    high_forgotten_depths_cornice_crown_trim_stone = { surface = "art10_forgotten_depths" },
+    high_forgotten_depths_cornice_crown_trim_trim = { color = { 154, 123, 100 }, metal = true },
+    high_forgotten_depths_pillar_filigree_collar_accent = { color = { 242, 106, 54 }, glow = true },
+    high_forgotten_depths_pillar_filigree_collar_stone = { surface = "art10_forgotten_depths" },
+    high_forgotten_depths_pillar_filigree_collar_trim = { color = { 154, 123, 100 }, metal = true },
+    high_forgotten_depths_sconce_bracket_accent_accent = { color = { 242, 106, 54 }, glow = true },
+    high_forgotten_depths_sconce_bracket_accent_trim = { color = { 154, 123, 100 }, metal = true },
+    high_forgotten_depths_wall_relief_panel_accent = { color = { 242, 106, 54 }, glow = true },
+    high_forgotten_depths_wall_relief_panel_stone = { surface = "art10_forgotten_depths" },
+    high_forgotten_depths_wall_relief_panel_trim = { color = { 154, 123, 100 }, metal = true },
+    high_shattered_realm_cornice_crown_trim_accent = { color = { 164, 91, 255 }, glow = true },
+    high_shattered_realm_cornice_crown_trim_stone = { surface = "art10_shattered_realm" },
+    high_shattered_realm_cornice_crown_trim_trim = { color = { 196, 174, 132 }, metal = true },
+    high_shattered_realm_pillar_filigree_collar_accent = { color = { 164, 91, 255 }, glow = true },
+    high_shattered_realm_pillar_filigree_collar_stone = { surface = "art10_shattered_realm" },
+    high_shattered_realm_pillar_filigree_collar_trim = { color = { 196, 174, 132 }, metal = true },
+    high_shattered_realm_sconce_bracket_accent_accent = { color = { 164, 91, 255 }, glow = true },
+    high_shattered_realm_sconce_bracket_accent_trim = { color = { 196, 174, 132 }, metal = true },
+    high_shattered_realm_wall_relief_panel_accent = { color = { 164, 91, 255 }, glow = true },
+    high_shattered_realm_wall_relief_panel_stone = { surface = "art10_shattered_realm" },
+    high_shattered_realm_wall_relief_panel_trim = { color = { 196, 174, 132 }, metal = true },
+}
+
+local assets = {
+    high_ashen_entry_cornice_crown_trim = {
+        Body_stone = { mesh = 125182030753649, look = "high_ashen_entry_cornice_crown_trim_stone", at = { 0, 10.057, -0.68 }, size = { 8.5, 1.765, 1.36 } },
+        Body_trim = { mesh = 100991813044825, look = "high_ashen_entry_cornice_crown_trim_trim", at = { 0, 9.762, -0.66 }, size = { 8.4, 1.525, 1.166 } },
+    },
+    high_ashen_entry_pillar_filigree_collar = {
+        Body_accent = { mesh = 123897529338296, look = "high_ashen_entry_pillar_filigree_collar_accent", at = { 0, 6.96, 0 }, size = { 2.28, 0.42, 2.28 } },
+        Body_stone = { mesh = 132670744928126, look = "high_ashen_entry_pillar_filigree_collar_stone", at = { 0, 6.9, 0 }, size = { 2.08, 1.4, 2.08 } },
+        Body_trim = { mesh = 74078880744700, look = "high_ashen_entry_pillar_filigree_collar_trim", at = { 0, 6.925, 0 }, size = { 2.16, 1.47, 2.16 } },
+    },
+    high_ashen_entry_sconce_bracket_accent = {
+        Body_accent = { mesh = 86264182455576, look = "high_ashen_entry_sconce_bracket_accent_accent", at = { 0, 7.94, -0.941 }, size = { 0.418, 0.88, 0.398 } },
+        Body_trim = { mesh = 77081115999979, look = "high_ashen_entry_sconce_bracket_accent_trim", at = { 0, 7, -0.607 }, size = { 1.08, 2.2, 1.214 } },
+    },
+    high_ashen_entry_wall_relief_panel = {
+        Body_accent = { mesh = 76590557406293, look = "high_ashen_entry_wall_relief_panel_accent", at = { 0, 7.4, -0.64 }, size = { 1.343, 1.343, 0.56 } },
+        Body_stone = { mesh = 75385860602329, look = "high_ashen_entry_wall_relief_panel_stone", at = { 0, 5.2, -0.335 }, size = { 6.4, 7.6, 0.67 } },
+        Body_trim = { mesh = 109383217836112, look = "high_ashen_entry_wall_relief_panel_trim", at = { 0, 5.2, -0.44 }, size = { 6.44, 7.86, 0.48 } },
+    },
+    high_crimson_abyss_cornice_crown_trim = {
+        Body_accent = { mesh = 129421549423230, look = "high_crimson_abyss_cornice_crown_trim_accent", at = { 0, 9.464, -0.804 }, size = { 0.44, 0.854, 0.568 } },
+        Body_stone = { mesh = 125182030753649, look = "high_crimson_abyss_cornice_crown_trim_stone", at = { 0, 10.057, -0.68 }, size = { 8.5, 1.765, 1.36 } },
+        Body_trim = { mesh = 89370708147461, look = "high_crimson_abyss_cornice_crown_trim_trim", at = { 0, 9.781, -0.66 }, size = { 8.4, 1.488, 1.166 } },
+    },
+    high_crimson_abyss_pillar_filigree_collar = {
+        Body_accent = { mesh = 123897529338296, look = "high_crimson_abyss_pillar_filigree_collar_accent", at = { 0, 6.96, 0 }, size = { 2.28, 0.42, 2.28 } },
+        Body_stone = { mesh = 105159999905628, look = "high_crimson_abyss_pillar_filigree_collar_stone", at = { 0, 6.9, 0 }, size = { 2.08, 1.4, 1.801 } },
+        Body_trim = { mesh = 74078880744700, look = "high_crimson_abyss_pillar_filigree_collar_trim", at = { 0, 6.925, 0 }, size = { 2.16, 1.47, 2.16 } },
+    },
+    high_crimson_abyss_sconce_bracket_accent = {
+        Body_accent = { mesh = 118248090098514, look = "high_crimson_abyss_sconce_bracket_accent_accent", at = { 0, 7.84, -0.92 }, size = { 0.4, 0.96, 0.4 } },
+        Body_trim = { mesh = 113102783678408, look = "high_crimson_abyss_sconce_bracket_accent_trim", at = { 0, 7, -0.57 }, size = { 1.08, 2.2, 1.14 } },
+    },
+    high_crimson_abyss_wall_relief_panel = {
+        Body_accent = { mesh = 76612889019984, look = "high_crimson_abyss_wall_relief_panel_accent", at = { 0, 5.49, -0.608 }, size = { 1.818, 4.627, 0.576 } },
+        Body_stone = { mesh = 124151485336729, look = "high_crimson_abyss_wall_relief_panel_stone", at = { 0, 5.2, -0.14 }, size = { 6.4, 7.6, 0.28 } },
+        Body_trim = { mesh = 135759617548909, look = "high_crimson_abyss_wall_relief_panel_trim", at = { 0, 5.2, -0.455 }, size = { 6.44, 7.86, 0.51 } },
+    },
+    high_fallen_kingdom_cornice_crown_trim = {
+        Body_stone = { mesh = 125182030753649, look = "high_fallen_kingdom_cornice_crown_trim_stone", at = { 0, 10.057, -0.68 }, size = { 8.5, 1.765, 1.36 } },
+        Body_trim = { mesh = 100991813044825, look = "high_fallen_kingdom_cornice_crown_trim_trim", at = { 0, 9.762, -0.66 }, size = { 8.4, 1.525, 1.166 } },
+    },
+    high_fallen_kingdom_pillar_filigree_collar = {
+        Body_accent = { mesh = 123897529338296, look = "high_fallen_kingdom_pillar_filigree_collar_accent", at = { 0, 6.96, 0 }, size = { 2.28, 0.42, 2.28 } },
+        Body_stone = { mesh = 132670744928126, look = "high_fallen_kingdom_pillar_filigree_collar_stone", at = { 0, 6.9, 0 }, size = { 2.08, 1.4, 2.08 } },
+        Body_trim = { mesh = 74078880744700, look = "high_fallen_kingdom_pillar_filigree_collar_trim", at = { 0, 6.925, 0 }, size = { 2.16, 1.47, 2.16 } },
+    },
+    high_fallen_kingdom_sconce_bracket_accent = {
+        Body_accent = { mesh = 91803326087089, look = "high_fallen_kingdom_sconce_bracket_accent_accent", at = { 0, 7.62, -0.92 }, size = { 0.3, 0.62, 0.3 } },
+        Body_trim = { mesh = 84510870829472, look = "high_fallen_kingdom_sconce_bracket_accent_trim", at = { 0, 7.03, -0.6 }, size = { 1.08, 2.26, 1.2 } },
+    },
+    high_fallen_kingdom_wall_relief_panel = {
+        Body_accent = { mesh = 92955140523583, look = "high_fallen_kingdom_wall_relief_panel_accent", at = { 0, 8.2, -0.72 }, size = { 0.52, 0.26, 0.3 } },
+        Body_stone = { mesh = 78867270116686, look = "high_fallen_kingdom_wall_relief_panel_stone", at = { 0, 5.2, -0.34 }, size = { 6.4, 7.6, 0.68 } },
+        Body_trim = { mesh = 81748893865935, look = "high_fallen_kingdom_wall_relief_panel_trim", at = { 0, 5.2, -0.515 }, size = { 6.44, 7.86, 0.63 } },
+    },
+    high_forgotten_depths_cornice_crown_trim = {
+        Body_accent = { mesh = 81213733356099, look = "high_forgotten_depths_cornice_crown_trim_accent", at = { 0, 9.25, -0.72 }, size = { 0.52, 0.5, 0.54 } },
+        Body_stone = { mesh = 125182030753649, look = "high_forgotten_depths_cornice_crown_trim_stone", at = { 0, 10.057, -0.68 }, size = { 8.5, 1.765, 1.36 } },
+        Body_trim = { mesh = 87381175582245, look = "high_forgotten_depths_cornice_crown_trim_trim", at = { 0, 9.762, -0.66 }, size = { 8.4, 1.525, 1.166 } },
+    },
+    high_forgotten_depths_pillar_filigree_collar = {
+        Body_accent = { mesh = 123897529338296, look = "high_forgotten_depths_pillar_filigree_collar_accent", at = { 0, 6.96, 0 }, size = { 2.28, 0.42, 2.28 } },
+        Body_stone = { mesh = 132670744928126, look = "high_forgotten_depths_pillar_filigree_collar_stone", at = { 0, 6.9, 0 }, size = { 2.08, 1.4, 2.08 } },
+        Body_trim = { mesh = 74078880744700, look = "high_forgotten_depths_pillar_filigree_collar_trim", at = { 0, 6.925, 0 }, size = { 2.16, 1.47, 2.16 } },
+    },
+    high_forgotten_depths_sconce_bracket_accent = {
+        Body_accent = { mesh = 86264182455576, look = "high_forgotten_depths_sconce_bracket_accent_accent", at = { 0, 7.94, -0.941 }, size = { 0.418, 0.88, 0.398 } },
+        Body_trim = { mesh = 77081115999979, look = "high_forgotten_depths_sconce_bracket_accent_trim", at = { 0, 7, -0.607 }, size = { 1.08, 2.2, 1.214 } },
+    },
+    high_forgotten_depths_wall_relief_panel = {
+        Body_accent = { mesh = 94123970015804, look = "high_forgotten_depths_wall_relief_panel_accent", at = { 0, 5.2, -0.68 }, size = { 1.1, 0.42, 0.34 } },
+        Body_stone = { mesh = 90527414909727, look = "high_forgotten_depths_wall_relief_panel_stone", at = { 0, 5.2, -0.365 }, size = { 6.4, 7.6, 0.73 } },
+        Body_trim = { mesh = 132559507150473, look = "high_forgotten_depths_wall_relief_panel_trim", at = { 0, 5.2, -0.445 }, size = { 6.44, 7.86, 0.49 } },
+    },
+    high_shattered_realm_cornice_crown_trim = {
+        Body_accent = { mesh = 124330275331011, look = "high_shattered_realm_cornice_crown_trim_accent", at = { 0, 9.45, -0.82 }, size = { 3.922, 0.622, 0.44 } },
+        Body_stone = { mesh = 125182030753649, look = "high_shattered_realm_cornice_crown_trim_stone", at = { 0, 10.057, -0.68 }, size = { 8.5, 1.765, 1.36 } },
+        Body_trim = { mesh = 116970902906465, look = "high_shattered_realm_cornice_crown_trim_trim", at = { 0, 9.832, -0.66 }, size = { 8.4, 1.386, 1.166 } },
+    },
+    high_shattered_realm_pillar_filigree_collar = {
+        Body_accent = { mesh = 79170604588308, look = "high_shattered_realm_pillar_filigree_collar_accent", at = { 0, 6.96, 0 }, size = { 1.754, 0.42, 1.754 } },
+        Body_stone = { mesh = 131201908119903, look = "high_shattered_realm_pillar_filigree_collar_stone", at = { 0, 6.9, 0 }, size = { 2.08, 1.4, 1.978 } },
+        Body_trim = { mesh = 74078880744700, look = "high_shattered_realm_pillar_filigree_collar_trim", at = { 0, 6.925, 0 }, size = { 2.16, 1.47, 2.16 } },
+    },
+    high_shattered_realm_sconce_bracket_accent = {
+        Body_accent = { mesh = 133107928626888, look = "high_shattered_realm_sconce_bracket_accent_accent", at = { 0, 7.62, -0.92 }, size = { 0.368, 0.42, 0.368 } },
+        Body_trim = { mesh = 137103930866462, look = "high_shattered_realm_sconce_bracket_accent_trim", at = { 0, 7, -0.501 }, size = { 1.08, 2.2, 1.002 } },
+    },
+    high_shattered_realm_wall_relief_panel = {
+        Body_accent = { mesh = 95585327881294, look = "high_shattered_realm_wall_relief_panel_accent", at = { 0, 5.2, -0.64 }, size = { 2.428, 2.428, 0.2 } },
+        Body_stone = { mesh = 124151485336729, look = "high_shattered_realm_wall_relief_panel_stone", at = { 0, 5.2, -0.14 }, size = { 6.4, 7.6, 0.28 } },
+        Body_trim = { mesh = 88591968136979, look = "high_shattered_realm_wall_relief_panel_trim", at = { 0, 5.2, -0.44 }, size = { 6.44, 7.86, 0.48 } },
+    },
+}
+
+return table.freeze({ looks = looks, assets = assets }) :: any

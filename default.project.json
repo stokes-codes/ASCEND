@@ -2,6 +2,8 @@
   "name": "ASCEND",
   "tree": {
     "$className": "DataModel",
+    "Lighting": {"$properties": {"Technology": "ShadowMap"}},
+    "ReplicatedFirst": {"ASCEND": {"$path": "src/first"}},
     "ReplicatedStorage": {"ASCEND": {"$path": "src/shared"}},
     "ServerScriptService": {"ASCEND": {"$path": "src/server"}},
     "StarterPlayer": {"StarterPlayerScripts": {"ASCEND": {"$path": "src/client"}}}
