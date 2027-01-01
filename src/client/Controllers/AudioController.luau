@@ -14,8 +14,14 @@ local Router = require(script.Parent.Parent.Audio.Router)
 local Team = require(script.Parent.Team)
 
 local REMOTE_TIMEOUT = 60
-local GUI_NAME = "ASCENDSlice0"
+local GUI_PREFIX = "ASCEND"
 local FOLDER_NAME = "ASCENDAudio"
+local SKIP_BUTTONS: { [string]: boolean } = {
+	Shade = true,
+	SettingsShade = true,
+	Cover = true,
+	Backdrop = true,
+}
 
 export type Controller = {
 	init: () -> (),
@@ -36,6 +42,7 @@ export type Controller = {
 type Voice = {
 	sound: Sound,
 	cueId: string,
+	family: string,
 	generation: number,
 }
 
@@ -130,7 +137,7 @@ function AudioController.new(): Controller
 	end
 
 	local function recycle(voice: Voice)
-		Router.route(state, { kind = "VoiceEnded", cueId = voice.cueId, generation = voice.generation }, os.clock())
+		Router.route(state, { kind = "VoiceEnded", cueId = voice.cueId, family = voice.family, generation = voice.generation }, os.clock())
 		local sound = voice.sound
 		pcall(function()
 			sound:Stop()
@@ -157,7 +164,7 @@ function AudioController.new(): Controller
 
 	local function playCue(play: Router.Play)
 		if closed or not Cues.assetPlayable(play.assetId) then
-			Router.route(state, { kind = "LoadFailed", cueId = play.cueId }, os.clock())
+			Router.route(state, { kind = "LoadFailed", cueId = play.cueId, family = play.family }, os.clock())
 			return
 		end
 		local sound = takeSound(play.cueId)
@@ -173,7 +180,7 @@ function AudioController.new(): Controller
 			sound:Play()
 		end)
 		if not ok then
-			Router.route(state, { kind = "LoadFailed", cueId = play.cueId }, os.clock())
+			Router.route(state, { kind = "LoadFailed", cueId = play.cueId, family = play.family }, os.clock())
 			sound.Volume = 0
 			local bucket = idle[play.cueId]
 			if bucket == nil then
@@ -183,7 +190,7 @@ function AudioController.new(): Controller
 			table.insert(bucket, sound)
 			return
 		end
-		local voice: Voice = { sound = sound, cueId = play.cueId, generation = play.generation }
+		local voice: Voice = { sound = sound, cueId = play.cueId, family = play.family, generation = play.generation }
 		table.insert(voices, voice)
 		task.delay(0.05, function()
 			if sound.Parent == nil then
@@ -195,7 +202,7 @@ function AudioController.new(): Controller
 					if current == voice then
 						table.remove(voices, index)
 						recycle(voice)
-						Router.route(state, { kind = "LoadFailed", cueId = play.cueId }, os.clock())
+						Router.route(state, { kind = "LoadFailed", cueId = play.cueId, family = play.family }, os.clock())
 						return
 					end
 				end
@@ -297,6 +304,9 @@ function AudioController.new(): Controller
 		if closed then
 			return
 		end
+		if event.unit == nil then
+			event.unit = math.random()
+		end
 		local result = Router.route(state, event, os.clock())
 		if result.cleanup then
 			cleanupInstances()
@@ -311,6 +321,17 @@ function AudioController.new(): Controller
 		for _, play in result.plays do
 			playCue(play)
 		end
+		for _, pending in result.pending do
+			local cueId = pending.cueId
+			local delaySeconds = pending.delay
+			local generation = result.generation
+			task.delay(delaySeconds, function()
+				if closed or state.generation ~= generation then
+					return
+				end
+				dispatch({ kind = "Attack", cueId = cueId, generation = generation })
+			end)
+		end
 		if result.ambientChanged or event.kind == "Run" then
 			startAmbient(result.ambient)
 		end
@@ -318,8 +339,8 @@ function AudioController.new(): Controller
 	end
 
 	local function act(id: string)
-		-- The other skills have no sound of their own yet.
-		dispatch({ kind = "LocalAction", actionId = if string.sub(id, 1, 5) == "Skill" or id == "Ultimate" then "Skill1" else id })
+		-- Keep the real action id so Router can pick the power's own skill cue.
+		dispatch({ kind = "LocalAction", actionId = id })
 	end
 
 	local function bindButton(button: GuiButton)
@@ -357,18 +378,18 @@ function AudioController.new(): Controller
 	end
 
 	local function watchGui(gui: Instance)
-		if not gui:IsA("ScreenGui") or gui.Name ~= GUI_NAME then
+		if not gui:IsA("ScreenGui") or string.sub(gui.Name, 1, #GUI_PREFIX) ~= GUI_PREFIX then
 			return
 		end
 		for _, descendant in gui:GetDescendants() do
-			if descendant:IsA("GuiButton") then
+			if descendant:IsA("GuiButton") and not SKIP_BUTTONS[descendant.Name] then
 				bindButton(descendant)
 			elseif descendant:IsA("GuiObject") and (descendant.Name == "Result" or descendant.Name == "Sanctuary") then
 				bindPanel(descendant)
 			end
 		end
 		track(gui.DescendantAdded:Connect(function(descendant)
-			if descendant:IsA("GuiButton") then
+			if descendant:IsA("GuiButton") and not SKIP_BUTTONS[descendant.Name] then
 				bindButton(descendant)
 			elseif descendant:IsA("GuiObject") and (descendant.Name == "Result" or descendant.Name == "Sanctuary") then
 				bindPanel(descendant)
