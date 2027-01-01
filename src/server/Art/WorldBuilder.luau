@@ -165,6 +165,15 @@ local function addTargets(model: Model, origin: Vector3)
 			colorOf(Theme.palette.slateMid), Enum.Material.Basalt, target)
 		target.Parent = model
 	end
+	local lamp = GothicKit.decor("PracticeLight", Vector3.new(0.4, 0.4, 0.4), CFrame.new(origin + Vector3.new(9, 9, 0.5)),
+		colorOf(Theme.palette.emberLight), Enum.Material.SmoothPlastic, model)
+	lamp.Transparency = 1
+	local light = Instance.new("PointLight")
+	light.Color = colorOf(Theme.palette.emberLight)
+	light.Range = 20
+	light.Brightness = 1.6
+	light.Shadows = false
+	light.Parent = lamp
 end
 
 local function createSanctuary(origin: Vector3, parent: Instance): SpawnLocation

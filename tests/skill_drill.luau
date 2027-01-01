@@ -150,6 +150,8 @@ test("the words fit every attack: what to do, and short enough for the card", fu
             local text = SkillDrill.words(skill)
             assert(string.find(text, skill.name, 1, true), `{power} {slot} without its name`)
             assert(#text <= 58, `{text} is {#text} long`)
+            -- With a free mouse it goes where the pointer is, not where the body looks.
+            assert(skill.shape ~= "arc" or string.find(text, "aim at them", 1, true), text)
         end
     end
 end)

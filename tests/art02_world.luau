@@ -306,6 +306,24 @@ test("decorative parts never collide, query or touch", function()
 	end
 end)
 
+test("the practice targets stand in their own light", function()
+	local folder = Instance.new("Folder")
+	Greybox.createSanctuary(Vector3.new(0, 100, 0), folder)
+	local room = folder:FindFirstChild("Sanctuary")
+	local lamp = room:FindFirstChild("PracticeLight")
+	assert(lamp, "no light over the targets")
+	local targets = 0
+	for _, child in room:GetChildren() do
+		if child.Name == "Dummy" then
+			targets += 1
+			local from, to = child.PrimaryPart.Position, lamp.Position
+			local away = math.sqrt((from.X - to.X) ^ 2 + (from.Y - to.Y) ^ 2 + (from.Z - to.Z) ^ 2)
+			assert(away < 10, `a target is {away} studs from its light`)
+		end
+	end
+	equal(targets, 2)
+end)
+
 test("Sanctuary and Floor 1 stay inside mobile budgets", function()
 	Theme.resetOptions()
 	local folder = Instance.new("Folder")

@@ -25,7 +25,7 @@ local TRIES = 3
 -- A fight goes on meanwhile, so the card does not stay for long.
 local PATIENCE = 30
 local HOW: { [string]: string } = {
-    arc = "face them, then press", path = "point your view along them", ring = "stand close to them",
+    arc = "aim at them, then press", path = "point your view along them", ring = "stand close to them",
     area = "point your view at them", chain = "point your view at one of them", self = "press it before a hard moment",
 }
 

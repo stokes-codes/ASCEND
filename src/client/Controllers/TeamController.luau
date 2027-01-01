@@ -198,7 +198,8 @@ local function new()
         end
         if waiting and mayPick() and not (picker and picker.isOpen()) then
             shown.showLobby(waiting)
-        elseif isInHall() then
+        elseif isInHall() and player:GetAttribute("Practice") ~= true then
+            -- In practice the attacks are down there.
             local reason = player:GetAttribute("HallWait")
             shown.showHall(if type(reason) == "string" then reason else nil)
         else

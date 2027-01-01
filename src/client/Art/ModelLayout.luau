@@ -144,7 +144,7 @@ local kinds: { [string]: { Part } } = {
 for name, piece in stalker do
     local rest = limbRest[piece.limb]
     table.insert(kinds.Effigy, {
-        mesh = "Stalker_" .. name, look = if name == "Eyes" or name == "Chest" then "Lantern" else "Trim",
+        mesh = "Stalker_" .. name, look = if name == "Eyes" or name == "Chest" then "Lantern" else "Effigy",
         center = { rest[1] + piece.offset[1], rootHeight + rest[2] + piece.offset[2], rest[3] + piece.offset[3] },
     })
 end

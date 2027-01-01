@@ -11,6 +11,8 @@ type Plain = { color: Color3, material: Enum.Material }
 -- Neon only where the artist's notes ask for it. The lantern and coals stay away from the tell gold.
 local PLAIN: { [string]: Plain } = {
     Slate = { color = Color3.fromRGB(42, 40, 51), material = Enum.Material.Slate },
+    -- The practice targets: pale enough to stand out from the walls.
+    Effigy = { color = Color3.fromRGB(138, 132, 142), material = Enum.Material.Slate },
     Trim = { color = Color3.fromRGB(62, 59, 72), material = Enum.Material.Slate },
     Iron = { color = Color3.fromRGB(43, 38, 36), material = Enum.Material.CorrodedMetal },
     Coals = { color = Color3.fromRGB(168, 52, 26), material = Enum.Material.Neon },
