@@ -562,4 +562,5 @@ Branch `feature/lobby-polish`, from main 64db1e2. Owner approval to merge: open.
 - [x] The stall of the Bastion shows five looks the shop has (uploaded models, nothing new uploaded) on a dark cloth. They load after the room, which never waits for them.
 - [x] The practice card stands at the left while somebody practises, clear of the targets. Narrower than 700 pixels it stays in the middle.
 - [x] Studio, one player, desktop: stall and card seen. Not tested: phone, controller, two clients.
-- [ ] Floor 4 is a steep step for an average player (simulated first tries, own level, no armor): Floor 1 100 %, Floor 2 72 to 85 %, Floor 3 75 %, Floor 4 38 to 50 %. AshCantor's bolt does the most damage there. Floor 3 was measured without a power. Nothing changed: needs the owner's decision.
+- [x] Owner, 2027-01-01: "Make it easier". Floor 4 has 80 % health instead of 90 %, waits longer between attacks, strikes twice less often and aims less far ahead. Simulated first tries of an average player: from 38 to 50 % to 61 to 66 %. Other floors unchanged. Studio: not played.
+- [x] Before that: Floor 4 was a steep step for an average player (simulated first tries, own level, no armor): Floor 1 100 %, Floor 2 72 to 85 %, Floor 3 75 %, Floor 4 38 to 50 %. AshCantor's bolt does the most damage there. Floor 3 was measured without a power.

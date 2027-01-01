@@ -33,9 +33,11 @@ export type Wave = { count: number, spawnAfter: number, slots: { Slot }?, pressu
 export type Encounter = { waves: { Wave } }
 
 -- A wave arrives spawnAfter seconds into the encounter, or as soon as every earlier enemy is dead.
--- The enemies of Floors 2 to 4 have this share of their health. On Floor 1 a Stalker falls after four blows instead of five.
+-- The enemies of Floors 2 and 3 have this share of their health. On Floor 1 a Stalker falls after four blows instead of five.
 local START_HEALTH = 0.9
 local FIRST_HEALTH = 0.8
+-- Floor 4 brings every kind at once, and was a steep step after Floor 3. Joshua, 2027-01-01: "Make it easier".
+local FOURTH_HEALTH = 0.8
 local floorOne: Encounter = {
     waves = table.freeze({
         table.freeze({ count = 2, spawnAfter = 0, health = FIRST_HEALTH }),
@@ -69,7 +71,7 @@ local encounters: { [number]: Encounter } = {
     ),
     -- The Cantors stand on the galleries.
     [4] = mixed(
-        12, START_HEALTH,
+        12, FOURTH_HEALTH,
         { slot("HollowStalker", 1, 2, 3, 4, 5), slot("HollowStalker", 1, 2, 3, 4, 5), slot("HollowStalker", 1, 2, 3, 4, 5) },
         { slot("AshCantor", 6), slot("AshCantor", 7), slot("VaultWarden", 1, 2, 3) }
     ),
@@ -90,7 +92,7 @@ local pressures: { [number]: Pressure } = {
     [1] = pressure(0.45, 0.80, 0.15, 0.4, 1.0, 2, 16, 5.5),
     [2] = pressure(0.55, 0.90, 0.20, 0.5, 1.0, 2, 16, 5.5),
     [3] = pressure(0.50, 0.85, 0.20, 0.6, 1.0, 2, 16, 5.5),
-    [4] = pressure(0.50, 0.85, 0.25, 0.7, 1.0, 2, 16, 5.5),
+    [4] = pressure(0.65, 1.05, 0.20, 0.6, 1.0, 2, 16, 5.5),
 }
 -- Where the climb above Floor 5 begins. An easier start does not make it easier.
 local CLIMB_PRESSURE = pressure(0.40, 0.70, 0.35, 0.8, 1.0, 2, 16, 5)
