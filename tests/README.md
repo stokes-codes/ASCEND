@@ -152,6 +152,7 @@ luau tests/block_release.luau
 luau-analyze src/server/Network/BlockRelease.luau tests/block_release.luau
 luau tests/art02.luau
 luau tests/gear.luau
+luau tests/gear_worth.luau
 luau tests/gear_ui.luau
 luau tests/armor_bodies.luau
 luau tests/power_pictures.luau

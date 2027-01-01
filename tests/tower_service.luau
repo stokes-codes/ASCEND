@@ -1135,7 +1135,7 @@ test("a real Floor 1 clears once when the last Stalker burns, then the player ca
     equal(#last(g).enemies, 3)
     g.enemies.Enemies.damage(g.order[3], 60)
     g.enemies.Enemies.damage(g.order[5], 60)
-    g.enemies.Enemies.damage(g.order[4], 22)
+    g.enemies.Enemies.damage(g.order[4], 4)
     g.bodies[g.order[4]] = vector.create(0, 0, -15)
     accepted(g.combat.HandleAction(g.player, { actionId = "Skill1", aim = g.facing }))
     g.play(101)
@@ -1176,7 +1176,7 @@ local function lastStalkerBurning(): any
         for _, index in { 1, 2, 3, 5 } do
             g.enemies.Enemies.damage(g.order[index], 60)
         end
-        g.enemies.Enemies.damage(g.order[4], 22)
+        g.enemies.Enemies.damage(g.order[4], 4)
         g.bodies[g.order[4]] = vector.create(0, 0, -15)
         accepted(g.combat.HandleAction(g.player, { actionId = "Skill1", aim = g.facing }))
         return g

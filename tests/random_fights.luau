@@ -327,7 +327,7 @@ local function play(floor: number, seed: number): number
         hitTarget = function(_id: string, amount: number, source: string, canParry: boolean)
             hits += 1
             local body = bodies[source]
-            if not isNumber(amount) or amount <= 0 or amount > 400 or amount % 1 ~= 0 then
+            if not isNumber(amount) or amount <= 0 or amount > 1500 or amount % 1 ~= 0 then
                 wrong(`{body and body.kind} hits for {amount}`)
             elseif type(canParry) ~= "boolean" then
                 wrong(`{body and body.kind} says {canParry} about the parry`)

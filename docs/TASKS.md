@@ -562,5 +562,11 @@ Branch `feature/lobby-polish`, from main 64db1e2. Owner approval to merge: open.
 - [x] The stall of the Bastion shows five looks the shop has (uploaded models, nothing new uploaded) on a dark cloth. They load after the room, which never waits for them.
 - [x] The practice card stands at the left while somebody practises, clear of the targets. Narrower than 700 pixels it stays in the middle.
 - [x] Studio, one player, desktop: stall and card seen. Not tested: phone, controller, two clients.
+- [x] Owner, 2027-01-01: armor and swords matter more, and Floor 1 is only a tutorial. `tests/gear_worth.luau` keeps the rules.
+  - Armor takes away 12 % (first set) to 77 % (last set) of a hit, before 10 to 23 %. The best sword adds 300 % damage, before 80 %. Prices unchanged.
+  - Above Floor 5 enemies hit harder the higher it goes, and have more health. A usual hit on Floor 99 ends a player without armor in 2 hits (before 6), with the best set in 7 to 8 (before 8). With the best set on Floor 1 it takes 33 hits.
+  - With the set and sword of its part of the tower a floor is about as hard as before (simulated against main on Floors 20, 45 and 90).
+  - Floor 1, first time: three Stalkers one by one (60, 48, 48 health) with slow attacks, one for each way to defend, then two with 36. The first had 240. Later visits: 30 health instead of 48, one attack at a time.
+  - Limitless uses the same numbers. Not played in Studio.
 - [x] Owner, 2027-01-01: "Make it easier". Floor 4 has 80 % health instead of 90 %, waits longer between attacks, strikes twice less often and aims less far ahead. Simulated first tries of an average player: from 38 to 50 % to 61 to 66 %. Other floors unchanged. Studio: not played.
 - [x] Before that: Floor 4 was a steep step for an average player (simulated first tries, own level, no armor): Floor 1 100 %, Floor 2 72 to 85 %, Floor 3 75 %, Floor 4 38 to 50 %. AshCantor's bolt does the most damage there. Floor 3 was measured without a power.

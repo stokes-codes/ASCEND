@@ -1,6 +1,6 @@
 --!strict
 -- Chests, armor and what a level is worth. No Roblox instances.
--- Expected values are the provisional numbers of 2026-12-29, written out by hand and not read from Gear.
+-- Expected values are the provisional numbers of 2027-01-01, written out by hand and not read from Gear.
 local DataService = require("../src/server/Data/DataService") :: any
 local Gear = require("../src/shared/Gear") :: any
 local GearService = require("../src/server/Progression/GearService") :: any
@@ -72,7 +72,7 @@ test("every chest has fixed contents and costs more than the one before, startin
         assert(table.isfrozen(chest) and table.isfrozen(armor), "must stay as shown")
         assert(chest.price > last.price and chest.price <= 1000, `{chest.id}: price`)
         assert(armor.power > last.power and armor.protection >= last.protection, `{armor.id} is weaker than the one before`)
-        assert(armor.protection <= 0.25 and armor.power <= 0.32, `{armor.id} makes the fight too easy`)
+        assert(armor.protection <= 0.77 and armor.power <= 0.32, `{armor.id} makes the fight too easy`)
         assert(#chest.id <= 36 and #armor.id <= 36, "longer than a request may be")
         last = { price = chest.price, power = armor.power, protection = armor.protection }
     end
@@ -89,11 +89,11 @@ test("each level adds 3 percent damage, up to level 100", function()
 end)
 test("armor adds to the level", function()
     near(Gear.boost(1, "ashen_guard").dealt, 1)
-    near(Gear.boost(1, "ashen_guard").taken, 0.90)
+    near(Gear.boost(1, "ashen_guard").taken, 0.88)
     near(Gear.boost(3, "sanctuary_iron").dealt, 1.14)
-    near(Gear.boost(3, "sanctuary_iron").taken, 0.90)
+    near(Gear.boost(3, "sanctuary_iron").taken, 0.80)
     near(Gear.boost(6, "sentinel_plate").dealt, 1.30)
-    near(Gear.boost(6, "sentinel_plate").taken, 0.85)
+    near(Gear.boost(6, "sentinel_plate").taken, 0.73)
     equal(Gear.boost(1, "nonsense").taken, 1, "unknown armor does nothing")
 end)
 
@@ -162,7 +162,7 @@ test("the boost follows the level and the armor of that player", function()
     near(s.gear.GetBoost(s.ada).dealt, 1)
     s.gear.Buy(s.ada, "depths-strongbox")
     near(s.gear.GetBoost(s.ada).dealt, 1.15)
-    near(s.gear.GetBoost(s.ada).taken, 0.85)
+    near(s.gear.GetBoost(s.ada).taken, 0.73)
     s.store.applyGrant(s.ada, "Experience", 1, "level", function(profile: any) profile.level = 2 end)
     near(s.gear.GetBoost(s.ada).dealt, 1.18)
 end)
@@ -171,7 +171,7 @@ end)
 -- Swords. Joshua, 2026-12-29: "add an option to buy things like swords".
 test("every weapon costs more, hits harder and stays sharp longer than the one before it", function()
     local expected = {
-        { "cinder_edge", 120, 0.10 }, { "keepers_oath", 260, 0.20 }, { "hollowfang", 600, 0.35 }, { "vaultsplitter", 800, 0.55 }, { "crownless", 1000, 0.80 },
+        { "cinder_edge", 120, 0.14 }, { "keepers_oath", 260, 0.42 }, { "hollowfang", 600, 0.95 }, { "vaultsplitter", 800, 1.72 }, { "crownless", 1000, 3 },
     }
     equal(#Gear.swords, 25)
     local last: any = { price = 0, power = 0, sharpTo = 5 }
@@ -182,7 +182,7 @@ test("every weapon costs more, hits harder and stays sharp longer than the one b
         assert(#sword.id <= 36, "longer than a request may be")
         last = sword
     end
-    -- The first five stay as they were.
+    -- These five keep their price. Joshua, 2027-01-01: the best sword is "super OP on the early stages".
     for _, row in expected do
         local sword: any = Gear.swordById(row[1])
         equal(sword.price, row[2])
@@ -203,8 +203,8 @@ test("a sword costs its price once, goes into the hand and leaves the armor on",
     equal(gear.worn, "ashen_guard")
     refused(s.gear.Buy(s.ada, "cinder_edge"), "Owned")
     equal(s.gold(), 300)
-    near(s.gear.GetBoost(s.ada).dealt, 1.10)
-    near(s.gear.GetBoost(s.ada).taken, 0.90)
+    near(s.gear.GetBoost(s.ada).dealt, 1.14)
+    near(s.gear.GetBoost(s.ada).taken, 0.88)
 end)
 test("everything on sale can really be paid for: the Gold store takes at most 1000 at a time", function()
     local s = shop(0)
@@ -278,7 +278,7 @@ test("only the sword goes dull: skills, level and armor keep their strength", fu
     near(s.gear.GetBoost(s.ada).blade, 1)
     s.floor = 15
     near(s.gear.GetBoost(s.ada).blade, 0.85)
-    near(s.gear.GetBoost(s.ada).dealt, 1.10)
+    near(s.gear.GetBoost(s.ada).dealt, 1.14)
 end)
 test("the Gold of a first climb pays for a sharp weapon all the way up, also for one who skips some", function()
     local Tower = require("../src/server/Tower/Tuning") :: any
