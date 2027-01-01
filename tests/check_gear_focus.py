@@ -41,6 +41,9 @@ local function refreshKeybinds() end
 local painted = 0
 local function paintActions() painted += 1 end
 local function isPractising() return false end
+-- The mode screen, the store, the crates or the result of a Limitless run lies over the lobby.
+local hasScreen = false
+local team: any = { hasScreen = function() return hasScreen end }
 ENTRY_FOCUS
 local function switch()
 SWITCHED
@@ -60,6 +63,11 @@ entry.Visible = false
 switch()
 assert(selected() == nil, "hidden entry retained focus")
 entry.Visible, playButton.Visible = true, true
+-- A screen over the lobby picks its own button. Which of the two hears of the controller first is not certain.
+hasScreen, GuiService.SelectedObject = true, button("mode")
+switch()
+assert(selected() == "mode", "the lobby took the controller from the open screen: " .. tostring(selected()))
+hasScreen = false
 inSettings = true
 switch()
 assert(selected() == "settings", "the settings are open, but the controller is on " .. tostring(selected()))

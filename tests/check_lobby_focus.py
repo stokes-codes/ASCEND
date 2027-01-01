@@ -52,7 +52,37 @@ switch("Gamepad1")
 assert(GuiService.SelectedObject == action, "mode pickup missed")
 """,
 }
+# The crates have their own opening scene, in which nothing may be selected: any press ends it.
+crates = (folder / "CratePanel.luau").read_text()
+crate_focus = crates[crates.index("    local function usesPad()"):crates.index("    local function refresh()")]
+crate_listener = crates[crates.index("    -- Somebody picked up a controller, or put it down."):crates.index("    choose(1)\n")]
+crate_case = common[:common.index("local list, shown")] + """
+gui.Enabled = true
+local tabs, chosen, wear = { button(), button() }, 2, button()
+local current: any, finished = nil, true
+""" + crate_focus + crate_listener + """
+switch("Gamepad1")
+assert(GuiService.SelectedObject == tabs[2], "crates missed the controller")
+local open = button()
+GuiService.SelectedObject = open
+switch("Gamepad1")
+assert(GuiService.SelectedObject == open, "crates moved a selection that was fine")
+switch("Touch")
+assert(not GuiService.SelectedObject)
+current, finished = {}, false
+switch("Gamepad1")
+assert(not GuiService.SelectedObject, "selected during the opening scene")
+finished = true
+switch("Gamepad1")
+assert(GuiService.SelectedObject == wear)
+GuiService.SelectedObject, gui.Enabled = nil, false
+switch("Gamepad1")
+assert(not GuiService.SelectedObject, "closed crates took the controller")
+"""
 with tempfile.TemporaryDirectory() as tmp:
+    script = Path(tmp) / "crates.luau"
+    script.write_text(crate_case)
+    subprocess.run(["luau", str(script)], check=True, timeout=30)
     for name, case in cases.items():
         source = (folder / (name + ".luau")).read_text()
         marker = 'gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)'

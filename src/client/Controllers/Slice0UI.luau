@@ -225,6 +225,8 @@ export type Lobby = {
     pick: (modeId: string?) -> boolean,
     onShop: (open: () -> ()) -> (),
     setShopping: (isOpen: boolean) -> (),
+    -- A screen that lies over the lobby, with its own button for a controller.
+    hasScreen: () -> boolean,
 }
 
 function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Controller
@@ -1057,7 +1059,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     end
 
     local function focusEntry()
-        if not gui.Enabled or currentInputKind() ~= "gamepad" then
+        if not gui.Enabled or currentInputKind() ~= "gamepad" or (team and team.hasScreen()) then
             return
         end
         if entryShown == "Choose" and flame.Visible then

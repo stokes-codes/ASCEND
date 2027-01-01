@@ -273,6 +273,9 @@ local function new()
             end
             return true
         end,
+        hasScreen = function(): boolean
+            return (modes ~= nil and modes.isOpen()) or (store ~= nil and store.isOpen()) or (limitless ~= nil and limitless.hasResult())
+        end,
         init = function() end,
         start = function()
             SafeGlow.start()

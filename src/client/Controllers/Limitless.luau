@@ -7,7 +7,7 @@ local WavePanel = require(script.Parent.Parent.UI.WavePanel)
 
 -- What the buttons between waves do.
 export type Actions = { again: () -> (), shop: () -> (), goOn: () -> () }
-export type Handle = { refresh: (isFree: boolean, isShopping: boolean) -> () }
+export type Handle = { refresh: (isFree: boolean, isShopping: boolean) -> (), hasResult: () -> boolean }
 
 local function start(playerGui: Instance, actions: Actions): Handle
     local player = Players.LocalPlayer
@@ -47,6 +47,10 @@ local function start(playerGui: Instance, actions: Actions): Handle
     end
 
     return {
+        -- Whether the result of a run is on the screen.
+        hasResult = function(): boolean
+            return open ~= nil
+        end,
         -- `isFree`: the player stands in the Sanctuary with nothing else open.
         refresh = function(isFree, isShopping)
             local status, now = getStatus(), Workspace:GetServerTimeNow()

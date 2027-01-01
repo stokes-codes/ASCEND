@@ -467,6 +467,21 @@ function Panel.new(playerGui: Instance, crates: { Crate }, rarities: { { name: s
             end
         end
     end)
+    -- Somebody picked up a controller, or put it down. During the opening scene nothing is selected, because any press ends it.
+    UserInputService.LastInputTypeChanged:Connect(function()
+        if not gui.Enabled then
+            return
+        end
+        local selected = GuiService.SelectedObject
+        local isInside = selected ~= nil and selected:IsDescendantOf(gui)
+        if not usesPad() then
+            if isInside then
+                GuiService.SelectedObject = nil
+            end
+        elseif not isInside then
+            GuiService.SelectedObject = if not current then tabs[chosen] elseif finished then wear else nil
+        end
+    end)
     choose(1)
 
     return {
