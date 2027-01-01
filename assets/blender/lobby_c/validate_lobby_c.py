@@ -111,6 +111,79 @@ def bounds(gltf: dict) -> tuple[list[float], list[float]]:
     return mins, maxs
 
 
+def _signed_volume(pts: list[tuple[float, float, float]], tris: list[tuple[int, int, int]]) -> float:
+    vol = 0.0
+    for i, j, k in tris:
+        ax, ay, az = pts[i]
+        bx, by, bz = pts[j]
+        cx, cy, cz = pts[k]
+        vol += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
+    return vol / 6.0
+
+
+def closed_part_volumes(gltf: dict) -> tuple[int, int, list[str]]:
+    """Return closed-part count, inward count, and failure notes.
+
+    A closed part is a connected triangle island whose every edge is shared twice.
+    Positive signed volume means the faces point out.
+    """
+    closed = 0
+    inward = 0
+    notes: list[str] = []
+    for mesh in gltf["meshes"]:
+        for prim in mesh["primitives"]:
+            pts = positions(gltf, prim)
+            raw = indices(gltf, prim)
+            tris = [(raw[i], raw[i + 1], raw[i + 2]) for i in range(0, len(raw), 3)]
+            parent = list(range(len(tris)))
+
+            def find(a: int) -> int:
+                while parent[a] != a:
+                    parent[a] = parent[parent[a]]
+                    a = parent[a]
+                return a
+
+            def union(a: int, b: int) -> None:
+                ra, rb = find(a), find(b)
+                if ra != rb:
+                    parent[rb] = ra
+
+            edge_tris: dict[tuple[tuple[float, float, float], tuple[float, float, float]], list[int]] = {}
+            for ti, (i, j, k) in enumerate(tris):
+                corners = []
+                for idx in (i, j, k):
+                    x, y, z = pts[idx]
+                    corners.append((round(x, 4), round(y, 4), round(z, 4)))
+                for a, b in ((0, 1), (1, 2), (2, 0)):
+                    key = tuple(sorted((corners[a], corners[b])))
+                    edge_tris.setdefault(key, []).append(ti)
+            for owners in edge_tris.values():
+                for other in owners[1:]:
+                    union(owners[0], other)
+            groups: dict[int, list[int]] = {}
+            for ti in range(len(tris)):
+                groups.setdefault(find(ti), []).append(ti)
+            for members in groups.values():
+                edge_count: dict[tuple, int] = {}
+                for ti in members:
+                    i, j, k = tris[ti]
+                    corners = []
+                    for idx in (i, j, k):
+                        x, y, z = pts[idx]
+                        corners.append((round(x, 4), round(y, 4), round(z, 4)))
+                    for a, b in ((0, 1), (1, 2), (2, 0)):
+                        key = tuple(sorted((corners[a], corners[b])))
+                        edge_count[key] = edge_count.get(key, 0) + 1
+                if not edge_count or any(count != 2 for count in edge_count.values()):
+                    continue
+                closed += 1
+                vol = _signed_volume(pts, [tris[ti] for ti in members])
+                if vol <= 1e-5:
+                    inward += 1
+                    notes.append(f"{mesh.get('name')} closed part volume {vol:.4f}")
+    return closed, inward, notes
+
+
 def glow_clusters(gltf: dict) -> int:
     pts: list[tuple[float, float, float]] = []
     mats = gltf.get("materials", [])
@@ -143,8 +216,9 @@ def glow_clusters(gltf: dict) -> int:
     return clusters
 
 
-def check_dir(folder: Path, finished: bool) -> int:
+def check_dir(folder: Path, finished: bool) -> tuple[int, dict]:
     total = 0
+    orientation: dict[str, dict[str, int]] = {}
     for asset in REQUIRED:
         path = folder / f"{asset}.glb"
         if not path.exists():
@@ -175,6 +249,27 @@ def check_dir(folder: Path, finished: bool) -> int:
                 fail(f"terrace_floor top is {maxs[1]}, expected Y=0")
             if abs((maxs[0] - mins[0]) - 144.0) > 0.05 or abs((maxs[2] - mins[2]) - 100.0) > 0.05:
                 fail("terrace_floor is not 144 x 100")
+            top_up = 0
+            bottom_down = 0
+            for mesh in gltf["meshes"]:
+                for prim in mesh["primitives"]:
+                    pts = positions(gltf, prim)
+                    raw = indices(gltf, prim)
+                    for i in range(0, len(raw), 3):
+                        a, b, c = pts[raw[i]], pts[raw[i + 1]], pts[raw[i + 2]]
+                        ax, ay, az = b[0] - a[0], b[1] - a[1], b[2] - a[2]
+                        bx, by, bz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
+                        ny = az * bx - ax * bz
+                        if all(abs(p[1] - 0.0) < 0.02 for p in (a, b, c)):
+                            if ny <= 0.0:
+                                fail("terrace_floor top does not face up")
+                            top_up += 1
+                        if all(abs(p[1] + 2.0) < 0.02 for p in (a, b, c)):
+                            if ny >= 0.0:
+                                fail("terrace_floor underside does not face down")
+                            bottom_down += 1
+            if top_up < 2 or bottom_down < 2:
+                fail("terrace_floor is missing top or underside faces")
         elif asset != "vista_tower":
             if mins[1] > 0.02:
                 fail(f"{asset}: floats, min Y={mins[1]}")
@@ -223,6 +318,10 @@ def check_dir(folder: Path, finished: bool) -> int:
                             blocked = True
             if blocked:
                 fail(f"{asset}: doorway is blocked below 10 x 12")
+        closed, inward, notes = closed_part_volumes(gltf)
+        if inward:
+            fail(f"{asset}: {inward} closed parts face inward: {notes[0]}")
+        orientation[asset] = {"closed_parts": closed, "inward_parts": inward}
         total += mesh_triangles(gltf)
         if finished:
             for mat in gltf["materials"]:
@@ -242,11 +341,18 @@ def check_dir(folder: Path, finished: bool) -> int:
                     for x, y, z in positions(gltf, prim):
                         if (x * x + z * z) < 2.2 ** 2 and y > 1.0:
                             fail("limitless_observatory middle is not free")
-        if asset == "terrace_parapet" and maxs[1] > 6.0:
-            fail(f"visual parapet is {maxs[1]} high, expected about 3.5 plus low merlons")
+        if asset == "terrace_parapet":
+            # The walkable wall stays low. Cliff silhouettes and mist may rise past it.
+            if maxs[1] > 14.0:
+                fail(f"terrace_parapet cliff silhouette is {maxs[1]} high, expected at most 14")
+            for mesh in gltf["meshes"]:
+                for prim in mesh["primitives"]:
+                    for x, y, z in positions(gltf, prim):
+                        if abs(x) < 70.0 and abs(z) < 49.0 and y > 6.0:
+                            fail(f"visual parapet rose to {y} inside the terrace, expected about 3.5 plus low merlons")
     if total > 60000:
         fail(f"triangle total {total} exceeds 60000")
-    return total
+    return total, orientation
 
 
 def png_average(path: Path) -> tuple[float, float, float]:
@@ -326,11 +432,12 @@ def check_layout() -> None:
 def main() -> None:
     check_layout()
     check_collisions()
-    block_tris = check_dir(HERE / "blockout", finished=False)
+    block_tris, block_orient = check_dir(HERE / "blockout", finished=False)
     finished_dir = HERE / "exports"
     finished_tris = None
+    finished_orient = None
     if finished_dir.exists() and (finished_dir / "terrace_floor.glb").exists():
-        finished_tris = check_dir(finished_dir, finished=True)
+        finished_tris, finished_orient = check_dir(finished_dir, finished=True)
         tex_dir = HERE / "textures"
         for png in sorted(tex_dir.glob("*.png")):
             w, h = png_size(png)
@@ -351,6 +458,17 @@ def main() -> None:
                 "result": "PASS",
                 "blockout_triangles": block_tris,
                 "finished_triangles": finished_tris,
+                "face_orientation": {
+                    "blockout_closed_parts": sum(v["closed_parts"] for v in block_orient.values()),
+                    "blockout_inward_parts": sum(v["inward_parts"] for v in block_orient.values()),
+                    "finished_closed_parts": None
+                    if finished_orient is None
+                    else sum(v["closed_parts"] for v in finished_orient.values()),
+                    "finished_inward_parts": None
+                    if finished_orient is None
+                    else sum(v["inward_parts"] for v in finished_orient.values()),
+                    "finished_by_asset": finished_orient,
+                },
             },
             indent=2,
         )

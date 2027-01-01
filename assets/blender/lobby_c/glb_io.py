@@ -93,13 +93,13 @@ def add_box(
     x0, x1 = cx - hx, cx + hx
     y0, y1 = cy - hy, cy + hy
     z0, z1 = cz - hz, cz + hz
-    # +Y, -Y, +Z, -Z, +X, -X
-    mesh.add_quad((x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1))
-    mesh.add_quad((x0, y0, z1), (x1, y0, z1), (x1, y0, z0), (x0, y0, z0))
-    mesh.add_quad((x0, y0, z1), (x0, y1, z1), (x1, y1, z1), (x1, y0, z1))
-    mesh.add_quad((x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z0))
-    mesh.add_quad((x1, y0, z1), (x1, y1, z1), (x1, y1, z0), (x1, y0, z0))
-    mesh.add_quad((x0, y0, z0), (x0, y1, z0), (x0, y1, z1), (x0, y0, z1))
+    # Outward winding. add_tri takes the normal from point order.
+    mesh.add_quad((x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0))
+    mesh.add_quad((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1))
+    mesh.add_quad((x1, y0, z1), (x1, y1, z1), (x0, y1, z1), (x0, y0, z1))
+    mesh.add_quad((x0, y0, z0), (x0, y1, z0), (x1, y1, z0), (x1, y0, z0))
+    mesh.add_quad((x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1))
+    mesh.add_quad((x0, y0, z1), (x0, y1, z1), (x0, y1, z0), (x0, y0, z0))
 
 
 def add_cylinder(
@@ -126,9 +126,9 @@ def add_cylinder(
     ct = (cx, top, cz)
     for i in range(segs):
         j = (i + 1) % segs
-        mesh.add_quad(ring_b[i], ring_b[j], ring_t[j], ring_t[i])
-        mesh.add_tri(cb, ring_b[j], ring_b[i])
-        mesh.add_tri(ct, ring_t[i], ring_t[j])
+        mesh.add_quad(ring_b[i], ring_t[i], ring_t[j], ring_b[j])
+        mesh.add_tri(cb, ring_b[i], ring_b[j])
+        mesh.add_tri(ct, ring_t[j], ring_t[i])
 
 
 def add_oriented_box(
@@ -154,12 +154,47 @@ def add_oriented_box(
             corners.append((rx, y, rz))
     b = corners[0:4]
     t = corners[4:8]
-    mesh.add_quad(t[0], t[1], t[2], t[3])
-    mesh.add_quad(b[3], b[2], b[1], b[0])
-    mesh.add_quad(b[3], t[3], t[2], b[2])
-    mesh.add_quad(b[1], t[1], t[0], b[0])
-    mesh.add_quad(b[2], t[2], t[1], b[1])
-    mesh.add_quad(b[0], t[0], t[3], b[3])
+    mesh.add_quad(t[3], t[2], t[1], t[0])
+    mesh.add_quad(b[0], b[1], b[2], b[3])
+    mesh.add_quad(b[2], t[2], t[3], b[3])
+    mesh.add_quad(b[0], t[0], t[1], b[1])
+    mesh.add_quad(b[1], t[1], t[2], b[2])
+    mesh.add_quad(b[3], t[3], t[0], b[0])
+
+
+def add_rotated_box(
+    mesh: Mesh,
+    cx: float,
+    cy: float,
+    cz: float,
+    sx: float,
+    sy: float,
+    sz: float,
+    yaw: float,
+    pitch: float = 0.0,
+) -> None:
+    """Closed box with yaw around Y and pitch around local X. Outward winding."""
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    cyaw, syaw = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+
+    def rot(x: float, y: float, z: float) -> tuple[float, float, float]:
+        y2 = y * cp - z * sp
+        z2 = y * sp + z * cp
+        return cx + x * cyaw - z2 * syaw, cy + y2, cz + x * syaw + z2 * cyaw
+
+    corners = []
+    for y in (-hy, hy):
+        for x, z in ((-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)):
+            corners.append(rot(x, y, z))
+    b = corners[0:4]
+    t = corners[4:8]
+    mesh.add_quad(t[3], t[2], t[1], t[0])
+    mesh.add_quad(b[0], b[1], b[2], b[3])
+    mesh.add_quad(b[2], t[2], t[3], b[3])
+    mesh.add_quad(b[0], t[0], t[1], b[1])
+    mesh.add_quad(b[1], t[1], t[2], b[2])
+    mesh.add_quad(b[3], t[3], t[0], b[0])
 
 
 def add_ring_slice(
@@ -181,13 +216,13 @@ def add_ring_slice(
     for i in range(steps):
         t0 = a0 + (a1 - a0) * i / steps
         t1 = a0 + (a1 - a0) * (i + 1) / steps
-        mesh.add_quad(pt(r_outer, t0, y0), pt(r_outer, t1, y0), pt(r_outer, t1, y1), pt(r_outer, t0, y1))
-        mesh.add_quad(pt(r_inner, t1, y0), pt(r_inner, t0, y0), pt(r_inner, t0, y1), pt(r_inner, t1, y1))
-        mesh.add_quad(pt(r_inner, t0, y1), pt(r_outer, t0, y1), pt(r_outer, t1, y1), pt(r_inner, t1, y1))
-        mesh.add_quad(pt(r_inner, t1, y0), pt(r_outer, t1, y0), pt(r_outer, t0, y0), pt(r_inner, t0, y0))
+        mesh.add_quad(pt(r_outer, t0, y1), pt(r_outer, t1, y1), pt(r_outer, t1, y0), pt(r_outer, t0, y0))
+        mesh.add_quad(pt(r_inner, t1, y1), pt(r_inner, t0, y1), pt(r_inner, t0, y0), pt(r_inner, t1, y0))
+        mesh.add_quad(pt(r_inner, t1, y1), pt(r_outer, t1, y1), pt(r_outer, t0, y1), pt(r_inner, t0, y1))
+        mesh.add_quad(pt(r_inner, t0, y0), pt(r_outer, t0, y0), pt(r_outer, t1, y0), pt(r_inner, t1, y0))
     if caps:
-        mesh.add_quad(pt(r_inner, a0, y0), pt(r_outer, a0, y0), pt(r_outer, a0, y1), pt(r_inner, a0, y1))
-        mesh.add_quad(pt(r_outer, a1, y0), pt(r_inner, a1, y0), pt(r_inner, a1, y1), pt(r_outer, a1, y1))
+        mesh.add_quad(pt(r_inner, a0, y1), pt(r_outer, a0, y1), pt(r_outer, a0, y0), pt(r_inner, a0, y0))
+        mesh.add_quad(pt(r_outer, a1, y1), pt(r_inner, a1, y1), pt(r_inner, a1, y0), pt(r_outer, a1, y0))
 
 
 def add_disc(mesh: Mesh, cx: float, cz: float, radius: float, height: float, segs: int = 16) -> None:
@@ -204,6 +239,9 @@ def add_taper(
     y1: float,
     segs: int = 8,
 ) -> None:
+    if y1 < y0:
+        y0, y1 = y1, y0
+        r0, r1 = r1, r0
     ring_b = []
     ring_t = []
     for i in range(segs):
@@ -214,12 +252,9 @@ def add_taper(
     ct = (cx, y1, cz)
     for i in range(segs):
         j = (i + 1) % segs
-        mesh.add_quad(ring_b[i], ring_b[j], ring_t[j], ring_t[i])
-        mesh.add_tri(cb, ring_b[j], ring_b[i])
-        if r1 > 0.02:
-            mesh.add_tri(ct, ring_t[i], ring_t[j])
-        else:
-            mesh.add_tri(ct, ring_t[i], ring_t[j])
+        mesh.add_quad(ring_b[i], ring_t[i], ring_t[j], ring_b[j])
+        mesh.add_tri(cb, ring_b[i], ring_b[j])
+        mesh.add_tri(ct, ring_t[j], ring_t[i])
 
 
 def add_rock(
@@ -255,7 +290,7 @@ def add_rock(
         (0, 2, 3, 1),
     )
     for a, b, c, d in faces:
-        mesh.add_quad(corners[a], corners[b], corners[c], corners[d])
+        mesh.add_quad(corners[d], corners[c], corners[b], corners[a])
 
 
 def add_banner(
@@ -270,11 +305,11 @@ def add_banner(
     hw = width * 0.5
     y0 = top - height
     if facing == "z":
-        mesh.add_quad((cx - hw, y0, cz), (cx + hw, y0, cz), (cx + hw, top, cz), (cx - hw, top, cz))
-        mesh.add_quad((cx - hw, top, cz + 0.04), (cx + hw, top, cz + 0.04), (cx + hw, y0, cz + 0.04), (cx - hw, y0, cz + 0.04))
+        mesh.add_quad((cx - hw, top, cz), (cx + hw, top, cz), (cx + hw, y0, cz), (cx - hw, y0, cz))
+        mesh.add_quad((cx - hw, y0, cz + 0.04), (cx + hw, y0, cz + 0.04), (cx + hw, top, cz + 0.04), (cx - hw, top, cz + 0.04))
     else:
-        mesh.add_quad((cx, y0, cz - hw), (cx, y0, cz + hw), (cx, top, cz + hw), (cx, top, cz - hw))
-        mesh.add_quad((cx + 0.04, top, cz - hw), (cx + 0.04, top, cz + hw), (cx + 0.04, y0, cz + hw), (cx + 0.04, y0, cz - hw))
+        mesh.add_quad((cx, top, cz - hw), (cx, top, cz + hw), (cx, y0, cz + hw), (cx, y0, cz - hw))
+        mesh.add_quad((cx + 0.04, y0, cz - hw), (cx + 0.04, y0, cz + hw), (cx + 0.04, top, cz + hw), (cx + 0.04, top, cz - hw))
 
 
 def write_glb(
@@ -327,8 +362,20 @@ def write_glb(
         tex_name = spec.get("texture")
         if tex_name:
             mat["pbrMetallicRoughness"]["baseColorTexture"] = {"index": image_index[tex_name]}
+        rough_name = spec.get("roughnessTexture")
+        if rough_name:
+            mat["pbrMetallicRoughness"]["metallicRoughnessTexture"] = {"index": image_index[rough_name]}
+        normal_name = spec.get("normalTexture")
+        if normal_name:
+            mat["normalTexture"] = {"index": image_index[normal_name], "scale": spec.get("normalScale", 1.0)}
         if spec.get("emissiveFactor"):
             mat["emissiveFactor"] = spec["emissiveFactor"]
+        if spec.get("alphaMode"):
+            mat["alphaMode"] = spec["alphaMode"]
+            if spec.get("alphaCutoff") is not None:
+                mat["alphaCutoff"] = spec["alphaCutoff"]
+        if spec.get("doubleSided"):
+            mat["doubleSided"] = True
         gltf_materials.append(mat)
         mat_index[mesh.material] = len(gltf_materials) - 1
 

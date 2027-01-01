@@ -11,7 +11,7 @@
       ]
     },
     "terrace_parapet": {
-      "triangles": 2504,
+      "triangles": 5408,
       "meshes": [
         "terrace_parapet_WallStone",
         "terrace_parapet_TrimStone",
@@ -19,7 +19,8 @@
         "terrace_parapet_BannerWarm",
         "terrace_parapet_BannerCold",
         "terrace_parapet_Iron",
-        "terrace_parapet_Mist"
+        "terrace_parapet_Mist",
+        "terrace_parapet_Wood"
       ],
       "materials": [
         "WallStone",
@@ -28,36 +29,41 @@
         "BannerWarm",
         "BannerCold",
         "Iron",
-        "Mist"
+        "Mist",
+        "Wood"
       ]
     },
     "tower_gatehouse": {
-      "triangles": 1244,
+      "triangles": 1984,
       "meshes": [
         "tower_gatehouse_WallStone",
         "tower_gatehouse_TrimStone",
         "tower_gatehouse_Iron",
         "tower_gatehouse_GlowWarm",
-        "tower_gatehouse_BannerWarm"
+        "tower_gatehouse_BannerWarm",
+        "tower_gatehouse_Wood"
       ],
       "materials": [
         "WallStone",
         "TrimStone",
         "Iron",
         "GlowWarm",
-        "BannerWarm"
+        "BannerWarm",
+        "Wood"
       ]
     },
     "limitless_observatory": {
-      "triangles": 1612,
+      "triangles": 9992,
       "meshes": [
         "limitless_observatory_Obsidian",
         "limitless_observatory_Iron",
+        "limitless_observatory_TrimStone",
         "limitless_observatory_GlowCold"
       ],
       "materials": [
         "Obsidian",
         "Iron",
+        "TrimStone",
         "GlowCold"
       ]
     },
@@ -225,7 +231,7 @@
       ]
     },
     "knight_statue_a": {
-      "triangles": 288,
+      "triangles": 516,
       "meshes": [
         "knight_statue_a_WallStone",
         "knight_statue_a_TrimStone"
@@ -236,7 +242,7 @@
       ]
     },
     "knight_statue_b": {
-      "triangles": 288,
+      "triangles": 528,
       "meshes": [
         "knight_statue_b_WallStone",
         "knight_statue_b_TrimStone"
@@ -247,7 +253,7 @@
       ]
     },
     "knight_statue_c": {
-      "triangles": 288,
+      "triangles": 540,
       "meshes": [
         "knight_statue_c_WallStone",
         "knight_statue_c_TrimStone"
@@ -271,7 +277,7 @@
       ]
     },
     "vista_tower": {
-      "triangles": 748,
+      "triangles": 3832,
       "meshes": [
         "vista_tower_WallStone",
         "vista_tower_TrimStone",
@@ -290,5 +296,5 @@
       ]
     }
   },
-  "triangles": 13000
+  "triangles": 28828
 }

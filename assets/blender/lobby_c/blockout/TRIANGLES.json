@@ -20,7 +20,7 @@
       ]
     },
     "tower_gatehouse": {
-      "triangles": 1068,
+      "triangles": 1356,
       "meshes": [
         "tower_gatehouse_BlockGray"
       ],
@@ -29,7 +29,7 @@
       ]
     },
     "limitless_observatory": {
-      "triangles": 1008,
+      "triangles": 7440,
       "meshes": [
         "limitless_observatory_BlockDark",
         "limitless_observatory_BlockGray",
@@ -242,5 +242,5 @@
       ]
     }
   },
-  "triangles": 6888
+  "triangles": 13608
 }

@@ -21,4 +21,6 @@ python3 assets/blender/lobby_c/build_lobby_c.py --mode blockout
 python3 assets/blender/lobby_c/build_lobby_c.py --mode finished
 ```
 
+`python3 assets/blender/lobby_c/validate_lobby_c.py` checks anchors, collisions, textures, and that every closed part has positive signed volume.
+
 Blender and Roblox Studio playtests are separate from this export.

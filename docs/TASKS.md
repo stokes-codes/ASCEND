@@ -483,8 +483,12 @@ finished models. A later detail pass added masonry, banners, bay lights,
 shop wares, sculpted statues, cliff rocks, and a stronger vista tower.
 The look pass after Claude's review of `3cecf14` rebuilt the observatory,
 gatehouse, vista tower, low wall, paving, and coal bowls. Collision boxes
-were kept. `python3 tests/check_art12c.py` passed. Blender 5.2.6 before and
-after renders exist for spawn north, both gates, the shop, back to spawn,
-overview, and a night concept angle. Not run: Blender 5.3.1, Roblox Studio,
-Creator Hub upload. No merge, upload, or spend.
+were kept. A later pass after Claude's review of `19daba5` turned closed
+faces outward, added a signed-volume check, and rebuilt the gate arch,
+dome ribs, vista tower, knights, and outer cliffs. Face check: 1183
+finished closed parts, 0 inward. Unique finished triangles: 28828.
+`python3 tests/check_art12c.py` passed. Blender 5.2.6 before renders of
+`19daba5` exist. After preview renders of this head are captured in the
+wrap-up. Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload.
+No merge, upload, or spend.
 See [ART12C_LOBBY_BASTION.md](art/ART12C_LOBBY_BASTION.md).

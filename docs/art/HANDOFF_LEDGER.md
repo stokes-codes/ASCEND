@@ -87,3 +87,31 @@ The LIMITLESS arena V5–V7 sessions live on branch `cursor/limitless-arena-v5-a
 ### Tests
 - Performed: `python3 tests/check_art12c.py` PASS; Python GLB export; Blender 5.2.6 before renders of `3cecf14` and after renders of the five eye-height views, overview, and night concept angle.
 - Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload. Instagram reel page loaded only a still and comments; Claude's written guidance was applied.
+
+## Session 2026-12-31 — ART-12C face and shape pass after Claude review of `19daba5`
+
+| Field | Value |
+| --- | --- |
+| Owner assignment | Joshua asked to add Claude review `8264537866` to the lobby C pass |
+| Working branch | `cursor/lobby-c-bastion-a888` |
+| Exclusive files | same ART-12C set |
+
+### What changed
+- Kept every placement and the `lobby_collisions.json` boxes. SHA-256 remains `31cd070d1cd77b288d81d9d256e739ff6e016f5d69d2e0faa372efa0bcfae871`.
+- `glb_io.py` builders now wind closed faces outward. The `terrace_floor` top stayed facing up.
+- `validate_lobby_c.py` checks positive signed volume on every closed part. Finished kit: 1183 closed parts, 0 inward. Blockout: 283 closed parts, 0 inward.
+- Tower gate is one closed pointed arch joined to the wall.
+- Observatory has curved dome ribs, a broken east-southeast edge, and tall framed pointed windows.
+- Vista tower has flying buttresses, a jagged crown, and more lit windows.
+- Knights have a helm, cloak, and planted sword outline.
+- Cliff rocks and mist sit beyond the 3.5-stud wall and read from spawn.
+- After the face fix, stone stayed readable at night. Texture averages: wall 74.6/73.4/83.0, floor 79.0/77.8/82.8, obsidian 74.6/73.2/84.6. Cliff rock averages 119.2/119.8/127.2.
+- Unique finished triangles: 28828. Placed scene with two dummies: 28996.
+
+### What did not change
+- Anchors, collision boxes, training area `x 34..62`, `z 10..38`, gameplay/server/UI/backend.
+- No merge, upload, spend, or Issue #7 post.
+
+### Tests
+- Performed: `python3 tests/check_art12c.py` PASS; Python GLB export; Blender 5.2.6 before renders of `19daba5`. After preview renders of this head are captured in the wrap-up.
+- Not performed: Blender 5.3.1, Roblox Studio, Creator Hub upload.

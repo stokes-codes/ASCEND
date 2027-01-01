@@ -46,8 +46,23 @@ Stone averages out of 255: `lobby_c_wall` 81.4/77.4/89.6, `lobby_c_floor` 81.6/7
 
 Lighting, Atmosphere, and light placements are a proposal for Claude in `assets/blender/lobby_c/lobby_lighting_proposal.json`. They are not runtime code.
 
+## Face and shape pass after `19daba5`
+
+Claude's review of `19daba5` found that almost every closed piece faced inward. `glb_io.py` now winds `add_box`, `add_cylinder`, and the other builders outward. The `terrace_floor` top stayed as the earlier hand correction, facing up. `validate_lobby_c.py` now requires every closed part to have positive signed volume.
+
+Face-orientation check: blockout 283 closed parts, 0 inward. Finished 1183 closed parts, 0 inward. `terrace_floor` top normals face up and the underside faces down.
+
+Shapes, in Claude's order:
+1. Tower gate is one closed pointed arch joined to the wall, with the spandrel filled.
+2. Observatory has curved dome ribs, a broken east-southeast edge, and tall framed pointed windows.
+3. Vista tower has flying buttresses, a jagged crown, and more lit windows.
+4. Knights have a helm, cloak, and planted sword outline.
+5. Cliff rocks and mist sit beyond the 3.5-stud wall and read from spawn.
+
+After the face fix, stone stayed readable at night. Texture averages out of 255: wall 74.6/73.4/83.0, floor 79.0/77.8/82.8, obsidian 74.6/73.2/84.6. Cliff rock was brightened to 119.2/119.8/127.2 so the outer peaks read against the night sky. Collision boxes were not changed. Unique finished triangles: 28828. Placed scene with two dummies: 28996.
+
 ## Checks
 
 - `python3 tests/check_art12c.py`
-- Blender 5.2.6 renders in `assets/blender/lobby_c/renders/before_3cecf14/` and `assets/blender/lobby_c/renders/finished/`. These are Blender renders, not Studio captures.
+- Blender 5.2.6 before renders of `19daba5` are in `assets/blender/lobby_c/renders/before_19daba5/`. After preview renders of this head are captured separately. These are Blender renders, not Studio captures.
 - Not run: Blender 5.3.1, Roblox Studio, Creator Hub upload
