@@ -546,3 +546,11 @@ playtest remain open. Live Bootstrap stays inactive.
 - Offline tests cover controller focus callbacks, input switches, repeated confirmation and one idle member in all nine duo, trio and squad positions. All 143 documented Python and Luau commands passed, plus Rojo build, sourcemap and both Luau LSP solvers.
 - Separate probes found a late pick can beat the next server Step and a simulated card activation after hide can select a hidden button. Claude owns both gameplay files.
 - Studio still needs real controller navigation, release during timeout, and a multi-client run with one idle teammate. Verify one Flame fallback, one opening wave and no hidden focus.
+
+### COS-01 cosmetics art review fixes — draft
+
+Stacked on PR #195. Cape cloth, armor fit on the R15 reference body, and offline checks were revised. `python3 tests/check_cos01.py` passed. Blender 5.2.6 export and fit renders were run. Blender 5.3.1 and Roblox Studio were not run. No merge, upload, or spend.
+
+### COS-01 cuirass corners and presentation — draft
+
+Stacked on PR #208. Cuirass shells are rounded boxes that cover the torso corners, including the top corners after the ArmorSlots `-0.2` attach. Helmet faces stay closed, matching Gemini. The generator accepts `--seed`. Worn PBR and a preview-lighting proposal were added. `python3 tests/check_cos01.py` passed. Blender 5.2.6 export and labeled R15 before/after renders were run. Blender 5.3.1 and Roblox Studio were not run. No merge, upload, or spend.

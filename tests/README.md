@@ -124,6 +124,7 @@ python3 tests/check_gate_input.py
 python3 tests/collection_view.py
 python3 tests/check_settings_panel.py
 python3 tests/check_art_manifest.py
+python3 tests/check_cos01.py
 python3 tests/check_wiring.py
 python3 tests/check_listed.py
 python3 tests/check_leftovers.py
