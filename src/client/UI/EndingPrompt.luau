@@ -8,7 +8,7 @@ export type Layout = { panel: Rect, line: Rect, question: Rect, home: Rect, stay
 export type Handle = { show: (onChoose: (choice: string) -> ()) -> (), hide: () -> (), isOpen: () -> boolean }
 
 Prompt.copy = table.freeze({
-    line = "Keeper: The way out is open. The others are still in there.",
+    line = "Keeper: You have earned your freedom. But others remain trapped within the Tower.",
     question = "What will you do?",
     home = "Go home",
     homeBody = "Walk out into the daylight.",
@@ -30,7 +30,7 @@ function Prompt.layout(width: number, height: number): Layout
     local inner = w - PAD * 2
     local stacked = inner < 440
     local low = height < 400
-    local lineH, questionH, noteH = if stacked then 44 else 26, 32, if stacked then 38 else 22
+    local lineH, questionH, noteH = 44, 32, if stacked then 38 else 22
     local button = if low then 72 elseif stacked then 84 else 104
     local gap = if low then 8 else GAP
     local y = if low then 12 else PAD

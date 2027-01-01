@@ -1,8 +1,8 @@
 # How each boss ends (proposal)
 
 Status: **all five are built** (Joshua's yes, 2027-01-01). Later wins keep the usual final kill instead of a short fall.
-The words follow the lore bible (STORY-01, `feature/spencer-grok-storyline-01`): short lines, and no boss is called he or
-she. They are still proposals. The story director was asked on the hub (issue 7, comment 8292493185).
+The words are the story director's (issue 7, comment 8292676057, the newer of two scripts). No boss is called he or she.
+Joshua has not judged them yet.
 
 ## The thread
 From the lore bible: each of the four was a climber who refused to go back and kept a duty instead. The fight ends the duty,
@@ -22,30 +22,16 @@ there, and that is the choice the ending already asks for.
 ## The scenes
 Times count from the moment the final-kill flash is over.
 
-**Hollow Sentinel, 2.5 s, no camera.** It comes in saying "None shall pass untested." Now it kneels as it did at the start,
-and the light in its chest goes out. The statue stays.
-- Sentinel: "Tested."
-- Keeper: "The well goes still."
+| Floor | Length | What happens | Lines |
+|---|---|---|---|
+| 5 Hollow Sentinel | 6.2 s, the player keeps control | Kneels as at the start, the light in its chest goes out, the statue stays | Sentinel: "You have learned to stand." Keeper: "The first seal is broken." You: "Then I keep climbing." |
+| 25 Cinderlock | 8 s | The chains drop, the furnace shrinks to a hearth fire, the hammer is laid down, ash | Cinderlock: "I had forgotten the sky." Keeper: "The Tower kept the vow. It forgot the climber." You: "You can rest now." |
+| 50 Glasscrown | 10 s | Four reflections bow and go dark, the last one late. The crown comes off and breaks like glass | Glasscrown: "At last, my own face." Keeper: "The Tower made them forget who they were." You: "I won't forget." |
+| 75 Riftmason | 9.6 s | The floor closes, the last stone is set, a stair rises where they knelt | Riftmason: "One last stair. Not for me. For you." Keeper: "Even here, someone chose to help." You: "I'll finish the climb." |
+| 100 The Uncrowned | 12 s | Walks to the high seat and does not sit, the crown rolls to the player, daylight opens behind the seat | The Uncrowned: "I thought the crown was freedom. I was wrong." Keeper: "Others stood here. No one ever walked out." You: "Then it's time someone did." |
 
-**Cinderlock, 6.6 s.** The chains drop one after the other. The furnace in the chest shrinks from a blaze to a small hearth
-fire. Cinderlock lays the hammer down in front of the player and turns to ash.
-- Keeper: "The Tower kept the vow. It forgot the climber."
-- You: "So that was a climber. Like me."
-
-**Glasscrown, 5.8 s.** Four reflections stand in the hall. One by one they bow and go dark, the last one a moment late. The
-real one takes off the crown, and it breaks like glass.
-- Keeper: "They wore every face but their own."
-- You: "How long until that is me?"
-
-**Riftmason, 6.2 s.** The broken plates of the floor drift back and close. Riftmason sets the last stone and leans on it.
-Where they knelt, a stair rises towards the gate.
-- Keeper: "They broke every floor behind them."
-- You: "Then they built the last stair for us."
-
-**The Uncrowned, 7.4 s.** Walks back to the high seat and does not sit down. The unfinished crown slips and rolls to the
-player's feet. Daylight opens behind the seat. Then comes the question of the ending that exists. This is the place where
-the bible allows the false summit to be told.
-- The Uncrowned: "I reached the top. It was only a lid."
+Entrances of 25 and 100, the question after Floor 100 and both endings have the director's words too. The entrance of 100 is
+shortened, because the whole line cannot be read in 3 s.
 
 ## Rules for all of them
 - XP and Gold are paid before the scene starts, as today. Skipping, dying, leaving or watching twice changes nothing.
@@ -60,12 +46,11 @@ the bible allows the false summit to be told.
   body and `FarewellProps` the chains, reflections, stones and the seat. The stones and the seat are kit models that are
   already in the game. No uploads, no new sounds.
 - After Floor 100 the question waits until the scene is over or skipped, on each screen by itself.
-- Checks: `tests/cutscene.luau`. In Studio every scene ran once, and Floor 100 was skipped once. Not tried: two real
+- Checks: `tests/cutscene.luau`. In Studio every scene ran to its end, and Floor 100 was skipped once (before it got longer). Not tried: two real
   players, a phone, reduced motion.
 
-## Open with STORY-01
-- The bible says that 50 more floors appear after Floor 100. Joshua has since decided on exactly 100 floors and a choice at
-  the end. The scene follows Joshua: behind the lid is the way out.
-- In the ending "Go home" the Keeper says "No one has ever stood where you stand." The Uncrowned did. Proposed instead:
-  "Others stood here. No one ever walked out."
-- The entrance lines in the game differ from the drafts in `BOSS_INTRO_SCRIPTS.md`.
+## Open
+- The story director also asks for a new cinematic for leaving: steps of light, the Tower from outside at dawn, 12 to 20 s.
+  Not built. Joshua decides.
+- The lore bible still says that 50 more floors appear after Floor 100. Joshua decided on exactly 100, the director agrees,
+  and the bible needs that correction from STORY-01.

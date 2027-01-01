@@ -125,6 +125,7 @@ test("every boss has a scene of its own, over exactly when it may fight", functi
         local rise = if info then info.rise else Future.HollowSentinel.rise
         local seconds = CutsceneShots.duration(boss.shots)
         check(seconds <= 3.5, `{boss.kind}: {seconds} s`)
+        check(#boss.line <= 17 * seconds, `{boss.kind} speaks too fast to read`)
         check(math.abs(boss.from + seconds - rise) < 1e-6, `{boss.kind} ends with the rise`)
         check(boss.from < EnemyClips.ENTRANCES[boss.rises].lights, `{boss.kind} is seen waking up`)
         local first = tostring(boss.shots[1].from)
@@ -171,7 +172,12 @@ test("every beaten boss has a farewell of its own, in the same room, and nobody 
         check(clip ~= nil and not clips[farewell.clip], `{farewell.clip} is no clip of its own`)
         clips[farewell.clip] = true
         check(math.abs(clip.seconds - seconds) < 1e-6 and clip.keys[#clip.keys].at <= seconds, `{farewell.clip} has another length`)
-        check(seconds <= 7.5, `{farewell.kind}: {seconds} s`)
+        -- The story director, 2027-01-01 (issue 7, comment 8292676057): 6 to 12 s, and three voices.
+        check(seconds >= 6 and seconds <= 12, `{farewell.kind}: {seconds} s`)
+        check(#farewell.lines == 3 and farewell.lines[1].speaker ~= "Keeper" and farewell.lines[1].speaker ~= "You", `{farewell.kind} says nothing`)
+        check(farewell.lines[2].speaker == "Keeper" and farewell.lines[3].speaker == "You", `{farewell.kind}: who answers`)
+        check(farewell.fire.to >= farewell.lines[1].ends or floor == 50 or floor == 100, `{farewell.kind} speaks after its light is out`)
+        check(not farewell.ash or farewell.ash.from >= farewell.lines[1].ends, `{farewell.kind} is ash and still speaks`)
         local ends = 0
         for _, line in farewell.lines do
             check(line.at >= ends and line.ends <= seconds, `"{line.text}" has no time of its own`)
@@ -205,7 +211,10 @@ test("every beaten boss has a farewell of its own, in the same room, and nobody 
         end
     end
     -- The plan: the first one is short and leaves the camera to the player.
-    check(CutsceneShots.Farewells[5].seconds == 2.5 and #CutsceneShots.Farewells[5].shots == 0, "the Sentinel")
+    check(#CutsceneShots.Farewells[5].shots == 0, "the Sentinel")
+    for floor in SPAWN do
+        check(CutsceneShots.Farewells[floor].seconds >= CutsceneShots.Farewells[5].seconds, `{floor} is shorter than the first one`)
+    end
 end)
 
 test("the last reflection of Glasscrown bows a moment late, and all are dark before her crown breaks", function()
