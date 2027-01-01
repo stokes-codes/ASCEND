@@ -9,13 +9,13 @@ local WORDS: { [string]: string } = {
 local OPEN = "It is down. Strike!"
 local SHOWN_SECONDS, OPEN_SECONDS, FADE_SECONDS = 2.6, 1.4, 0.35
 local AFTER_SCENE = 5.5
--- Over the fight, under the scenes and menus.
-local DISPLAY_ORDER = 3
+-- Over the HUD and below its tips, under the scenes.
+local DISPLAY_ORDER = 12
 
 export type View = { watch: (model: Model?) -> (), title: (name: string) -> string, place: (width: number, height: number) -> () }
 
--- `gui` is the HUD, `label` the name in the boss bar.
-local function new(gui: ScreenGui, label: TextLabel): View
+-- `gui` is the HUD, `label` the name in the boss bar and `value` its health, which makes room: nothing hurts it in a trial.
+local function new(gui: ScreenGui, label: TextLabel, value: TextLabel): View
     local TweenService = game:GetService("TweenService")
     local GuiService = game:GetService("GuiService")
 
@@ -47,7 +47,7 @@ local function new(gui: ScreenGui, label: TextLabel): View
         sheet.DisplayOrder = DISPLAY_ORDER
         local word = Instance.new("TextLabel")
         word.AnchorPoint = Vector2.new(0.5, 0.5)
-        word.Position = UDim2.fromScale(0.5, 0.27)
+        word.Position = UDim2.fromScale(0.5, 0.47)
         word.Size = UDim2.fromScale(0.7, 0.085)
         word.BackgroundTransparency = 1
         word.Font = Enum.Font.Merriweather
@@ -100,6 +100,7 @@ local function new(gui: ScreenGui, label: TextLabel): View
     local function title(name: string): string
         bossName = name
         local words = asked()
+        value.Visible = words == nil
         return if words then `{name}: {words}` else name
     end
 

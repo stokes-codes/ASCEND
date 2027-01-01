@@ -398,7 +398,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     bossLabel.ZIndex = 3
     Theme.styleLabel(bossLabel, 13, "ivory", true)
     bossLabel.Visible = false
-    local bossTrial = BossTrial.new(gui, bossLabel)
+    local bossTrial = BossTrial.new(gui, bossLabel, bossValue)
 
     local entry = SanctuaryView.new(gui)
     local sanctuary, flame = entry.panel, entry.flame

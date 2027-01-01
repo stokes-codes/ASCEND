@@ -31,6 +31,9 @@ local HUD = "ASCENDSlice0"
 local PORTAL = "ASCENDPortal"
 -- Later than this the boss is almost up, and the fight matters more.
 local LATEST = 2
+-- A light of its own for a boss, in studs from its feet: a room is still dark while the player arrives.
+local LAMP = CFrame.new(3, 9, -11)
+local LAMP_COLOR, LAMP_RANGE, LAMP_BRIGHTNESS = Color3.fromRGB(255, 226, 196), 34, 2.4
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
 local ASK_SECONDS, ASK_TIMES = 2.2, 6
@@ -293,6 +296,20 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         return playerGui ~= nil and playerGui:FindFirstChild(PORTAL) ~= nil
     end
 
+    local function makeLamp(frame: CFrame): Part
+        local lamp = Instance.new("Part")
+        lamp.Name = "ASCENDSceneLamp"
+        lamp.Anchored, lamp.CanCollide, lamp.CanQuery, lamp.CanTouch = true, false, false, false
+        lamp.Transparency = 1
+        lamp.Size = Vector3.one
+        lamp.CFrame = frame * LAMP
+        local light = Instance.new("PointLight")
+        light.Color, light.Range, light.Brightness = LAMP_COLOR, LAMP_RANGE, LAMP_BRIGHTNESS
+        light.Parent = lamp
+        lamp.Parent = Workspace
+        return lamp
+    end
+
     -- Runs on the server's clock like the boss itself, so a late start joins in and never shows it standing twice. Nothing can
     -- hurt the player before it ends, so only Skip and Return end it earlier.
     local function enterBoss(on: number, scene: CutsceneShots.Boss)
@@ -312,13 +329,20 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                     local height = tonumber(boss:GetAttribute("BodyHeight")) or 0
                     local frame = ahead(body, body.Position - Vector3.yAxis * height)
                     if frame then
-                        play({
+                        local lamp = makeLamp(frame)
+                        local isShown = play({
                             title = scene.title, subtitle = scene.line, shots = scene.shots,
                             frame = frame, age = age, holds = true, patient = true, still = false,
                             isOver = function()
                                 return isFightOver(on)() or boss.Parent == nil
                             end,
+                            done = function()
+                                lamp:Destroy()
+                            end,
                         })
+                        if not isShown then
+                            lamp:Destroy()
+                        end
                     end
                     return
                 end
