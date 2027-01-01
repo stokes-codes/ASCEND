@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local Theme = require(script.Parent.Slice0UITheme)
 
 local CARD = Vector2.new(430, 80)
+local SKIP_WIDTH = 180
 -- Smaller than this nobody can read it.
 local LEAST = 0.72
 -- A controller has no pointer for the button. This key does nothing in a fight.
@@ -81,7 +82,7 @@ local function build(guiName: string, onSkip: () -> ()): Card
     skip.Name = "SkipTips"
     skip.AnchorPoint = Vector2.new(0.5, 0)
     skip.Position = UDim2.new(0.5, 0, 1, 4)
-    skip.Size = UDim2.fromOffset(180, 44)
+    skip.Size = UDim2.fromOffset(SKIP_WIDTH, 44)
     skip.BackgroundTransparency = 1
     skip.Text = ""
     -- On its own dark ground: the monster and its name are often right behind it.
@@ -127,6 +128,8 @@ local function arrange(shown: Card, isAside: boolean?)
     end
     shown.panel.Position = UDim2.fromOffset(math.round(center), Theme.tutorialTop(view.Y))
     shown.scale.Scale = scale
+    local button = shown.skip.Parent :: GuiObject
+    button.Position = UDim2.new(0.5, Theme.skipAt(CARD.X, SKIP_WIDTH, isAside == true), 1, 4)
 end
 
 local function skipText(kind: string): string

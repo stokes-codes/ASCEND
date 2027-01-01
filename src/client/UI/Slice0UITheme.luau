@@ -302,6 +302,12 @@ function Theme.aside(width: number, card: number, scale: number, least: number):
 	return ASIDE + card * fitting / 2, fitting
 end
 
+-- Where the middle of "Skip tips" is under a card, from the middle of the card. At the card's left edge while somebody
+-- practises: on a small phone that card is in the middle, and a tap there is for a target.
+function Theme.skipAt(card: number, button: number, isAside: boolean): number
+	return if isAside then (button - card) / 2 else 0
+end
+
 function Theme.bossRows(width: number, height: number): { boss: LayoutRect, message: LayoutRect }
 	local hud = Theme.sanctuaryHud(width, height, MAX_HUD_SCALE)
 	local top = math.max(hud.enemies.y, hud.floor.y + hud.floor.h + 3)

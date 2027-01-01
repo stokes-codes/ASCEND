@@ -162,11 +162,15 @@ test("visible HUD panels stay apart at each settings size", function()
         assert((center < width/2) == (width >= 700), label)
         assert(small <= k and small >= 0.72, label)
         k = small
+        -- A tap at the middle of the screen is for a target, never for "Skip tips".
+        local skipLeft = center + (Theme.skipAt(430, 180, true) - 90)*k
+        assert(skipLeft + 180*k < width/2 or skipLeft > width/2, label)
+        assert(skipLeft >= center - 215*k and Theme.skipAt(430, 180, false) == 0, label)
         verify({
             progress = hud.progress, floor = hud.floor, vitals = rows.vitals, actions = rows.actions,
             skills = rows.skills, message = hud.reject,
             tutorial = { x = center - 215*k, y = top, w = 430*k, h = 80*k },
-            skipTips = { x = center - 90*k, y = top + 84*k, w = 180*k, h = 44*k },
+            skipTips = { x = center + (Theme.skipAt(430, 180, true) - 90)*k, y = top + 84*k, w = 180*k, h = 44*k },
         })
     end
     for _, size in { "Small", "Normal", "Large" } do
