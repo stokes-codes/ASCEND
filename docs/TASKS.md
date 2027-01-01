@@ -534,3 +534,9 @@ playtest remain open. Live Bootstrap stays inactive.
 - Removed permanently hidden run, flag, enemy title and action name widgets, their update paths, unused theme helpers, legacy glyphs, two palette entries and 15 unused copy entries. Updated checks to follow the live Play button and icons. Kept the panel motion assertions in a typed helper so Luau checks each phase independently.
 - Left staged wiring, reward integration, WorldPresentation, externally observable attributes and fallback shop paths intact. All 16 named remote events had client references. Static searches cannot rule out external or dynamic consumers.
 - Passed 132 documented test/analysis/compile commands, Rojo build and sourcemap, both Luau solvers on the changed modules and UI test, and whitespace. Studio pending for HUD layout, floor and boss labels, cooldowns and stun indicators.
+
+### C18 controller review — Original Astra
+
+- Reproduced hidden Play focus, unavailable revive and store selections, missing mode and Limitless focus on controller pickup, hidden equipment activations and disabled ending focus using real Luau callbacks with simulated input. Fixed each group on feature/astra-controller-check from fe60c3f. B now dismisses the Limitless summary. No default binding, red Skip or result screen appearance changes.
+- Passed 141 documented Python, Luau, analysis and compile commands, Rojo build and sourcemap, both Luau solvers for the changed sources and whitespace.
+- Studio pending with a physical controller. Traverse every tab and shelf, switch devices with a menu open, check B and A during menu handoffs, test queue start during shopping, hold A across the altar, chest, boss order, Skip and results, and verify no jump or combat action leaks through. Simulated callbacks do not reproduce engine navigation or action processing.
