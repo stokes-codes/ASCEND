@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Stormstride ready">
+  <title>Stormstride — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <ellipse cx="64" cy="64" rx="34" ry="18" fill="none" stroke="#6096D6" stroke-width="3" transform="rotate(-18 64 64)"/>
+    <ellipse cx="64" cy="64" rx="22" ry="34" fill="none" stroke="#875CAA" stroke-width="3" transform="rotate(16 64 64)"/>
+    <path d="M52 98 L58 70 L50 66 L66 34 L64 58 L78 62 L60 98 Z" fill="#142C5C"/>
+    <path d="M56 92 L60 70 L56 68 L66 44 L65 60 L74 62 L60 92 Z" fill="#ECEAE4"/>
+    <circle cx="86" cy="48" r="3" fill="#F6F0E4"/>
+    
+  </g>
+  
+  
+</svg>

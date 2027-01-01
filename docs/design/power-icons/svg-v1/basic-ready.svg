@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Basic ready">
+  <title>Basic — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <g transform="rotate(38 64 64)">
+      <path d="M60 18 L68 18 L70 78 L64 86 L58 78 Z" fill="#F6F0E4"/>
+      <path d="M62 22 L66 22 L67 74 L64 80 L61 74 Z" fill="#ECEAE4"/>
+      <rect x="48" y="76" width="32" height="6" rx="1.5" fill="#BABEC6"/>
+      <rect x="60" y="82" width="8" height="18" rx="1.5" fill="#5C606C"/>
+      <circle cx="64" cy="104" r="5" fill="#CEA84E"/>
+    </g>
+    
+  </g>
+  
+  
+</svg>

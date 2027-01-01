@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Stillheart ready">
+  <title>Stillheart — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M64 96 C40 78 34 58 46 46 C54 38 64 46 64 46 C64 46 74 38 82 46 C94 58 88 78 64 96 Z" fill="#142C5C"/>
+    <path d="M64 88 C46 74 42 58 50 50 C56 44 64 50 64 50 C64 50 72 44 78 50 C86 58 82 74 64 88 Z" fill="#6096D6"/>
+    <path d="M64 78 L70 64 L64 68 L58 64 Z" fill="#ECEAE4"/>
+    <path d="M40 40 L48 48" stroke="#BABEC6" stroke-width="2.4"/>
+    <path d="M88 40 L80 48" stroke="#BABEC6" stroke-width="2.4"/>
+    <path d="M64 28 L64 38" stroke="#ECEAE4" stroke-width="2.4"/>
+    
+  </g>
+  
+  
+</svg>

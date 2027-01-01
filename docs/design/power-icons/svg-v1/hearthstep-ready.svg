@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Hearthstep ready">
+  <title>Hearthstep — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M28 96 L86 28 L104 42 L46 108 Z" fill="#5C121A"/>
+    <path d="M36 94 L86 36 L96 44 L46 100 Z" fill="#E87A30"/>
+    <path d="M86 28 L108 40 L98 52 L78 40 Z" fill="#CEA84E"/>
+    <ellipse cx="42" cy="86" rx="7" ry="4" fill="#F6F0E4" transform="rotate(-40 42 86)"/>
+    <ellipse cx="56" cy="70" rx="7" ry="4" fill="#CEA84E" transform="rotate(-40 56 70)"/>
+    <ellipse cx="70" cy="54" rx="7" ry="4" fill="#F6F0E4" transform="rotate(-40 70 54)"/>
+    
+  </g>
+  
+  
+</svg>

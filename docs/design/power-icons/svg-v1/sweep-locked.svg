@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Sweep locked">
+  <title>Sweep — locked</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#060508"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#34303A"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#565060" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#565060" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M64 92 L28 48 A52 52 0 0 1 100 48 Z" fill="#583845"/>
+    <path d="M64 88 L36 52 A42 42 0 0 1 92 52 Z" fill="#8D604E"/>
+    <path d="M64 82 L44 56 A30 30 0 0 1 84 56 Z" fill="#847159"/>
+    <g transform="rotate(28 64 70)">
+      <rect x="60.5" y="34" width="7" height="48" rx="2" fill="#938D92"/>
+    </g>
+    <g transform="rotate(-28 64 70)">
+      <rect x="60.5" y="34" width="7" height="48" rx="2" fill="#8F8B92"/>
+    </g>
+    <rect x="58" y="64" width="12" height="12" rx="1.5" fill="#847159" transform="rotate(45 64 70)"/>
+    
+  </g>
+  
+  
+  <g>
+    <rect x="28" y="100" width="72" height="12" rx="2" fill="#08060A" stroke="#565060" stroke-width="1.3"/>
+    <rect x="32" y="103.5" width="64" height="5" rx="1" fill="#565060"/>
+    <circle cx="38" cy="106" r="1.7" fill="#5C606C"/>
+    <circle cx="90" cy="106" r="1.7" fill="#5C606C"/>
+    <rect x="60" y="96" width="8" height="6" rx="1" fill="#9C98A0"/>
+  </g>
+
+</svg>

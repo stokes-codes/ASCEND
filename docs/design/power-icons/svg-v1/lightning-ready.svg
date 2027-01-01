@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Lightning ready">
+  <title>Lightning — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M74 20 L46 62 L62 62 L50 108 L90 54 L70 54 Z" fill="#142C5C"/>
+    <path d="M72 26 L50 60 L64 60 L54 100 L84 56 L68 56 Z" fill="#875CAA"/>
+    <path d="M70 32 L56 58 L66 58 L60 90 L78 58 L68 58 Z" fill="#ECEAE4"/>
+    <path d="M78 40 L92 34 L84 48" fill="none" stroke="#6096D6" stroke-width="2.2" stroke-linecap="square"/>
+    
+  </g>
+  
+  
+</svg>

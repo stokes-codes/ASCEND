@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Ashen Verdict ready">
+  <title>Ashen Verdict — ready</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#0A090C"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#161418"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#D6D8DE" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#5C606C" stroke-width="1.1"/>
+
+  <g>
+    
+    <rect x="34" y="86" width="60" height="16" rx="2" fill="none" stroke="#CEA84E" stroke-width="3"/>
+    <path d="M64 22 L72 58 L64 54 L56 58 Z" fill="#F6F0E4"/>
+    <rect x="60" y="54" width="8" height="28" fill="#BABEC6"/>
+    <path d="M48 78 H80 L64 96 Z" fill="#E87A30"/>
+    <path d="M54 80 H74 L64 90 Z" fill="#5C121A"/>
+    
+  </g>
+  
+  
+</svg>

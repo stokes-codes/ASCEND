@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Parry cooldown">
+  <title>Parry — cooldown</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#060508"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#0C0B0E"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#5C606C" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#565060" stroke-width="1.1"/>
+
+  <g>
+    
+    <circle cx="64" cy="64" r="30" fill="none" stroke="#A1A1A2" stroke-width="8"/>
+    <circle cx="64" cy="64" r="30" fill="none" stroke="#9D9EA2" stroke-width="2"/>
+    <circle cx="64" cy="64" r="16" fill="#373941"/>
+    <circle cx="64" cy="64" r="6" fill="#8F805E"/>
+    <path d="M64 28 L70 36 L64 34 L58 36 Z" fill="#868A94"/>
+    <path d="M90 78 L98 86" stroke="#868A94" stroke-width="3" stroke-linecap="round"/>
+    
+  </g>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#060508" opacity="0.28"/>
+  
+</svg>

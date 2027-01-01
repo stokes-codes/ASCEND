@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Dodge cooldown">
+  <title>Dodge — cooldown</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#060508"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#0C0B0E"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#5C606C" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#565060" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M30 86 C38 70 46 58 58 50" fill="none" stroke="#797983" stroke-width="5" stroke-linecap="round"/>
+    <path d="M40 90 C50 72 60 58 74 48" fill="none" stroke="#868A94" stroke-width="6" stroke-linecap="round"/>
+    <path d="M52 94 C62 74 74 58 90 46" fill="none" stroke="#9D9EA2" stroke-width="7" stroke-linecap="round"/>
+    <path d="M78 38 L104 52 L86 62 Z" fill="#A1A1A2"/>
+    <path d="M34 78 L26 86" stroke="#868A94" stroke-width="3" stroke-linecap="round"/>
+    
+  </g>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#060508" opacity="0.28"/>
+  
+</svg>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Sweep cooldown">
+  <title>Sweep — cooldown</title>
+  
+  <rect x="4" y="4" width="120" height="120" rx="16" fill="#060508"/>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#0C0B0E"/>
+  <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="15.4" fill="none" stroke="#5C606C" stroke-width="1.4"/>
+  <rect x="10.6" y="10.6" width="106.8" height="106.8" rx="11.4" fill="none" stroke="#565060" stroke-width="1.1"/>
+
+  <g>
+    
+    <path d="M64 92 L28 48 A52 52 0 0 1 100 48 Z" fill="#5C3D47"/>
+    <path d="M64 88 L36 52 A42 42 0 0 1 92 52 Z" fill="#9B6C51"/>
+    <path d="M64 82 L44 56 A30 30 0 0 1 84 56 Z" fill="#8F805E"/>
+    <g transform="rotate(28 64 70)">
+      <rect x="60.5" y="34" width="7" height="48" rx="2" fill="#A1A1A2"/>
+    </g>
+    <g transform="rotate(-28 64 70)">
+      <rect x="60.5" y="34" width="7" height="48" rx="2" fill="#9D9EA2"/>
+    </g>
+    <rect x="58" y="64" width="12" height="12" rx="1.5" fill="#8F805E" transform="rotate(45 64 70)"/>
+    
+  </g>
+  <rect x="10" y="10" width="108" height="108" rx="12" fill="#060508" opacity="0.28"/>
+  
+</svg>
