@@ -45,12 +45,12 @@ local Color3 = { fromRGB = function() return {} end }
 local tower, room, floor, box = instance("Tower", "Model"), instance("Sanctuary", "Model"), instance("Floor", "Part"), instance("Keeper", "Part")
 floor.CFrame, floor.Size = frame, { X = 1, Y = 1, Z = 1 }
 room.Parent = tower floor.Parent = room box.Parent = room
-local workspace = { FindFirstChild = function() return tower end }
+local workspace = { FindFirstChild = function() return tower end, ASCEND = { Bastion = "Bastion" } }
 local game = { GetService = function() return workspace end }
 local modules = {
-    KitRoom = {}, KitRooms = {}, VaultLayout = { plan = function() return {} end },
+    Bastion = { isOpen = false }, KitRoom = {}, KitRooms = {}, VaultLayout = { plan = function() return {} end },
     ModelLayout = {
-        world = { Sanctuary = { pieces = { { kind = "Keeper", at = { 0, 0, 0 } } } } },
+        world = { Lobby = { pieces = {} }, Sanctuary = { pieces = { { kind = "Keeper", at = { 0, 0, 0 } } } } },
         kinds = { Keeper = { { mesh = "Keeper", look = "Keeper", center = { 0, 0, 0 } } } },
         isReplaced = function(_, name) return name == "Keeper" end,
     },

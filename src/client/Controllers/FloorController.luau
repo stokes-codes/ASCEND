@@ -94,9 +94,9 @@ local function new()
         end)
     end
 
-    -- The Bastion lies under the open sky. Provisional until its models are there.
+    -- The Bastion lies under the open sky.
     local function setNight()
-        local blue = Color3.fromRGB(74, 80, 112)
+        local blue = Color3.fromRGB(104, 108, 138)
         set(Lighting, {
             Ambient = blue, OutdoorAmbient = blue, Brightness = 1.4, ClockTime = 0, GeographicLatitude = 28,
             EnvironmentDiffuseScale = 0.3, EnvironmentSpecularScale = 0.3,

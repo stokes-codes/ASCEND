@@ -86,6 +86,14 @@ local warden: { [string]: StalkerPiece } = {
     ShieldGlow = { limb = "ShieldGlow", offset = { -0.08, 0, 0 }, glows = true },
 }
 
+-- Where its limbs rest, from its root (server/Enemies/BodyPlans), which is `wardenHeight` above the floor.
+local wardenHeight = 3.6
+local wardenRest: { [string]: { number } } = {
+    Torso = { 0, 0.55, 0 }, Head = { 0, 2.84, -0.05 }, Chest = { 0, 0.75, -0.78 },
+    LeftArm = { -1.62, -0.23, 0 }, RightArm = { 1.62, -0.23, 0 }, LeftLeg = { -0.78, -2.275, 0 }, RightLeg = { 0.78, -2.275, 0 },
+    Shield = { -2.41, -0.77, -0.28 }, ShieldGlow = { -2.68, -0.65, -0.28 }, Weapon = { 2.18, -0.9, -0.07 }, WeaponGlow = { 2.18, -2.26, -0.07 },
+}
+
 -- Every enemy with a model, by archetype. The others show the parts from BodyPlans.
 -- `prefix` starts the mesh names. `looks` names the pieces that do not have the look of `look`.
 -- `chestHeight` is the chest light at rest, which a tell makes larger.
@@ -140,12 +148,22 @@ local kinds: { [string]: { Part } } = {
     },
     -- A Hollow Stalker of stone, to practise on. Filled below.
     Effigy = {},
+    -- A Vault Warden of stone, on guard. Filled below.
+    Guard = {},
 }
 for name, piece in stalker do
     local rest = limbRest[piece.limb]
     table.insert(kinds.Effigy, {
         mesh = "Stalker_" .. name, look = if name == "Eyes" or name == "Chest" then "Lantern" else "Effigy",
         center = { rest[1] + piece.offset[1], rootHeight + rest[2] + piece.offset[2], rest[3] + piece.offset[3] },
+    })
+end
+
+for name, piece in warden do
+    local rest = wardenRest[piece.limb]
+    table.insert(kinds.Guard, {
+        mesh = "Warden_" .. name, look = if name == "Chest" then "Lantern" else "Guard",
+        center = { rest[1] + piece.offset[1], wardenHeight + rest[2] + piece.offset[2], rest[3] + piece.offset[3] },
     })
 end
 
@@ -181,6 +199,18 @@ local world: { [string]: Room } = {
         },
         replaces = { ModeGate = true, ShopStep = true, ShopBack = true, ShopCrown = true, ShopPlinth = true, ShopPlinthRim = true },
     },
+    -- The lobby on the cliff (shared/Bastion). KitRooms has the rest of it. The guards look at whoever arrives.
+    Bastion = {
+        pieces = {
+            { kind = "Guard", at = { -20, 1.2, 8 }, turn = 180 },
+            { kind = "Guard", at = { -12, 1.2, 8 }, turn = 180 },
+            { kind = "Guard", at = { -4, 1.2, 8 }, turn = 180 },
+        },
+        replaces = {
+            Floor = true, Wall = true, Bay = true, BayPost = true, GateWall = true, ShopWall = true, Board = true, BellPost = true,
+            RingPost = true, Statue = true, Body = true,
+        },
+    },
     CinderLanding = {
         pieces = {
             { kind = "Pillar", at = { -13, 0, 0 } },
@@ -196,5 +226,5 @@ end
 
 return table.freeze({
     meshes = meshes, rootHeight = rootHeight, limbRest = limbRest,
-    stalker = stalker, enemies = enemies, kinds = kinds, world = world, isReplaced = isReplaced,
+    stalker = stalker, warden = warden, wardenRest = wardenRest, wardenHeight = wardenHeight, enemies = enemies, kinds = kinds, world = world, isReplaced = isReplaced,
 })

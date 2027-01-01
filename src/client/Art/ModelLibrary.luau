@@ -13,6 +13,8 @@ local PLAIN: { [string]: Plain } = {
     Slate = { color = Color3.fromRGB(42, 40, 51), material = Enum.Material.Slate },
     -- The practice targets: pale enough to stand out from the walls.
     Effigy = { color = Color3.fromRGB(112, 108, 120), material = Enum.Material.Slate },
+    -- The guards of the Bastion. Their mesh is painted dark already.
+    Guard = { color = Color3.fromRGB(255, 252, 255), material = Enum.Material.Slate },
     Trim = { color = Color3.fromRGB(62, 59, 72), material = Enum.Material.Slate },
     Iron = { color = Color3.fromRGB(43, 38, 36), material = Enum.Material.CorrodedMetal },
     Coals = { color = Color3.fromRGB(168, 52, 26), material = Enum.Material.Neon },

@@ -216,7 +216,8 @@ test("the bastion is an open terrace nobody can fall off, with every place where
 	for _, side in { "x-1", "x1", "z-1", "z1" } do
 		equal(sides[side], true, `guard {side}`)
 	end
-	equal(#partsNamed(room, "ModeGate"), 3 * #size.gates)
+	equal(#partsNamed(room, "ModeGate"), 0, "an arch of gold in front of the artist's gate")
+	equal(#partsNamed(room, "Statue"), #size.statues.x)
 	equal(#partsNamed(room, "Bay"), #size.bays)
 	-- As many posts at a spot as go together.
 	equal(#partsNamed(room, "BayPost"), 2 * (1 + 2 + 3 + 4))
@@ -233,6 +234,8 @@ test("the bastion is an open terrace nobody can fall off, with every place where
 			isFree(size.spawn, 6, "the pad")
 			for _, gate in size.gates do
 				isFree(gate.at, 3, "the way through a gate")
+				-- And from the light of its portal to the terrace.
+				isFree({ gate.at[1], gate.at[2] + gate.front }, 2.5, "the way into a gate")
 			end
 			for _, bay in size.bays do
 				isFree(bay.at, size.bayReach, bay.mode)

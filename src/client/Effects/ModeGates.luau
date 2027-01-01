@@ -1,5 +1,5 @@
 --!strict
--- What this screen adds to the lobby's gates: a veil of light with the name of the mode, and who is walking into one.
+-- What this screen adds to the lobby's gates: a light with the name of the mode, and who is walking into one.
 -- The server has built one of two lobbies, and the name of the room says which: "Lobby", or the "Bastion" (shared/Bastion),
 -- where each number of players also has a spot to stand on.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Bastion = require(ReplicatedStorage.ASCEND.Bastion)
+local BastionPortals = require(script.Parent.BastionPortals)
 local ModeScreen = require(script.Parent.Parent.UI.ModeScreen)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 
@@ -155,7 +156,7 @@ function Gates.new(list: { Mode }, gateAt: (x: number, z: number) -> string?): H
                     end
                     for _, gate in Bastion.gates do
                         if gate.world == mode.world and mode.size == 1 then
-                            makeVeil(mode, on({ gate.at[1], gate.at[2] + gate.front }), made)
+                            BastionPortals.make(mode.world, if mode.isOpen then ModeScreen.worldName(mode.world) else "Coming soon", on(gate.at), gate.front, made)
                         end
                     end
                     for _, bay in Bastion.bays do

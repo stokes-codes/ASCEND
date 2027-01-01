@@ -3,7 +3,10 @@
 -- and the arena are covered where the server builds them.
 local KitIndex = require("../src/client/Art/KitIndex") :: any
 local KitRooms = require("../src/client/Art/KitRooms") :: any
+local Bastion = require("../src/shared/Bastion") :: any
+local BastionBlocks = require("../src/server/Art/BastionBlocks") :: any
 local Layout = require("../src/server/Art/Layout") :: any
+local ModelLayout = require("../src/client/Art/ModelLayout") :: any
 local Modes = require("../src/shared/Modes") :: any
 local PowerIcons = require("../src/client/Art/PowerIcons") :: any
 local Skills = require("../src/shared/Skills") :: any
@@ -78,6 +81,35 @@ check(#shop == 1 and shop[1].at[1] == Layout.lobby.shop.x and shop[1].at[3] == L
 local low, high = box("lobby_floor")
 check(high[1] - low[1] >= Layout.lobby.width and high[3] - low[3] >= Layout.lobby.depth, "the floor of the lobby is too small")
 check(#placed(KitRooms.Lobby, "lobby_walls") == 1 and #placed(KitRooms.Lobby, "lobby_ceiling") == 1, "the lobby is open")
+
+-- The Bastion: every model where the server has its place, and a model over every gray block.
+local function stands(asset: string, at: { number })
+    for _, item in placed(KitRooms.Bastion, asset) do
+        if item.at[1] == at[1] and item.at[3] == at[2] then
+            return check(true, asset)
+        end
+    end
+    check(false, `{asset} is not at {at[1]}, {at[2]}`)
+end
+for _, gate in Bastion.gates do
+    stands(if gate.world == "Tower" then "tower_gatehouse" else "limitless_observatory", gate.at)
+    stands(if gate.world == "Tower" then "campaign_portal" else "limitless_portal", gate.at)
+end
+for _, bay in Bastion.bays do
+    local mode = Modes.get(bay.mode)
+    stands(`{if mode.world == "Tower" then "tower" else "limitless"}_bay_{mode.size}`, bay.at)
+end
+stands("shop_stall", Bastion.shop)
+for _, at in Bastion.dummies do
+    stands("training_dummy", at)
+end
+for _, block in BastionBlocks do
+    check(ModelLayout.isReplaced("Bastion", block.name), `the gray {block.name} shows through the models`)
+end
+for index, x in Bastion.statues.x do
+    local guard = ModelLayout.world.Bastion.pieces[index]
+    check(guard.at[1] == x and guard.at[2] == Bastion.statues.plinth and guard.at[3] == Bastion.statues.z, "a guard beside its plinth")
+end
 
 -- The arena: as large as the server's, with a gate at every way in, and nothing in the middle.
 local arena = RoomPlans.arena()

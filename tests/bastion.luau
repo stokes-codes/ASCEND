@@ -16,7 +16,7 @@ local function apart(a: { number }, b: { number }): number
 end
 
 -- The numbers --
-check(Bastion.isOpen == false, "the new lobby waits for the models and for Joshua")
+check(Bastion.isOpen == true, "Joshua asked for the new lobby")
 local places: { { number } } = { Bastion.spawn, Bastion.shop }
 for _, gate in Bastion.gates do
     table.insert(places, gate.at)

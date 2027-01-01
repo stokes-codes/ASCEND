@@ -3,6 +3,7 @@
 -- The server's parts stay for collision and are hidden here. A room keeps its greybox look until its models loaded.
 local Workspace = game:GetService("Workspace")
 
+local Bastion = require(game:GetService("ReplicatedStorage").ASCEND.Bastion)
 local KitRoom = require(script.Parent.KitRoom)
 local KitRooms = require(script.Parent.KitRooms)
 local ModelLayout = require(script.Parent.ModelLayout)
@@ -122,8 +123,19 @@ local function start()
         local loaded: { [string]: boolean } = {}
         -- Keep room discovery responsive while optional meshes preload.
         task.spawn(function()
-            for name, room in ModelLayout.world do
-                loaded[name] = load(room) and (KitRooms[name] == nil or KitRoom.load(name))
+            -- The one everybody arrives in comes first. The other lobby is not in this game.
+            local lobby, other = "Lobby", "Bastion"
+            if Bastion.isOpen then
+                lobby, other = other, lobby
+            end
+            local function prepare(name: string)
+                loaded[name] = load(ModelLayout.world[name]) and (KitRooms[name] == nil or KitRoom.load(name))
+            end
+            prepare(lobby)
+            for name in ModelLayout.world do
+                if name ~= lobby and name ~= other then
+                    prepare(name)
+                end
             end
         end)
         while true do
