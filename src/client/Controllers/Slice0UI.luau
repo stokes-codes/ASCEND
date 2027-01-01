@@ -12,6 +12,7 @@ local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 local BossTrial = require(script.Parent.Parent.UI.BossTrial)
 local DefeatScreen = require(script.Parent.Parent.UI.DefeatScreen)
+local Farewell = require(script.Parent.Parent.Effects.Farewell)
 local VictoryScreen = require(script.Parent.Parent.UI.VictoryScreen)
 local SanctuaryView = require(script.Parent.Parent.UI.SanctuaryView)
 local SanctuaryLayout = require(script.Parent.Parent.UI.SanctuaryLayout)
@@ -916,7 +917,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
 
     -- XP, Gold and Skip come in with the title, after the final kill had the screen for itself.
     local function spoilsMayShow(): boolean
-        return GuiService.ReducedMotionEnabled or os.clock() - clearedAt >= Theme.VICTORY_WAIT + 0.4
+        -- Never while a beaten boss says goodbye.
+        return clearedAt < math.huge and (GuiService.ReducedMotionEnabled or os.clock() - clearedAt >= Theme.VICTORY_WAIT + 0.4)
     end
 
     -- The shop between floors waits until the final blow had the screen for itself.
@@ -1064,6 +1066,16 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         progress.Visible = true
         floorChip.Visible = true
     end
+
+    -- The victory screen that waited for a boss.
+    Farewell.shared.onOver(function(encounterId: string)
+        local run = latestRun
+        if run and run.encounterId == encounterId and run.phase == "Cleared" and clearedAt == math.huge then
+            clearedAt = os.clock()
+            rewardAnimStartedAt = if rewardAnimStartedAt then clearedAt else nil
+            showVictoryCinematic(run.floor)
+        end
+    end)
 
     local function uncoverGate()
         endVictory()
@@ -1648,13 +1660,19 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                 end
             elseif run.phase == "Cleared" then
                 defeatScreen.hide()
+                local wonIn = run.encounterId
+                local isFarewell = wonIn ~= nil and Farewell.shared.plays({ phase = "Cleared", encounterId = wonIn, floor = run.floor })
                 if enteringResult then
-                    clearedAt = os.clock()
+                    clearedAt = if isFarewell then math.huge else os.clock()
                     victoryLapsed = false
-                    showVictoryCinematic(run.floor)
+                    if isFarewell then
+                        vitals.Visible, progress.Visible, floorChip.Visible = false, false, false
+                    else
+                        showVictoryCinematic(run.floor)
+                    end
                     resultPanel.Visible = spoilsMayShow()
                     resultScale.Scale = Theme.panelRestScale()
-                elseif not victoryLapsed then
+                elseif not victoryLapsed and not isFarewell then
                     if not victoryScreen.isVisible() then
                         showVictoryCinematic(run.floor)
                     else

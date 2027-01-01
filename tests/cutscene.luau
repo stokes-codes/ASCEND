@@ -1,6 +1,7 @@
 -- Run: luau tests/cutscene.luau
 -- The camera paths of the short scenes. Floor 1 is in studs from the player's entrance: +x right, +y up, -z into the room.
 local CutsceneShots = require("../src/client/Effects/CutsceneShots") :: any
+local Farewell = require("../src/client/Effects/Farewell") :: any
 local EnemyClips = require("../src/client/Effects/EnemyClips") :: any
 local FloorPlans = require("../src/server/Tower/FloorPlans") :: any
 local Future = require("../src/server/Enemies/FutureTuning") :: any
@@ -131,29 +132,83 @@ test("every boss has a scene of its own, over exactly when it may fight", functi
         paths[first] = true
     end
 end)
-test("the camera of a boss stays in the room, off the walls and out of the body", function()
-    for floor, spawn in SPAWN do
-        local boss = CutsceneShots.Bosses[floor]
-        every(boss.shots, function(at, look, time)
-            local x, z = spawn[1] - at.x, spawn[3] - at.z
-            local label = string.format("floor %d, %.2f s at %.1f, %.1f, %.1f", floor, time, x, at.y, z)
-            check(at.y > 0.8 and at.y < 14, "height " .. label)
-            check(vector.magnitude(vector.create(at.x, 0, at.z)) > 6.5, "too close " .. label)
-            for _, solid in SOLIDS[floor] do
-                if solid.name ~= "Floor" and solid.kind ~= "ground" then
-                    local turn = math.rad(solid.turn or 0)
-                    local east, south = x - solid.at[1], z - solid.at[3]
-                    local along = east * math.cos(turn) - south * math.sin(turn)
-                    local across = east * math.sin(turn) + south * math.cos(turn)
-                    local inside = math.abs(along) < solid.size[1] / 2 + 1 and math.abs(across) < solid.size[3] / 2 + 1
-                    check(not inside, solid.name .. " " .. label)
-                end
+local function checkRoom(floor: number, shots: any, aims: number)
+    local spawn = SPAWN[floor]
+    every(shots, function(at, look, time)
+        local x, z = spawn[1] - at.x, spawn[3] - at.z
+        local label = string.format("floor %d, %.2f s at %.1f, %.1f, %.1f", floor, time, x, at.y, z)
+        check(at.y > 0.8 and at.y < 14, "height " .. label)
+        check(vector.magnitude(vector.create(at.x, 0, at.z)) > 6.5, "too close " .. label)
+        for _, solid in SOLIDS[floor] do
+            if solid.name ~= "Floor" and solid.kind ~= "ground" then
+                local turn = math.rad(solid.turn or 0)
+                local east, south = x - solid.at[1], z - solid.at[3]
+                local along = east * math.cos(turn) - south * math.sin(turn)
+                local across = east * math.sin(turn) + south * math.cos(turn)
+                local inside = math.abs(along) < solid.size[1] / 2 + 1 and math.abs(across) < solid.size[3] / 2 + 1
+                check(not inside, solid.name .. " " .. label)
             end
-            local offset = look - at
-            check(math.abs(offset.y) / vector.magnitude(offset) < 0.8, "too steep " .. label)
-            check(clearance(at, look, 0, 0) < 2, "looks past it " .. label)
-        end)
+        end
+        local offset = look - at
+        check(math.abs(offset.y) / vector.magnitude(offset) < 0.8, "too steep " .. label)
+        check(clearance(at, look, 0, 0) < aims, "looks past it " .. label)
+    end)
+end
+test("the camera of a boss stays in the room, off the walls and out of the body", function()
+    for floor in SPAWN do
+        checkRoom(floor, CutsceneShots.Bosses[floor].shots, 2)
     end
+end)
+
+-- Joshua, 2027-01-01: Cinderlock's defeat is the first example.
+test("a beaten boss has its farewell in the same room, and nobody stands in the picture", function()
+    check(CutsceneShots.Farewells[25] ~= nil, "Cinderlock has none")
+    for floor, farewell in CutsceneShots.Farewells do
+        check(farewell.kind == CutsceneShots.Bosses[floor].kind, `floor {floor} says goodbye to somebody else`)
+        checkRoom(floor, farewell.shots, 2.6)
+        local seconds, pad = CutsceneShots.duration(farewell.shots), farewell.pad
+        check(seconds <= 7, `{farewell.kind}: {seconds} s`)
+        check(vector.magnitude(pad) > 7, "the player stands inside the boss")
+        every(farewell.shots, function(at)
+            check(vector.magnitude(vector.create(at.x - pad.x, 0, at.z - pad.z)) > 3, "the camera is inside the player")
+        end)
+        local ends = 0
+        for _, line in farewell.lines do
+            check(line.at >= ends and line.ends <= seconds, `"{line.text}" has no time of its own`)
+            check((line.ends - line.at) * 17 >= #line.text, `"{line.text}" is too fast to read`)
+            ends = line.ends
+        end
+        -- In this order, and all of it before the picture ends.
+        local last = farewell.ash.to
+        check(farewell.chains < farewell.lays and farewell.lays < farewell.ash.from and last <= seconds, "order of events")
+        check(EnemyClips.ENTRANCES[farewell.clip] ~= nil, `{farewell.clip} is not a clip`)
+    end
+end)
+
+test("the farewell plays once per visit, and the victory waits exactly for it", function()
+    local farewell = Farewell.new()
+    local function view(phase: string, id: string, floor: number): any
+        return { phase = phase, encounterId = id, floor = floor }
+    end
+    check(not farewell.plays(view("Boss", "a", 25)), "still fighting")
+    check(not farewell.plays(view("Cleared", "a", 24)), "no scene on 24")
+    check(not farewell.plays(view("Cleared", "a", 0)), "Limitless")
+    check(not farewell.plays(view("Cleared", "z", 25)), "nobody to say goodbye to: the body never arrived")
+    farewell.ready(25)
+    check(farewell.plays(view("Cleared", "a", 25)), "first win")
+    check(farewell.plays(view("Cleared", "a", 25)), "the same news again")
+    check(farewell.waits("a"), "victory waits")
+    local told = 0
+    farewell.onOver(function(id)
+        told += if id == "a" then 1 else 0
+    end)
+    farewell.finish("a")
+    farewell.finish("a")
+    check(told == 1 and not farewell.waits("a"), "over once")
+    check(not farewell.plays(view("Cleared", "a", 25)), "not again after it was seen")
+    check(not farewell.plays(view("Cleared", "b", 25)), "nor at the next win")
+    farewell.finish("unknown")
+    check(told == 1, "nothing to end")
 end)
 
 -- The opening is in studs from the middle of the Sanctuary's floor, -z towards the gate.

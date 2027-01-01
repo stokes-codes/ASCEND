@@ -7,6 +7,8 @@ local looks = {
     BannerWarm = { surface = "lobby_c_banner_warm" },
     Cloth = { surface = "lobby_c_cloth" },
     FloorStone = { surface = "lobby_c_floor" },
+    GateBlood = { color = { 190, 14, 24 }, glow = true },
+    GateBloodShard = { color = { 150, 10, 18 }, glow = true },
     GlowCampaign = { color = { 148, 86, 230 }, glow = true },
     GlowCampaignShard = { color = { 172, 116, 240 }, glow = true },
     GlowLimitless = { color = { 214, 42, 36 }, glow = true },
@@ -79,9 +81,9 @@ local assets = {
         TrimStone_TrimStone = { mesh = 103350317998026, look = "TrimStone", at = { 0, 6.89, -0.929 }, size = { 23.068, 11.28, 17.219 } },
     },
     limitless_portal = {
-        GlowLimitlessShard_GlowLimitlessShard = { mesh = 107761445255642, look = "GlowLimitlessShard", at = { 0, 6.35, 10.76 }, size = { 7.52, 10.214, 0.2 } },
-        GlowLimitless_GlowLimitless = { mesh = 75218704984663, look = "GlowLimitless", at = { 0.096, 5.244, 10.83 }, size = { 7.012, 10.128, 4.7 } },
-        Iron_Iron = { mesh = 127685482616771, look = "Iron", at = { 0.109, 6.35, 9.565 }, size = { 9.378, 10.677, 2.11 } },
+        GlowLimitlessShard_GlowLimitlessShard = { mesh = 116821477018599, look = "GateBloodShard", at = { -0.519, 6.148, 10.16 }, size = { 6.067, 7.706, 0.062 } },
+        GlowLimitless_GlowLimitless = { mesh = 74396128468411, look = "GateBlood", at = { 0.098, 5.348, 10.83 }, size = { 7.067, 10.336, 4.7 } },
+        Iron_Iron = { mesh = 102135366695168, look = "Iron", at = { 0.109, 6.564, 9.35 }, size = { 9.378, 10.214, 1.68 } },
     },
     shop_stall = {
         Cloth_Cloth = { mesh = 117381233118746, look = "Cloth", at = { 0, 5.482, 3.2 }, size = { 12.4, 6.215, 14.4 } },

@@ -1,6 +1,6 @@
 --!strict
 -- Plays the short scenes, on this screen only, each once per visit: waking up in the Sanctuary, the roll for a power, the
--- first look at Floor 1 and the rise of every boss. The server is not told and does not wait, so a scene must never keep a player from
+-- first look at Floor 1, the rise of every boss and the farewell of a beaten one. The server is not told and does not wait, so a scene must never keep a player from
 -- their fight: Skip, a combat key, a hit, or the end of the fight gives the camera back.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -12,6 +12,9 @@ local Workspace = game:GetService("Workspace")
 
 local CutsceneOverlay = require(script.Parent.Parent.UI.CutsceneOverlay)
 local CutsceneShots = require(script.Parent.Parent.Effects.CutsceneShots)
+local Farewell = require(script.Parent.Parent.Effects.Farewell)
+local FarewellStage = require(script.Parent.Parent.Effects.FarewellStage)
+local FinishMotion = require(script.Parent.Parent.Effects.FinishMotion)
 local KeeperWalk = require(script.Parent.Parent.Effects.KeeperWalk)
 local PowerRoll = require(script.Parent.Parent.Effects.PowerRoll)
 local RollMotion = require(script.Parent.Parent.Effects.RollMotion)
@@ -31,6 +34,10 @@ local HUD = "ASCENDSlice0"
 local PORTAL = "ASCENDPortal"
 -- Later than this the boss is almost up, and the fight matters more.
 local LATEST = 2
+-- In a farewell the fire of the boss is the brighter light.
+local FAREWELL_LAMP = 0.45
+-- A boss enters for 5 s and stays where it is. Its copy for the farewell is made when it has its full shape.
+local ENTERED, COPY_AFTER = 4.5, 5.2
 -- A light of its own for a boss, in studs from its feet: a room is still dark while the player arrives.
 local LAMP = CFrame.new(3, 9, -11)
 local LAMP_COLOR, LAMP_RANGE, LAMP_BRIGHTNESS = Color3.fromRGB(255, 226, 196), 34, 1.5
@@ -296,7 +303,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         return playerGui ~= nil and playerGui:FindFirstChild(PORTAL) ~= nil
     end
 
-    local function makeLamp(frame: CFrame): Part
+    local function makeLamp(frame: CFrame, share: number): Part
         local lamp = Instance.new("Part")
         lamp.Name = "ASCENDSceneLamp"
         lamp.Anchored, lamp.CanCollide, lamp.CanQuery, lamp.CanTouch = true, false, false, false
@@ -304,7 +311,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         lamp.Size = Vector3.one
         lamp.CFrame = frame * LAMP
         local light = Instance.new("PointLight")
-        light.Color, light.Range, light.Brightness = LAMP_COLOR, LAMP_RANGE, LAMP_BRIGHTNESS
+        light.Color, light.Range, light.Brightness = LAMP_COLOR, LAMP_RANGE, LAMP_BRIGHTNESS * share
         light.Parent = lamp
         lamp.Parent = Workspace
         return lamp
@@ -329,7 +336,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                     local height = tonumber(boss:GetAttribute("BodyHeight")) or 0
                     local frame = ahead(body, body.Position - Vector3.yAxis * height)
                     if frame then
-                        local lamp = makeLamp(frame)
+                        local lamp = makeLamp(frame, 1)
                         local isShown = play({
                             title = scene.title, subtitle = scene.line, shots = scene.shots,
                             frame = frame, age = age, holds = true, patient = true, still = false,
@@ -348,6 +355,116 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                 end
             end
             task.wait()
+        end
+    end
+
+    -- The boss of this floor for its farewell, made while it still lives. Its weapon stays until the player leaves the floor.
+    local stage: FarewellStage.Stage?, stageOn, stageHome = nil, 0, CFrame.identity
+    local wonIn: string? = nil
+
+    local function dropStage()
+        if stage then
+            stage.close()
+        end
+        stage, stageOn = nil, 0
+    end
+
+    local function prepareFarewell(on: number, farewell: CutsceneShots.Farewell)
+        local home: CFrame? = nil
+        while fighting and floor == on do
+            local _, root = getBody()
+            local boss = if root then findBoss(root, farewell.kind) else nil
+            local body = if boss then boss.PrimaryPart else nil
+            local spawnedAt = if boss then tonumber(boss:GetAttribute("SpawnedAt")) else nil
+            if boss and body and spawnedAt then
+                local age = Workspace:GetServerTimeNow() - spawnedAt
+                if age < ENTERED then
+                    home = ahead(body, body.Position - Vector3.yAxis * (tonumber(boss:GetAttribute("BodyHeight")) or 0))
+                elseif not home then
+                    return
+                elseif age >= COPY_AFTER then
+                    local made = FarewellStage.new(boss, home, farewell, GuiService.ReducedMotionEnabled)
+                    if made then
+                        stage, stageOn, stageHome = made, on, home
+                        Farewell.shared.ready(on)
+                    end
+                    return
+                end
+            end
+            task.wait(0.1)
+        end
+    end
+
+    -- Begins when the light of the final kill is over. The player faces the boss where it entered the floor.
+    local function enterFarewell(encounterId: string, farewell: CutsceneShots.Farewell)
+        local reduced = GuiService.ReducedMotionEnabled
+        if not reduced then
+            task.wait(FinishMotion.SECONDS)
+        end
+        local function over()
+            if stage then
+                stage.settle()
+            end
+            Farewell.shared.finish(encounterId)
+        end
+        local character, root, humanoid = getBody()
+        local shown = stage
+        if wonIn ~= encounterId or not shown or not character or not root or not humanoid then
+            over()
+            return
+        end
+        local startedAt = Workspace:GetServerTimeNow()
+        local home, pad, said = stageHome, farewell.pad, nil :: string?
+        local spot = home * Vector3.new(pad.x, home:PointToObjectSpace(root.Position).Y, pad.z)
+        root.CFrame = CFrame.lookAlong(spot, -home.LookVector)
+        root.AssemblyLinearVelocity = Vector3.zero
+        shown.begin(startedAt)
+        local lamp = makeLamp(home, FAREWELL_LAMP)
+        -- The sign of the gate opens in the middle of the picture, and shines through everything.
+        local signs: { BillboardGui } = {}
+        local function cover(item: Instance)
+            if item:IsA("BillboardGui") and item.Enabled then
+                item.Enabled = false
+                table.insert(signs, item)
+            end
+        end
+        local tower = Workspace:FindFirstChild("Tower")
+        local arrives = if tower then tower.DescendantAdded:Connect(cover) else nil
+        for _, item in if tower then tower:GetDescendants() else {} do
+            cover(item)
+        end
+        local function done()
+            lamp:Destroy()
+            if arrives then
+                arrives:Disconnect()
+            end
+            for _, sign in signs do
+                sign.Enabled = true
+            end
+            over()
+        end
+        local isShown = play({
+            title = "", subtitle = "", shots = farewell.shots, frame = home,
+            age = function()
+                return Workspace:GetServerTimeNow() - startedAt
+            end,
+            holds = true, patient = true, still = reduced,
+            isOver = function()
+                return wonIn ~= encounterId
+            end,
+            step = function(age: number)
+                shown.step(age)
+                local line = CutsceneShots.lineAt(farewell.lines, age)
+                local text = if line then line.text else ""
+                if text ~= said and overlay then
+                    said = text
+                    overlay.setSubtitle(text, if line then line.speaker else nil)
+                end
+            end,
+            done = done,
+        })
+        if not isShown then
+            done()
         end
     end
 
@@ -615,6 +732,24 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         local wasFighting, before = fighting, floor
         fighting = update.phase == "Combat" or update.phase == "Boss"
         floor = if type(update.floor) == "number" then update.floor else 0
+        local farewell = CutsceneShots.Farewells[floor]
+        local isWon = update.phase == "Cleared" and type(update.encounterId) == "string"
+        if isWon and farewell and Farewell.shared.plays(update) then
+            if wonIn ~= update.encounterId then
+                local encounterId: string = update.encounterId
+                wonIn = encounterId
+                task.defer(enterFarewell, encounterId, farewell)
+            end
+        elseif not isWon then
+            wonIn = nil
+        end
+        if stageOn ~= 0 and (stageOn ~= floor or not (fighting or isWon)) then
+            dropStage()
+        end
+        if farewell and fighting and (not wasFighting or floor ~= before) then
+            dropStage()
+            task.spawn(prepareFarewell, floor, farewell)
+        end
         -- A moving camera is what reduced motion asks us to leave out.
         if fighting and (not wasFighting or floor ~= before) and not GuiService.ReducedMotionEnabled then
             if floor == 1 then

@@ -85,6 +85,10 @@ local function new(gui: ScreenGui, label: TextLabel, value: TextLabel): View
         local floor = player:GetAttribute("Checkpoint")
         if type(floor) == "number" and floor > 1 then
             task.delay(AFTER_SCENE, function()
+                -- The farewell of a boss takes longer, and the victory screen comes after it.
+                while workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable do
+                    task.wait(AFTER_SCENE)
+                end
                 if player:GetAttribute("Checkpoint") == floor then
                     say(`Checkpoint: Floor {floor}`, SHOWN_SECONDS)
                 end

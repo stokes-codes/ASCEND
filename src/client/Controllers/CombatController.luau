@@ -21,6 +21,7 @@ local Timing = require(script.Parent.Parent.Combat.Timing)
 local CombatEffects = require(script.Parent.Parent.Effects.CombatEffects)
 local CombatPose = require(script.Parent.Parent.Effects.CombatPose)
 local DefeatMotion = require(script.Parent.Parent.Effects.DefeatMotion)
+local Farewell = require(script.Parent.Parent.Effects.Farewell)
 local FinalBlow = require(script.Parent.Parent.Effects.FinalBlow)
 local LockedSkillPose = require(script.Parent.Parent.Effects.LockedSkillPose)
 local MotionMath = require(script.Parent.Parent.Effects.MotionMath)
@@ -621,7 +622,7 @@ function CombatController.new(): Controller
     end
 
     -- The kill that clears the floor: slow and dark for a moment, over the game as it plays on.
-    local function noteFinish(kills: { HitFeed.Hit }, body: Body?)
+    local function noteFinish(kills: { HitFeed.Hit }, body: Body?, isFarewell: boolean)
         if #kills == 0 or not body or defeat then
             return
         end
@@ -637,7 +638,7 @@ function CombatController.new(): Controller
         end
         finish = body.root
         ScreenEffects.stop()
-        FinalBlow.start(models, at)
+        FinalBlow.start(models, at, nil, isFarewell)
     end
 
     -- How fast the player's body moves while the final kill is on screen.
@@ -978,7 +979,7 @@ function CombatController.new(): Controller
         end
         -- After the hits: it takes the body of the enemy away.
         local kills = HitFeed.finalKills(update, hits)
-        noteFinish(kills, body)
+        noteFinish(kills, body, Farewell.shared.plays(update))
         inRun = update.phase == "Combat" or update.phase == "Boss"
         fighting = inRun or practising
         if fighting and not wasFighting then
