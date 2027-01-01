@@ -183,6 +183,27 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
     place()
     hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 
+    local function focus(inputName: string)
+        local selected = GuiService.SelectedObject
+        if not string.find(inputName, "Gamepad", 1, true) then
+            if selected == again or selected == close or selected == shop or selected == goOn then
+                GuiService.SelectedObject = nil
+            end
+        elseif card.Visible then
+            if selected ~= close then GuiService.SelectedObject = again end
+        elseif shop.Visible and selected ~= goOn then
+            GuiService.SelectedObject = shop
+        end
+    end
+    UserInputService.LastInputTypeChanged:Connect(function(input)
+        focus(input.Name)
+    end)
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if not processed and card.Visible and input.KeyCode == Enum.KeyCode.ButtonB then
+            actions.close()
+        end
+    end)
+
     return {
         show = function(text, announced, isSpecial)
             chipText.Text = text
@@ -194,10 +215,9 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
             end
         end,
         showBreak = function(isReady)
-            if not shop.Visible and string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
-                GuiService.SelectedObject = shop
-            end
+            local opening = not shop.Visible
             shop.Visible, goOn.Visible = true, true
+            if opening then focus(UserInputService:GetLastInputType().Name) end
             goOn.Text = if isReady then Panel.copy.ready else Panel.copy.goOn
         end,
         hideBreak = function()
@@ -216,9 +236,7 @@ function Panel.new(playerGui: Instance, actions: { again: () -> (), close: () ->
                 rows[index].Text = text
             end
             card.Visible = true
-            if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
-                GuiService.SelectedObject = again
-            end
+            focus(UserInputService:GetLastInputType().Name)
         end,
         hideSummary = function()
             local selected = GuiService.SelectedObject
