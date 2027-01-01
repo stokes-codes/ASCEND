@@ -268,6 +268,26 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
     end
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
 
+    local function focus()
+        if not gui.Enabled then return end
+        local selected = GuiService.SelectedObject
+        if not string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
+            if selected and selected:IsDescendantOf(gui) then GuiService.SelectedObject = nil end
+            return
+        end
+        if selected == close or (selected == toCrates and toCrates.Visible) then return end
+        local first: TextButton? = nil
+        for _, id in shown do
+            local button = cards[id].button
+            if button.Active then
+                if button == selected then return end
+                first = first or button
+            end
+        end
+        GuiService.SelectedObject = first or close
+    end
+    UserInputService.LastInputTypeChanged:Connect(focus)
+
     function hide()
         local selected = GuiService.SelectedObject
         if selected and selected:IsDescendantOf(gui) then
@@ -288,9 +308,7 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
             list.CanvasPosition = Vector2.zero
             gui.Enabled = true
             drawNear()
-            if string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) then
-                GuiService.SelectedObject = if shown[1] then cards[shown[1]].button else close
-            end
+            focus()
         end,
         close = hide,
         isOpen = function()
@@ -308,9 +326,11 @@ function Panel.new(playerGui: Instance, items: { Item }, art: Art, onPress: (id:
                     table.insert(shown, item.id)
                     made.button.Text = Panel.buttonText(state)
                     made.button.Active = not state.isBusy and (state.isOwned or not state.floor)
+                    made.button.Selectable = made.button.Active
                 end
             end
             place()
+            focus()
         end,
     }
 end

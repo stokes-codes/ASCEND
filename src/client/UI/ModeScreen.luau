@@ -320,6 +320,16 @@ function Screen.new(playerGui: Instance, modes: { Mode }, pictures: { [string]: 
     local function usesGamepad(): boolean
         return string.find(UserInputService:GetLastInputType().Name, "Gamepad", 1, true) ~= nil
     end
+    UserInputService.LastInputTypeChanged:Connect(function()
+        if not gui.Enabled then return end
+        local selected = GuiService.SelectedObject
+        local inside = selected and selected:IsDescendantOf(gui)
+        if usesGamepad() then
+            if not inside then GuiService.SelectedObject = if waitingNow then cancel else action end
+        elseif inside then
+            GuiService.SelectedObject = nil
+        end
+    end)
     function hide()
         local selected = GuiService.SelectedObject
         if selected and selected:IsDescendantOf(gui) then
@@ -367,6 +377,9 @@ function Screen.new(playerGui: Instance, modes: { Mode }, pictures: { [string]: 
             end
         end,
         setStore = function(isThere)
+            if not isThere and GuiService.SelectedObject == store then
+                GuiService.SelectedObject = if waitingNow then cancel else action
+            end
             store.Visible = isThere
         end,
     }
