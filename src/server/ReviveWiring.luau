@@ -19,6 +19,8 @@ export type Dependencies = {
     -- Nothing hurts the player for the first seconds of being back.
     protect: (Player, number) -> (),
     hold: (Player) -> (),
+    -- Roblox allows one reader of receipts, so this one also hands out those of the other products.
+    others: { [number]: (Player, string) -> boolean }?,
 }
 
 local function create(deps: Dependencies)
@@ -74,10 +76,15 @@ local function create(deps: Dependencies)
                     -- After the waiting receipts saw that the player is gone.
                     task.delay(2 * WAIT_SECONDS, revives.Forget, player)
                 end))
-                if product ~= 0 then
+                local readers: { [number]: (Player, string) -> boolean } = table.clone(deps.others or {})
+                readers[product] = revives.Receive
+                -- 0 is a product that does not exist yet.
+                readers[0] = nil
+                if next(readers) then
                     MarketplaceService.ProcessReceipt = function(receipt: any): Enum.ProductPurchaseDecision
                         local player = Players:GetPlayerByUserId(receipt.PlayerId)
-                        if not player or receipt.ProductId ~= product or not revives.Receive(player, tostring(receipt.PurchaseId)) then
+                        local read = readers[receipt.ProductId]
+                        if not player or not read or not read(player, tostring(receipt.PurchaseId)) then
                             return Enum.ProductPurchaseDecision.NotProcessedYet
                         end
                         return Enum.ProductPurchaseDecision.PurchaseGranted

@@ -234,6 +234,54 @@ test("swords follow the same rules as armor", function()
     refused(s.gear.Buy(s.ada, "hollowfang"), "InRun")
     equal(s.gear.Get(s.bo).sword, "plain_sword", "what one player buys is not in the hand of another")
 end)
+-- Joshua, 2027-01-01: "add in a robux sword and armour that are better than all the ones that can be bought with coins".
+test("the two Robux items beat everything that Gold buys, and never go dull", function()
+    local sword, armor = Gear.swordById("eclipse_blade"), Gear.armor.eclipse_plate
+    assert(sword and armor, "not there")
+    for _, other in Gear.swords do assert(sword.power > other.power and sword.id ~= other.id, other.id) end
+    for id, other in Gear.armor do
+        assert(id == armor.id or (armor.protection > other.protection and armor.power > other.power), id)
+    end
+    -- Limitless counts its floors on above 100.
+    for _, floor in { 1, 100, 150, 400 } do equal(Gear.keenness(sword.id, floor), 1, `floor {floor}`) end
+end)
+test("Gold, a made up request or somebody else's purchase never give a Robux item", function()
+    local s = shop(1000)
+    for _, id in { "eclipse_blade", "eclipse_plate" } do
+        refused(s.gear.Buy(s.ada, id), "Invalid")
+        refused(s.gear.Wear(s.ada, id), "NotOwned")
+    end
+    equal(s.gold(), 1000)
+    equal(s.gear.SetPremium(s.bo, "eclipse_blade", true), true)
+    refused(s.gear.Wear(s.ada, "eclipse_blade"), "NotOwned")
+    -- And what Gold buys does not come this way.
+    equal(s.gear.SetPremium(s.ada, "crownless", true), false)
+    equal(s.gear.SetPremium(s.ada, "uncrowned_champion", true), false)
+    equal(s.gear.Get(s.ada).sword, "plain_sword")
+end)
+test("a Robux item is worn as soon as Roblox says it is theirs, and only then once", function()
+    local s = shop(500)
+    s.gear.Buy(s.ada, "cinder-cache")
+    equal(s.gear.SetPremium(s.ada, "eclipse_plate", true), true)
+    equal(s.gear.SetPremium(s.ada, "eclipse_blade", true), true)
+    local gear = s.gear.Get(s.ada)
+    equal(gear.worn, "eclipse_plate")
+    equal(gear.sword, "eclipse_blade")
+    near(s.gear.GetBoost(s.ada).taken, 1 - Gear.armor.eclipse_plate.protection)
+    -- The player's own choice stays when Roblox is asked again.
+    s.gear.Wear(s.ada, "ashen_guard")
+    equal(s.gear.SetPremium(s.ada, "eclipse_plate", true), false)
+    equal(s.gear.Get(s.ada).worn, "ashen_guard")
+    equal(s.gear.Wear(s.ada, "eclipse_plate").ok, true)
+    -- A pass that is gone, after a refund for example.
+    equal(s.gear.SetPremium(s.ada, "eclipse_plate", false), true)
+    equal(s.gear.SetPremium(s.ada, "eclipse_blade", false), true)
+    gear = s.gear.Get(s.ada)
+    equal(gear.worn, nil)
+    equal(gear.sword, "plain_sword")
+    equal(gear.owned.ashen_guard, true)
+    refused(s.gear.Wear(s.ada, "eclipse_plate"), "NotOwned")
+end)
 -- Joshua, 2026-12-31: "make the player spawn with them most basic sword".
 test("everybody starts with the plain sword in hand, and it is worth what the empty hand was", function()
     local s = shop(500)

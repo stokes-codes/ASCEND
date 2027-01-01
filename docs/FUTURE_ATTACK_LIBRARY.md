@@ -12,7 +12,7 @@ An idea leaves this list only when Joshua picks it for a floor. It then needs nu
 - The server owns the timing: wind-up, active window, cooldown and recovery.
 - The player always has an answer. Tells that overlap never remove every safe option.
 - Difficulty comes from combining attacks the player has already learned, from enemy roles, and from shorter windows that stay readable.
-- No unavoidable damage and no pay-to-win.
+- No unavoidable damage. Attacks are never sold for Robux. (The owner ordered one sword and one armor for Robux on 2027-01-01, see TASKS.md.)
 
 ## Attacks
 

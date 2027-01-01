@@ -82,6 +82,7 @@ local function new(panel: Frame, equip: (string) -> ())
     for _, item in State.armorOrder(armor, offered) do add("Armor", item.id, item.name) end
     add("Swords", Gear.starter.id, Gear.starter.name)
     for _, item in Gear.swords do add("Swords", item.id, item.name) end
+    add("Swords", Gear.premiumSword.id, Gear.premiumSword.name)
 
     local function render(view: State.View)
         snapshot = view

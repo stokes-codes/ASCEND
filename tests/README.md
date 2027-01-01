@@ -102,6 +102,9 @@ luau tests/limitless.luau
 python3 tests/check_power_focus.py
 luau tests/places.luau
 luau tests/wave_panel.luau
+luau tests/floor_panel.luau
+luau tests/skips.luau
+luau tests/admins.luau
 luau tests/revives.luau
 python3 tests/check_solo.py
 python3 tests/check_gear.py

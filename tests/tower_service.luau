@@ -763,6 +763,113 @@ test("each floor pays its own reward once, and the last one goes home", function
     equal(t.count("close"), 5)
     equal(#t.returned, 1)
 end)
+-- Joshua, 2027-01-01: "give only admin the ability to skip floors". Who an admin is, is checked in tests/admins.
+test("an admin's jump leaves the fight, pays nothing and opens the other floor in the same run", function()
+    local t = tower({ lastFloor = 100 })
+    local first = t.begin()
+    local before = #t.calls
+    accepted(t.service.SkipTo(t.player, 40))
+    local id = last(t).encounterId
+    equal(id ~= first, true, "a new room")
+    equal(table.concat(t.calls, "; ", before + 1), `unbind Ada {first}; clear {first}; open {id} 40; enter Ada {id}; bind Ada {id}; enemies {id} 40 7; close {first}`)
+    equal(last(t).floor, 40)
+    equal(last(t).phase, "Combat")
+    equal(last(t).runId, "run1")
+    t.play(110)
+    equal(#t.grants, 0, "rewards")
+    -- From there it goes on as always. The gate of Floor 1 was never passed, that of Floor 40 comes first.
+    t.service.OnEncounterCleared(id)
+    t.play(111)
+    equal(#t.grants, 1)
+    equal(t.grants[1].id, id)
+end)
+test("a jump back and forth never uses the same room twice", function()
+    local t = tower({ lastFloor = 100 })
+    local seen = { [t.begin()] = true }
+    for _, floor in { 2, 1, 2, 3, 2 } do
+        accepted(t.service.SkipTo(t.player, floor))
+        local id = last(t).encounterId
+        equal(seen[id], nil, id)
+        seen[id] = true
+    end
+    equal(t.count("close"), 5)
+end)
+test("a jump works between two floors once the reward is paid, not before", function()
+    local t = tower({ lastFloor = 100 })
+    t.service.OnEncounterCleared(t.begin())
+    refused(t.service.SkipTo(t.player, 9), "Conflict")
+    t.service.Step()
+    equal(#t.grants, 1)
+    accepted(t.service.SkipTo(t.player, 9))
+    equal(last(t).floor, 9)
+    t.play(120)
+    equal(#t.grants, 1)
+    equal(last(t).floor, 9)
+end)
+test("a jump needs a run that is going on, and another floor of the tower", function()
+    local t = tower({ lastFloor = 100 })
+    refused(t.service.SkipTo(t.player, 5), "WrongPhase")
+    local id = t.begin()
+    for _, bad in { 0, 1, -1, 1.5, 101, 0 / 0, math.huge, "5" } :: { any } do
+        refused(t.service.SkipTo(t.player, bad), "Invalid")
+    end
+    refused(t.service.SkipTo(t.player, nil), "Invalid")
+    equal(last(t).encounterId, id)
+    t.service.OnPlayerDefeated(t.player, id)
+    refused(t.service.SkipTo(t.player, 5), "WrongPhase")
+end)
+-- Joshua, 2027-01-01: "add a level skip but for robux only stipulation is that you cannot go past any boss fights or cutscenes
+-- so someone wouldnt be able to skip level 5 on there first play". Floor 1 and Floor 5 have a scene, and 5, 25, 50, 75 and 100 a boss.
+test("a paid skip goes one floor up, alone and in a fight", function()
+    local t = tower({ lastFloor = 100 })
+    equal(t.service.MayPass(t.player), false, "in the Sanctuary")
+    refused(t.service.Pass(t.player), "WrongPhase")
+    t.begin()
+    accepted(t.service.SkipTo(t.player, 2))
+    for floor = 3, 5 do
+        equal(t.service.MayPass(t.player), true)
+        accepted(t.service.Pass(t.player))
+        equal(last(t).floor, floor)
+    end
+    equal(#t.grants, 0, "a skipped floor pays nothing")
+    accepted(t.service.SkipTo(t.player, 7))
+    t.service.OnPlayerDefeated(t.player, last(t).encounterId)
+    equal(t.service.MayPass(t.player), false, "fallen")
+    refused(t.service.Pass(t.player), "WrongPhase")
+end)
+test("no floor with a boss or a scene can be skipped before it was beaten", function()
+    local t = tower({ lastFloor = 100, gate = "Through" })
+    t.begin()
+    for _, floor in { 5, 25, 50, 75, 100, 1 } do
+        if last(t).floor ~= floor then
+            accepted(t.service.SkipTo(t.player, floor))
+        end
+        local id = last(t).encounterId
+        equal(t.service.MayPass(t.player), false, `floor {floor}`)
+        refused(t.service.Pass(t.player), if floor == 100 then "WrongPhase" else "Locked")
+        equal(last(t).encounterId, id)
+    end
+    -- To jump past it, as an admin does, is not to beat it.
+    accepted(t.service.SkipTo(t.player, 5))
+    accepted(t.service.SkipTo(t.player, 6))
+    accepted(t.service.SkipTo(t.player, 5))
+    equal(t.service.MayPass(t.player), false)
+    t.service.OnEncounterCleared(last(t).encounterId)
+    equal(t.service.MayPass(t.player), false, "nothing to skip after a win")
+    t.play(t.now + 8)
+    equal(last(t).floor, 6)
+    accepted(t.service.SkipTo(t.player, 5))
+    equal(t.service.MayPass(t.player), true, "beaten once")
+    accepted(t.service.Pass(t.player))
+    equal(last(t).floor, 6)
+end)
+test("the last floor of a run has nothing above it", function()
+    local t = tower({ lastFloor = 3 })
+    t.begin()
+    accepted(t.service.SkipTo(t.player, 3))
+    equal(t.service.MayPass(t.player), false)
+    refused(t.service.Pass(t.player), "WrongPhase")
+end)
 test("Skip is refused between floors", function()
     local t = tower({ lastFloor = 5, gate = "Through" })
     t.service.OnEncounterCleared(t.begin())

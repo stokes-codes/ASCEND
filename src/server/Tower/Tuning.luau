@@ -69,6 +69,8 @@ return table.freeze({
     safeSeconds = 3.0,
     -- The developer product that pays for a revive. 0 until Joshua made one: then nothing is offered outside Studio.
     reviveProduct = 0,
+    -- The same for a floor skip.
+    skipProduct = 0,
     -- How long a new character may take to load before the run goes on without it.
     arriveSeconds = 20.0,
     -- From the first player in the gate until the whole team goes.

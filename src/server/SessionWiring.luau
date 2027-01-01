@@ -69,6 +69,8 @@ local function create(deps: Dependencies)
         RunChanged = event("RunChanged"), SkipReturn = event("SkipReturn"),
         ChooseEnding = if deps.skills then event("ChooseEnding") else nil,
         Revive = if deps.skills then event("Revive") else nil,
+        SkipFloor = if deps.skills then event("SkipFloor") else nil,
+        SkipAhead = if deps.skills then event("SkipAhead") else nil,
         network = network,
         onReturned = function(player: Player)
             if onReturned then onReturned(player) end
@@ -146,6 +148,8 @@ local function create(deps: Dependencies)
         publish = stack.combat.publish,
         -- For CrateWiring.
         looks = if shop then { give = shop.give, keep = shop.keep } else nil,
+        -- For GearWiring.
+        premium = if shop then shop.premium else nil,
         disconnectNetwork = function()
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end

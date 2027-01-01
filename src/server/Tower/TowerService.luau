@@ -134,6 +134,8 @@ type Run = {
     crossesAt: number?,
     enemies: { EnemySnapshot },
     members: { Member },
+    -- How often an admin skipped floors. The rooms after that get names of their own.
+    jumps: number,
     -- One enemy for the whole team, not one encounter for each.
     hasBoss: boolean,
     -- Lost, but its enemies are kept while somebody may still get up.
@@ -453,9 +455,11 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         return result, moved
     end
 
-    local function goUp(run: Run)
-        local floor, left = run.floor + 1, run.encounterId
-        local encounterId = `{run.id}:{assert(Tuning.floorAt(floor), "no such floor").encounter}`
+    -- To the next floor, or to another one an admin asked for.
+    local function goUp(run: Run, target: number?)
+        local floor, left = target or run.floor + 1, run.encounterId
+        run.jumps += if target then 1 else 0
+        local encounterId = `{run.id}:{assert(Tuning.floorAt(floor), "no such floor").encounter}{if run.jumps > 0 then `:{run.jumps}` else ""}`
         if not enterFloor(run, encounterId, floor).ok then
             world.closeArena(encounterId)
             for _, member in table.clone(run.members) do
@@ -470,12 +474,15 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             end
         end
         world.closeArena(left)
-        for _, member in run.members do
-            local known = climbed[member.player] or {}
-            known[run.floor] = true
-            climbed[member.player] = known
+        if not target then
+            for _, member in run.members do
+                local known = climbed[member.player] or {}
+                known[run.floor] = true
+                climbed[member.player] = known
+            end
         end
         run.floor, run.encounterId, run.phase = floor, encounterId, "Combat"
+        run.gateOpen, run.calledAt, run.crossesAt = false, nil, nil
         publishAll(run)
     end
 
@@ -616,6 +623,7 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             crossesAt = nil,
             enemies = {},
             members = {},
+            jumps = 0,
             hasBoss = false,
             isHeld = false,
             holdsUntil = 0,
@@ -709,6 +717,51 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         end
         returnToSanctuary(run, member)
         return { ok = true }
+    end
+
+    -- For an admin; who that is, is not decided here. Takes the whole team along. The floor left behind pays nothing and does
+    -- not count as climbed.
+    function service.SkipTo(player: Player, floor: any): Result
+        local run = runs[player]
+        if not run then
+            return fail("WrongPhase")
+        elseif type(floor) ~= "number" or floor % 1 ~= 0 or floor < 1 or floor > top or floor == run.floor then
+            return fail("Invalid")
+        elseif countOf(run, "Fighting") < #run.members or run.goesHome or run.crossesAt or not (run.phase == "Combat" or run.phase == "Cleared") then
+            return fail("WrongPhase")
+        end
+        if run.phase == "Cleared" then
+            for _, member in run.members do
+                if not member.reward or member.reward.state ~= "Granted" then
+                    return fail("Conflict")
+                end
+            end
+        else
+            for _, member in run.members do
+                deps.combat.UnbindEncounter(member.player, run.encounterId)
+            end
+            dropParts(run)
+        end
+        goUp(run, floor)
+        return { ok = true }
+    end
+
+    -- For a paid skip to the next floor; whether it is paid is not decided here. Only alone, so nobody takes a floor away from
+    -- teammates.
+    local function refusalToPass(player: Player): string?
+        local run = runs[player]
+        if not run or #run.members > 1 or run.phase ~= "Combat" or countOf(run, "Fighting") < 1 or run.floor >= top then
+            return "WrongPhase"
+        end
+        local known = climbed[player]
+        return if Climb.isMilestone(run.floor) and not (known and known[run.floor]) then "Locked" else nil
+    end
+    function service.MayPass(player: Player): boolean
+        return refusalToPass(player) == nil
+    end
+    function service.Pass(player: Player): Result
+        local refusal = refusalToPass(player)
+        return if refusal then fail(refusal) else service.SkipTo(player, runs[player].floor + 1)
     end
 
     -- After Floor 100, once. Both answers are a win and lead back to the Sanctuary. Everything comes from the client.

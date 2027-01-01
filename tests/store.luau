@@ -30,7 +30,7 @@ for _, pass in Store.all do
     seen[pass.id] = true
     check(pass.passId == 0, `{pass.id}: Joshua has not made a pass yet`)
     check(#pass.name > 0 and #pass.name <= 20 and #pass.line > 0 and #pass.line <= 60, `{pass.id}: words`)
-    check(#pass.gives > 0, `{pass.id} gives nothing`)
+    check((#pass.gives > 0) ~= (pass.gear ~= nil), `{pass.id} gives nothing, or a look and gear`)
     local slots: { [string]: boolean } = {}
     for _, look in pass.gives do
         check(Store.looks[look] ~= nil, `{pass.id}: no look {look}`)
@@ -38,15 +38,36 @@ for _, pass in Store.all do
         check(not slots[Store.looks[look].slot], `{pass.id} gives two of one slot`)
         slots[Store.looks[look].slot] = true
     end
-    -- Looks only. Nothing here may name a number of the fight.
     for key in pass do
-        check(table.find({ "id", "name", "line", "passId", "picture", "gives", "floor", "rarity" }, key) ~= nil, `{pass.id}: what is {key}?`)
+        check(table.find({ "id", "name", "line", "passId", "picture", "gives", "floor", "rarity", "gear" }, key) ~= nil, `{pass.id}: what is {key}?`)
     end
 end
 for id in Store.looks do
     check(inPass[id] == 1, `{id} is in {tostring(inPass[id])} passes`)
 end
-check(Store.passes[1].id == "Vip" and #Store.passes[1].gives == 4 and #Store.passes == 7, "VIP and six items")
+check(Store.passes[1].id == "Vip" and #Store.passes[1].gives == 4 and #Store.passes == 9, "VIP, a sword, an armor and six looks")
+-- Joshua, 2027-01-01, ordered a sword and an armor for Robux. Nothing else for Robux changes a fight, and the card says what
+-- they do, in the words of the Gold shop.
+local Gear = require("../src/shared/Gear") :: any
+local GearState = require("../src/client/UI/GearState") :: any
+local arms = {}
+for _, pass in Store.all do
+    if pass.gear then
+        local item = Gear.armor[pass.gear] or Gear.swordById(pass.gear)
+        check(item ~= nil and item.isPremium == true and item.name == pass.name, `{pass.id}: no such gear`)
+        check(table.find(Store.passes, pass) ~= nil, `{pass.id} is not for sale`)
+        arms[pass.gear] = pass
+        local line = string.lower(pass.line)
+        for _, effect in GearState.effects({ protection = item.protection or 0, power = item.power }) do
+            local number = string.match(effect, "^(%d+%%)")
+            check(number ~= nil and string.find(line, number :: string, 1, true) ~= nil, `{pass.id} does not say {effect}`)
+        end
+    end
+end
+check(arms.eclipse_blade ~= nil and arms.eclipse_plate ~= nil, "the sword and the armor")
+check(Store.lookOf(arms.eclipse_blade).slot == "Sword" and Store.lookOf(arms.eclipse_plate).slot == "Armor", "their kinds")
+check(Store.lookOf(Store.passes[1]) == Store.looks.VipCape, "a look by its first piece")
+check(not string.find(StorePanel.copy.note, "Looks only"), "the shop says that nothing makes you stronger")
 for _, pass in Store.passes do
     check(pass.floor == nil, `{pass.id} is for sale and earned`)
 end
@@ -55,8 +76,9 @@ for _, pass in Store.earned do
     check(pass.floor > lastFloor and pass.floor <= 100, `{pass.id}: floor {pass.floor}`)
     lastFloor = pass.floor
 end
-check(#Store.earned == 30 and #Store.all == 62, "thirty looks to earn, and 25 out of crates")
+check(#Store.earned == 30 and #Store.all == 64, "thirty looks to earn, and 25 out of crates")
 local KitIndex = require("../src/client/Art/KitIndex") :: any
+for id in arms do check(KitIndex.find(id) ~= nil, `{id}: no model`) end
 for id, look in Store.looks do
     check(look.model == nil or KitIndex.find(look.model) ~= nil, `{id}: no model {look.model}`)
     check(look.model ~= nil or look.slot == "Aura" or look.slot == "Trail", `{id} has no model`)

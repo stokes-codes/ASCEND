@@ -9,6 +9,8 @@ local Store = require(game:GetService("ReplicatedStorage").ASCEND.Store)
 local StoreService = require(script.Parent.Store.StoreService)
 
 local ASK_SECONDS = 0.3
+-- Roblox can fail to answer. What somebody paid for should not be missing for a whole visit because of that.
+local TRIES, TRY_AGAIN = 3, 1
 
 local function create(deps: { network: Folder })
     local request = Instance.new("RemoteEvent")
@@ -17,12 +19,25 @@ local function create(deps: { network: Folder })
     local isFree = RunService:IsStudio()
     deps.network:SetAttribute("StoreFree", isFree)
 
+    -- Set by GearWiring: the sword and the armor are gear like any other, only sold here.
+    local setGear: ((player: Player, itemId: string, owns: boolean) -> ())? = nil
+    local wearGear: ((player: Player, itemId: string) -> ())? = nil
     -- Set by CrateWiring.
     local kept: ((player: Player) -> { string })? = nil
     local service = StoreService.new({
         passes = Store.all, looks = Store.looks, isFree = isFree,
         ownsPass = function(player: Player, passId: number): boolean
-            return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passId)
+            local ran, owns: any = false, nil
+            for try = 1, TRIES do
+                ran, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, passId)
+                if ran or player.Parent ~= Players then
+                    break
+                elseif try < TRIES then
+                    task.wait(TRY_AGAIN * try)
+                end
+            end
+            assert(ran, owns)
+            return owns == true
         end,
         prompt = function(player: Player, passId: number)
             MarketplaceService:PromptGamePassPurchase(player, passId)
@@ -41,6 +56,12 @@ local function create(deps: { network: Folder })
             for _, slot in Store.slots do
                 player:SetAttribute("Look" .. slot, worn[slot])
             end
+            local set = setGear
+            for _, pass in Store.passes do
+                if pass.gear and set then
+                    set(player, pass.gear, table.find(owned, pass.id) ~= nil)
+                end
+            end
         end,
     })
     local nextAllowed: { [Player]: number } = {}
@@ -56,6 +77,9 @@ local function create(deps: { network: Folder })
 
     return {
         give = service.Give,
+        premium = function(set: (player: Player, itemId: string, owns: boolean) -> (), wear: (player: Player, itemId: string) -> ())
+            setGear, wearGear = set, wear
+        end,
         keep = function(source: (player: Player) -> { string })
             kept = source
         end,
@@ -74,7 +98,11 @@ local function create(deps: { network: Folder })
                         if asked.action == "Buy" then
                             service.Buy(player, asked.id)
                         elseif asked.action == "Wear" then
-                            service.Wear(player, asked.id)
+                            local gear = Store.gearOf(asked.id)
+                            local wear = wearGear
+                            if service.Wear(player, asked.id).ok and gear and wear then
+                                wear(player, gear)
+                            end
                         else
                             service.TakeOff(player, asked.id)
                         end

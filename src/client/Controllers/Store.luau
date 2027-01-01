@@ -36,6 +36,9 @@ local function start(playerGui: Instance): Handle
     end
     -- Everything of this item that no other item has replaced counts, as long as something is left.
     local function wears(pass: Goods.Pass): boolean
+        if pass.gear then
+            return player:GetAttribute("Worn" .. Goods.lookOf(pass).slot) == pass.gear
+        end
         for _, look in pass.gives do
             if player:GetAttribute("Look" .. Goods.looks[look].slot) == look then
                 return true
@@ -49,7 +52,7 @@ local function start(playerGui: Instance): Handle
             -- A look out of a crate has a card once somebody has it.
             if (if pass.rarity then owns(pass.id) else pass.passId ~= 0 or isFree or pass.floor ~= nil) then
                 states[pass.id] = {
-                    isOwned = owns(pass.id), isWorn = wears(pass), isFree = pass.passId == 0, price = prices[pass.id], floor = pass.floor,
+                    isOwned = owns(pass.id), isWorn = wears(pass), isFree = pass.passId == 0, price = prices[pass.id], floor = pass.floor, isGear = pass.gear ~= nil,
                     isBusy = os.clock() < (busy[pass.id] or 0),
                 }
             end
@@ -59,7 +62,7 @@ local function start(playerGui: Instance): Handle
 
     local items: { StorePanel.Item } = {}
     for _, pass in Goods.all do
-        local first = Goods.looks[pass.gives[1]]
+        local first = Goods.lookOf(pass)
         table.insert(items, {
             id = pass.id, name = pass.name, line = pass.line, main = rgb(first.main), core = rgb(first.core),
             kinds = if #pass.gives > 1 then "VIP" else first.slot, picture = pass.picture,
@@ -81,7 +84,7 @@ local function start(playerGui: Instance): Handle
     end, function(id, parent)
         for _, pass in Goods.all do
             if pass.id == id then
-                return LookPreview.show(Goods.looks[pass.gives[1]], parent)
+                return LookPreview.show(Goods.lookOf(pass), parent)
             end
         end
         return false
@@ -102,6 +105,9 @@ local function start(playerGui: Instance): Handle
     player:GetAttributeChangedSignal("OwnedPasses"):Connect(onServer)
     for _, slot in Goods.slots do
         player:GetAttributeChangedSignal("Look" .. slot):Connect(onServer)
+    end
+    for _, name in { "WornSword", "WornArmor" } do
+        player:GetAttributeChangedSignal(name):Connect(onServer)
     end
     MarketplaceService.PromptGamePassPurchaseFinished:Connect(onServer)
 

@@ -1,11 +1,11 @@
 --!strict
--- What the Robux shop sells, the looks that only climbing gives and those that only crates give (shared/Crates). Looks only:
--- nothing here changes a fight, and nothing that costs Robux is random.
+-- What the Robux shop sells, the looks that only climbing gives and those that only crates give (shared/Crates). Only
+-- the sword and the armor that Joshua ordered change a fight, and their cards say how. Nothing that costs Robux is random.
 -- Everything is a Roblox game pass, so Roblox remembers who owns it. Joshua makes the passes and sets the prices.
 -- `passId` is 0 until then: a live game does not show the item, a test place gives it away. Names and colors are proposals.
 -- `model` is one of Gemini's (client/Art/Kits).
 export type Look = { slot: string, main: { number }, core: { number }, model: string? }
-export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string }, floor: number?, rarity: string? }
+export type Pass = { id: string, name: string, line: string, passId: number, picture: number, gives: { string }, floor: number?, rarity: string?, gear: string? }
 export type Art = { header: number, vipRibbon: number }
 
 local slots = table.freeze({ "Cape", "Halo", "Aura", "Trail", "Sword", "Armor" })
@@ -82,8 +82,16 @@ local looks: { [string]: Look } = {
     crate_void_armor_aura = { slot = "Aura", main = { 96, 40, 140 }, core = { 255, 110, 220 } },
 }
 
+-- For the card of something in shared/Gear, which is no look.
+local arms: { [string]: Look } = {
+    eclipse_blade = { slot = "Sword", main = { 52, 46, 74 }, core = { 236, 220, 255 }, model = "eclipse_blade" },
+    eclipse_plate = { slot = "Armor", main = { 52, 46, 74 }, core = { 236, 220, 255 }, model = "eclipse_plate" },
+}
+
 local passes: { Pass } = {
     { id = "Vip", name = "VIP", line = "Cape, halo, aura and sword look.", passId = 0, picture = 115368653905808, gives = { "VipCape", "VipHalo", "VipAura", "VipSword" } },
+    { id = "EclipseBlade", name = "Eclipse Blade", line = "+340% damage, never dull. Campaign and Limitless.", passId = 0, picture = 0, gives = {}, gear = "eclipse_blade" },
+    { id = "EclipsePlate", name = "Eclipse Plate", line = "80% less damage taken, +36% dealt. Campaign and Limitless.", passId = 0, picture = 0, gives = {}, gear = "eclipse_plate" },
     { id = "FrostCape", name = "Winterglass Cape", line = "A cape of pale blue ice.", passId = 0, picture = 134848031258903, gives = { "FrostCape" } },
     { id = "FrostTrail", name = "Winterglass Trail", line = "Cold light follows your steps.", passId = 0, picture = 104154265759803, gives = { "FrostTrail" } },
     { id = "FrostSword", name = "Winterglass Blade", line = "Any sword you hold turns to ice.", passId = 0, picture = 70775367358828, gives = { "FrostSword" } },
@@ -158,9 +166,22 @@ local all = table.clone(passes)
 table.move(earned, 1, #earned, #all + 1, all)
 table.move(crated, 1, #crated, #all + 1, all)
 
+-- What the card shows and where it is worn: the first look of a pass, or its piece of gear.
+local function lookOf(pass: Pass): Look
+    return if pass.gear then arms[pass.gear] else looks[pass.gives[1]]
+end
+local function gearOf(passId: string): string?
+    for _, pass in passes do
+        if pass.id == passId then
+            return pass.gear
+        end
+    end
+    return nil
+end
+
 -- The shop's own pictures. Like `picture` above: Gemini paints them, and 0 means not uploaded yet, so a plain look stays.
 local art: Art = { header = 138484616183857, vipRibbon = 80973535699867 }
 
 return table.freeze({ art = art, slots = slots, looks = table.freeze(looks), passes = table.freeze(passes),
-    earned = table.freeze(earned), crated = table.freeze(crated), all = table.freeze(all),
+    earned = table.freeze(earned), crated = table.freeze(crated), all = table.freeze(all), lookOf = lookOf, gearOf = gearOf,
 })

@@ -5,7 +5,6 @@ local RoomPlans = require("../src/server/Tower/RoomPlans") :: any
 local RoomMix = require("../src/server/Tower/RoomMix") :: any
 local WholeRooms = require("../src/server/Tower/WholeRooms") :: any
 local KitIndex = require("../src/client/Art/KitIndex") :: any
-local Layout = require("../src/client/Art/FloorLayout") :: any
 
 local count = 0
 local function check(passed: boolean, label: string)
@@ -31,37 +30,24 @@ for floor = 6, 100 do
         check(item.kind ~= "Detail", `{label}: {item.asset} on a phone`)
     end
     local assets = RoomDress.assets(floor)
-    if #assets > 1 then own += 1 end
+    own += if #assets > 0 then 1 else 0
     for _, asset in assets do
         check(KitIndex.find(asset) ~= nil, `{label}: no {asset}`)
     end
     local lights, stairs = 0, 0
 
-    -- Everything that is needed can be loaded.
-    local wanted = RoomDress.pieces(floor)
-    local listed: { [string]: boolean } = {}
-    for _, want in wanted do
-        check(Layout.floors[want.floor].pieces[want.name] ~= nil, `{label}: no {want.floor} {want.name}`)
-        listed[want.floor .. want.name] = true
-    end
     local parts, covered, walls, pillars = 0, {} :: { [string]: number }, 0, 0
     for _, item in placed do
-        parts += #item.pieces
-        if item.asset then
-            seenAssets[item.asset] = true
-            check(table.find(assets, item.asset) ~= nil, `{label}: {item.asset} is not loaded`)
-            for _ in KitIndex.find(item.asset).pieces do parts += 1 end
-        end
+        seenAssets[item.asset] = true
+        check(table.find(assets, item.asset) ~= nil, `{label}: {item.asset} is not loaded`)
+        for _ in KitIndex.find(item.asset).pieces do parts += 1 end
         lights += if item.kind == "Light" then 1 else 0
         stairs += if item.kind == "Stair" then 1 else 0
-        for _, name in item.pieces do
-            check(listed[item.floor .. name], `{label}: {name} is not loaded`)
-        end
         for axis = 1, 3 do
-            check(item.scale[axis] >= 0.3 and item.scale[axis] <= (if item.kind == "Floor" and item.asset then 5.6 else 2.6), `{label}: {item.on} is stretched {item.scale[axis]} times`)
+            check(item.scale[axis] >= 0.3 and item.scale[axis] <= (if item.kind == "Floor" then 5.6 else 2.6), `{label}: {item.on} is stretched {item.scale[axis]} times`)
         end
         if item.kind == "Wall" then
-            local wide = item.scale[1] / (if item.asset then item.scale[2] else 1)
+            local wide = item.scale[1] / item.scale[2]
             check(wide >= 0.4 and wide <= 1.6, `{label}: a wall bay on {item.on} is {item.scale[1]} wide`)
             covered[item.on] = (covered[item.on] or 0) + item.width
             walls += 1
@@ -83,10 +69,15 @@ for floor = 6, 100 do
             check(inward < 0, `{label}: a bay on {item.on} faces out`)
         end
     end
+    local dressed: { [string]: boolean } = {}
+    for _, item in placed do dressed[item.on] = true end
+    for _, solid in plan.solids do
+        check(dressed[solid.name] or string.find(solid.name, "^Landmark") ~= nil, `{label}: {solid.name} is a bare block`)
+    end
     most = math.max(most, parts)
     check(parts <= 420, `{label}: {parts} parts`)
     -- Gemini's kit brings its own lamps and stairs.
-    check(#assets <= 1 or lights >= 6, `{label}: {lights} lamps`)
+    check(lights >= 6, `{label}: {lights} lamps`)
     for _, solid in plan.solids do
         check(not solid.ramp or (stairs > 0 and table.find(RoomDress.hidden(plan.solids), solid.name) ~= nil), `{label}: a bare ramp`)
     end
@@ -96,7 +87,9 @@ end
 local different = 0
 for _ in kits do different += 1 end
 check(different >= 16, `{different} kinds of walls`)
-check(own >= mixed * 0.6 and own < mixed, `Gemini's kits are on {own} of {mixed} floors`)
+-- Joshua, 2027-01-01: "on floor 11 some of the graphics are weird". Every third floor wore pieces of Floors 2 to 5, violet stone in
+-- the forge. Now each has those that were made for its part of the tower.
+check(own == mixed, `Gemini's kits are on {own} of {mixed} floors`)
 -- Everything Gemini made for the rooms is somewhere, the landmarks too.
 for floor = 6, 100 do
     local plan = RoomPlans.of(floor)

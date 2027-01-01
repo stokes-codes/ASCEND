@@ -155,6 +155,7 @@ local shapes: { [string]: Shape } = {
             local turn = math.rad(45 + index * 90)
             add(room, `Post{index}`, math.cos(turn) * 15, 7, math.sin(turn) * 15, 3, 14, 3, "metal", 45)
             adorn(room, math.cos(turn) * 15, 14.6, math.sin(turn) * 15, 1.6, 2, 1.6, "glow", 45)
+            room.decor[#room.decor].torch = true
         end
         return room
     end },

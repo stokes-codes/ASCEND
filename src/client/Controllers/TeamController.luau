@@ -6,7 +6,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Admin = require(script.Parent.Admin)
 local Limitless = require(script.Parent.Limitless)
+local SkipAhead = require(script.Parent.SkipAhead)
 local Store = require(script.Parent.Store)
 local Team = require(script.Parent.Team)
 local BayStep = require(script.Parent.Parent.Effects.BayStep)
@@ -40,6 +42,8 @@ local function new()
     local spots = BayStep.new()
     local store: Store.Handle? = nil
     local limitless: Limitless.Handle? = nil
+    local admin: Admin.Handle? = nil
+    local skip: SkipAhead.Handle? = nil
     local mayGather = false
     local run: TeamPanel.Run? = nil
     local revisions: { [string]: number } = {}
@@ -212,6 +216,14 @@ local function new()
         end
 
         local current = run
+        if admin and skip then
+            local hud = player.PlayerGui:FindFirstChild(HUD)
+            local isClimbing = current ~= nil and current.floor > 0 and player:GetAttribute("RunId") == current.runId
+                and (current.phase == "Combat" or current.phase == "Boss" or current.phase == "Cleared")
+            local hasRoom = isClimbing and not isShopping and hud ~= nil and hud:IsA("ScreenGui") and hud.Enabled
+            admin.refresh(if hasRoom then (current :: TeamPanel.Run).floor else nil)
+            skip.refresh(hasRoom and (current :: TeamPanel.Run).phase ~= "Cleared")
+        end
         local mates = Team.mates()
         local rows: { TeamPanel.Mate } = {}
         local standing = 0
@@ -282,6 +294,8 @@ local function new()
             SafeGlow.start()
             local playerGui = player:WaitForChild("PlayerGui")
             store = Store.start(playerGui)
+            admin = Admin.start(playerGui)
+            skip = SkipAhead.start(playerGui)
             travel = TravelScreen.new(playerGui)
             limitless = Limitless.start(playerGui, {
                 again = function()

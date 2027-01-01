@@ -10,6 +10,7 @@ local VENOM = { glow = { 176, 255, 64 }, trim = { 60, 74, 48 }, tint = { 200, 25
 local BLOOD = { glow = { 255, 44, 60 }, trim = { 132, 40, 50 }, tint = { 255, 130, 130 } }
 local STARLIT = { glow = { 130, 240, 255 }, trim = { 226, 232, 250 }, tint = { 190, 210, 255 } }
 local VOIDLIGHT = { glow = { 255, 96, 214 }, trim = { 34, 26, 48 }, tint = { 130, 100, 170 } }
+local ECLIPSE = { glow = { 236, 220, 255 }, trim = { 222, 220, 232 }, tint = { 96, 93, 102 } }
 
 local function finish(of: string, colors: { glow: { number }, trim: { number }, tint: { number } }): Finish
     return { of = of, glow = colors.glow, trim = colors.trim, tint = colors.tint }
@@ -20,6 +21,9 @@ local finishes: { [string]: Finish } = {
     plain_sword = {
         of = "royal_broadsword", glow = { 92, 88, 84 }, trim = { 120, 110, 98 }, tint = { 176, 164, 150 }, isPlain = true, size = 0.8,
     },
+    -- The sword and the armor for Robux.
+    eclipse_blade = finish("keystone_blade", ECLIPSE),
+    eclipse_plate = finish("uncrowned_champion", ECLIPSE),
     crate_moss_cape = finish("cape_cinder_tatter", MOSS),
     crate_moss_halo = finish("halo_smelter_ring", MOSS),
     crate_moss_sword = finish("skin_sword_bellows_falchion", MOSS),
