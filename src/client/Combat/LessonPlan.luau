@@ -38,6 +38,8 @@ export type Plan = {
     learned: { [string]: boolean },
     strikes: number,
     tries: { [string]: number },
+    -- How often the attacker died before its blow. The next one teaches what was seen least.
+    cut: { [string]: number },
     attack: { sourceId: string, lesson: string, startedAt: number, landsAt: number, hasLanded: boolean }?,
     isBlocking: boolean,
 }
@@ -54,7 +56,7 @@ local CALM_DODGE = "Dodge to get out of the way of an attack"
 local WALK = { keyboard = "W A S D", gamepad = "LEFT STICK", touch = "DRAG LEFT" }
 
 local function new(isShort: boolean?): Plan
-    return { isShort = isShort == true, learned = {}, strikes = 0, tries = {}, attack = nil, isBlocking = false }
+    return { isShort = isShort == true, learned = {}, strikes = 0, tries = {}, cut = {}, attack = nil, isBlocking = false }
 end
 
 -- The plan for the other mode. Nobody is taught the same twice, but a dodge in time is more than knowing the key.
@@ -94,14 +96,17 @@ local function noteTell(plan: Plan, tell: Tell, now: number)
     if plan.isShort or plan.attack or not ATTACKS[tell.tellId] or tell.duration < READABLE or tell.startedAt + tell.duration <= now then
         return
     end
+    local lesson: string? = nil
     for _, id in DEFENCES do
-        if not plan.learned[id] then
-            plan.attack = {
-                sourceId = tell.sourceId, lesson = id, startedAt = tell.startedAt, landsAt = tell.startedAt + tell.duration,
-                hasLanded = false,
-            }
-            return
+        if not plan.learned[id] and (not lesson or (plan.cut[id] or 0) < (plan.cut[lesson] or 0)) then
+            lesson = id
         end
+    end
+    if lesson then
+        plan.attack = {
+            sourceId = tell.sourceId, lesson = lesson, startedAt = tell.startedAt, landsAt = tell.startedAt + tell.duration,
+            hasLanded = false,
+        }
     end
 end
 
@@ -109,6 +114,9 @@ end
 local function noteAlive(plan: Plan, alive: { [string]: boolean })
     local attack = plan.attack
     if attack and not alive[attack.sourceId] then
+        if not attack.hasLanded then
+            plan.cut[attack.lesson] = (plan.cut[attack.lesson] or 0) + 1
+        end
         plan.attack = nil
     end
 end
