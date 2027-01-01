@@ -12,7 +12,6 @@ local Workspace = game:GetService("Workspace")
 
 local CutsceneOverlay = require(script.Parent.Parent.UI.CutsceneOverlay)
 local CutsceneShots = require(script.Parent.Parent.Effects.CutsceneShots)
-local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 local KeeperWalk = require(script.Parent.Parent.Effects.KeeperWalk)
 local PowerRoll = require(script.Parent.Parent.Effects.PowerRoll)
 local RollMotion = require(script.Parent.Parent.Effects.RollMotion)
@@ -35,9 +34,6 @@ local BOSS, BOSS_FLOOR = "HollowSentinel", 5
 local LATEST = 1
 -- How long a newcomer looks at a dark screen while the Sanctuary and its Keeper load.
 local OPENING_SECONDS = 6
--- How long the name of the game covers the lobby while its lights and models load.
-local CURTAIN_SECONDS, CURTAIN_LIFT, CURTAIN_LATEST = 8.5, 0.6, 14
-local CURTAIN_ORDER = 120
 local ASK_SECONDS, ASK_TIMES = 2.2, 6
 -- Joshua, 2026-12-29: "make rolls always give you flame (for now)". The server decides whether it accepts it.
 local ROLLED = "Flame"
@@ -345,42 +341,6 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         sheet.Parent = gui
         gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
         return gui, sheet
-    end
-
-    -- Once, when somebody joins. The first frames of a room are dark, because its lights come in last.
-    local function openCurtain()
-        local gui, sheet = makeSheet(NIGHT)
-        gui.Name, gui.DisplayOrder = "ASCENDCurtain", CURTAIN_ORDER
-        -- Nothing behind it can be pressed.
-        sheet.Active = true
-        local words: { TextLabel } = {}
-        for index, text in { "Ascend", "The Forsaken Tower" } do
-            local word = Instance.new("TextLabel")
-            word.BackgroundTransparency, word.Text = 1, text
-            Theme.styleLabel(word, if index == 1 then 64 else 20, if index == 1 then "ivory" else "silver", index == 1)
-            word.TextXAlignment = Enum.TextXAlignment.Center
-            word.AnchorPoint = Vector2.new(0.5, 0.5)
-            word.Position = UDim2.new(0.5, 0, 0.5, if index == 1 then -20 else 34)
-            word.Size = UDim2.new(1, -32, 0, if index == 1 then 80 else 28)
-            word.Parent = sheet
-            table.insert(words, word)
-        end
-        local began, seen = os.clock(), nil :: number?
-        while os.clock() < began + CURTAIN_LATEST and (seen == nil or os.clock() < seen + CURTAIN_SECONDS) do
-            local _, root = getBody()
-            seen = seen or (if root then os.clock() else nil)
-            task.wait()
-        end
-        local lifts = os.clock()
-        while os.clock() < lifts + CURTAIN_LIFT do
-            local share = (os.clock() - lifts) / CURTAIN_LIFT
-            sheet.BackgroundTransparency = share
-            for _, word in words do
-                word.TextTransparency = share
-            end
-            task.wait()
-        end
-        gui:Destroy()
     end
 
     local function choosePower(power: string)
@@ -706,7 +666,6 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             listen("RunChanged", onRun)
             listen("StateChanged", onState)
             Players.LocalPlayer:GetAttributeChangedSignal("Room"):Connect(openHall)
-            task.spawn(openCurtain)
             task.spawn(askForState)
         end,
     }
