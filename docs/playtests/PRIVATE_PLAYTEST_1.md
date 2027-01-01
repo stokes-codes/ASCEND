@@ -1,18 +1,30 @@
 # Private playtest 1: checklist and feedback form
 
-Status: draft by Claude (G01), 2026-12-31. Ordered by Joshua (issue 7, comment 8260474187, confirmed in chat).
+Status: draft by Claude (G01), 2026-12-31, brought up to date 2027-01-01. Ordered by Joshua (issue 7, comment 8260474187, confirmed in chat).
 Nothing here invites anybody or makes anything public. Joshua decides who tests, when and with which copy.
 
 ## Before anybody is invited
 
-| Needed | Who | State on 2026-12-31 |
+| Needed | Who | State on 2027-01-01 |
 |---|---|---|
-| Models of the Cliffside Bastion and `lobby_collisions.json` | Interim Art Director | Open |
-| Joshua has seen pictures of the lobby and said yes to the upload | Joshua | Open, needs the models |
-| New lobby switched on (`OPEN` in `src/shared/Bastion.luau`) and walked through once more | Claude (G01) | Ready, waits for the two rows above |
-| Private Roblox place, for a test with several people | Joshua | Open. A file for Studio works for one person |
-| Shop: buying is off | Claude (G01) | Done. Every product ID is 0 |
+| New lobby with its models, switched on | Claude (G01) | Done, on `main` since 2027-01-01 |
+| Newest work merged: armor and swords that matter, skips, boss fights, Cinderlock's farewell | Joshua | Open: PR 217, 218, 219 and the one after them, in this order. The test file below has them already |
+| A copy that also runs outside Studio | Claude (G01) | Built: `ASCEND-Private-Playtest-1.rbxl`. Starts in Studio; not yet tried on a Roblox server |
+| Private Roblox place | Joshua | Open, see "Make the place" |
+| Buying is off | Claude (G01) | Done. Every product ID is 0 |
 | Saving | Spencer's Astra | Not in this test. See "Tell the testers" |
+| Sounds | Spencer's Grok | Only the first set. The new mixes wait for the question of who owns them |
+
+### Make the place
+
+Only Joshua does this, and only when they want to. About five minutes.
+
+1. Open the test file in Studio. File, Publish to Roblox As, Create new experience. Name it, and choose **yourself** as the
+   creator, not a group: the models and pictures belong to your account and another owner cannot load them.
+2. In the Creator Hub, leave the experience **Private**. Then nobody gets in but you and those you let in by name.
+3. Server size 4. Leave every product and pass empty.
+4. Join once by yourself from the Roblox app, not from Studio: lobby, gate, altar, Floor 1. Tell Claude what you see.
+5. Only after that, add the testers by name.
 
 ## Tell the testers
 
@@ -55,19 +67,22 @@ Mark each line: works / does not work / did not try.
 10. You clear Floor 1. You always know why you were hit.
 11. You reach Floor 5 or fall trying. Write down the floor.
 12. After a fall you know what to do next.
+13. Floor 5: you see the boss enter, and you understand what it asks of you when it cannot be hurt.
+14. You fall at a boss and come back at that boss, not at Floor 1.
+15. Better armor and a better sword make a clear difference.
 
 **Limitless**
-13. The first waves are easy, and it gets harder step by step. Write down the wave where it got hard.
-14. In the break between waves you can buy something, and the fight goes on afterwards.
+16. The first waves are easy, and it gets harder step by step. Write down the wave where it got hard.
+17. In the break between waves you can buy something, and the fight goes on afterwards.
 
 **With a second person (private place only)**
-15. Both of you arrive in the same room and fight the same enemies.
-16. One of you falls. The other can go on, and it gets fair for one person.
-17. You see each other's armor, sword and looks.
-18. You see each other attack, dodge and block.
+18. Both of you arrive in the same room and fight the same enemies.
+19. One of you falls. The other can go on, and it gets fair for one person.
+20. You see each other's armor, sword and looks.
+21. You see each other attack, dodge and block.
 
 **Devices** (each one you have)
-19. Keyboard and mouse. 20. Controller, all menus without a mouse. 21. Phone, all buttons can be reached and no text is cut off.
+22. Keyboard and mouse. 23. Controller, all menus without a mouse. 24. Phone, all buttons can be reached and no text is cut off.
 
 ## Feedback form (copy, fill in, send to Joshua)
 
