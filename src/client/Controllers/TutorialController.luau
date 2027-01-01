@@ -23,7 +23,8 @@ local REMOTE_TIMEOUT = 10
 local GUI, TINT = "ASCENDTutorial", "ASCENDLesson"
 local CARD = Vector2.new(430, 80)
 local PRAISE_SECONDS, END_SECONDS = 0.8, 3
-local SKILL_MANA = 22
+-- A hit this long after the own swing was accepted can be its work. Everybody in a team gets the health of the same enemies.
+local SWING_COUNTS = 0.9
 local TINT_SECONDS = 0.25
 
 local SKIP_KEY = Enum.KeyCode.DPadDown
@@ -147,7 +148,10 @@ local function new()
     local card: Card? = nil
     local profile: { level: number, xp: number }? = nil
     local mana, skillReadyAt = 0, 0
-    local skillName: string? = nil
+    -- Of the player's own first attack.
+    local skillName: string?, skillMana = nil :: string?, 0
+    -- The server's own number for a swing, and when it was heard of. Empty once it counted.
+    local swing: number?, swungAt: number? = nil :: number?, nil :: number?
     local alive: { [string]: boolean } = {}
     -- `over` lasts for the visit: whoever skipped the hints does not get them again. A plan that is done stays done.
     local running, over = false, false
@@ -256,7 +260,7 @@ local function new()
             shown.gui.Enabled = false
             return
         end
-        local hint = LessonPlan.hint(plan, Workspace:GetServerTimeNow(), distance, mana >= SKILL_MANA and now >= skillReadyAt)
+        local hint = LessonPlan.hint(plan, Workspace:GetServerTimeNow(), distance, mana >= skillMana and now >= skillReadyAt)
         local known = 0
         for _ in plan.learned do
             known += 1
@@ -328,6 +332,11 @@ local function new()
         mana = update.mana
         local first = Skills.get(update.powerId, "Skill1")
         skillName = if first then first.name else nil
+        skillMana = if first then first.mana else 0
+        local swingEnds = tonumber((update.cooldownEndsAt or {}).Basic)
+        if swingEnds and (not swing or swingEnds > swing) then
+            swing, swungAt = swingEnds, os.clock()
+        end
         local readyAt = tonumber((update.cooldownEndsAt or {}).Skill1)
         local left = if readyAt then readyAt - Workspace:GetServerTimeNow() else 0
         skillReadyAt = os.clock() + math.max(left, 0)
@@ -359,7 +368,12 @@ local function new()
         if update.phase == "Combat" and (FirstRun.isLearning(profile, update.floor) or isShort and FirstRun.isNew(profile)) then
             begin(isShort)
             LessonPlan.noteAlive(plan, alive)
-            LessonPlan.noteHits(plan, #hits)
+            if #hits > 0 and swungAt then
+                if os.clock() - swungAt < SWING_COUNTS then
+                    LessonPlan.noteHits(plan, 1)
+                end
+                swungAt = nil
+            end
         elseif running then
             stop()
         end
