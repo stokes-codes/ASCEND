@@ -3,6 +3,7 @@
 -- Does not send remotes, change combat timing, or decide hits, tells or rewards.
 -- Volume and mute APIs are ready for U01 to surface later.
 
+local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,12 +11,14 @@ local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 
 local Cues = require(script.Parent.Parent.Audio.Cues)
+local Layers = require(script.Parent.Parent.Audio.Layers)
 local Router = require(script.Parent.Parent.Audio.Router)
 local Team = require(script.Parent.Team)
 
 local REMOTE_TIMEOUT = 60
 local GUI_PREFIX = "ASCEND"
 local FOLDER_NAME = "ASCENDAudio"
+local FETCH_AT_ONCE = 10
 local SKIP_BUTTONS: { [string]: boolean } = {
 	Shade = true,
 	SettingsShade = true,
@@ -46,6 +49,20 @@ type Voice = {
 	generation: number,
 }
 
+-- One cue played as several store sounds. It ends by the clock: a layer that did not load is left out.
+type Part = { sound: Sound, layer: Layers.Layer, begun: boolean }
+type Mix = {
+	cueId: string,
+	bus: Cues.Bus,
+	family: string,
+	generation: number,
+	startedAt: number,
+	span: number,
+	-- The same small pitch change for every layer, or they would drift apart.
+	shift: number,
+	parts: { Part },
+}
+
 local AudioController = {}
 
 function AudioController.new(): Controller
@@ -53,6 +70,12 @@ function AudioController.new(): Controller
 	local folder: Folder? = nil
 	local voices: { Voice } = {}
 	local idle: { [string]: { Sound } } = {}
+	local mixes: { Mix } = {}
+	-- Fetched store sounds that wait for their next use. They outlive a respawn.
+	local clips: { [string]: { Sound } } = {}
+	local ready: { [string]: boolean } = {}
+	-- The further layers of a looped bed, beside its first one in ambientSounds.
+	local bedLayers: { [string]: { { sound: Sound, gain: number } } } = {}
 	local ambientSounds: { [string]: Sound } = {}
 	local connections: { RBXScriptConnection } = {}
 	-- With their listeners. A button that is destroyed takes them along.
@@ -99,17 +122,149 @@ function AudioController.new(): Controller
 		table.clear(idle)
 	end
 
+	local function takeClip(assetId: string): Sound
+		local bucket = clips[assetId]
+		if bucket ~= nil and #bucket > 0 then
+			return table.remove(bucket) :: Sound
+		end
+		local sound = Instance.new("Sound")
+		sound.Name = "Layer"
+		sound.SoundId = assetId
+		sound.Volume = 0
+		sound.Parent = getFolder()
+		return sound
+	end
+
+	local function keepClip(sound: Sound)
+		local bucket = clips[sound.SoundId]
+		if bucket == nil then
+			bucket = {}
+			clips[sound.SoundId] = bucket
+		end
+		table.insert(bucket, sound)
+	end
+
+	local function endMix(mix: Mix)
+		for _, entry in mix.parts do
+			local sound = entry.sound
+			pcall(function()
+				sound:Stop()
+			end)
+			sound.Volume = 0
+			keepClip(sound)
+		end
+	end
+
+	local function stopMixes()
+		for _, mix in mixes do
+			endMix(mix)
+		end
+		table.clear(mixes)
+	end
+
+	-- Starts each layer in its turn and moves its level. Once per frame, and at once for a new mix.
+	local function stepMix(mix: Mix, now: number)
+		local since = now - mix.startedAt
+		local volume = Router.busVolume(state, mix.bus)
+		for _, entry in mix.parts do
+			local layer, sound = entry.layer, entry.sound
+			if not entry.begun and since >= layer.delay then
+				entry.begun = true
+				if sound.IsLoaded or ready[layer.assetId] then
+					sound.PlaybackSpeed = layer.speed * mix.shift
+					sound.TimePosition = layer.from
+					pcall(function()
+						sound:Play()
+					end)
+				end
+			end
+			sound.Volume = volume * layer.gain * Layers.level(layer, since)
+		end
+	end
+
+	local function stepMixes()
+		local now = os.clock()
+		for index = #mixes, 1, -1 do
+			local mix = mixes[index]
+			if now - mix.startedAt >= mix.span then
+				table.remove(mixes, index)
+				endMix(mix)
+				Router.route(state, { kind = "VoiceEnded", cueId = mix.cueId, family = mix.family, generation = mix.generation }, now)
+			else
+				stepMix(mix, now)
+			end
+		end
+	end
+
+	local function playMix(play: Router.Play, layers: { Layers.Layer })
+		local unit = if play.pitchJitter > 0 then (math.random() * 2 - 1) else 0
+		local cue = Cues.get(play.cueId)
+		local mix: Mix = {
+			cueId = play.cueId,
+			bus = play.bus,
+			family = play.family,
+			generation = play.generation,
+			startedAt = os.clock(),
+			span = Layers.span(play.cueId),
+			shift = if cue then Cues.playbackRate(cue, unit) / Cues.playbackRate(cue, 0) else 1,
+			parts = {},
+		}
+		for _, layer in layers do
+			table.insert(mix.parts, { sound = takeClip(layer.assetId), layer = layer, begun = false })
+		end
+		table.insert(mixes, mix)
+		stepMix(mix, mix.startedAt)
+	end
+
+	-- A sound that is fetched when it is needed comes too late, so all of them are fetched behind the loading screen.
+	local function fetchClips()
+		task.spawn(function()
+			local wanted = Layers.clips()
+			for first = 1, #wanted, FETCH_AT_ONCE do
+				local batch: { Sound } = {}
+				for index = first, math.min(first + FETCH_AT_ONCE - 1, #wanted) do
+					table.insert(batch, takeClip(wanted[index]))
+				end
+				pcall(function()
+					ContentProvider:PreloadAsync(batch)
+				end)
+				if closed then
+					for _, sound in batch do
+						destroySound(sound)
+					end
+					return
+				end
+				for _, sound in batch do
+					ready[sound.SoundId] = sound.IsLoaded
+					keepClip(sound)
+				end
+			end
+		end)
+	end
+
 	local function stopAmbient()
 		for _, sound in ambientSounds do
 			destroySound(sound)
 		end
+		for _, layers in bedLayers do
+			for _, entry in layers do
+				destroySound(entry.sound)
+			end
+		end
+		table.clear(bedLayers)
 		table.clear(ambientSounds)
 		fade = nil
 	end
 
-	local function cleanupInstances()
+	local function cleanupInstances(forGood: boolean)
 		stopVoices()
+		stopMixes()
 		stopAmbient()
+		if not forGood then
+			return
+		end
+		table.clear(clips)
+		table.clear(ready)
 		local current = folder
 		folder = nil
 		if current then
@@ -117,21 +272,49 @@ function AudioController.new(): Controller
 		end
 	end
 
+	local function furtherLayers(cueId: string): { { sound: Sound, gain: number } }
+		local layers = bedLayers[cueId]
+		if layers ~= nil then
+			return layers
+		end
+		return {}
+	end
+
+	-- weight: 0 to 1, how far a bed is faded in.
+	local function setBedVolume(cueId: string, sound: Sound, weight: number)
+		local layers = Layers.get(cueId)
+		local cue = Cues.get(cueId)
+		if layers == nil or cue == nil then
+			sound.Volume = Router.effectiveVolume(state, cueId) * weight
+			return
+		end
+		local volume = Router.busVolume(state, cue.bus) * weight
+		sound.Volume = volume * layers[1].gain
+		for _, entry in furtherLayers(cueId) do
+			entry.sound.Volume = volume * entry.gain
+		end
+	end
+
+	local function playBed(cueId: string, sound: Sound)
+		pcall(function()
+			sound:Play()
+			for _, entry in furtherLayers(cueId) do
+				entry.sound:Play()
+			end
+		end)
+	end
+
 	local function applyVolumes()
-		local snap = Router.snapshotVolumes(state)
 		for _, voice in voices do
 			local cue = Cues.get(voice.cueId)
 			if cue then
 				voice.sound.Volume = Router.effectiveVolume(state, voice.cueId)
 			end
 		end
-		for cueId, sound in ambientSounds do
-			sound.Volume = Router.effectiveVolume(state, cueId)
-		end
-		-- Keep master mute silent even if a bed is mid-crossfade.
-		if snap.mute.master or snap.mute.ambience or snap.volumes.master <= 0 or snap.volumes.ambience <= 0 then
-			for _, sound in ambientSounds do
-				sound.Volume = 0
+		-- A crossfade sets its own two beds every frame, muted or not.
+		if fade == nil then
+			for cueId, sound in ambientSounds do
+				setBedVolume(cueId, sound, 1)
 			end
 		end
 	end
@@ -165,6 +348,11 @@ function AudioController.new(): Controller
 	local function playCue(play: Router.Play)
 		if closed or not Cues.assetPlayable(play.assetId) then
 			Router.route(state, { kind = "LoadFailed", cueId = play.cueId, family = play.family }, os.clock())
+			return
+		end
+		local layers = Layers.get(play.cueId)
+		if layers ~= nil then
+			playMix(play, layers)
 			return
 		end
 		local sound = takeSound(play.cueId)
@@ -238,6 +426,24 @@ function AudioController.new(): Controller
 		end
 		sound.Parent = getFolder()
 		ambientSounds[cueId] = sound
+		local layers = Layers.get(cueId)
+		if layers ~= nil then
+			sound.SoundId = layers[1].assetId
+			sound.PlaybackSpeed = layers[1].speed
+			local further = {}
+			for index = 2, #layers do
+				local layer = layers[index]
+				local other = Instance.new("Sound")
+				other.Name = cueId
+				other.Looped = true
+				other.Volume = 0
+				other.SoundId = layer.assetId
+				other.PlaybackSpeed = layer.speed
+				other.Parent = getFolder()
+				table.insert(further, { sound = other, gain = layer.gain })
+			end
+			bedLayers[cueId] = further
+		end
 		return sound
 	end
 
@@ -255,9 +461,7 @@ function AudioController.new(): Controller
 		if nextCue == previous then
 			local sound = if nextCue then ensureAmbient(nextCue) else nil
 			if sound and Cues.assetPlayable(sound.SoundId) and not sound.IsPlaying then
-				pcall(function()
-					sound:Play()
-				end)
+				playBed(nextCue :: string, sound)
 			end
 			applyVolumes()
 			return
@@ -268,9 +472,7 @@ function AudioController.new(): Controller
 		fade = { fromId = previous, toId = nextCue, startedAt = os.clock() }
 		local incoming = if nextCue then ambientSounds[nextCue] else nil
 		if incoming and Cues.assetPlayable(incoming.SoundId) and not incoming.IsPlaying then
-			pcall(function()
-				incoming:Play()
-			end)
+			playBed(nextCue :: string, incoming)
 		end
 	end
 
@@ -284,17 +486,20 @@ function AudioController.new(): Controller
 		local fromSound = if current.fromId then ambientSounds[current.fromId] else nil
 		local toSound = if current.toId then ambientSounds[current.toId] else nil
 		if fromSound then
-			fromSound.Volume = Router.effectiveVolume(state, current.fromId :: string) * fromWeight
+			setBedVolume(current.fromId :: string, fromSound, fromWeight)
 		end
 		if toSound then
-			toSound.Volume = Router.effectiveVolume(state, current.toId :: string) * toWeight
+			setBedVolume(current.toId :: string, toSound, toWeight)
 		end
 		if toWeight >= 1 then
 			if fromSound then
 				pcall(function()
 					fromSound:Stop()
+					for _, entry in furtherLayers(current.fromId :: string) do
+						entry.sound:Stop()
+					end
 				end)
-				fromSound.Volume = 0
+				setBedVolume(current.fromId :: string, fromSound, 0)
 			end
 			fade = nil
 		end
@@ -309,7 +514,7 @@ function AudioController.new(): Controller
 		end
 		local result = Router.route(state, event, os.clock())
 		if result.cleanup then
-			cleanupInstances()
+			cleanupInstances(state.closed)
 			if state.closed then
 				closed = true
 				return
@@ -480,6 +685,8 @@ function AudioController.new(): Controller
 			end
 		end))
 		track(RunService.Heartbeat:Connect(stepFade))
+		track(RunService.Heartbeat:Connect(stepMixes))
+		fetchClips()
 		startAmbient(state.ambient)
 	end
 
@@ -535,7 +742,7 @@ function AudioController.new(): Controller
 				end
 			end
 			table.clear(boundButtons)
-			cleanupInstances()
+			cleanupInstances(true)
 			closed = true
 		end,
 	}

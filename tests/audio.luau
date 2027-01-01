@@ -3,6 +3,7 @@
 -- No Roblox Instances. Live playback still needs Studio.
 local Cues = require("../src/client/Audio/Cues") :: any
 local Licenses = require("../src/client/Audio/Licenses") :: any
+local Layers = require("../src/client/Audio/Layers") :: any
 local Pool = require("../src/client/Audio/Pool") :: any
 local Router = require("../src/client/Audio/Router") :: any
 local Skills = require("../src/shared/Skills") :: any
@@ -627,6 +628,100 @@ test("Round 2 metadata cues are present in the table", function()
 	for _, id in needed do
 		check(Cues.get(id) ~= nil, "missing Round 2 cue " .. id)
 	end
+end)
+
+-- Layered sounds: several store sounds played together instead of one uploaded mix.
+test("every mix names a cue, and every cue of Round 2 has a mix", function()
+	for _, id in Layers.ids() do
+		check(Cues.get(id) ~= nil, id .. " is a mix without a cue")
+	end
+	for _, id in Cues.ids() do
+		local cue = Cues.get(id)
+		if string.find(cue.note, "Interim", 1, true) ~= nil then
+			check(Layers.get(id) ~= nil, id .. " still plays one plain stand-in")
+		end
+	end
+end)
+
+test("a mix is made of store sounds only, each inside its own length and at a sane level", function()
+	for _, id in Layers.ids() do
+		local mix = Layers.get(id)
+		check(#mix >= 1 and #mix <= 4, id .. " has " .. #mix .. " layers")
+		local looped = Cues.get(id).looped
+		for index, layer in mix do
+			local name = id .. " layer " .. index
+			check(string.match(layer.assetId, "^rbxassetid://%d+$") ~= nil, name .. " is no store sound")
+			check(layer.gain > 0 and layer.gain <= Layers.GAIN_MAX, name .. " gain " .. layer.gain)
+			check(layer.speed >= 0.5 and layer.speed <= 1.5, name .. " speed " .. layer.speed)
+			check(layer.delay >= 0 and layer.from >= 0, name .. " starts before the cue")
+			if not looped then
+				check(layer.length > 0 and layer.from + layer.length * layer.speed <= layer.seconds + 0.01, name .. " runs past the end of its sound")
+				check(layer.fadeIn + layer.fadeOut <= layer.length + 0.001, name .. " fades longer than it plays")
+			end
+		end
+	end
+end)
+
+test("what the player does is heard at once, and the burst lands on the hit", function()
+	for _, id in { "FlameCinderSweep", "FrostBolt", "LightningVoltDash", "HitImpact", "ParryClang", "DodgeWhoosh", "UiClick" } do
+		local first = math.huge
+		for _, layer in Layers.get(id) do
+			first = math.min(first, layer.delay)
+		end
+		check(first <= 0.03, id .. " is silent at first: " .. first)
+	end
+	-- Skills.luau: the fire of the ring breaks out after 0.42 s, the verdict falls after 1 s.
+	local bursts: { [string]: number } = { FlamePyreRing = 0.42, FlameAshenVerdict = 1, FrostStillheart = 0.51 }
+	for id, windup in bursts do
+		local nearest = math.huge
+		for _, layer in Layers.get(id) do
+			nearest = math.min(nearest, math.abs(layer.delay + layer.toPeak - windup))
+		end
+		check(nearest < 0.06, id .. " bursts " .. nearest .. " s beside the hit")
+	end
+end)
+
+test("a layer rises, holds, fades and is silent outside its time", function()
+	local layer = { delay = 0.5, length = 1, fadeIn = 0.2, fadeOut = 0.4 }
+	equal(Layers.level(layer, 0.49), 0)
+	check(math.abs(Layers.level(layer, 0.6) - 0.5) < 0.001, "halfway up")
+	equal(Layers.level(layer, 0.9), 1)
+	check(math.abs(Layers.level(layer, 1.3) - 0.5) < 0.001, "halfway down")
+	equal(Layers.level(layer, 1.5), 0)
+	equal(Layers.level({ delay = 0, length = 1, fadeIn = 0, fadeOut = 0 }, 0), 1)
+end)
+
+test("the span of a mix covers its last layer", function()
+	for _, id in Layers.ids() do
+		local span = Layers.span(id)
+		for _, layer in Layers.get(id) do
+			check(span >= layer.delay + layer.length - 0.001, id .. " is cut short")
+		end
+		if not Cues.get(id).looped then
+			check(span <= 5, id .. " lasts " .. span .. " s")
+		end
+	end
+	equal(Layers.get("UiHover"), nil)
+	equal(Layers.span("UiHover"), 0)
+end)
+
+test("the sounds to fetch early are listed once each, the player's own first", function()
+	local seen = {}
+	local clips = Layers.clips()
+	for _, assetId in clips do
+		check(not seen[assetId], assetId .. " twice")
+		seen[assetId] = true
+	end
+	for _, id in Layers.ids() do
+		for _, layer in Layers.get(id) do
+			check(seen[layer.assetId], id .. " uses a sound nobody fetches")
+		end
+	end
+	local early = false
+	for index = 1, 12 do
+		early = early or clips[index] == Layers.get("HitImpact")[1].assetId
+	end
+	check(early, "the hit is not among the first")
 end)
 
 if #failures > 0 then
