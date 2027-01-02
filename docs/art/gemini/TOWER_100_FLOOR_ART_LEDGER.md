@@ -190,4 +190,6 @@
 
 | **14** | **#228** | `feature/gemini-art14-ascend-cutscene-pieces` (`5ce7744`, from `a9221ca`) | **ART-14: Final Ascend Cutscene Hero Pieces** (6 `bpy` sculpted `EndingStage.luau` replacements: crown, stairwell, light tread, threshold arch, uniform dawn tower, keeper lantern; 9 `512×512` PBR maps w/ `ct=0` grayscale roughness; `1920×1080` sheet) | `VISUAL + OFFLINE-PASS` (`validate_art14_ascend_pieces.py`) | **NOT YET RUN** in Blender/Studio; awaits Joshua accept/decline (`EndingStage.luau` untouched) |
 
+| **13B** | **#229** | `feature/gemini-art13b-storm-belfry-arena` (`38be413`, from `a9221ca`) | **ART-13B: Storm-Belfry Summit 3D Limitless Arena (Concept 2)** (6 `bpy` closed-shell pieces: floor `maxZ=0`, closed parapet `H=3.5`, 8× gateways `>=7.4×11.6`, north bell arch, below drum, `HighOnly` far spires `r>=72`; 9 `512×512` PBR maps w/ `ct=0` grayscale roughness & cool floor) | `VISUAL + OFFLINE-PASS` (`validate_art13b_storm_belfry.py`) | **CONCEPT 2 PICKED & APPROVED** — NOT YET RUN in Blender/Studio; `#227`/`#213`/`#228` also approved to develop |
+
 *Note:* Claude merged `#214`–`#223` + `#225` into `main @ a9221ca` and paused with `#224` open (`#8294826326`). Frozen/uploaded assets (`#183`–`#194`, `#197`, `#198`–`#201`, `#210`, `#215`, `#220`) and `#224` remain untouched.
