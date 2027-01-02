@@ -10,7 +10,8 @@
       "tintHex": "#3AC89B",
       "icon": "icons/boon_passive_healing.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+4 HP / 2S ON NEXT FLOOR"
+      "provisionalEffect": "+4 HP / 2S ON NEXT FLOOR",
+      "artStatus": "V2_OIL_AND_INK_PAINTED"
     },
     {
       "id": "boon_vampiric_edge",
@@ -19,7 +20,8 @@
       "tintHex": "#E04A7A",
       "icon": "icons/boon_vampiric_edge.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+3 HP PER MELEE HIT"
+      "provisionalEffect": "+3 HP PER MELEE HIT",
+      "artStatus": "V2_OIL_AND_INK_PAINTED"
     },
     {
       "id": "boon_iron_aegis",
@@ -28,7 +30,8 @@
       "tintHex": "#6EA8E8",
       "icon": "icons/boon_iron_aegis.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "-20% DAMAGE TAKEN"
+      "provisionalEffect": "-20% DAMAGE TAKEN",
+      "artStatus": "PENDING_QUOTA_RESET"
     },
     {
       "id": "boon_parry_fortress",
@@ -37,7 +40,8 @@
       "tintHex": "#78CEFF",
       "icon": "icons/boon_parry_fortress.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+40% PARRY STAGGER"
+      "provisionalEffect": "+40% PARRY STAGGER",
+      "artStatus": "V2_OIL_AND_INK_PAINTED"
     },
     {
       "id": "boon_blade_fury",
@@ -46,7 +50,8 @@
       "tintHex": "#E85A3A",
       "icon": "icons/boon_blade_fury.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+18% SWORD DAMAGE"
+      "provisionalEffect": "+18% SWORD DAMAGE",
+      "artStatus": "V2_OIL_AND_INK_PAINTED"
     },
     {
       "id": "boon_heavy_cleave",
@@ -55,7 +60,8 @@
       "tintHex": "#E85A3A",
       "icon": "icons/boon_heavy_cleave.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+30% HEAVY ATTACK DMG"
+      "provisionalEffect": "+30% HEAVY ATTACK DMG",
+      "artStatus": "PENDING_QUOTA_RESET"
     },
     {
       "id": "boon_swift_step",
@@ -64,7 +70,8 @@
       "tintHex": "#5AD6C4",
       "icon": "icons/boon_swift_step.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+18% DODGE DISTANCE"
+      "provisionalEffect": "+18% DODGE DISTANCE",
+      "artStatus": "PENDING_QUOTA_RESET"
     },
     {
       "id": "boon_arcane_flow",
@@ -73,7 +80,8 @@
       "tintHex": "#A45BFF",
       "icon": "icons/boon_arcane_flow.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+35% MANA REGEN"
+      "provisionalEffect": "+35% MANA REGEN",
+      "artStatus": "PENDING_QUOTA_RESET"
     },
     {
       "id": "boon_skill_haste",
@@ -82,7 +90,8 @@
       "tintHex": "#8C7BFF",
       "icon": "icons/boon_skill_haste.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "-25% SKILL COOLDOWN"
+      "provisionalEffect": "-25% SKILL COOLDOWN",
+      "artStatus": "V2_OIL_AND_INK_PAINTED"
     },
     {
       "id": "boon_ember_surge",
@@ -91,7 +100,8 @@
       "tintHex": "#FF7838",
       "icon": "icons/boon_ember_surge.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+25% ELEMENTAL DMG"
+      "provisionalEffect": "+25% ELEMENTAL DMG",
+      "artStatus": "PENDING_QUOTA_RESET"
     },
     {
       "id": "boon_second_wind",
@@ -100,7 +110,8 @@
       "tintHex": "#48D6A4",
       "icon": "icons/boon_second_wind.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "1X SURVIVE AT 25% HP"
+      "provisionalEffect": "1X SURVIVE AT 25% HP",
+      "artStatus": "PENDING_QUOTA_RESET"
     },
     {
       "id": "boon_keen_focus",
@@ -109,8 +120,14 @@
       "tintHex": "#B8D4FF",
       "icon": "icons/boon_keen_focus.png",
       "duration": "NextFloorOrWaveOnly",
-      "provisionalEffect": "+20% CRIT CHANCE"
+      "provisionalEffect": "+20% CRIT CHANCE",
+      "artStatus": "PENDING_QUOTA_RESET"
     }
   ],
-  "containsFalseSummitReveal": false
+  "containsFalseSummitReveal": false,
+  "version": "V2-oil-and-ink",
+  "frameSize": [
+    512,
+    768
+  ]
 }
