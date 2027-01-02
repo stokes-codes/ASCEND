@@ -1,0 +1,21 @@
+{
+  "name": "ASCEND Bastion V2.2 Preview",
+  "tree": {
+    "$className": "DataModel",
+    "Lighting": {"$properties": {"Technology": "Future"}},
+    "ReplicatedStorage": {
+      "ASCEND": {"$path": "../../src/shared"}
+    },
+    "ServerScriptService": {
+      "ServerArt": {"$path": "../../src/server/Art"},
+      "PreviewServer": {"$path": "PreviewServer.server.luau"}
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "UI": {"$path": "../../src/client/UI"},
+        "Effects": {"$path": "../../src/client/Effects"},
+        "PreviewClient": {"$path": "PreviewClient.client.luau"}
+      }
+    }
+  }
+}

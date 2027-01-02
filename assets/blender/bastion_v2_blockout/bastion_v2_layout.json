@@ -1,0 +1,340 @@
+{
+  "version": "bastion-v2.1-gothic-modular",
+  "walkSpeedStudsPerSec": 16.0,
+  "playableBounds": {
+    "width": 116,
+    "depth": 92,
+    "minX": -58,
+    "maxX": 58,
+    "minZ": -42,
+    "maxZ": 50
+  },
+  "spawn": {
+    "at": [
+      0.0,
+      32.0
+    ],
+    "facing": [
+      0.0,
+      -1.0
+    ]
+  },
+  "centralLandmark": {
+    "name": "Keeper's Ascent Waystone",
+    "at": [
+      0.0,
+      4.0
+    ],
+    "plinthRadius": 3.4,
+    "archHeight": 16.8
+  },
+  "gates": [
+    {
+      "world": "Tower",
+      "label": "CAMPAIGN",
+      "sublabel": "TOWER CLIMB",
+      "at": [
+        -28.0,
+        -28.0
+      ],
+      "front": 5.4,
+      "archClearHeight": 18.0,
+      "accentHex": "#7C5CE6",
+      "straightDistanceStuds": 66.21,
+      "walkTimeSeconds": 4.14
+    },
+    {
+      "world": "Limitless",
+      "label": "LIMITLESS",
+      "sublabel": "ENDLESS WAVES",
+      "at": [
+        28.0,
+        -28.0
+      ],
+      "front": 8.7,
+      "archClearHeight": 19.0,
+      "accentHex": "#C83246",
+      "straightDistanceStuds": 66.21,
+      "walkTimeSeconds": 4.14
+    }
+  ],
+  "bayReach": 3.5,
+  "bays": [
+    {
+      "mode": "Solo",
+      "world": "Tower",
+      "size": 1,
+      "at": [
+        -40.0,
+        -11.0
+      ]
+    },
+    {
+      "mode": "Duo",
+      "world": "Tower",
+      "size": 2,
+      "at": [
+        -32.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "Trio",
+      "world": "Tower",
+      "size": 3,
+      "at": [
+        -24.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "Squad",
+      "world": "Tower",
+      "size": 4,
+      "at": [
+        -16.0,
+        -11.0
+      ]
+    },
+    {
+      "mode": "Limitless",
+      "world": "Limitless",
+      "size": 1,
+      "at": [
+        16.0,
+        -11.0
+      ]
+    },
+    {
+      "mode": "LimitlessDuo",
+      "world": "Limitless",
+      "size": 2,
+      "at": [
+        24.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "LimitlessTrio",
+      "world": "Limitless",
+      "size": 3,
+      "at": [
+        32.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "LimitlessSquad",
+      "world": "Limitless",
+      "size": 4,
+      "at": [
+        40.0,
+        -11.0
+      ]
+    }
+  ],
+  "services": {
+    "shop": {
+      "label": "SHOP & FORGE",
+      "at": [
+        -36.0,
+        15.0
+      ],
+      "radius": 8.5,
+      "entranceWidth": 16.0,
+      "straightDistanceStuds": 39.81,
+      "walkTimeSeconds": 2.49
+    },
+    "practiceYard": {
+      "label": "PRACTICE YARD",
+      "at": [
+        36.0,
+        15.0
+      ],
+      "radius": 10.5,
+      "entranceWidth": 16.0,
+      "straightDistanceStuds": 39.81,
+      "walkTimeSeconds": 2.49
+    },
+    "dummies": [
+      [
+        32.0,
+        15.0
+      ],
+      [
+        40.0,
+        15.0
+      ]
+    ]
+  },
+  "infoBoards": [
+    {
+      "label": "Campaign Board",
+      "at": [
+        -14.0,
+        2.0
+      ]
+    },
+    {
+      "label": "Limitless Board",
+      "at": [
+        14.0,
+        2.0
+      ]
+    }
+  ],
+  "keeperSpot": {
+    "label": "Keeper Overlook",
+    "at": [
+      0.0,
+      -28.0
+    ]
+  },
+  "socialOverlooks": [
+    {
+      "label": "SW Cliff Overlook",
+      "at": [
+        -26.0,
+        38.0
+      ]
+    },
+    {
+      "label": "SE Cliff Overlook",
+      "at": [
+        26.0,
+        38.0
+      ]
+    }
+  ],
+  "distantScenery": [
+    {
+      "name": "ForsakenTowerCitadel",
+      "at": [
+        0.0,
+        -118.0
+      ],
+      "height": 290.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandWest",
+      "at": [
+        -88.0,
+        -82.0
+      ],
+      "height": 56.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandEast",
+      "at": [
+        90.0,
+        -78.0
+      ],
+      "height": 62.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandFarWest",
+      "at": [
+        -118.0,
+        -20.0
+      ],
+      "height": 42.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandFarEast",
+      "at": [
+        116.0,
+        -16.0
+      ],
+      "height": 48.0,
+      "canCollide": false
+    },
+    {
+      "name": "CloudAbyssLower",
+      "at": [
+        0.0,
+        -24.0
+      ],
+      "height": 10.0,
+      "canCollide": false
+    },
+    {
+      "name": "CloudCanopyUpper",
+      "at": [
+        0.0,
+        -118.0
+      ],
+      "height": 48.0,
+      "canCollide": false
+    }
+  ],
+  "circulation": {
+    "centralAvenueWidth": 22.0,
+    "branchAisleWidth": 14.0,
+    "bayClusterGap": 32.0,
+    "stepFree": true,
+    "mandatoryStairs": 0
+  },
+  "paletteHexes": {
+    "flagstoneWarm": "#5C5852",
+    "gothicSlate": "#3F434E",
+    "cliffRock": "#2A2E37",
+    "timberOak": "#4E3728",
+    "ironForged": "#262A32",
+    "lanternAmber": "#E09F52",
+    "campaignPurple": "#7C5CE6",
+    "limitlessCrimson": "#C83246",
+    "clothPurple": "#4A2C82",
+    "clothCrimson": "#841D2F",
+    "mossAccent": "#425D48"
+  },
+  "modularExports": [
+    {
+      "id": "campaign_gatehouse_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/campaign_gatehouse_v2.glb",
+      "triangles": 1310,
+      "budget": 8000,
+      "canCollide": false
+    },
+    {
+      "id": "limitless_gatehouse_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/limitless_gatehouse_v2.glb",
+      "triangles": 1362,
+      "budget": 8000,
+      "canCollide": false
+    },
+    {
+      "id": "keeper_waystone_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/keeper_waystone_v2.glb",
+      "triangles": 996,
+      "budget": 5000,
+      "canCollide": false
+    },
+    {
+      "id": "medieval_forge_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/medieval_forge_v2.glb",
+      "triangles": 2032,
+      "budget": 6000,
+      "canCollide": false
+    },
+    {
+      "id": "gothic_parapet_bay_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/gothic_parapet_bay_v2.glb",
+      "triangles": 672,
+      "budget": 3000,
+      "canCollide": false
+    }
+  ],
+  "budgets": {
+    "activeLights": 12,
+    "maxLights": 14,
+    "sharedMaterials": 10,
+    "maxSharedMaterials": 10,
+    "parapetHeight": 4.5,
+    "maxGateWalkSeconds": 4.14,
+    "maxServiceWalkSeconds": 2.49
+  }
+}
