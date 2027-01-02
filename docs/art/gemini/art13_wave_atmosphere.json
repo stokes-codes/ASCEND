@@ -1,0 +1,285 @@
+{
+  "arenaSpec": {
+    "clearFightRadius": 42.0,
+    "spawnRingRadius": 38.0,
+    "gatewayRingRadius": 45.5,
+    "gatewayMinWidth": 7.0,
+    "gatewayMinHeight": 11.0,
+    "parapetHeight": 3.5,
+    "parapetClosed": true,
+    "gatewayCount": 8,
+    "gatewayAngleStepDeg": 45.0,
+    "startAngleFromNegZDeg": 0.0,
+    "gateways": [
+      {
+        "index": 0,
+        "angleDeg": 0.0,
+        "spawn": [
+          0.0,
+          0.0,
+          -38.0
+        ],
+        "gate": [
+          0.0,
+          0.0,
+          -45.5
+        ]
+      },
+      {
+        "index": 1,
+        "angleDeg": 45.0,
+        "spawn": [
+          26.87,
+          0.0,
+          -26.87
+        ],
+        "gate": [
+          32.173,
+          0.0,
+          -32.173
+        ]
+      },
+      {
+        "index": 2,
+        "angleDeg": 90.0,
+        "spawn": [
+          38.0,
+          0.0,
+          -0.0
+        ],
+        "gate": [
+          45.5,
+          0.0,
+          -0.0
+        ]
+      },
+      {
+        "index": 3,
+        "angleDeg": 135.0,
+        "spawn": [
+          26.87,
+          0.0,
+          26.87
+        ],
+        "gate": [
+          32.173,
+          0.0,
+          32.173
+        ]
+      },
+      {
+        "index": 4,
+        "angleDeg": 180.0,
+        "spawn": [
+          0.0,
+          0.0,
+          38.0
+        ],
+        "gate": [
+          0.0,
+          0.0,
+          45.5
+        ]
+      },
+      {
+        "index": 5,
+        "angleDeg": 225.0,
+        "spawn": [
+          -26.87,
+          0.0,
+          26.87
+        ],
+        "gate": [
+          -32.173,
+          0.0,
+          32.173
+        ]
+      },
+      {
+        "index": 6,
+        "angleDeg": 270.0,
+        "spawn": [
+          -38.0,
+          0.0,
+          0.0
+        ],
+        "gate": [
+          -45.5,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 7,
+        "angleDeg": 315.0,
+        "spawn": [
+          -26.87,
+          0.0,
+          -26.87
+        ],
+        "gate": [
+          -32.173,
+          0.0,
+          -32.173
+        ]
+      }
+    ],
+    "sceneryBelowSeparateNoCollision": true,
+    "floorYellowOrOrangeWarnings": false,
+    "containsFalseSummitReveal": false
+  },
+  "waveAtmosphere": {
+    "schemaVersion": 1,
+    "ownerApproval": "Joshua #8273143183 \u2014 bounded lighting/weather transitions driven by code",
+    "mobileSafe": true,
+    "preservesWarningVisibility": true,
+    "floorHasWarningYellowOrOrange": false,
+    "bands": [
+      {
+        "id": "waves_1_5_moonlit_clear",
+        "waves": "1-5",
+        "label": "Moonlit Clear",
+        "ambientRGB": [
+          52,
+          60,
+          78
+        ],
+        "outdoorAmbientRGB": [
+          74,
+          84,
+          108
+        ],
+        "fogColorRGB": [
+          30,
+          38,
+          54
+        ],
+        "fogStart": 110,
+        "fogEnd": 340,
+        "exposureCompensation": 0.05,
+        "atmosphereDensity": 0.24,
+        "atmosphereHaze": 1.1,
+        "clockTime": 22.5,
+        "cloudsCover": 0.52,
+        "extraParticlesPerSec": 0,
+        "warningContrastNote": "Calm cool slate backdrop; all enemy red/violet/teal/ice tells pop cleanly."
+      },
+      {
+        "id": "waves_6_10_rising_mist",
+        "waves": "6-10",
+        "label": "Rising Mist",
+        "ambientRGB": [
+          50,
+          58,
+          82
+        ],
+        "outdoorAmbientRGB": [
+          70,
+          82,
+          114
+        ],
+        "fogColorRGB": [
+          36,
+          46,
+          68
+        ],
+        "fogStart": 95,
+        "fogEnd": 280,
+        "exposureCompensation": 0.02,
+        "atmosphereDensity": 0.3,
+        "atmosphereHaze": 1.4,
+        "clockTime": 23.0,
+        "cloudsCover": 0.64,
+        "extraParticlesPerSec": 8,
+        "warningContrastNote": "Thin low drifting mist only OUTSIDE r=42; center combat floor stays crystal clear."
+      },
+      {
+        "id": "waves_11_15_violet_squall",
+        "waves": "11-15",
+        "label": "Violet Squall",
+        "ambientRGB": [
+          56,
+          50,
+          82
+        ],
+        "outdoorAmbientRGB": [
+          76,
+          68,
+          110
+        ],
+        "fogColorRGB": [
+          38,
+          32,
+          62
+        ],
+        "fogStart": 90,
+        "fogEnd": 260,
+        "exposureCompensation": 0.0,
+        "atmosphereDensity": 0.33,
+        "atmosphereHaze": 1.5,
+        "clockTime": 0.5,
+        "cloudsCover": 0.74,
+        "extraParticlesPerSec": 12,
+        "warningContrastNote": "Muted indigo-violet sky shift keeps ambient dark enough for bright violet/red ground tells."
+      },
+      {
+        "id": "waves_16_20_crimson_eclipse",
+        "waves": "16-20",
+        "label": "Crimson Eclipse",
+        "ambientRGB": [
+          62,
+          46,
+          56
+        ],
+        "outdoorAmbientRGB": [
+          86,
+          62,
+          74
+        ],
+        "fogColorRGB": [
+          44,
+          24,
+          34
+        ],
+        "fogStart": 88,
+        "fogEnd": 250,
+        "exposureCompensation": -0.02,
+        "atmosphereDensity": 0.34,
+        "atmosphereHaze": 1.55,
+        "clockTime": 1.2,
+        "cloudsCover": 0.78,
+        "extraParticlesPerSec": 14,
+        "warningContrastNote": "Low-saturation sky blush only; floor stays dark neutral stone so red enemy marks remain unmistakable."
+      },
+      {
+        "id": "waves_21_plus_astral_tempest",
+        "waves": "21+",
+        "label": "Astral Tempest",
+        "ambientRGB": [
+          46,
+          54,
+          78
+        ],
+        "outdoorAmbientRGB": [
+          68,
+          78,
+          112
+        ],
+        "fogColorRGB": [
+          24,
+          30,
+          52
+        ],
+        "fogStart": 85,
+        "fogEnd": 240,
+        "exposureCompensation": 0.04,
+        "atmosphereDensity": 0.36,
+        "atmosphereHaze": 1.65,
+        "clockTime": 2.0,
+        "cloudsCover": 0.84,
+        "extraParticlesPerSec": 18,
+        "warningContrastNote": "High-altitude moonlit blue storm rim; distant lightning flashes disabled under ReducedFlashing."
+      }
+    ]
+  }
+}
