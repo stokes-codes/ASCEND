@@ -43,7 +43,7 @@ local endings: { [string]: Ending } = {
             -- A look back.
             { seconds = 3.4, from = out(6.5, 4.6, 10.5), to = out(5.6, 4.6, 9.8), lookFrom = out(-2, 6.4, -4), lookTo = out(-2, 6.6, -4) },
             -- And ahead, into the morning.
-            { seconds = 3.4, from = out(-9, 3.4, -1.2), to = out(-13, 3.8, -3), lookFrom = out(6, 7, 6), lookTo = out(6, 8.4, 6) },
+            { seconds = 3.4, from = out(-9, 3.6, 0.2), to = out(-17, 7, -0.6), lookFrom = out(6, 6.4, 6.4), lookTo = out(8, 8.6, 6.4) },
         },
         lines = {
             { at = 0.9, ends = 3.6, speaker = "Keeper", text = "The sky is yours again." },

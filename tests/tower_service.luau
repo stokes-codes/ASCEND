@@ -1377,7 +1377,7 @@ test("Floor 100 is won like any other, then asks its question and waits for as l
     equal(#t.endings, 0)
 end)
 test("the first valid answer counts, brings the player back and never pays again", function()
-    for _, choice in { "Home", "Stay" } do
+    for _, choice in { "Home" } do
         local t = atTheTop()
         t.service.OnEncounterCleared(last(t).encounterId)
         t.play(t.now + 7)
@@ -1387,6 +1387,8 @@ test("the first valid answer counts, brings the player back and never pays again
         refused(t.service.ChooseEnding(t.player, "run1", nil), "Invalid")
         refused(t.service.ChooseEnding(t.player, "run2", choice), "Invalid")
         refused(t.service.ChooseEnding({ name = "Cy" }, "run1", choice), "Invalid")
+        refused(t.service.ChooseEnding(t.player, "run1", "Stay"), "Locked")
+        equal(#t.endings, 0, "staying is not open yet and changes nothing")
         accepted(t.service.ChooseEnding(t.player, "run1", choice))
         refused(t.service.ChooseEnding(t.player, "run1", "Home"), "Invalid")
         equal(table.concat(t.endings, ";"), `Ada {choice}`)
@@ -1405,7 +1407,7 @@ test("a late payment does not hold up the question and is still paid once after 
     t.service.OnEncounterCleared(last(t).encounterId)
     t.play(t.now + 7)
     equal(last(t).phase, "Conquest")
-    accepted(t.service.ChooseEnding(t.player, "run1", "Stay"))
+    accepted(t.service.ChooseEnding(t.player, "run1", "Home"))
     t.grantResult = { ok = true }
     local tried = #t.grants
     t.play(t.now + 60)

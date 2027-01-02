@@ -38,13 +38,19 @@ local HILLS: { { at: Vector3, radius: number, material: Enum.Material } } = {
     { at = Vector3.new(-16, -92, -370), radius = 124, material = Enum.Material.Rock },
     { at = Vector3.new(-150, -84, -150), radius = 100, material = Enum.Material.Grass },
     { at = Vector3.new(150, -96, -190), radius = 110, material = Enum.Material.Grass },
-    -- Under the morning sun.
-    { at = Vector3.new(160, -62, -30), radius = 90, material = Enum.Material.Grass },
-    { at = Vector3.new(230, -104, 90), radius = 120, material = Enum.Material.Grass },
-    { at = Vector3.new(110, -72, 190), radius = 100, material = Enum.Material.Grass },
-    { at = Vector3.new(-120, -74, 120), radius = 90, material = Enum.Material.Grass },
 }
 local AIR = Enum.Material.Air
+-- Towards the sun the ground ends, and there is the sea, with dark land on both sides of the light.
+local SHORE, SEA_WIDE, SEA_LONG = 36, 1400, 900
+local LAND: { { turn: number, far: number, radius: number, down: number } } = {
+    { turn = 24, far = 560, radius = 150, down = -112 },
+    { turn = 36, far = 430, radius = 130, down = -78 },
+    { turn = -22, far = 600, radius = 160, down = -126 },
+    { turn = -38, far = 400, radius = 120, down = -66 },
+}
+-- Rays into the hall: how far to the side and up each one ends, and how wide.
+local RAYS = { { -24, 6, 7 }, { -15, 0, 5 }, { -7, 9, 8 }, { 0, 1, 9 }, { 8, 8, 6 }, { 16, 0, 7 }, { 25, 5, 5 } }
+local MOTE = "rbxasset://textures/particles/sparkles_main.dds"
 
 local HALL_LIGHT: { [string]: any } = {
     ClockTime = 6.1, GeographicLatitude = 20, Brightness = 1.3, Ambient = Color3.fromRGB(112, 104, 134), OutdoorAmbient = Color3.fromRGB(112, 104, 134),
@@ -55,7 +61,7 @@ local DAWN_LIGHT: { [string]: any } = {
     EnvironmentDiffuseScale = 0.6, EnvironmentSpecularScale = 0.4,
 }
 local AIR_LOOK: { [string]: any } = {
-    Color = Color3.fromRGB(255, 196, 160), Decay = Color3.fromRGB(214, 120, 120), Density = 0.34, Haze = 2.5, Glare = 0.4, Offset = 0.4,
+    Color = Color3.fromRGB(255, 196, 160), Decay = Color3.fromRGB(214, 120, 120), Density = 0.34, Haze = 1.7, Glare = 0.6, Offset = 0.4,
 }
 local GRADE: { [string]: any } = { Contrast = 0.06, Saturation = 0.04, TintColor = Color3.fromRGB(255, 236, 222) }
 
@@ -151,6 +157,33 @@ local function shape(frame: CFrame, fill: boolean)
     for _, hill in HILLS do
         terrain:FillBall(outside * hill.at, hill.radius + (if fill then 0 else 8), if fill then hill.material else AIR)
     end
+    local toSun = outside * CFrame.Angles(0, math.rad(EndingShots.SUN), 0)
+    local sea = toSun * CFrame.new(0, 0, -SHORE - SEA_LONG / 2)
+    terrain:FillBlock(sea, Vector3.new(SEA_WIDE, 120, SEA_LONG), AIR)
+    if fill then
+        terrain:FillBlock(sea * CFrame.new(0, -12, 0), Vector3.new(SEA_WIDE, 12, SEA_LONG), Enum.Material.Water)
+    end
+    for _, land in LAND do
+        local at = (toSun * CFrame.Angles(0, math.rad(land.turn), 0) * CFrame.new(0, land.down, -land.far)).Position
+        terrain:FillBall(at, land.radius + (if fill then 0 else 8), if fill then Enum.Material.Rock else AIR)
+    end
+end
+
+-- Gold dust in the air, in a box around `at`.
+local function motes(parent: Instance, at: CFrame, size: Vector3, rate: number)
+    local box = make(parent, size, DAY)
+    box.Transparency, box.CFrame = 1, at
+    local dust = Instance.new("ParticleEmitter")
+    dust.Texture, dust.Color = MOTE, ColorSequence.new(DAY, STEP)
+    dust.Shape, dust.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+    dust.LightEmission, dust.LightInfluence, dust.Rate = 1, 0, rate
+    dust.Lifetime, dust.Speed = NumberRange.new(4, 7), NumberRange.new(0.3, 1.2)
+    dust.Acceleration, dust.SpreadAngle = Vector3.new(0, 0.15, 0), Vector2.new(180, 180)
+    dust.Size = NumberSequence.new(0.14)
+    dust.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.25), NumberSequenceKeypoint.new(1, 1),
+    })
+    dust.Parent = box
 end
 
 local function new(ending: EndingShots.Ending, character: Model): Stage
@@ -189,12 +222,28 @@ local function new(ending: EndingShots.Ending, character: Model): Stage
     shape(frame, true)
 
     -- The light at the end of the steps, and the same light in the gate outside.
-    for index, wider in { 0, 4, 10, 18 } do
-        local ring = make(hall, Vector3.new(0.2, 30 + wider, 30 + wider), DAY)
+    for index = 0, 15 do
+        local ring = make(hall, Vector3.new(0.1, 24 + index * 1.8, 24 + index * 1.8), DAY)
         ring.Shape = Enum.PartType.Cylinder
-        ring.Transparency = ({ 0.3, 0.6, 0.8, 0.9 })[index]
-        ring.CFrame = frame * CFrame.new(0, 21, -38 - index * 0.5) * CFrame.Angles(0, math.rad(90), 0)
+        ring.Transparency = if index == 0 then 0.3 else 0.87 + 0.007 * index
+        ring.CFrame = frame * CFrame.new(0, 21, -38 - index * 0.12) * CFrame.Angles(0, math.rad(90), 0)
     end
+    -- Two points of each ray: in the light, and on the floor of the hall.
+    local source = make(hall, Vector3.one * 0.2, DAY)
+    source.Transparency, source.CFrame = 1, frame * CFrame.new(0, 22, -37)
+    for _, ray in RAYS do
+        local from, to = Instance.new("Attachment"), Instance.new("Attachment")
+        from.Position, to.Position = Vector3.new(ray[1] * 0.25, 2, 0), Vector3.new(ray[1], ray[2] - 22, 42)
+        from.Parent, to.Parent = source, source
+        local beam = Instance.new("Beam")
+        beam.Attachment0, beam.Attachment1, beam.FaceCamera = from, to, true
+        beam.Width0, beam.Width1, beam.Color = 2, ray[3], ColorSequence.new(DAY)
+        beam.LightEmission, beam.LightInfluence, beam.Segments = 1, 0, 1
+        beam.Transparency = NumberSequence.new(0.84, 1)
+        beam.Parent = source
+    end
+    motes(hall, frame * CFrame.new(0, 9, -6), Vector3.new(26, 18, 40), 26)
+    motes(folder, outside * CFrame.new(4, 6, 6), Vector3.new(50, 12, 50), 40)
     local shine = Instance.new("SurfaceLight")
     -- Nearer than the disc: Roblox leaves out a light that is far from the camera.
     local window = make(hall, Vector3.new(8, 12, 0.1), DAY)
@@ -225,7 +274,8 @@ local function new(ending: EndingShots.Ending, character: Model): Stage
     -- A sky, an air and a grade of its own. Roblox draws the first it finds, so the others wait.
     local others: { Instance } = {}
     for _, item in Lighting:GetChildren() do
-        if item:IsA("Sky") or item:IsA("Atmosphere") or item:IsA("ColorCorrectionEffect") then
+        if item:IsA("Sky") or item:IsA("Atmosphere") or item:IsA("ColorCorrectionEffect")
+            or item:IsA("BloomEffect") or item:IsA("SunRaysEffect") then
             item.Parent = nil
             table.insert(others, item)
         end
@@ -234,6 +284,13 @@ local function new(ending: EndingShots.Ending, character: Model): Stage
     sky.SunAngularSize, sky.MoonAngularSize = 18, 0
     put(air, AIR_LOOK)
     put(grade, GRADE)
+    local bloom, rays = Instance.new("BloomEffect"), Instance.new("SunRaysEffect")
+    bloom.Intensity, bloom.Size, bloom.Threshold = 0.5, 36, 1.4
+    rays.Intensity, rays.Spread = 0.12, 0.7
+    bloom.Parent, rays.Parent = Lighting, Lighting
+    local clouds = Instance.new("Clouds")
+    clouds.Cover, clouds.Density, clouds.Color = 0.62, 0.35, Color3.fromRGB(255, 214, 196)
+    clouds.Parent = Workspace.Terrain
     sky.Parent, air.Parent, grade.Parent = Lighting, Lighting, Lighting
     folder.Parent = Workspace
     local copy, root, height = copyHero(character, folder)
@@ -283,7 +340,7 @@ local function new(ending: EndingShots.Ending, character: Model): Stage
             folder:Destroy()
             shape(frame, false)
             restore()
-            for _, item in { sky, air, grade, hall } :: { Instance } do
+            for _, item in { sky, air, grade, bloom, rays, clouds, hall } :: { Instance } do
                 item:Destroy()
             end
             for _, item in others do

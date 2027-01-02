@@ -14,8 +14,12 @@ Prompt.copy = table.freeze({
     homeBody = "Walk out into the daylight.",
     stay = "Stay and help",
     stayBody = "Turn back for those still trapped.",
+    staySoon = "Coming soon",
     note = "Both are a win. You keep everything you earned.",
+    noteSoon = "You keep everything you earned.",
 })
+-- Joshua, 2027-01-01: staying is locked for now. The server has the same switch in Tower/Tuning.
+Prompt.IS_STAY_OPEN = false
 -- Somebody still pressing Attack from the last fight must not choose by accident.
 Prompt.ARM_SECONDS = 1.2
 -- Without an answer from the server the buttons come back.
@@ -105,7 +109,7 @@ function Prompt.new(playerGui: Instance): Handle
         end
         local line = label(panel, "Line", Prompt.copy.line, 16, "silver", false)
         local question = label(panel, "Question", Prompt.copy.question, 26, "ivory", true)
-        local note = label(panel, "Note", Prompt.copy.note, 14, "silver", false)
+        local note = label(panel, "Note", if Prompt.IS_STAY_OPEN then Prompt.copy.note else Prompt.copy.noteSoon, 14, "silver", false)
         local ready = false
         local buttons: { TextButton } = {}
         local function arm(on: boolean)
@@ -148,7 +152,17 @@ function Prompt.new(playerGui: Instance): Handle
             return button
         end
         local home = choice("Home", Prompt.copy.home, Prompt.copy.homeBody)
-        local stay = choice("Stay", Prompt.copy.stay, Prompt.copy.stayBody)
+        local stay = choice("Stay", Prompt.copy.stay, if Prompt.IS_STAY_OPEN then Prompt.copy.stayBody else Prompt.copy.staySoon)
+        if not Prompt.IS_STAY_OPEN then
+            -- It stays where it was, grey, and takes no press.
+            table.remove(buttons)
+            stay.Active, stay.Selectable, stay.Interactable, stay.BackgroundTransparency = false, false, false, 0.6
+            for _, item in stay:GetChildren() do
+                if item:IsA("TextLabel") then
+                    item.TextTransparency = 0.45
+                end
+            end
+        end
         local function place()
             local size = shown.AbsoluteSize
             local layout = Prompt.layout(size.X, size.Y)

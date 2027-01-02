@@ -4,6 +4,7 @@
 local Climb = require("../src/server/Tower/Climb") :: any
 local CutsceneShots = require("../src/client/Effects/CutsceneShots") :: any
 local EndingShots = require("../src/client/Effects/EndingShots") :: any
+local Tuning = require("../src/server/Tower/Tuning") :: any
 local Prompt = require("../src/client/UI/EndingPrompt") :: any
 local UIState = require("../src/client/UI/Slice0UIState") :: any
 
@@ -42,6 +43,7 @@ test("both choices are the same size, easy to touch and inside the panel, and th
 end)
 test("the client and the server agree where the tower ends", function()
     check(UIState.LAST_FLOOR == Climb.TOP, "different last floors")
+    check(Prompt.IS_STAY_OPEN == Tuning.isStayOpen, "one of them has staying open, the other not")
 end)
 local CHOICES = { "Home", "Stay" }
 local function eachMoment(choice: string, run: (ending: any, time: number, camera: vector, look: vector, hero: any) -> ())

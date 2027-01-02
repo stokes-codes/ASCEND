@@ -816,6 +816,8 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
             return fail("Invalid")
         elseif run.phase ~= "Conquest" or not onEnding then
             return fail("WrongPhase")
+        elseif choice == "Stay" and not Tuning.isStayOpen then
+            return fail("Locked")
         end
         returnToSanctuary(run, member)
         onEnding(player, choice)

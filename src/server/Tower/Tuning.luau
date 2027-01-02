@@ -81,4 +81,6 @@ return table.freeze({
     -- The docs give no numbers.
     grantRetry = 1.0,
     grantRetryMax = 30.0,
+    -- Joshua, 2027-01-01: after Floor 100 staying is "coming soon". EndingPrompt has the same switch.
+    isStayOpen = false,
 })
