@@ -15,10 +15,10 @@ export type Handle = {
     destroy: () -> (),
 }
 
-local OBSIDIAN = Color3.fromRGB(12, 10, 16)
-local CHARCOAL = Color3.fromRGB(23, 20, 29)
-local SLATE = Color3.fromRGB(46, 41, 56)
-local LIFTED = Color3.fromRGB(68, 61, 82)
+local OBSIDIAN = Color3.fromRGB(14, 11, 22)
+local CHARCOAL = Color3.fromRGB(20, 16, 30)
+local SLATE = Color3.fromRGB(92, 82, 120)
+local LIFTED = Color3.fromRGB(38, 32, 56)
 local IVORY = Color3.fromRGB(240, 234, 220)
 local MUTED = Color3.fromRGB(164, 158, 172)
 local EMBER = Color3.fromRGB(240, 110, 46)
@@ -43,13 +43,19 @@ local function new(playerGui: Instance, onSkip: () -> ()): Handle
 
     local tag = Instance.new("Frame")
     tag.Name = "PrologueTag"
-    tag.AnchorPoint = Vector2.new(0.5, 0)
-    tag.Position = UDim2.new(0.5, 0, 0, 14)
-    tag.Size = UDim2.fromOffset(390, 34)
+    tag.AnchorPoint = Vector2.new(0, 0)
+    tag.Position = UDim2.fromOffset(14, 14)
+    tag.Size = UDim2.fromOffset(330, 34)
     tag.BackgroundColor3 = OBSIDIAN
     tag.BackgroundTransparency = 0.14
     tag.BorderSizePixel = 0
-    corner(tag, 6)
+    corner(tag, 8)
+    local tagStroke = Instance.new("UIStroke")
+    tagStroke.Color = SLATE
+    tagStroke.Thickness = 1.2
+    tagStroke.Transparency = 0.3
+    tagStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    tagStroke.Parent = tag
     tag.Parent = gui
 
     local accent = Instance.new("Frame")
@@ -89,10 +95,20 @@ local function new(playerGui: Instance, onSkip: () -> ()): Handle
     skip.TextColor3 = IVORY
     skip.TextSize = 13
     skip.Visible = false
-    corner(skip, 6)
+    corner(skip, 8)
+    local skipAccent = Instance.new("Frame")
+    skipAccent.Name = "Accent"
+    skipAccent.AnchorPoint = Vector2.new(0, 0.5)
+    skipAccent.Position = UDim2.new(0, 5, 0.5, 0)
+    skipAccent.Size = UDim2.new(0, 3, 0.56, 0)
+    skipAccent.BackgroundColor3 = EMBER
+    skipAccent.BorderSizePixel = 0
+    corner(skipAccent, 2)
+    skipAccent.Parent = skip
     local stroke = Instance.new("UIStroke")
     stroke.Color = SLATE
-    stroke.Thickness = 1.5
+    stroke.Thickness = 1.2
+    stroke.Transparency = 0.28
     stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     stroke.Parent = skip
     skip.Parent = gui
@@ -231,6 +247,8 @@ local function new(playerGui: Instance, onSkip: () -> ()): Handle
 
     return {
         show = function(stepText: string, canSkip: boolean)
+            local yOffset = if Players.LocalPlayer:GetAttribute("BoonActive") ~= nil then 74 else 14
+            tag.Position = UDim2.fromOffset(14, yOffset)
             label.Text = stepText
             skip.Visible = canSkip
             gui.Enabled = true
