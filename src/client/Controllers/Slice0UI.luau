@@ -10,6 +10,7 @@ local PowerIcons = require(script.Parent.Parent.Art.PowerIcons)
 local PowerPicture = require(script.Parent.Parent.UI.PowerPicture)
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
+local HudChrome = require(script.Parent.Parent.UI.HudChrome)
 local BossTrial = require(script.Parent.Parent.UI.BossTrial)
 local DefeatScreen = require(script.Parent.Parent.UI.DefeatScreen)
 local Farewell = require(script.Parent.Parent.Effects.Farewell)
@@ -256,8 +257,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local victoryCinematic = false
 
     local vitals = createPanel(gui, "Vitals", UDim2.fromScale(0.28, 0.12), UDim2.fromScale(0.02, 0.86))
-    -- Bars and numbers in the corners need no box.
-    vitals.BackgroundTransparency = 1
+    HudChrome.applyPlate(vitals, { accent = "slate", alpha = 0.18 })
     local vitalsConstraint = Instance.new("UISizeConstraint")
     vitalsConstraint.MaxSize = Vector2.new(340, 72)
     vitalsConstraint.MinSize = Vector2.new(148, 44)
@@ -266,6 +266,8 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         createBar(vitals, "HealthBar", "HealthFill", 0.10, "crimson", "crimsonDeep", "crimsonSheen", "HP")
     local _, manaFill, manaLabel =
         createBar(vitals, "ManaBar", "ManaFill", 0.58, "sapphire", "sapphireDeep", "sapphireSheen", "MP")
+    Theme.liftLabel(healthLabel)
+    Theme.liftLabel(manaLabel)
     local healthTrack = vitals:FindFirstChild("HealthBar")
     if healthTrack ~= nil and healthTrack:IsA("Frame") then
         healthTrack.Size = UDim2.new(0.92, 0, 0.40, 0)
@@ -277,7 +279,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
 
     local progress =
         createPanel(gui, "Progress", UDim2.fromScale(0.22, 0.12), UDim2.fromScale(0.98, 0.02), Vector2.new(1, 0))
-    progress.BackgroundTransparency = 1
+    HudChrome.applyPlate(progress, { accent = "gold", alpha = 0.16 })
     local progressConstraint = Instance.new("UISizeConstraint")
     progressConstraint.MaxSize = Vector2.new(260, 80)
     progressConstraint.MinSize = Vector2.new(132, 44)
@@ -289,7 +291,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     coinIcon.BackgroundColor3 = Theme.color("gold") or Color3.fromRGB(206, 168, 78)
     coinIcon.BorderSizePixel = 0
     coinIcon.Parent = progress
-    Theme.applyCorner(coinIcon, 99)
+    HudChrome.paintCoinEmblem(coinIcon)
     local goldBadge = createText(progress, "GoldBadge", "0", 16, UDim2.fromOffset(30, 6))
     goldBadge.Size = UDim2.new(1, -78, 0, 22)
     Theme.styleLabel(goldBadge, 16, "pearl", true)
@@ -301,12 +303,12 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     shopPlus.Text = "+"
     shopPlus.Selectable = true
     Theme.styleButton(shopPlus, "lilac")
-    Theme.bindHoverPress(shopPlus, "lifted", "slate")
+    HudChrome.applyCraftedButton(shopPlus, "utility", { accent = "gold", radius = 6 })
     shopPlus.Parent = progress
     local progressLabel = createText(progress, "Progress", "Level --", 15, UDim2.fromOffset(8, 32))
     progressLabel.Size = UDim2.new(1, -16, 0, 18)
     Theme.styleLabel(progressLabel, 15, "ivory", true)
-    local xpTrack, xpFill, xpLabel = createBar(progress, "XPBar", "XPFill", 0.72, "xp", "xpDeep", "xpSheen", nil)
+    local xpTrack, xpFill, xpLabel = createBar(progress, "XPBar", "XPFill", 0.72, "gold", "xpDeep", "xpSheen", nil)
 
     -- A tint over the track also works when XP wraps to zero. Never tween the
     -- authoritative fill size or display intermediate levels.
@@ -374,6 +376,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     local floorChip =
         createPanel(gui, "FloorChip", UDim2.fromScale(0.16, 0.04), UDim2.fromScale(0.5, 0.02), Vector2.new(0.5, 0))
     Theme.styleGlassPill(floorChip)
+    HudChrome.applyPlate(floorChip, { radius = 99, accent = "gold", alpha = 0.22, topHighlight = false })
     local floorLabel = createText(floorChip, "FloorLabel", Theme.copy.sanctuary, 13)
     floorLabel.Size = UDim2.fromScale(1, 1)
     floorLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -413,7 +416,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     playButton.Visible = false
     playButton.Selectable = true
     Theme.styleButton(playButton, "ember")
-    Theme.bindHoverPress(playButton, "emberHot", "ember")
+    HudChrome.applyCraftedButton(playButton, "primary", { accent = "gold" })
     playButton.Parent = gui
     local playButtonConstraint = Instance.new("UISizeConstraint")
     playButtonConstraint.MinSize = Vector2.new(48, 48)
@@ -468,13 +471,22 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         local keyPill = Instance.new("Frame")
         keyPill.Name = "KeybindPill"
         keyPill.AnchorPoint = Vector2.new(0.5, 1)
-        keyPill.Position = UDim2.new(0.5, 0, 1, -4)
-        keyPill.Size = UDim2.new(0.78, 0, 0, 14)
-        keyPill.BackgroundColor3 = Theme.color("recess") or Color3.fromRGB(6, 5, 8)
+        keyPill.Position = UDim2.new(0.5, 0, 1, -3)
+        keyPill.Size = UDim2.new(0.72, 0, 0, 15)
+        keyPill.BackgroundColor3 = Color3.fromRGB(10, 8, 15)
+        keyPill.BackgroundTransparency = 0.08
         keyPill.BorderSizePixel = 0
         keyPill.ZIndex = 5
         keyPill.Parent = button
-        Theme.applyCorner(keyPill, 7)
+        local pillCorner = Instance.new("UICorner")
+        pillCorner.CornerRadius = UDim.new(0, 4)
+        pillCorner.Parent = keyPill
+        local pillStroke = Instance.new("UIStroke")
+        pillStroke.Color = Color3.fromRGB(88, 80, 114)
+        pillStroke.Thickness = 1
+        pillStroke.Transparency = 0.40
+        pillStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        pillStroke.Parent = keyPill
         local keyBadge = createText(keyPill, "Keybind", Theme.keybinds[actionId], 10)
         keyBadge.Size = UDim2.fromScale(1, 1)
         keyBadge.TextXAlignment = Enum.TextXAlignment.Center
@@ -485,7 +497,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         cooldownLabel.ZIndex = 5
         Theme.styleLabel(cooldownLabel, 14, "ivory", false)
         cooldownLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
-        cooldownLabel.TextStrokeTransparency = 0
+        cooldownLabel.TextStrokeTransparency = 0.35
         cooldownLabel.AnchorPoint = Vector2.new(0.5, 0.5)
         cooldownLabel.Size = UDim2.new(1, 0, 0, 18)
         local sweep = Instance.new("Frame")
@@ -500,7 +512,9 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         sweep.Active = false
         sweep.ZIndex = 4
         sweep.Parent = button
-        Theme.applyCorner(sweep, 12)
+        local sweepCorner = Instance.new("UICorner")
+        sweepCorner.CornerRadius = UDim.new(0, 8)
+        sweepCorner.Parent = sweep
         local radial = Instance.new("Frame")
         radial.Name = "CooldownRadial"
         radial.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -526,6 +540,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
     reject.Visible = false
     local rejectLabel = createText(reject, "RejectLabel", "", 13, UDim2.fromOffset(12, 4))
     rejectLabel.Size = UDim2.new(1, -24, 1, -8)
+    rejectLabel.TextWrapped = true
     rejectLabel.TextXAlignment = Enum.TextXAlignment.Center
     Theme.styleLabel(rejectLabel, 13, "ivory", false)
 
@@ -981,7 +996,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         -- is the way up, so there is no button for that.
         local isLobby = isInRoom("Lobby")
         playButton.Visible = (powerChosen or isLobby) and not isInRoom("Sanctuary") and inSanctuary and not shopOpen and entryShown == nil
-        shopPlus.Visible = inSanctuary and not shopOpen and not isLobby
+        shopPlus.Visible = inSanctuary and not shopOpen and not isLobby and not (gear ~= nil and gear.ready())
         shopPlus.Active = shopPlus.Visible
         if gear then
             gear.offer((inSanctuary or mayShopBetween()) and not shopOpen, not isLobby)
@@ -1106,7 +1121,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
         floorChip.Visible = true
         floorLabel.Text = if isInRoom("Lobby") then Theme.copy.lobby else Theme.floorChipText(nil)
         progress.Visible = true
-        vitals.Visible = true
+        vitals.Visible = isPractising()
         clearEnemyBars()
         refreshSanctuaryChrome()
         focusEntry()
@@ -1848,6 +1863,7 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
                 return
             end
             actions.Visible = isPractising()
+            vitals.Visible = isPractising()
             -- A chosen button would take the first press of a controller.
             if currentInputKind() == "gamepad" then
                 GuiService.SelectedObject = if not isPractising() and playButton.Visible then playButton else nil

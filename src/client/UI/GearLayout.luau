@@ -76,8 +76,34 @@ local function entry(width: number, height: number, hud: { [string]: Rect }, tak
     return best :: Rect, false
 end
 
--- The places of the shop button and the settings button. A window too small for both lets them share one place.
+-- The places of the shop button and the settings button. Prefers one compact horizontal utility strip
+-- directly beneath the top-right Gold/Level/XP cluster, falling back to non-overlapping slots on tight screens.
 local function entries(width: number, height: number, hud: { [string]: Rect }): (Rect, Rect)
+    local progress = hud.progress
+    local gap = 6
+    local settingsW = SHORT
+    local shopW = math.floor(math.clamp(progress.w - settingsW - gap, 96, 156))
+    local rightEdge = progress.x + progress.w
+    local stripY = progress.y + progress.h + 6
+    local stripSettings = rect(rightEdge - settingsW, stripY, settingsW, BUTTON)
+    local stripShop = rect(stripSettings.x - gap - shopW, stripY, shopW, BUTTON)
+
+    local function fitsAll(candidate: Rect): boolean
+        if candidate.x < 0 or candidate.y < 0 or candidate.x + candidate.w > width or candidate.y + candidate.h > height then
+            return false
+        end
+        for _, name in AROUND do
+            if covers(candidate, hud[name]) then
+                return false
+            end
+        end
+        return true
+    end
+
+    if fitsAll(stripShop) and fitsAll(stripSettings) and not covers(stripShop, stripSettings) then
+        return stripShop, stripSettings
+    end
+
     local at = entry(width, height, hud)
     local other, fits = entry(width, height, hud, at)
     if fits then
