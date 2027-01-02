@@ -8,7 +8,17 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local CloneGuard = require(script.Parent.CloneGuard)
+local ElementalIdentity = require(script.Parent.ElementalIdentity)
 local Settings = require(script.Parent.Parent.UI.Settings)
+
+local function rgb(color: ElementalIdentity.Rgb): Color3
+    return Color3.fromRGB(color[1], color[2], color[3])
+end
+
+local activeIdentity: ElementalIdentity.Identity = ElementalIdentity.get("Flame")
+local function setPower(powerId: string?)
+    activeIdentity = ElementalIdentity.get(powerId)
+end
 
 local HOT = Color3.fromRGB(255, 196, 140)
 local EMBER = Color3.fromRGB(255, 104, 36)
@@ -77,10 +87,10 @@ local function burst(position: Vector3, count: number, speed: number, color: Col
     emitter.LightEmission = 0.9
     emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
     emitter.Lifetime = NumberRange.new(0.2, 0.45)
-    emitter.Speed = NumberRange.new(speed * 0.4, speed)
+    emitter.Speed = NumberRange.new(speed * 0.4 * activeIdentity.sparkSpeedScale, speed * activeIdentity.sparkSpeedScale)
     emitter.SpreadAngle = Vector2.new(180, 180)
-    emitter.Acceleration = Vector3.new(0, -24, 0)
-    emitter.Drag = 3
+    emitter.Acceleration = Vector3.new(0, activeIdentity.sparkRise - 24, 0)
+    emitter.Drag = activeIdentity.sparkDrag
     emitter.Rotation = NumberRange.new(0, 360)
     emitter.Rate = 0
     emitter.Parent = holder
@@ -127,13 +137,15 @@ local function swing(root: BasePart, aim: Vector3, reach: number, degrees: numbe
         local trail = Instance.new("Trail")
         trail.Attachment0 = inner
         trail.Attachment1 = outer
-        trail.Color = ColorSequence.new(HOT, EMBER)
+        local core = rgb(activeIdentity.core)
+        local main = rgb(activeIdentity.main)
+        trail.Color = ColorSequence.new(core, main)
         trail.LightEmission = 1
         trail.LightInfluence = 0
         trail.Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 1),
         })
-        trail.Lifetime = 0.16
+        trail.Lifetime = activeIdentity.trailLifetime
         trail.MinLength = 0
         trail.Parent = carrier
         local side = if fromLeft then 1 else -1
@@ -179,10 +191,13 @@ end
 
 -- The third hit also bursts over its whole area.
 local function slam(root: BasePart, aim: Vector3, reach: number, degrees: number, windup: number)
+    local core = rgb(activeIdentity.core)
+    local main = rgb(activeIdentity.main)
+    local deep = rgb(activeIdentity.deep)
     task.delay(windup, function()
         dust(root.Position + aim * 5 - Vector3.yAxis * (FEET - 0.3))
-        fadeAll(addFan(root, aim, reach, degrees, EMBER, 0.45), 0.25)
-        burst(root.Position + aim * 5 - Vector3.yAxis, 26, 34, ColorSequence.new(HOT, ASH))
+        fadeAll(addFan(root, aim, reach, degrees, main, 0.45), 0.25)
+        burst(root.Position + aim * 5 - Vector3.yAxis, 26, 34, ColorSequence.new(core, deep))
     end)
 end
 
@@ -248,7 +263,7 @@ local function prepare(character: Model)
                 part.CanTouch = false
                 part.CastShadow = false
                 part.Material = Enum.Material.ForceField
-                part.Color = if index % 2 == 1 then GOLD else CHARCOAL
+                part.Color = if index % 2 == 1 then rgb(activeIdentity.ghost) else CHARCOAL
                 part.Transparency = 1
                 part.Parent = getFolder()
                 table.insert(set, { source = item, part = part })
@@ -359,10 +374,13 @@ local function hit(model: Model?, damage: number, killed: boolean, humanoid: Hum
     if not model or not root then
         return
     end
+    local core = rgb(activeIdentity.core)
+    local main = rgb(activeIdentity.main)
+    local deep = rgb(activeIdentity.deep)
     local flash = Instance.new("Highlight")
-    flash.FillColor = HOT
+    flash.FillColor = core
     flash.FillTransparency = 0.1
-    flash.OutlineColor = EMBER
+    flash.OutlineColor = main
     flash.DepthMode = Enum.HighlightDepthMode.Occluded
     flash.Adornee = model
     flash.Parent = getFolder()
@@ -370,11 +388,11 @@ local function hit(model: Model?, damage: number, killed: boolean, humanoid: Hum
     task.delay(0.22, function()
         flash:Destroy()
     end)
-    burst(root.Position + Vector3.yAxis * 0.5, if killed then 40 else 14, if killed then 36 else 22, ColorSequence.new(HOT, ASH))
+    burst(root.Position + Vector3.yAxis * 0.5, if killed then 40 else 14, if killed then 36 else 22, ColorSequence.new(core, deep))
     if killed then
-        ring(root.Position, EMBER, 2, 11, 0.35)
+        ring(root.Position, main, 2, 11, 0.35)
     end
-    float(root.Position + Vector3.yAxis * 3.4, tostring(math.max(1, math.round(damage))), HOT, if killed then 34 else 25)
+    float(root.Position + Vector3.yAxis * 3.4, tostring(math.max(1, math.round(damage))), core, if killed then 34 else 25)
     shake(humanoid, if killed then 0.7 else 0.3)
 end
 
@@ -456,6 +474,7 @@ local function hurt(root: BasePart, humanoid: Humanoid?, damage: number)
 end
 
 return table.freeze({
+    setPower = setPower,
     swing = swing, slam = slam, sweep = sweep, prepare = prepare, dodge = dodge, hit = hit,
     parry = parry, parried = parried, guard = guard, hurt = hurt, shake = shake,
 })

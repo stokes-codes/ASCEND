@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local ElementalIdentity = require(script.Parent.ElementalIdentity)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local ScreenLook = require(script.Parent.ScreenLook)
 
@@ -17,7 +18,14 @@ local COLORS: { [string]: Colors } = {
     Power = { edge = Color3.fromRGB(255, 104, 28), line = Color3.fromRGB(255, 204, 120) },
     Parry = { edge = Color3.fromRGB(255, 226, 158), line = Color3.fromRGB(255, 248, 226) },
 }
-table.freeze(COLORS)
+
+local function setPower(powerId: string?)
+    local identity = ElementalIdentity.get(powerId)
+    COLORS.Power = {
+        edge = Color3.fromRGB(identity.edge[1], identity.edge[2], identity.edge[3]),
+        line = Color3.fromRGB(identity.line[1], identity.line[2], identity.line[3]),
+    }
+end
 
 type Screen = { gui: ScreenGui, edges: { Frame }, lines: { Frame } }
 type Playing = { kind: ScreenLook.Kind, startedAt: number, side: number, ahead: number, reduced: boolean }
@@ -141,4 +149,4 @@ local function play(kind: ScreenLook.Kind, aim: Vector3?)
     end)
 end
 
-return table.freeze({ play = play, stop = stop })
+return table.freeze({ setPower = setPower, play = play, stop = stop })
