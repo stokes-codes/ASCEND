@@ -1,0 +1,94 @@
+{
+  "statues": {
+    "knight_statue_a": {
+      "tris": 892,
+      "bounds": [
+        [
+          -1.8015650883970094,
+          -1.801565088397009,
+          0.0
+        ],
+        [
+          1.8015650883970091,
+          1.8015650883970091,
+          8.33
+        ]
+      ]
+    },
+    "knight_statue_b": {
+      "tris": 932,
+      "bounds": [
+        [
+          -1.8015650883970094,
+          -1.801565088397009,
+          0.0
+        ],
+        [
+          1.8015650883970091,
+          1.8015650883970091,
+          8.260000000000003
+        ]
+      ]
+    },
+    "knight_statue_c": {
+      "tris": 916,
+      "bounds": [
+        [
+          -1.8015650883970094,
+          -1.801565088397009,
+          0.0
+        ],
+        [
+          1.9912488661529508,
+          1.8015650883970091,
+          9.66
+        ]
+      ]
+    }
+  },
+  "textures": {
+    "lobby_c_wood_albedo.png": {
+      "bytes": 28540,
+      "roughnessGrayscale": false
+    },
+    "lobby_c_wood_roughness.png": {
+      "bytes": 12816,
+      "roughnessGrayscale": true
+    },
+    "lobby_c_cloth_albedo.png": {
+      "bytes": 78496,
+      "roughnessGrayscale": false
+    },
+    "lobby_c_cloth_roughness.png": {
+      "bytes": 42784,
+      "roughnessGrayscale": true
+    },
+    "lobby_c_statue_stone_albedo.png": {
+      "bytes": 49279,
+      "roughnessGrayscale": false
+    },
+    "lobby_c_statue_stone_roughness.png": {
+      "bytes": 19953,
+      "roughnessGrayscale": true
+    },
+    "lobby_c_statue_stone_normal.png": {
+      "bytes": 273393,
+      "roughnessGrayscale": false
+    }
+  },
+  "cos01Halos": [
+    "halo_smelter_ring",
+    "halo_prism_crown",
+    "halo_plumb_orrery",
+    "halo_broken_diadem",
+    "halo_ashen_eclipse"
+  ],
+  "cos01Swords": [
+    "skin_sword_bellows_falchion",
+    "skin_sword_facet_rapier",
+    "skin_sword_keystone_edge",
+    "skin_sword_oath_claymore",
+    "skin_sword_lantern_sabre"
+  ],
+  "containsFalseSummitReveal": false
+}
