@@ -1,0 +1,151 @@
+{
+  "pieces": {
+    "farewell_cinderlock_shackles": {
+      "tris": 716,
+      "budget": 1100,
+      "bounds": [
+        [
+          -3.0253959193661393,
+          -2.3155182886217465,
+          0.0
+        ],
+        [
+          3.0740699288498634,
+          0.638148364633004,
+          0.866607440702882
+        ]
+      ],
+      "replaces": "Shackles",
+      "accentHint": "#E85A3A"
+    },
+    "farewell_cinderlock_hammer_rest": {
+      "tris": 188,
+      "budget": 1300,
+      "bounds": [
+        [
+          -2.8499999999999996,
+          -2.02,
+          0.0
+        ],
+        [
+          4.2700000000000005,
+          2.02,
+          2.2403993101509387
+        ]
+      ],
+      "replaces": "Weapon",
+      "accentHint": "#E85A3A"
+    },
+    "farewell_glasscrown_prism_shards": {
+      "tris": 216,
+      "budget": 900,
+      "bounds": [
+        [
+          -2.268976483156837,
+          -1.6827295328932848,
+          0.0
+        ],
+        [
+          1.9751578347048477,
+          1.0473014876094962,
+          2.503784201041711
+        ]
+      ],
+      "replaces": "WedgePart Shards",
+      "accentHint": "#E04A7A"
+    },
+    "farewell_riftmason_keystone_slab": {
+      "tris": 160,
+      "budget": 1000,
+      "bounds": [
+        [
+          -2.9,
+          -2.9,
+          0.0
+        ],
+        [
+          2.9,
+          2.9,
+          1.18
+        ]
+      ],
+      "replaces": "Floor Close Slab",
+      "accentHint": "#A45BFF"
+    },
+    "farewell_riftmason_stair_tread": {
+      "tris": 128,
+      "budget": 600,
+      "bounds": [
+        [
+          -3.14,
+          -1.37,
+          0.0
+        ],
+        [
+          3.14,
+          1.34,
+          1.0
+        ]
+      ],
+      "replaces": "Rising Steps",
+      "accentHint": "#A45BFF"
+    },
+    "farewell_uncrowned_daylight_frame": {
+      "tris": 240,
+      "budget": 1800,
+      "bounds": [
+        [
+          -7.0,
+          -1.8,
+          0.0
+        ],
+        [
+          7.0,
+          1.8,
+          21.099999999999998
+        ]
+      ],
+      "replaces": "slit/haze Neon",
+      "accentHint": "#B8D4FF"
+    }
+  },
+  "textures": {
+    "farewell_obsidian_albedo.png": {
+      "bytes": 42011,
+      "roughnessGrayscale": false
+    },
+    "farewell_obsidian_roughness.png": {
+      "bytes": 18812,
+      "roughnessGrayscale": true
+    },
+    "farewell_obsidian_normal.png": {
+      "bytes": 115368,
+      "roughnessGrayscale": false
+    },
+    "farewell_iron_albedo.png": {
+      "bytes": 42194,
+      "roughnessGrayscale": false
+    },
+    "farewell_iron_roughness.png": {
+      "bytes": 30574,
+      "roughnessGrayscale": true
+    },
+    "farewell_iron_normal.png": {
+      "bytes": 160647,
+      "roughnessGrayscale": false
+    },
+    "farewell_prism_albedo.png": {
+      "bytes": 71403,
+      "roughnessGrayscale": false
+    },
+    "farewell_prism_roughness.png": {
+      "bytes": 29566,
+      "roughnessGrayscale": true
+    },
+    "farewell_prism_normal.png": {
+      "bytes": 108971,
+      "roughnessGrayscale": false
+    }
+  },
+  "containsFalseSummitReveal": false
+}
