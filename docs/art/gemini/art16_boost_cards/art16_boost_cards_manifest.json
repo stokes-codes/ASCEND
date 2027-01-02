@@ -1,0 +1,137 @@
+{
+  "pack": "ART-16",
+  "count": 12,
+  "frame": "frames/boon_card_frame.png",
+  "boosts": [
+    {
+      "id": "boon_passive_healing",
+      "title": "HEARTH REGEN",
+      "category": "Sustain",
+      "tintHex": "#3AC89B",
+      "icon": "icons/boon_passive_healing.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+4 HP / 2S ON NEXT FLOOR",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_vampiric_edge",
+      "title": "SIPHON BLADE",
+      "category": "Sustain",
+      "tintHex": "#E04A7A",
+      "icon": "icons/boon_vampiric_edge.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+3 HP PER MELEE HIT",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_iron_aegis",
+      "title": "IRON WARD",
+      "category": "Defense",
+      "tintHex": "#6EA8E8",
+      "icon": "icons/boon_iron_aegis.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "-20% DAMAGE TAKEN",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_parry_fortress",
+      "title": "RIPOSTE CREST",
+      "category": "Defense",
+      "tintHex": "#78CEFF",
+      "icon": "icons/boon_parry_fortress.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+40% PARRY STAGGER",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_blade_fury",
+      "title": "KEEN STEEL",
+      "category": "Offense",
+      "tintHex": "#E85A3A",
+      "icon": "icons/boon_blade_fury.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+18% SWORD DAMAGE",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_heavy_cleave",
+      "title": "CRUSHING BLOW",
+      "category": "Offense",
+      "tintHex": "#E85A3A",
+      "icon": "icons/boon_heavy_cleave.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+30% HEAVY ATTACK DMG",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_swift_step",
+      "title": "WINDSTEP",
+      "category": "Mobility",
+      "tintHex": "#5AD6C4",
+      "icon": "icons/boon_swift_step.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+18% DODGE DISTANCE",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_arcane_flow",
+      "title": "MANA SPRING",
+      "category": "Arcane",
+      "tintHex": "#A45BFF",
+      "icon": "icons/boon_arcane_flow.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+35% MANA REGEN",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_skill_haste",
+      "title": "QUICKENED SIGIL",
+      "category": "Arcane",
+      "tintHex": "#8C7BFF",
+      "icon": "icons/boon_skill_haste.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "-25% SKILL COOLDOWN",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_ember_surge",
+      "title": "CINDER SURGE",
+      "category": "Element",
+      "tintHex": "#FF7838",
+      "icon": "icons/boon_ember_surge.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+25% ELEMENTAL DMG",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_second_wind",
+      "title": "LAST BREATH",
+      "category": "Sustain",
+      "tintHex": "#48D6A4",
+      "icon": "icons/boon_second_wind.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "1X SURVIVE AT 25% HP",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    },
+    {
+      "id": "boon_keen_focus",
+      "title": "TOWER'S EYE",
+      "category": "Arcane",
+      "tintHex": "#B8D4FF",
+      "icon": "icons/boon_keen_focus.png",
+      "duration": "NextFloorOrWaveOnly",
+      "provisionalEffect": "+20% CRIT CHANCE",
+      "artStatus": "V3_BLENDER_EEVEE_RENDERED"
+    }
+  ],
+  "containsFalseSummitReveal": false,
+  "version": "V3-stylized-3d-collectible",
+  "frameSize": [
+    512,
+    768
+  ],
+  "iconSize": [
+    512,
+    512
+  ]
+}
