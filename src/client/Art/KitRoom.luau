@@ -41,6 +41,9 @@ local function show(room: string, middle: CFrame, parent: Instance)
         KitLibrary.place(item.asset, middle * CFrame.new(item.at[1], item.at[2], item.at[3]) * CFrame.Angles(0, math.rad(item.turn or 0), 0), model)
     end
     for _, item in itemsOf(room) do
+        if item.asset == "training_dummy" then
+            continue
+        end
         if item.isLate then
             table.insert(late, item)
         else

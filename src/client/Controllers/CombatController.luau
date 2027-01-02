@@ -35,6 +35,7 @@ local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
 local StrikeClips = require(script.Parent.Parent.Effects.StrikeClips)
 local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
+local DummyModels = require(script.Parent.Parent.Art.DummyModels)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local PracticeHits = require(ReplicatedStorage.ASCEND.PracticeHits)
@@ -1029,6 +1030,7 @@ function CombatController.new(): Controller
             for _, dummy in findDummies() do
                 if dummy:GetAttribute("Dummy") == hit.dummy then
                     CombatEffects.hit(dummy, hit.damage, false, if body and attacked then body.humanoid else nil)
+                    DummyModels.hit(dummy, hit.damage, if body then body.root.Position else nil)
                 end
             end
         end
@@ -1143,6 +1145,7 @@ function CombatController.new(): Controller
         StalkerAnimator.start()
         EnemyTells.start()
         WorldModels.start()
+        DummyModels.start()
     end
 
     local controller: Controller = {
