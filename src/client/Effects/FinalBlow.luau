@@ -220,4 +220,8 @@ local function step(now: number): number
     return look.speed
 end
 
-return table.freeze({ start = start, step = step, stop = stop })
+local function isPlaying(): boolean
+    return playing ~= nil
+end
+
+return table.freeze({ start = start, step = step, stop = stop, isPlaying = isPlaying })

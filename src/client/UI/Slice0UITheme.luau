@@ -1353,8 +1353,8 @@ function Theme.paintActionIcon(parent: any, actionId: string)
 	icon.Name = "Icon"
 	icon.BackgroundTransparency = 1
 	icon.BorderSizePixel = 0
-	icon.Position = UDim2.fromScale(0.12, 0.06)
-	icon.Size = UDim2.fromScale(0.76, 0.52)
+	icon.Position = UDim2.fromScale(0.16, 0.08)
+	icon.Size = UDim2.fromScale(0.68, 0.50)
 	icon.Active = false
 	icon.ZIndex = 4
 	icon.Parent = parent
@@ -1456,12 +1456,37 @@ function Theme.styleOrnateSlot(slot: GuiObject)
 	if not Theme.hasRobloxVisuals() then
 		return
 	end
-	local fill = Theme.color("charcoal")
-	if fill ~= nil then
-		slot.BackgroundColor3 = fill
-	end
-	slot.BackgroundTransparency = 0.12
+	slot.BackgroundColor3 = Color3.fromRGB(19, 16, 28)
+	slot.BackgroundTransparency = 0.08
 	slot.BorderSizePixel = 0
+	local corner = slot:FindFirstChildOfClass("UICorner")
+	if corner == nil then
+		corner = Instance.new("UICorner")
+		corner.Parent = slot
+	end
+	(corner :: UICorner).CornerRadius = UDim.new(0, 8)
+	local existingStroke = slot:FindFirstChildOfClass("UIStroke")
+	if existingStroke == nil then
+		existingStroke = Instance.new("UIStroke")
+		existingStroke.Parent = slot
+	end
+	local stroke = existingStroke :: UIStroke
+	stroke.Color = Color3.fromRGB(92, 82, 120)
+	stroke.Thickness = 1.5
+	stroke.Transparency = 0.25
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	if slot:FindFirstChild("TopRim") == nil then
+		local rim = Instance.new("Frame")
+		rim.Name = "TopRim"
+		rim.Size = UDim2.new(1, -10, 0, 1)
+		rim.Position = UDim2.fromOffset(5, 1)
+		rim.BackgroundColor3 = Color3.fromRGB(168, 154, 206)
+		rim.BackgroundTransparency = 0.78
+		rim.BorderSizePixel = 0
+		rim.Active = false
+		rim.ZIndex = 2
+		rim.Parent = slot
+	end
 end
 
 -- "violet" and "ember" are the one thing to press on a screen. "locked" cannot be pressed.

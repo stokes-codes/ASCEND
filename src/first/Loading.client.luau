@@ -24,6 +24,8 @@ screen.step(state, WHOLE)
 game:GetService("ReplicatedFirst"):RemoveDefaultLoadingScreen()
 
 local preloadStarted, preloadDone = false, false
+local assetsLatched = false
+local queueQuietSince: number? = nil
 local began = os.clock()
 while not Look.isOver(state) do
     RunService.RenderStepped:Wait()
@@ -42,11 +44,21 @@ while not Look.isOver(state) do
             preloadDone = true
         end)
     end
-    state.assetsReady = preloadDone
-        and state.loadedAt ~= nil
-        and state.bodyAt ~= nil
-        and ContentProvider.RequestQueueSize == 0
-        and player:GetAttribute("ClientReady") == true
+    if not assetsLatched then
+        if preloadDone and state.loadedAt ~= nil and state.bodyAt ~= nil and player:GetAttribute("ClientReady") == true then
+            if ContentProvider.RequestQueueSize == 0 then
+                queueQuietSince = queueQuietSince or state.now
+                if state.now - (queueQuietSince :: number) >= 0.20 then
+                    assetsLatched = true
+                end
+            else
+                queueQuietSince = nil
+            end
+        else
+            queueQuietSince = nil
+        end
+    end
+    state.assetsReady = assetsLatched
     screen.step(state, WHOLE)
 end
 local liftDuration = Look.liftDuration(state.skipped)

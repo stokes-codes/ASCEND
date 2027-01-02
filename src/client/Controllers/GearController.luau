@@ -387,12 +387,58 @@ local function new()
         screen.DisplayOrder = 10
         screen.Parent = player:WaitForChild("PlayerGui")
         gui = screen
+        local function polishCornerButton(target: TextButton, accentBar: boolean)
+            local restColor = if accentBar then Color3.fromRGB(22, 18, 34) else Color3.fromRGB(18, 15, 26)
+            local hoverColor = if accentBar then Color3.fromRGB(38, 32, 56) else Color3.fromRGB(32, 27, 46)
+            target.BackgroundColor3 = restColor
+            target.BackgroundTransparency = 0.08
+            target.BorderSizePixel = 0
+            local corner = target:FindFirstChildOfClass("UICorner")
+            if corner == nil then
+                corner = Instance.new("UICorner")
+                corner.Parent = target
+            end
+            (corner :: UICorner).CornerRadius = UDim.new(0, 8)
+            local stroke = Instance.new("UIStroke")
+            stroke.Color = if accentBar then Color3.fromRGB(118, 102, 148) else Color3.fromRGB(82, 74, 106)
+            stroke.Thickness = 1.2
+            stroke.Transparency = if accentBar then 0.25 else 0.38
+            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            stroke.Parent = target
+            if accentBar then
+                local bar = Instance.new("Frame")
+                bar.Name = "Accent"
+                bar.AnchorPoint = Vector2.new(0, 0.5)
+                bar.Position = UDim2.new(0, 5, 0.5, 0)
+                bar.Size = UDim2.new(0, 3, 0.56, 0)
+                bar.BackgroundColor3 = Color3.fromRGB(240, 110, 46)
+                bar.BorderSizePixel = 0
+                bar.Active = false
+                local barCorner = Instance.new("UICorner")
+                barCorner.CornerRadius = UDim.new(0, 2)
+                barCorner.Parent = bar
+                bar.Parent = target
+            end
+            target.MouseEnter:Connect(function()
+                target.BackgroundColor3 = hoverColor
+            end)
+            target.MouseLeave:Connect(function()
+                target.BackgroundColor3 = restColor
+            end)
+            target.SelectionGained:Connect(function()
+                target.BackgroundColor3 = hoverColor
+            end)
+            target.SelectionLost:Connect(function()
+                target.BackgroundColor3 = restColor
+            end)
+        end
+
         local button = Instance.new("TextButton")
         button.Name = "OpenChests"
         button.Selectable = true
         button.Visible = shopOffered
         Theme.styleButton(button, "lilac")
-        Theme.bindHoverPress(button, "lifted", "slate")
+        polishCornerButton(button, true)
         button.Parent = screen
         button.Activated:Connect(function()
             if whenPressed then
@@ -406,7 +452,7 @@ local function new()
         other.Selectable = true
         other.Visible = offered
         Theme.styleButton(other, "lilac")
-        Theme.bindHoverPress(other, "lifted", "slate")
+        polishCornerButton(other, false)
         other.Parent = screen
         local made = SettingsPanel.new(screen, function()
             -- Back to where the controller came from, unless a run started.
