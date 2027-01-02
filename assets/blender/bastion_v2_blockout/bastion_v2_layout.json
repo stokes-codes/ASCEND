@@ -1,5 +1,5 @@
 {
-  "version": "bastion-v2-blockout-1",
+  "version": "bastion-v2.1-gothic-modular",
   "walkSpeedStudsPerSec": 16.0,
   "playableBounds": {
     "width": 116,
@@ -20,13 +20,13 @@
     ]
   },
   "centralLandmark": {
-    "name": "Runic Waystone",
+    "name": "Keeper's Ascent Waystone",
     "at": [
       0.0,
       4.0
     ],
     "plinthRadius": 3.4,
-    "archHeight": 16.0
+    "archHeight": 16.8
   },
   "gates": [
     {
@@ -208,57 +208,66 @@
   ],
   "distantScenery": [
     {
-      "name": "ForsakenTowerSpire",
+      "name": "ForsakenTowerCitadel",
       "at": [
         0.0,
-        -110.0
+        -118.0
       ],
-      "height": 155.0,
+      "height": 290.0,
       "canCollide": false
     },
     {
       "name": "CliffIslandWest",
       "at": [
-        -86.0,
-        -78.0
+        -88.0,
+        -82.0
       ],
-      "height": 42.0,
+      "height": 56.0,
       "canCollide": false
     },
     {
       "name": "CliffIslandEast",
       "at": [
-        88.0,
-        -74.0
+        90.0,
+        -78.0
       ],
-      "height": 48.0,
+      "height": 62.0,
       "canCollide": false
     },
     {
       "name": "CliffIslandFarWest",
       "at": [
-        -115.0,
-        -22.0
+        -118.0,
+        -20.0
       ],
-      "height": 34.0,
+      "height": 42.0,
       "canCollide": false
     },
     {
       "name": "CliffIslandFarEast",
       "at": [
-        112.0,
-        -18.0
+        116.0,
+        -16.0
       ],
-      "height": 38.0,
+      "height": 48.0,
       "canCollide": false
     },
     {
-      "name": "CloudAbyssDeck",
+      "name": "CloudAbyssLower",
       "at": [
         0.0,
-        -25.0
+        -24.0
       ],
-      "height": 4.0,
+      "height": 10.0,
+      "canCollide": false
+    },
+    {
+      "name": "CloudCanopyUpper",
+      "at": [
+        0.0,
+        -118.0
+      ],
+      "height": 48.0,
       "canCollide": false
     }
   ],
@@ -270,19 +279,59 @@
     "mandatoryStairs": 0
   },
   "paletteHexes": {
-    "slatePrimary": "#4A5060",
-    "slateDeep": "#3A3F4D",
-    "flagstoneLight": "#62697A",
-    "ironDark": "#2C303A",
+    "flagstoneWarm": "#5C5852",
+    "gothicSlate": "#3F434E",
+    "cliffRock": "#2A2E37",
+    "timberOak": "#4E3728",
+    "ironForged": "#262A32",
     "lanternAmber": "#E09F52",
     "campaignPurple": "#7C5CE6",
     "limitlessCrimson": "#C83246",
-    "mossAccent": "#4B6352"
+    "clothPurple": "#4A2C82",
+    "clothCrimson": "#841D2F",
+    "mossAccent": "#425D48"
   },
+  "modularExports": [
+    {
+      "id": "campaign_gatehouse_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/campaign_gatehouse_v2.glb",
+      "triangles": 1310,
+      "budget": 8000,
+      "canCollide": false
+    },
+    {
+      "id": "limitless_gatehouse_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/limitless_gatehouse_v2.glb",
+      "triangles": 1326,
+      "budget": 8000,
+      "canCollide": false
+    },
+    {
+      "id": "keeper_waystone_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/keeper_waystone_v2.glb",
+      "triangles": 996,
+      "budget": 5000,
+      "canCollide": false
+    },
+    {
+      "id": "medieval_forge_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/medieval_forge_v2.glb",
+      "triangles": 2032,
+      "budget": 6000,
+      "canCollide": false
+    },
+    {
+      "id": "gothic_parapet_bay_v2",
+      "file": "assets/blender/bastion_v2_blockout/exports/gothic_parapet_bay_v2.glb",
+      "triangles": 672,
+      "budget": 3000,
+      "canCollide": false
+    }
+  ],
   "budgets": {
     "activeLights": 12,
     "maxLights": 14,
-    "sharedMaterials": 9,
+    "sharedMaterials": 10,
     "maxSharedMaterials": 10,
     "parapetHeight": 4.5,
     "maxGateWalkSeconds": 4.14,

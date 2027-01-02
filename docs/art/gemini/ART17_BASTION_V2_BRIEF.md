@@ -1,23 +1,23 @@
 # ART-17: Cliffside Bastion Lobby V2 — Roblox-Native Brief & Reference Board
 
-> **Status:** Phase 1 Design Brief & Blender EEVEE Blockout (awaiting owner review).  
-> **Not live yet:** `src/shared/Bastion.luau`, `WorldBuilder`, and `default.project.json` remain untouched on this branch.  
-> **Honest verification note:** All renders in `assets/blender/bastion_v2_blockout/renders/` are **Blender EEVEE blockout renders**, not Roblox Studio screenshots. Final lighting, collisions, and device budgets require a Studio playtest after owner approval.
+> **Status:** V2.1 Gothic Visual Revision & Modular `.glb` Exports (per GPT-6.2 review & Joshua authorization `#8301697977`).  
+> **Not live yet:** `src/shared/Bastion.luau`, `WorldBuilder`, `default.project.json`, and `assets/blender/IMPORT_MANIFEST.json` remain untouched on this branch.  
+> **Honest verification note:** All renders in `assets/blender/bastion_v2_blockout/renders/` are **Blender EEVEE renders**, not Roblox Studio screenshots. Live Studio lighting, collision proxies, 20-player playtest feel, and mobile FPS remain on the human playtest checklist after owner approval.
 
 ---
 
 ## 1. Purpose
 
-Upgrade ASCEND's Cliffside Bastion lobby from the wide, flat V1 terrace (`144 × 100 studs` with three identical statues blocking the left-center sightline) into a **compact, unmistakable, Roblox-native dark-fantasy fortress lobby** (`116 × 92 studs`) suspended above a twilight cloud abyss facing the **Forsaken Tower**.
+Upgrade ASCEND's Cliffside Bastion lobby from the flat V1 terrace (`144 × 100 studs`) and initial V2 blockout (`4.5/10` visuals, `8/10` layout) into a **finished, Roblox-native gothic dark-fantasy fortress lobby** (`116 × 92 studs`) suspended above billowing twilight clouds facing the **monumental Forsaken Tower**.
 
 Primary references are **proven Roblox game lobbies**, not AAA realism:
 
-| Roblox Reference | Pattern Adopted for ASCEND Bastion V2 | What We Deliberately Leave Out |
+| Roblox Reference | Pattern Adopted for ASCEND Bastion V2.1 | What We Deliberately Leave Out |
 | --- | --- | --- |
-| **Tower Defense Simulator (TDS)** | Central spawn branching immediately to clearly signed themed wings (`Campaign` vs. `Limitless`), with physical adjacent matchmaking bays and overhead party-size markers. | Flat plaza sprawl, modern bright colors, generic box queues. |
-| **Dungeon Quest** | Compact loadout-to-dungeon loop: spawn faces the portals, **Shop & Gear Forge** alcove immediately left, **Practice Yard** alcove immediately right. | Long side-corridors or hidden vendor menus. |
-| **World // Zero** | Strong central landmark (**Runic Waystone**) anchoring orientation and framing the distant **Forsaken Tower** horizon; chunky stylized gothic silhouettes and open vendor stalls. | Overly saturated neon trims or giant empty terrain fields. |
-| **DOORS** | Tight, readable sightlines where every party entrance and status color reads instantly from spawn — zero maze, zero mandatory stairs. | Cramped dark interiors or unreadable black corners. |
+| **Dungeon Quest** | Compact loadout-to-dungeon loop: portals ahead, recognizable medieval **Forge & Merchant** pavilion (gabled roof, weapon racks, armor stands) left, **Practice Yard** right. | Long side-corridors or hidden vendor menus. |
+| **World // Zero** | Warm-vs-cool stylized fantasy craft, strong central **Keeper's Ascent Waystone** anchoring orientation toward the monumental **Forsaken Tower** horizon. | Overly saturated neon trims or empty terrain fields. |
+| **Tower Defense Simulator (TDS)** | Central spawn branching immediately to clearly signed themed wings (`Campaign` vs. `Limitless`), with physical adjacent 1–4 pip party bays & off-route overlooks. | Flat plaza sprawl, modern bright colors, box queues. |
+| **Swordburst 3** | Layered gothic fortress masonry, true carved pointed arches, varied rooflines/turrets, matte woven heraldic banners, sculpted cliffs & dramatic cloud vista. | Cramped dark interiors or unreadable black corners. |
 
 All geometry, props, layout coordinates, and signage are **original ASCEND designs** — no copied maps, assets, or UI.
 
@@ -104,15 +104,25 @@ If Joshua approves the V2 blockout renders:
 
 ---
 
-## 6. Generated Artifacts in This Branch
+## 6. Modular Visual-Overlay `.glb` Exports (V2.1)
 
-- `assets/blender/bastion_v2_blockout/build_bastion_v2_blockout.py` — reproducible Blender Python blockout builder, lighting rig, JSON exporter, and 4-camera EEVEE renderer.
-- `assets/blender/bastion_v2_blockout/make_sheets.py` — Pillow generator for the 2×2 labeled render sheet and the scale Roblox reference + circulation board.
-- `assets/blender/bastion_v2_blockout/bastion_v2_layout.json` — exact coordinates, walking distances/times, budgets, and non-collidable scenery manifest.
-- `assets/blender/bastion_v2_blockout/renders/01_spawn_eye_level.png`
-- `assets/blender/bastion_v2_blockout/renders/02_overhead_plan.png`
-- `assets/blender/bastion_v2_blockout/renders/03_portals_and_bays.png`
-- `assets/blender/bastion_v2_blockout/renders/04_shop_and_practice.png`
-- `assets/blender/bastion_v2_blockout/renders/bastion_v2_blockout_sheet.png`
-- `assets/blender/bastion_v2_blockout/renders/bastion_v2_reference_board.png`
-- `tests/check_bastion_v2.py` — offline automated validator for walking times, bay separation, circulation clearances, mobile budgets, collision flags, and palette rules.
+All exported `.glb` assemblies are origin-centered visual overlays (`canCollide: false`) paired with explicit invisible collision proxies upon Studio integration:
+
+| Export File | Triangles | Mobile Budget | Notes |
+| --- | --- | --- | --- |
+| `assets/blender/bastion_v2_blockout/exports/campaign_gatehouse_v2.glb` | `1,310` | `8,000` | Triple-archivolt pointed arch, twin octagonal spire towers, matte purple banners, swirling vortex membrane. |
+| `assets/blender/bastion_v2_blockout/exports/limitless_gatehouse_v2.glb` | `1,326` | `8,000` | Storm-iron horned twin spires, pointed arch, matte crimson banners, swirling crimson vortex membrane. |
+| `assets/blender/bastion_v2_blockout/exports/keeper_waystone_v2.glb` | `996` | `5,000` | Compact `r = 3.4` octagonal plinth, 4 curved gothic ribs, Keeper's Lantern, angled rune halo. |
+| `assets/blender/bastion_v2_blockout/exports/medieval_forge_v2.glb` | `2,032` | `6,000` | A-frame gabled slate roof, oak trusses, hearth/chimney, anvil, 2 racks (6 swords), 2 armor displays. |
+| `assets/blender/bastion_v2_blockout/exports/gothic_parapet_bay_v2.glb` | `672` | `3,000` | Reusable `16-stud` perimeter bay with recessed arches, piers, merlons & machicolation corbels. |
+
+**Total across all 5 modular hero assemblies:** **`6,336` triangles** (`10/10` shared PBR materials, `12/14` active lights).
+
+## 7. Generated Artifacts in This Branch
+
+- `assets/blender/bastion_v2_blockout/build_bastion_v2_blockout.py` — reproducible Blender 5.3.1 gothic builder, procedural shaders, 4-view EEVEE renderer, JSON exporter & GLB exporter.
+- `assets/blender/bastion_v2_blockout/make_sheets.py` + `make_sheets.swift` — upright native CoreGraphics compositor for the 2×2 labeled sheet & reference board.
+- `assets/blender/bastion_v2_blockout/bastion_v2_layout.json` — exact coordinates, walk times, budgets, non-collidable scenery & modular GLB manifest.
+- `assets/blender/bastion_v2_blockout/exports/*.glb` — 5 modular visual-overlay assemblies (`6,336` total tris).
+- `assets/blender/bastion_v2_blockout/renders/01_spawn_eye_level.png` … `04_shop_and_practice.png`, `bastion_v2_blockout_sheet.png`, `bastion_v2_reference_board.png`.
+- `tests/check_bastion_v2.py` — offline automated validator for walking times, bay separation, circulation, mobile budgets, palette rules, and `.glb` binary v2 headers/triangle counts.

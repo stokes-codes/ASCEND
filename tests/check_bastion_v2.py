@@ -1,4 +1,4 @@
-"""Offline layout, circulation, budget & palette validator for Cliffside Bastion Lobby V2.
+"""Offline layout, circulation, budget, palette & modular GLB validator for Cliffside Bastion Lobby V2.1.
 
 Does NOT touch live src/shared/Bastion.luau and does NOT prove Roblox Studio lighting or gameplay.
 """
@@ -8,6 +8,7 @@ import json
 import math
 from pathlib import Path
 import re
+import struct
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,11 +38,40 @@ EXPECTED_BAY_MODES = {
     "LimitlessSquad": "Limitless",
 }
 
+EXPECTED_EXPORTS = {
+    "campaign_gatehouse_v2",
+    "limitless_gatehouse_v2",
+    "keeper_waystone_v2",
+    "medieval_forge_v2",
+    "gothic_parapet_bay_v2",
+}
+
 BANNED_GOLD_HEXES = ("EBC86E", "F5C542", "FFD700", "EAB308")
 
 
 def fail(msg: str) -> None:
     sys.exit(f"FAIL [bastion_v2]: {msg}")
+
+
+def glb_triangles(glb_path: Path) -> int:
+    raw = glb_path.read_bytes()
+    if len(raw) < 20:
+        fail(f"truncated GLB: {glb_path}")
+    magic, version, total_len, chunk_len, chunk_type = struct.unpack_from("<4sIII4s", raw)
+    if (magic, version, total_len, chunk_type) != (b"glTF", 2, len(raw), b"JSON"):
+        fail(f"invalid glTF v2 GLB header: {glb_path.name}")
+    doc = json.loads(raw[20 : 20 + chunk_len])
+    total = 0
+    for mesh in doc.get("meshes", []):
+        for prim in mesh.get("primitives", []):
+            idx_acc = prim.get("indices")
+            if idx_acc is None:
+                continue
+            count = doc["accessors"][idx_acc]["count"]
+            if count <= 0 or count % 3 != 0:
+                fail(f"non-triangle index buffer in {glb_path.name}")
+            total += count // 3
+    return total
 
 
 def main() -> None:
@@ -54,7 +84,6 @@ def main() -> None:
         if not rp.is_file() or rp.stat().st_size < 10_000:
             fail(f"missing or suspiciously small render: {rp.relative_to(ROOT)}")
 
-    # Banned saturated yellow-gold hex check
     for path in (LAYOUT_PATH, SCRIPT_PATH, BRIEF_PATH):
         upper = path.read_text().upper()
         for hx in BANNED_GOLD_HEXES:
@@ -76,7 +105,6 @@ def main() -> None:
     if not inside([sx, sz]):
         fail(f"spawn {(sx, sz)} outside playable bounds")
 
-    # Primary gates: <= 8.0 s (<= 128 studs), forward of spawn, symmetric visibility
     gates_by_world = {}
     for gate in data["gates"]:
         world = gate["world"]
@@ -94,7 +122,6 @@ def main() -> None:
     if set(gates_by_world.keys()) != {"Tower", "Limitless"}:
         fail(f"expected Tower and Limitless gates, got {set(gates_by_world.keys())}")
 
-    # Services: <= 12.0 s (<= 192 studs)
     for key in ("shop", "practiceYard"):
         svc = data["services"][key]
         px, pz = svc["at"]
@@ -105,7 +132,6 @@ def main() -> None:
         if dist > 192.0 or secs > 12.0:
             fail(f"service {key} too far from spawn: {dist:.2f} studs ({secs:.2f}s > 12.0s)")
 
-    # Party bays match src/shared/Bastion.luau modes, disjoint, adjacent to gate
     bay_reach = float(data["bayReach"])
     bays = data["bays"]
     if len(bays) != 8:
@@ -123,13 +149,12 @@ def main() -> None:
         if not inside([bx, bz]):
             fail(f"bay {mode} {(bx, bz)} outside playable bounds")
         gx, gz = gates_by_world[world]
-        gd = math.hypot(bx - gx, bz - gz)
-        if gd > 24.0:
-            fail(f"bay {mode} too far from {world} gate: {gd:.2f} studs (> 24)")
+        if math.hypot(bx - gx, bz - gz) > 24.0:
+            fail(f"bay {mode} too far from {world} gate")
         seen[mode] = (bx, bz)
 
     modes = list(seen.keys())
-    min_pair = bay_reach * 2.0 + 1.0  # >= 8.0 studs center-to-center
+    min_pair = bay_reach * 2.0 + 1.0
     for i in range(len(modes)):
         for j in range(i + 1, len(modes)):
             a, b = seen[modes[i]], seen[modes[j]]
@@ -137,13 +162,11 @@ def main() -> None:
             if d < min_pair:
                 fail(f"bays {modes[i]} and {modes[j]} too close: {d:.2f} < {min_pair:.2f}")
 
-    # Cross-check exact bay mode names against live src/shared/Bastion.luau
     bastion_src = (ROOT / "src/shared/Bastion.luau").read_text()
     live_modes = set(re.findall(r'mode\s*=\s*"([^"]+)"', bastion_src))
     if live_modes != set(seen.keys()):
         fail(f"bay mode mismatch with src/shared/Bastion.luau: {sorted(seen)} vs {sorted(live_modes)}")
 
-    # 20-player circulation & step-free accessibility
     circ = data["circulation"]
     if circ["centralAvenueWidth"] < 18.0:
         fail(f"centralAvenueWidth {circ['centralAvenueWidth']} < 18.0")
@@ -152,7 +175,6 @@ def main() -> None:
     if circ["stepFree"] is not True or circ["mandatoryStairs"] != 0:
         fail("Bastion V2 must remain step-free with zero mandatory stairs")
 
-    # Mobile budgets & safe perimeter
     budgets = data["budgets"]
     if budgets["activeLights"] > 14:
         fail(f"activeLights {budgets['activeLights']} > 14")
@@ -161,12 +183,32 @@ def main() -> None:
     if budgets["parapetHeight"] < 4.0:
         fail(f"parapetHeight {budgets['parapetHeight']} < 4.0")
 
-    # Zero collision on all distant scenery
     if not data["distantScenery"]:
         fail("missing distantScenery entries")
     for item in data["distantScenery"]:
         if item.get("canCollide") is not False:
             fail(f"distant scenery {item.get('name')} must have canCollide == False")
+
+    # Validate modular visual-overlay GLB exports
+    exports = data.get("modularExports", [])
+    export_ids = set()
+    total_tris = 0
+    for ex in exports:
+        eid = ex["id"]
+        export_ids.add(eid)
+        if ex.get("canCollide") is not False:
+            fail(f"modular export {eid} must declare canCollide == False")
+        glb_path = ROOT / ex["file"]
+        if not glb_path.is_file() or glb_path.stat().st_size < 1000:
+            fail(f"missing or tiny GLB export: {ex['file']}")
+        actual_tris = glb_triangles(glb_path)
+        if actual_tris <= 0 or actual_tris > ex["budget"]:
+            fail(f"GLB {eid} triangle count out of budget: {actual_tris} / {ex['budget']}")
+        if actual_tris != ex["triangles"]:
+            fail(f"GLB {eid} metadata mismatch: json={ex['triangles']} actual={actual_tris}")
+        total_tris += actual_tris
+    if export_ids != EXPECTED_EXPORTS:
+        fail(f"expected modular exports {sorted(EXPECTED_EXPORTS)}, got {sorted(export_ids)}")
 
     print(
         "PASS [bastion_v2]: "
@@ -175,7 +217,8 @@ def main() -> None:
         f"maxService={budgets['maxServiceWalkSeconds']:.2f}s, "
         f"lights={budgets['activeLights']}, "
         f"materials={budgets['sharedMaterials']}, "
-        f"bays={len(bays)}, renders={len(REQUIRED_RENDERS)}"
+        f"bays={len(bays)}, renders={len(REQUIRED_RENDERS)}, "
+        f"glbs={len(exports)} ({total_tris} tris)"
     )
 
 
