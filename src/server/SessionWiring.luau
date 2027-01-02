@@ -23,6 +23,8 @@ type Dependencies = {
         leave: (player: Player) -> boolean,
         arrive: (player: Player) -> boolean,
     }?,
+    -- Optional explicit role enforced by mode-specific Rojo targets (Tower / Limitless).
+    forcedRole: Places.Role?,
 }
 
 local function create(deps: Dependencies)
@@ -82,7 +84,7 @@ local function create(deps: Dependencies)
         end else nil,
     })
     local places = if deps.skills then require(script.Parent.PlacesWiring).create({
-        network = network, begin = stack.tower.BeginRun, carry = deps.carry,
+        network = network, begin = stack.tower.BeginRun, carry = deps.carry, forcedRole = deps.forcedRole,
         isReady = function(player: Player): boolean
             return stack.combat.service.GetCombatState(player) ~= nil
         end,

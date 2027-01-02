@@ -8,6 +8,7 @@ harness = r"""
 local Modes = require("./Modes")
 local Arrival = require("./Places/Arrival")
 local Departure = require("./Places/Departure")
+local PersistenceBridge = require("./Places/PersistenceBridge")
 local WaitMarks = require("./Tower/WaitMarks")
 local now = 1000
 local later = {}
@@ -47,10 +48,15 @@ local function server(placeId, carry)
     local guid = 0
     local services = {
         Players = Players, RunService = {Heartbeat = Heartbeat},
-        HttpService = {GenerateGUID = function() guid += 1 return `guid-{placeId}-{guid}` end},
         TeleportService = {TeleportInitFailed = Failed, TeleportAsync = function(_, place, team, options)
             if refuse > 0 then refuse -= 1 error("HTTP 500") end
-            table.insert(trips, {place = place, team = table.clone(team), reserved = options.ReservedServerId, data = options.data, options = options})
+            local code = options.ReservedServerAccessCode
+            if options.ShouldReserveServer then
+                guid += 1
+                code = `access-{placeId}-{guid}`
+            end
+            table.insert(trips, {place = place, team = table.clone(team), reserved = code, shouldReserve = options.ShouldReserveServer == true, data = options.data, options = {ReservedServerAccessCode = code}})
+            return {ReservedServerAccessCode = code}
         end},
         ReplicatedStorage = {ASCEND = {Modes = Modes, Places = SplitPlaces}},
     }
@@ -59,7 +65,7 @@ local function server(placeId, carry)
     local function loadTravel()
         -- TRAVEL
     end
-    local script = {Parent = {Places = {Arrival = Arrival, Departure = Departure, Roblox = {Travel = loadTravel()}}, ServiceTypes = {}, Tower = {WaitMarks = WaitMarks}}}
+    local script = {Parent = {Places = {Arrival = Arrival, Departure = Departure, PersistenceBridge = PersistenceBridge, Roblox = {Travel = loadTravel()}}, ServiceTypes = {}, Tower = {WaitMarks = WaitMarks}}}
     local function loadWiring()
         local function require(module) return module end
         -- WIRING
@@ -123,7 +129,7 @@ assert(lobby.attributes.Place == "Lobby")
 local ada, bo = lobby.join("Ada"), lobby.join("Bo")
 assert(lobby.wiring.startRun(ada, "LimitlessDuo").ok and ada.WaitMode == "LimitlessDuo" and ada.WaitCount == 1 and #trips == 0)
 assert(lobby.wiring.startRun(bo, "LimitlessDuo").ok and not ada.WaitMode)
-assert(#trips == 1 and trips[1].place == 33 and #trips[1].team == 2 and trips[1].reserved == "guid-11-1")
+assert(#trips == 1 and trips[1].place == 33 and #trips[1].team == 2 and trips[1].shouldReserve and trips[1].reserved == "access-11-1")
 assert(ada.Crossing == "Limitless" and bo.Crossing == "Limitless")
 assert(table.concat(saved, ",") == "in Ada,in Bo,out Ada,out Bo", "progress leaves before its player")
 assert(lobby.wiring.startRun(ada, "Solo").reason == "Conflict")
@@ -292,7 +298,7 @@ with tempfile.TemporaryDirectory() as folder:
     (base / "Places").mkdir()
     (base / "Tower").mkdir()
     (base / "Modes.luau").write_text((root / "src/shared/Modes.luau").read_text())
-    for name in ("Arrival", "Departure"):
+    for name in ("Arrival", "Departure", "PersistenceBridge"):
         (base / "Places" / f"{name}.luau").write_text((root / f"src/server/Places/{name}.luau").read_text())
     (base / "Tower/Gathering.luau").write_text((root / "src/server/Tower/Gathering.luau").read_text())
     (base / "Tower/WaitMarks.luau").write_text((root / "src/server/Tower/WaitMarks.luau").read_text())
