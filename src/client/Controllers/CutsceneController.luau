@@ -73,6 +73,8 @@ type Scene = {
     -- Only Skip and Return end it, not a combat key.
     patient: boolean,
     still: boolean,
+    -- So many seconds without a camera path: the player keeps camera and controls.
+    free: number?,
     isOver: () -> boolean,
     step: ((age: number) -> ())?,
     -- Which way the held player walks by themselves, as Player:Move takes it.
@@ -159,7 +161,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
         showHud()
         -- Leave it alone if something else took the camera in the meantime.
-        if current.camera.CameraType == Enum.CameraType.Scriptable then
+        if not current.scene.free and current.camera.CameraType == Enum.CameraType.Scriptable then
             current.camera.CameraType = current.cameraType
         end
         if current.scene.done then
@@ -174,18 +176,23 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
         local scene, humanoid = current.scene, current.humanoid
         local age = scene.age()
+        -- Without a picture of its own the scene leaves the camera and the legs to the player.
+        local free = scene.free
         local at, look = CutsceneShots.sample(scene.shots, age, scene.still)
         local moved = (current.root.Position - current.startAt) * Vector3.new(1, 0, 1)
-        local walks = not scene.holds and os.clock() - current.startedAt > INPUT_GRACE
+        local walks = not scene.holds and not free and os.clock() - current.startedAt > INPUT_GRACE
             and (humanoid.MoveDirection.Magnitude > 0.1 or moved.Magnitude > WALKED)
-        if not at or not look or walks or scene.isOver() or humanoid.Health <= 0
+        local isDone = if free then age >= free else not at or not look
+        if isDone or walks or scene.isOver() or humanoid.Health <= 0
             or Players.LocalPlayer.Character ~= current.character
             or Workspace.CurrentCamera ~= current.camera then
             finish()
             return
         end
-        local place = scene.frame * Vector3.new(at.x, at.y, at.z)
-        current.camera.CFrame = CFrame.lookAt(place, scene.frame * Vector3.new(look.x, look.y, look.z))
+        if at and look then
+            local place = scene.frame * Vector3.new(at.x, at.y, at.z)
+            current.camera.CFrame = CFrame.lookAt(place, scene.frame * Vector3.new(look.x, look.y, look.z))
+        end
         if scene.step then
             scene.step(age)
         end
@@ -213,7 +220,9 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             camera = camera, cameraType = camera.CameraType, connections = {},
         }
         playing = current
-        camera.CameraType = Enum.CameraType.Scriptable
+        if not scene.free then
+            camera.CameraType = Enum.CameraType.Scriptable
+        end
         hideHud()
         shown.show({ title = scene.title, subtitle = scene.subtitle, onSkip = finish })
         if not scene.patient then
@@ -383,10 +392,19 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
                 elseif not home then
                     return
                 elseif age >= COPY_AFTER then
-                    local made = FarewellStage.new(boss, home, farewell, GuiService.ReducedMotionEnabled)
-                    if made then
-                        stage, stageOn, stageHome = made, on, home
-                        Farewell.shared.ready(on)
+                    local made = FarewellStage.new(boss, farewell, GuiService.ReducedMotionEnabled)
+                    if not made then
+                        return
+                    end
+                    stage, stageOn, stageHome = made, on, home
+                    Farewell.shared.ready(on)
+                    -- Without a place for the player the scene is wherever the boss falls.
+                    while not farewell.pad and stage == made and boss.Parent do
+                        local now = ahead(body, body.Position)
+                        if now then
+                            stageHome = now.Rotation + Vector3.new(now.X, home.Y, now.Z)
+                        end
+                        task.wait()
                     end
                     return
                 end
@@ -415,10 +433,12 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
         local startedAt = Workspace:GetServerTimeNow()
         local home, pad, said = stageHome, farewell.pad, nil :: string?
-        local spot = home * Vector3.new(pad.x, home:PointToObjectSpace(root.Position).Y, pad.z)
-        root.CFrame = CFrame.lookAlong(spot, -home.LookVector)
-        root.AssemblyLinearVelocity = Vector3.zero
-        shown.begin(startedAt)
+        if pad then
+            local spot = home * Vector3.new(pad.x, home:PointToObjectSpace(root.Position).Y, pad.z)
+            root.CFrame = CFrame.lookAlong(spot, -home.LookVector)
+            root.AssemblyLinearVelocity = Vector3.zero
+        end
+        shown.begin(startedAt, home)
         local lamp = makeLamp(home, FAREWELL_LAMP)
         -- The sign of the gate opens in the middle of the picture, and shines through everything.
         local signs: { BillboardGui } = {}
@@ -448,7 +468,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             age = function()
                 return Workspace:GetServerTimeNow() - startedAt
             end,
-            holds = true, patient = true, still = reduced,
+            holds = pad ~= nil, patient = true, still = reduced, free = if pad then nil else farewell.seconds,
             isOver = function()
                 return wonIn ~= encounterId
             end,
@@ -733,8 +753,9 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         fighting = update.phase == "Combat" or update.phase == "Boss"
         floor = if type(update.floor) == "number" then update.floor else 0
         local farewell = CutsceneShots.Farewells[floor]
-        local isWon = update.phase == "Cleared" and type(update.encounterId) == "string"
-        if isWon and farewell and Farewell.shared.plays(update) then
+        -- After Floor 100 the same win waits for the player's answer. Its scene lasts longer than the wait for the question.
+        local isWon = (update.phase == "Cleared" or update.phase == "Conquest") and type(update.encounterId) == "string"
+        if update.phase == "Cleared" and isWon and farewell and Farewell.shared.plays(update) then
             if wonIn ~= update.encounterId then
                 local encounterId: string = update.encounterId
                 wonIn = encounterId

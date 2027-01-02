@@ -51,7 +51,7 @@ local bosses: { [number]: Boss } = {
     },
     -- Low beside the hammer that is stuck, then back as it comes loose.
     [25] = {
-        kind = "Cinderlock", title = "Cinderlock", line = "The fire never asked who forged the locks.", rises = "ForgeRise", from = 2,
+        kind = "Cinderlock", title = "Cinderlock", line = "I forged these chains. Now they bind me.", rises = "ForgeRise", from = 2,
         shots = {
             {
                 seconds = 1.5,
@@ -111,7 +111,7 @@ local bosses: { [number]: Boss } = {
     },
     -- Close to the man who kneels, then far enough back for the king.
     [100] = {
-        kind = "Uncrowned", title = "The Uncrowned", line = "No one has ever asked for this seat.", rises = "CrownRise", from = 2,
+        kind = "Uncrowned", title = "The Uncrowned", line = "I reached the summit. It offered me a throne.", rises = "CrownRise", from = 2,
         shots = {
             {
                 seconds = 1.6,
@@ -131,15 +131,39 @@ local bosses: { [number]: Boss } = {
     },
 }
 
--- After the first win over a boss, where it entered the floor and from its feet again. The player stands at `pad`. In seconds
--- since the scene began: its chains fall, it lays its weapon down, and it turns to ash. The lines are proposals.
+-- After the first win over a boss. All times are in seconds since the scene began, and all places are studs from the boss's
+-- feet where it entered the floor. Its light goes down during `fire`, it lets its weapon go at `lays`, and is gone after `ash`.
+-- Without `pad` the boss stays where it fell and the player keeps their own camera. `props` is for FarewellProps. The lines
+-- follow the lore bible (STORY-01): a climber reached a lock, and the Tower kept the duty. The words are the story
+-- director's (issue 7, comment 8292676057), and proposals until Joshua has seen them.
+export type Span = { from: number, to: number }
+export type Walk = { turnsFrom: number, turnsTo: number, from: number, to: number, x: number, z: number }
+export type Props = {
+    drops: number?,
+    -- Glasscrown's reflections, and her crown.
+    bows: { number }?, bowSeconds: number?, lifts: number?, breaks: number?,
+    -- The floor and the last stone of Riftmason, and the steps where he stood.
+    closes: Span?, sets: Span?, steps: Span?,
+    -- The Uncrowned's way to the seat, his crown, and what is behind the seat.
+    walk: Walk?, seat: vector?, slips: number?, crownRests: vector?, daylight: Span?,
+}
 export type Farewell = {
-    kind: string, clip: string, pad: vector, shots: Scene, lines: { Line },
-    chains: number, lays: number, ash: { from: number, to: number },
+    kind: string, clip: string, seconds: number, pad: vector?, shots: Scene, lines: { Line },
+    fire: Span, lays: number?, ash: Span?, props: Props,
 }
 local farewells: { [number]: Farewell } = {
+    -- It kneels as it did at the start, and goes out. The statue stays.
+    [5] = {
+        kind = "HollowSentinel", clip = "SentinelFarewell", seconds = 6.2, shots = {},
+        lines = {
+            { at = 0.4, ends = 2.2, speaker = "Sentinel", text = "You have learned to stand." },
+            { at = 2.5, ends = 4.2, speaker = "Keeper", text = "The first seal is broken." },
+            { at = 4.4, ends = 6, speaker = "You", text = "Then I keep climbing." },
+        },
+        fire = { from = 2.3, to = 3.4 }, props = {},
+    },
     [25] = {
-        kind = "Cinderlock", clip = "ForgeFarewell", pad = vector.create(-1, 0, -13.5),
+        kind = "Cinderlock", clip = "ForgeFarewell", seconds = 8, pad = vector.create(-1, 0, -13.5),
         shots = {
             -- Low beside him while the chains fall and the fire gets small.
             {
@@ -151,7 +175,7 @@ local farewells: { [number]: Farewell } = {
             },
             -- Over the player's shoulder: the hammer between the two, then nobody behind it.
             {
-                seconds = 3.6,
+                seconds = 5,
                 from = vector.create(7.4, 5.4, -17),
                 to = vector.create(6.2, 6, -15.4),
                 lookFrom = vector.create(0.2, 3, -2),
@@ -159,10 +183,98 @@ local farewells: { [number]: Farewell } = {
             },
         },
         lines = {
-            { at = 0.4, ends = 2.9, speaker = "Keeper", text = "He locked it so no one else would burn." },
-            { at = 3.9, ends = 6.2, speaker = "You", text = "He was a climber. Like me." },
+            { at = 0.8, ends = 2.6, speaker = "Cinderlock", text = "I had forgotten the sky." },
+            { at = 2.9, ends = 5.8, speaker = "Keeper", text = "The Tower kept the vow. It forgot the climber." },
+            { at = 6, ends = 7.6, speaker = "You", text = "You can rest now." },
         },
-        chains = 0.9, lays = 3.5, ash = { from = 4.4, to = 6.1 },
+        fire = { from = 0.9, to = 3.5 }, lays = 3.5, ash = { from = 5.8, to = 7.5 }, props = { drops = 0.9 },
+    },
+    [50] = {
+        kind = "Glasscrown", clip = "MirrorFarewell", seconds = 10, pad = vector.create(-1.5, 0, -13.5),
+        shots = {
+            -- All of her at once, until only one is left.
+            {
+                seconds = 2.6,
+                from = vector.create(4.6, 5, -19),
+                to = vector.create(3.2, 5.2, -17.4),
+                lookFrom = vector.create(0, 5, 0),
+                lookTo = vector.create(0, 5, 0),
+            },
+            -- Close, for the crown.
+            {
+                seconds = 7.4,
+                from = vector.create(-8, 5.4, -9.4),
+                to = vector.create(-6.8, 4.8, -9),
+                lookFrom = vector.create(-0.4, 6.4, -1.4),
+                lookTo = vector.create(-0.2, 5, -1.4),
+            },
+        },
+        lines = {
+            { at = 3.7, ends = 5.4, speaker = "Glasscrown", text = "At last, my own face." },
+            { at = 5.6, ends = 8.2, speaker = "Keeper", text = "The Tower made them forget who they were." },
+            { at = 8.4, ends = 9.8, speaker = "You", text = "I won't forget." },
+        },
+        fire = { from = 4.6, to = 7 }, lays = 3.8, ash = { from = 7.6, to = 9.4 },
+        props = { bows = { 0.25, 0.6, 0.95, 1.65 }, bowSeconds = 0.7, lifts = 2.6, breaks = 3.4 },
+    },
+    [75] = {
+        kind = "Riftmason", clip = "RiftFarewell", seconds = 9.6, pad = vector.create(1.5, 0, -13.5),
+        shots = {
+            -- From the side, along the floor that closes.
+            {
+                seconds = 3.1,
+                from = vector.create(-14, 3.4, -13),
+                to = vector.create(-12.4, 3.8, -11),
+                lookFrom = vector.create(0, 5.4, -1.6),
+                lookTo = vector.create(0, 4, -2),
+            },
+            -- Over the player's shoulder: the steps where he stood.
+            {
+                seconds = 6.5,
+                from = vector.create(7, 5.6, -18),
+                to = vector.create(5.8, 6, -16.4),
+                lookFrom = vector.create(0, 3.4, -1),
+                lookTo = vector.create(0, 2.4, 0),
+            },
+        },
+        lines = {
+            { at = 2.9, ends = 5.3, speaker = "Riftmason", text = "One last stair. Not for me. For you." },
+            { at = 5.5, ends = 7.6, speaker = "Keeper", text = "Even here, someone chose to help." },
+            { at = 7.8, ends = 9.4, speaker = "You", text = "I'll finish the climb." },
+        },
+        fire = { from = 3.6, to = 5.4 }, lays = 3.8, ash = { from = 5.5, to = 7.2 },
+        props = { closes = { from = 0.1, to = 2.1 }, sets = { from = 2.3, to = 2.8 }, steps = { from = 5.5, to = 7.2 } },
+    },
+    [100] = {
+        kind = "Uncrowned", clip = "CrownFarewell", seconds = 12, pad = vector.create(-3, 0, -10.5),
+        shots = {
+            -- After him.
+            {
+                seconds = 3.6,
+                from = vector.create(4.4, 3.6, -17),
+                to = vector.create(3.6, 4.4, -11),
+                lookFrom = vector.create(0, 5, 0),
+                lookTo = vector.create(0, 6, 9),
+            },
+            -- From the floor, where the crown comes to rest.
+            {
+                seconds = 8.4,
+                from = vector.create(2.8, 1.5, -16.4),
+                to = vector.create(2.4, 1.9, -15.2),
+                lookFrom = vector.create(-0.3, 4.6, 6),
+                lookTo = vector.create(-0.3, 5.4, 10),
+            },
+        },
+        lines = {
+            { at = 3.8, ends = 6.6, speaker = "The Uncrowned", text = "I thought the crown was freedom. I was wrong." },
+            { at = 6.9, ends = 9.6, speaker = "Keeper", text = "Others stood here. No one ever walked out." },
+            { at = 9.8, ends = 11.7, speaker = "You", text = "Then it's time someone did." },
+        },
+        fire = { from = 3.6, to = 7 }, lays = 0.35, ash = { from = 7.4, to = 9.2 },
+        props = {
+            walk = { turnsFrom = 0.5, turnsTo = 1.4, from = 1.2, to = 3.5, x = 0, z = 10 }, seat = vector.create(0, 0, 17),
+            slips = 3.6, crownRests = vector.create(-0.8, 0, -8.6), daylight = { from = 6.6, to = 9 },
+        },
     },
 }
 
@@ -283,9 +395,8 @@ local endings: { [string]: Ending } = {
             },
         },
         lines = {
-            { at = 0.6, ends = 3, speaker = "Keeper", text = "No one has ever stood where you stand." },
-            { at = 3.2, ends = 4.9, speaker = "You", text = "Then it can be done." },
-            { at = 5.4, ends = 8, speaker = "Keeper", text = "Go. The sun is still there." },
+            { at = 0.8, ends = 3.2, speaker = "Keeper", text = "The sky is yours again." },
+            { at = 5.4, ends = 7.6, speaker = "You", text = "I'm finally free." },
         },
         walk = { from = 5.6, to = 8.8, pace = -0.2 },
         cover = { from = 7.8, to = 10.2 },
@@ -320,9 +431,8 @@ local endings: { [string]: Ending } = {
             },
         },
         lines = {
-            { at = 0.6, ends = 3, speaker = "Keeper", text = "The door is open. You could be home by morning." },
-            { at = 3.2, ends = 5, speaker = "You", text = "Not while they are still in there." },
-            { at = 5.6, ends = 8.2, speaker = "Keeper", text = "Then climb. They will hear you coming." },
+            { at = 0.8, ends = 3.2, speaker = "Keeper", text = "Then no one climbs alone." },
+            { at = 5.6, ends = 7.8, speaker = "You", text = "Let's bring them home." },
         },
         walk = { from = 5.6, to = 7.6, pace = 0.2 },
         cover = { from = 8, to = 10 },
@@ -365,6 +475,17 @@ local function sample(scene: Scene, time: number, still: boolean?): (vector?, ve
     return nil, nil
 end
 
+-- How far an event is, from 0 to 1.
+local function during(span: Span, time: number): number
+    return ease(math.clamp((time - span.from) / (span.to - span.from), 0, 1))
+end
+
+-- Where somebody who leaves is, and how many degrees they have turned.
+local function walkAt(walk: Walk, time: number): (number, number, number)
+    local along = during({ from = walk.from, to = walk.to }, time)
+    return walk.x * along, walk.z * along, 180 * during({ from = walk.turnsFrom, to = walk.turnsTo }, time)
+end
+
 local function lineAt(lines: { Line }, time: number): Line?
     for _, line in lines do
         if time >= line.at and time < line.ends then
@@ -403,6 +524,6 @@ end
 return table.freeze({
     CinderLanding = cinderLanding, Bosses = bosses, Farewells = farewells, Opening = opening, Roll = roll, Endings = endings,
     coverAt = coverAt, cardAt = cardAt,
-    duration = duration, sample = sample, lineAt = lineAt, darkness = darkness, keeperAt = keeperAt,
+    duration = duration, sample = sample, during = during, walkAt = walkAt, lineAt = lineAt, darkness = darkness, keeperAt = keeperAt,
     isNewcomer = isNewcomer,
 })

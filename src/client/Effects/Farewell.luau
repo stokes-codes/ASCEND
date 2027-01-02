@@ -10,6 +10,7 @@ local function new()
     -- By floor, the encounter that got the scene.
     local given: { [number]: string } = {}
     local open: { [string]: boolean } = {}
+    local waiting: { [string]: () -> () } = {}
     local listeners: { (encounterId: string) -> () } = {}
     return {
         -- The body for the scene is there.
@@ -35,6 +36,19 @@ local function new()
                 for _, listener in listeners do
                     listener(encounterId)
                 end
+                local go = waiting[encounterId]
+                waiting[encounterId] = nil
+                if go then
+                    go()
+                end
+            end
+        end,
+        -- Right away, or when the scene is over.
+        after = function(encounterId: string, go: () -> ())
+            if open[encounterId] then
+                waiting[encounterId] = go
+            else
+                go()
             end
         end,
         onOver = function(listener: (encounterId: string) -> ())
