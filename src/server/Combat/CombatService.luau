@@ -24,6 +24,8 @@ export type World = {
     getLevel: ((player: Player) -> number?)?,
     -- What level and armor multiply damage with. Without it everybody fights at plain strength.
     getBoost: ((player: Player) -> Boost)?,
+    -- Optional single-floor / single-wave passive boost card modifier.
+    getBoon: ((player: Player) -> BoonModifier?)?,
     -- The skills this player opened (src/shared/Skills.luau). Without it there is only the Slice 0 set.
     getSkills: ((player: Player) -> { [string]: PlayerCombat.Skill })?,
     -- How much Chill one sword hit of this player adds. Without it none.
@@ -38,6 +40,28 @@ export type World = {
 }
 -- `blade` is what is left of a dull sword. Skills do not use it.
 export type Boost = { dealt: number, taken: number, blade: number? }
+export type BoonModifier = {
+    id: string,
+    floor: number,
+    mode: string,
+    regenPerTick: number,
+    regenInterval: number,
+    lifestealPerHit: number,
+    meleeMultiplier: number,
+    skillMultiplier: number,
+    finisherMultiplier: number,
+    finisherStagger: number,
+    takenMultiplier: number,
+    dodgeDistanceMultiplier: number,
+    parryStaggerMultiplier: number,
+    parryBonusMana: number,
+    manaRegenMultiplier: number,
+    skillCooldownMultiplier: number,
+    critChance: number,
+    critMultiplier: number,
+    secondWindSafeSeconds: number,
+    consumeSecondWind: (() -> number?)?,
+}
 export type Target = { id: string, position: vector }
 -- C19: internal to the gameplay folders, not a shared contract.
 export type Enemies = {
@@ -89,6 +113,8 @@ type Record = {
     grounds: { Ground },
     chills: { [string]: Chill },
     storm: { endsAt: number, speed: number, bonus: number, dodge: number }?,
+    critCarry: number?,
+    nextRegenAt: number?,
 }
 type CombatState = {
     health: number,
@@ -140,9 +166,27 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         return if getBoost then getBoost(player) else PLAIN
     end
 
+    local function boonOf(player: Player): BoonModifier?
+        local getBoon = world.getBoon
+        return if getBoon then getBoon(player) else nil
+    end
+
     -- Whole points, so health bars and damage numbers agree. A hit that did something still does.
     local function scaled(amount: number, by: number): number
         return if by == 1 or amount <= 0 then amount else math.max(1, math.round(amount * by))
+    end
+
+    local function applyCrit(record: Record, boon: BoonModifier?, amount: number): number
+        if not boon or boon.critChance <= 0 or amount <= 0 then
+            return amount
+        end
+        local carry = (record.critCarry or 0) + boon.critChance
+        if carry >= 1 then
+            record.critCarry = carry - 1
+            return scaled(amount, boon.critMultiplier)
+        end
+        record.critCarry = carry
+        return amount
     end
 
     local function followLevel(player: Player, record: Record)
@@ -178,6 +222,8 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         record.grounds = {}
         record.chills = {}
         record.storm = nil
+        record.critCarry = nil
+        record.nextRegenAt = nil
     end
 
     local function defeat(player: Player, record: Record)
@@ -240,7 +286,8 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         if skill.shape == "area" and not middle then
             middle = SkillAim.center(from, aim, targets, skill.reach)
         end
-        local dealt = boostOf(player).dealt
+        local boon = boonOf(player)
+        local dealt = boostOf(player).dealt * (if boon then boon.skillMultiplier else 1)
         if skill.storm then
             record.storm = { endsAt = now + skill.storm.seconds, speed = skill.storm.speed, bonus = skill.storm.bonus, dodge = skill.storm.dodge }
         end
@@ -261,7 +308,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             if record.attack ~= attack then
                 break
             end
-            local outcome = enemies.damage(target.id, scaled(target.damage, dealt), pose.position)
+            local outcome = enemies.damage(target.id, applyCrit(record, boon, scaled(target.damage, dealt)), pose.position)
             if outcome ~= "Gone" then
                 table.insert(hitEnemyIds, target.id)
             end
@@ -295,7 +342,11 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         if pose and encounterId then
             local shape = attack.shape
             local boost = boostOf(player)
-            local dealt = boost.dealt * (if shape.isBlow then boost.blade or 1 else 1)
+            local boon = boonOf(player)
+            local dealt = boost.dealt
+                * (if shape.isBlow then boost.blade or 1 else 1)
+                * (if boon then boon.meleeMultiplier else 1)
+                * (if shape.isFinisher and boon then boon.finisherMultiplier else 1)
             local bonus = if record.storm then record.storm.bonus else 0
             for _, target in enemies.getTargets(encounterId) do
                 if record.attack ~= attack then
@@ -305,15 +356,21 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
                     and HitShape.inArc(pose.position, attack.aim, target.position, shape.reach, shape.arcDegrees)
                 then
                     attack.hitIds[target.id] = true
-                    local outcome = enemies.damage(target.id, scaled(shape.damage + bonus, dealt), pose.position)
+                    local outcome = enemies.damage(target.id, applyCrit(record, boon, scaled(shape.damage + bonus, dealt)), pose.position)
                     if outcome ~= "Gone" then
                         table.insert(hitEnemyIds, target.id)
+                        if boon and boon.lifestealPerHit > 0 then
+                            PlayerCombat.healFlat(record.state, boon.lifestealPerHit)
+                        end
                     end
                     if outcome == "Killed" then
                         table.insert(killedEnemyIds, target.id)
                     elseif outcome == "Hit" and record.attack == attack then
                         if shape.burn then
                             ignite(record, target.id, shape.burn, dealt, now)
+                        end
+                        if shape.isFinisher and boon and boon.finisherStagger > 0 then
+                            enemies.stagger(target.id, boon.finisherStagger)
                         end
                         if world.getBasicChill then
                             chill(record, target.id, world.getBasicChill(player), now)
@@ -340,6 +397,7 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
     end
 
     local function settleHits(player: Player, record: Record, now: number)
+        local boon = boonOf(player)
         while record.hits[1] and record.hits[1].resolveAt <= now do
             local hit = table.remove(record.hits, 1) :: PendingHit
             local result = PlayerCombat.resolveHit(record.state, hit, hit.grace)
@@ -347,12 +405,25 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             if onDeed and (outcome == "Parried" or (outcome == "Evaded" and result.dodged)) then
                 onDeed(player, outcome)
             end
-            if result.outcome == "Parried" and result.stagger then
-                enemies.stagger(hit.sourceId, result.stagger)
+            if result.outcome == "Parried" then
+                if result.stagger then
+                    enemies.stagger(hit.sourceId, result.stagger * (if boon then boon.parryStaggerMultiplier else 1))
+                end
+                if boon and boon.parryBonusMana > 0 then
+                    PlayerCombat.restoreMana(record.state, boon.parryBonusMana)
+                end
             elseif result.warded and not result.killed then
                 chill(record, hit.sourceId, WARD_CHILL, now)
             elseif result.killed then
-                defeat(player, record)
+                local reviveShare = if boon and boon.consumeSecondWind then boon.consumeSecondWind() else nil
+                if reviveShare and reviveShare > 0 and boon then
+                    PlayerCombat.revive(record.state, reviveShare, now + boon.secondWindSafeSeconds)
+                    if world.onSafe then
+                        world.onSafe(player, boon.secondWindSafeSeconds)
+                    end
+                else
+                    defeat(player, record)
+                end
             end
         end
     end
@@ -404,8 +475,19 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
 
     -- Brings one player up to now. Callbacks may unbind, respawn or remove the player at any point.
     local function settle(player: Player, record: Record, now: number)
-        PlayerCombat.advance(record.state, now)
+        local boon = boonOf(player)
+        PlayerCombat.advance(record.state, now, if boon then boon.manaRegenMultiplier else nil)
         followLevel(player, record)
+        if record.encounterId and not record.state.dead and boon and boon.regenPerTick > 0 then
+            local nextTick = record.nextRegenAt or (now + boon.regenInterval)
+            while now >= nextTick and not record.state.dead do
+                PlayerCombat.healFlat(record.state, boon.regenPerTick)
+                nextTick += boon.regenInterval
+            end
+            record.nextRegenAt = nextTick
+        else
+            record.nextRegenAt = nil
+        end
         -- Owner decision: a win beats a defeat in the same step. So everything that can kill an enemy goes first, and
         -- a clear drops the hits that are still waiting.
         settleAttack(player, record, now)
@@ -474,8 +556,16 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         if not result.ok then
             return fail(result.reason)
         end
+        local boon = boonOf(player)
         if record.storm and request.actionId == "Dodge" then
             state.cooldownEndsAt.Dodge -= Tuning.Dodge.cooldown * (1 - record.storm.dodge)
+        end
+        local isSkillAction = request.actionId == "Skill1" or request.actionId == "Skill2" or request.actionId == "Skill3" or request.actionId == "Ultimate"
+        if boon and isSkillAction and boon.skillCooldownMultiplier < 1 then
+            local endsAt = state.cooldownEndsAt[request.actionId]
+            if endsAt and endsAt > now then
+                state.cooldownEndsAt[request.actionId] = now + (endsAt - now) * boon.skillCooldownMultiplier
+            end
         end
         if not result.ignored then
             record.attack = nil
@@ -487,7 +577,11 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
             beginAttack(player, record, result.attack, request.aim, now)
         end
         if result.dash then
-            world.dash(player, result.dash.direction, result.dash.distance, result.dash.duration)
+            local distance = result.dash.distance
+            if boon and request.actionId == "Dodge" and boon.dodgeDistanceMultiplier > 1 then
+                distance *= boon.dodgeDistanceMultiplier
+            end
+            world.dash(player, result.dash.direction, distance, result.dash.duration)
         end
         if world.onMove and not request.released and not result.ignored then
             record.guarding = if request.actionId == "Block" then true else nil
@@ -579,8 +673,10 @@ local function new(world: World, enemies: Enemies, onPlayerDefeated: (player: Pl
         end
         local ping = world.getPing(player)
         local grace = if ping > 0 then math.min(ping, Tuning.Parry.maxLatencyGrace) else 0
+        local boon = boonOf(player)
+        local taken = boostOf(player).taken * (if boon then boon.takenMultiplier else 1)
         table.insert(record.hits, {
-            amount = scaled(amount, boostOf(player).taken),
+            amount = scaled(amount, taken),
             sourceId = sourceId,
             frontal = frontal,
             canParry = canParry ~= false,

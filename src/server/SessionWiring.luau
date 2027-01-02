@@ -54,9 +54,19 @@ local function create(deps: Dependencies)
     -- The client shows skills and the change of power only when the server has them.
     network:SetAttribute("Skills", deps.skills == true)
     local onReturned: ((Player) -> ())? = nil
+    local boons = if deps.skills then require(script.Parent.BoonWiring).create({ network = network }) else nil
     stack = TowerWiring.create({
         data = deps.data, progression = deps.progression, getPower = power.GetPower,
         getBoost = deps.getBoost,
+        getBoon = if boons then boons.service.GetModifier else nil,
+        boons = if boons then {
+            offer = function(player: Player, mode: "Campaign" | "Limitless", targetFloor: number, targetWave: number)
+                boons.service.Offer(player, mode, targetFloor, targetWave)
+            end,
+            activate = boons.service.ActivateNext,
+            expire = boons.service.ExpireActive,
+            clear = boons.service.Clear,
+        } else nil,
         getSkills = if deps.skills then function(player: Player)
             return Skills.open(power.GetPower(player), levelOf(player))
         end else nil,
@@ -119,6 +129,9 @@ local function create(deps: Dependencies)
     if shop then
         table.insert(components, shop.component)
     end
+    if boons then
+        table.insert(components, boons.component)
+    end
     if places then
         table.insert(components, places.component)
     end
@@ -161,6 +174,7 @@ local function create(deps: Dependencies)
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end
             if disconnectSnapshots then disconnectSnapshots() end
+            if boons then boons.disconnectNetwork() end
             stack.disconnectNetwork()
         end,
     }
