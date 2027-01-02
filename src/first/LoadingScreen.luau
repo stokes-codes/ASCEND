@@ -1,6 +1,7 @@
 --!strict
 -- The loading screen: the Forsaken Tower at night. Its windows light from the gate up and the view climbs with them.
 -- Everything is drawn from plain parts and frames, so it stands there before anything is downloaded.
+local UserInputService = game:GetService("UserInputService")
 local Look = require("./LoadingLook")
 local Tower = require("./LoadingTower")
 
@@ -16,6 +17,7 @@ local FIELD = 50
 local TITLE_FONT, TEXT_FONT = Enum.Font.GrenzeGotisch, Enum.Font.BuilderSansMedium
 local NIGHT, VIOLET, LILAC = Color3.fromRGB(10, 6, 20), Color3.fromRGB(104, 58, 168), Color3.fromRGB(218, 194, 248)
 local IVORY, SILVER, EMBER = Color3.fromRGB(240, 234, 220), Color3.fromRGB(182, 176, 190), Color3.fromRGB(255, 132, 52)
+local SKIP_FILL, SKIP_EDGE = Color3.fromRGB(24, 15, 42), Color3.fromRGB(168, 134, 232)
 -- Neon comes out much brighter and yellower here than it is written.
 local UNLIT, LIT = Color3.fromRGB(20, 14, 32), Color3.fromRGB(222, 98, 44)
 local COLORS = table.freeze({
@@ -37,7 +39,7 @@ local function fromVec(vec: { number }): Vector3
     return Vector3.new(vec[1], vec[2], vec[3])
 end
 
-function Screen.new(playerGui: Instance, reduced: boolean): Handle
+function Screen.new(playerGui: Instance, reduced: boolean, onSkip: (() -> ())?): Handle
     local gui = Instance.new("ScreenGui")
     gui.Name, gui.IgnoreGuiInset, gui.ResetOnSpawn, gui.DisplayOrder = "ASCENDCurtain", true, false, ORDER
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -158,6 +160,49 @@ function Screen.new(playerGui: Instance, reduced: boolean): Handle
     local subtitle = word("Subtitle", "The Forsaken Tower", TEXT_FONT, LILAC)
     local line = word("Line", "", TEXT_FONT, SILVER)
     line.TextWrapped, line.TextYAlignment = true, Enum.TextYAlignment.Bottom
+
+    local skipButton = Instance.new("TextButton")
+    skipButton.Name = "SkipLoading"
+    skipButton.Text = "Skip"
+    skipButton.Font = TEXT_FONT
+    skipButton.TextColor3 = IVORY
+    skipButton.BackgroundColor3 = SKIP_FILL
+    skipButton.BackgroundTransparency = 1
+    skipButton.TextTransparency = 1
+    skipButton.BorderSizePixel = 0
+    skipButton.AutoButtonColor = false
+    skipButton.Visible = false
+    skipButton.Active = false
+    skipButton.ZIndex = 10
+    local skipCorner = Instance.new("UICorner")
+    skipCorner.CornerRadius = UDim.new(0, 10)
+    skipCorner.Parent = skipButton
+    local skipStroke = Instance.new("UIStroke")
+    skipStroke.Color = SKIP_EDGE
+    skipStroke.Thickness = 1.5
+    skipStroke.Transparency = 1
+    skipStroke.Parent = skipButton
+    skipButton.Parent = gui
+
+    local canSkipNow, sinceReady, skipTriggered = false, 0, false
+    local function triggerSkip()
+        if not canSkipNow or skipTriggered or not onSkip then
+            return
+        end
+        skipTriggered = true
+        onSkip()
+    end
+    skipButton.Activated:Connect(triggerSkip)
+    local inputConnection = UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+        if processed or not canSkipNow then
+            return
+        end
+        local key = input.KeyCode
+        if key == Enum.KeyCode.Space or key == Enum.KeyCode.Return or key == Enum.KeyCode.ButtonA then
+            triggerSkip()
+        end
+    end)
+
     gui.Parent = playerGui
     -- The title waits for its own letters. Until they are here Roblox would draw it in others.
     local hasLetters, sinceLetters = false, 0
@@ -183,6 +228,9 @@ function Screen.new(playerGui: Instance, reduced: boolean): Handle
         place(title, layout.title, layout.titleSize)
         place(subtitle, layout.subtitle, layout.subtitleSize)
         place(line, layout.line, layout.lineSize)
+        skipButton.Position = UDim2.fromOffset(layout.skip.x, layout.skip.y)
+        skipButton.Size = UDim2.fromOffset(layout.skip.w, layout.skip.h)
+        skipButton.TextSize = layout.skipSize
         local isWide = size.X > size.Y
         shade.Size = UDim2.fromScale(if isWide then 0.66 else 1, 1)
         shade.Visible = isWide
@@ -231,11 +279,24 @@ function Screen.new(playerGui: Instance, reduced: boolean): Handle
         title.TextTransparency, subtitle.TextTransparency = 1 - words, 1 - words
         line.Text = Look.line(now)
         line.TextTransparency = 1 - Look.lineFade(now) * lift.picture
+        local ready = Look.canSkip(state)
+        if ready and sinceReady == 0 then
+            sinceReady = now
+        end
+        canSkipNow = ready and lift.picture > 0.05
+        local alpha = if ready then math.clamp((now - sinceReady) / 0.25, 0, 1) * lift.picture else 0
+        skipButton.Visible = alpha > 0.01
+        skipButton.Active = canSkipNow
+        skipButton.BackgroundTransparency = 1 - 0.88 * alpha
+        skipButton.TextTransparency = 1 - alpha
+        skipStroke.Transparency = 1 - 0.72 * alpha
     end
 
     return {
         step = step,
         close = function()
+            canSkipNow = false
+            inputConnection:Disconnect()
             gui:Destroy()
         end,
     }
