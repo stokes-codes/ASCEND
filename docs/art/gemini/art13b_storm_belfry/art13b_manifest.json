@@ -1,0 +1,182 @@
+{
+  "concept": "Concept 2 \u2014 Storm-Belfry Summit",
+  "pieces": {
+    "belfry_combat_floor": {
+      "tris": 384,
+      "budget": 1400,
+      "bounds": [
+        [
+          -46.6,
+          -46.6,
+          -1.2
+        ],
+        [
+          46.6,
+          46.6,
+          0.0
+        ]
+      ],
+      "size": [
+        93.2,
+        93.2,
+        1.2
+      ],
+      "collision": true,
+      "highOnly": false
+    },
+    "belfry_parapet_ring": {
+      "tris": 1792,
+      "budget": 3600,
+      "bounds": [
+        [
+          -46.379999999999995,
+          -46.379999999999995,
+          0.0
+        ],
+        [
+          46.379999999999995,
+          46.379999999999995,
+          3.5
+        ]
+      ],
+      "size": [
+        92.76,
+        92.76,
+        3.5
+      ],
+      "collision": true,
+      "highOnly": false
+    },
+    "belfry_rim_gateway": {
+      "tris": 576,
+      "budget": 1400,
+      "bounds": [
+        [
+          -5.490399999999999,
+          -1.9259611893084974,
+          0.0
+        ],
+        [
+          5.490399999999999,
+          1.275,
+          17.775
+        ]
+      ],
+      "size": [
+        10.981,
+        3.201,
+        17.775
+      ],
+      "collision": true,
+      "highOnly": false
+    },
+    "belfry_north_bell_arch": {
+      "tris": 1124,
+      "budget": 3200,
+      "bounds": [
+        [
+          -11.399999999999999,
+          -3.4,
+          0.0
+        ],
+        [
+          11.399999999999999,
+          3.4,
+          31.6
+        ]
+      ],
+      "size": [
+        22.8,
+        6.8,
+        31.6
+      ],
+      "collision": true,
+      "highOnly": false
+    },
+    "belfry_tower_drum_below": {
+      "tris": 832,
+      "budget": 2200,
+      "bounds": [
+        [
+          -47.589999999999996,
+          -47.589999999999996,
+          -36.0
+        ],
+        [
+          47.589999999999996,
+          47.589999999999996,
+          -1.1799999999999997
+        ]
+      ],
+      "size": [
+        95.18,
+        95.18,
+        34.82
+      ],
+      "collision": false,
+      "highOnly": false
+    },
+    "belfry_far_spires_highonly": {
+      "tris": 512,
+      "budget": 2400,
+      "bounds": [
+        [
+          -102.5,
+          -102.5,
+          -42.0
+        ],
+        [
+          102.5,
+          102.5,
+          23.0
+        ]
+      ],
+      "size": [
+        205.0,
+        205.0,
+        65.0
+      ],
+      "collision": false,
+      "highOnly": true
+    }
+  },
+  "textures": {
+    "belfry_floor_albedo.png": {
+      "bytes": 42769,
+      "roughnessGrayscale": false
+    },
+    "belfry_floor_roughness.png": {
+      "bytes": 19653,
+      "roughnessGrayscale": true
+    },
+    "belfry_floor_normal.png": {
+      "bytes": 113230,
+      "roughnessGrayscale": false
+    },
+    "belfry_stone_albedo.png": {
+      "bytes": 52880,
+      "roughnessGrayscale": false
+    },
+    "belfry_stone_roughness.png": {
+      "bytes": 19063,
+      "roughnessGrayscale": true
+    },
+    "belfry_stone_normal.png": {
+      "bytes": 120057,
+      "roughnessGrayscale": false
+    },
+    "belfry_iron_albedo.png": {
+      "bytes": 39853,
+      "roughnessGrayscale": false
+    },
+    "belfry_iron_roughness.png": {
+      "bytes": 28918,
+      "roughnessGrayscale": true
+    },
+    "belfry_iron_normal.png": {
+      "bytes": 126757,
+      "roughnessGrayscale": false
+    }
+  },
+  "containsFalseSummitReveal": false
+}
