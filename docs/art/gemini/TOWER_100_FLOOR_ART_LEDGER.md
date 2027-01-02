@@ -178,3 +178,14 @@
 | **11C** | **#202** | `feature/gemini-art11c-shop-previews` (`3ca6057`, **V2**) | **ART-11C V2: Robux Shop Previews (`8/8` Nano Banana Painted) & Shop UI Graphics** (7× `512×512` RGB previews, `1024×256` dark-left header, `512×512` card back, `256×256` RGBA VIP ribbon, `1400×940` `contact_sheet.png`) | `VISUAL + OFFLINE-PASS` (`validate_art11c_shop_previews.py`) | **Claude reviewed GOOD (`#8248885157`: "no changes asked")**; awaits Joshua upload yes; NOT in Studio |
 | **C-V5** | **#203** | `feature/gemini-cos02-eclipse-seraph-v5` (`4298f38`, stacked on `#199`) | **COS-02 V5: Eclipse Seraph Cape Strip & Sword Edge/Ice-Line Polish** (`552/700` tris `+0.0530 st` disjoint, `280/420` tris) | `OFFLINE-PASS` (`validate_cos02_robux_cosmetics.py`) | **Claude Studio check GOOD (`#8248885157`: "looks right in Studio")**; frozen `#199` untouched |
 | **12** | **#204** | `feature/gemini-art12-lobby-concepts` (`f3f8f9d`) | **ART-12: 3 Free-Roam Multi-Place Lobby Concepts & 4-Stud Layout Sheet** (Bridgehead / Courtyard / Bastion, `1..4` walk-in bays, info plaques, shop, dummies, statues, Keeper overlook) | `VISUAL + OFFLINE-PASS` (`validate_art12_lobby_concepts.py`) | **PICKED: `C: Cliffside Bastion` (`#8251165016`)** — 3D build assigned to Interim Art Director (Cursor); `#201`/`#202 V2`/`#197` uploading by Claude |
+
+---
+
+## 6. Post-Return Reclaim Updates (`main @ a9221ca`, Issue #7 `#8294855583`)
+
+| Order | PR | Branch / Commit | Package | Offline Status | Blender / Studio Status |
+|---|---|---|---|---|---|
+| **13** | **#226** | `feature/gemini-art13-limitless-rooftop-concepts` (`18fc3e5`, from `a9221ca`) | **ART-13: Limitless Tower-Top Rooftop Concepts & Wave Atmosphere** (Concept 1 *Shattered Crown* vs Concept 2 *Storm-Belfry*, `art13_rooftop_sheet.png` `1920×960`, 5-band `art13_wave_atmosphere.json`, `r=38/42/45.5`, replaces closed square `#200`/`#205`, `reveal=false`) | `VISUAL + OFFLINE-PASS` (`validate_art13_rooftop_concepts.py`) | **CONCEPTS ONLY** — zero 3D models; awaits Joshua pick 1 or 2 |
+| **12D** | **#227** | `feature/gemini-art12d-lobby-polish-and-cos01-previews` (`8dd224d`, from `a9221ca`) | **ART-12D: Cliffside Bastion Knight Statues, Calmer PBR Maps & `COS-01` Previews** (3 `bpy` sculpted knights `892`/`932`/`916` tris, 7 `512×512` maps w/ **strict `ct=0` grayscale roughness**, `cos01_halos_swords_sheet.png` from unmodified `main` `COS-01`) | `VISUAL + OFFLINE-PASS` (`validate_art12d_bastion_polish.py`) | **NOT YET RUN** in Blender/Studio; awaits Joshua export/upload approval |
+
+*Note:* Claude merged `#214`–`#223` + `#225` into `main @ a9221ca` and paused with `#224` open (`#8294826326`). Frozen/uploaded assets (`#183`–`#194`, `#197`, `#198`–`#201`, `#210`, `#215`, `#220`) and `#224` remain untouched.
