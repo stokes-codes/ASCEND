@@ -1854,7 +1854,14 @@ function Slice0UI.new(combat: CombatInput?, gear: GearShop?, team: Lobby?): Cont
             end
         end)
         player:GetAttributeChangedSignal("Room"):Connect(function()
-            if latestRun == nil then
+            if player:GetAttribute("Room") == "Lobby" then
+                latestRun = nil
+                floorChip.Visible = false
+                hideVictoryCinematic()
+                defeatScreen.hide()
+                closeShop()
+                setSanctuary()
+            elseif latestRun == nil then
                 closeShop()
                 setSanctuary()
             end

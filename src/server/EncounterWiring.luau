@@ -18,6 +18,8 @@ export type Dependencies = CombatWiring.CommonDependencies & {
     getPrey: ((string) -> Player?)?,
     getStanding: ((string) -> { Player })?,
     getRoom: ((string) -> string)?,
+    -- Optional override (e.g., Pre-Lobby Prologue tutorial floors).
+    isLearning: ((Player, number) -> boolean)?,
     -- The training area of the lobby and the practice corner of the Sanctuary. Without it nobody fights outside a run.
     yard: { places: { Vector3 }, mayPractise: (player: Player, isOn: boolean) -> boolean }?,
 }
@@ -41,6 +43,9 @@ local function create(deps: Dependencies)
             return combat.hasActed(if deps.getRoom then deps.getRoom(id) else id)
         end,
         isLearning = function(player, floor)
+            if deps.isLearning then
+                return deps.isLearning(player, floor)
+            end
             return FirstRun.isLearning(deps.data.GetProfile(player), floor)
         end,
         hitPlayer = function(player, amount, sourceId, canParry)

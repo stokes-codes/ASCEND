@@ -34,6 +34,8 @@ local WALKED = 1
 local HUD = "ASCENDSlice0"
 -- GateController's light. It has the camera until this is gone.
 local PORTAL = "ASCENDPortal"
+-- The initial loading screen. Scenes wait until it is gone so nothing plays behind the curtain.
+local CURTAIN = "ASCENDCurtain"
 -- Later than this the boss is almost up, and the fight matters more.
 local LATEST = 2
 -- In a farewell the fire of the boss is the brighter light.
@@ -283,7 +285,19 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
     end
 
+    local function isLoadingScreenUp(): boolean
+        local player = Players.LocalPlayer
+        if player:GetAttribute("LoadingCurtain") == true then
+            return true
+        end
+        local playerGui = player:FindFirstChildOfClass("PlayerGui")
+        return playerGui ~= nil and playerGui:FindFirstChild(CURTAIN) ~= nil
+    end
+
     local function enterCinderLanding()
+        while fighting and floor == 1 and isLoadingScreenUp() do
+            task.wait()
+        end
         local deadline = os.clock() + ARRIVE_SECONDS
         while fighting and floor == 1 and os.clock() < deadline do
             local _, root = getBody()
@@ -337,6 +351,9 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     -- Runs on the server's clock like the boss itself, so a late start joins in and never shows it standing twice. Nothing can
     -- hurt the player before it ends, so only Skip and Return end it earlier.
     local function enterBoss(on: number, scene: CutsceneShots.Boss)
+        while fighting and floor == on and isLoadingScreenUp() do
+            task.wait()
+        end
         local deadline = os.clock() + scene.from + LATEST + ARRIVE_SECONDS
         while fighting and floor == on and os.clock() < deadline do
             local _, root = getBody()
@@ -605,6 +622,12 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
     end
 
     local function enterOpening()
+        while not fighting and isLoadingScreenUp() do
+            task.wait()
+        end
+        if fighting then
+            return
+        end
         local reduced = GuiService.ReducedMotionEnabled
         local opening = CutsceneShots.Opening
         local dark, sheet = makeSheet(Color3.new(0, 0, 0))
@@ -808,10 +831,21 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
     end
 
-    -- The campaign begins in its hall: somebody new wakes up there and gets their power at the altar. The lobby has no scene.
-    -- Without a lobby everybody starts in the hall.
+    -- The first-time opening cutscene and power roll play strictly in the pre-lobby prologue.
+    -- Once PrologueDone is true, entering Campaign mode never replays them.
     local function openHall()
-        local room = Players.LocalPlayer:GetAttribute("Room")
+        local player = Players.LocalPlayer
+        if isLoadingScreenUp() then
+            return
+        end
+        if player:GetAttribute("PrologueDone") == true then
+            return
+        end
+        local stage = player:GetAttribute("PrologueStage")
+        if stage ~= nil and stage ~= "Awaken" then
+            return
+        end
+        local room = player:GetAttribute("Room")
         if isNew and not power and not fighting and (room == nil or room == "Sanctuary") then
             once("Opening", enterOpening)
         end
@@ -868,11 +902,22 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         playEnding = enterEnding,
         init = function() end,
         start = function()
-            overlay = CutsceneOverlay.new(Players.LocalPlayer:WaitForChild("PlayerGui"))
+            local player = Players.LocalPlayer
+            local playerGui = player:WaitForChild("PlayerGui")
+            overlay = CutsceneOverlay.new(playerGui)
             listen("RunChanged", onRun)
             listen("StateChanged", onState)
-            Players.LocalPlayer:GetAttributeChangedSignal("Room"):Connect(openHall)
+            player:GetAttributeChangedSignal("Room"):Connect(openHall)
+            player:GetAttributeChangedSignal("PrologueStage"):Connect(openHall)
+            player:GetAttributeChangedSignal("LoadingCurtain"):Connect(openHall)
+            playerGui.ChildRemoved:Connect(function(child)
+                if child.Name == CURTAIN then
+                    openHall()
+                end
+            end)
+            player:SetAttribute("ClientReady", true)
             task.spawn(askForState)
+            openHall()
         end,
     }
 end

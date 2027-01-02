@@ -90,6 +90,8 @@ export type Dependencies = {
     -- Where the player's next run begins, for the screen, and whether they want to begin at the bottom all the same. Nil
     -- without a checkpoint. Without this there are none, and every run begins on the first floor.
     onCheckpoint: ((player: Player, floor: number?, isFresh: boolean) -> ())?,
+    -- Returns true when clearing this floor finishes the first-time pre-lobby prologue and should return straight to Lobby.
+    onPrologueCleared: ((player: Player, clearedFloor: number) -> boolean)?,
 }
 -- Outlives the run, so neither Skip, a new run nor leaving can lose it. Only a server shutdown can.
 type Reward = {
@@ -343,6 +345,10 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 table.insert(owed, reward)
                 if Climb.isBoss(run.floor) then
                     pastBoss(member.player, run.floor)
+                end
+                if deps.onPrologueCleared and deps.onPrologueCleared(member.player, run.floor) then
+                    run.goesHome = true
+                    run.leavesAt = now + Tuning.victoryDelay
                 end
             end
         end
@@ -822,6 +828,20 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         returnToSanctuary(run, member)
         onEnding(player, choice)
         return { ok = true }
+    end
+
+    -- Ends a solo run immediately (used when a newcomer clicks Skip Tutorial mid-prologue floor).
+    function service.ForceExit(player: Player): boolean
+        local run, member = memberOf(player)
+        if not run or not member or #run.members ~= 1 then
+            return false
+        end
+        if member.state == "Fighting" and run.phase == "Combat" then
+            deps.combat.UnbindEncounter(player, run.encounterId)
+        end
+        dropParts(run)
+        returnToSanctuary(run, member)
+        return true
     end
 
     -- Gets a fallen player up again, in the same fight. Whether it is paid for is not decided here.

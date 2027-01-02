@@ -34,6 +34,7 @@ luau tests/turns.luau
 luau tests/floor_pressure.luau
 luau tests/tempo.luau
 luau tests/first_run.luau
+luau tests/prologue.luau
 luau tests/climb.luau
 luau tests/room_mix.luau
 luau tests/room_plans.luau
