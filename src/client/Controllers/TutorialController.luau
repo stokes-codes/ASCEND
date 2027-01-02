@@ -256,7 +256,13 @@ local function new()
         local hits = HitFeed.run(feed, update, Team.isGone)
         -- Limitless has no floors.
         local isShort = update.floor == 0
-        if update.phase == "Combat" and (FirstRun.isLearning(profile, update.floor) or isShort and FirstRun.isNew(profile)) then
+        local localPlayer = Players.LocalPlayer
+        local prologueDone = localPlayer:GetAttribute("PrologueDone") == true
+        local prologueStage = localPlayer:GetAttribute("PrologueStage")
+        local inPrologueTutorial = prologueStage == "Tutorial" and update.floor == 1
+        local legacyFirstRun = not prologueDone and prologueStage == nil
+            and (FirstRun.isLearning(profile, update.floor) or (isShort and FirstRun.isNew(profile)))
+        if update.phase == "Combat" and (inPrologueTutorial or legacyFirstRun) then
             begin(isShort)
             LessonPlan.noteAlive(plan, alive)
             if #hits > 0 and swungAt then

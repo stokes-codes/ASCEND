@@ -83,7 +83,7 @@ local function check(w,h)
     end
     -- Without a keyboard there are no keys to change.
     local hasKeys=UserInputService.KeyboardEnabled
-    assert(#rows==(if hasKeys then #Settings.ORDER+6 else 5),#rows)
+    assert(#rows==(if hasKeys then #Settings.ORDER+9 else 8),#rows)
     assert(string.find(named.Note.Text,"key",1,true)==nil or hasKeys,named.Note.Text)
     return panel
 end
