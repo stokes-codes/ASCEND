@@ -3,6 +3,7 @@
 local PowerIcons = require(script.Parent.Parent.Art.PowerIcons)
 local PowerPicture = require(script.Parent.PowerPicture)
 local Theme = require(script.Parent.Slice0UITheme)
+local HudChrome = require(script.Parent.HudChrome)
 local Layout = require(script.Parent.SanctuaryLayout)
 
 local function ink(token: string): Color3
@@ -72,6 +73,7 @@ local function new(gui: ScreenGui)
     panel.Name = "Sanctuary"
     panel.Visible = false
     Theme.stylePanel(panel)
+    HudChrome.applyPlate(panel, { accent = "gold", alpha = 0.06 })
     panel.Parent = gui
     local scale = Instance.new("UIScale")
     scale.Parent = panel
@@ -92,12 +94,13 @@ local function new(gui: ScreenGui)
     local detail = label("Ability", "Cinder Sweep burns enemies in a wide arc.", "ivory", 16, false)
     detail.TextWrapped = true
     local locked = label("LockedBadge", "Lightning and Frost open later", "silver", 13, false)
+    locked.TextWrapped = true
     local flame = Instance.new("TextButton")
     flame.Name, flame.Text, flame.Selectable = "Flame", Theme.copy.chooseFlame, true
     Theme.styleButton(flame, "ember")
+    HudChrome.applyCraftedButton(flame, "primary", { accent = "gold" })
     flame.TextSize = 18
     flame.Parent = panel
-    Theme.bindHoverPress(flame, "emberHot", "ember")
     local function place(widget: GuiObject, rect: Theme.LayoutRect)
         widget.Position = UDim2.fromOffset(rect.x, rect.y)
         widget.Size = UDim2.fromOffset(rect.w, rect.h)

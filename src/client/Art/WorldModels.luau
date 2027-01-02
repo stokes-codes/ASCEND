@@ -92,6 +92,9 @@ local function dress(model: Model, floor: BasePart)
         KitRoom.show(room, origin, model)
     end
     for _, piece in ModelLayout.world[room].pieces do
+        if piece.kind == "Effigy" then
+            continue
+        end
         for _, layout in ModelLayout.kinds[piece.kind] do
             local part = ModelLibrary.copy(layout.mesh, layout.look)
             part.Anchored = true

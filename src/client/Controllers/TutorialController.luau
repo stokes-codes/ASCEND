@@ -143,6 +143,17 @@ local function new()
             end
             return
         end
+        local localPlayer = Players.LocalPlayer
+        if type(localPlayer.GetAttribute) == "function" then
+            local doneNow = localPlayer:GetAttribute("PrologueDone") == true
+            if doneNow or localPlayer:GetAttribute("Room") == "Lobby" then
+                if doneNow then
+                    over = true
+                end
+                stop()
+                return
+            end
+        end
         local now = os.clock()
         local enemy, distance = nearest(root)
         if plan.isShort and not enemy and not endsAt then
@@ -256,7 +267,21 @@ local function new()
         local hits = HitFeed.run(feed, update, Team.isGone)
         -- Limitless has no floors.
         local isShort = update.floor == 0
-        if update.phase == "Combat" and (FirstRun.isLearning(profile, update.floor) or isShort and FirstRun.isNew(profile)) then
+        local localPlayer = Players.LocalPlayer
+        local hasAttr = type(localPlayer.GetAttribute) == "function"
+        local prologueDone = hasAttr and localPlayer:GetAttribute("PrologueDone") == true
+        local prologueStage = if hasAttr then localPlayer:GetAttribute("PrologueStage") else nil
+        if prologueDone then
+            over = true
+            if running then
+                stop()
+            end
+            return
+        end
+        local inPrologueTutorial = prologueStage == "Tutorial" and update.floor == 1
+        local legacyFirstRun = not prologueDone and prologueStage == nil
+            and (FirstRun.isLearning(profile, update.floor) or (isShort and FirstRun.isNew(profile)))
+        if update.phase == "Combat" and (inPrologueTutorial or legacyFirstRun) then
             begin(isShort)
             LessonPlan.noteAlive(plan, alive)
             if #hits > 0 and swungAt then
@@ -292,6 +317,22 @@ local function new()
     return {
         init = function() end,
         start = function()
+            local player = Players.LocalPlayer
+            local function dismissForLobby()
+                local doneNow = player:GetAttribute("PrologueDone") == true
+                if doneNow or player:GetAttribute("Room") == "Lobby" then
+                    if doneNow then
+                        over = true
+                    end
+                    if running then
+                        stop()
+                    end
+                end
+            end
+            player:GetAttributeChangedSignal("PrologueDone"):Connect(dismissForLobby)
+            player:GetAttributeChangedSignal("PrologueStage"):Connect(dismissForLobby)
+            player:GetAttributeChangedSignal("Room"):Connect(dismissForLobby)
+            player.CharacterAdded:Connect(dismissForLobby)
             task.spawn(listen, "StateChanged", onState)
             task.spawn(listen, "RunChanged", onRun)
             task.spawn(listen, "CombatTell", onTell)

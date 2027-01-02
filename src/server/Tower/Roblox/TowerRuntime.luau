@@ -73,6 +73,14 @@ export type Hooks = {
     -- Duo, trio and squad, and getting up again. Optional like the ending. With them there is a lobby, and the Sanctuary is
     -- the first room of the campaign.
     teams: TowerService.Teams?,
+    onFloorCleared: ((player: Player, clearedFloor: number, nextFloor: number?) -> ())?,
+    onFloorStarted: ((player: Player, floor: number) -> ())?,
+    -- Optional first-time pre-lobby prologue hooks.
+    prologue: {
+        onJoin: (player: Player) -> boolean,
+        isActive: (player: Player) -> boolean,
+        onFloorCleared: (player: Player, clearedFloor: number) -> boolean,
+    }?,
 }
 export type Teams = TowerService.Teams
 export type Runtime = {
@@ -115,6 +123,7 @@ export type Runtime = {
     holdRevive: (player: Player) -> (),
     stateOf: (player: Player) -> string?,
     partOf: (player: Player) -> string?,
+    graduateToLobby: (player: Player) -> (),
     -- Register with Lifecycle.boot, after Combat.
     component: { name: string, init: () -> (), start: () -> () },
 }
@@ -175,6 +184,15 @@ local function create(hooks: Hooks): Runtime
 
     local tower: typeof(TowerService.new({} :: TowerService.World, {} :: TowerService.Dependencies))
     local hall: typeof(Hall.new({} :: Hall.World))? = nil
+    local pads: { [string]: SpawnLocation } = {}
+    local graduated: { [Player]: boolean } = {}
+    -- The player's screen reads the attribute, and a new body comes up in that room.
+    local function setRoom(player: Player, room: Hall.Room)
+        if pads[room] then
+            player.RespawnLocation = pads[room]
+        end
+        player:SetAttribute("Room", room)
+    end
     tower = TowerService.new({
         now = function(): number
             return Workspace:GetServerTimeNow()
@@ -263,25 +281,33 @@ local function create(hooks: Hooks): Runtime
             return room.Enter(players)
         end else nil,
         onReturned = function(player: Player, runId: string)
-            if hall then
+            if graduated[player] then
+                graduated[player] = nil
+                setRoom(player, "Lobby")
+            elseif hall then
                 hall.Return(player, runId)
             end
             hooks.onReturned(player)
         end,
         onEnding = hooks.onEnding,
         onCheckpoint = hooks.onCheckpoint,
+        onFloorCleared = hooks.onFloorCleared,
+        onFloorStarted = hooks.onFloorStarted,
+        onPrologueCleared = if hooks.prologue then function(player: Player, clearedFloor: number): boolean
+            if hooks.prologue.onFloorCleared(player, clearedFloor) then
+                -- Route SpawnPlayer directly onto pads.Lobby when returnToSanctuary runs after victoryDelay/Skip.
+                graduated[player] = true
+                setRoom(player, "Lobby")
+                return true
+            end
+            return false
+        end else nil,
         teams = hooks.teams,
         onGrantFailed = function(player: Player, transactionId: string, reason: string)
             warn(`[ASCEND] Floor rewards for {player.UserId} are still owed ({reason}): {transactionId}`)
         end,
     })
 
-    local pads: { [string]: SpawnLocation } = {}
-    -- The player's screen reads the attribute, and a new body comes up in that room.
-    local function setRoom(player: Player, room: Hall.Room)
-        player.RespawnLocation = pads[room]
-        player:SetAttribute("Room", room)
-    end
     if hooks.teams then
         hall = Hall.new({
             now = function(): number
@@ -316,6 +342,22 @@ local function create(hooks: Hooks): Runtime
                 player:SetAttribute("GateAt", Workspace:GetServerTimeNow())
             end,
         })
+    end
+
+    local function graduateToLobby(player: Player)
+        graduated[player] = true
+        setRoom(player, "Lobby")
+        if tower.ForceExit(player) then
+            return
+        end
+        graduated[player] = nil
+        if hall and hall.IsIn(player) then
+            hall.Leave(player)
+            return
+        end
+        setRoom(player, "Lobby")
+        hooks.combat.SpawnPlayer(player)
+        hooks.onReturned(player)
     end
 
     -- The lobby's gates bring somebody into the hall, and "Cancel" there leads back.
@@ -385,6 +427,7 @@ local function create(hooks: Hooks): Runtime
         holdRevive = tower.HoldRevive,
         stateOf = tower.StateOf,
         partOf = tower.PartOf,
+        graduateToLobby = graduateToLobby,
         component = {
             name = "Tower",
             init = function()
@@ -395,7 +438,12 @@ local function create(hooks: Hooks): Runtime
                 end
                 local function comeIn(player: Player)
                     if hall then
-                        setRoom(player, "Lobby")
+                        if hooks.prologue and hooks.prologue.onJoin(player) then
+                            setRoom(player, "Sanctuary")
+                            hall.Return(player, `prologue:{player.UserId}`)
+                        else
+                            setRoom(player, "Lobby")
+                        end
                     else
                         player.RespawnLocation = pads.Sanctuary
                     end
