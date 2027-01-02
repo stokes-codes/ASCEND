@@ -120,10 +120,17 @@ end
 local function addGateSign(at: CFrame, look: WorldLook, parent: Instance)
 	local plate = hostPart("V2GateSign", Vector3.new(12.2, 2.2, 0.06), at * CFrame.new(0, look.plateY, look.plateZ), parent)
 	local gui = Instance.new("SurfaceGui")
-	gui.Face, gui.LightInfluence, gui.Brightness = Enum.NormalId.Back, 0, 1.15
+	gui.Face, gui.LightInfluence, gui.Brightness = Enum.NormalId.Back, 0, 1.3
 	gui.SizingMode, gui.PixelsPerStud = Enum.SurfaceGuiSizingMode.PixelsPerStud, 48
 	gui.MaxDistance = 240
 	gui.Parent = plate
+
+	local back = Instance.new("Frame")
+	back.Size = UDim2.fromScale(1, 1)
+	back.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	back.BackgroundTransparency = 0.2
+	back.BorderSizePixel = 0
+	back.Parent = gui
 
 	local title = Instance.new("TextLabel")
 	title.Size = UDim2.fromScale(1, 0.66)
@@ -132,7 +139,7 @@ local function addGateSign(at: CFrame, look: WorldLook, parent: Instance)
 	Theme.styleLabel(title, 50, "ivory", true)
 	title.TextScaled = true
 	title.TextColor3 = look.rim
-	title.Parent = gui
+	title.Parent = back
 
 	local sub = Instance.new("TextLabel")
 	sub.Position = UDim2.fromScale(0, 0.64)
@@ -141,8 +148,8 @@ local function addGateSign(at: CFrame, look: WorldLook, parent: Instance)
 	sub.Text = look.sublabel
 	Theme.styleLabel(sub, 24, "ivory", false)
 	sub.TextScaled = true
-	sub.TextColor3 = Color3.fromRGB(192, 198, 214)
-	sub.Parent = gui
+	sub.TextColor3 = Color3.fromRGB(204, 210, 226)
+	sub.Parent = back
 end
 
 local function make(world: "Tower" | "Limitless", at: CFrame, parent: Instance, options: { mobileSafe: boolean?, reducedMotion: boolean? }?)

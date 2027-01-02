@@ -121,35 +121,35 @@ local function applyLighting(lighting: Lighting?, options: Options?)
 	service.GlobalShadows = not mobileSafe
 	service.ClockTime = 21.6
 	service.GeographicLatitude = 24
-	service.Brightness = 1.12
-	service.Ambient = Color3.fromRGB(26, 29, 39)
-	service.OutdoorAmbient = Color3.fromRGB(34, 38, 52)
-	service.EnvironmentDiffuseScale = 0.24
-	service.EnvironmentSpecularScale = 0.22
-	service.FogStart = 180
-	service.FogEnd = 680
-	service.FogColor = Color3.fromRGB(24, 28, 42)
+	service.Brightness = 1.35
+	service.Ambient = Color3.fromRGB(40, 44, 58)
+	service.OutdoorAmbient = Color3.fromRGB(50, 56, 74)
+	service.EnvironmentDiffuseScale = 0.38
+	service.EnvironmentSpecularScale = 0.32
+	service.FogStart = 220
+	service.FogEnd = 740
+	service.FogColor = Color3.fromRGB(30, 34, 50)
 
-	-- Real layered atmospheric depth wrapping the monumental Forsaken Tower
+	-- Subtle foreground->cliff->tower atmospheric separation without obscuring routes
 	local atmo = ensureFx(service, "Atmosphere", "AscendBastionAtmosphere") :: Atmosphere
-	atmo.Density = if mobileSafe then 0.28 else 0.36
-	atmo.Offset = 0.08
-	atmo.Color = Color3.fromRGB(34, 38, 54)
-	atmo.Decay = Color3.fromRGB(18, 17, 30)
+	atmo.Density = if mobileSafe then 0.2 else 0.24
+	atmo.Offset = 0.22
+	atmo.Color = Color3.fromRGB(44, 50, 70)
+	atmo.Decay = Color3.fromRGB(22, 22, 36)
 	atmo.Glare = 0
-	atmo.Haze = if mobileSafe then 1.8 else 2.6
+	atmo.Haze = if mobileSafe then 1.1 else 1.6
 
 	local bloom = ensureFx(service, "BloomEffect", "AscendBastionBloom") :: BloomEffect
 	bloom.Enabled = not reduced
-	bloom.Intensity = if mobileSafe then 0.08 else 0.2
-	bloom.Size = 16
-	bloom.Threshold = 1.3
+	bloom.Intensity = if mobileSafe then 0.06 else 0.16
+	bloom.Size = 14
+	bloom.Threshold = 1.38
 
 	local grade = ensureFx(service, "ColorCorrectionEffect", "AscendBastionGrade") :: ColorCorrectionEffect
-	grade.Contrast = 0.14
-	grade.Saturation = -0.08
-	grade.Brightness = 0.02
-	grade.TintColor = Color3.fromRGB(238, 240, 250)
+	grade.Contrast = 0.11
+	grade.Saturation = -0.06
+	grade.Brightness = 0.05
+	grade.TintColor = Color3.fromRGB(240, 242, 250)
 end
 
 local function addMistEmitter(parent: Instance, cf: CFrame, size: Vector3, rate: number)
@@ -279,6 +279,24 @@ local function addTerraceAndCliffs(model: Model, origin: Vector3, mistRate: numb
 	addWall(Vector3.new(2.4, 0, deep), origin + Vector3.new(-57, 0, 4))
 	addWall(Vector3.new(2.4, 0, deep), origin + Vector3.new(57, 0, 4))
 
+	-- Purposeful parapet masonry crenellations & matte edge banners (zero walkway intrusion)
+	for mx = -46, 46, 12 do
+		part("ParapetMerlon", Vector3.new(3.4, 1.5, 2.7), CFrame.new(origin + Vector3.new(mx, ph + 0.75, 49)), ashlar, Enum.Material.Slate, model, false)
+		if math.abs(mx) > 20 then
+			part("ParapetMerlon", Vector3.new(3.4, 1.5, 2.7), CFrame.new(origin + Vector3.new(mx, ph + 0.75, -41)), ashlar, Enum.Material.Slate, model, false)
+		end
+	end
+	for _, mz in { -28, -14, 0, 14, 28, 40 } do
+		for _, side in { -1, 1 } do
+			part("ParapetMerlon", Vector3.new(2.7, 1.5, 3.4), CFrame.new(origin + Vector3.new(side * 57, ph + 0.75, mz)), ashlar, Enum.Material.Slate, model, false)
+		end
+	end
+	for _, side in { -1, 1 } do
+		local cloth = rgb(if side == -1 then P.campaignCloth else P.limitlessCloth)
+		addBanner(model, origin + Vector3.new(side * 55.2, 4.4, -14), 3.4, 1.8, cloth)
+		addBanner(model, origin + Vector3.new(side * 55.2, 4.4, 28), 3.4, 1.8, cloth)
+	end
+
 	-- Corner watch-bastions with varied rooflines
 	for _, corner in {
 		{ x = -56.5, z = -40.5, h = 18, spire = 10.5, cloth = rgb(P.campaignCloth) },
@@ -385,11 +403,23 @@ local function addWaystone(model: Model, origin: Vector3)
 		end
 	end
 	part("WaystoneFinial", Vector3.new(1.5, 4.8, 1.5), CFrame.new(at + Vector3.new(0, 16.4, 0)) * CFrame.Angles(0, math.rad(45), 0), iron, Enum.Material.Metal, model, false)
+	part("WaystoneCollar", Vector3.new(3.2, 0.9, 3.2), CFrame.new(at + Vector3.new(0, 13.8, 0)) * CFrame.Angles(0, math.rad(45), 0), ashlar, Enum.Material.Slate, model, false)
+	part("WaystoneCrownCross", Vector3.new(3.4, 0.36, 0.36), CFrame.new(at + Vector3.new(0, 17.6, 0)), iron, Enum.Material.Metal, model, false)
 	part("KeeperLanternChain", Vector3.new(0.24, 3.0, 0.24), CFrame.new(at + Vector3.new(0, 12.1, 0)), iron, Enum.Material.Metal, model, false)
 	part("KeeperLanternCap", Vector3.new(1.7, 0.35, 1.7), CFrame.new(at + Vector3.new(0, 10.5, 0)), iron, Enum.Material.Metal, model, false)
 	part("KeeperLanternCore", Vector3.new(1.05, 1.55, 1.05), CFrame.new(at + Vector3.new(0, 9.5, 0)), amber, Enum.Material.Neon, model, false)
 	part("KeeperLanternBase", Vector3.new(1.55, 0.3, 1.55), CFrame.new(at + Vector3.new(0, 8.6, 0)), iron, Enum.Material.Metal, model, false)
+	for _, corner in { { -0.68, -0.68 }, { 0.68, -0.68 }, { -0.68, 0.68 }, { 0.68, 0.68 } } do
+		part("KeeperLanternBar", Vector3.new(0.14, 1.85, 0.14), CFrame.new(at + Vector3.new(corner[1], 9.55, corner[2])), iron, Enum.Material.Metal, model, false)
+	end
 	part("WaystoneHalo", Vector3.new(4.1, 0.22, 4.1), CFrame.new(at + Vector3.new(0, 9.5, 0)) * CFrame.Angles(math.rad(22), math.rad(16), 0), iron, Enum.Material.Metal, model, false)
+	-- 4 stepped buttress pilasters + low ward stones strictly inside compact r=3.4 plinth
+	for i = 0, 3 do
+		local ang = math.rad(i * 90 + 45)
+		local px, pz = math.cos(ang), math.sin(ang)
+		part("WaystoneButtress", Vector3.new(0.85, 3.8, 1.35), CFrame.new(at + Vector3.new(px * 2.25, 2.5, pz * 2.25)) * CFrame.Angles(0, -ang + math.pi / 2, 0), ashlar, Enum.Material.Basalt, model, false)
+		part("WaystoneWard", Vector3.new(0.75, 1.5, 0.75), CFrame.new(at + Vector3.new(px * 2.95, 0.75, pz * 2.95)) * CFrame.Angles(0, ang, 0), rgb(P.moss), Enum.Material.Rock, model, false)
+	end
 end
 
 -- Medieval Forge & Merchant Pavilion with A-frame gabled slate roof, weapon racks & armor displays.
@@ -440,6 +470,16 @@ local function addForge(model: Model, origin: Vector3, mistRate: number)
 		part("ArmorHelm", Vector3.new(1.05, 1.25, 1.05), CFrame.new(ap + Vector3.new(0, 5.75, 0)), ashlar, Enum.Material.Metal, model, false)
 	end
 	part("ForgeCounter", Vector3.new(2.2, 3.2, 6.2), CFrame.new(at + Vector3.new(3.6, 1.6, 0.2)), oak, Enum.Material.WoodPlanks, model, true)
+	-- Edge supply barrels, crates & hanging wrought-iron forge sign (clear of central walkway)
+	for _, b in { { 6.6, -4.8 }, { 6.6, -3.1 } } do
+		local barrel = part("ForgeBarrel", Vector3.new(2.2, 1.6, 1.6), CFrame.new(at + Vector3.new(b[1], 1.1, b[2])) * CFrame.Angles(0, 0, math.pi / 2), oak, Enum.Material.WoodPlanks, model, true)
+		barrel.Shape = Enum.PartType.Cylinder
+	end
+	part("ForgeCrate", Vector3.new(2.0, 1.8, 2.0), CFrame.new(at + Vector3.new(6.6, 0.9, 4.4)) * CFrame.Angles(0, math.rad(18), 0), oak, Enum.Material.WoodPlanks, model, true)
+	part("ForgeCrateTop", Vector3.new(1.3, 1.2, 1.3), CFrame.new(at + Vector3.new(6.5, 2.4, 4.3)) * CFrame.Angles(0, math.rad(-12), 0), oak, Enum.Material.WoodPlanks, model, false)
+	part("ForgeSignBracket", Vector3.new(2.8, 0.3, 0.3), CFrame.new(at + Vector3.new(8.8, 8.6, 0)), iron, Enum.Material.Metal, model, false)
+	part("ForgeSignPlate", Vector3.new(0.45, 2.1, 4.6), CFrame.new(at + Vector3.new(9.2, 7.2, 0)), oak, Enum.Material.WoodPlanks, model, false)
+	part("ForgeSignTrim", Vector3.new(0.52, 0.35, 3.6), CFrame.new(at + Vector3.new(9.2, 7.2, 0)), amber, Enum.Material.Neon, model, false)
 	addLantern(model, at + Vector3.new(8.6, 0, -6.8), 5.8)
 	addLantern(model, at + Vector3.new(8.6, 0, 6.8), 5.8)
 end
@@ -455,6 +495,12 @@ local function addPracticeYard(model: Model, origin: Vector3)
 	for _, b in { { -7.2, -7.2 }, { 7.2, -7.2 }, { -7.2, 7.2 }, { 7.2, 7.2 } } do
 		part("YardBrazier", Vector3.new(2.1, 2.6, 2.1), CFrame.new(at + Vector3.new(b[1], 1.3, b[2])), iron, Enum.Material.Metal, model, true)
 		part("YardFlame", Vector3.new(1.1, 1.1, 1.1), CFrame.new(at + Vector3.new(b[1], 3.0, b[2])) * CFrame.Angles(0, math.rad(45), 0), amber, Enum.Material.Neon, model, false)
+	end
+	-- Far East edge sparring weapon rack (clear of combat ring center)
+	local rackPos = at + Vector3.new(7.8, 0, 0)
+	part("YardBladeRack", Vector3.new(1.1, 2.6, 4.2), CFrame.new(rackPos + Vector3.new(0, 1.3, 0)), oak, Enum.Material.WoodPlanks, model, true)
+	for _, oz in { -1.2, 0, 1.2 } do
+		part("YardSparBlade", Vector3.new(0.24, 3.0, 0.14), CFrame.new(rackPos + Vector3.new(0, 2.8, oz)) * CFrame.Angles(0, 0, math.rad(-10)), ashlar, Enum.Material.Metal, model, false)
 	end
 
 	for index, d in BastionV2Layout.dummies do
@@ -527,7 +573,16 @@ local function build(origin: Vector3, parent: Instance, options: Options?): Spaw
 		end
 	end
 
-	-- Avenue lanterns & off-route overlooks
+	-- Avenue lanterns, off-avenue info boards & off-route overlooks
+	for _, board in BastionV2Layout.infoBoards do
+		local bp = origin + Vector3.new(board[1], 0, board[2])
+		local cloth = rgb(if board[1] < 0 then P.campaignCloth else P.limitlessCloth)
+		part("InfoBoardPost", Vector3.new(0.55, 4.8, 0.55), CFrame.new(bp + Vector3.new(-2.1, 2.4, 0)), rgb(P.oakTimber), Enum.Material.WoodPlanks, model, true)
+		part("InfoBoardPost", Vector3.new(0.55, 4.8, 0.55), CFrame.new(bp + Vector3.new(2.1, 2.4, 0)), rgb(P.oakTimber), Enum.Material.WoodPlanks, model, true)
+		part("InfoBoardRoof", Vector3.new(5.4, 0.75, 1.6), CFrame.new(bp + Vector3.new(0, 5.15, 0)), rgb(P.slateShadow), Enum.Material.Slate, model, false)
+		part("InfoBoardPanel", Vector3.new(4.5, 3.0, 0.45), CFrame.new(bp + Vector3.new(0, 3.5, 0)), rgb(P.forgedIron), Enum.Material.Metal, model, false)
+		part("InfoBoardBanner", Vector3.new(4.1, 0.42, 0.52), CFrame.new(bp + Vector3.new(0, 4.65, 0)), cloth, Enum.Material.Fabric, model, false)
+	end
 	for _, lp in { { -12.2, 26 }, { 12.2, 26 }, { -12.2, 7 }, { 12.2, 7 } } do
 		addLantern(model, origin + Vector3.new(lp[1], 0, lp[2]), 6.2)
 	end
@@ -539,22 +594,22 @@ local function build(origin: Vector3, parent: Instance, options: Options?): Spaw
 		addLantern(model, op + Vector3.new(0, 0, -2.5), 6.0)
 	end
 
-	-- Exactly 12 bounded lights (<= 14 mobile budget): selective warm amber + subtle portal accents
+	-- Exactly 12 bounded lights (<= 14 mobile budget): warm amber surface pools + readable spawn/gates
 	local amber, purple, crimson = rgb(P.amberLight), rgb(P.campaignPurple), rgb(P.limitlessCrimson)
-	local moon = Color3.fromRGB(168, 178, 212)
+	local moon = Color3.fromRGB(174, 186, 222)
 	local sh = not mobileSafe
-	addLight(model, origin + Vector3.new(0, 14, 30), moon, 48, 0.85, false) -- readable spawn avatar faces
-	addLight(model, origin + Vector3.new(0, 9.5, 4), amber, 36, 1.5, sh) -- Keeper Waystone pool
-	addLight(model, origin + Vector3.new(-28, 8.8, -20.5), purple, 38, 1.15, false)
-	addLight(model, origin + Vector3.new(28, 8.8, -20.5), crimson, 38, 1.15, false)
-	addLight(model, origin + Vector3.new(-34.5, 5.2, 13.5), amber, 34, 1.65, sh) -- Forge hearth
-	addLight(model, origin + Vector3.new(36, 6.2, 15), amber, 34, 1.3, false) -- Practice yard
-	addLight(model, origin + Vector3.new(-12.2, 6.8, 26), amber, 24, 1.0, false)
-	addLight(model, origin + Vector3.new(12.2, 6.8, 26), amber, 24, 1.0, false)
-	addLight(model, origin + Vector3.new(-26, 6.5, 35.5), amber, 22, 0.8, false)
-	addLight(model, origin + Vector3.new(26, 6.5, 35.5), amber, 22, 0.8, false)
-	addLight(model, origin + Vector3.new(3.4, 7.2, -30.8), amber, 24, 0.9, false)
-	addLight(model, origin + Vector3.new(0, 12, -16), moon, 44, 0.55, false)
+	addLight(model, origin + Vector3.new(0, 14, 30), moon, 56, 1.45, false) -- readable spawn avatar faces & route
+	addLight(model, origin + Vector3.new(0, 9.5, 4), amber, 46, 2.35, sh) -- Keeper Waystone warm paving pool
+	addLight(model, origin + Vector3.new(-28, 9.5, -19.5), purple, 46, 1.65, false) -- Campaign arch wash
+	addLight(model, origin + Vector3.new(28, 9.5, -19.5), crimson, 46, 1.65, false) -- Limitless fractured arch wash
+	addLight(model, origin + Vector3.new(-34.5, 5.2, 13.5), amber, 42, 2.65, sh) -- Medieval Forge warm hearth pool
+	addLight(model, origin + Vector3.new(36, 6.2, 15), amber, 42, 2.1, false) -- Practice Yard sparring ring pool
+	addLight(model, origin + Vector3.new(-12.2, 6.8, 26), amber, 34, 1.75, false) -- West spawn lantern paving wash
+	addLight(model, origin + Vector3.new(12.2, 6.8, 26), amber, 34, 1.75, false) -- East spawn lantern paving wash
+	addLight(model, origin + Vector3.new(-26, 6.5, 35.5), amber, 30, 1.35, false) -- SW overlook lantern
+	addLight(model, origin + Vector3.new(26, 6.5, 35.5), amber, 30, 1.35, false) -- SE overlook lantern
+	addLight(model, origin + Vector3.new(3.4, 7.2, -30.8), amber, 34, 1.5, false) -- Keeper north overlook
+	addLight(model, origin + Vector3.new(0, 13, -15), moon, 54, 1.25, false) -- Readable mid-court & gate faces
 
 	local pad = Instance.new("SpawnLocation")
 	pad.Name = "SpawnPad"
