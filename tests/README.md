@@ -166,6 +166,7 @@ luau tests/skills.luau
 luau tests/settings.luau
 luau tests/max_level.luau
 python3 tests/check_art02.py
+python3 tests/check_multi_place.py
 luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
 luau-analyze src/shared/Skills.luau src/shared/Trials.luau src/server/Combat/SkillAim.luau src/client/UI/Settings.luau src/client/Combat/ActionGate.luau tests/skills.luau tests/settings.luau
 luau-analyze src/shared/Gear.luau src/client/Art/SwordShapes.luau src/client/Art/ArmorFit.luau src/client/Art/ArmorFlight.luau src/client/Art/ArmorSlots.luau tests/armor_bodies.luau src/client/Art/GearBoxes.luau src/client/Effects/ChestMotion.luau src/client/UI/GearLayout.luau src/client/UI/GearState.luau tests/gear_ui.luau

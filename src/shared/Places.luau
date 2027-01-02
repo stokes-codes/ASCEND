@@ -22,4 +22,20 @@ local function roleOf(placeId: number, list: Ids?): Role
     return if placeId == all.Lobby then "Lobby" elseif placeId == all.Tower then "Tower" elseif placeId == all.Limitless then "Limitless" else "Whole"
 end
 
-return table.freeze({ ids = table.freeze(ids), isSplit = isSplit, roleOf = roleOf })
+-- Validates a teleport destination before calling TeleportService. Never falls back to another mode.
+local function validateDestination(destination: any, list: Ids?): (number?, ("InvalidDestination" | "UnconfiguredPlaceId")?)
+    if destination ~= "Lobby" and destination ~= "Tower" and destination ~= "Limitless" then
+        return nil, "InvalidDestination"
+    end
+    local all = list or ids
+    if not isSplit(all) then
+        return nil, "UnconfiguredPlaceId"
+    end
+    local id = (all :: any)[destination]
+    if type(id) ~= "number" or id <= 0 or id % 1 ~= 0 then
+        return nil, "UnconfiguredPlaceId"
+    end
+    return id, nil
+end
+
+return table.freeze({ ids = table.freeze(ids), isSplit = isSplit, roleOf = roleOf, validateDestination = validateDestination })
