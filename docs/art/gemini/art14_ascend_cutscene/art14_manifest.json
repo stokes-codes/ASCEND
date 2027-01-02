@@ -1,0 +1,195 @@
+{
+  "pieces": {
+    "ascend_fallen_crown": {
+      "tris": 1360,
+      "budget": 1400,
+      "bounds": [
+        [
+          -1.11,
+          -1.11,
+          0.0
+        ],
+        [
+          1.11,
+          1.11,
+          1.1880000000000004
+        ]
+      ],
+      "size": [
+        2.22,
+        2.22,
+        1.188
+      ],
+      "replaces": "CROWN_AT"
+    },
+    "ascend_descent_stairwell": {
+      "tris": 1120,
+      "budget": 2200,
+      "bounds": [
+        [
+          -8.5,
+          -3.1,
+          0.0
+        ],
+        [
+          8.5,
+          3.1,
+          20.075000000000003
+        ]
+      ],
+      "size": [
+        17.0,
+        6.2,
+        20.075
+      ],
+      "replaces": "stairs (0,9,55.4)"
+    },
+    "ascend_light_tread": {
+      "tris": 176,
+      "budget": 500,
+      "bounds": [
+        [
+          -2.59,
+          -0.9600000000000001,
+          0.0
+        ],
+        [
+          2.59,
+          0.9600000000000001,
+          0.39
+        ]
+      ],
+      "size": [
+        5.18,
+        1.92,
+        0.39
+      ],
+      "replaces": "treads[1..TREADS]"
+    },
+    "ascend_threshold_arch": {
+      "tris": 812,
+      "budget": 2600,
+      "bounds": [
+        [
+          -7.2,
+          -2.4,
+          0.0
+        ],
+        [
+          7.2,
+          2.4,
+          20.3
+        ]
+      ],
+      "size": [
+        14.4,
+        4.8,
+        20.3
+      ],
+      "replaces": "GATE/door/ring"
+    },
+    "ascend_dawn_tower_exterior": {
+      "tris": 1152,
+      "budget": 3200,
+      "bounds": [
+        [
+          -13.119089361660272,
+          -13.119089361660269,
+          0.0
+        ],
+        [
+          13.11908936166027,
+          13.11908936166027,
+          76.30000000000001
+        ]
+      ],
+      "size": [
+        26.238,
+        26.238,
+        76.3
+      ],
+      "replaces": "vista_tower"
+    },
+    "ascend_keeper_lantern": {
+      "tris": 570,
+      "budget": 750,
+      "bounds": [
+        [
+          -1.2607426150711856,
+          -1.090867065347834,
+          0.0
+        ],
+        [
+          1.2607426150711856,
+          1.1068322498639382,
+          4.392308108396233
+        ]
+      ],
+      "size": [
+        2.521,
+        2.198,
+        4.392
+      ],
+      "replaces": "lamp (Stay)"
+    }
+  },
+  "textures": {
+    "ascend_stone_albedo.png": {
+      "bytes": 58611,
+      "roughnessGrayscale": false
+    },
+    "ascend_stone_roughness.png": {
+      "bytes": 20720,
+      "roughnessGrayscale": true
+    },
+    "ascend_stone_normal.png": {
+      "bytes": 119854,
+      "roughnessGrayscale": false
+    },
+    "ascend_iron_albedo.png": {
+      "bytes": 37654,
+      "roughnessGrayscale": false
+    },
+    "ascend_iron_roughness.png": {
+      "bytes": 27521,
+      "roughnessGrayscale": true
+    },
+    "ascend_iron_normal.png": {
+      "bytes": 126514,
+      "roughnessGrayscale": false
+    },
+    "ascend_gilded_albedo.png": {
+      "bytes": 61419,
+      "roughnessGrayscale": false
+    },
+    "ascend_gilded_roughness.png": {
+      "bytes": 37351,
+      "roughnessGrayscale": true
+    },
+    "ascend_gilded_normal.png": {
+      "bytes": 101557,
+      "roughnessGrayscale": false
+    }
+  },
+  "replacementMap": {
+    "ascend_fallen_crown": {
+      "replaces": "CROWN_AT"
+    },
+    "ascend_descent_stairwell": {
+      "replaces": "stairs (0,9,55.4)"
+    },
+    "ascend_light_tread": {
+      "replaces": "treads[1..TREADS]"
+    },
+    "ascend_threshold_arch": {
+      "replaces": "GATE/door/ring"
+    },
+    "ascend_dawn_tower_exterior": {
+      "replaces": "vista_tower"
+    },
+    "ascend_keeper_lantern": {
+      "replaces": "lamp (Stay)"
+    }
+  },
+  "containsFalseSummitReveal": false
+}
