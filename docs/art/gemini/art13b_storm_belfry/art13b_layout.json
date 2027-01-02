@@ -1,0 +1,142 @@
+{
+  "concept": "Concept 2 \u2014 Storm-Belfry Summit",
+  "arenaSpec": {
+    "clearFightRadius": 42.0,
+    "spawnRingRadius": 38.0,
+    "gatewayRingRadius": 45.5,
+    "gatewayMinWidth": 7.4,
+    "gatewayMinHeight": 11.6,
+    "parapetHeight": 3.5,
+    "parapetClosed": true,
+    "northLandmarkAnchor": [
+      0.0,
+      0.0,
+      -49.5
+    ],
+    "gateways": [
+      {
+        "index": 0,
+        "angleDeg": 0.0,
+        "spawn": [
+          0.0,
+          0.0,
+          -38.0
+        ],
+        "gate": [
+          0.0,
+          0.0,
+          -45.5
+        ],
+        "asset": "belfry_rim_gateway"
+      },
+      {
+        "index": 1,
+        "angleDeg": 45.0,
+        "spawn": [
+          26.87,
+          0.0,
+          -26.87
+        ],
+        "gate": [
+          32.173,
+          0.0,
+          -32.173
+        ],
+        "asset": "belfry_rim_gateway"
+      },
+      {
+        "index": 2,
+        "angleDeg": 90.0,
+        "spawn": [
+          38.0,
+          0.0,
+          -0.0
+        ],
+        "gate": [
+          45.5,
+          0.0,
+          -0.0
+        ],
+        "asset": "belfry_rim_gateway"
+      },
+      {
+        "index": 3,
+        "angleDeg": 135.0,
+        "spawn": [
+          26.87,
+          0.0,
+          26.87
+        ],
+        "gate": [
+          32.173,
+          0.0,
+          32.173
+        ],
+        "asset": "belfry_rim_gateway"
+      },
+      {
+        "index": 4,
+        "angleDeg": 180.0,
+        "spawn": [
+          0.0,
+          0.0,
+          38.0
+        ],
+        "gate": [
+          0.0,
+          0.0,
+          45.5
+        ],
+        "asset": "belfry_rim_gateway"
+      },
+      {
+        "index": 5,
+        "angleDeg": 225.0,
+        "spawn": [
+          -26.87,
+          0.0,
+          26.87
+        ],
+        "gate": [
+          -32.173,
+          0.0,
+          32.173
+        ],
+        "asset": "belfry_rim_gateway"
+      },
+      {
+        "index": 6,
+        "angleDeg": 270.0,
+        "spawn": [
+          -38.0,
+          0.0,
+          0.0
+        ],
+        "gate": [
+          -45.5,
+          0.0,
+          0.0
+        ],
+        "asset": "belfry_rim_gateway"
+      },
+      {
+        "index": 7,
+        "angleDeg": 315.0,
+        "spawn": [
+          -26.87,
+          0.0,
+          -26.87
+        ],
+        "gate": [
+          -32.173,
+          0.0,
+          -32.173
+        ],
+        "asset": "belfry_rim_gateway"
+      }
+    ],
+    "waveAtmosphereRef": "docs/art/gemini/art13_wave_atmosphere.json",
+    "floorYellowOrOrangeWarnings": false,
+    "containsFalseSummitReveal": false
+  }
+}
