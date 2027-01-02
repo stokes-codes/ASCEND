@@ -1,0 +1,291 @@
+{
+  "version": "bastion-v2-blockout-1",
+  "walkSpeedStudsPerSec": 16.0,
+  "playableBounds": {
+    "width": 116,
+    "depth": 92,
+    "minX": -58,
+    "maxX": 58,
+    "minZ": -42,
+    "maxZ": 50
+  },
+  "spawn": {
+    "at": [
+      0.0,
+      32.0
+    ],
+    "facing": [
+      0.0,
+      -1.0
+    ]
+  },
+  "centralLandmark": {
+    "name": "Runic Waystone",
+    "at": [
+      0.0,
+      4.0
+    ],
+    "plinthRadius": 3.4,
+    "archHeight": 16.0
+  },
+  "gates": [
+    {
+      "world": "Tower",
+      "label": "CAMPAIGN",
+      "sublabel": "TOWER CLIMB",
+      "at": [
+        -28.0,
+        -28.0
+      ],
+      "front": 5.4,
+      "archClearHeight": 18.0,
+      "accentHex": "#7C5CE6",
+      "straightDistanceStuds": 66.21,
+      "walkTimeSeconds": 4.14
+    },
+    {
+      "world": "Limitless",
+      "label": "LIMITLESS",
+      "sublabel": "ENDLESS WAVES",
+      "at": [
+        28.0,
+        -28.0
+      ],
+      "front": 8.7,
+      "archClearHeight": 19.0,
+      "accentHex": "#C83246",
+      "straightDistanceStuds": 66.21,
+      "walkTimeSeconds": 4.14
+    }
+  ],
+  "bayReach": 3.5,
+  "bays": [
+    {
+      "mode": "Solo",
+      "world": "Tower",
+      "size": 1,
+      "at": [
+        -40.0,
+        -11.0
+      ]
+    },
+    {
+      "mode": "Duo",
+      "world": "Tower",
+      "size": 2,
+      "at": [
+        -32.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "Trio",
+      "world": "Tower",
+      "size": 3,
+      "at": [
+        -24.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "Squad",
+      "world": "Tower",
+      "size": 4,
+      "at": [
+        -16.0,
+        -11.0
+      ]
+    },
+    {
+      "mode": "Limitless",
+      "world": "Limitless",
+      "size": 1,
+      "at": [
+        16.0,
+        -11.0
+      ]
+    },
+    {
+      "mode": "LimitlessDuo",
+      "world": "Limitless",
+      "size": 2,
+      "at": [
+        24.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "LimitlessTrio",
+      "world": "Limitless",
+      "size": 3,
+      "at": [
+        32.0,
+        -14.0
+      ]
+    },
+    {
+      "mode": "LimitlessSquad",
+      "world": "Limitless",
+      "size": 4,
+      "at": [
+        40.0,
+        -11.0
+      ]
+    }
+  ],
+  "services": {
+    "shop": {
+      "label": "SHOP & FORGE",
+      "at": [
+        -36.0,
+        15.0
+      ],
+      "radius": 8.5,
+      "entranceWidth": 16.0,
+      "straightDistanceStuds": 39.81,
+      "walkTimeSeconds": 2.49
+    },
+    "practiceYard": {
+      "label": "PRACTICE YARD",
+      "at": [
+        36.0,
+        15.0
+      ],
+      "radius": 10.5,
+      "entranceWidth": 16.0,
+      "straightDistanceStuds": 39.81,
+      "walkTimeSeconds": 2.49
+    },
+    "dummies": [
+      [
+        32.0,
+        15.0
+      ],
+      [
+        40.0,
+        15.0
+      ]
+    ]
+  },
+  "infoBoards": [
+    {
+      "label": "Campaign Board",
+      "at": [
+        -14.0,
+        2.0
+      ]
+    },
+    {
+      "label": "Limitless Board",
+      "at": [
+        14.0,
+        2.0
+      ]
+    }
+  ],
+  "keeperSpot": {
+    "label": "Keeper Overlook",
+    "at": [
+      0.0,
+      -28.0
+    ]
+  },
+  "socialOverlooks": [
+    {
+      "label": "SW Cliff Overlook",
+      "at": [
+        -26.0,
+        38.0
+      ]
+    },
+    {
+      "label": "SE Cliff Overlook",
+      "at": [
+        26.0,
+        38.0
+      ]
+    }
+  ],
+  "distantScenery": [
+    {
+      "name": "ForsakenTowerSpire",
+      "at": [
+        0.0,
+        -110.0
+      ],
+      "height": 155.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandWest",
+      "at": [
+        -86.0,
+        -78.0
+      ],
+      "height": 42.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandEast",
+      "at": [
+        88.0,
+        -74.0
+      ],
+      "height": 48.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandFarWest",
+      "at": [
+        -115.0,
+        -22.0
+      ],
+      "height": 34.0,
+      "canCollide": false
+    },
+    {
+      "name": "CliffIslandFarEast",
+      "at": [
+        112.0,
+        -18.0
+      ],
+      "height": 38.0,
+      "canCollide": false
+    },
+    {
+      "name": "CloudAbyssDeck",
+      "at": [
+        0.0,
+        -25.0
+      ],
+      "height": 4.0,
+      "canCollide": false
+    }
+  ],
+  "circulation": {
+    "centralAvenueWidth": 22.0,
+    "branchAisleWidth": 14.0,
+    "bayClusterGap": 32.0,
+    "stepFree": true,
+    "mandatoryStairs": 0
+  },
+  "paletteHexes": {
+    "slatePrimary": "#4A5060",
+    "slateDeep": "#3A3F4D",
+    "flagstoneLight": "#62697A",
+    "ironDark": "#2C303A",
+    "lanternAmber": "#E09F52",
+    "campaignPurple": "#7C5CE6",
+    "limitlessCrimson": "#C83246",
+    "mossAccent": "#4B6352"
+  },
+  "budgets": {
+    "activeLights": 12,
+    "maxLights": 14,
+    "sharedMaterials": 9,
+    "maxSharedMaterials": 10,
+    "parapetHeight": 4.5,
+    "maxGateWalkSeconds": 4.14,
+    "maxServiceWalkSeconds": 2.49
+  }
+}
