@@ -227,11 +227,22 @@ local function new()
     return {
         init = function() end,
         start = function()
+            local function dismissForLobby()
+                if player:GetAttribute("Room") == "Lobby" or player:GetAttribute("PrologueDone") == true then
+                    inFight = false
+                    practising = false
+                    doneUntil = 0
+                    close()
+                end
+            end
             task.spawn(listen, "StateChanged", onState)
             task.spawn(listen, "RunChanged", onRun)
             player:GetAttributeChangedSignal("Practice"):Connect(onPractice)
             player:GetAttributeChangedSignal("PracticeHits"):Connect(onPracticeHits)
             player:GetAttributeChangedSignal("WaveSkills"):Connect(sync)
+            player:GetAttributeChangedSignal("PrologueDone"):Connect(dismissForLobby)
+            player:GetAttributeChangedSignal("Room"):Connect(dismissForLobby)
+            player.CharacterAdded:Connect(dismissForLobby)
             UserInputService.InputBegan:Connect(function(input, processed)
                 if input.KeyCode == LessonCard.SKIP_KEY and not processed and card and card.gui.Enabled then
                     skip()

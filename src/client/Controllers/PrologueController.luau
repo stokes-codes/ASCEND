@@ -18,13 +18,9 @@ local function start(playerGui: Instance): Handle
     local player = Players.LocalPlayer
     local lastSkipAt = 0
     local lastFloor = 0
+    local transitioning = false
 
-    local function sendSkip()
-        local now = os.clock()
-        if now - lastSkipAt < DEBOUNCE_SECONDS then
-            return
-        end
-        lastSkipAt = now
+    local function fireSkipRemote()
         local ascend = ReplicatedStorage:FindFirstChild("ASCEND")
         local network = ascend and ascend:FindFirstChild("Network")
         local remote = network and network:FindFirstChild("SkipPrologue")
@@ -33,14 +29,13 @@ local function start(playerGui: Instance): Handle
         end
     end
 
-    local banner = PrologueBanner.new(playerGui, sendSkip)
-
+    local banner: PrologueBanner.Handle
     local function refresh(floor: number)
         lastFloor = floor
         local stage = player:GetAttribute("PrologueStage")
         local camera = Workspace.CurrentCamera
         local inCutscene = camera ~= nil and camera.CameraType == Enum.CameraType.Scriptable
-        if stage ~= "Tutorial" or inCutscene then
+        if transitioning or stage ~= "Tutorial" or inCutscene then
             banner.hide()
             return
         end
@@ -50,6 +45,22 @@ local function start(playerGui: Instance): Handle
             else "PROLOGUE  ·  WALK THROUGH THE GATE TO START TRAINING"
         banner.show(text, true)
     end
+
+    local function sendSkip()
+        local now = os.clock()
+        if transitioning or now - lastSkipAt < DEBOUNCE_SECONDS then
+            return
+        end
+        transitioning = true
+        lastSkipAt = now
+        banner.hide()
+        banner.playTransition(fireSkipRemote, function()
+            transitioning = false
+            refresh(lastFloor)
+        end)
+    end
+
+    banner = PrologueBanner.new(playerGui, sendSkip)
 
     player:GetAttributeChangedSignal("PrologueStage"):Connect(function()
         refresh(lastFloor)

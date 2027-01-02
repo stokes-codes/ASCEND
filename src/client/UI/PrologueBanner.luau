@@ -3,10 +3,15 @@
 -- Matches Slice0UITheme dark-ink palette (obsidian / charcoal / slate / ivory / ember).
 -- Zero deprecated gold/yellow hex literals. DisplayOrder 38 stays below CutsceneOverlay (40).
 
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
 export type Handle = {
     show: (stepText: string, canSkip: boolean) -> (),
     hide: () -> (),
     isOpen: () -> boolean,
+    playTransition: (onMidpoint: () -> (), onComplete: (() -> ())?) -> (),
     destroy: () -> (),
 }
 
@@ -17,6 +22,9 @@ local LIFTED = Color3.fromRGB(68, 61, 82)
 local IVORY = Color3.fromRGB(240, 234, 220)
 local MUTED = Color3.fromRGB(164, 158, 172)
 local EMBER = Color3.fromRGB(240, 110, 46)
+local VEIL_TOP = Color3.fromRGB(10, 6, 20)
+local VEIL_BOTTOM = Color3.fromRGB(28, 16, 48)
+local LILAC = Color3.fromRGB(196, 178, 224)
 
 local function corner(parent: GuiObject, radius: number)
     local ui = Instance.new("UICorner")
@@ -105,6 +113,122 @@ local function new(playerGui: Instance, onSkip: () -> ()): Handle
     end)
     skip.Activated:Connect(onSkip)
 
+    -- Separate ScreenGui so hiding the banner never cancels the Lobby fade transition.
+    local transitionGui = Instance.new("ScreenGui")
+    transitionGui.Name = "ASCENDPrologueTransition"
+    transitionGui.DisplayOrder = 110
+    transitionGui.IgnoreGuiInset = true
+    transitionGui.ResetOnSpawn = false
+    transitionGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    transitionGui.Enabled = false
+    transitionGui.Parent = playerGui
+
+    local veil = Instance.new("Frame")
+    veil.Name = "Veil"
+    veil.Size = UDim2.fromScale(1, 1)
+    veil.BackgroundColor3 = VEIL_TOP
+    veil.BackgroundTransparency = 1
+    veil.BorderSizePixel = 0
+    veil.Active = false
+    veil.ZIndex = 1
+    local gradient = Instance.new("UIGradient")
+    gradient.Rotation = 90
+    gradient.Color = ColorSequence.new(VEIL_TOP, VEIL_BOTTOM)
+    gradient.Parent = veil
+    veil.Parent = transitionGui
+
+    local tTitle = Instance.new("TextLabel")
+    tTitle.Name = "Title"
+    tTitle.AnchorPoint = Vector2.new(0.5, 0.5)
+    tTitle.Position = UDim2.fromScale(0.5, 0.46)
+    tTitle.Size = UDim2.fromOffset(480, 38)
+    tTitle.BackgroundTransparency = 1
+    tTitle.Font = Enum.Font.GothamBold
+    tTitle.Text = "ENTERING THE LOBBY"
+    tTitle.TextColor3 = IVORY
+    tTitle.TextSize = 26
+    tTitle.TextTransparency = 1
+    tTitle.ZIndex = 2
+    tTitle.Parent = veil
+
+    local tBar = Instance.new("Frame")
+    tBar.Name = "AccentBar"
+    tBar.AnchorPoint = Vector2.new(0.5, 0.5)
+    tBar.Position = UDim2.fromScale(0.5, 0.50)
+    tBar.Size = UDim2.fromOffset(180, 2)
+    tBar.BackgroundColor3 = EMBER
+    tBar.BackgroundTransparency = 1
+    tBar.BorderSizePixel = 0
+    tBar.ZIndex = 2
+    tBar.Parent = veil
+
+    local tSub = Instance.new("TextLabel")
+    tSub.Name = "Subtitle"
+    tSub.AnchorPoint = Vector2.new(0.5, 0.5)
+    tSub.Position = UDim2.fromScale(0.5, 0.535)
+    tSub.Size = UDim2.fromOffset(420, 24)
+    tSub.BackgroundTransparency = 1
+    tSub.Font = Enum.Font.GothamMedium
+    tSub.Text = "Returning to the Cliffside Bastion"
+    tSub.TextColor3 = LILAC
+    tSub.TextSize = 14
+    tSub.TextTransparency = 1
+    tSub.ZIndex = 2
+    tSub.Parent = veil
+
+    local transitionRunning = false
+    local function playTransition(onMidpoint: () -> (), onComplete: (() -> ())?)
+        if transitionRunning then
+            return
+        end
+        transitionRunning = true
+        local reduced = GuiService.ReducedMotionEnabled
+        local fadeIn = if reduced then 0.14 else 0.35
+        local fadeOut = if reduced then 0.14 else 0.45
+
+        veil.BackgroundTransparency = 1
+        tTitle.TextTransparency = 1
+        tBar.BackgroundTransparency = 1
+        tSub.TextTransparency = 1
+        veil.Active = true
+        transitionGui.Enabled = true
+
+        local inInfo = TweenInfo.new(fadeIn, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+        TweenService:Create(veil, inInfo, { BackgroundTransparency = 0 }):Play()
+        TweenService:Create(tTitle, inInfo, { TextTransparency = 0 }):Play()
+        TweenService:Create(tBar, inInfo, { BackgroundTransparency = 0 }):Play()
+        TweenService:Create(tSub, inInfo, { TextTransparency = 0 }):Play()
+
+        task.spawn(function()
+            task.wait(fadeIn)
+            pcall(onMidpoint)
+            local holdStart = os.clock()
+            local player = Players.LocalPlayer
+            while os.clock() - holdStart < 2.5 do
+                local elapsed = os.clock() - holdStart
+                local char = player.Character
+                local inLobby = player:GetAttribute("Room") == "Lobby"
+                local hasBody = char ~= nil and char:FindFirstChild("HumanoidRootPart") ~= nil
+                if elapsed >= 0.35 and inLobby and hasBody then
+                    break
+                end
+                task.wait(0.05)
+            end
+            local outInfo = TweenInfo.new(fadeOut, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+            TweenService:Create(veil, outInfo, { BackgroundTransparency = 1 }):Play()
+            TweenService:Create(tTitle, outInfo, { TextTransparency = 1 }):Play()
+            TweenService:Create(tBar, outInfo, { BackgroundTransparency = 1 }):Play()
+            TweenService:Create(tSub, outInfo, { TextTransparency = 1 }):Play()
+            task.wait(fadeOut)
+            veil.Active = false
+            transitionGui.Enabled = false
+            transitionRunning = false
+            if onComplete then
+                onComplete()
+            end
+        end)
+    end
+
     return {
         show = function(stepText: string, canSkip: boolean)
             label.Text = stepText
@@ -118,8 +242,10 @@ local function new(playerGui: Instance, onSkip: () -> ()): Handle
         isOpen = function(): boolean
             return gui.Enabled
         end,
+        playTransition = playTransition,
         destroy = function()
             gui:Destroy()
+            transitionGui:Destroy()
         end,
     }
 end
