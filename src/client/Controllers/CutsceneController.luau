@@ -808,10 +808,18 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         end
     end
 
-    -- The campaign begins in its hall: somebody new wakes up there and gets their power at the altar. The lobby has no scene.
-    -- Without a lobby everybody starts in the hall.
+    -- The first-time opening cutscene and power roll play strictly in the pre-lobby prologue.
+    -- Once PrologueDone is true, entering Campaign mode never replays them.
     local function openHall()
-        local room = Players.LocalPlayer:GetAttribute("Room")
+        local player = Players.LocalPlayer
+        if player:GetAttribute("PrologueDone") == true then
+            return
+        end
+        local stage = player:GetAttribute("PrologueStage")
+        if stage ~= nil and stage ~= "Awaken" then
+            return
+        end
+        local room = player:GetAttribute("Room")
         if isNew and not power and not fighting and (room == nil or room == "Sanctuary") then
             once("Opening", enterOpening)
         end
@@ -872,6 +880,7 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             listen("RunChanged", onRun)
             listen("StateChanged", onState)
             Players.LocalPlayer:GetAttributeChangedSignal("Room"):Connect(openHall)
+            Players.LocalPlayer:GetAttributeChangedSignal("PrologueStage"):Connect(openHall)
             task.spawn(askForState)
         end,
     }

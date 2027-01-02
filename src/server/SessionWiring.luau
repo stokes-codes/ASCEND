@@ -6,6 +6,8 @@ local TowerWiring = require(script.Parent.TowerWiring)
 local StarterPower = require(script.Parent.Powers.StarterPower)
 local SessionRequestAdapter = require(script.Parent.Network.SessionRequestAdapter)
 local SnapshotRequestAdapter = require(script.Parent.Network.SnapshotRequestAdapter)
+local FirstRun = require(root.FirstRun)
+local Places = require(root.Places)
 local Skills = require(root.Skills)
 local Trials = require(root.Trials)
 local Services = require(script.Parent.ServiceTypes)
@@ -54,9 +56,28 @@ local function create(deps: Dependencies)
     -- The client shows skills and the change of power only when the server has them.
     network:SetAttribute("Skills", deps.skills == true)
     local onReturned: ((Player) -> ())? = nil
+    local isWholePlace = deps.carry == nil or Places.roleOf(game.PlaceId) == "Whole"
+    local prologue = if deps.skills and isWholePlace then require(script.Parent.PrologueWiring).create({
+        network = network,
+        hasPower = function(player: Player): boolean
+            return power.GetPower(player) ~= nil
+        end,
+        onGraduate = function(player: Player)
+            stack.graduateToLobby(player)
+        end,
+    }) else nil
     stack = TowerWiring.create({
         data = deps.data, progression = deps.progression, getPower = power.GetPower,
         getBoost = deps.getBoost,
+        isLearning = if prologue then prologue.service.IsLearning else nil,
+        prologue = if prologue then {
+            onJoin = function(player: Player): boolean
+                local profile = deps.data.GetProfile(player)
+                return prologue.service.OnJoin(player, FirstRun.isNew(profile), power.GetPower(player) ~= nil) ~= "Done"
+            end,
+            isActive = prologue.service.IsActive,
+            onFloorCleared = prologue.service.OnFloorCleared,
+        } else nil,
         getSkills = if deps.skills then function(player: Player)
             return Skills.open(power.GetPower(player), levelOf(player))
         end else nil,
@@ -94,13 +115,24 @@ local function create(deps: Dependencies)
     -- The same request picks the power of a Limitless run.
     local choosing = table.clone(power)
     choosing.ChoosePower = function(player: Player, powerId: string)
-        return stack.choosePower(player, powerId) or power.ChoosePower(player, powerId)
+        local inLimitless = stack.choosePower(player, powerId)
+        if inLimitless then
+            return inLimitless
+        end
+        local res = power.ChoosePower(player, powerId)
+        if res.ok and prologue then
+            prologue.service.OnPowerChosen(player)
+        end
+        return res
     end
     local startRun: (Player, string) -> any = if places then places.startRun :: any else stack.tower.BeginRun :: any
     local requests = {
         ChoosePower = event("ChoosePower"), StartRun = event("StartRun"),
         RequestRejected = event("RequestRejected"), power = choosing,
         startRun = (function(player: Player, modeId: string): any
+            if prologue and prologue.service.IsActive(player) then
+                return { ok = false, reason = "WrongPhase" }
+            end
             -- No way to play, only where the next climb begins.
             if modeId == "Fresh" or modeId == "Checkpoint" then
                 return { ok = stack.startFresh(player, modeId == "Fresh").ok }
@@ -118,6 +150,9 @@ local function create(deps: Dependencies)
     local shop = if deps.skills then require(script.Parent.StoreWiring).create({ network = network }) else nil
     if shop then
         table.insert(components, shop.component)
+    end
+    if prologue then
+        table.insert(components, prologue.component)
     end
     if places then
         table.insert(components, places.component)
@@ -161,6 +196,7 @@ local function create(deps: Dependencies)
             if joined then joined:Disconnect() end
             if disconnect then disconnect() end
             if disconnectSnapshots then disconnectSnapshots() end
+            if prologue then prologue.disconnectNetwork() end
             stack.disconnectNetwork()
         end,
     }

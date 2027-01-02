@@ -36,6 +36,13 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     -- The powers to pick from at the start of a Limitless run, and the attacks that so many waves opened. Without it
     -- everybody fights there with the power and the attacks of the campaign.
     picks: { powers: { string }, open: (powerId: string?, count: number) -> { [string]: any } }?,
+    -- Optional first-time pre-lobby prologue hooks.
+    isLearning: ((Player, number) -> boolean)?,
+    prologue: {
+        onJoin: (player: Player) -> boolean,
+        isActive: (player: Player) -> boolean,
+        onFloorCleared: (player: Player, clearedFloor: number) -> boolean,
+    }?,
 }
 -- How often teammates see each other's health.
 local VITALS_SECONDS = 0.2
@@ -103,6 +110,7 @@ local function create(deps: Dependencies)
             return standing
         end else nil,
         getRoom = function(id) return tower.getRoom(id) end,
+        isLearning = deps.isLearning,
         yard = if deps.Revive and #TowerRuntime.dummies > 0 then {
             places = TowerRuntime.dummies,
             mayPractise = function(player: Player, isOn: boolean): boolean
@@ -193,7 +201,7 @@ local function create(deps: Dependencies)
             combat.publish(player)
             if deps.onReturned then deps.onReturned(player) end
         end,
-        onEnding = deps.onEnding, teams = teams,
+        onEnding = deps.onEnding, teams = teams, prologue = deps.prologue,
         onCheckpoint = if teams then function(player: Player, floor: number?, isFresh: boolean)
             player:SetAttribute("Checkpoint", floor)
             player:SetAttribute("StartsFresh", if isFresh then true else nil)
@@ -309,6 +317,7 @@ local function create(deps: Dependencies)
         browse = tower.browse,
         floorOf = tower.floorOf,
         startFresh = tower.startFresh,
+        graduateToLobby = tower.graduateToLobby,
         skillsOf = getSkills,
         -- For a player in a Limitless run. Nil for everybody else, and then the altar decides.
         choosePower = function(player: Player, powerId: string): Services.Result?
