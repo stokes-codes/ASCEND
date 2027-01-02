@@ -1,0 +1,14 @@
+{
+  "name": "C27TowerRehearsal",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "Catalog": { "$path": "../solo/Catalog.luau" },
+      "Layout": { "$path": "../../src/server/Art/Layout.luau" },
+      "Rooms": { "$path": "Rooms.luau" },
+      "Rehearsal": { "$path": "Rehearsal.luau" },
+      "Reach": { "$path": "Reach.luau" },
+      "Stage": { "$path": "Stage.server.luau" }
+    }
+  }
+}
