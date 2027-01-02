@@ -1,0 +1,151 @@
+{
+  "pack": "VFX-02",
+  "count": 12,
+  "sprites": [
+    {
+      "file": "sprites/vfx_hit_starburst.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#EAE8FF",
+      "targetScript": "CombatEffects.luau",
+      "purpose": "Basic/crit hit flash",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_parry_ring.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#8ED8FF",
+      "targetScript": "CombatEffects.luau",
+      "purpose": "Successful parry burst",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_dodge_streak.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#B0A6FF",
+      "targetScript": "CombatEffects.luau",
+      "purpose": "Dodge dash afterimage",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_flame_ember.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#FF7838",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Rising ember spark",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_flame_plume.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#E85A3A",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Fire burst plume",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_flame_scorch_ring.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#FF682E",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Ground scorch wave",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_lightning_arc.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#78CEFF",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Branching bolt arc",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_lightning_spark.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#A8E6FF",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Electrical hit spark",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_lightning_corona.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#88B4FF",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Charged aura ring",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_frost_crystal.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#B8ECFF",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Ice shard & shatter",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_frost_mist.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#A8D4EA",
+      "targetScript": "SkillEffects.luau",
+      "purpose": "Cold swirling mist",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    },
+    {
+      "file": "sprites/vfx_dawn_mote.png",
+      "size": [
+        256,
+        256
+      ],
+      "colorType": 6,
+      "previewTintHex": "#FFD9A6",
+      "targetScript": "EndingStage.luau",
+      "purpose": "Replaces sparkles_main.dds",
+      "reducedFlashingNote": "Scale Rate down 50% and clamp LightEmission <= 0.5 when ReducedFlashing is enabled."
+    }
+  ],
+  "containsFalseSummitReveal": false
+}
