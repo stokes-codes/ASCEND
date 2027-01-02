@@ -1082,6 +1082,19 @@ function CombatController.new(): Controller
                 event.OnClientEvent:Connect(handle)
             end)
         end
+        local function leaveRunForLobby()
+            if Players.LocalPlayer:GetAttribute("Room") == "Lobby" and inRun then
+                inRun = false
+                fighting = practising
+                table.clear(living)
+                letGo()
+                endSkills()
+                gate.queued = nil
+                playing = nil
+            end
+        end
+        Players.LocalPlayer:GetAttributeChangedSignal("Room"):Connect(leaveRunForLobby)
+        Players.LocalPlayer:GetAttributeChangedSignal("PrologueDone"):Connect(leaveRunForLobby)
         Players.LocalPlayer:GetAttributeChangedSignal("Practice"):Connect(onPractice)
         Players.LocalPlayer:GetAttributeChangedSignal("WaveSkills"):Connect(learn)
         Players.LocalPlayer:GetAttributeChangedSignal("PracticeHits"):Connect(onPracticeHits)
