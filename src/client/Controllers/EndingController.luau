@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local EndingStage = require(script.Parent.Parent.Effects.EndingStage)
 local Farewell = require(script.Parent.Parent.Effects.Farewell)
 local EndingPrompt = require(script.Parent.Parent.UI.EndingPrompt)
 
@@ -22,6 +23,8 @@ local function new(playEnding: (choice: string) -> ())
         elseif asked ~= update.runId then
             local runId: string = update.runId
             asked = runId
+            -- While the last farewell plays and the player decides.
+            task.spawn(EndingStage.load)
             local function ask()
                 -- Somebody can leave while the last farewell still plays.
                 if prompt and asked == runId then

@@ -2,7 +2,7 @@
 
 Status: **all five are built** (Joshua's yes, 2027-01-01). Later wins keep the usual final kill instead of a short fall.
 The words are the story director's (issue 7, comment 8292676057, the newer of two scripts). No boss is called he or she.
-Joshua has not judged them yet.
+Joshua on the five scenes, 2027-01-01: "i like".
 
 ## The thread
 From the lore bible: each of the four was a climber who refused to go back and kept a duty instead. The fight ends the duty,
@@ -33,6 +33,19 @@ Times count from the moment the final-kill flash is over.
 Entrances of 25 and 100, the question after Floor 100 and both endings have the director's words too. The entrance of 100 is
 shortened, because the whole line cannot be read in 3 s.
 
+## Leaving and staying
+Built on Joshua's yes (2027-01-01) after the same script. `EndingShots` has the times and paths, `EndingStage` the place. It is on
+the player's screen only, far from everything else, from uploaded models and Roblox ground. The hero is a copy, so the real
+player never moves, and in a team everybody sees the end they chose.
+
+| Choice | Length | What happens | Title |
+|---|---|---|---|
+| Go home | 20 s | The crown stays on the floor. Steps of light lead up through the empty seat. Outside: the gate, the whole tower at dawn, a look back, then towards the sun | ASCENDED / The Tower is behind you. |
+| Stay and help | 15.2 s | The hero turns from the light and walks back to the dark way down. From outside a light goes down the tower | ASCENDED / A new purpose. |
+
+The light that goes down the tower is my addition to the script. Before this, the closing scene waited for the player in the hall,
+but since the new lobby they come back to the lobby. It now waits for the player's body, wherever that is.
+
 ## Rules for all of them
 - XP and Gold are paid before the scene starts, as today. Skipping, dying, leaving or watching twice changes nothing.
 - Skip stays red and bottom right. Return, a tap or D-pad down skips too. Reduced motion shows still pictures.
@@ -50,7 +63,5 @@ shortened, because the whole line cannot be read in 3 s.
   players, a phone, reduced motion.
 
 ## Open
-- The story director also asks for a new cinematic for leaving: steps of light, the Tower from outside at dawn, 12 to 20 s.
-  Not built. Joshua decides.
 - The lore bible still says that 50 more floors appear after Floor 100. Joshua decided on exactly 100, the director agrees,
   and the bible needs that correction from STORY-01.

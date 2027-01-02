@@ -1,8 +1,10 @@
 --!strict
 -- Run: luau tests/ending.luau
--- The question after Floor 100 on every screen size, and the two closing scenes. The server's part is in tower_service.luau.
+-- The question after Floor 100 on every screen size, and the two closing scenes (docs/plans/2027-01-01-boss-endings.md). The server's part is in tower_service.luau.
 local Climb = require("../src/server/Tower/Climb") :: any
 local CutsceneShots = require("../src/client/Effects/CutsceneShots") :: any
+local EndingShots = require("../src/client/Effects/EndingShots") :: any
+local Tuning = require("../src/server/Tower/Tuning") :: any
 local Prompt = require("../src/client/UI/EndingPrompt") :: any
 local UIState = require("../src/client/UI/Slice0UIState") :: any
 
@@ -41,45 +43,100 @@ test("both choices are the same size, easy to touch and inside the panel, and th
 end)
 test("the client and the server agree where the tower ends", function()
     check(UIState.LAST_FLOOR == Climb.TOP, "different last floors")
+    check(Prompt.IS_STAY_OPEN == Tuning.isStayOpen, "one of them has staying open, the other not")
 end)
-test("each ending says its lines, covers the picture before the card, and holds the card to the end", function()
-    for _, choice in { "Home", "Stay" } do
-        local ending = CutsceneShots.Endings[choice]
+local CHOICES = { "Home", "Stay" }
+local function eachMoment(choice: string, run: (ending: any, time: number, camera: vector, look: vector, hero: any) -> ())
+    local ending = EndingShots.Endings[choice]
+    local total = CutsceneShots.duration(ending.shots)
+    for step = 0, 400 do
+        local time = total * step / 401
+        local camera, look = CutsceneShots.sample(ending.shots, time)
+        run(ending, time, camera, look, EndingShots.heroAt(ending, time))
+    end
+end
+test("each ending lasts 12 to 20 s, says its lines one after another and then shows its title", function()
+    for _, choice in CHOICES do
+        local ending = EndingShots.Endings[choice]
         local total = CutsceneShots.duration(ending.shots)
-        check(#ending.words == 3, choice .. " needs a card")
+        check(total >= 12 and total <= 20 + 1e-6, `{choice} lasts {total}`)
         local before = 0
         for _, line in ending.lines do
-            check(line.at >= before and line.ends - line.at >= 1.2, choice .. " lines overlap or are too short")
-            check(line.ends <= ending.cover.to, choice .. " somebody talks after the picture is gone")
+            check(line.at >= before and line.ends - line.at >= 2 and #line.text <= 48, choice .. " a line cannot be read")
             before = line.ends
         end
-        check(ending.cover.to <= ending.card.from and ending.card.to <= total, choice .. " card is not on the sheet")
-        check(ending.card.to - ending.card.from >= 4, choice .. " card is too short to read")
-        check(CutsceneShots.coverAt(ending, 0) == 0 and CutsceneShots.coverAt(ending, total) == 1, choice .. " cover")
-        check(CutsceneShots.cardAt(ending, 0) == 0 and CutsceneShots.cardAt(ending, (ending.card.from + ending.card.to) / 2) == 1, choice .. " card")
-        check(ending.shots[1].seconds <= ending.walk.from, choice .. " walks during the first shot")
+        check(ending.lines[1].speaker == "Keeper" and ending.lines[2].speaker == "You", choice .. " speakers")
+        check(ending.words[1] == "ASCENDED" and #ending.words == 2, choice .. " title")
+        check(ending.card.from >= before and ending.card.to - ending.card.from >= 2.5, choice .. " title is hidden or too short")
+        check(ending.card.to <= ending.cover.to and ending.cover.to <= total + 1e-6, choice .. " title stays after the end")
     end
 end)
-test("the hero walks a visible way and stays between the Keeper and the gate", function()
-    -- Roblox's normal walking speed. The gate stands at z -19.
-    local SPEED, GATE, ALTAR = 16, -19, 5
-    for _, choice in { "Home", "Stay" } do
-        local ending = CutsceneShots.Endings[choice]
-        local way = (ending.walk.to - ending.walk.from) * ending.walk.pace * SPEED
-        local ends = ending.pad.z + way
-        check(math.abs(way) >= 6, choice .. " hardly moves")
-        check(ends > GATE + 3 and ends < 12, `{choice} ends at {ends}`)
-        -- The altar stands in the middle, and whoever walks into it climbs it (seen in Studio).
-        check(math.max(ending.pad.z, ends) <= -ALTAR or math.min(ending.pad.z, ends) >= ALTAR, `{choice} walks over the altar`)
-        -- Never through the camera.
-        for step = 0, 200 do
-            local time = CutsceneShots.duration(ending.shots) * step / 201
-            local at = CutsceneShots.sample(ending.shots, time)
-            local z = ending.pad.z + math.clamp(time - ending.walk.from, 0, ending.walk.to - ending.walk.from) * ending.walk.pace * SPEED
-            if CutsceneShots.coverAt(ending, time) < 0.9 then
-                check(math.sqrt(at.x ^ 2 + (at.z - z) ^ 2) > 3, `{choice} walks into the camera at {time}`)
-            end
+test("the picture begins open, is covered exactly at every change of place, and ends covered", function()
+    for _, choice in CHOICES do
+        local ending = EndingShots.Endings[choice]
+        local total = CutsceneShots.duration(ending.shots)
+        check(EndingShots.coverAt(ending, 2) == 0 and EndingShots.coverAt(ending, total) == 1, choice .. " cover")
+        check(EndingShots.coverAt(ending, ending.leaves) == 1, choice .. " shows the jump outside")
+        for index, line in ending.lines do
+            check(EndingShots.coverAt(ending, line.at) < 0.5, `{choice} line {index} starts on an empty picture`)
         end
     end
+end)
+test("the camera and the hero are at the same place, and never inside each other", function()
+    for _, choice in CHOICES do
+        eachMoment(choice, function(ending, time, camera, look, hero)
+            local isOutside = time >= ending.leaves
+            check((camera.x > EndingShots.OUTSIDE / 2) == isOutside and (look.x > EndingShots.OUTSIDE / 2) == isOutside, `{choice} camera at {time}`)
+            check((hero.at.x > EndingShots.OUTSIDE / 2) == isOutside, `{choice} hero at {time}`)
+            check(vector.magnitude(camera - (hero.at + vector.create(0, 3, 0))) > 3.5, `{choice} hero is in the camera at {time}`)
+            check(camera.y >= 1, `{choice} camera is in the floor at {time}`)
+        end)
+    end
+end)
+test("the hero walks at a walking pace, without a jump, and stands still to turn", function()
+    for _, choice in CHOICES do
+        local last, lastTime = nil :: any, 0
+        eachMoment(choice, function(ending, time, _, _, hero)
+            if last and (lastTime < ending.leaves) == (time < ending.leaves) then
+                local seconds = time - lastTime
+                local way = vector.magnitude((hero.at - last.at) * vector.create(1, 0, 1)) / seconds
+                check(way <= 8, `{choice} runs {way} at {time}`)
+                -- Not across the moment somebody starts or stops.
+                check(hero.speed ~= last.speed or math.abs(way - hero.speed) < 1.2, `{choice} legs do not match the way at {time}: {way} and {hero.speed}`)
+                check(math.abs(hero.yaw - last.yaw) / seconds < 260, `{choice} spins at {time}`)
+            end
+            last, lastTime = hero, time
+        end)
+    end
+end)
+test("going home leads up the steps of light, and every step is there before the foot", function()
+    local ending = EndingShots.Endings.Home
+    local highest = 0
+    eachMoment("Home", function(_, time, _, _, hero)
+        if time < ending.leaves then
+            highest = math.max(highest, hero.at.y)
+            for index = 1, EndingShots.TREADS do
+                local tread = EndingShots.treadAt(index)
+                if hero.at.z <= tread.z + 1 and hero.at.y > 0 then
+                    check(EndingShots.litAt(ending, index, time) == 1, `step {index} is missing at {time}`)
+                end
+            end
+        end
+    end)
+    check(highest > 12, `only {highest} high`)
+end)
+test("the one who goes home looks back at the tower and then away from it, the one who stays turns from the light", function()
+    local home, stay = EndingShots.Endings.Home, EndingShots.Endings.Stay
+    local back, away = false, false
+    eachMoment("Home", function(_, time, _, _, hero)
+        if time > home.leaves then
+            back = back or math.abs(hero.yaw) < 20
+            away = back and math.abs(hero.yaw) > 90
+        end
+    end)
+    check(back and away, "does not look back and turn away")
+    check(EndingShots.heroAt(stay, 1).yaw == 0 and EndingShots.heroAt(stay, stay.leaves - 0.5).yaw == 180, "does not turn back")
+    local _, deepest = EndingShots.lampAt(stay, 0), EndingShots.lampAt(stay, 99)
+    check(EndingShots.lampAt(stay, 0) == 0 and deepest == 1 and not home.lamp, "the light goes down the tower")
 end)
 print(`Ending checks passed ({count})`)

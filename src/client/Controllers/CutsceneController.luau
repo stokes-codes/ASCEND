@@ -12,6 +12,8 @@ local Workspace = game:GetService("Workspace")
 
 local CutsceneOverlay = require(script.Parent.Parent.UI.CutsceneOverlay)
 local CutsceneShots = require(script.Parent.Parent.Effects.CutsceneShots)
+local EndingShots = require(script.Parent.Parent.Effects.EndingShots)
+local EndingStage = require(script.Parent.Parent.Effects.EndingStage)
 local Farewell = require(script.Parent.Parent.Effects.Farewell)
 local FarewellStage = require(script.Parent.Parent.Effects.FarewellStage)
 local FinishMotion = require(script.Parent.Parent.Effects.FinishMotion)
@@ -53,6 +55,12 @@ local DARK_ORDER = 39
 -- The two endings.
 local DAYLIGHT, NIGHT = Color3.fromRGB(255, 249, 236), Color3.fromRGB(14, 9, 24)
 local LIFT_SECONDS = 1.2
+-- So long the same body has to be there before an ending begins.
+local SETTLED = 1
+-- Normally the models are here before the player has answered. After this long the scene begins with those that are.
+local LOAD_SECONDS = 10
+-- The sheet stays closed until the new place has its light.
+local DRAWN = 1.6
 -- What the words at the altar say: E, a click, a tap, or X on a controller.
 local ROLL_KEYS = { [Enum.KeyCode.E] = true, [Enum.KeyCode.ButtonX] = true }
 -- After this long without an answer the menu comes back, so nobody is stuck without a power.
@@ -658,22 +666,21 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
         showHud()
     end
 
-    -- After Floor 100. The sheet covers the way back to the Sanctuary, lifts for the scene and carries the card at its end.
+    -- After Floor 100. The sheet covers the way back and the building of the scene, and the title stands over it.
     local function enterEnding(choice: string)
-        local ending = CutsceneShots.Endings[choice]
+        local ending = EndingShots.Endings[choice]
         if not ending then
             return
         end
-        local reduced = GuiService.ReducedMotionEnabled
         local gui, sheet = makeSheet(if ending.isLight then DAYLIGHT else NIGHT)
         local words: { TextLabel } = {}
         for index, copy in ending.words do
             local word = Instance.new("TextLabel")
-            word.BackgroundTransparency, word.TextTransparency = 1, 1
+            word.BackgroundTransparency, word.TextTransparency, word.TextStrokeTransparency = 1, 1, 1
             word.AnchorPoint = Vector2.new(0.5, 0.5)
-            word.Position, word.Size = UDim2.fromScale(0.5, 0.3 + 0.13 * index), UDim2.fromScale(0.86, if index == 1 then 0.14 else 0.07)
+            word.Position, word.Size = UDim2.fromScale(0.5, 0.1 + 0.13 * index), UDim2.fromScale(0.86, if index == 1 then 0.14 else 0.07)
             word.Font = if index == 1 then Enum.Font.Merriweather else Enum.Font.GothamMedium
-            word.TextColor3 = if ending.isLight then NIGHT else DAYLIGHT
+            word.TextColor3, word.TextStrokeColor3 = Color3.new(1, 1, 1), NIGHT
             word.Text, word.TextScaled = copy, true
             local limit = Instance.new("UITextSizeConstraint")
             limit.MaxTextSize = if index == 1 then 72 else 26
@@ -681,9 +688,14 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             word.Parent = sheet
             table.insert(words, word)
         end
+        local stage: EndingStage.Stage? = nil
         local function lift()
             for _, word in words do
-                word.TextTransparency = 1
+                word:Destroy()
+            end
+            sheet.BackgroundTransparency = 0
+            if stage then
+                stage.close()
             end
             local tween = TweenService:Create(sheet, TweenInfo.new(LIFT_SECONDS), { BackgroundTransparency = 1 })
             tween.Completed:Once(function()
@@ -691,50 +703,60 @@ local function new(onArise: (() -> boolean)?, onSettle: (() -> ())?)
             end)
             tween:Play()
         end
-        local deadline = os.clock() + OPENING_SECONDS
-        while not fighting and os.clock() < deadline do
+        local isLoaded = false
+        task.spawn(function()
+            EndingStage.load()
+            isLoaded = true
+        end)
+        -- The server may bring a new body, in the lobby or in the hall, and that would end the scene.
+        local player = Players.LocalPlayer
+        local deadline, body, since = os.clock() + LOAD_SECONDS, player.Character, os.clock()
+        while not fighting and os.clock() < deadline and not (isLoaded and os.clock() - since >= SETTLED) do
             hideHud()
-            local _, root = getBody()
-            local middle = KeeperWalk.findMiddle()
-            -- Until the server's new body is here, the old one still stands on Floor 100.
-            if root and middle and (root.Position - middle.Position).Magnitude < ARRIVE_DISTANCE then
-                local pad, walk, said = ending.pad, ending.walk, nil :: string?
-                root.CFrame = middle * CFrame.new(pad.x, middle:PointToObjectSpace(root.Position).Y, pad.z)
-                local isShown = play({
-                    title = "", subtitle = "", shots = ending.shots, frame = middle,
-                    age = clock(), holds = true, patient = true, still = reduced,
-                    isOver = function()
-                        return fighting
-                    end,
-                    walk = function(age: number): Vector3
-                        local isWalking = age >= walk.from and age < walk.to
-                        return if isWalking then middle:VectorToWorldSpace(Vector3.zAxis * walk.pace) else Vector3.zero
-                    end,
-                    step = function(age: number)
-                        local seen = 1 - math.clamp(age / LIFT_SECONDS, 0, 1)
-                        sheet.BackgroundTransparency = 1 - math.max(seen, CutsceneShots.coverAt(ending, age))
-                        local card = CutsceneShots.cardAt(ending, age)
-                        for _, word in words do
-                            word.TextTransparency = 1 - card
-                        end
-                        local line = CutsceneShots.lineAt(ending.lines, age)
-                        local text = if line then line.text else ""
-                        if text ~= said and overlay then
-                            said = text
-                            overlay.setSubtitle(text, if line then line.speaker else nil)
-                        end
-                    end,
-                    done = lift,
-                })
-                if isShown then
-                    return
-                end
-                break
+            if player.Character ~= body or not getBody() then
+                body, since = player.Character, os.clock()
             end
             task.wait()
         end
-        lift()
-        showHud()
+        local character = getBody()
+        if fighting or not character then
+            lift()
+            showHud()
+            return
+        end
+        local made = EndingStage.new(ending, character)
+        stage = made
+        local said: string?, started = nil, clock()
+        local isShown = play({
+            title = "", subtitle = "", shots = ending.shots, frame = made.frame,
+            age = function()
+                return started() - DRAWN
+            end,
+            holds = true, patient = true, still = GuiService.ReducedMotionEnabled,
+            isOver = function()
+                return fighting
+            end,
+            step = function(age: number)
+                made.step(age)
+                local lifted = 1 - math.clamp(age / LIFT_SECONDS, 0, 1)
+                sheet.BackgroundTransparency = 1 - math.max(lifted, EndingShots.coverAt(ending, age))
+                local card = EndingShots.cardAt(ending, age)
+                for _, word in words do
+                    word.TextTransparency, word.TextStrokeTransparency = 1 - card, 1 - 0.55 * card
+                end
+                local line = CutsceneShots.lineAt(ending.lines, age)
+                local text = if line then line.text else ""
+                if text ~= said and overlay then
+                    said = text
+                    overlay.setSubtitle(text, if line then line.speaker else nil)
+                end
+            end,
+            done = lift,
+        })
+        if not isShown then
+            lift()
+            showHud()
+        end
     end
 
     local function once(name: string, enter: () -> ())
