@@ -24,6 +24,7 @@ local function create(deps: Dependencies)
     local leaving: RBXScriptConnection? = nil
 
     local service = BoonService.new({
+        catalog = Boons :: any,
         newSeed = function(): number
             return Random.new():NextInteger(1, 2 ^ 30)
         end,

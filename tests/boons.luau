@@ -88,6 +88,7 @@ assert(Boons.decodeActive("boon_second_wind|Limitless|11|6|2") == nil)
 -- 4. BoonService strict validation, late-pick, single-floor / single-wave expiry, and clear.
 local events: { BoonService.Snapshot } = {}
 local boons = BoonService.new({
+    catalog = Boons,
     onChanged = function(_p, snap)
         table.insert(events, snap)
     end,
@@ -133,7 +134,7 @@ assert(boons.GetModifier(p) == nil and boons.GetSnapshot(p).offer == nil)
 -- 5. CombatService integration with floor-scaled boons.
 local function runCombatCase(boonId: Boons.BoonId, floor: number, fn: (combat: any, hero: any, state: { now: number, hp: number, dealt: { number }, staggered: { number }, dashed: { number }, safe: { number } }) -> ())
     local tracker = { now = 100, hp = 100, dealt = {} :: { number }, staggered = {} :: { number }, dashed = {} :: { number }, safe = {} :: { number } }
-    local svc = BoonService.new()
+    local svc = BoonService.new({ catalog = Boons })
     local hero = { id = "hero" }
     local activeMod: BoonService.CombatModifier? = nil
     local enemies = {

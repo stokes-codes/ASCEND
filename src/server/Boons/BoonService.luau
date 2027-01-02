@@ -2,18 +2,39 @@
 -- Server-authoritative single-floor / single-wave passive boost card state.
 -- Pure Luau with zero Roblox instances so tests can drive every rule directly.
 -- Active boons NEVER stack and ALWAYS clear when their target floor or wave ends or resets.
-
-local Boons = require("../../shared/Boons")
+-- Catalog is injected (matching GearService) so this module has zero require() calls and works
+-- identically in Roblox DataModel (ServerScriptService) and standalone Luau CLI tests.
 
 type Player = any
+export type Mode = "Campaign" | "Limitless"
+export type BoonId = string
+export type Offer = {
+    offerId: string,
+    mode: Mode,
+    floor: number,
+    wave: number,
+    choices: { BoonId },
+}
+export type Active = {
+    id: BoonId,
+    mode: Mode,
+    floor: number,
+    wave: number,
+    spent: boolean,
+}
+export type Catalog = {
+    get: (id: any) -> any,
+    rollThree: (seed: number) -> { BoonId },
+    scaled: (id: any, effectiveFloor: number, mode: Mode?) -> any,
+}
 export type PickRequest =
     { offerId: string, dismiss: true, boonId: nil }
-    | { offerId: string, dismiss: false, boonId: Boons.BoonId }
+    | { offerId: string, dismiss: false, boonId: BoonId }
 export type Result = { ok: true } | { ok: false, reason: "Invalid" | "WrongPhase" | "Conflict" }
 export type CombatModifier = {
-    id: Boons.BoonId,
+    id: BoonId,
     floor: number,
-    mode: Boons.Mode,
+    mode: Mode,
     regenPerTick: number,
     regenInterval: number,
     lifestealPerHit: number,
@@ -34,31 +55,32 @@ export type CombatModifier = {
     consumeSecondWind: (() -> number?)?,
 }
 export type Snapshot = {
-    offer: Boons.Offer?,
-    active: Boons.Active?,
+    offer: Offer?,
+    active: Active?,
 }
 export type Dependencies = {
+    catalog: Catalog,
     onChanged: ((player: Player, snapshot: Snapshot) -> ())?,
     newSeed: (() -> number)?,
 }
 
 type PendingState = {
     offerId: string,
-    mode: Boons.Mode,
+    mode: Mode,
     floor: number,
     wave: number,
-    choices: { Boons.BoonId },
+    choices: { BoonId },
     live: boolean,
 }
 type QueuedState = {
-    id: Boons.BoonId,
-    mode: Boons.Mode,
+    id: BoonId,
+    mode: Mode,
     floor: number,
     wave: number,
 }
 type ActiveState = {
-    id: Boons.BoonId,
-    mode: Boons.Mode,
+    id: BoonId,
+    mode: Mode,
     floor: number,
     wave: number,
     secondWindUsed: boolean,
@@ -77,7 +99,7 @@ local function fail(reason: "Invalid" | "WrongPhase" | "Conflict"): Result
 end
 
 -- Strict payload validator: rejects any unknown fields, bad types, or oversized strings.
-local function parse(payload: any): PickRequest?
+local function parse(payload: any, catalog: Catalog?): PickRequest?
     if type(payload) ~= "table" then
         return nil
     end
@@ -103,15 +125,19 @@ local function parse(payload: any): PickRequest?
     if type(boonId) ~= "string" or boonId == "" or #boonId > MAX_BOON_ID then
         return nil
     end
-    local def = Boons.get(boonId)
-    if not def then
-        return nil
+    if catalog then
+        local def = catalog.get(boonId)
+        if not def then
+            return nil
+        end
+        return { offerId = offerId, dismiss = false, boonId = def.id }
     end
-    return { offerId = offerId, dismiss = false, boonId = def.id }
+    return { offerId = offerId, dismiss = false, boonId = boonId }
 end
 
-local function new(deps: Dependencies?)
-    local hooks: Dependencies = deps or {}
+local function new(deps: Dependencies)
+    local catalog = assert(deps and deps.catalog, "BoonService requires catalog")
+    local hooks: Dependencies = deps
     local records: { [Player]: PlayerRecord } = {}
     local serial = 0
 
@@ -158,7 +184,7 @@ local function new(deps: Dependencies?)
     local service = {}
 
     -- Roll 3 distinct cards scaled for the upcoming floor (Campaign) or wave's equivalent floor (Limitless).
-    function service.Offer(player: Player, mode: Boons.Mode, targetFloor: number, targetWave: number, seed: number?)
+    function service.Offer(player: Player, mode: Mode, targetFloor: number, targetWave: number, seed: number?)
         local record = recordOf(player)
         local floor = math.max(1, math.floor(targetFloor))
         local wave = math.max(0, math.floor(targetWave))
@@ -173,14 +199,14 @@ local function new(deps: Dependencies?)
             mode = mode,
             floor = floor,
             wave = wave,
-            choices = Boons.rollThree(rollSeed),
+            choices = catalog.rollThree(rollSeed),
             live = false,
         }
         emit(player, record)
     end
 
     function service.Pick(player: Player, payload: any): Result
-        local request = parse(payload)
+        local request = parse(payload, catalog)
         if not request then
             return fail("Invalid")
         end
@@ -199,7 +225,7 @@ local function new(deps: Dependencies?)
         if not table.find(pending.choices, request.boonId) then
             return fail("Invalid")
         end
-        local picked: Boons.BoonId = request.boonId
+        local picked: BoonId = request.boonId
         if pending.live then
             -- The target floor/wave already began while reading the cards; activate for THIS floor/wave only.
             record.active = {
@@ -224,7 +250,7 @@ local function new(deps: Dependencies?)
     end
 
     -- Called when a floor or wave begins. ALWAYS clears the previous active boon first so boosts never stack.
-    function service.ActivateNext(player: Player, mode: Boons.Mode, floor: number, wave: number)
+    function service.ActivateNext(player: Player, mode: Mode, floor: number, wave: number)
         local record = recordOf(player)
         local targetFloor = math.max(1, math.floor(floor))
         local targetWave = math.max(0, math.floor(wave))
@@ -285,7 +311,7 @@ local function new(deps: Dependencies?)
         if not record or not active then
             return nil
         end
-        local info = Boons.scaled(active.id, active.floor, active.mode)
+        local info = catalog.scaled(active.id, active.floor, active.mode)
         if not info then
             return nil
         end
