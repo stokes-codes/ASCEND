@@ -400,17 +400,17 @@ def build_materials() -> dict[str, bpy.types.Material]:
     p = LAYOUT["paletteHexes"]
     mats: dict[str, bpy.types.Material] = {}
 
-    # 1. Warm weathered ashlar flagstone (breaks cold uniform blue-gray!)
+    # 1. Warm weathered dark ashlar flagstone (readable routes against charcoal shadows)
     m = bpy.data.materials.new("ASCEND_FlagstoneWarm")
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     tc = nt.nodes.new("ShaderNodeTexCoord")
     brick = nt.nodes.new("ShaderNodeTexBrick")
-    brick.inputs["Color1"].default_value = hex_to_rgba("#645F57")
-    brick.inputs["Color2"].default_value = hex_to_rgba("#4E4B49")
-    brick.inputs["Mortar"].default_value = hex_to_rgba("#2D2E34")
+    brick.inputs["Color1"].default_value = hex_to_rgba("#4E4A45")
+    brick.inputs["Color2"].default_value = hex_to_rgba("#3B393A")
+    brick.inputs["Mortar"].default_value = hex_to_rgba("#1D1F25")
     brick.inputs["Scale"].default_value = 0.42
-    brick.inputs["Mortar Size"].default_value = 0.03
+    brick.inputs["Mortar Size"].default_value = 0.032
     brick.inputs["Brick Width"].default_value = 0.85
     brick.inputs["Row Height"].default_value = 0.52
     noise = nt.nodes.new("ShaderNodeTexNoise")
@@ -418,10 +418,10 @@ def build_materials() -> dict[str, bpy.types.Material]:
     noise.inputs["Detail"].default_value = 5.0
     mix = nt.nodes.new("ShaderNodeMix")
     mix.data_type = "RGBA"
-    mix.inputs["Factor"].default_value = 0.25
-    mix.inputs["B"].default_value = hex_to_rgba("#425646")
+    mix.inputs["Factor"].default_value = 0.22
+    mix.inputs["B"].default_value = hex_to_rgba("#324436")
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.28
+    bump.inputs["Strength"].default_value = 0.34
     nt.links.new(tc.outputs["Object"], brick.inputs["Vector"])
     nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
     nt.links.new(brick.outputs["Color"], mix.inputs["A"])
@@ -429,27 +429,27 @@ def build_materials() -> dict[str, bpy.types.Material]:
     nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
     nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    bsdf.inputs["Roughness"].default_value = 0.78
+    bsdf.inputs["Roughness"].default_value = 0.80
     mats["flag"] = m
 
-    # 2. Carved Gothic Slate stone
+    # 2. Darker charcoal-slate Gothic stone
     m = bpy.data.materials.new("ASCEND_GothicSlate")
     nt = m.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     tc = nt.nodes.new("ShaderNodeTexCoord")
     brick = nt.nodes.new("ShaderNodeTexBrick")
-    brick.inputs["Color1"].default_value = hex_to_rgba("#494D58")
-    brick.inputs["Color2"].default_value = hex_to_rgba("#353944")
-    brick.inputs["Mortar"].default_value = hex_to_rgba("#23262E")
+    brick.inputs["Color1"].default_value = hex_to_rgba("#343844")
+    brick.inputs["Color2"].default_value = hex_to_rgba("#242832")
+    brick.inputs["Mortar"].default_value = hex_to_rgba("#161820")
     brick.inputs["Scale"].default_value = 0.36
     brick.inputs["Mortar Size"].default_value = 0.028
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.32
+    bump.inputs["Strength"].default_value = 0.36
     nt.links.new(tc.outputs["Object"], brick.inputs["Vector"])
     nt.links.new(brick.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(brick.outputs["Fac"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    bsdf.inputs["Roughness"].default_value = 0.80
+    bsdf.inputs["Roughness"].default_value = 0.82
     mats["slate"] = m
 
     # 3. Dark volcanic cliff rock + upward-facing moss blend
@@ -515,49 +515,51 @@ def build_materials() -> dict[str, bpy.types.Material]:
     set_emission(bsdf, rgba, 2.5)
     mats["amber"] = m
 
-    # 7 & 8. Procedural swirling vortex portal shaders (ZERO flat neon rectangles!)
-    def make_vortex(name: str, c_dark: str, c_mid: str, c_bright: str, emit: float) -> bpy.types.Material:
+    # 7 & 8. Dimensional dark-core swirling portal shaders (NO fingerprint concentric rings!)
+    def make_vortex(name: str, c_core: str, c_mid: str, c_rim: str, emit: float) -> bpy.types.Material:
         vm = bpy.data.materials.new(name)
         nt = vm.node_tree
         bsdf = nt.nodes["Principled BSDF"]
         tc = nt.nodes.new("ShaderNodeTexCoord")
         mapping = nt.nodes.new("ShaderNodeMapping")
         mapping.inputs["Location"].default_value = (-0.5, -0.5, 0.0)
-        # Swirl rings + turbulent noise
-        wave = nt.nodes.new("ShaderNodeTexWave")
-        wave.wave_type = "RINGS"
-        wave.rings_direction = "Z"
-        wave.inputs["Scale"].default_value = 3.2
-        wave.inputs["Distortion"].default_value = 8.5
-        wave.inputs["Detail"].default_value = 4.0
+        # Radial distance from portal center so the abyssal core stays DARK!
+        vec_len = nt.nodes.new("ShaderNodeVectorMath")
+        vec_len.operation = "LENGTH"
+        # Turbulent wispy energy modulated outward toward the stone arch rim
         noise = nt.nodes.new("ShaderNodeTexNoise")
-        noise.inputs["Scale"].default_value = 5.5
-        noise.inputs["Detail"].default_value = 5.0
-        math_m = nt.nodes.new("ShaderNodeMath")
-        math_m.operation = "MULTIPLY_ADD"
-        math_m.inputs[1].default_value = 0.65
+        noise.inputs["Scale"].default_value = 3.6
+        noise.inputs["Detail"].default_value = 6.0
+        noise.inputs["Roughness"].default_value = 0.62
+        noise.inputs["Distortion"].default_value = 2.4
+        mul_n = nt.nodes.new("ShaderNodeMath")
+        mul_n.operation = "MULTIPLY"
+        mul_n.inputs[1].default_value = 0.42
+        add_r = nt.nodes.new("ShaderNodeMath")
+        add_r.operation = "ADD"
         ramp = nt.nodes.new("ShaderNodeValToRGB")
-        ramp.color_ramp.elements[0].position = 0.12
-        ramp.color_ramp.elements[0].color = hex_to_rgba(c_dark)
-        mid = ramp.color_ramp.elements.new(0.54)
+        ramp.color_ramp.elements[0].position = 0.24
+        ramp.color_ramp.elements[0].color = hex_to_rgba(c_core)
+        mid = ramp.color_ramp.elements.new(0.56)
         mid.color = hex_to_rgba(c_mid)
-        ramp.color_ramp.elements[-1].position = 0.88
-        ramp.color_ramp.elements[-1].color = hex_to_rgba(c_bright)
+        ramp.color_ramp.elements[-1].position = 0.82
+        ramp.color_ramp.elements[-1].color = hex_to_rgba(c_rim)
         nt.links.new(tc.outputs["UV"], mapping.inputs["Vector"])
-        nt.links.new(mapping.outputs["Vector"], wave.inputs["Vector"])
+        nt.links.new(mapping.outputs["Vector"], vec_len.inputs[0])
         nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
-        nt.links.new(wave.outputs["Fac"], math_m.inputs[0])
-        nt.links.new(noise.outputs["Fac"], math_m.inputs[2])
-        nt.links.new(math_m.outputs["Value"], ramp.inputs["Fac"])
+        nt.links.new(noise.outputs["Fac"], mul_n.inputs[0])
+        nt.links.new(vec_len.outputs["Value"], add_r.inputs[0])
+        nt.links.new(mul_n.outputs["Value"], add_r.inputs[1])
+        nt.links.new(add_r.outputs["Value"], ramp.inputs["Fac"])
         nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
         if "Emission Color" in bsdf.inputs:
             nt.links.new(ramp.outputs["Color"], bsdf.inputs["Emission Color"])
             bsdf.inputs["Emission Strength"].default_value = emit
-        bsdf.inputs["Roughness"].default_value = 0.22
+        bsdf.inputs["Roughness"].default_value = 0.20
         return vm
 
-    mats["vortex_purple"] = make_vortex("ASCEND_CampaignVortex", "#200C4D", "#6C4AD6", "#A488FF", 1.25)
-    mats["vortex_crimson"] = make_vortex("ASCEND_LimitlessVortex", "#3D0712", "#B82438", "#E6586A", 1.32)
+    mats["vortex_purple"] = make_vortex("ASCEND_CampaignVortex", "#090414", "#5A34C8", "#A585F2", 1.55)
+    mats["vortex_crimson"] = make_vortex("ASCEND_LimitlessVortex", "#140205", "#9F1A2E", "#DF5866", 1.65)
 
     # 9 & 10. Matte woven banners (ZERO glowing cloth!)
     for key, name, hx in (("cloth_purple", "ASCEND_ClothPurple", p["clothPurple"]), ("cloth_crimson", "ASCEND_ClothCrimson", p["clothCrimson"])):
@@ -756,10 +758,17 @@ def build_gatehouse(
     add_pointed_arch_frame(f"{prefix}_ArchMid", 12.8, spring_y, apex_rise + 1.2, 1.55, 5.8, (gx, 0.0, gz), m["slate"], m["iron"], segs_per_side=8)
     add_pointed_arch_frame(f"{prefix}_ArchOuter", 14.8, spring_y, apex_rise + 2.3, 1.1, 6.4, (gx, 0.0, gz), m["iron"], None, segs_per_side=8)
 
-    # Solid spandrel backing lintel behind upper arch crown + sculpted pediment gable
-    add_box(f"{prefix}_CrownWall", (14.5, 4.2, 5.4), (gx, spring_y + apex_rise + 1.8, gz - 0.6), m["slate"], bevel=0.15)
-    add_box(f"{prefix}_Gable", (8.2, 4.8, 5.2), (gx, spring_y + apex_rise + 5.2, gz - 0.6), m["iron"], rot_y_deg=0.0, bevel=0.15)
-    add_cyl(f"{prefix}_CenterFinial", 1.1, 6.2, (gx, spring_y + apex_rise + 9.2, gz - 0.6), m["iron"], verts=6, radius_top=0.14)
+    # Solid spandrel backing lintel behind upper arch crown (intact for Campaign, FRACTURED for Limitless!)
+    if is_limitless:
+        add_box(f"{prefix}_CrownL", (6.6, 3.8, 5.2), (gx - 4.4, spring_y + apex_rise + 1.6, gz - 0.6), m["slate"], rot_z_deg=6, bevel=0.14)
+        add_box(f"{prefix}_CrownR", (5.8, 3.2, 5.0), (gx + 4.8, spring_y + apex_rise + 0.8, gz - 0.6), m["cliff"], rot_z_deg=-9, bevel=0.14)
+        # Floating fractured keystone shard + restrained crimson rift crack above gap
+        add_box(f"{prefix}_FracturedShard", (2.8, 3.8, 2.8), (gx + 0.9, spring_y + apex_rise + 4.4, gz + 0.3), m["iron"], rot_x_deg=14, rot_y_deg=-18, rot_z_deg=22, bevel=0.1)
+        add_box(f"{prefix}_RiftFissure", (0.42, 4.6, 0.42), (gx + 0.9, spring_y + apex_rise + 2.2, gz + 0.5), mat_vortex, rot_y_deg=-14)
+    else:
+        add_box(f"{prefix}_CrownWall", (14.5, 4.2, 5.4), (gx, spring_y + apex_rise + 1.8, gz - 0.6), m["slate"], bevel=0.15)
+        add_box(f"{prefix}_Gable", (8.2, 4.8, 5.2), (gx, spring_y + apex_rise + 5.2, gz - 0.6), m["iron"], rot_y_deg=0.0, bevel=0.15)
+        add_cyl(f"{prefix}_CenterFinial", 1.1, 6.2, (gx, spring_y + apex_rise + 9.2, gz - 0.6), m["iron"], verts=6, radius_top=0.14)
 
     # Carved dark stone nameplate plaque (diegetic sign anchor)
     sign_y = spring_y + apex_rise + 2.4
@@ -955,29 +964,29 @@ def build_monumental_tower_and_clouds(m: dict[str, bpy.types.Material]) -> None:
         ih = island["height"]
         add_sculpted_rock(island["name"], ix, -22.0, iz, 24.0, 20.0, ih * 0.72, abs(int(ix)) + 7, m["cliff"])
 
-    # Billowing soft cloud material (misty cool twilight lavender-slate)
+    # Fast opaque atmospheric mist deck & layered horizon veil (avoids EEVEE transparent-plane stall)
     mc = bpy.data.materials.new("ASCEND_CloudAtmosphere")
-    bsdf = mc.node_tree.nodes["Principled BSDF"]
-    bsdf.inputs["Base Color"].default_value = hex_to_rgba("#6E7690")
-    bsdf.inputs["Roughness"].default_value = 0.98
-    set_emission(bsdf, hex_to_rgba("#525B76"), 0.42)
-
-    # Lower cloud abyss blanket + billowing puff clusters
-    add_box("CloudSea_Deck", (680.0, 5.0, 560.0), (0, -29.0, -50.0), mc)
-    rng = random.Random(42)
-    for i in range(18):
-        cx = rng.uniform(-160, 160)
-        cz = rng.uniform(-160, 80)
-        if abs(cx) < 62 and -46 < cz < 54:
-            continue
-        add_sculpted_rock(f"CloudPuff_Lo_{i}", cx, rng.uniform(-24, -14), cz, rng.uniform(22, 42), rng.uniform(18, 34), rng.uniform(8, 14), 100 + i, mc, taper_bottom=False)
-
-    # Upper storm-cloud canopy veiling the Forsaken Tower summit!
-    for i in range(14):
-        cx = rng.uniform(-120, 120)
-        cz = tz + rng.uniform(-42, 34)
-        cy = rng.uniform(122, 168)
-        add_sculpted_rock(f"CloudPuff_Hi_{i}", cx, cy, cz, rng.uniform(26, 48), rng.uniform(22, 38), rng.uniform(12, 20), 200 + i, mc, taper_bottom=False)
+    nt_c = mc.node_tree
+    bsdf_c = nt_c.nodes["Principled BSDF"]
+    tc_c = nt_c.nodes.new("ShaderNodeTexCoord")
+    noise_c = nt_c.nodes.new("ShaderNodeTexNoise")
+    noise_c.inputs["Scale"].default_value = 0.015
+    noise_c.inputs["Detail"].default_value = 4.0
+    ramp_c = nt_c.nodes.new("ShaderNodeValToRGB")
+    ramp_c.color_ramp.elements[0].position = 0.25
+    ramp_c.color_ramp.elements[0].color = hex_to_rgba("#121622")
+    ramp_c.color_ramp.elements[1].position = 0.78
+    ramp_c.color_ramp.elements[1].color = hex_to_rgba("#2B334B")
+    nt_c.links.new(tc_c.outputs["Object"], noise_c.inputs["Vector"])
+    nt_c.links.new(noise_c.outputs["Fac"], ramp_c.inputs["Fac"])
+    nt_c.links.new(ramp_c.outputs["Color"], bsdf_c.inputs["Base Color"])
+    if "Emission Color" in bsdf_c.inputs:
+        nt_c.links.new(ramp_c.outputs["Color"], bsdf_c.inputs["Emission Color"])
+        bsdf_c.inputs["Emission Strength"].default_value = 0.35
+    bsdf_c.inputs["Roughness"].default_value = 1.0
+    add_box("MistAbyss_Deck", (720.0, 1.0, 620.0), (0, -28.0, -60.0), mc)
+    # Soft recessed horizon veil ribbon wrapping the far Forsaken Tower base
+    add_box("MistAbyss_Horizon", (520.0, 1.0, 220.0), (0, -19.0, -140.0), mc)
 
 
 def setup_world_and_lights() -> int:
@@ -985,8 +994,8 @@ def setup_world_and_lights() -> int:
     engines = [item.identifier for item in scene.bl_rna.properties["render"].fixed_type.properties["engine"].enum_items]
     scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engines else ("BLENDER_EEVEE" if "BLENDER_EEVEE" in engines else "CYCLES")
 
-    # Moody twilight horizon sky gradient (rich indigo zenith -> warm-muted horizon mist)
-    world = bpy.data.worlds.new("ASCEND_Twilight_V21")
+    # Ominous dark-gothic night/twilight sky gradient (charcoal zenith -> deep misty horizon)
+    world = bpy.data.worlds.new("ASCEND_DarkGothic_V22")
     scene.world = world
     nt = world.node_tree
     nt.nodes.clear()
@@ -994,13 +1003,13 @@ def setup_world_and_lights() -> int:
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = hex_to_rgba("#525A74")
-    mid = ramp.color_ramp.elements.new(0.28)
-    mid.color = hex_to_rgba("#38415E")
-    ramp.color_ramp.elements[-1].position = 0.72
-    ramp.color_ramp.elements[-1].color = hex_to_rgba("#1B2136")
+    ramp.color_ramp.elements[0].color = hex_to_rgba("#2B3248")
+    mid = ramp.color_ramp.elements.new(0.24)
+    mid.color = hex_to_rgba("#1A1F31")
+    ramp.color_ramp.elements[-1].position = 0.68
+    ramp.color_ramp.elements[-1].color = hex_to_rgba("#0C0F1A")
     bg = nt.nodes.new("ShaderNodeBackground")
-    bg.inputs["Strength"].default_value = 1.45
+    bg.inputs["Strength"].default_value = 0.85
     out = nt.nodes.new("ShaderNodeOutputWorld")
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
@@ -1011,39 +1020,39 @@ def setup_world_and_lights() -> int:
         scene.view_settings.view_transform = "Standard"
     except Exception:
         pass
-    scene.view_settings.exposure = 0.30
+    scene.view_settings.exposure = 0.25
 
     lights = 0
-    # 1. Cool moonlit directional key
+    # 1. Restrained cool moonlit directional key (keeps silhouettes ominous yet readable)
     sun_d = bpy.data.lights.new("MoonKey", type="SUN")
-    sun_d.color = hex_to_rgba("#C8D4F2")[:3]
-    sun_d.energy = 2.5
+    sun_d.color = hex_to_rgba("#9AAAD4")[:3]
+    sun_d.energy = 1.65
     sun_o = bpy.data.objects.new("MoonKey", sun_d)
     bpy.context.collection.objects.link(sun_o)
-    sun_o.rotation_euler = (math.radians(50), math.radians(22), math.radians(-30))
+    sun_o.rotation_euler = (math.radians(52), math.radians(20), math.radians(-28))
     lights += 1
 
-    # 2. Warm subtle twilight bounce rim (prevents flat cold shadows & crushed black corners)
-    rim_d = bpy.data.lights.new("WarmHorizonRim", type="SUN")
-    rim_d.color = hex_to_rgba("#D8B899")[:3]
-    rim_d.energy = 0.85
-    rim_o = bpy.data.objects.new("WarmHorizonRim", rim_d)
+    # 2. Subtle cool-charcoal bounce fill so avatar faces & routes stay legible
+    rim_d = bpy.data.lights.new("SlateBounce", type="SUN")
+    rim_d.color = hex_to_rgba("#8A95B8")[:3]
+    rim_d.energy = 0.45
+    rim_o = bpy.data.objects.new("SlateBounce", rim_d)
     bpy.context.collection.objects.link(rim_o)
-    rim_o.rotation_euler = (math.radians(66), math.radians(-10), math.radians(148))
+    rim_o.rotation_euler = (math.radians(68), math.radians(-10), math.radians(150))
     lights += 1
 
-    # 3..12: 10 bounded point lights (12 total <= 14 mobile cap)
+    # 3..12: Selective warm amber lantern/forge pools + restrained portal accents (12 <= 14 cap)
     for args in (
-        ("L_Waystone", 0.0, 9.3, 4.0, "#E09F52", 1100.0),
-        ("L_CampaignPortal", -28.0, 8.8, -20.5, "#7C5CE6", 1500.0),
-        ("L_LimitlessPortal", 28.0, 8.8, -20.5, "#C83246", 1500.0),
-        ("L_ForgeHearth", -34.5, 4.5, 13.0, "#E09F52", 1400.0),
-        ("L_PracticeYard", 36.0, 6.2, 15.0, "#E09F52", 1100.0),
-        ("L_SpawnWest", -12.2, 6.8, 26.0, "#E09F52", 620.0),
-        ("L_SpawnEast", 12.2, 6.8, 26.0, "#E09F52", 620.0),
-        ("L_OverlookSW", -26.0, 6.5, 35.5, "#E09F52", 480.0),
-        ("L_OverlookSE", 26.0, 6.5, 35.5, "#E09F52", 480.0),
-        ("L_KeeperNorth", 3.4, 7.2, -30.8, "#E09F52", 560.0),
+        ("L_Waystone", 0.0, 9.3, 4.0, "#E09F52", 1850.0),
+        ("L_CampaignPortal", -28.0, 8.8, -20.5, "#6D4AE0", 1350.0),
+        ("L_LimitlessPortal", 28.0, 8.8, -20.5, "#B82236", 1450.0),
+        ("L_ForgeHearth", -34.5, 4.5, 13.0, "#E09F52", 2200.0),
+        ("L_PracticeYard", 36.0, 6.2, 15.0, "#E09F52", 1500.0),
+        ("L_SpawnWest", -12.2, 6.8, 26.0, "#E09F52", 950.0),
+        ("L_SpawnEast", 12.2, 6.8, 26.0, "#E09F52", 950.0),
+        ("L_OverlookSW", -26.0, 6.5, 35.5, "#E09F52", 720.0),
+        ("L_OverlookSE", 26.0, 6.5, 35.5, "#E09F52", 720.0),
+        ("L_KeeperNorth", 3.4, 7.2, -30.8, "#E09F52", 780.0),
     ):
         add_point_light(*args)
         lights += 1

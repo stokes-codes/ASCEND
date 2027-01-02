@@ -302,7 +302,7 @@
     {
       "id": "limitless_gatehouse_v2",
       "file": "assets/blender/bastion_v2_blockout/exports/limitless_gatehouse_v2.glb",
-      "triangles": 1326,
+      "triangles": 1362,
       "budget": 8000,
       "canCollide": false
     },

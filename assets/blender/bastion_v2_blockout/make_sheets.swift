@@ -126,19 +126,19 @@ do {
     let pad: CGFloat = 28, headerH: CGFloat = 94
     let c = Canvas(width: W, height: H)
 
-    c.text("ASCEND — CLIFFSIDE BASTION LOBBY V2.1  |  GOTHIC REVISION & MODULAR GLBS", x: pad, topY: 18, size: 29, bold: true)
+    c.text("ASCEND — CLIFFSIDE BASTION LOBBY V2.2  |  DARK-GOTHIC REVISION & ROBLOX DRAFT", x: pad, topY: 18, size: 28, bold: true)
     c.text(
         String(format: "116×92 studs  •  Gates %.2fs (≤8s)  •  Services %.2fs (≤12s)  •  %d/%d lights  •  %d/%d PBR mats  •  %d modular GLBs (%d tris)",
                maxGate, maxSvc, activeLights, maxLights, sharedMats, maxMats, exports.count, totalTris),
         x: pad, topY: 58, size: 15.5, col: MUTED
     )
     c.fillRounded(CGFloat(W) - 472, 26, 444, 38, radius: 6, fill: color("#2A2136"), stroke: PURPLE, lineWidth: 2)
-    c.text("BLENDER EEVEE V2.1 — NOT STUDIO SCREENSHOT", x: CGFloat(W) - 450, topY: 36, size: 13.5, bold: true)
+    c.text("BLENDER EEVEE V2.2 — NOT STUDIO SCREENSHOT", x: CGFloat(W) - 450, topY: 36, size: 13.5, bold: true)
 
     let panels: [(String, String, String)] = [
         ("01_spawn_eye_level.png", "1. Spawn Eye-Level Vista (z = +32 → -Z)", "Keeper's Waystone framing gothic arches & monumental cloud-veiled Forsaken Tower"),
         ("02_overhead_plan.png", "2. Elevated 3/4 Plan (116 × 92 studs)", "Sculpted cliff crags, recessed gothic parapets, varied turrets & billowing cloud abyss"),
-        ("03_portals_and_bays.png", "3. Pointed Gothic Gatehouses & Swirling Vortices", "Carved triple archivolts, matte woven banners & 8 runic 1–4 pip party bays"),
+        ("03_portals_and_bays.png", "3. Intact Campaign vs. Fractured Limitless + Dark Cores", "Dimensional dark-core swirling energy, fractured keystone & matte banners"),
         ("04_shop_and_practice.png", "4. Medieval Forge (Left)  •  Practice Yard (Right)", "Gabled slate roof, timber trusses, weapon racks, armor stands & armored dummies"),
     ]
     let cellW = (CGFloat(W) - pad * 3) / 2

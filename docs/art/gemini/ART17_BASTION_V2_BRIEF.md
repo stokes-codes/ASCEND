@@ -118,7 +118,24 @@ All exported `.glb` assemblies are origin-centered visual overlays (`canCollide:
 
 **Total across all 5 modular hero assemblies:** **`6,336` triangles** (`10/10` shared PBR materials, `12/14` active lights).
 
-## 7. Generated Artifacts in This Branch
+## 7. V2.2 Roblox Dark-Gothic Integration Draft & Human Playtest Checklist
+
+Per GPT-6.2 & Joshua's art direction (`Issue #7 #8301831301`), priority shifted from repeated Blender concept passes to **actual Roblox lighting, `Atmosphere` mist, dimensional dark-core portal VFX, and an isolated Studio preview fixture** (zero new asset uploads, zero changes to live `Bastion.luau`, `default.project.json`, or paused `#224`):
+
+- **`src/server/Art/BastionV2Layout.luau`** — exact `116 × 92` layout, dark-gothic palette, budgets & predicates matching `Bastion.luau`.
+- **`src/server/Art/BastionV2Builder.luau`** — dark-gothic `Lighting` (`ClockTime = 21.6`, charcoal ambient, `Atmosphere` mist wrapping the Forsaken Tower, restrained `Bloom`/`ColorCorrection`), intact **Campaign** arch vs. fractured iron/stone **LIMITLESS** arch with hovering shard, strengthened **Keeper's Ascent Waystone**, **Medieval Forge**, **Practice Yard**, non-collidable `320`-stud **Forsaken Tower**, drifting cliff mist emitters, and `12/14` bounded lights.
+- **`src/client/Effects/BastionV2Portals.luau`** — reuses existing uploaded swirl textures (`137559528135485`, `73471628310444`, `138255619419477`, `121684205873286`) over a dark abyssal core with 3 counter-rotating depth layers, restrained rim glow, inward sparks, ground mist, and diegetic gate titles.
+- **`tests/bastion_v2_preview/`** — standalone Rojo preview place (`default.project.json`, `PreviewServer.server.luau`, `PreviewClient.client.luau`) with one-click matched cameras (`Spawn Vista`, `Gates & Bays`, `Forge & Yard`, `Overhead Plan`) plus `Mobile Safe` & `Reduced Motion` toggles.
+
+### Human Playtest Checklist (Studio — Pending Owner Launch)
+1. Open the built `ASCEND-BastionV2-Preview.rbxlx` in Roblox Studio (disconnected from live sync).
+2. Press **Play** and confirm Output logs `[BastionV2 QA] PASS lights=12/14 collidableTower=0`.
+3. Inspect all 4 matched camera buttons — verify avatar faces and walking routes stay readable against charcoal shadows while warm amber lantern/forge pools lead the eye.
+4. Confirm **Campaign** shows an intact carved pointed arch and **LIMITLESS** shows the fractured iron/stone silhouette with floating keystone shard and deep crimson dark-core vortex.
+5. Toggle **Mobile Safe** and **Reduced Motion** — confirm shadows/particles/bloom scale down cleanly and enemy/sign readability remains crisp.
+6. Walk Spawn → Campaign Gate (`~4.1s`), Spawn → LIMITLESS Gate (`~4.1s`), Spawn → Forge (`~2.5s`), Spawn → Practice Yard (`~2.5s`), checking camera clearance and perimeter safety.
+
+## 8. Generated Artifacts in This Branch
 
 - `assets/blender/bastion_v2_blockout/build_bastion_v2_blockout.py` — reproducible Blender 5.3.1 gothic builder, procedural shaders, 4-view EEVEE renderer, JSON exporter & GLB exporter.
 - `assets/blender/bastion_v2_blockout/make_sheets.py` + `make_sheets.swift` — upright native CoreGraphics compositor for the 2×2 labeled sheet & reference board.

@@ -210,6 +210,45 @@ def main() -> None:
     if export_ids != EXPECTED_EXPORTS:
         fail(f"expected modular exports {sorted(EXPECTED_EXPORTS)}, got {sorted(export_ids)}")
 
+    # Validate Roblox V2.2 integration draft modules + preview Rojo build
+    roblox_files = (
+        ROOT / "src/server/Art/BastionV2Layout.luau",
+        ROOT / "src/server/Art/BastionV2Builder.luau",
+        ROOT / "src/client/Effects/BastionV2Portals.luau",
+        ROOT / "tests/bastion_v2_preview/default.project.json",
+        ROOT / "tests/bastion_v2_preview/PreviewServer.server.luau",
+        ROOT / "tests/bastion_v2_preview/PreviewClient.client.luau",
+    )
+    for rf in roblox_files:
+        if not rf.is_file() or rf.stat().st_size == 0:
+            fail(f"missing or empty Roblox V2.2 file: {rf.relative_to(ROOT)}")
+        txt = rf.read_text().upper()
+        for hx in BANNED_GOLD_HEXES:
+            if hx in txt:
+                fail(f"banned gold hex #{hx} found in {rf.relative_to(ROOT)}")
+
+    portals_src = (ROOT / "src/client/Effects/BastionV2Portals.luau").read_text()
+    for asset_id in ("137559528135485", "73471628310444", "138255619419477", "121684205873286"):
+        if asset_id not in portals_src:
+            fail(f"BastionV2Portals.luau missing reused swirl ID {asset_id}")
+
+    builder_src = (ROOT / "src/server/Art/BastionV2Builder.luau").read_text()
+    if 'part("ForsakenTower"' not in builder_src or ", model, false)" not in builder_src:
+        fail("BastionV2Builder.luau must keep ForsakenTower non-collidable")
+
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        preview_out = Path(tmp) / "bastion_v2_preview.rbxlx"
+        subprocess.run(
+            ["rojo", "build", "tests/bastion_v2_preview/default.project.json", "-o", str(preview_out)],
+            cwd=ROOT,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
+        if not preview_out.is_file() or preview_out.stat().st_size < 50_000:
+            fail("bastion_v2_preview Rojo build produced unexpectedly small file")
+
     print(
         "PASS [bastion_v2]: "
         f"bounds={bounds['width']}x{bounds['depth']}, "
@@ -218,7 +257,7 @@ def main() -> None:
         f"lights={budgets['activeLights']}, "
         f"materials={budgets['sharedMaterials']}, "
         f"bays={len(bays)}, renders={len(REQUIRED_RENDERS)}, "
-        f"glbs={len(exports)} ({total_tris} tris)"
+        f"glbs={len(exports)} ({total_tris} tris), preview=rojo_ok"
     )
 
 
