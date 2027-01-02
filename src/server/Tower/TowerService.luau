@@ -90,6 +90,9 @@ export type Dependencies = {
     -- Where the player's next run begins, for the screen, and whether they want to begin at the bottom all the same. Nil
     -- without a checkpoint. Without this there are none, and every run begins on the first floor.
     onCheckpoint: ((player: Player, floor: number?, isFresh: boolean) -> ())?,
+    -- Optional single-floor boost card hooks (nextFloor is nil when the run ends after this clear).
+    onFloorCleared: ((player: Player, clearedFloor: number, nextFloor: number?) -> ())?,
+    onFloorStarted: ((player: Player, floor: number) -> ())?,
 }
 -- Outlives the run, so neither Skip, a new run nor leaving can lose it. Only a server shutdown can.
 type Reward = {
@@ -344,6 +347,10 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 if Climb.isBoss(run.floor) then
                     pastBoss(member.player, run.floor)
                 end
+                if deps.onFloorCleared then
+                    local nextFloor = if run.goesHome or asksForEnding(run) then nil else run.floor + 1
+                    deps.onFloorCleared(member.player, run.floor, nextFloor)
+                end
             end
         end
         if isHeld then
@@ -490,8 +497,13 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         for _, member in table.clone(run.members) do
             if not table.find(inside, member) then
                 setState(member, "Down")
-            elseif Climb.isBoss(floor) then
-                reach(member.player, floor)
+            else
+                if Climb.isBoss(floor) then
+                    reach(member.player, floor)
+                end
+                if deps.onFloorStarted then
+                    deps.onFloorStarted(member.player, floor)
+                end
             end
         end
         return result, moved

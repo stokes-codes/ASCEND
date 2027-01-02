@@ -17,6 +17,8 @@ export type PlayerDependencies = {
     getPower: (Player) -> Types.PowerId?,
     -- What level and armor multiply damage with. Optional: only the play copy has armor.
     getBoost: ((Player) -> Combat.Boost)?,
+    -- Optional single-floor / single-wave passive boost card modifier.
+    getBoon: ((Player) -> Combat.BoonModifier?)?,
     -- The skills a player opened. Optional: without it only the Slice 0 set works.
     getSkills: ((Player) -> { [string]: any })?,
     onDeed: ((Player, "Evaded" | "Parried") -> ())?,
@@ -76,7 +78,7 @@ local function create(deps: Dependencies)
         return if profile then profile.level else nil
     end, deps.getBoost, deps.getSkills, if deps.getSkills then function(player: Player): number
         return Skills.basicChill(deps.getPower(player))
-    end else nil, deps.onDeed, tellOthers)
+    end else nil, deps.onDeed, tellOthers, deps.getBoon)
     local revisions: {[Player]: number} = {}
     local watches: {[Player]: StateWatch.Watch} = {}
     local active = false

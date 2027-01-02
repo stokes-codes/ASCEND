@@ -47,6 +47,8 @@ export type Hooks = {
     -- What to pick from before the first wave, and who has another power now.
     powers: { string }?,
     onPower: ((player: Player) -> ())?,
+    onWaveCleared: ((player: Player, clearedWave: number, nextWave: number, nextStrength: number) -> ())?,
+    onWaveStarted: ((player: Player, wave: number, strength: number) -> ())?,
 }
 type Slot = { index: number, arena: Greybox.Arena }
 
@@ -133,6 +135,7 @@ local function create(hooks: Hooks)
         getSnapshots = hooks.getSnapshots,
         withdraw = hooks.withdraw, giveBack = hooks.giveBack, offersRevive = hooks.offersRevive, onChanged = hooks.onChanged,
         pay = hooks.pay, powers = hooks.powers, onPower = hooks.onPower,
+        onWaveCleared = hooks.onWaveCleared, onWaveStarted = hooks.onWaveStarted,
         getLevel = hooks.getLevel or function(): number
             return 1
         end,

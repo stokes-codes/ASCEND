@@ -36,6 +36,13 @@ export type Dependencies = CombatWiring.PlayerDependencies & {
     -- The powers to pick from at the start of a Limitless run, and the attacks that so many waves opened. Without it
     -- everybody fights there with the power and the attacks of the campaign.
     picks: { powers: { string }, open: (powerId: string?, count: number) -> { [string]: any } }?,
+    -- Optional single-floor / single-wave boost card hooks.
+    boons: {
+        offer: (player: Player, mode: "Campaign" | "Limitless", targetFloor: number, targetWave: number) -> (),
+        activate: (player: Player, mode: "Campaign" | "Limitless", floor: number, wave: number) -> (),
+        expire: (player: Player) -> (),
+        clear: (player: Player) -> (),
+    }?,
 }
 -- How often teammates see each other's health.
 local VITALS_SECONDS = 0.2
@@ -74,6 +81,7 @@ local function create(deps: Dependencies)
     end else nil
     local encounters = EncounterWiring.create({
         data = deps.data, progression = deps.progression, getPower = getPower, getBoost = deps.getBoost,
+        getBoon = deps.getBoon,
         getSkills = getSkills, onDeed = deps.onDeed,
         CombatAction = deps.CombatAction, ActionRejected = deps.ActionRejected,
         StateChanged = deps.StateChanged,
@@ -190,10 +198,20 @@ local function create(deps: Dependencies)
         end,
         onReturned = function(player)
             if teams then forgetTeam(player) end
+            if deps.boons then deps.boons.clear(player) end
             combat.publish(player)
             if deps.onReturned then deps.onReturned(player) end
         end,
         onEnding = deps.onEnding, teams = teams,
+        onFloorCleared = if deps.boons then function(player: Player, _clearedFloor: number, nextFloor: number?)
+            deps.boons.expire(player)
+            if nextFloor then
+                deps.boons.offer(player, "Campaign", nextFloor, 0)
+            end
+        end else nil,
+        onFloorStarted = if deps.boons then function(player: Player, floor: number)
+            deps.boons.activate(player, "Campaign", floor, 0)
+        end else nil,
         onCheckpoint = if teams then function(player: Player, floor: number?, isFresh: boolean)
             player:SetAttribute("Checkpoint", floor)
             player:SetAttribute("StartsFresh", if isFresh then true else nil)
@@ -228,9 +246,17 @@ local function create(deps: Dependencies)
             end,
             onReturned = function(player)
                 forgetTeam(player)
+                if deps.boons then deps.boons.clear(player) end
                 combat.publish(player)
                 if deps.onReturned then deps.onReturned(player) end
             end,
+            onWaveCleared = if deps.boons then function(player: Player, _clearedWave: number, nextWave: number, nextStrength: number)
+                deps.boons.expire(player)
+                deps.boons.offer(player, "Limitless", nextStrength, nextWave)
+            end else nil,
+            onWaveStarted = if deps.boons then function(player: Player, wave: number, strength: number)
+                deps.boons.activate(player, "Limitless", strength, wave)
+            end else nil,
         })
         limitlessRun = limitless
         tower = limitless.over(tower)

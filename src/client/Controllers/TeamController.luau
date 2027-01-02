@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Admin = require(script.Parent.Admin)
+local BoonController = require(script.Parent.BoonController)
 local Limitless = require(script.Parent.Limitless)
 local SkipAhead = require(script.Parent.SkipAhead)
 local Store = require(script.Parent.Store)
@@ -41,6 +42,7 @@ local function new()
     -- The spots of the Bastion. A server with the lobby of before has none.
     local spots = BayStep.new()
     local store: Store.Handle? = nil
+    local boons: BoonController.Handle? = nil
     local limitless: Limitless.Handle? = nil
     local admin: Admin.Handle? = nil
     local skip: SkipAhead.Handle? = nil
@@ -256,6 +258,9 @@ local function new()
         if waves then
             waves.refresh(mayPick() and not waiting and not (picker and picker.isOpen()) and not (store and store.isOpen()), isShopping)
         end
+        if boons then
+            boons.refresh(isShopping, waves ~= nil and waves.isChoosing())
+        end
 
         local current = run
         if admin and skip then
@@ -329,13 +334,14 @@ local function new()
             return true
         end,
         hasScreen = function(): boolean
-            return (modes ~= nil and modes.isOpen()) or (store ~= nil and store.isOpen()) or (limitless ~= nil and (limitless.hasResult() or limitless.isChoosing()))
+            return (modes ~= nil and modes.isOpen()) or (store ~= nil and store.isOpen()) or (boons ~= nil and boons.isOpen()) or (limitless ~= nil and (limitless.hasResult() or limitless.isChoosing()))
         end,
         init = function() end,
         start = function()
             SafeGlow.start()
             local playerGui = player:WaitForChild("PlayerGui")
             store = Store.start(playerGui)
+            boons = BoonController.start(playerGui)
             admin = Admin.start(playerGui)
             skip = SkipAhead.start(playerGui)
             travel = TravelScreen.new(playerGui)

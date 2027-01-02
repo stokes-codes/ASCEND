@@ -14,8 +14,8 @@ export type Skill = {
     ward: { seconds: number, share: number }?,
     storm: { seconds: number, speed: number, bonus: number, dodge: number }?,
 }
--- `isBlow`: made with the sword, so a dull one does less.
-export type LiveAttack = Tuning.Attack & { serial: number, skill: Skill?, isBlow: boolean? }
+-- `isBlow`: made with the sword, so a dull one does less. `isFinisher`: final combo hit for Crushing Blow.
+export type LiveAttack = Tuning.Attack & { serial: number, skill: Skill?, isBlow: boolean?, isFinisher: boolean? }
 export type Dash = { direction: vector, distance: number, duration: number }
 export type State = {
     clock: number,
@@ -123,7 +123,7 @@ local function endBlock(state: State, at: number)
 end
 
 -- Applies Block drain and mana regeneration up to now. Results do not depend on how often this runs.
-local function advance(state: State, now: number)
+local function advance(state: State, now: number, manaRegenMultiplier: number?)
     if now <= state.clock then
         return
     end
@@ -142,7 +142,8 @@ local function advance(state: State, now: number)
         endBlock(state, emptyAt)
     end
     local regenTime = math.max(0, now - math.max(from, state.regenAt))
-    state.mana = math.min(state.maxMana, state.mana + regenTime * Tuning.Player.manaRegenPerSecond)
+    local regenRate = Tuning.Player.manaRegenPerSecond * (manaRegenMultiplier or 1)
+    state.mana = math.min(state.maxMana, state.mana + regenTime * regenRate)
 end
 
 local function isAttackLive(state: State, serial: number, now: number): boolean
@@ -237,6 +238,27 @@ local function mend(state: State, share: number)
     end
 end
 
+-- Flat health restore for floor-scaled passive boons.
+local function healFlat(state: State, amount: number)
+    if not state.dead and amount > 0 then
+        state.health = math.min(state.maxHealth, state.health + math.round(amount))
+    end
+end
+
+-- Flat mana restore (e.g., Riposte Crest bonus mana on parry).
+local function restoreMana(state: State, amount: number)
+    if not state.dead and amount > 0 then
+        state.mana = math.min(state.maxMana, state.mana + amount)
+    end
+end
+
+-- One-shot Last Breath save right after a fatal blow.
+local function revive(state: State, share: number, safeUntil: number)
+    state.dead = false
+    state.health = math.max(1, math.round(state.maxHealth * math.clamp(share, 0.05, 1)))
+    state.invulnerableUntil = math.max(state.invulnerableUntil, safeUntil)
+end
+
 -- A new level gives its extra mana at once. The rest of the bar stays as it is.
 local function setMaxMana(state: State, maxMana: number)
     if not state.dead then
@@ -315,6 +337,7 @@ local function tryAction(state: State, request: ActionRequest.Request, now: numb
     if id == "Basic" then
         local blow = beginAttack(state, nextComboAttack(state, now), now)
         blow.isBlow = true
+        blow.isFinisher = state.comboStep == #Tuning.Basic.combo
         return { ok = true, attack = blow }
     elseif skill then
         local dash = skill.dash
@@ -408,6 +431,9 @@ return table.freeze({
     refill = refill,
     protect = protect,
     mend = mend,
+    healFlat = healFlat,
+    restoreMana = restoreMana,
+    revive = revive,
     advance = advance,
     tryAction = tryAction,
     stop = stop,

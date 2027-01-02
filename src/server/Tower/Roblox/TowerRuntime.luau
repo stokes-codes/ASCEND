@@ -73,6 +73,8 @@ export type Hooks = {
     -- Duo, trio and squad, and getting up again. Optional like the ending. With them there is a lobby, and the Sanctuary is
     -- the first room of the campaign.
     teams: TowerService.Teams?,
+    onFloorCleared: ((player: Player, clearedFloor: number, nextFloor: number?) -> ())?,
+    onFloorStarted: ((player: Player, floor: number) -> ())?,
 }
 export type Teams = TowerService.Teams
 export type Runtime = {
@@ -270,6 +272,8 @@ local function create(hooks: Hooks): Runtime
         end,
         onEnding = hooks.onEnding,
         onCheckpoint = hooks.onCheckpoint,
+        onFloorCleared = hooks.onFloorCleared,
+        onFloorStarted = hooks.onFloorStarted,
         teams = hooks.teams,
         onGrantFailed = function(player: Player, transactionId: string, reason: string)
             warn(`[ASCEND] Floor rewards for {player.UserId} are still owed ({reason}): {transactionId}`)
