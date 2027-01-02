@@ -892,6 +892,8 @@ function CombatController.new(): Controller
         end
         -- A Limitless run has a power of its own, so it can also be gone again.
         powerId = if type(update.powerId) == "string" then update.powerId else nil
+        CombatEffects.setPower(powerId)
+        ScreenEffects.setPower(powerId)
         if skillsOn and type(update.level) == "number" then
             level = update.level
         end
