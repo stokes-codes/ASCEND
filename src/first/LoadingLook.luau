@@ -5,13 +5,13 @@ local Look = {}
 export type Vec = { number }
 export type Rect = { x: number, y: number, w: number, h: number }
 -- Seconds since the screen came up. `loadedAt`: the game is downloaded. `bodyAt`: the player's body stands in it.
-export type State = { now: number, loadedAt: number?, bodyAt: number? }
+export type State = { now: number, loadedAt: number?, bodyAt: number?, assetsReady: boolean?, skipped: boolean? }
 -- How much is still there, from 1 to 0.
 export type Lift = { picture: number, sky: number }
 export type View = { from: Vec, to: Vec }
 export type Layout = {
-    title: Rect, subtitle: Rect, line: Rect,
-    titleSize: number, subtitleSize: number, lineSize: number,
+    title: Rect, subtitle: Rect, line: Rect, skip: Rect,
+    titleSize: number, subtitleSize: number, lineSize: number, skipSize: number,
     -- Where the middle of the tower goes, as a share of the width.
     towerX: number,
 }
@@ -21,6 +21,7 @@ Look.ROOM_SECONDS = 8.5
 -- A body that has not come this long after the download will not come. LATEST is the last way out.
 Look.BODY_LATEST, Look.LATEST = 14, 60
 Look.LIFT_SECONDS = 1.1
+Look.SKIP_LIFT_SECONDS = 0.4
 Look.LINE_SECONDS = 4.2
 local LINE_FADE = 0.45
 -- How far the climb gets while nobody knows how long the download takes.
@@ -44,7 +45,18 @@ local function smooth(share: number): number
     return part * part * (3 - 2 * part)
 end
 
+function Look.canSkip(state: State): boolean
+    return state.loadedAt ~= nil and state.bodyAt ~= nil and state.assetsReady == true
+end
+
+function Look.liftDuration(skipped: boolean?): number
+    return if skipped == true then Look.SKIP_LIFT_SECONDS else Look.LIFT_SECONDS
+end
+
 function Look.isOver(state: State): boolean
+    if state.skipped == true and Look.canSkip(state) then
+        return true
+    end
     local now, loadedAt, bodyAt = state.now, state.loadedAt, state.bodyAt
     if now >= Look.LATEST then
         return true
@@ -68,8 +80,9 @@ function Look.share(state: State): number
 end
 
 -- The picture goes first, then the night behind it.
-function Look.lift(age: number): Lift
-    local part = age / Look.LIFT_SECONDS
+function Look.lift(age: number, duration: number?): Lift
+    local span = duration or Look.LIFT_SECONDS
+    local part = age / span
     return { picture = 1 - smooth(part * 2), sky = 1 - smooth(part * 2 - 1) }
 end
 
@@ -106,11 +119,20 @@ function Look.layout(width: number, height: number): Layout
     local lineSize = math.floor(clamp(height * 0.021, 15, 20))
     local top = math.floor(height * (if isWide then 0.3 else 0.12))
     local lineHeight = lineSize * 3
+    local skipW = math.floor(clamp(width * 0.16, 132, 168))
+    local skipH = 44
+    local rightPad = math.max(20, math.floor(width * 0.04))
+    local bottomPad = math.max(24, math.floor(height * 0.06))
+    local skipX = width - rightPad - skipW
+    local skipY = height - bottomPad - skipH
+    local skipSize = math.floor(clamp(height * 0.022, 16, 20))
+    local lineBottom = if isWide then height - math.max(24, math.floor(height * 0.08)) else skipY - 12
     return {
         title = { x = left, y = top, w = room, h = titleSize },
         subtitle = { x = left, y = top + titleSize + 4, w = room, h = subtitleSize + 8 },
-        line = { x = left, y = height - math.max(24, math.floor(height * 0.08)) - lineHeight, w = room, h = lineHeight },
-        titleSize = titleSize, subtitleSize = subtitleSize, lineSize = lineSize,
+        line = { x = left, y = lineBottom - lineHeight, w = room, h = lineHeight },
+        skip = { x = skipX, y = skipY, w = skipW, h = skipH },
+        titleSize = titleSize, subtitleSize = subtitleSize, lineSize = lineSize, skipSize = skipSize,
         towerX = if isWide then 0.72 else 0.5,
     }
 end

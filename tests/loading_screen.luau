@@ -11,6 +11,16 @@ assert(not Look.isOver({ now = 40, loadedAt = nil, bodyAt = nil }), "gave up dur
 assert(Look.isOver({ now = 30 + Look.BODY_LATEST, loadedAt = 30, bodyAt = nil }), "waited for ever for a body")
 assert(Look.isOver({ now = Look.LATEST, loadedAt = nil, bodyAt = nil }), "no last way out")
 
+-- Skip is strictly gated behind loadedAt + bodyAt + assetsReady.
+assert(not Look.canSkip({ now = 5, loadedAt = nil, bodyAt = nil, assetsReady = true }), "skip allowed before loaded")
+assert(not Look.canSkip({ now = 5, loadedAt = 1, bodyAt = nil, assetsReady = true }), "skip allowed without body")
+assert(not Look.canSkip({ now = 5, loadedAt = 1, bodyAt = 2, assetsReady = false }), "skip allowed before assets ready")
+assert(not Look.canSkip({ now = 5, loadedAt = 1, bodyAt = 2, assetsReady = nil }), "skip allowed with nil assetsReady")
+assert(Look.canSkip({ now = 5, loadedAt = 1, bodyAt = 2, assetsReady = true }), "skip blocked when everything ready")
+assert(not Look.isOver({ now = 3, loadedAt = 1, bodyAt = 2, assetsReady = false, skipped = true }), "skipped before assets ready")
+assert(not Look.isOver({ now = 3, loadedAt = 1, bodyAt = 2, assetsReady = nil, skipped = true }), "skipped with nil assetsReady")
+assert(Look.isOver({ now = 3, loadedAt = 1, bodyAt = 2, assetsReady = true, skipped = true }), "skip ignored once assets ready")
+
 -- The climb never goes back, starts at the gate and ends at the top when the screen opens.
 local last = 0
 for step = 0, 400 do
@@ -31,6 +41,10 @@ for _, name in { "picture", "sky" } do
 end
 local half = Look.lift(Look.LIFT_SECONDS / 2)
 assert(half.picture == 0 and half.sky == 1, "the room shows through the picture")
+assert(Look.liftDuration(true) == Look.SKIP_LIFT_SECONDS and Look.liftDuration(false) == Look.LIFT_SECONDS, "lift duration")
+assert(Look.SKIP_LIFT_SECONDS > 0 and Look.SKIP_LIFT_SECONDS < Look.LIFT_SECONDS, "skip lift duration")
+local skippedDone = Look.lift(Look.SKIP_LIFT_SECONDS, Look.SKIP_LIFT_SECONDS)
+assert(skippedDone.picture == 0 and skippedDone.sky == 0, "skip lift did not clear")
 
 -- Lines: short, one at a time, no dashes, and somebody has time to read one.
 assert(#Look.LINES >= 3)
@@ -51,6 +65,13 @@ for _, size in { { 1920, 1080 }, { 1280, 720 }, { 844, 390 }, { 667, 375 }, { 39
     end
     assert(layout.title.y + layout.title.h <= layout.subtitle.y and layout.subtitle.y + layout.subtitle.h <= layout.line.y, `overlap {w}x{h}`)
     assert(layout.titleSize <= 100 and layout.titleSize >= 44, "title size")
+    local skip = layout.skip
+    assert(skip.x >= 16 and skip.y >= 40 and skip.x + skip.w <= w - 16 and skip.y + skip.h <= h - 12 and skip.h >= 44, `skip bounds {w}x{h}`)
+    for _, name in { "title", "subtitle", "line" } do
+        local rect = layout[name]
+        local apart = rect.x + rect.w <= skip.x or skip.x + skip.w <= rect.x or rect.y + rect.h <= skip.y or skip.y + skip.h <= rect.y
+        assert(apart, `skip overlaps {name} at {w}x{h}`)
+    end
     if w > h then
         assert(layout.line.x + layout.line.w <= w * 0.52, `words over the tower at {w}x{h}`)
     end

@@ -4,6 +4,7 @@ local BayStep = require("../src/client/Effects/BayStep")
 local Bastion = require("../src/shared/Bastion")
 local Arrival = require("../src/server/Places/Arrival") :: any
 local Departure = require("../src/server/Places/Departure") :: any
+local PersistenceBridge = require("../src/server/Places/PersistenceBridge") :: any
 local Modes = require("../src/shared/Modes") :: any
 local Places = require("../src/shared/Places") :: any
 
@@ -424,6 +425,63 @@ test("after the first reply times out both reply orders leave only the new line"
             equal(#g.sent, 0)
         end
     end
+end)
+
+test("validateDestination rejects zero, duplicate, and invalid destinations", function()
+    local badId, badReason = Places.validateDestination("Tower", { Lobby = 0, Tower = 0, Limitless = 0 })
+    equal(badId, nil)
+    equal(badReason, "UnconfiguredPlaceId")
+    local badDest, destReason = Places.validateDestination("Arena", { Lobby = 5, Tower = 6, Limitless = 7 })
+    equal(badDest, nil)
+    equal(destReason, "InvalidDestination")
+    local okId, okReason = Places.validateDestination("Limitless", { Lobby = 5, Tower = 6, Limitless = 7 })
+    equal(okId, 7)
+    equal(okReason, nil)
+end)
+
+test("PersistenceBridge sanitizes untrusted TeleportData and stays fail-closed by default", function()
+    equal(PersistenceBridge.LIVE_WRITES_ENABLED, false)
+    local tainted = {
+        version = 1, mode = "LimitlessDuo", size = 2, result = "abc-1|4|12|88",
+        gold = 999999, xp = 999999, level = 100, isAdmin = true, inventory = { "mythic" },
+    }
+    local clean = PersistenceBridge.sanitizeTicket(tainted, Modes, "Limitless")
+    equal(clean ~= nil, true)
+    equal(clean.mode, "LimitlessDuo")
+    equal(clean.size, 2)
+    equal(clean.result, "abc-1|4|12|88")
+    equal(clean.gold, nil)
+    equal(clean.isAdmin, nil)
+    equal(PersistenceBridge.sanitizeTicket(tainted, Modes, "Tower"), nil, "wrong world rejected")
+    local dry = PersistenceBridge.createCarry(nil)
+    equal(dry.leave({ UserId = 42 }), false)
+    equal(dry.arrive({ UserId = 42 }), false)
+    local saved, loaded = 0, 0
+    local mockCarry = PersistenceBridge.createCarry({
+        saveProfile = function(uid) saved = uid return true end,
+        loadProfile = function(uid) loaded = uid return true end,
+    }, true)
+    equal(mockCarry.leave({ UserId = 77 }), true)
+    equal(mockCarry.arrive({ UserId = 77 }), true)
+    equal(saved, 77)
+    equal(loaded, 77)
+end)
+
+test("Departure refuses unconfigured destinations without locking the player", function()
+    local g = lobby()
+    local refusedService = Departure.new({
+        now = function() return g.now end,
+        isReady = function() return true end,
+        hasBody = function() return true end,
+        validateDestination = function() return false end,
+        send = function() error("should not send") end,
+        onWaiting = function() end,
+        onCrossing = function(player: any, place: string?, failed: boolean)
+            g.crossing[player] = if failed then "failed" else place
+        end,
+    }, Modes)
+    refused(refusedService.BeginRun(ada, "Solo"), "Unavailable")
+    equal(g.crossing[ada], "failed")
 end)
 
 if #failures > 0 then

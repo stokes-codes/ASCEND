@@ -16,6 +16,9 @@ local CHOICES: { { id: string, name: string } } = {
     { id = "skillBar", name = "Skill buttons" },
     { id = "effects", name = "Screen effects" },
     { id = "numbers", name = "Damage numbers" },
+    { id = "vfxQuality", name = "VFX quality" },
+    { id = "reducedFlash", name = "Reduced flash" },
+    { id = "reducedShake", name = "Reduced shake" },
 }
 
 local function ink(name: string): Color3
@@ -164,6 +167,8 @@ local function new(gui: ScreenGui, onClosed: () -> ()): Panel
         button.Activated:Connect(function()
             if choice.id == "size" then
                 Settings.setHud("size", Settings.nextSize())
+            elseif choice.id == "vfxQuality" then
+                Settings.setHud("vfxQuality", Settings.nextVfxQuality())
             else
                 Settings.setHud(choice.id, not (Settings.hud() :: any)[choice.id])
             end

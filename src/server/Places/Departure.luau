@@ -14,6 +14,8 @@ export type World = {
     now: () -> number,
     isReady: (player: Player) -> boolean,
     hasBody: (player: Player) -> boolean,
+    -- Optional check ensuring destination place ID is configured before locking players into a journey.
+    validateDestination: ((place: string) -> boolean)?,
     -- Sends a team to one private server of a place. That takes a while, and whoever is not `isGoing` any more must stay.
     -- `done` gets everybody who is still here; it may come late or never.
     send: (team: { Player }, place: string, ticket: Ticket, isGoing: (player: Player) -> boolean, done: (left: { Player }) -> ()) -> (),
@@ -50,6 +52,12 @@ function Departure.new(world: World, modes: Modes)
         sizes = sizes, isReady = world.isReady, hasBody = world.hasBody, onWaiting = world.onWaiting,
         start = function(team: { Player }, modeId: string): Result
             local mode = modes.get(modeId) :: Mode
+            if world.validateDestination and not world.validateDestination(mode.world) then
+                for _, player in team do
+                    world.onCrossing(player, nil, true)
+                end
+                return { ok = false, reason = "Unavailable" }
+            end
             local journey = { since = world.now() }
             for _, player in team do
                 journeys[player] = journey

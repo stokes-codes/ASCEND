@@ -1,0 +1,43 @@
+{
+  "name": "ASCEND-Limitless",
+  "tree": {
+    "$className": "DataModel",
+    "Lighting": { "$properties": { "Technology": "ShadowMap" } },
+    "ReplicatedFirst": { "ASCEND": { "$path": "../src/first" } },
+    "ReplicatedStorage": { "ASCEND": { "$path": "../src/shared" } },
+    "ServerScriptService": {
+      "ASCEND": {
+        "$className": "Folder",
+        "Bootstrap": { "$path": "bootstraps/Limitless.server.luau" },
+        "Admins": { "$path": "../src/server/Admins.luau" },
+        "CombatWiring": { "$path": "../src/server/CombatWiring.luau" },
+        "CrateWiring": { "$path": "../src/server/CrateWiring.luau" },
+        "EncounterWiring": { "$path": "../src/server/EncounterWiring.luau" },
+        "GearWiring": { "$path": "../src/server/GearWiring.luau" },
+        "PlacesWiring": { "$path": "../src/server/PlacesWiring.luau" },
+        "PlayerSpawn": { "$path": "../src/server/PlayerSpawn.luau" },
+        "ReviveWiring": { "$path": "../src/server/ReviveWiring.luau" },
+        "ServiceTypes": { "$path": "../src/server/ServiceTypes.luau" },
+        "SessionWiring": { "$path": "../src/server/SessionWiring.luau" },
+        "SkipAheadWiring": { "$path": "../src/server/SkipAheadWiring.luau" },
+        "StoreWiring": { "$path": "../src/server/StoreWiring.luau" },
+        "TowerWiring": { "$path": "../src/server/TowerWiring.luau" },
+        "Art": { "$path": "../src/server/Art" },
+        "Combat": { "$path": "../src/server/Combat" },
+        "Data": { "$path": "../src/server/Data" },
+        "Economy": { "$path": "../src/server/Economy" },
+        "Enemies": { "$path": "../src/server/Enemies" },
+        "Limitless": { "$path": "../src/server/Limitless" },
+        "Network": { "$path": "../src/server/Network" },
+        "Places": { "$path": "../src/server/Places" },
+        "Powers": { "$path": "../src/server/Powers" },
+        "Progression": { "$path": "../src/server/Progression" },
+        "Store": { "$path": "../src/server/Store" },
+        "Tower": { "$path": "../src/server/Tower" }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "ASCEND": { "$path": "../src/client" } }
+    }
+  }
+}

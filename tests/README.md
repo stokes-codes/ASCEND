@@ -34,6 +34,7 @@ luau tests/turns.luau
 luau tests/floor_pressure.luau
 luau tests/tempo.luau
 luau tests/first_run.luau
+luau tests/prologue.luau
 luau tests/climb.luau
 luau tests/room_mix.luau
 luau tests/room_plans.luau
@@ -65,6 +66,7 @@ luau tests/animation.luau
 luau tests/enemy_motion.luau
 luau tests/limb_rig.luau
 luau tests/skill_look.luau
+luau tests/elemental_identity.luau
 luau tests/aftermath.luau
 luau tests/hero_models.luau
 luau tests/floor_rooms.luau
@@ -100,6 +102,7 @@ luau tests/others_gear.luau
 luau tests/moves.luau
 luau tests/limitless_waves.luau
 luau tests/limitless.luau
+luau tests/boons.luau
 python3 tests/check_power_focus.py
 luau tests/places.luau
 luau tests/wave_panel.luau
@@ -139,7 +142,7 @@ luau tests/progression.luau
 luau-analyze src/shared/Config.luau src/shared/FirstRun.luau src/shared/Lifecycle.luau tests/foundation.luau
 luau-analyze src/server/Combat/*.luau tests/combat.luau tests/combat_service.luau
 luau-analyze src/client/Combat/*.luau src/client/Effects/CombatPose.luau src/client/Effects/CloneGuard.luau tests/combat_input.luau
-luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/LimbRig.luau src/client/Effects/StrikeClips.luau tests/strike_clips.luau tests/limb_rig.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau src/client/Effects/Aftermath.luau tests/aftermath.luau src/shared/PracticeGround.luau src/client/Combat/SkillDrill.luau tests/skill_drill.luau src/client/Effects/ScreenLook.luau tests/screen_look.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau
+luau-analyze src/client/Effects/TellTiming.luau src/client/Effects/LimbRig.luau src/client/Effects/StrikeClips.luau tests/strike_clips.luau tests/limb_rig.luau src/client/Effects/*Motion*.luau src/client/Effects/EnemyClips.luau src/client/Effects/PlayerClips.luau src/client/Effects/DefeatMotion.luau src/client/Effects/LockedSkillPose.luau src/client/Effects/PowerFlourish.luau src/client/Effects/SkillLook.luau src/client/Effects/ElementalIdentity.luau src/client/Effects/Aftermath.luau tests/aftermath.luau src/shared/PracticeGround.luau src/client/Combat/SkillDrill.luau tests/skill_drill.luau src/client/Effects/ScreenLook.luau tests/screen_look.luau tests/animation.luau tests/enemy_motion.luau tests/skill_look.luau tests/elemental_identity.luau
 luau-analyze src/client/Art/ModelLayout.luau tests/hero_models.luau
 luau-analyze src/client/Art/FloorLayout.luau tests/floor_rooms.luau
 luau-analyze src/server/Enemies/Moves.luau src/server/Enemies/ShatteredTuning.luau src/server/Enemies/FallenTuning.luau tests/realm_mechanics.luau tests/realm_support.luau tests/realm_tells.luau tests/realm_waves.luau src/server/Enemies/RealmWaves.luau src/client/Effects/ShatteredClips.luau src/client/Effects/FallenClips.luau src/server/Enemies/ShatteredBodies.luau src/server/Enemies/FallenBodies.luau src/server/Enemies/ShatteredPoses.luau src/server/Enemies/FallenPoses.luau src/server/Enemies/CrimsonTuning.luau src/server/Enemies/CrimsonBodies.luau src/server/Enemies/CrimsonPoses.luau src/client/Effects/CrimsonClips.luau src/server/Enemies/DepthsPoses.luau src/client/Effects/DepthsClips.luau src/server/Enemies/DepthsBodies.luau tests/depths_bodies.luau src/server/Enemies/Fighter.luau src/server/Enemies/DepthsTuning.luau tests/fighter.luau tests/mending.luau src/server/Enemies/WaveMix.luau tests/wave_mix.luau src/client/Art/RoomDress.luau src/client/Art/RoomArrival.luau tests/room_dress.luau src/client/Art/RoomCamera.luau tests/room_camera.luau
@@ -164,10 +167,14 @@ luau tests/armor_bodies.luau
 luau tests/power_pictures.luau
 luau tests/skills.luau
 luau tests/settings.luau
+luau tests/vfx_quality.luau
 luau tests/max_level.luau
 python3 tests/check_art02.py
+python3 tests/check_multi_place.py
+python3 tests/check_ui_redesign.py
+python3 tests/check_integrated_draft.py
 luau-analyze src/server/Art/Theme.luau src/server/Art/Layout.luau tests/art02.luau
-luau-analyze src/shared/Skills.luau src/shared/Trials.luau src/server/Combat/SkillAim.luau src/client/UI/Settings.luau src/client/Combat/ActionGate.luau tests/skills.luau tests/settings.luau
+luau-analyze src/shared/Skills.luau src/shared/Trials.luau src/server/Combat/SkillAim.luau src/client/UI/Settings.luau src/client/Effects/VfxQuality.luau src/client/Combat/ActionGate.luau tests/skills.luau tests/settings.luau tests/vfx_quality.luau
 luau-analyze src/shared/Gear.luau src/client/Art/SwordShapes.luau src/client/Art/ArmorFit.luau src/client/Art/ArmorFlight.luau src/client/Art/ArmorSlots.luau tests/armor_bodies.luau src/client/Art/GearBoxes.luau src/client/Effects/ChestMotion.luau src/client/UI/GearLayout.luau src/client/UI/GearState.luau tests/gear_ui.luau
 luau-compile --null src/*/*.luau src/client/*/*.luau src/server/Combat/*.luau src/server/Combat/Roblox/*.luau src/server/Enemies/*.luau src/server/Enemies/Roblox/*.luau src/server/Tower/*.luau src/server/Tower/Roblox/*.luau src/server/Network/*.luau src/server/Data/*.luau src/server/Progression/*.luau src/server/Economy/*.luau src/server/Powers/*.luau src/server/Art/*.luau tests/*.luau
 ```

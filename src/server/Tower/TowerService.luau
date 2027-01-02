@@ -90,6 +90,11 @@ export type Dependencies = {
     -- Where the player's next run begins, for the screen, and whether they want to begin at the bottom all the same. Nil
     -- without a checkpoint. Without this there are none, and every run begins on the first floor.
     onCheckpoint: ((player: Player, floor: number?, isFresh: boolean) -> ())?,
+    -- Optional single-floor boost card hooks (nextFloor is nil when the run ends after this clear).
+    onFloorCleared: ((player: Player, clearedFloor: number, nextFloor: number?) -> ())?,
+    onFloorStarted: ((player: Player, floor: number) -> ())?,
+    -- Returns true when clearing this floor finishes the first-time pre-lobby prologue and should return straight to Lobby.
+    onPrologueCleared: ((player: Player, clearedFloor: number) -> boolean)?,
 }
 -- Outlives the run, so neither Skip, a new run nor leaving can lose it. Only a server shutdown can.
 type Reward = {
@@ -344,6 +349,14 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
                 if Climb.isBoss(run.floor) then
                     pastBoss(member.player, run.floor)
                 end
+                if deps.onPrologueCleared and deps.onPrologueCleared(member.player, run.floor) then
+                    run.goesHome = true
+                    run.leavesAt = now + Tuning.victoryDelay
+                end
+                if deps.onFloorCleared then
+                    local nextFloor = if run.goesHome or asksForEnding(run) then nil else run.floor + 1
+                    deps.onFloorCleared(member.player, run.floor, nextFloor)
+                end
             end
         end
         if isHeld then
@@ -490,8 +503,13 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         for _, member in table.clone(run.members) do
             if not table.find(inside, member) then
                 setState(member, "Down")
-            elseif Climb.isBoss(floor) then
-                reach(member.player, floor)
+            else
+                if Climb.isBoss(floor) then
+                    reach(member.player, floor)
+                end
+                if deps.onFloorStarted then
+                    deps.onFloorStarted(member.player, floor)
+                end
             end
         end
         return result, moved
@@ -822,6 +840,20 @@ local function new(world: World, deps: Dependencies, lastFloor: number?, firstFl
         returnToSanctuary(run, member)
         onEnding(player, choice)
         return { ok = true }
+    end
+
+    -- Ends a solo run immediately (used when a newcomer clicks Skip Tutorial mid-prologue floor).
+    function service.ForceExit(player: Player): boolean
+        local run, member = memberOf(player)
+        if not run or not member or #run.members ~= 1 then
+            return false
+        end
+        if member.state == "Fighting" and run.phase == "Combat" then
+            deps.combat.UnbindEncounter(player, run.encounterId)
+        end
+        dropParts(run)
+        returnToSanctuary(run, member)
+        return true
     end
 
     -- Gets a fallen player up again, in the same fight. Whether it is paid for is not decided here.

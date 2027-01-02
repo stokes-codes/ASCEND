@@ -73,6 +73,9 @@ export type Dependencies = {
     onPower: ((player: Player) -> ())?,
     -- The run is over and the player is on the way back to the Sanctuary.
     onReturned: (player: Player, summary: Summary) -> (),
+    -- Optional single-wave boost card hooks.
+    onWaveCleared: ((player: Player, clearedWave: number, nextWave: number, nextStrength: number) -> ())?,
+    onWaveStarted: ((player: Player, wave: number, strength: number) -> ())?,
 }
 -- One wave for one player, or a boss for all. `left` is how many lived when it was taken away for a while.
 type Part = { wave: number, kind: string, count: number, owner: Member?, left: number? }
@@ -341,10 +344,16 @@ local function new(world: World, deps: Dependencies)
             end
         end
         run.cleared += 1
+        local offerNext = run.number == wave
+        local nextWave = wave + 1
+        local nextStrength = if offerNext then Waves.at(nextWave, run.level, run.seed).strength else run.strength
         for _, member in run.members do
             if member.state == "Fighting" then
                 deps.combat.Mend(member.player, MENDS[kind])
                 deps.pay(member.player, `{run.id}-W{wave}`, GOLD[kind])
+                if deps.onWaveCleared and offerNext then
+                    deps.onWaveCleared(member.player, wave, nextWave, nextStrength)
+                end
             end
         end
         if next(run.parts) == nil then
@@ -465,6 +474,11 @@ local function new(world: World, deps: Dependencies)
             end
         end
         world.expect(run.encounterId, foesOf(run, number + 1))
+        if deps.onWaveStarted then
+            for _, member in standing do
+                deps.onWaveStarted(member.player, number, wave.strength)
+            end
+        end
         publish(run)
         tell(run)
     end

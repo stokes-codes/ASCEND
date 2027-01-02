@@ -35,6 +35,7 @@ local SkillEffects = require(script.Parent.Parent.Effects.SkillEffects)
 local StrikeClips = require(script.Parent.Parent.Effects.StrikeClips)
 local EnemyTells = require(script.Parent.Parent.Effects.EnemyTells)
 local StalkerAnimator = require(script.Parent.Parent.Effects.StalkerAnimator)
+local DummyModels = require(script.Parent.Parent.Art.DummyModels)
 local WorldModels = require(script.Parent.Parent.Art.WorldModels)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local PracticeHits = require(ReplicatedStorage.ASCEND.PracticeHits)
@@ -892,6 +893,8 @@ function CombatController.new(): Controller
         end
         -- A Limitless run has a power of its own, so it can also be gone again.
         powerId = if type(update.powerId) == "string" then update.powerId else nil
+        CombatEffects.setPower(powerId)
+        ScreenEffects.setPower(powerId)
         if skillsOn and type(update.level) == "number" then
             level = update.level
         end
@@ -1027,6 +1030,7 @@ function CombatController.new(): Controller
             for _, dummy in findDummies() do
                 if dummy:GetAttribute("Dummy") == hit.dummy then
                     CombatEffects.hit(dummy, hit.damage, false, if body and attacked then body.humanoid else nil)
+                    DummyModels.hit(dummy, hit.damage, if body then body.root.Position else nil)
                 end
             end
         end
@@ -1080,6 +1084,19 @@ function CombatController.new(): Controller
                 event.OnClientEvent:Connect(handle)
             end)
         end
+        local function leaveRunForLobby()
+            if Players.LocalPlayer:GetAttribute("Room") == "Lobby" and inRun then
+                inRun = false
+                fighting = practising
+                table.clear(living)
+                letGo()
+                endSkills()
+                gate.queued = nil
+                playing = nil
+            end
+        end
+        Players.LocalPlayer:GetAttributeChangedSignal("Room"):Connect(leaveRunForLobby)
+        Players.LocalPlayer:GetAttributeChangedSignal("PrologueDone"):Connect(leaveRunForLobby)
         Players.LocalPlayer:GetAttributeChangedSignal("Practice"):Connect(onPractice)
         Players.LocalPlayer:GetAttributeChangedSignal("WaveSkills"):Connect(learn)
         Players.LocalPlayer:GetAttributeChangedSignal("PracticeHits"):Connect(onPracticeHits)
@@ -1128,6 +1145,7 @@ function CombatController.new(): Controller
         StalkerAnimator.start()
         EnemyTells.start()
         WorldModels.start()
+        DummyModels.start()
     end
 
     local controller: Controller = {

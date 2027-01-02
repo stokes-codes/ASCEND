@@ -21,6 +21,7 @@ local GearState = require(script.Parent.Parent.UI.GearState)
 local SwordModels = require(script.Parent.Parent.Art.SwordModels)
 local Settings = require(script.Parent.Parent.UI.Settings)
 local SettingsPanel = require(script.Parent.Parent.UI.SettingsPanel)
+local HudChrome = require(script.Parent.Parent.UI.HudChrome)
 local Theme = require(script.Parent.Parent.UI.Slice0UITheme)
 local UIState = require(script.Parent.Parent.UI.Slice0UIState)
 
@@ -304,16 +305,28 @@ local function new()
             end
             button.Position = UDim2.fromOffset(at.x, at.y)
             button.Size = UDim2.fromOffset(at.w, at.h)
+            local compactShop = at.w < (if view.nextFloor then 82 else 146)
             button.Text = if view.nextFloor and at.w >= 82 and UserInputService:GetLastInputType().Name:find("Gamepad", 1, true) then "Shop [X]"
-                elseif at.w < (if view.nextFloor then 82 else GearLayout.LONG) then "Shop"
-                elseif not view.nextFloor then "Shop & powers"
-                elseif UserInputService.KeyboardEnabled and Settings.actionOf(GearLayout.KEY) == nil then `Shop  [{GearLayout.KEY}]`
+                elseif compactShop then "Shop"
+                elseif not view.nextFloor then "Shop & Powers"
+                elseif UserInputService.KeyboardEnabled and Settings.actionOf(GearLayout.KEY) == nil then `Shop [{GearLayout.KEY}]`
                 else "Shop"
+            button.TextSize = if compactShop then 14 else 13
+            local shopIcon = button:FindFirstChild("ShopIcon")
+            if shopIcon and shopIcon:IsA("Frame") then
+                shopIcon.Visible = at.w >= 96
+            end
             local other = settingsEntry
             if other then
-                other.Text = if place.w < 88 then "Set" else "Settings"
+                local compactSet = place.w < 88
+                other.Text = if compactSet then "Set" else "Settings"
+                other.TextSize = 13
                 other.Position = UDim2.fromOffset(place.x, place.y)
                 other.Size = UDim2.fromOffset(place.w, place.h)
+                local gearIcon = other:FindFirstChild("GearIcon")
+                if gearIcon and gearIcon:IsA("Frame") then
+                    gearIcon.Visible = not compactSet
+                end
             end
         end
     end
@@ -387,12 +400,64 @@ local function new()
         screen.DisplayOrder = 10
         screen.Parent = player:WaitForChild("PlayerGui")
         gui = screen
+        local function polishCornerButton(target: TextButton, accentBar: boolean)
+            local restColor = if accentBar then Color3.fromRGB(22, 18, 34) else Color3.fromRGB(18, 15, 26)
+            local hoverColor = if accentBar then Color3.fromRGB(38, 32, 56) else Color3.fromRGB(32, 27, 46)
+            target.BackgroundColor3 = restColor
+            target.BackgroundTransparency = 0.08
+            target.BorderSizePixel = 0
+            local corner = target:FindFirstChildOfClass("UICorner")
+            if corner == nil then
+                corner = Instance.new("UICorner")
+                corner.Parent = target
+            end
+            (corner :: UICorner).CornerRadius = UDim.new(0, 8)
+            local stroke = Instance.new("UIStroke")
+            stroke.Color = if accentBar then Color3.fromRGB(118, 102, 148) else Color3.fromRGB(82, 74, 106)
+            stroke.Thickness = 1.2
+            stroke.Transparency = if accentBar then 0.25 else 0.38
+            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            stroke.Parent = target
+            if accentBar then
+                local bar = Instance.new("Frame")
+                bar.Name = "Accent"
+                bar.AnchorPoint = Vector2.new(0, 0.5)
+                bar.Position = UDim2.new(0, 5, 0.5, 0)
+                bar.Size = UDim2.new(0, 3, 0.56, 0)
+                bar.BackgroundColor3 = Color3.fromRGB(240, 110, 46)
+                bar.BorderSizePixel = 0
+                bar.Active = false
+                local barCorner = Instance.new("UICorner")
+                barCorner.CornerRadius = UDim.new(0, 2)
+                barCorner.Parent = bar
+                bar.Parent = target
+            end
+            target.MouseEnter:Connect(function()
+                target.BackgroundColor3 = hoverColor
+            end)
+            target.MouseLeave:Connect(function()
+                target.BackgroundColor3 = restColor
+            end)
+            target.SelectionGained:Connect(function()
+                target.BackgroundColor3 = hoverColor
+            end)
+            target.SelectionLost:Connect(function()
+                target.BackgroundColor3 = restColor
+            end)
+        end
+
         local button = Instance.new("TextButton")
         button.Name = "OpenChests"
         button.Selectable = true
         button.Visible = shopOffered
+        button.TextXAlignment = Enum.TextXAlignment.Center
         Theme.styleButton(button, "lilac")
-        Theme.bindHoverPress(button, "lifted", "slate")
+        HudChrome.applyCraftedButton(button, "utility", { accent = "gold" })
+        HudChrome.paintShopIcon(button)
+        local shopPad = Instance.new("UIPadding")
+        shopPad.PaddingLeft = UDim.new(0, 22)
+        shopPad.PaddingRight = UDim.new(0, 6)
+        shopPad.Parent = button
         button.Parent = screen
         button.Activated:Connect(function()
             if whenPressed then
@@ -405,8 +470,14 @@ local function new()
         other.Text = "Settings"
         other.Selectable = true
         other.Visible = offered
+        other.TextXAlignment = Enum.TextXAlignment.Center
         Theme.styleButton(other, "lilac")
-        Theme.bindHoverPress(other, "lifted", "slate")
+        HudChrome.applyCraftedButton(other, "utility", { accent = "slate" })
+        HudChrome.paintGearIcon(other)
+        local setPad = Instance.new("UIPadding")
+        setPad.PaddingLeft = UDim.new(0, 20)
+        setPad.PaddingRight = UDim.new(0, 4)
+        setPad.Parent = other
         other.Parent = screen
         local made = SettingsPanel.new(screen, function()
             -- Back to where the controller came from, unless a run started.
