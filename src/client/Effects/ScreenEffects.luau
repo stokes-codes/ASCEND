@@ -130,8 +130,10 @@ local function play(kind: ScreenLook.Kind, aim: Vector3?)
     end
     local way = aim or camera.CFrame.LookVector
     local ahead = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+    local hud = Settings.hud()
     playing = {
-        kind = kind, startedAt = os.clock(), reduced = GuiService.ReducedMotionEnabled,
+        kind = kind, startedAt = os.clock(),
+        reduced = GuiService.ReducedMotionEnabled or hud.reducedFlash,
         side = way:Dot(camera.CFrame.RightVector), ahead = if ahead.Magnitude > 1e-3 then way:Dot(ahead.Unit) else 1,
     }
     draw()

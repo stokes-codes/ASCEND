@@ -8,12 +8,42 @@ local Workspace = game:GetService("Workspace")
 
 local MotionMath = require(script.Parent.MotionMath)
 local SkillLook = require(script.Parent.SkillLook)
+local VfxQuality = require(script.Parent.VfxQuality)
+local Settings = require(script.Parent.Parent.UI.Settings)
 
 local jagged = SkillLook.jagged
 local TEXTURES = "rbxasset://textures/particles/"
 local FADE = 0.55
 -- How often a live lightning bolt picks a new shape. It glides from one to the next.
 local REROLL = 0.05
+local POOL_LIMIT = 48
+local partPool: { Part } = {}
+local activeLights = 0
+local budget = VfxQuality.newBudget()
+
+local function cameraDistance(position: Vector3?): number?
+    if not position then
+        return nil
+    end
+    local camera = Workspace.CurrentCamera
+    return if camera then (camera.CFrame.Position - position).Magnitude else nil
+end
+
+local function releasePart(part: Part)
+    if not part or not part.Parent then
+        return
+    end
+    for _, child in part:GetChildren() do
+        child:Destroy()
+    end
+    if #partPool < POOL_LIMIT then
+        part.Transparency = 1
+        part.Parent = nil
+        table.insert(partPool, part)
+    else
+        part:Destroy()
+    end
+end
 
 export type Job = { startedAt: number, step: (age: number) -> boolean }
 export type Scene = {
@@ -68,7 +98,15 @@ local function easeOut(part: number): number
 end
 
 local function addPart(scene: Scene, size: Vector3, frame: CFrame, color: Color3, transparency: number, material: Enum.Material?): Part
-    local part = Instance.new("Part")
+    local pooled = table.remove(partPool)
+    local part: Part
+    if pooled then
+        part = pooled
+        part.Shape = Enum.PartType.Block
+        part.Reflectance = 0
+    else
+        part = Instance.new("Part")
+    end
     part.Anchored = true
     part.CanCollide = false
     part.CanQuery = false
@@ -86,7 +124,11 @@ end
 local function fade(part: BasePart, seconds: number)
     tween(part, seconds, { Transparency = 1 }, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
     task.delay(seconds, function()
-        part:Destroy()
+        if part:IsA("Part") then
+            releasePart(part)
+        else
+            part:Destroy()
+        end
     end)
 end
 
@@ -114,12 +156,17 @@ local function addEmitter(scene: Scene, parent: Instance, spray: Spray): Particl
     return emitter
 end
 
-local function amount(scene: Scene, count: number): number
-    return if scene.reduced then math.ceil(count * 0.4) else count
+local function amount(scene: Scene, count: number, position: Vector3?, isCriticalTell: boolean?): number
+    local hud = Settings.hud()
+    return budget.take(os.clock(), count, hud.vfxQuality, scene.reduced, cameraDistance(position), isCriticalTell)
 end
 
 -- One puff of particles. `direction` turns a narrow spread that way.
 local function burst(scene: Scene, position: Vector3, spray: Spray)
+    local total = amount(scene, spray.count, position, false)
+    if total <= 0 then
+        return
+    end
     local frame = CFrame.new(position)
     local direction = spray.direction
     if direction then
@@ -129,20 +176,26 @@ local function burst(scene: Scene, position: Vector3, spray: Spray)
     local holder = addPart(scene, Vector3.one * 0.2, frame, scene.main, 1)
     -- Half at once and half over the next moment, so it billows instead of popping.
     local emitter = addEmitter(scene, holder, spray)
-    emitter:Emit(math.ceil(amount(scene, spray.count) / 2))
-    emitter.Rate = amount(scene, spray.count) / 2 / 0.12
+    local immediate = math.ceil(total / 2)
+    emitter:Emit(immediate)
+    emitter.Rate = (total - immediate) / 0.12
     task.delay(0.12, function()
         emitter.Enabled = false
     end)
     task.delay(spray.life + 0.25, function()
-        holder:Destroy()
+        releasePart(holder)
     end)
 end
 
 -- Particles that keep coming for `seconds`.
 local function stream(scene: Scene, parent: Instance, seconds: number, rate: number, spray: Spray)
+    local preset = VfxQuality.presetOf(Settings.hud().vfxQuality)
+    local scaledRate = rate * preset.particleScale * (if scene.reduced then 0.4 else 1)
+    if scaledRate <= 0 then
+        return
+    end
     local emitter = addEmitter(scene, parent, spray)
-    emitter.Rate = amount(scene, rate)
+    emitter.Rate = scaledRate
     task.delay(seconds, function()
         emitter.Enabled = false
         task.delay(spray.life, function()
@@ -159,15 +212,21 @@ local function runner(scene: Scene, seconds: number, rate: number, spray: Spray,
         holder.CFrame = CFrame.new(path(part))
     end, function()
         task.delay(spray.life + 0.1, function()
-            holder:Destroy()
+            releasePart(holder)
         end)
     end)
 end
 
 local function flash(scene: Scene, position: Vector3, range: number, brightness: number, seconds: number)
-    if scene.reduced then
+    local hud = Settings.hud()
+    if not VfxQuality.allowLight(hud.vfxQuality, scene.reduced, hud.reducedFlash, activeLights, cameraDistance(position)) then
         return
     end
+    local peak = VfxQuality.effectiveFlash(brightness, hud.vfxQuality, scene.reduced, hud.reducedFlash)
+    if peak <= 0 then
+        return
+    end
+    activeLights += 1
     local holder = addPart(scene, Vector3.one * 0.2, CFrame.new(position), scene.main, 1)
     local light = Instance.new("PointLight")
     light.Color = scene.main
@@ -177,9 +236,10 @@ local function flash(scene: Scene, position: Vector3, range: number, brightness:
     light.Parent = holder
     -- Swells for a moment and dies down, so it never blinks.
     run(scene, seconds * 1.5, function(part)
-        light.Brightness = brightness * math.min(part / 0.15, 1) * (1 - part) ^ 2
+        light.Brightness = peak * math.min(part / 0.15, 1) * (1 - part) ^ 2
     end, function()
-        holder:Destroy()
+        activeLights = math.max(0, activeLights - 1)
+        releasePart(holder)
     end)
 end
 
@@ -272,8 +332,8 @@ local function bolt(scene: Scene, ends: () -> (Vector3, Vector3), width: number,
         end
     end, function()
         for index = 1, segments do
-            cores[index]:Destroy()
-            halos[index]:Destroy()
+            releasePart(cores[index])
+            releasePart(halos[index])
         end
     end)
 end

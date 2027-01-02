@@ -8,7 +8,9 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local CloneGuard = require(script.Parent.CloneGuard)
+local VfxQuality = require(script.Parent.VfxQuality)
 local Settings = require(script.Parent.Parent.UI.Settings)
+local budget = VfxQuality.newBudget()
 
 local HOT = Color3.fromRGB(255, 196, 140)
 local EMBER = Color3.fromRGB(255, 104, 36)
@@ -70,6 +72,13 @@ local function animate(seconds: number, draw: (number) -> (), done: () -> ())
 end
 
 local function burst(position: Vector3, count: number, speed: number, color: ColorSequence)
+    local hud = Settings.hud()
+    local camera = Workspace.CurrentCamera
+    local distance = if camera then (camera.CFrame.Position - position).Magnitude else nil
+    local allowed = budget.take(os.clock(), count, hud.vfxQuality, GuiService.ReducedMotionEnabled, distance, false)
+    if allowed <= 0 then
+        return
+    end
     local holder = addPart(Vector3.one * 0.2, CFrame.new(position), EMBER, 1)
     local emitter = Instance.new("ParticleEmitter")
     emitter.Texture = SPARKS
@@ -84,7 +93,7 @@ local function burst(position: Vector3, count: number, speed: number, color: Col
     emitter.Rotation = NumberRange.new(0, 360)
     emitter.Rate = 0
     emitter.Parent = holder
-    emitter:Emit(count)
+    emitter:Emit(allowed)
     task.delay(0.6, function()
         holder:Destroy()
     end)
@@ -342,11 +351,17 @@ local function float(position: Vector3, text: string, color: Color3, size: numbe
 end
 
 local function shake(humanoid: Humanoid?, strength: number)
-    if not humanoid or GuiService.ReducedMotionEnabled then
+    if not humanoid then
+        return
+    end
+    local hud = Settings.hud()
+    local scaled = VfxQuality.effectiveShake(strength, hud.vfxQuality, GuiService.ReducedMotionEnabled, hud.reducedShake)
+    if scaled <= 0 then
+        humanoid.CameraOffset = Vector3.zero
         return
     end
     animate(0.16, function(part)
-        local left = strength * (1 - part)
+        local left = scaled * (1 - part)
         humanoid.CameraOffset = Vector3.new((math.random() - 0.5) * left, (math.random() - 0.5) * left, 0)
     end, function()
         humanoid.CameraOffset = Vector3.zero
@@ -359,10 +374,13 @@ local function hit(model: Model?, damage: number, killed: boolean, humanoid: Hum
     if not model or not root then
         return
     end
+    local hud = Settings.hud()
+    local softenFlash = GuiService.ReducedMotionEnabled or hud.reducedFlash
     local flash = Instance.new("Highlight")
     flash.FillColor = HOT
-    flash.FillTransparency = 0.1
+    flash.FillTransparency = if softenFlash then 0.55 else 0.1
     flash.OutlineColor = EMBER
+    flash.OutlineTransparency = if softenFlash then 0.45 else 0
     flash.DepthMode = Enum.HighlightDepthMode.Occluded
     flash.Adornee = model
     flash.Parent = getFolder()
@@ -447,8 +465,10 @@ local function getHurtEdges(): { Frame }
 end
 
 local function hurt(root: BasePart, humanoid: Humanoid?, damage: number)
+    local hud = Settings.hud()
+    local startTransparency = if GuiService.ReducedMotionEnabled or hud.reducedFlash then 0.65 else 0.35
     for _, edge in getHurtEdges() do
-        edge.BackgroundTransparency = 0.35
+        edge.BackgroundTransparency = startTransparency
         tween(edge, 0.45, { BackgroundTransparency = 1 })
     end
     float(root.Position + Vector3.yAxis * 3.5, "-" .. math.max(1, math.round(damage)), Color3.fromRGB(255, 96, 86), 26)
