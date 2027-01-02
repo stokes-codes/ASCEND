@@ -52,7 +52,8 @@ local function create(
     getSkills: ((player: Player) -> { [string]: any })?,
     getBasicChill: ((player: Player) -> number)?,
     onDeed: ((player: Player, deed: "Evaded" | "Parried") -> ())?,
-    onMove: ((player: Player, name: string, aim: vector) -> ())?
+    onMove: ((player: Player, name: string, aim: vector) -> ())?,
+    getBoon: ((player: Player) -> CombatService.BoonModifier?)?
 ): Runtime
     local moveMultipliers: { [Player]: number } = {}
     -- The dashes that are still to be checked.
@@ -93,6 +94,7 @@ local function create(
     local combat = CombatService.new({
         getLevel = getLevel,
         getBoost = getBoost,
+        getBoon = getBoon,
         getSkills = getSkills,
         getBasicChill = getBasicChill,
         onDeed = onDeed,

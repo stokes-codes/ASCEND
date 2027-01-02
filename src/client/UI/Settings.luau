@@ -1,7 +1,15 @@
 --!strict
 -- What the player chose: a key for each action and how the HUD looks. Plain data, no Roblox instances.
 -- Kept for this visit only. Saving belongs to B03 (Spencer's Astra).
-export type Hud = { size: string, skillBar: boolean, effects: boolean, numbers: boolean }
+export type Hud = {
+    size: string,
+    skillBar: boolean,
+    effects: boolean,
+    numbers: boolean,
+    vfxQuality: string,
+    reducedFlash: boolean,
+    reducedShake: boolean,
+}
 export type Answer = { ok: true, swapped: string? } | { ok: false, reason: string }
 
 -- Attack stays on the mouse. A controller keeps its buttons for now.
@@ -21,9 +29,19 @@ local OTHERS: { [string]: string } = table.freeze({
 }) :: any
 local SIZES: { [string]: number } = table.freeze({ Small = 0.85, Normal = 1, Large = 1.15 }) :: any
 local SIZE_ORDER = table.freeze({ "Small", "Normal", "Large" })
+local VFX_QUALITIES = table.freeze({ "High", "Medium", "Low" })
+local VFX_VALID: { [string]: boolean } = table.freeze({ High = true, Medium = true, Low = true }) :: any
 
 local keys: { [string]: string } = table.clone(DEFAULTS)
-local hud: Hud = { size = "Normal", skillBar = true, effects = true, numbers = true }
+local hud: Hud = {
+    size = "Normal",
+    skillBar = true,
+    effects = true,
+    numbers = true,
+    vfxQuality = "High",
+    reducedFlash = false,
+    reducedShake = false,
+}
 local listeners: { () -> () } = {}
 
 local function tell()
@@ -80,7 +98,9 @@ end
 local function setHud(name: string, value: any)
     if name == "size" and SIZES[value] then
         hud.size = value
-    elseif (name == "skillBar" or name == "effects" or name == "numbers") and type(value) == "boolean" then
+    elseif name == "vfxQuality" and VFX_VALID[value] then
+        hud.vfxQuality = value
+    elseif (name == "skillBar" or name == "effects" or name == "numbers" or name == "reducedFlash" or name == "reducedShake") and type(value) == "boolean" then
         (hud :: any)[name] = value
     else
         return
@@ -92,13 +112,25 @@ local function nextSize(): string
     return SIZE_ORDER[(table.find(SIZE_ORDER, hud.size) or 0) % #SIZE_ORDER + 1]
 end
 
+local function nextVfxQuality(): string
+    return VFX_QUALITIES[(table.find(VFX_QUALITIES, hud.vfxQuality) or 0) % #VFX_QUALITIES + 1]
+end
+
 local function scale(): number
     return SIZES[hud.size]
 end
 
 local function reset()
     keys = table.clone(DEFAULTS)
-    hud = { size = "Normal", skillBar = true, effects = true, numbers = true }
+    hud = {
+        size = "Normal",
+        skillBar = true,
+        effects = true,
+        numbers = true,
+        vfxQuality = "High",
+        reducedFlash = false,
+        reducedShake = false,
+    }
     tell()
 end
 
@@ -107,6 +139,8 @@ local function onChanged(listener: () -> ())
 end
 
 return table.freeze({
-    ORDER = ORDER, NAMES = NAMES, keyOf = keyOf, actionOf = actionOf, label = label, allowed = allowed, bind = bind,
-    hud = getHud, setHud = setHud, nextSize = nextSize, scale = scale, reset = reset, onChanged = onChanged,
+    ORDER = ORDER, NAMES = NAMES, VFX_QUALITIES = VFX_QUALITIES,
+    keyOf = keyOf, actionOf = actionOf, label = label, allowed = allowed, bind = bind,
+    hud = getHud, setHud = setHud, nextSize = nextSize, nextVfxQuality = nextVfxQuality,
+    scale = scale, reset = reset, onChanged = onChanged,
 })

@@ -7,7 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Admin = require(script.Parent.Admin)
+local BoonController = require(script.Parent.BoonController)
 local Limitless = require(script.Parent.Limitless)
+local PrologueController = require(script.Parent.PrologueController)
 local SkipAhead = require(script.Parent.SkipAhead)
 local Store = require(script.Parent.Store)
 local Team = require(script.Parent.Team)
@@ -41,6 +43,8 @@ local function new()
     -- The spots of the Bastion. A server with the lobby of before has none.
     local spots = BayStep.new()
     local store: Store.Handle? = nil
+    local boons: BoonController.Handle? = nil
+    local prologue: PrologueController.Handle? = nil
     local limitless: Limitless.Handle? = nil
     local admin: Admin.Handle? = nil
     local skip: SkipAhead.Handle? = nil
@@ -86,7 +90,11 @@ local function new()
     end
 
     -- In the hall of the campaign, with a power and nothing else on the screen.
+    -- Hidden during the first-time pre-lobby prologue so players walk the gate or click Skip Tutorial.
     local function isInHall(): boolean
+        if player:GetAttribute("PrologueStage") ~= nil then
+            return false
+        end
         local hud = player.PlayerGui:FindFirstChild(HUD)
         return mayGather and player:GetAttribute("Room") == "Sanctuary" and player:GetAttribute("RunId") == nil
             and hud ~= nil and hud:IsA("ScreenGui") and hud.Enabled
@@ -256,8 +264,14 @@ local function new()
         if waves then
             waves.refresh(mayPick() and not waiting and not (picker and picker.isOpen()) and not (store and store.isOpen()), isShopping)
         end
+        if boons then
+            boons.refresh(isShopping, waves ~= nil and waves.isChoosing())
+        end
 
         local current = run
+        if prologue then
+            prologue.refresh(if current then current.floor else 0)
+        end
         if admin and skip then
             local hud = player.PlayerGui:FindFirstChild(HUD)
             local isClimbing = current ~= nil and current.floor > 0 and player:GetAttribute("RunId") == current.runId
@@ -329,13 +343,15 @@ local function new()
             return true
         end,
         hasScreen = function(): boolean
-            return (modes ~= nil and modes.isOpen()) or (store ~= nil and store.isOpen()) or (limitless ~= nil and (limitless.hasResult() or limitless.isChoosing()))
+            return (modes ~= nil and modes.isOpen()) or (store ~= nil and store.isOpen()) or (boons ~= nil and boons.isOpen()) or (limitless ~= nil and (limitless.hasResult() or limitless.isChoosing()))
         end,
         init = function() end,
         start = function()
             SafeGlow.start()
             local playerGui = player:WaitForChild("PlayerGui")
             store = Store.start(playerGui)
+            boons = BoonController.start(playerGui)
+            prologue = PrologueController.start(playerGui)
             admin = Admin.start(playerGui)
             skip = SkipAhead.start(playerGui)
             travel = TravelScreen.new(playerGui)
